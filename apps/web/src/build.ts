@@ -265,7 +265,7 @@ write(
     description: `How ${NAME} finds jobs and matches them to your resume without collecting your data.`,
     path: '/about/',
     body: `<article class="wrap narrow prose"><h1 class="mono">how_it_works</h1>
-<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Workday) and lists every open role. A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
+<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable and Workday) and lists every open role. A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
 <h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps only what matching needs: your past job titles, the skills your resume names (which you can edit) and your years of experience. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
 <h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts.</li><li>Use ad trackers, analytics cookies or third-party scripts.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Read LinkedIn or Indeed, or get around any site's access controls.</li></ul>
 <h2>Want help applying?</h2><p>The ${NAME} Chrome extension tailors a one-page resume to a job from your own resume (every line traceable to it) and fills company application forms for you to review. It never submits for you.</p></article>`,
@@ -313,13 +313,13 @@ write(
     path: '/bot/',
     body: `<article class="wrap narrow prose"><h1 class="mono">applypilotbot</h1>
 <p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
-<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, SmartRecruiters and Workable provide for listing jobs, and companies' public Workday career sites.</li>
+<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby and Workable provide for listing jobs, and companies' public Workday career sites.</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
-<li>It reads each company at most once a day, with pauses between requests: at most two requests in flight per job-board provider, and one request a second across all Workday sites. It backs off when a server is busy or rate-limits it.</li>
+<li>It reads each company at most once a day, with pauses between requests: at most two requests in flight per job-board provider, and one request every 3 seconds across all Workday sites. It backs off when a server is busy or rate-limits it.</li>
 <li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>
 <li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li></ul>
 <h2 id="removal">Corrections and removal requests</h2><p>If you represent an employer and want a listing corrected or removed, or want your company left out entirely, contact ${mailto} with the company name and a job link. Removals are added to ${NAME}'s exclusion list, usually within 3 business days: excluded companies are no longer read and their jobs come off the site at the next nightly update.</p>
-<p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby, SmartRecruiters or Workable, whose robots.txt the provider controls, please use the contact above.</p>
+<p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby or Workable, whose robots.txt the provider controls, please use the contact above.</p>
 <p>To report a problem with a listing (a scam, a closed job, wrong details), use the same contact.</p></article>`,
   }),
 );

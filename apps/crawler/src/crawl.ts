@@ -178,6 +178,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   const excluded = new Set(opts.exclusions?.boards.map((b) => b.toLowerCase()) ?? []);
   const excludedCompanies = new Set(opts.exclusions?.companies.map((c) => c.toLowerCase()) ?? []);
 
+  const unreachableLogged = new Map<string, number>();
   const readOne = async ({ seed, prev }: (typeof planned)[number]) => {
     const key = seedKey(seed);
     const company = prev?.company ?? seed.name ?? nameFromSlug(seed.slug.split('/')[0]!);
@@ -196,6 +197,10 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     if (robots === 'unreachable') {
       // Not the board's fault and nothing changed: leave its state alone and try next run.
       report.boardsNotReached++;
+      const host = hostOf(seed);
+      const n = (unreachableLogged.get(host) ?? 0) + 1;
+      unreachableLogged.set(host, n);
+      if (n <= 3) log(`  ${key}: not reached (robots.txt unreadable)`);
       return;
     }
     if (robots === 'disallowed') {

@@ -3,7 +3,7 @@
  * Reads public job boards politely and saves one file per board under <dir>/boards.
  */
 import { readFile, writeFile } from 'node:fs/promises';
-import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { networkErrorText, PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { crawl } from './crawl.ts';
 import { Robots, BOT_TOKEN } from './robots.ts';
 import { FileStore, readExclusions } from './store.ts';
@@ -36,12 +36,16 @@ const store = new FileStore(stateDir);
 await store.init();
 let seeds = JSON.parse(await readFile(seedsFile, 'utf8')) as Seed[];
 if (only) seeds = seeds.filter((s) => s.ats === only);
+// SmartRecruiters' robots.txt allows only LinkedIn's crawler, so its boards are not read at all.
+const NOT_READ = new Set(['smartrecruiters']);
+seeds = seeds.filter((s) => !NOT_READ.has(s.ats));
 
 // Shared public APIs: at most ~3 requests a second each; every Workday career site shares one edge,
-// so all of Workday together (robots.txt included) gets one request a second.
+// so all of Workday together (robots.txt included) shares one slow lane.
+// Workday's shared edge rate-limits faster than one request every 3 seconds (seen from GitHub's runners).
 const groups = [
-  { hostSuffix: 'myworkdayjobs.com', minIntervalMs: 1000 },
-  { hostSuffix: 'myworkdaysite.com', minIntervalMs: 1000 },
+  { hostSuffix: 'myworkdayjobs.com', minIntervalMs: 3000 },
+  { hostSuffix: 'myworkdaysite.com', minIntervalMs: 3000 },
 ];
 const http = new PoliteHttp({
   userAgent,
@@ -51,12 +55,23 @@ const http = new PoliteHttp({
   retries: 2,
 });
 const robotsHttp = new PoliteHttp({ userAgent, minIntervalMs: 350, groups, timeoutMs: 15_000, retries: 1 });
+/** What robots.txt fetches returned, per provider, so a skipped provider says why in the log. */
+const robotsOutcomes = new Map<string, Map<string, number>>();
+const noteRobots = (url: string, outcome: string) => {
+  const host = new URL(url).host;
+  const key = /myworkday(jobs|site)\.com$/.test(host) ? 'myworkdayjobs.com' : host;
+  const m = robotsOutcomes.get(key) ?? new Map<string, number>();
+  m.set(outcome, (m.get(outcome) ?? 0) + 1);
+  robotsOutcomes.set(key, m);
+};
 const robots = new Robots(await store.readRobots(), new Date().toISOString().slice(0, 10), async (url) => {
   try {
     const res = await robotsHttp.request(url, { headers: { Accept: 'text/plain' } });
+    noteRobots(url, String(res.status));
     return { status: res.status, text: await res.text() };
   } catch (err) {
     const status = (err as { status?: number }).status;
+    noteRobots(url, typeof status === 'number' ? String(status) : `network: ${networkErrorText(err).slice(0, 60)}`);
     if (typeof status === 'number') return { status, text: '' };
     throw err;
   }
@@ -74,5 +89,7 @@ const report = await crawl({
   log: (l) => console.log(l),
   exclusions: await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname),
 });
+for (const [host, m] of robotsOutcomes) console.log(`robots.txt ${host}: ${[...m].map(([k, n]) => `${k} ×${n}`).join(', ')}`);
+if (report.rateLimited.length) console.log(`rate-limited this run: ${report.rateLimited.join(', ')}`);
 await store.writeRobots(robots.snapshot());
 await writeFile(`${stateDir}/last-crawl.json`, JSON.stringify(report, null, 2));
