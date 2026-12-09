@@ -2,6 +2,7 @@ import { HttpError, networkErrorText, type PoliteHttp } from '@applypilot/core/d
 import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { findSkills } from '@applypilot/core/ranking/skills.ts';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, statesIn, workplaceFrom } from './classify.ts';
 import type { Robots } from './robots.ts';
 import { hostOf, READERS } from './sources/index.ts';
@@ -63,7 +64,13 @@ export function backedOff(state: BoardState | null, today: string): boolean {
 export function cleanLocation(raw: string): string {
   const parts = raw.split(',').map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const out: string[] = [];
-  for (const p of parts) if (p.toLowerCase() !== out[out.length - 1]?.toLowerCase()) out.push(p);
+  for (const p of parts) {
+    const prev = out[out.length - 1];
+    if (p.toLowerCase() === prev?.toLowerCase()) continue;
+    // "CA, California": a state code followed by its own name says it twice.
+    if (prev && STATE_NAMES[prev.toUpperCase()]?.toLowerCase() === p.toLowerCase()) continue;
+    out.push(p);
+  }
   return out.join(', ');
 }
 

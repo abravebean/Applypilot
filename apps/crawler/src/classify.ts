@@ -6,7 +6,7 @@ import type { Field, Level, Workplace } from './types.ts';
  * "Nurse Manager" is healthcare before it is a manager, "Sales Engineer" is sales before engineering.
  */
 const FIELD_RULES: Array<[Field, RegExp]> = [
-  ['software', /\b(founding engineer|forward deployed engineer|ai engineer|ml engineer)\b/i],
+  ['software', /\b(founding engineer|forward deployed engineer|ai engineer|ml engineer|mts|member of technical staff|full[- ]?stack)\b/i],
   ['engineering', /\b(mechanical|electrical|civil|structural|aerospace|manufacturing|hardware|optical|avionics|propulsion|fluids?|thermal|rf|controls?|mechanisms|turbomachinery|flight dynamics|materials|process|chemical|industrial|reliability|systems) (design )?engineer/i],
   ['operations', /\b(ehs|environmental,? health|health and safety|safety manager)\b/i],
   ['science', /\b(post-?doc\w*|post doctoral)\b/i],
@@ -19,7 +19,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['data', /\b(ai trainer|rater|annotat\w*|evaluation specialist|data|analytics|analyst|business intelligence|bi developer|machine learning|ml|ai engineer|ai researcher|scientist, (ml|ai)|statistic\w*|quant|actuar\w*)\b/i],
   ['design', /\b(design(er)?|ux|ui|user research|researcher, ux|illustrat\w*|art director|creative director|animator|motion)\b/i],
   ['product', /\b(product manag\w*|product owner|program manag\w*|technical program|tpm|product lead|product operations|project manag\w*|scrum master)\b/i],
-  ['sales', /\b(sales|account executive|account manag|business development|bdr|sdr|partnerships?|solutions? (engineer|consultant)|pre-?sales|channel|territory|inside sales|relationship manager)\b/i],
+  ['sales', /\b(sales|account executive|account manag\w*|business development|bdr|sdr|partnerships?|solutions? (engineer|consultant)|pre-?sales|channel|territory|inside sales|relationship manager)\b/i],
   ['marketing', /\b(marketing|brand|content|copywrit\w*|seo|growth|communications|public relations|pr manager|social media|demand gen|lifecycle|community manager|editor|writer|journalist)\b/i],
   ['finance', /\b(trad(er|ing)|securities|finance|financial|accountant|accounting|account(s)? (payable|receivable)|controller|tax|audit(or)?|fp&a|treasury|payroll|bookkeep\w*|underwrit\w*|credit|loan|banker|investment|wealth|insurance|claims|billing|revenue)\b/i],
   ['legal', /\b(legal|counsel|attorney|lawyer|paralegal|compliance|privacy|regulatory|contracts?)\b/i],
@@ -27,7 +27,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['education', /\b(teacher|teaching|tutor|instructor|professor|lecturer|curriculum|education|school|principal|faculty|coach|librarian|para ?educator)\b/i],
   ['support', /\b(customer (support|success|service|experience)|support (specialist|engineer|agent|representative)|help ?desk|call center|client services|technical support|service desk)\b/i],
   ['it', /\b(database administrator|dba|erp|it (specialist|support|manager|administrator|analyst)|systems? administrator|sysadmin|network (engineer|administrator)|desktop support|information technology|it operations)\b/i],
-  ['software', /\b(software|developer|engineer(ing)? manager|frontend|front-end|backend|back-end|full ?stack|devops|sre|site reliability|platform engineer|infrastructure engineer|cloud engineer|mobile engineer|ios|android|web developer|programmer|firmware|embedded)\b/i],
+  ['software', /\b(software|developer|engineer(ing)? manager|frontend|front-end|backend|back-end|full[- ]?stack|devops|sre|site reliability|platform engineer|infrastructure engineer|cloud engineer|mobile engineer|ios|android|web developer|programmer|firmware|embedded)\b/i],
   ['science', /\b(scientist|research associate|chemist|biolog\w*|laborator\w*|lab |research(er)?|r&d|postdoc|physicist|geolog\w*)\b/i],
   ['engineering', /\b(engineer|engineering|mechanical|electrical|civil|hardware|manufacturing engineer|process engineer|chemical engineer|aerospace|structural|technician|technologist|tech \d|inspector|drafter|architect)\b/i],
   ['trades', /\b(electrician|plumber|hvac|mechanic|welder|machinist|carpenter|maintenance|installer|driver|cdl|warehouse|forklift|assembler|production (worker|associate)|operator|construction|field service|lineman|laborer|janitor|custodian|landscap\w*)\b/i],

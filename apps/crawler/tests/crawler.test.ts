@@ -341,11 +341,14 @@ describe('real-data fixes', () => {
     ['Software Engineer, Test & Automation', 'software'],
     ['QA Engineer', 'qa'],
     ['Registered Nurse - ICU', 'healthcare'],
+    ['Enterprise Account Manager', 'sales'],
+    ['MTS, Full-Stack Product Engineer', 'software'],
   ])('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 
   it('cleans repeated location parts', async () => {
     const { cleanLocation } = await import('../src/crawl.ts');
     expect(cleanLocation('San Carlos, California, California, United States')).toBe('San Carlos, California, United States');
     expect(cleanLocation('San Francisco , California')).toBe('San Francisco, California');
+    expect(cleanLocation('San Carlos, CA, California, United States')).toBe('San Carlos, CA, United States');
   });
 });
