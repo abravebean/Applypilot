@@ -269,6 +269,9 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   return match === undefined ? base : match / 100 * 3 + base * 0.5;
 }
 
+/** Relevance a company's 2nd, 3rd … job gives up, so results mix companies. */
+export const COMPANY_REPEAT_PENALTY = 0.12;
+
 export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Job[] {
   const out = [...jobs];
   if (f.sort === 'new') out.sort((a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title)); // '' (undated) sorts last
@@ -276,6 +279,16 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
   else {
     const score = new Map(out.map((j) => [j.id, relevance(j, f, today, matchOf?.(j))]));
     out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || b.posted.localeCompare(a.posted));
+    // Spread companies out: each further job from the same company drops a little, so one company with
+    // forty fresh postings doesn't fill the first page. Filtering to one company is unaffected (same drop for all).
+    const seen = new Map<string, number>();
+    const adjusted = new Map<string, number>();
+    for (const j of out) {
+      const n = seen.get(j.company) ?? 0;
+      seen.set(j.company, n + 1);
+      adjusted.set(j.id, score.get(j.id)! - COMPANY_REPEAT_PENALTY * n);
+    }
+    out.sort((a, b) => adjusted.get(b.id)! - adjusted.get(a.id)! || b.posted.localeCompare(a.posted));
   }
   return out;
 }

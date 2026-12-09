@@ -6,6 +6,9 @@ import type { Field, Level, Workplace } from './types.ts';
  * "Nurse Manager" is healthcare before it is a manager, "Sales Engineer" is sales before engineering.
  */
 const FIELD_RULES: Array<[Field, RegExp]> = [
+  ['software', /\b(founding engineer|forward deployed engineer|ai engineer|ml engineer)\b/i],
+  ['engineering', /\b(mechanical|electrical|civil|structural|aerospace|manufacturing|hardware|optical|avionics|propulsion|fluids?|thermal|rf|controls?|mechanisms|turbomachinery|flight dynamics|materials|process|chemical|industrial|reliability|systems) (design )?engineer/i],
+  ['operations', /\b(ehs|environmental,? health|health and safety|safety manager)\b/i],
   ['science', /\b(post-?doc\w*|post doctoral)\b/i],
   ['support', /\b(product support|technical care|technical support|customer care)\b/i],
   ['software', /\b(member of technical staff|applications? development|ai coder|ai builder)\b/i],
@@ -33,8 +36,17 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['admin', /\b(administrative|admin|assistant|receptionist|office manager|coordinator|clerk|secretary|data entry|executive assistant|scheduler)\b/i],
 ];
 
+/** The role itself, without the team or product after a comma, dash or bracket: "Optical Engineer, Communications" → "Optical Engineer". */
+export function coreRole(title: string): string {
+  return (title.split(/\s*,\s*|\s+[-–—|]\s+|\s*\(/)[0] ?? title).trim();
+}
+
+/** Job function: the core role decides first ("Product Designer, Analytics" is design), then the whole title. */
 export function fieldOf(title: string): Field {
-  for (const [field, re] of FIELD_RULES) if (re.test(title)) return field;
+  const core = coreRole(title);
+  for (const candidate of core && core !== title ? [core, title] : [title]) {
+    for (const [field, re] of FIELD_RULES) if (re.test(candidate)) return field;
+  }
   return 'other';
 }
 

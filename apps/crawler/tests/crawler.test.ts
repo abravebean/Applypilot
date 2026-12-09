@@ -330,3 +330,22 @@ describe('review fixes', () => {
     expect(isAllowed(r, '/x')).toBe(false);
   });
 });
+
+describe('real-data fixes', () => {
+  it.each([
+    ['Optical Engineer, Communications', 'engineering'],
+    ['Mechanical Design Engineer, Valves', 'engineering'],
+    ['Lead Product Designer, Analytics', 'design'],
+    ['Founding Engineer (AI/Agents)', 'software'],
+    ['Senior EHS Manager', 'operations'],
+    ['Software Engineer, Test & Automation', 'software'],
+    ['QA Engineer', 'qa'],
+    ['Registered Nurse - ICU', 'healthcare'],
+  ])('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+
+  it('cleans repeated location parts', async () => {
+    const { cleanLocation } = await import('../src/crawl.ts');
+    expect(cleanLocation('San Carlos, California, California, United States')).toBe('San Carlos, California, United States');
+    expect(cleanLocation('San Francisco , California')).toBe('San Francisco, California');
+  });
+});

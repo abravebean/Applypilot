@@ -59,6 +59,14 @@ export function backedOff(state: BoardState | null, today: string): boolean {
   return (Date.parse(today) - Date.parse(e.day)) / DAY < wait;
 }
 
+/** "San Carlos, California, California, United States" → "San Carlos, California, United States"; trims stray spaces. */
+export function cleanLocation(raw: string): string {
+  const parts = raw.split(',').map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out: string[] = [];
+  for (const p of parts) if (p.toLowerCase() !== out[out.length - 1]?.toLowerCase()) out.push(p);
+  return out.join(', ');
+}
+
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number } {
   const key = seedKey(seed);
@@ -77,6 +85,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     // A job is really new only if the board had been read before and didn't list it then.
     const reallyNew = !old && Boolean(prev?.since);
     if (reallyNew) newCount++;
+    const locations = p.locations.map(cleanLocation).filter(Boolean);
     const description = p.description.length > MAX_DESCRIPTION ? `${p.description.slice(0, MAX_DESCRIPTION)}…` : p.description;
     const pay = parsePay(`${title}\n${description}`);
     jobs.push({
@@ -85,10 +94,10 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       ats: seed.ats,
       company,
       title,
-      locations: p.locations,
-      states: [...new Set(p.locations.flatMap(statesIn))].sort(),
-      country: countryOf(p.locations),
-      workplace: workplaceFrom(p.locations, description, p.remote),
+      locations,
+      states: [...new Set(locations.flatMap(statesIn))].sort(),
+      country: countryOf(locations),
+      workplace: workplaceFrom(locations, description, p.remote),
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,

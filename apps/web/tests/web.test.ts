@@ -195,3 +195,12 @@ describe('review fixes', () => {
     expect(quickMatch(job({ title: 'Data Analyst', field: 'data', skills: ['sql'] }), p).matched).toEqual(['sql']);
   });
 });
+
+describe('relevant sort mixes companies', () => {
+  it('one company with many fresh jobs does not fill the top', () => {
+    const big = Array.from({ length: 20 }, (_, i) => job({ id: `b${i}`, company: 'Big Co', posted: today }));
+    const others = Array.from({ length: 5 }, (_, i) => job({ id: `o${i}`, company: `Other ${i}`, posted: '2026-12-07' }));
+    const top10 = sortJobs([...big, ...others], DEFAULT_FILTERS, today).slice(0, 10);
+    expect(new Set(top10.map((j) => j.company)).size).toBeGreaterThanOrEqual(5);
+  });
+});

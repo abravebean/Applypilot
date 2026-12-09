@@ -24,7 +24,8 @@ if (args[0] !== 'crawl') {
 function siteUrl(): string {
   if (process.env.SITE_URL) return process.env.SITE_URL;
   const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? 'abravebean/applypilot').split('/');
-  return `https://${owner!.toLowerCase()}.github.io/${repo!.toLowerCase()}`;
+  // Pages paths are case-sensitive: the repository name keeps its case.
+  return `https://${owner!.toLowerCase()}.github.io/${repo}`;
 }
 const userAgent = `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${siteUrl().replace(/\/$/, '')}/bot/)`;
 const stateDir = flag('state', 'data/state')!;

@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { FileStore, liveJobs, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { statesIn } from '@applypilot/crawler/src/classify.ts';
+import { fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import {
   DEFAULT_FILTERS,
@@ -40,7 +41,10 @@ const CONTACT = process.env.CONTACT_EMAIL ?? '';
 const REPO = process.env.REPO_URL ?? '';
 const NAME = 'ApplyPilot';
 
-export function toJob(j: IndexedJob, day: string): Job {
+export function toJob(raw: IndexedJob, day: string): Job {
+  // Classification is re-run at build time, so rule fixes reach every job tonight, not when its board is next read.
+  const locations = raw.locations.map(cleanLocation).filter(Boolean);
+  const j = { ...raw, locations, field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
   return {
@@ -97,7 +101,7 @@ writeFileSync(
 for (const j of indexed) {
   writeFileSync(
     join(out, 'd', `${j.id}.json`),
-    JSON.stringify({ ...toJob(j, today), locations: j.locations, description: j.description, url: j.url, ats: j.ats }),
+    JSON.stringify({ ...toJob(j, today), locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats }),
   );
 }
 
