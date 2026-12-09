@@ -92,8 +92,8 @@ export class Robots {
   private fresh(e: RobotsCacheEntry | undefined): boolean {
     if (!e) return false;
     const age = (Date.parse(this.today) - Date.parse(e.day)) / 86_400_000;
-    // An unreachable robots.txt is retried the next day, not trusted for a week.
-    return age < (e.rules === 'unreachable' ? 1 : ROBOTS_MAX_AGE_DAYS);
+    // An unreachable robots.txt (from an older saved state) is asked again; real answers last a week.
+    return e.rules !== 'unreachable' && age < ROBOTS_MAX_AGE_DAYS;
   }
 
   private async load(host: string): Promise<RobotsCacheEntry> {
@@ -117,6 +117,7 @@ export class Robots {
     const u = new URL(url);
     let entry = this.cache[u.host];
     if (!this.fresh(entry)) {
+      // One fetch per host per run (an unreachable host isn't asked again for each of its boards).
       let p = this.inflight.get(u.host);
       if (!p) {
         p = this.load(u.host);
@@ -132,7 +133,8 @@ export class Robots {
     return (await this.check(url)) === 'allowed';
   }
 
+  /** What to save for the next run: real answers only. "Unreachable" is asked again next run, never carried over. */
   snapshot(): Record<string, RobotsCacheEntry> {
-    return this.cache;
+    return Object.fromEntries(Object.entries(this.cache).filter(([, e]) => e.rules !== 'unreachable'));
   }
 }

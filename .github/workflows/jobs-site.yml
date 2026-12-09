@@ -11,6 +11,9 @@ on:
       budget:
         description: Minutes the crawler may spend reading boards
         default: '150'
+      only:
+        description: Read only one board system (greenhouse, lever, ashby, workable, workday); empty for all
+        default: ''
       force:
         description: Publish even if the job count dropped by more than 30%
         type: boolean
@@ -79,10 +82,13 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           BUDGET: ${{ github.event.inputs.budget }}
+          ONLY: ${{ github.event.inputs.only }}
         run: |
           budget="${BUDGET:-150}"
           case "$budget" in ''|*[!0-9]*) echo "budget must be a whole number of minutes"; exit 1;; esac
-          node apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget"
+          only=()
+          case "$ONLY" in '') ;; greenhouse|lever|ashby|workable|workday) only=(--only "$ONLY");; *) echo "unknown board system: $ONLY"; exit 1;; esac
+          node apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget" "${only[@]}"
 
       - name: Save crawl state
         # Saved even if a later step fails, but only when this run crawled (pushes change nothing).
