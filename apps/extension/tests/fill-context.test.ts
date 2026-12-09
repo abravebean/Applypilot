@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
+import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { fillContextFor, samePosting } from '../src/fill-context.ts';
+import { refreshFeed } from '../src/feed.ts';
+import { getConfig, saveSetup } from '../src/profile.ts';
+import { memoryKV } from '../src/store.ts';
+import { boardFetch, nurseSetup } from './helpers.ts';
+
+describe('fill context for a form filler', () => {
+  it('matches a form page to its job, including Greenhouse embeds and /apply steps', () => {
+    const job = 'https://job-boards.greenhouse.io/denverhealth/jobs/101';
+    expect(samePosting('https://job-boards.greenhouse.io/denverhealth/jobs/101?gh_src=x#app', job)).toBe(true);
+    expect(samePosting('https://jobs.lever.co/acme/abc-123/apply', 'https://jobs.lever.co/acme/abc-123')).toBe(true);
+    expect(samePosting('https://job-boards.greenhouse.io/denverhealth/jobs/1010', job)).toBe(false);
+    expect(samePosting('not a url', job)).toBe(false);
+    // Company career pages tell jobs apart by query: one Acme page must not match another Acme job.
+    expect(samePosting('https://acme.com/careers?gh_jid=456', 'https://acme.com/careers?gh_jid=123')).toBe(false);
+    expect(samePosting('https://acme.com/careers?gh_jid=123&utm_source=x', 'https://acme.com/careers?gh_jid=123')).toBe(true);
+    expect(samePosting('https://acme.com/careers/other', 'https://acme.com/careers')).toBe(false);
+  });
+
+  it('gives the filler her answers and this job\'s one-page resume as a file; nothing before setup', async () => {
+    const kv = memoryKV();
+    expect(await fillContextFor(kv, 'https://job-boards.greenhouse.io/denverhealth/jobs/101')).toBeNull();
+    await saveSetup(kv, await nurseSetup());
+    await refreshFeed(kv, (await getConfig(kv))!, new PoliteHttp({ userAgent: 't', minIntervalMs: 0, fetchImpl: boardFetch() }));
+    const ctx = (await fillContextFor(kv, 'https://job-boards.greenhouse.io/embed/job_app?for=denverhealth&token=101'))!;
+    expect(ctx.job?.title).toBe('Registered Nurse - Telemetry');
+    expect(ctx.config.answers.work_authorization.authorized_to_work_in_us).toBe(true);
+    expect(Object.values(ctx.config.answers.eeo).every((v) => v === 'decline')).toBe(true);
+    expect(ctx.resume?.name).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect((await PDFDocument.load(await ctx.resume!.file.arrayBuffer())).getPageCount()).toBe(1);
+    // A form for a job she never saw still gets her answers, but no guessed resume.
+    const other = (await fillContextFor(kv, 'https://jobs.lever.co/acme/xyz'))!;
+    expect(other.job).toBeNull();
+    expect(other.resume).toBeNull();
+  });
+});

@@ -1,0 +1,127 @@
+/**
+ * The shared job index holds public job postings only. Nothing about any job seeker is ever stored here:
+ * matching a person to these jobs happens in that person's own browser.
+ */
+
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'workday';
+
+/** One company job board to read. */
+export interface Seed {
+  ats: Ats;
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable) or Workday "tenant/site". */
+  slug: string;
+  /** Workday only: the career site's host, e.g. acme.wd5.myworkdayjobs.com. */
+  host?: string;
+  /** Company name when a seed list gave one; otherwise the board's own name or the slug. */
+  name?: string;
+}
+
+export const seedKey = (s: Seed) => `${s.ats}:${s.slug}`.toLowerCase();
+
+/** Companies and jobs taken out at an employer's request; the crawler skips them and the site never lists them. */
+export interface Exclusions {
+  /** Board keys, e.g. "greenhouse:acme". */
+  boards: string[];
+  /** Company names, compared case-insensitively. */
+  companies: string[];
+  /** Job ids. */
+  jobs: string[];
+}
+
+/** A posting as one board listed it, before classification. */
+export interface Posting {
+  sourceJobId: string;
+  title: string;
+  locations: string[];
+  /** Plain text; empty when the board's list doesn't include it (Workday, SmartRecruiters). */
+  description: string;
+  url: string;
+  /** ISO date when the board says when it was posted. */
+  postedAt: string | null;
+  /** True when the board itself marks the job remote. */
+  remote?: boolean;
+}
+
+/** What one board read returned. */
+export interface BoardRead {
+  /** Name the board reports for the company, when it reports one. */
+  company?: string;
+  postings: Posting[];
+  /** True when the board has more jobs than one night's page cap reads. */
+  truncated?: boolean;
+}
+
+export type Field =
+  | 'software'
+  | 'data'
+  | 'qa'
+  | 'security'
+  | 'it'
+  | 'product'
+  | 'design'
+  | 'healthcare'
+  | 'finance'
+  | 'sales'
+  | 'marketing'
+  | 'support'
+  | 'operations'
+  | 'people'
+  | 'legal'
+  | 'education'
+  | 'engineering'
+  | 'trades'
+  | 'hospitality'
+  | 'admin'
+  | 'science'
+  | 'other';
+
+export type Level = 'intern' | 'entry' | 'mid' | 'senior' | 'lead';
+export type Workplace = 'remote' | 'hybrid' | 'onsite';
+
+/** One job in the index, as stored per board between runs. */
+export interface IndexedJob {
+  /** Stable short id: same posting, same id, every day. */
+  id: string;
+  board: string;
+  ats: Ats;
+  company: string;
+  title: string;
+  locations: string[];
+  /** US state codes the locations name. */
+  states: string[];
+  /** 'us' when every location is in the US or remote-US; 'intl' when none is; 'mixed' or 'unknown' otherwise. */
+  country: 'us' | 'intl' | 'mixed' | 'unknown';
+  workplace: Workplace;
+  field: Field;
+  level: Level;
+  pay: { min: number; max: number; period: 'year' | 'hour' } | null;
+  yearsMin: number | null;
+  /** Built-in skill names the posting mentions (for fast matching before the full text loads). */
+  skills: string[];
+  description: string;
+  url: string;
+  postedAt: string | null;
+  /** First day this index saw the posting (yyyy-mm-dd). */
+  firstSeen: string;
+  /**
+   * True when firstSeen is a real "appeared on" date: the board had been read before and this job wasn't on it.
+   * On a board's first read every job is "first seen" that day, which says nothing about when it was posted.
+   */
+  firstSeenIsNew: boolean;
+  /** Last day a successful read of its board still listed it. */
+  lastSeen: string;
+}
+
+/** Everything known about one board, saved between runs. */
+export interface BoardState {
+  key: string;
+  seed: Seed;
+  company: string;
+  /** Last successful read (yyyy-mm-dd), null if never. */
+  lastRead: string | null;
+  /** First successful read (yyyy-mm-dd). */
+  since?: string | null;
+  /** Last failure, kept to stop retrying dead boards every day. */
+  lastError: { day: string; status: number | null; message: string; count: number } | null;
+  jobs: IndexedJob[];
+}

@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyPilot",
+  "short_name": "ApplyPilot",
+  "version": "0.2.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnph7/DFbvyNi9hho8xMTdpRrGg7Jz2LNVPlWT1n3Mjwy+QcWwGcpVszBdSPhvWusdXym7JhEHr8RQMoNXIXmwBTjKrfpPWljpRzI+YqvFWh0SLwqV4AlrlOS6VYwUFL7Z/N+cspvlZvsxewRG4eAvDGd9HeQyhteUiENa1xqFqzLEU/rKHpaWYKP9HrqEEbYjEocNCs3e+UsEYnjJ58z4COEtgJjnbDqTVSp8nHPVqTR3WlJgjpF8Os0HYIbTW5YRRoN/tFh52KlCug3OAnHjNm3a9pnx16T4AL4vrPsomZ0lyn39mtoykie4JeLxgJDH5fUn5w+HZKU+auwQCY8QQIDAQAB",
+  "description": "Find jobs in your field, see how well each fits your resume, get a truthful one-page resume for it, and fill the company's form for you to review.",
+  "action": {
+    "default_title": "Open ApplyPilot",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://boards-api.greenhouse.io/*",
+    "https://api.lever.co/*",
+    "https://api.ashbyhq.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "minimum_chrome_version": "120"
+}

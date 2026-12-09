@@ -1,0 +1,6 @@
+{
+  "_readme": "Employers that asked to be removed. boards: board keys (\"greenhouse:acme\"); companies: names as listed; jobs: job ids from the job page URL. The crawler stops reading these boards and the site never lists these jobs.",
+  "boards": [],
+  "companies": [],
+  "jobs": []
+}

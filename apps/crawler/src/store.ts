@@ -1,0 +1,100 @@
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { StateStore } from './crawl.ts';
+import type { RobotsCacheEntry } from './robots.ts';
+import type { BoardState, Exclusions, IndexedJob } from './types.ts';
+
+const safe = (key: string) => key.replace(/[^a-z0-9._-]/gi, '_');
+
+async function writeAtomic(path: string, data: string) {
+  const tmp = `${path}.tmp`;
+  await writeFile(tmp, data);
+  await rename(tmp, path);
+}
+
+/** One JSON file per board under <dir>/boards, so a run that stops halfway loses nothing it already read. */
+export class FileStore implements StateStore {
+  private readonly dir: string;
+  constructor(dir: string) {
+    this.dir = dir;
+  }
+
+  async init() {
+    await mkdir(join(this.dir, 'boards'), { recursive: true });
+  }
+
+  async readBoard(key: string): Promise<BoardState | null> {
+    try {
+      return JSON.parse(await readFile(join(this.dir, 'boards', `${safe(key)}.json`), 'utf8')) as BoardState;
+    } catch {
+      return null;
+    }
+  }
+
+  async writeBoard(state: BoardState): Promise<void> {
+    await writeAtomic(join(this.dir, 'boards', `${safe(state.key)}.json`), JSON.stringify(state));
+  }
+
+  async *boards(): AsyncGenerator<BoardState> {
+    let names: string[] = [];
+    try {
+      names = await readdir(join(this.dir, 'boards'));
+    } catch {
+      return;
+    }
+    for (const n of names.sort()) {
+      if (!n.endsWith('.json')) continue;
+      try {
+        yield JSON.parse(await readFile(join(this.dir, 'boards', n), 'utf8')) as BoardState;
+      } catch {
+        // A half-written file from a killed run: skip it; the board is read again next run.
+      }
+    }
+  }
+
+  async readRobots(): Promise<Record<string, RobotsCacheEntry>> {
+    try {
+      return JSON.parse(await readFile(join(this.dir, 'robots.json'), 'utf8'));
+    } catch {
+      return {};
+    }
+  }
+
+  async writeRobots(cache: Record<string, RobotsCacheEntry>) {
+    await writeAtomic(join(this.dir, 'robots.json'), JSON.stringify(cache));
+  }
+}
+
+/** Jobs shown on the site: still listed by a board read in the last STALE_DAYS days. */
+export const STALE_DAYS = 10;
+
+export function isLive(job: IndexedJob, today: string): boolean {
+  return (Date.parse(today) - Date.parse(job.lastSeen)) / 86_400_000 <= STALE_DAYS;
+}
+
+/**
+ * A posted date the site can trust, or null: the board's own date when it's sane (not in the future, not
+ * before 2015), else the day the job appeared on a board we were already reading. Never "today" just
+ * because this is the first time the index looked.
+ */
+export function postedDay(job: IndexedJob, today: string): string | null {
+  const p = job.postedAt?.slice(0, 10);
+  if (p && /^\d{4}-\d{2}-\d{2}$/.test(p) && p <= today && p >= '2015-01-01') return p;
+  return job.firstSeenIsNew ? job.firstSeen : null;
+}
+
+/** Previously saved exclusions; a missing file means none. */
+export async function readExclusions(path: string): Promise<Exclusions> {
+  try {
+    const e = JSON.parse(await readFile(path, 'utf8')) as Partial<Exclusions>;
+    return { boards: e.boards ?? [], companies: e.companies ?? [], jobs: e.jobs ?? [] };
+  } catch {
+    return { boards: [], companies: [], jobs: [] };
+  }
+}
+
+export async function liveJobs(store: FileStore, today: string): Promise<IndexedJob[]> {
+  const out: IndexedJob[] = [];
+  for await (const b of store.boards()) for (const j of b.jobs) if (isLive(j, today)) out.push(j);
+  return out;
+}

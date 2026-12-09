@@ -1,0 +1,222 @@
+import type { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
+import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
+import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
+import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sources/lever.ts';
+import type { RawJob } from '@applypilot/core/discovery/types.ts';
+import type { Ats, BoardRead, Posting, Seed } from '../types.ts';
+
+/** One request at most per this many postings is the point of list-level reads: no per-job detail calls. */
+export const WORKDAY_PAGE = 20;
+export const WORKDAY_MAX_PAGES = 25;
+export const SMARTRECRUITERS_PAGE = 100;
+export const SMARTRECRUITERS_MAX_PAGES = 10;
+
+export interface ReadContext {
+  http: PoliteHttp;
+  now: Date;
+  /** Company name already known (seed list or an earlier read); saves Greenhouse's separate name request. */
+  knownCompany?: string;
+}
+
+const employer = (seed: Seed) => ({ name: seed.name ?? seed.slug, ats: seed.ats as never, board: seed.slug });
+const fromRaw = (r: RawJob, remote?: boolean): Posting => ({
+  sourceJobId: r.sourceJobId,
+  title: r.title,
+  locations: r.locations,
+  description: r.descriptionText,
+  url: r.listingUrl,
+  postedAt: r.postedAt,
+  ...(remote === undefined ? {} : { remote }),
+});
+
+async function greenhouse(seed: Seed, { http, knownCompany }: ReadContext): Promise<BoardRead> {
+  const slug = encodeURIComponent(seed.slug);
+  const data = await http.json<GreenhouseResponse & { meta?: unknown }>(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`);
+  let company: string | undefined;
+  if (!knownCompany) {
+    try {
+      company = (await http.json<{ name?: string }>(`https://boards-api.greenhouse.io/v1/boards/${slug}`)).name || undefined;
+    } catch {
+      // The name is a nicety; the jobs are what matter.
+    }
+  }
+  // Only first_published is a posting date: updated_at changes whenever the company edits the job.
+  const published = new Map(data.jobs.map((j) => [String(j.id), j.first_published ?? null]));
+  return { company, postings: parseGreenhouse(data, employer(seed)).map((r) => ({ ...fromRaw(r), postedAt: published.get(r.sourceJobId) ?? null })) };
+}
+
+async function lever(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const data = await http.json<LeverResponse>(`https://api.lever.co/v0/postings/${encodeURIComponent(seed.slug)}?mode=json`);
+  return { postings: parseLever(data, employer(seed)).map((r, i) => fromRaw(r, data[i]?.workplaceType === 'remote' ? true : undefined)) };
+}
+
+async function ashby(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const data = await http.json<AshbyResponse & { jobBoard?: { name?: string } }>(
+    `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(seed.slug)}?includeCompensation=true`,
+  );
+  return { postings: parseAshby(data, employer(seed)).map((r) => fromRaw(r)) };
+}
+
+interface SrList {
+  totalFound?: number;
+  content: Array<{
+    id: string;
+    name: string;
+    releasedDate?: string;
+    company?: { name?: string };
+    location?: { city?: string; region?: string; country?: string; remote?: boolean; fullLocation?: string };
+  }>;
+}
+
+export function parseSmartRecruitersList(data: SrList, slug: string): BoardRead {
+  return {
+    company: data.content[0]?.company?.name,
+    postings: data.content.map((p) => {
+      const l = p.location ?? {};
+      const where = l.fullLocation || [l.city, l.region, l.country?.toUpperCase()].filter(Boolean).join(', ');
+      const locations = [where, ...(l.remote ? [`Remote (${l.country?.toUpperCase() ?? 'unspecified'})`] : [])].filter(Boolean);
+      return {
+        sourceJobId: p.id,
+        title: p.name,
+        locations,
+        description: '',
+        url: `https://jobs.smartrecruiters.com/${encodeURIComponent(slug)}/${encodeURIComponent(p.id)}`,
+        postedAt: p.releasedDate ?? null,
+        ...(l.remote ? { remote: true } : {}),
+      };
+    }),
+  };
+}
+
+async function smartrecruiters(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const out: BoardRead = { postings: [] };
+  for (let page = 0; page < SMARTRECRUITERS_MAX_PAGES; page++) {
+    const offset = page * SMARTRECRUITERS_PAGE;
+    const url = `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(seed.slug)}/postings?limit=${SMARTRECRUITERS_PAGE}&offset=${offset}`;
+    const data = await http.json<SrList>(url);
+    const read = parseSmartRecruitersList(data, seed.slug);
+    out.company ??= read.company;
+    out.postings.push(...read.postings);
+    if (data.content.length < SMARTRECRUITERS_PAGE || offset + SMARTRECRUITERS_PAGE >= (data.totalFound ?? 0)) return out;
+  }
+  out.truncated = true;
+  return out;
+}
+
+interface WorkableAccount {
+  name?: string;
+  jobs: Array<{
+    title: string;
+    shortcode: string;
+    url?: string;
+    shortlink?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    telecommuting?: boolean;
+    published_on?: string;
+    created_at?: string;
+    description?: string;
+    locations?: Array<{ city?: string; region?: string; country?: string }>;
+  }>;
+}
+
+export function parseWorkable(data: WorkableAccount, slug: string): BoardRead {
+  return {
+    company: data.name,
+    postings: data.jobs.map((j) => {
+      const places = j.locations?.length ? j.locations.map((l) => [l.city, l.region, l.country].filter(Boolean).join(', ')) : [[j.city, j.state, j.country].filter(Boolean).join(', ')];
+      const locations = [...places.filter(Boolean), ...(j.telecommuting ? [`Remote (${j.country ?? 'unspecified'})`] : [])];
+      return {
+        sourceJobId: j.shortcode,
+        title: j.title,
+        locations,
+        description: htmlToText(j.description ?? ''),
+        url: j.url ?? `https://apply.workable.com/${encodeURIComponent(slug)}/j/${encodeURIComponent(j.shortcode)}/`,
+        postedAt: j.published_on ?? j.created_at ?? null,
+        ...(j.telecommuting ? { remote: true } : {}),
+      };
+    }),
+  };
+}
+
+async function workable(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const data = await http.json<WorkableAccount>(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(seed.slug)}?details=true`);
+  return parseWorkable(data, seed.slug);
+}
+
+interface WorkdayList {
+  total: number;
+  jobPostings: Array<{ title: string; externalPath: string; locationsText?: string; postedOn?: string; remoteType?: string }>;
+}
+
+/** "Posted Today", "Posted Yesterday", "Posted 3 Days Ago", "Posted 30+ Days Ago" → a date, or null. */
+export function workdayPostedOn(text: string | undefined, now: Date): string | null {
+  if (!text) return null;
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+  if (/today/i.test(text)) return day(0);
+  if (/yesterday/i.test(text)) return day(1);
+  const m = /(\d+)(\+)?\s*days?\s*ago/i.exec(text);
+  if (!m) return null;
+  // "30+ days" only says "a month or more": keep it unknown rather than invent a date.
+  return m[2] ? null : day(Number(m[1]));
+}
+
+export function parseWorkdayList(data: WorkdayList, host: string, site: string, now: Date): Posting[] {
+  return data.jobPostings
+    .filter((p) => p.title && p.externalPath)
+    .map((p) => ({
+      sourceJobId: p.externalPath,
+      title: p.title,
+      // "2 Locations" says nothing useful about where.
+      locations: p.locationsText && !/^\d+\s+locations?$/i.test(p.locationsText) ? [p.locationsText] : [],
+      description: '',
+      url: `https://${host}/${site}${p.externalPath}`,
+      postedAt: workdayPostedOn(p.postedOn, now),
+      ...(p.remoteType && /remote/i.test(p.remoteType) ? { remote: true } : {}),
+    }));
+}
+
+async function workday(seed: Seed, { http, now }: ReadContext): Promise<BoardRead> {
+  const [tenant, site] = seed.slug.split('/') as [string, string];
+  const host = seed.host!;
+  const base = `https://${host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
+  const postings: Posting[] = [];
+  // Workday reports the total on the first page only (later pages may say 0), so keep the first one.
+  let total = Infinity;
+  for (let page = 0; page < WORKDAY_MAX_PAGES; page++) {
+    const data = await http.postJson<WorkdayList>(base, { appliedFacets: {}, limit: WORKDAY_PAGE, offset: page * WORKDAY_PAGE, searchText: '' });
+    if (page === 0 && Number.isFinite(data.total) && data.total > 0) total = data.total;
+    postings.push(...parseWorkdayList(data, host, site, now));
+    if (data.jobPostings.length < WORKDAY_PAGE || (page + 1) * WORKDAY_PAGE >= total) return { postings };
+  }
+  return { postings, truncated: true };
+}
+
+export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
+  greenhouse,
+  lever,
+  ashby,
+  smartrecruiters,
+  workable,
+  workday,
+};
+
+/** The host each board's requests go to, so different hosts can be read in parallel. */
+export function hostOf(seed: Seed): string {
+  switch (seed.ats) {
+    case 'greenhouse':
+      return 'boards-api.greenhouse.io';
+    case 'lever':
+      return 'api.lever.co';
+    case 'ashby':
+      return 'api.ashbyhq.com';
+    case 'smartrecruiters':
+      return 'api.smartrecruiters.com';
+    case 'workable':
+      return 'apply.workable.com';
+    case 'workday':
+      return 'myworkdayjobs.com';
+  }
+}

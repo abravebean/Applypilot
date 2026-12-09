@@ -1,0 +1,149 @@
+/**
+ * Resume matching, run only in the visitor's browser. The profile it uses is built from their resume on
+ * their device and saved only in that browser's storage; the site never receives it.
+ */
+import type { ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
+import { askedSkills } from '@applypilot/core/ranking/score.ts';
+import { findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
+import { fieldOf } from '@applypilot/crawler/src/classify.ts';
+import type { Field } from '@applypilot/crawler/src/types.ts';
+import type { Job } from './shared.ts';
+
+export interface MatchProfile {
+  v: 1;
+  /** Job titles from the resume, newest first, plus any the person added. */
+  titles: string[];
+  /** Skill items exactly as the resume lists them (used to recognise skills the built-in list lacks). */
+  skillItems: string[];
+  /** Every skill found anywhere in the resume, canonical names. */
+  skills: string[];
+  years: number;
+  /** US states the person wants to work in; empty means anywhere. */
+  states: string[];
+  remoteOk: boolean;
+}
+
+export function profileFromDraft(d: ResumeDraft): MatchProfile {
+  const m = d.master;
+  const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
+  const text = [
+    ...m.summaries.map((s) => s.text),
+    ...skillItems,
+    ...m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]),
+    ...m.projects.flatMap((p) => p.bullets.map((b) => b.text)),
+    ...m.certifications,
+  ].join('\n');
+  // Only skills the resume itself names. Implied ones (PostgreSQL → SQL) are added at scoring time, never shown as "on your resume".
+  const skills = findSkills(text, resumeSkillDefs(skillItems));
+  return {
+    v: 1,
+    titles: [...new Set(m.experience.map((e) => e.title.trim()).filter(Boolean))].slice(0, 6),
+    skillItems,
+    skills: [...skills].sort(),
+    years: d.experienceYears,
+    states: [],
+    remoteOk: true,
+  };
+}
+
+const LEVEL_WORDS = /\b(senior|sr|junior|jr|lead|principal|staff|intern|associate|assistant|i{1,3}|iv|\d)\b/gi;
+const STOP = new Set(['and', 'of', 'the', 'for', 'to', 'in', 'a', 'an', '&', '-', 'with']);
+const contentWords = (t: string) =>
+  new Set(t.toLowerCase().replace(LEVEL_WORDS, ' ').split(/[^a-z0-9+#]+/).filter((w) => w.length > 1 && !STOP.has(w)));
+
+/** 0..1: how close a posting's title is to a title the person has held. */
+export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
+  // Compare whole titles and their core role ("Registered Nurse" in "Registered Nurse, Telemetry").
+  const core = (t: string) => t.split(/\s*[,(|–—-]\s+|\s*[,(|]\s*/)[0] ?? t;
+  const overlap = (a: Set<string>, b: Set<string>) => {
+    if (!a.size || !b.size) return 0;
+    let shared = 0;
+    for (const w of a) if (b.has(w)) shared++;
+    return shared / Math.min(a.size, b.size);
+  };
+  const jw = contentWords(jobTitle);
+  const jc = contentWords(core(jobTitle));
+  let best = 0;
+  for (const t of titles) best = Math.max(best, overlap(contentWords(t), jw), overlap(contentWords(core(t)), jc));
+  if (best < 0.6 && myFields.has(jobField) && jobField !== 'other') best = Math.max(best, 0.6);
+  return Math.min(1, best);
+}
+
+function seniorityFit(job: Pick<Job, 'yearsMin' | 'level'>, years: number): number {
+  let s = job.yearsMin === null ? 0.8 : job.yearsMin <= years ? 1 : Math.max(0, 1 - 0.3 * (job.yearsMin - years));
+  if (job.level === 'lead' && years < 5) s -= 0.4;
+  else if (job.level === 'senior' && years < 3) s -= 0.3;
+  else if (job.level === 'intern' && years >= 2) s -= 0.5;
+  return Math.max(0, s);
+}
+
+function locationFit(job: Pick<Job, 'workplace' | 'states' | 'country'>, p: MatchProfile): number {
+  if (job.country === 'intl') return 0;
+  if (job.workplace === 'remote') return p.remoteOk ? 1 : 0.5;
+  if (!p.states.length) return 0.8;
+  return job.states.some((s) => p.states.includes(s)) ? 1 : 0.1;
+}
+
+export interface Match {
+  score: number;
+  matched: string[];
+  missing: string[];
+  /** True once the full posting text was used; false for the quick, title-and-tags estimate. */
+  full: boolean;
+}
+
+const W = { skills: 40, title: 30, seniority: 20, location: 10 };
+/** Postings naming fewer skills than this give proportionally less skill credit (one tool is weak evidence). */
+const MIN_EVIDENCE = 3;
+
+/**
+ * A job in another line of work isn't a fit however senior or nearby it is: when neither the title nor
+ * the field matches anything the person has done, the score is cut to 40% of the sum.
+ */
+export const OFF_FIELD = 0.4;
+
+function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
+  const title = titleFit(job.title, p.titles, myFields, job.field);
+  const sum = W.skills * skillPart + W.title * title + W.seniority * seniorityFit(job, p.years) + W.location * locationFit(job, p);
+  const offField = title < 0.3 && !myFields.has(job.field);
+  return Math.round(offField ? sum * OFF_FIELD : sum);
+}
+
+export const fieldsOf = (p: MatchProfile) => new Set(p.titles.map(fieldOf));
+
+/** Fast estimate for every job, from the title and the skills the index lists. */
+const scoringSkills = (p: MatchProfile) => withImplied(new Set(p.skills));
+
+export function quickMatch(job: Job, p: MatchProfile, myFields = fieldsOf(p)): Match {
+  const mine = scoringSkills(p);
+  const matched = job.skills.filter((s) => mine.has(s));
+  const missing = job.skills.filter((s) => !mine.has(s));
+  const part = job.skills.length === 0 ? 0.4 : (matched.length / job.skills.length) * Math.min(1, job.skills.length / MIN_EVIDENCE);
+  return { score: combine(part, job, p, myFields), matched, missing, full: false };
+}
+
+/**
+ * The real score once a posting's full text is loaded: skills weighted by where they appear
+ * (requirements count more than nice-to-haves), including skills from the person's own resume
+ * that the built-in list doesn't know ("Epic EHR", "QuickBooks").
+ */
+export function fullMatch(job: Job, description: string, p: MatchProfile, myFields = fieldsOf(p)): Match {
+  const extra = resumeSkillDefs(p.skillItems);
+  const asked = askedSkills(job.title, description, extra);
+  const mine = scoringSkills(p);
+  let total = 0;
+  let got = 0;
+  const matched: Array<[string, number]> = [];
+  const missing: Array<[string, number]> = [];
+  for (const [skill, ctx] of asked) {
+    const w = ctx * (SKILL_KIND.get(skill) === 'practice' ? 0.5 : 1);
+    total += w;
+    if (mine.has(skill)) {
+      got += w;
+      matched.push([skill, w]);
+    } else missing.push([skill, w]);
+  }
+  const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
+  const by = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0]);
+  return { score: combine(part, job, p, myFields), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
+}

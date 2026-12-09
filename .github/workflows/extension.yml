@@ -1,0 +1,93 @@
+# Every push to main that touches the extension or core: test, build, and (once the Chrome Web Store
+# secrets exist) upload and publish a new version. Chrome then updates everyone's copy by itself.
+# One-time setup: apps/extension/RELEASING.md
+name: Extension
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/extension/**', 'packages/core/**', 'package-lock.json', '.github/workflows/extension.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-release
+  cancel-in-progress: false
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1' # the parked desktop app's dependency; not needed here
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Core tests
+        run: npm test -w @applypilot/core
+      - name: Type-check and build the extension
+        working-directory: apps/extension
+        run: npx tsc --noEmit && node build.mjs
+      - name: Extension tests (unit + end to end in Chromium)
+        working-directory: apps/extension
+        run: xvfb-run -a npx vitest run
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Build the store version
+        working-directory: apps/extension
+        run: |
+          node build.mjs
+          # The store gives the item its own ID: the pinned development key must not be uploaded.
+          # Each upload needs a higher version: major.minor from the manifest, patch = this run's number.
+          node -e "
+            const fs = require('fs'); const p = 'dist/manifest.json'; const m = JSON.parse(fs.readFileSync(p));
+            delete m.key;
+            const [a, b] = m.version.split('.');
+            m.version = a + '.' + b + '.' + process.env.GITHUB_RUN_NUMBER;
+            fs.writeFileSync(p, JSON.stringify(m, null, 2));
+            console.log('Version', m.version);
+          "
+          cd dist && zip -qr ../applypilot-extension.zip . -x '*.map'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: applypilot-extension
+          path: apps/extension/applypilot-extension.zip
+      - name: Upload and publish to the Chrome Web Store
+        env:
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        working-directory: apps/extension
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$REFRESH_TOKEN" ] || [ -z "$PUBLISHER_ID" ] || [ -z "$EXTENSION_ID" ]; then
+            echo "::notice::Chrome Web Store secrets are not set yet: built and tested only. See apps/extension/RELEASING.md."
+            exit 0
+          fi
+          TOKEN=$(curl -sf https://oauth2.googleapis.com/token \
+            -d client_id="$CLIENT_ID" -d client_secret="$CLIENT_SECRET" \
+            -d refresh_token="$REFRESH_TOKEN" -d grant_type=refresh_token | jq -r .access_token)
+          [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "::error::Could not get an access token (check the CWS_* secrets)"; exit 1; }
+          BASE=https://chromewebstore.googleapis.com
+          UP=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -T applypilot-extension.zip \
+            "$BASE/upload/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:upload")
+          echo "Upload: $UP"
+          echo "$UP" | grep -qi 'fail\|error' && { echo "::error::Upload rejected"; exit 1; }
+          PUB=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' \
+            "$BASE/v2/publishers/$PUBLISHER_ID/items/$EXTENSION_ID:publish")
+          echo "Publish: $PUB"
+          echo "$PUB" | grep -qi '"error"' && { echo "::error::Publish rejected"; exit 1; }
+          echo "::notice::Submitted for review. Once approved, Chrome updates everyone's copy automatically."

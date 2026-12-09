@@ -1,0 +1,30 @@
+/** HTML pieces shared by the build (first page, rendered ahead of time) and the browser. */
+import { esc, FIELD_LABELS, formatPay, jobType, locationLabel, postedLabel, type Job } from './shared.ts';
+
+export function initials(company: string): string {
+  const w = company.replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/);
+  return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
+}
+
+/** A stable soft colour per company for its initials badge (no logos are copied from anyone). */
+export function hue(company: string): number {
+  let h = 0;
+  for (const c of company) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+}
+
+export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean }, state?: 'saved' | 'applied'): string {
+  const pay = formatPay(j.pay);
+  const badge = match
+    ? `<span class="match ${match.score >= 70 ? 'hi' : match.score >= 50 ? 'mid' : 'lo'}" title="${match.full ? 'Match from the full posting' : 'Quick estimate from the title and listed skills'}">${match.score}%</span>`
+    : '';
+  const mark = state ? `<span class="mark ${state}">${state === 'applied' ? 'Applied' : 'Saved'}</span>` : '';
+  return `<li class="row"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
+<span class="c-role"><span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span><span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}</span></span></span>
+<span class="c-company">${esc(j.company)}</span>
+<span class="c-loc">${esc(locationLabel(j))}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
+<span class="c-type">${jobType(j)}</span>
+<span class="c-pay">${pay ? esc(pay) : '<span class="none">—</span>'}</span>
+<span class="c-posted">${postedLabel(j.posted, today)}${badge}</span>
+</a></li>`;
+}

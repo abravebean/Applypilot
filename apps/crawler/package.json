@@ -1,0 +1,19 @@
+{
+  "name": "@applypilot/crawler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads public job boards once a day into a shared job index. Public job data only: no personal data ever reaches it.",
+  "type": "module",
+  "scripts": {
+    "crawl": "node src/cli.ts crawl",
+    "seeds": "node scripts/update-seeds.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@applypilot/core": "*"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

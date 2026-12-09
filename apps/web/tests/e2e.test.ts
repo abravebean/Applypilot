@@ -1,0 +1,112 @@
+/**
+ * Builds a small site from crawler state that includes hostile job-board text, serves it, and drives it in
+ * Chrome: no script or handler from a job board may ever run, and the main flows must work.
+ */
+import { execFile } from 'node:child_process';
+import { readFile, mkdtemp, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { promisify } from 'node:util';
+import { indexPostings } from '@applypilot/crawler/src/crawl.ts';
+import { FileStore } from '@applypilot/crawler/src/store.ts';
+import { chromium, type Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const today = new Date().toISOString().slice(0, 10);
+const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>`;
+let server: Server;
+let browser: Browser;
+let base = '';
+const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml' };
+
+beforeAll(async () => {
+  const state = await mkdtemp(join(tmpdir(), 'web-state-'));
+  const out = await mkdtemp(join(tmpdir(), 'web-out-'));
+  const store = new FileStore(state);
+  await store.init();
+  const seed = { ats: 'greenhouse' as const, slug: 'evil', name: `Evil ${EVIL} Co` };
+  const postings = [
+    { sourceJobId: '1', title: `Registered Nurse ${EVIL}`, locations: [`Dallas, TX ${EVIL}`], description: `Requirements:\n- BLS ${EVIL}\nPay: $40 - $55 per hour`, url: 'javascript:window.__pwned=1', postedAt: `${today}T00:00:00Z` },
+    ...Array.from({ length: 120 }, (_, i) => ({ sourceJobId: `n${i}`, title: i % 2 ? `Registered Nurse - ICU ${i}` : `Software Engineer ${i}`, locations: ['Austin, TX'], description: 'Requirements: BLS, Epic', url: `https://example.com/${i}`, postedAt: `${today}T00:00:00Z` })),
+  ];
+  const { company, jobs } = indexPostings(seed, { postings }, null, today);
+  await store.writeBoard({ key: 'greenhouse:evil', seed, company, lastRead: today, since: today, lastError: null, jobs });
+  await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../src/build.ts'), '--state', state, '--out', out, '--today', today]);
+  server = createServer(async (req, res) => {
+    let path = decodeURIComponent(new URL(req.url!, 'http://x').pathname);
+    if (path.endsWith('/')) path += 'index.html';
+    try {
+      const body = await readFile(join(out, path));
+      res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(body);
+    } catch {
+      res.writeHead(404).end('not found');
+    }
+  });
+  await new Promise<void>((r) => server.listen(0, r));
+  base = `http://localhost:${(server.address() as { port: number }).port}`;
+  browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+}, 60_000);
+
+afterAll(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+describe('jobs site in a browser', () => {
+  it('job-board text never runs as code on any page', async () => {
+    const page = await browser.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`${base}/?q=nurse`);
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('roles'));
+    const evilRow = page.locator('.row-link', { hasText: 'onerror' }).first();
+    expect(await evilRow.count()).toBe(1);
+    await evilRow.click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.job-actions a.btn.solid').getAttribute('href')).toBe('#');
+    await page.click('[data-track=saved]');
+    await page.goto(`${base}/saved/`);
+    await page.goto(`${base}/companies/`);
+    expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
+    expect(await page.locator('img[src=x], body script:not([src]):not([type])').count()).toBeLessThanOrEqual(1); // the companies page's own filter script
+    expect(errors).toEqual([]);
+  }, 30_000);
+
+  it('search, filters and sort live in the URL', async () => {
+    const page = await browser.newPage();
+    await page.goto(`${base}/`);
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('roles'));
+    await page.getByLabel('Search jobs').fill('icu');
+    await page.locator('#filters input[name=field][value=healthcare]').check();
+    await page.selectOption('#sort', 'new');
+    await page.waitForFunction(() => location.search.includes('sort=new'));
+    expect(page.url()).toContain('q=icu');
+    expect(page.url()).toContain('field=healthcare');
+    expect(await page.locator('#count').textContent()).toContain('60');
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('60'));
+    expect(await page.locator('#q').inputValue()).toBe('icu');
+  }, 30_000);
+
+  it('resume matching stays in the browser and ranks the right jobs first', async () => {
+    const page = await browser.newPage();
+    const requests: string[] = [];
+    page.on('request', (r) => requests.push(r.url()));
+    await page.goto(`${base}/resume/`);
+    await page.click('summary');
+    await page.fill('#paste', 'Maria Lopez\nmaria@example.com\nEXPERIENCE\nRegistered Nurse, ICU\nHope Hospital, Dallas, TX | Jan 2019 - Present\n- Cared for 4-6 ICU patients per shift\nSKILLS\nBLS, Epic, ACLS');
+    await page.click('#use-text');
+    await page.waitForSelector('#review');
+    await page.click('text=Save and see matches');
+    await page.goto(`${base}/?sort=rel`);
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('ranked'));
+    expect(await page.locator('.row-link .title').first().textContent()).toContain('Nurse');
+    const stored = await page.evaluate(() => localStorage.getItem('ap.profile.v1') ?? '');
+    expect(stored).not.toMatch(/maria|example\.com/i);
+    // Nothing left the page except the site's own files.
+    expect(requests.every((u) => u.startsWith(base))).toBe(true);
+    // The list made no per-job requests that would reveal which jobs fit this resume.
+    expect(requests.filter((u) => u.includes('/d/'))).toEqual([]);
+  }, 30_000);
+});

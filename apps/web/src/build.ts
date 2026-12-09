@@ -1,0 +1,356 @@
+/**
+ * Builds the static jobs site from the crawler's saved boards.
+ *
+ *   node src/build.ts --state <crawler state dir> --out dist
+ *
+ * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
+ * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
+ */
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build as esbuild } from 'esbuild';
+import { FileStore, liveJobs, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
+import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
+import { statesIn } from '@applypilot/crawler/src/classify.ts';
+import { hue, initials, rowHtml } from './render.ts';
+import {
+  DEFAULT_FILTERS,
+  encodeIndex,
+  esc,
+  facetCounts,
+  FIELD_LABELS,
+  FIELDS,
+  hubOf,
+  LEVEL_LABELS,
+  sortJobs,
+  WORKPLACE_LABELS,
+  type Job,
+} from './shared.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const flag = (n: string, d: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1]! : d);
+const stateDir = flag('state', join(here, '../../crawler/data/state'));
+const out = flag('out', join(here, '../dist'));
+const today = flag('today', new Date().toISOString().slice(0, 10));
+const SITE_URL = (process.env.SITE_URL ?? '').replace(/\/$/, '');
+const BASE = process.env.BASE_PATH ?? '/';
+const CONTACT = process.env.CONTACT_EMAIL ?? '';
+const REPO = process.env.REPO_URL ?? '';
+const NAME = 'ApplyPilot';
+
+export function toJob(j: IndexedJob, day: string): Job {
+  // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
+  const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
+  return {
+    id: j.id,
+    title: j.title,
+    company: j.company,
+    location,
+    moreLocations: Math.max(0, j.locations.length - 1),
+    states: j.states,
+    country: j.country,
+    workplace: j.workplace,
+    field: j.field,
+    level: j.level,
+    pay: j.pay,
+    posted: postedDay(j, day) ?? '',
+    skills: j.skills,
+    yearsMin: j.yearsMin,
+    place: hubOf(location, j.states),
+  };
+}
+
+// ------------------------------------------------------------------ data
+
+const store = new FileStore(stateDir);
+const exclusions = await readExclusions(join(here, '../../crawler/seeds/excluded.json'));
+const hiddenCompanies = new Set(exclusions.companies.map((c) => c.toLowerCase()));
+const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
+const hiddenJobs = new Set(exclusions.jobs);
+// Removal requests take effect at the next build even before the crawler has re-read the board.
+const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
+// The same posting listed twice on one board (two locations, one requisition) shows once.
+const seen = new Set<string>();
+const indexed = all.filter((j) => {
+  const k = `${j.company}|${j.title}|${j.locations.join(';')}`.toLowerCase();
+  if (seen.has(k)) return false;
+  seen.add(k);
+  return true;
+});
+const jobs = indexed.map((j) => toJob(j, today));
+const companies = new Map<string, number>();
+for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) + 1);
+// "New this week": posted (or first appeared on a board already being read) within the last 7 days.
+const newThisWeek = jobs.filter((j) => j.posted && (Date.parse(today) - Date.parse(j.posted)) / 86_400_000 < 7).length;
+const usJobs = jobs.filter((j) => j.country !== 'intl').length;
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(join(out, 'data'), { recursive: true });
+mkdirSync(join(out, 'd'), { recursive: true });
+writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(encodeIndex(jobs, today)));
+writeFileSync(
+  join(out, 'data', 'stats.json'),
+  JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek }),
+);
+for (const j of indexed) {
+  writeFileSync(
+    join(out, 'd', `${j.id}.json`),
+    JSON.stringify({ ...toJob(j, today), locations: j.locations, description: j.description, url: j.url, ats: j.ats }),
+  );
+}
+
+// ------------------------------------------------------------------ pages
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
+
+function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean }): string {
+  const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
+${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
+<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${BASE}style.css">
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap top-in">
+<a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot <span class="brand-sub">jobs</span></a>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a></nav>
+<div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Match my resume</a></div>
+</div></header>
+<main id="main">${opts.body}</main>
+<footer class="foot"><div class="wrap foot-in">
+<div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
+<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Match my resume</a><a href="${BASE}saved/">Saved jobs</a><a href="${BASE}about/">How it works</a></nav>
+<nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
+</div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
+${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}"></script>`).join('')}
+</body></html>`;
+}
+
+function write(path: string, html: string) {
+  const dir = join(out, path);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'index.html'), html);
+}
+
+// Jobs page: the first 50 rows and the filter counts are rendered now, so the page works and is indexable
+// before any script runs; the script then takes over with the full index.
+const f = DEFAULT_FILTERS;
+const counts = facetCounts(jobs, f, today);
+const firstRows = sortJobs(jobs.filter((j) => j.country !== 'intl'), f, today).slice(0, 50);
+const topPlaces = [...counts.places.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+const opt = (name: string, value: string, label: string, n: number | undefined) =>
+  `<label class="opt"><input type="checkbox" name="${name}" value="${esc(value)}"><span>${esc(label)}</span><span class="n">${fmt(n ?? 0)}</span></label>`;
+const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((a, b) => (counts.fields.get(b) ?? 0) - (counts.fields.get(a) ?? 0));
+
+const jobsBody = `
+<section class="hero wrap">
+<h1 class="mono">open_roles</h1>
+<p class="lede"><strong>${fmt(usJobs)}</strong> open roles at <strong>${fmt(companies.size)}</strong> companies, in every field, read straight from company job boards.</p>
+<p class="hero-links"><a href="${BASE}companies/">Browse by company →</a><span class="new"><strong>${fmt(newThisWeek)}</strong> new this week</span></p>
+<aside class="promo" aria-labelledby="promo-h">
+<div><h2 id="promo-h">One resume. Every job.</h2>
+<p>Add your resume once and every role is ranked by how well it fits you. Matching runs in your browser; your resume is never uploaded.</p></div>
+<a class="btn solid" href="${BASE}resume/">Match my resume</a><span class="muted small">PDF · ~1 min</span>
+</aside>
+</section>
+<section class="wrap board">
+<form class="search" role="search" id="search" action="${BASE}" method="get">
+<label class="sr" for="q">Search jobs</label>
+<input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off">
+<select id="region" name="region" aria-label="Where"><option value="us">United States + remote</option><option value="any">Everywhere</option></select>
+<button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">All filters</button>
+<button class="btn solid" type="submit">Search</button>
+</form>
+<div class="chips" id="chips" aria-live="polite"></div>
+<div class="layout">
+<aside class="filters" id="filters" aria-label="Filters">
+<fieldset><legend>Field</legend>${facetFields.map((x) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x))).join('')}</fieldset>
+<fieldset><legend>Workplace</legend>${(['remote', 'hybrid', 'onsite'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join('')}</fieldset>
+<fieldset><legend>Posted</legend>${[['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('')}<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label></fieldset>
+<fieldset><legend>Level</legend>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join('')}</fieldset>
+<fieldset><legend>City</legend>${topPlaces.map(([p, n]) => opt('place', p, p, n)).join('')}</fieldset>
+<fieldset><legend>Pay</legend><label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p></fieldset>
+</aside>
+<div class="results">
+<div class="results-head"><p id="count" aria-live="polite"><strong>${fmt(usJobs)}</strong> roles</p>
+<label class="sort">Sort <select id="sort" name="sort"><option value="rel">Relevant</option><option value="new">Newest</option><option value="pay">Highest pay</option></select></label></div>
+<div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
+<ol class="rows" id="rows">${firstRows.map((j) => rowHtml(j, today, BASE)).join('')}</ol>
+<p class="showing muted" id="showing">Showing 1 to ${Math.min(50, firstRows.length)} of ${fmt(usJobs)}</p>
+<button class="btn ghost more" id="more" type="button">Show more roles</button>
+</div></div>
+</section>
+<section class="wrap browse" aria-labelledby="browse-h">
+<h2 id="browse-h" class="mono">browse</h2>
+<div class="browse-grid">
+<div><h3>By field</h3><p>${facetFields.map((x) => `<a href="${BASE}?field=${x}&amp;sort=rel">${esc(FIELD_LABELS[x])}</a>`).join('')}</p></div>
+<div><h3>By place</h3><p><a href="${BASE}?workplace=remote&amp;sort=rel">Remote</a>${topPlaces.map(([p]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=rel">${esc(p)}</a>`).join('')}</p></div>
+<div><h3>By level</h3><p>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => `<a href="${BASE}?level=${x}&amp;sort=rel">${esc(LEVEL_LABELS[x])}</a>`).join('')}</p></div>
+<div><h3>By pay</h3><p><a href="${BASE}?pay=100000&amp;sort=pay">$100k+</a><a href="${BASE}?pay=200000&amp;sort=pay">$200k+</a><a href="${BASE}?pay=300000&amp;sort=pay">$300k+</a></p></div>
+</div></section>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today }).replace(/</g, '\\u003c')}</script>`;
+
+const jobsPage = page({
+  title: `${fmt(usJobs)} open jobs in every field · ${NAME}`,
+  description: `Search ${fmt(usJobs)} open roles at ${fmt(companies.size)} companies, read daily from company job boards. Filter by field, workplace, pay and city, and match jobs to your resume privately in your browser.`,
+  path: '/',
+  body: jobsBody,
+  scripts: ['assets/jobs.js'],
+});
+writeFileSync(join(out, 'index.html'), jobsPage);
+write('jobs', jobsPage);
+
+write(
+  'job',
+  page({
+    title: `Job · ${NAME}`,
+    description: 'Job details, read from the company’s own job board.',
+    path: '/job/',
+    noindex: true,
+    scripts: ['assets/job.js'],
+    body: `<div class="wrap narrow" id="job"><p class="muted">Loading the job…</p><noscript><p>This page needs JavaScript to show the job. <a href="${BASE}">Back to all jobs</a></p></noscript></div>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+const companyRows = [...companies.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+write(
+  'companies',
+  page({
+    title: `${fmt(companies.size)} companies hiring · ${NAME}`,
+    description: `Every company in the ${NAME} index, with its number of open roles.`,
+    path: '/companies/',
+    body: `<section class="wrap"><h1 class="mono">companies</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
+<label class="sr" for="cq">Filter companies</label><input id="cq" class="filter-box" type="search" placeholder="Filter companies">
+<ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${BASE}?company=${encodeURIComponent(c)}&amp;sort=new"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>
+<script>const q=document.getElementById('cq');q.addEventListener('input',()=>{const v=q.value.toLowerCase();for(const li of document.querySelectorAll('#company-list li'))li.hidden=!li.textContent.toLowerCase().includes(v);});</script>`,
+  }),
+);
+
+write(
+  'resume',
+  page({
+    title: `Match my resume · ${NAME}`,
+    description: 'Rank every open job by how well it fits your resume. Runs entirely in your browser.',
+    path: '/resume/',
+    scripts: ['assets/resume.js'],
+    body: `<section class="wrap narrow" id="resume-app"><h1 class="mono">match_my_resume</h1>
+<p class="lede">Pick your resume PDF. ${NAME} reads it <strong>in this browser</strong> and ranks every job by fit. Nothing is uploaded: there is no account and no server that sees your resume.</p>
+<noscript><p>Resume matching needs JavaScript.</p></noscript><div id="resume-root"></div></section>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+write(
+  'saved',
+  page({
+    title: `Saved jobs · ${NAME}`,
+    description: 'Jobs you saved or marked as applied, kept in this browser.',
+    path: '/saved/',
+    noindex: true,
+    scripts: ['assets/saved.js'],
+    body: `<section class="wrap"><h1 class="mono">saved</h1><p class="lede">Jobs you saved or marked as applied. This list lives only in this browser.</p><div id="saved-root"><p class="muted">Loading…</p></div></section>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+write(
+  'about',
+  page({
+    title: `How it works · ${NAME}`,
+    description: `How ${NAME} finds jobs and matches them to your resume without collecting your data.`,
+    path: '/about/',
+    body: `<article class="wrap narrow prose"><h1 class="mono">how_it_works</h1>
+<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Workday) and lists every open role. A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
+<h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps only what matching needs: your past job titles, the skills your resume names (which you can edit) and your years of experience. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
+<h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts.</li><li>Use ad trackers, analytics cookies or third-party scripts.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Read LinkedIn or Indeed, or get around any site's access controls.</li></ul>
+<h2>Want help applying?</h2><p>The ${NAME} Chrome extension tailors a one-page resume to a job from your own resume (every line traceable to it) and fills company application forms for you to review. It never submits for you.</p></article>`,
+  }),
+);
+
+write(
+  'privacy',
+  page({
+    title: `Privacy · ${NAME}`,
+    description: `${NAME} privacy policy.`,
+    path: '/privacy/',
+    body: `<article class="wrap narrow prose"><h1 class="mono">privacy</h1><p class="muted">Effective ${esc(today)}</p>
+<p><strong>Short version:</strong> ${NAME} does not collect personal information. Your resume and everything you save stay in your own browser.</p>
+<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF and stores a matching profile (job titles, skills, years of experience, preferred states) in this browser's local storage. Jobs you save or mark as applied are stored the same way. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
+<h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the hosting provider (GitHub Pages) receives standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse; see GitHub's privacy statement. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job. ${NAME} itself runs no analytics, sets no cookies, and loads no third-party scripts or ads.</p>
+<h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
+<h2>Your rights</h2><p>Because ${NAME} holds no personal information about you, there is nothing for us to access, correct, delete or sell. Residents of California, Colorado, Virginia, Texas and other states with privacy laws: we do not sell or share personal information and do not use it for targeted advertising or profiling. Questions: ${mailto}.</p>
+<h2>Children</h2><p>${NAME} is meant for job seekers aged 16 and over and does not knowingly collect information from anyone.</p>
+<h2>Changes</h2><p>If this policy changes, the new version will be posted here with a new effective date.</p></article>`,
+  }),
+);
+
+write(
+  'terms',
+  page({
+    title: `Terms · ${NAME}`,
+    description: `${NAME} terms of use.`,
+    path: '/terms/',
+    body: `<article class="wrap narrow prose"><h1 class="mono">terms</h1><p class="muted">Effective ${esc(today)}</p>
+<h2>The service</h2><p>${NAME} lists job openings that companies publish on their public job boards and links to each company's own posting. ${NAME} is not the employer, is not an employment agency, does not make hiring decisions, and does not decide who sees which job. Rankings are computed in your browser from the resume you give it, to help you sort jobs; they are suggestions, not judgments about you.</p>
+<h2>Accuracy</h2><p>Listings are refreshed daily but can be out of date. Pay, location and other details are what the employer posted; always check the company's posting before applying. ${NAME} is provided “as is” without warranties of any kind.</p>
+<h2>Acceptable use</h2><p>Don't use ${NAME} to scrape, resell or bulk-download the listings, to overload the site, or for any unlawful purpose.</p>
+<h2>Employers and content owners</h2><p>Each listing remains the property of its employer. To have a listing corrected or removed, see <a href="${BASE}bot/#removal">removal requests</a>.</p>
+<h2>Liability</h2><p>To the extent the law allows, ${NAME} is not liable for any loss arising from use of the site or reliance on any listing.</p>
+<h2>Contact</h2><p>${mailto}</p></article>`,
+  }),
+);
+
+write(
+  'bot',
+  page({
+    title: `For employers and our crawler · ${NAME}`,
+    description: `How ApplyPilotBot reads public job boards, and how to have a listing removed.`,
+    path: '/bot/',
+    body: `<article class="wrap narrow prose"><h1 class="mono">applypilotbot</h1>
+<p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
+<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, SmartRecruiters and Workable provide for listing jobs, and companies' public Workday career sites.</li>
+<li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
+<li>It reads each company at most once a day, with pauses between requests: at most two requests in flight per job-board provider, and one request a second across all Workday sites. It backs off when a server is busy or rate-limits it.</li>
+<li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>
+<li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li></ul>
+<h2 id="removal">Corrections and removal requests</h2><p>If you represent an employer and want a listing corrected or removed, or want your company left out entirely, contact ${mailto} with the company name and a job link. Removals are added to ${NAME}'s exclusion list, usually within 3 business days: excluded companies are no longer read and their jobs come off the site at the next nightly update.</p>
+<p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby, SmartRecruiters or Workable, whose robots.txt the provider controls, please use the contact above.</p>
+<p>To report a problem with a listing (a scam, a closed job, wrong details), use the same contact.</p></article>`,
+  }),
+);
+
+writeFileSync(
+  join(out, '404.html'),
+  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1 class="mono">not_found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
+);
+writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
+if (SITE_URL) {
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/terms/', '/bot/', '/resume/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`)];
+  writeFileSync(
+    join(out, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,
+  );
+}
+writeFileSync(join(out, '.nojekyll'), '');
+cpSync(join(here, '../static'), out, { recursive: true });
+
+await esbuild({
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts') },
+  outdir: join(out, 'assets'),
+  bundle: true,
+  splitting: true,
+  format: 'esm',
+  platform: 'browser',
+  target: ['chrome110', 'firefox115', 'safari16'],
+  minify: true,
+  sourcemap: false,
+  legalComments: 'none',
+  logLevel: 'warning',
+});
+
+console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies into ${out}`);

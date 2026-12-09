@@ -1,0 +1,262 @@
+import { HttpError, networkErrorText, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
+import { parsePay } from '@applypilot/core/discovery/pay.ts';
+import { findSkills } from '@applypilot/core/ranking/skills.ts';
+import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, statesIn, workplaceFrom } from './classify.ts';
+import type { Robots } from './robots.ts';
+import { hostOf, READERS } from './sources/index.ts';
+import { seedKey, type BoardRead, type BoardState, type Exclusions, type IndexedJob, type Seed } from './types.ts';
+
+export const MAX_DESCRIPTION = 8000;
+
+export interface StateStore {
+  readBoard(key: string): Promise<BoardState | null>;
+  writeBoard(state: BoardState): Promise<void>;
+}
+
+export interface CrawlOptions {
+  seeds: Seed[];
+  store: StateStore;
+  http: PoliteHttp;
+  robots: Robots;
+  now: Date;
+  /** Stop starting new boards after this many ms; boards not reached keep yesterday's jobs. */
+  budgetMs: number;
+  /** Parallel readers per host. */
+  workersPerHost?: Partial<Record<string, number>>;
+  log?: (line: string) => void;
+  clock?: () => number;
+  exclusions?: Exclusions;
+}
+
+export interface CrawlReport {
+  day: string;
+  boardsPlanned: number;
+  boardsRead: number;
+  boardsFailed: number;
+  boardsGone: number;
+  boardsBlockedByRobots: number;
+  boardsBackedOff: number;
+  /** Not read this run (time budget, rate limits, network or robots.txt trouble); their jobs are kept. */
+  boardsNotReached: number;
+  boardsTruncated: number;
+  boardsExcluded: number;
+  jobsSeen: number;
+  newJobs: number;
+  requests: number;
+  rateLimited: string[];
+  elapsedMs: number;
+}
+
+const DAY = 86_400_000;
+export const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Boards that keep failing are retried after 1, 2, 4 … up to 30 days instead of every run. */
+export function backedOff(state: BoardState | null, today: string): boolean {
+  const e = state?.lastError;
+  if (!e) return false;
+  const wait = Math.min(30, 2 ** Math.max(0, e.count - 1));
+  return (Date.parse(today) - Date.parse(e.day)) / DAY < wait;
+}
+
+/** Turns one board's postings into index records, keeping first-seen dates from the last run. */
+export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number } {
+  const key = seedKey(seed);
+  const company = (read.company || seed.name || prev?.company || nameFromSlug(seed.slug.split('/')[0]!)).trim();
+  const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
+  const seen = new Set<string>();
+  const jobs: IndexedJob[] = [];
+  let newCount = 0;
+  for (const p of read.postings) {
+    const title = p.title?.trim();
+    if (!title || !p.url) continue;
+    const id = jobId(key, p.sourceJobId);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const old = before.get(id);
+    // A job is really new only if the board had been read before and didn't list it then.
+    const reallyNew = !old && Boolean(prev?.since);
+    if (reallyNew) newCount++;
+    const description = p.description.length > MAX_DESCRIPTION ? `${p.description.slice(0, MAX_DESCRIPTION)}…` : p.description;
+    const pay = parsePay(`${title}\n${description}`);
+    jobs.push({
+      id,
+      board: key,
+      ats: seed.ats,
+      company,
+      title,
+      locations: p.locations,
+      states: [...new Set(p.locations.flatMap(statesIn))].sort(),
+      country: countryOf(p.locations),
+      workplace: workplaceFrom(p.locations, description, p.remote),
+      field: fieldOf(title),
+      level: levelOf(title),
+      pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
+      yearsMin: extractYearsRequired(description),
+      skills: [...findSkills(`${title}\n${description}`)].sort(),
+      description,
+      url: p.url,
+      postedAt: p.postedAt ?? old?.postedAt ?? null,
+      firstSeen: old?.firstSeen ?? today,
+      firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
+      lastSeen: today,
+    });
+  }
+  // A capped read (Workday and SmartRecruiters stop after a set number of pages) didn't reach every job:
+  // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them.
+  if (read.truncated) for (const old of prev?.jobs ?? []) if (!seen.has(old.id)) jobs.push(old);
+  return { company, jobs, newCount };
+}
+
+/** The first URL a reader requests, checked against robots.txt before reading. */
+export function probeUrl(seed: Seed): string {
+  const s = encodeURIComponent(seed.slug);
+  switch (seed.ats) {
+    case 'greenhouse':
+      return `https://boards-api.greenhouse.io/v1/boards/${s}/jobs?content=true`;
+    case 'lever':
+      return `https://api.lever.co/v0/postings/${s}?mode=json`;
+    case 'ashby':
+      return `https://api.ashbyhq.com/posting-api/job-board/${s}?includeCompensation=true`;
+    case 'smartrecruiters':
+      return `https://api.smartrecruiters.com/v1/companies/${s}/postings?limit=100&offset=0`;
+    case 'workable':
+      return `https://apply.workable.com/api/v1/widget/accounts/${s}?details=true`;
+    case 'workday': {
+      const [tenant, site] = seed.slug.split('/') as [string, string];
+      return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
+    }
+  }
+}
+
+export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
+  const clock = opts.clock ?? Date.now;
+  const start = clock();
+  const deadline = start + opts.budgetMs;
+  const today = isoDay(opts.now);
+  const log = opts.log ?? (() => {});
+  const report: CrawlReport = {
+    day: today,
+    boardsPlanned: 0,
+    boardsRead: 0,
+    boardsFailed: 0,
+    boardsGone: 0,
+    boardsBlockedByRobots: 0,
+    boardsBackedOff: 0,
+    boardsNotReached: 0,
+    boardsTruncated: 0,
+    boardsExcluded: 0,
+    jobsSeen: 0,
+    newJobs: 0,
+    requests: 0,
+    rateLimited: [],
+    elapsedMs: 0,
+  };
+
+  // Oldest-read boards first, so a run that runs out of time picks up tomorrow where it stopped.
+  const planned: Array<{ seed: Seed; prev: BoardState | null }> = [];
+  const unique = new Map(opts.seeds.map((s) => [seedKey(s), s]));
+  for (const seed of unique.values()) {
+    const prev = await opts.store.readBoard(seedKey(seed));
+    if (backedOff(prev, today)) {
+      report.boardsBackedOff++;
+      continue;
+    }
+    if (prev?.lastRead === today) continue;
+    planned.push({ seed, prev });
+  }
+  planned.sort((a, b) => (a.prev?.lastRead ?? '').localeCompare(b.prev?.lastRead ?? ''));
+  report.boardsPlanned = planned.length;
+
+  const byHost = new Map<string, typeof planned>();
+  for (const p of planned) {
+    const h = hostOf(p.seed);
+    if (!byHost.has(h)) byHost.set(h, []);
+    byHost.get(h)!.push(p);
+  }
+
+  const excluded = new Set(opts.exclusions?.boards.map((b) => b.toLowerCase()) ?? []);
+  const excludedCompanies = new Set(opts.exclusions?.companies.map((c) => c.toLowerCase()) ?? []);
+
+  const readOne = async ({ seed, prev }: (typeof planned)[number]) => {
+    const key = seedKey(seed);
+    const company = prev?.company ?? seed.name ?? nameFromSlug(seed.slug.split('/')[0]!);
+    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null };
+    /** A real failure of this board: counted toward its back-off. */
+    const fail = async (status: number | null, message: string, dropJobs: boolean) => {
+      const count = (prev?.lastError?.count ?? 0) + 1;
+      await opts.store.writeBoard({ ...base, lastError: { day: today, status, message: message.slice(0, 300), count }, jobs: dropJobs ? [] : (prev?.jobs ?? []) });
+    };
+    if (excluded.has(key) || excludedCompanies.has(company.toLowerCase())) {
+      await opts.store.writeBoard({ ...base, lastError: { day: today, status: null, message: 'excluded at the employer’s request', count: 99 }, jobs: [] });
+      report.boardsExcluded++;
+      return;
+    }
+    const robots = await opts.robots.check(probeUrl(seed));
+    if (robots === 'unreachable') {
+      // Not the board's fault and nothing changed: leave its state alone and try next run.
+      report.boardsNotReached++;
+      return;
+    }
+    if (robots === 'disallowed') {
+      report.boardsBlockedByRobots++;
+      await fail(null, 'robots.txt does not allow reading this board', true);
+      return;
+    }
+    try {
+      const read = await READERS[seed.ats](seed, { http: opts.http, now: opts.now, knownCompany: prev?.company ?? seed.name });
+      const indexed = indexPostings(seed, read, prev, today);
+      await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, lastError: null, jobs: indexed.jobs });
+      if (read.truncated) {
+        report.boardsTruncated++;
+        log(`  ${key}: more jobs than the page cap; read the first ${read.postings.length}`);
+      }
+      report.boardsRead++;
+      report.jobsSeen += indexed.jobs.length;
+      report.newJobs += indexed.newCount;
+    } catch (err) {
+      const status = err instanceof HttpError ? err.status : null;
+      const message = err instanceof HttpError ? err.message : networkErrorText(err);
+      // Rate limiting and network trouble say nothing about this board: keep its state, retry next run.
+      if (status === 429 || !(err instanceof HttpError)) {
+        report.boardsNotReached++;
+        log(`  ${key}: not reached (${status ?? message})`);
+        return;
+      }
+      // 404/410: the board is gone (company moved systems or closed it); its jobs are closed too.
+      const gone = status === 404 || status === 410;
+      if (gone) report.boardsGone++;
+      else report.boardsFailed++;
+      await fail(status, message, gone);
+      log(`  ${key}: ${gone ? 'gone' : 'failed'} (${status})`);
+    }
+  };
+
+  await Promise.all(
+    [...byHost.entries()].flatMap(([host, queue]) => {
+      const workers = opts.workersPerHost?.[host] ?? 1;
+      return Array.from({ length: workers }, async () => {
+        for (;;) {
+          const next = queue.shift();
+          if (!next) return;
+          if (clock() > deadline) {
+            report.boardsNotReached += queue.length + 1;
+            queue.length = 0;
+            return;
+          }
+          await readOne(next);
+        }
+      });
+    }),
+  );
+
+  report.requests = opts.http.requestCount;
+  report.rateLimited = opts.http.rateLimitedGroups();
+  report.elapsedMs = clock() - start;
+  log(
+    `${today}: read ${report.boardsRead}/${report.boardsPlanned} boards, ${report.jobsSeen} jobs (${report.newJobs} new); ` +
+      `${report.boardsFailed} failed, ${report.boardsGone} gone, ${report.boardsBlockedByRobots} blocked by robots.txt, ` +
+      `${report.boardsNotReached} not reached (kept for next run), ${report.boardsBackedOff} backed off, ${report.boardsTruncated} capped; ${report.requests} requests in ${Math.round(report.elapsedMs / 1000)}s`,
+  );
+  return report;
+}

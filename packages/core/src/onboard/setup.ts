@@ -1,0 +1,192 @@
+import { AnswersSchema, MasterResumeSchema, ProfileSchema, RulesSchema, TargetsSchema, type Employer, type MasterResume } from '../config/schema.ts';
+import type { BotConfig } from '../config/types.ts';
+import { titleLooksRelevant } from '../discovery/normalize.ts';
+import { STATE_NAMES } from '../config/states.ts';
+
+/**
+ * Creates a profile for another person from their reviewed resume draft and the answers THEY gave.
+ *
+ * What only the person can say (work authorization, sponsorship, salary, relocation, EEO, consent to share
+ * data with employers) comes from the setup form, never from the resume. Missing answers are not filled in:
+ * the bot then sends any form asking that question to the review queue.
+ */
+export interface PersonSetup {
+  id: string;
+  /**
+   * Who runs the bot for this person (shown on the dashboard; gates real submissions).
+   * Null for the user's own profile in the product app: they are the one applying.
+   */
+  managedBy: string | null;
+  /** IANA time zone of the person. Defaults to America/Chicago for profiles made before this existed. */
+  timezone?: string;
+  contact: { firstName: string; lastName: string; email: string; phone: string; linkedin?: string; github?: string };
+  location: { city: string; state: string };
+  experienceYears: number;
+  master: MasterResume;
+  targets: {
+    /** Job titles to search for, e.g. ["Data Analyst", "BI Analyst"]. */
+    titles: string[];
+    /** Extra nearby cities that count as local. */
+    nearbyCities: string[];
+    remoteUs: boolean;
+    /** Industry words that earn domain points, e.g. ["healthcare", "hospital"]. */
+    industries: string[];
+    /**
+     * Use the built-in software-QA title rules. Unset = decide from the titles (older callers);
+     * the product app always sends false unless the user turns the preset on.
+     */
+    qaPreset?: boolean;
+    /** Company job boards found during setup. */
+    employers?: Employer[];
+  };
+  answers: {
+    authorizedToWorkInUs: boolean;
+    requiresSponsorship: boolean;
+    /** Only used when a form requires it. */
+    salaryUsd: number | null;
+    noticeWeeks: number;
+    willingToRelocate: boolean;
+    /** Work arrangements the person accepts, preferred first. */
+    arrangements: Array<'remote' | 'hybrid' | 'onsite'>;
+    over18: boolean;
+    backgroundCheckOk: boolean;
+    /** Lets the bot tick required privacy/terms boxes on application forms. */
+    consentDataProcessing: boolean;
+  };
+  /** The person's permission for real submissions. Null = dry runs only, until it is recorded. */
+  authorization: { grantedBy: string; grantedAt: string; how: string } | null;
+}
+
+
+const url = (s: string | undefined) => (s ? (/^https?:\/\//.test(s) ? s : `https://${s}`) : undefined);
+
+/**
+ * The person's setup answers as the five config documents (profile, master resume, targets, rules, answers),
+ * keyed by their file names. The desktop app writes them as YAML; the extension keeps them in chrome.storage.
+ * Validate with the schemas (see configFromSetup) before use.
+ */
+export function setupToFiles(s: PersonSetup): Record<string, unknown> {
+  const state = s.location.state.toUpperCase();
+  const stateName = STATE_NAMES[state] ?? state;
+  // The built-in QA title rules fit QA people; everyone else is matched on their own titles.
+  const qa = s.targets.qaPreset ?? (s.targets.titles.length > 0 && s.targets.titles.every((t) => titleLooksRelevant(t)));
+  const name = `${s.contact.firstName} ${s.contact.lastName}`.trim();
+  return {
+    'profile.yaml': {
+      id: s.id,
+      display_name: name,
+      contact: {
+        legal_first_name: s.contact.firstName,
+        legal_last_name: s.contact.lastName,
+        email: s.contact.email,
+        phone: s.contact.phone,
+        ...(url(s.contact.linkedin) ? { linkedin_url: url(s.contact.linkedin) } : {}),
+        ...(url(s.contact.github) ? { github_url: url(s.contact.github) } : {}),
+      },
+      current_location: { city: s.location.city, state, country: 'US', timezone: s.timezone ?? 'America/Chicago' },
+      experience_years: s.experienceYears,
+      master_resume: 'master-resume.yaml',
+      ...(s.managedBy ? { managed_by: s.managedBy } : {}),
+      ...(s.authorization
+        ? { authorization: { granted_by: s.authorization.grantedBy, granted_at: s.authorization.grantedAt, how: s.authorization.how } }
+        : {}),
+    },
+    'master-resume.yaml': s.master,
+    'targets.yaml': {
+      role_family: qa ? 'qa' : 'custom',
+      search_terms: s.targets.titles,
+      board_search_terms: s.targets.titles.slice(0, 5),
+      locations: {
+        remote_us: s.targets.remoteUs,
+        metro: { name: `${s.location.city} area`, cities: [s.location.city, ...s.targets.nearbyCities], state },
+      },
+      experience: { max_years_preferred: Math.max(2, Math.ceil(s.experienceYears) + 2) },
+      // Company boards found during setup; Google Jobs finds the rest and resolves them to company pages.
+      employers: s.targets.employers ?? [],
+      never_apply: [],
+      sources: { ats_boards: true, google_jobs: true, linkedin_alert_emails: false, indeed_alert_emails: false, manual_urls: true },
+      google_jobs: {
+        max_pages_per_query: 1,
+        locations: [`${s.location.city}, ${stateName}, United States`],
+        remote_location: 'United States',
+        monthly_search_budget: 60,
+        every_n_days: 4,
+      },
+    },
+    'rules.yaml': {
+      llm: { enabled: false },
+      scoring: {
+        weights: { skills: 40, seniority: 20, domain: 15, location: 15 },
+        title_match_points: 10,
+        domain_keywords: s.targets.industries,
+        senior_flag_min_years: Math.max(5, Math.ceil(s.experienceYears) + 3),
+        senior_title_words: ['Senior', 'Sr.', 'Lead', 'Principal', 'Staff', 'Manager', 'Director'],
+      },
+      blockers: { degree_required_without_equivalent: s.master.education.length === 0, security_clearance: true, visa_restriction: true },
+      apply: {
+        auto_submit_min_score: 80,
+        review_min_score: 60,
+        max_auto_submissions_per_day: 10,
+        pacing: { min_seconds_between_applications: 90, max_seconds_between_applications: 300 },
+        never: { create_accounts: true, solve_captchas: true, guess_answers: true, apply_twice: true },
+      },
+      resume_rules: {
+        required_education_line: '',
+        locked_titles: Object.fromEntries(s.master.experience.map((e) => [e.id, e.title])),
+        forbidden_titles_for: {},
+        forbidden_terms: [],
+        forbidden_patterns: [],
+        forbid_degree_claims: false,
+        max_pages: 1,
+      },
+    },
+    'answers.yaml': {
+      work_authorization: {
+        authorized_to_work_in_us: s.answers.authorizedToWorkInUs,
+        requires_sponsorship_now_or_future: s.answers.requiresSponsorship,
+      },
+      ...(s.answers.salaryUsd ? { compensation: { expected_annual_salary_usd: s.answers.salaryUsd, answer_only_if_required: true } } : {}),
+      availability: {
+        notice_period_weeks: s.answers.noticeWeeks,
+        start_date_answer: s.answers.noticeWeeks ? `${s.answers.noticeWeeks} weeks after offer acceptance` : 'Immediately',
+      },
+      relocation: { willing_to_relocate: s.answers.willingToRelocate },
+      ...(s.answers.arrangements.length
+        ? { work_arrangement: { preferred: s.answers.arrangements[0], accepts: s.answers.arrangements } }
+        : {}),
+      // Only what the person told us. "Previously employed here?" etc. stay unanswered, so those forms go to review.
+      legal: { over_18: s.answers.over18, background_check_ok: s.answers.backgroundCheckOk },
+      how_did_you_hear: { default: 'Company website', by_source: { google_jobs: 'Google', ats_board: 'Company website' } },
+      experience: {
+        years_qa_text: `${s.experienceYears} years`,
+        years_qa_for_ranges: s.experienceYears,
+      },
+      // Self-identification questions are always declined unless the person changes this file.
+      eeo: {
+        gender: 'decline',
+        race_ethnicity: 'decline',
+        hispanic_latino: 'decline',
+        veteran_status: 'decline',
+        disability_status: 'decline',
+        sexual_orientation: 'decline',
+        pronouns: 'decline',
+      },
+      learned: [],
+      consent: { data_processing: s.answers.consentDataProcessing },
+    },
+  };
+}
+
+
+/** Same documents as a validated BotConfig, for apps that don't keep files (the extension). */
+export function configFromSetup(s: PersonSetup): BotConfig {
+  const files = setupToFiles(s) as Record<string, unknown>;
+  return {
+    profileDir: '',
+    profile: ProfileSchema.parse(files['profile.yaml']),
+    master: MasterResumeSchema.parse(files['master-resume.yaml']),
+    targets: TargetsSchema.parse(files['targets.yaml']),
+    rules: RulesSchema.parse(files['rules.yaml']),
+    answers: AnswersSchema.parse(files['answers.yaml']),
+  };
+}

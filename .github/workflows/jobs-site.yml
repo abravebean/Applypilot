@@ -1,0 +1,130 @@
+# Every night: read the public job boards, rebuild the jobs site, publish it on GitHub Pages.
+# Free on a public repository (Actions minutes and Pages cost nothing there).
+# One-time setup: DEPLOY.md
+name: Jobs site
+
+on:
+  schedule:
+    - cron: '17 9 * * *' # 09:17 UTC (2:17 a.m. Mountain), off the top of the hour when Actions is busiest
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: Minutes the crawler may spend reading boards
+        default: '150'
+      force:
+        description: Publish even if the job count dropped by more than 30%
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'apps/crawler/**', 'packages/core/**', '.github/workflows/jobs-site.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: jobs-site
+  cancel-in-progress: false
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  STATE: ${{ github.workspace }}/.crawl-state
+
+jobs:
+  crawl-build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+      - name: Test crawler and site (including hostile job text in a real browser)
+        run: |
+          npm test -w @applypilot/crawler
+          npm test -w @applypilot/web
+
+      # The crawler's memory between nights (first-seen dates, failing boards, robots.txt) lives in the
+      # Actions cache: free, private to this repository, never published.
+      - name: Restore crawl state
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .crawl-state
+          key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: crawl-state-
+
+      - name: Refresh the company list (Mondays, or when there is none yet)
+        run: |
+          if [ "$(date -u +%u)" = "1" ] || [ ! -f "$STATE/seeds.json" ]; then
+            mkdir -p "$STATE"
+            node apps/crawler/scripts/update-seeds.ts --out "$STATE/seeds.json"
+          fi
+
+      - name: Note a missing crawl state
+        if: steps.restore.outputs.cache-matched-key == ''
+        run: echo "::warning::No saved crawl state; starting fresh (first run, or the cache expired). Posting dates fill in over the next nights."
+
+      - name: Read job boards
+        id: crawl
+        # Pushes rebuild the site from saved state without crawling again.
+        if: github.event_name != 'push'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          BUDGET: ${{ github.event.inputs.budget }}
+        run: |
+          budget="${BUDGET:-150}"
+          case "$budget" in ''|*[!0-9]*) echo "budget must be a whole number of minutes"; exit 1;; esac
+          node apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget"
+
+      - name: Save crawl state
+        # Saved even if a later step fails, but only when this run crawled (pushes change nothing).
+        if: always() && steps.crawl.outcome != 'skipped' && steps.crawl.outcome != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .crawl-state
+          key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build site
+        env:
+          SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.base_url }}
+          BASE_PATH: ${{ vars.SITE_URL && '/' || format('{0}/', steps.pages.outputs.base_path) }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: node apps/web/src/build.ts --state "$STATE" --out apps/web/dist
+
+      - name: Refuse to publish a broken or shrunken site
+        env:
+          LIVE: ${{ vars.SITE_URL || steps.pages.outputs.base_url }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: |
+          n=$(node -e "console.log(require('./apps/web/dist/data/stats.json').jobs)")
+          echo "jobs now: $n"
+          [ "$n" -gt 100 ] || { echo "::error::Only $n jobs: keeping the live site."; exit 1; }
+          live=$(curl -fsS "$LIVE/data/stats.json" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).jobs)}catch{console.log(0)}})" || echo 0)
+          echo "jobs live: $live"
+          if [ "$live" -gt 0 ] && [ $((n * 10)) -lt $((live * 7)) ] && [ "$FORCE" != "true" ]; then
+            echo "::error::Jobs dropped from $live to $n (more than 30%). Keeping the live site. Re-run with 'force' if this is expected."
+            exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: apps/web/dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "$STATE/last-crawl.json" ] && { echo '### Crawl'; echo '```json'; cat "$STATE/last-crawl.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          [ -f apps/web/dist/data/stats.json ] && { echo '### Site'; echo '```json'; cat apps/web/dist/data/stats.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true

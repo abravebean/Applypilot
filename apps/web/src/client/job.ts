@@ -1,0 +1,97 @@
+import { fullMatch, quickMatch } from '../match.ts';
+import { esc, FIELD_LABELS, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
+import { hue, initials } from '../render.ts';
+import { boot, getProfile, getTracked, setTracked, type TrackState } from './local.ts';
+
+const { base, day } = boot();
+const root = document.getElementById('job')!;
+const id = new URLSearchParams(location.search).get('id') ?? '';
+
+type Detail = Job & { locations: string[]; description: string; url: string; ats: string };
+
+/** A summary, not the whole posting: the full text belongs to the employer, on their site. */
+const EXCERPT = 1400;
+
+function excerpt(text: string): string {
+  if (text.length <= EXCERPT) return text;
+  const cut = text.slice(0, EXCERPT);
+  const end = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf('. '));
+  return `${cut.slice(0, end > EXCERPT * 0.6 ? end + 1 : EXCERPT).trim()} …`;
+}
+
+
+function render(d: Detail) {
+  document.title = `${d.title} at ${d.company} · ApplyPilot`;
+  const profile = getProfile();
+  const tracked = getTracked()[d.id];
+  const pay = formatPay(d.pay);
+  const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
+  const facts = [
+    ['Location', d.locations.length ? d.locations.join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed'],
+    ['Workplace', WORKPLACE_LABELS[d.workplace]],
+    ['Type', jobType(d)],
+    ['Level', LEVEL_LABELS[d.level]],
+    ['Field', FIELD_LABELS[d.field]],
+    ['Pay', pay || 'Not listed'],
+    ['Posted', postedLabel(d.posted, day)],
+  ];
+  root.innerHTML = `
+<p class="crumbs"><a href="${base}">← All jobs</a></p>
+<header class="job-head">
+<span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
+<div><h1>${esc(d.title)}</h1><p class="lede"><a href="${base}?company=${encodeURIComponent(d.company)}&sort=new">${esc(d.company)}</a></p></div>
+</header>
+<div class="job-actions">
+<a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
+<button class="btn ghost" type="button" data-track="saved" aria-pressed="${tracked?.state === 'saved'}">${tracked?.state === 'saved' ? 'Saved ✓' : 'Save'}</button>
+<button class="btn ghost" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied'}">${tracked?.state === 'applied' ? 'Applied ✓' : 'I applied'}</button>
+</div>
+<div class="job-grid">
+<section class="job-body" aria-labelledby="about-h">
+<h2 id="about-h">About the role</h2>
+${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : '<p class="muted">This company’s job board lists the details on the posting itself.</p>'}
+<p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
+</section>
+<aside class="job-side">
+<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v!)}</dd></div>`).join('')}</dl>
+${
+  m
+    ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${m.score >= 70 ? 'hi' : m.score >= 50 ? 'mid' : 'lo'}">${m.score}%</span></h2>
+${m.matched.length ? `<p class="small">On your resume: ${m.matched.map((s) => `<span class="tag ok">${esc(s)}</span>`).join(' ')}</p>` : ''}
+${m.missing.length ? `<p class="small">Asked for, not on your resume: ${m.missing.slice(0, 10).map((s) => `<span class="tag">${esc(s)}</span>`).join(' ')}</p>` : ''}
+<p class="muted small">${m.full ? '' : 'Estimated from the title and listed skills; the company’s posting has the full requirements. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
+    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Match my resume</a></section>`
+}
+<p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
+</aside></div>`;
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
+    b.addEventListener('click', () => {
+      const state = b.dataset.track as TrackState;
+      const now = getTracked()[d.id];
+      const ok = setTracked(d.id, now?.state === state ? null : { state, day, job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } });
+      if (!ok) alert('This browser isn’t letting the site save anything (private window or storage turned off).');
+      render(d);
+    });
+  }
+}
+
+async function load() {
+  if (!/^[0-9a-z]{6,20}$/.test(id)) {
+    root.innerHTML = `<h1>Job not found</h1><p><a href="${base}">See all open jobs</a></p>`;
+    return;
+  }
+  try {
+    const res = await fetch(`${base}d/${id}.json`);
+    if (res.status === 404) {
+      const t = getTracked()[id];
+      root.innerHTML = `<h1>This job has closed</h1><p>${t ? `${esc(t.job.title)} at ${esc(t.job.company)} is no longer listed on the company’s board. ` : 'The company took this posting down. '}<a href="${base}">See open jobs</a></p>`;
+      return;
+    }
+    if (!res.ok) throw new Error(String(res.status));
+    render((await res.json()) as Detail);
+  } catch {
+    root.innerHTML = `<h1>Couldn’t load this job</h1><p>Check your connection and refresh. <a href="${base}">All jobs</a></p>`;
+  }
+}
+
+void load();

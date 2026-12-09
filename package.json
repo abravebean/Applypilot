@@ -1,0 +1,13 @@
+{
+  "name": "applypilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ApplyPilot: find jobs in any field, rank them against your own resume, and apply on company forms. Runs on your own computer.",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

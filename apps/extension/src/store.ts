@@ -1,0 +1,114 @@
+import type { Employer } from '@applypilot/core/config/schema.ts';
+import type { PersonSetup } from '@applypilot/core/onboard/setup.ts';
+import type { NormalizedJob } from '@applypilot/core/discovery/types.ts';
+import type { Pay, Workplace } from '@applypilot/core/discovery/pay.ts';
+import type { Ranking } from '@applypilot/core/ranking/score.ts';
+import type { TailoredResume } from '@applypilot/core/tailoring/types.ts';
+import type { Violation } from '@applypilot/core/tailoring/validator.ts';
+
+/**
+ * Everything ApplyPilot keeps lives in chrome.storage.local, on the person's own computer: their setup
+ * (resume and answers), the jobs it found with their rankings, tailored-resume results, and applications.
+ * Nothing is synced or sent to a server. `KV` is the small slice of storage the app uses, so tests run on
+ * an in-memory copy.
+ */
+export interface KV {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  remove(key: string): Promise<void>;
+}
+
+export const chromeKV: KV = {
+  async get<T>(key: string) {
+    return (await chrome.storage.local.get(key))[key] as T | undefined;
+  },
+  set: (key, value) => chrome.storage.local.set({ [key]: value }),
+  remove: (key) => chrome.storage.local.remove(key),
+};
+
+export function memoryKV(seed: Record<string, unknown> = {}): KV & { data: Record<string, unknown> } {
+  const data: Record<string, unknown> = structuredClone(seed);
+  return {
+    data,
+    get: async <T>(k: string) => (k in data ? (structuredClone(data[k]) as T) : undefined),
+    set: async (k, v) => {
+      data[k] = structuredClone(v);
+    },
+    remove: async (k) => {
+      delete data[k];
+    },
+  };
+}
+
+/** The person's setup, minus the id and manager fields the extension never uses (it is always "me"). */
+export type Setup = Omit<PersonSetup, 'id' | 'managedBy' | 'authorization' | 'targets'> & {
+  targets: PersonSetup['targets'] & { employers: Employer[] };
+};
+
+export type JobStatus = 'new' | 'dismissed' | 'applied' | 'closed';
+
+export interface StoredJob extends NormalizedJob {
+  /** "<source>:<sourceJobId>", stable across refreshes. */
+  id: string;
+  /** The board it came from, "<ats>:<board>", so jobs of a removed or renamed company can be found. */
+  employerKey: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  status: JobStatus;
+  ranking: Ranking;
+  /** Pay the posting states, or null; never estimated. */
+  pay: Pay | null;
+  workplace: Workplace;
+}
+
+/** When a job was posted, or first seen when the board doesn't say. */
+export const postedOf = (j: Pick<StoredJob, 'postedAt' | 'firstSeenAt'>) => j.postedAt ?? j.firstSeenAt;
+
+/** App preferences: the fields picked in setup, and the daily alert. */
+export interface Prefs {
+  industries: string[];
+  dailyAlert: boolean;
+}
+export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true };
+
+export interface ResumeResult {
+  ok: boolean;
+  pages: number | null;
+  violations: Violation[];
+  resume: TailoredResume;
+  builtAt: string;
+}
+
+export const APPLICATION_STATUSES = ['applied', 'response', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export interface Application {
+  jobId: string;
+  company: string;
+  title: string;
+  url: string | null;
+  appliedAt: string;
+  status: ApplicationStatus;
+  history: Array<{ status: ApplicationStatus; at: string; note?: string }>;
+}
+
+export const KEYS = { setup: 'setup', jobs: 'jobs', resumes: 'resumes', applications: 'applications', feed: 'feedMeta', prefs: 'prefs' } as const;
+
+export async function getPrefs(kv: KV): Promise<Prefs> {
+  return { ...DEFAULT_PREFS, ...((await kv.get<Partial<Prefs>>(KEYS.prefs)) ?? {}) };
+}
+export async function setPrefs(kv: KV, patch: Partial<Prefs>): Promise<Prefs> {
+  const next = { ...(await getPrefs(kv)), ...patch };
+  await kv.set(KEYS.prefs, next);
+  return next;
+}
+
+export async function getJobs(kv: KV): Promise<Record<string, StoredJob>> {
+  return (await kv.get<Record<string, StoredJob>>(KEYS.jobs)) ?? {};
+}
+export async function getApplications(kv: KV): Promise<Record<string, Application>> {
+  return (await kv.get<Record<string, Application>>(KEYS.applications)) ?? {};
+}
+export async function getResumes(kv: KV): Promise<Record<string, ResumeResult>> {
+  return (await kv.get<Record<string, ResumeResult>>(KEYS.resumes)) ?? {};
+}

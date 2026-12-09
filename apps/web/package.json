@@ -1,0 +1,21 @@
+{
+  "name": "@applypilot/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The public jobs site: every open job in the shared index, searchable and filterable, with resume matching that runs only in the visitor's browser.",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@applypilot/core": "*",
+    "@applypilot/crawler": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "vitest": "^5.1.2"
+  }
+}

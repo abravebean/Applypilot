@@ -1,0 +1,90 @@
+import { seedKey, type Seed } from './types.ts';
+
+/**
+ * Company job boards come from links in public, community-kept job lists on GitHub. Only the board
+ * address is taken from them (which company uses which job system); the jobs themselves are read from
+ * the company's own board.
+ */
+export const SEED_LISTS = [
+  'SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json',
+  'SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json',
+  'SimplifyJobs/Summer2025-Internships/dev/.github/scripts/listings.json',
+  'vanshb03/Summer2026-Internships/dev/.github/scripts/listings.json',
+  'vanshb03/New-Grad-2027/dev/README.md',
+  'zapplyjobs/Internships-2027/main/README.md',
+  'zapplyjobs/New-Grad-Jobs-2027/main/README.md',
+  'zapplyjobs/underclassmen-internships/main/README.md',
+  'speedyapply/2026-SWE-College-Jobs/main/README.md',
+  'negarprh/Canadian-Tech-Internships-2027/main/README.md',
+  'zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships/main/README.md',
+  'workopia/US-New-Grad-Internship-Jobs/main/README.md',
+  'jaegeral/companies-hiring-security-remote/master/README.md',
+  'remote-es/remotes/master/README.md',
+].map((p) => `https://raw.githubusercontent.com/${p}`);
+
+/** Path segments that are not board names ("boards.greenhouse.io/embed/job_app?for=x" is handled separately). */
+const NOT_A_BOARD = new Set(['embed', 'j', 'jobs', 'v1', 'api', 'careers', 'job_app', 'oneclick-ui', 'share', 'job', 'apply', 'en-us', 'en', 'search', 'login', 'details']);
+
+const PATTERNS: Array<[Seed['ats'], RegExp]> = [
+  ['greenhouse', /(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_app\?for=)?([a-z0-9_-]+)/gi],
+  ['greenhouse', /greenhouse\.io\/embed\/job_app\?for=([a-z0-9_-]+)/gi],
+  ['lever', /jobs\.lever\.co\/([a-z0-9_.-]+)/gi],
+  ['ashby', /jobs\.ashbyhq\.com\/([a-z0-9_.%-]+)/gi],
+  ['smartrecruiters', /(?:jobs|careers)\.smartrecruiters\.com\/([a-z0-9_-]+)/gi],
+  ['workable', /apply\.workable\.com\/([a-z0-9_-]+)/gi],
+];
+const WORKDAY = /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([a-z0-9_-]+)/gi;
+
+/** Every board linked from a piece of text, with the company name when the caller knows it. */
+export function seedsFromText(text: string, name?: string): Seed[] {
+  const out: Seed[] = [];
+  for (const [ats, re] of PATTERNS) {
+    re.lastIndex = 0;
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      const slug = decodeURIComponent(m[1]!).toLowerCase().replace(/\.+$/, '');
+      if (!slug || NOT_A_BOARD.has(slug) || slug.length > 60) continue;
+      out.push({ ats, slug, ...(name ? { name } : {}) });
+    }
+  }
+  WORKDAY.lastIndex = 0;
+  for (let m = WORKDAY.exec(text); m; m = WORKDAY.exec(text)) {
+    const tenant = m[1]!.toLowerCase();
+    const site = m[3]!;
+    if (NOT_A_BOARD.has(site.toLowerCase())) continue;
+    out.push({ ats: 'workday', slug: `${tenant}/${site}`, host: `${tenant}.${m[2]!.toLowerCase()}.myworkdayjobs.com`, ...(name ? { name } : {}) });
+  }
+  return out;
+}
+
+/** Simplify-style listings.json: one entry per job with company_name and url. */
+export function seedsFromListings(data: unknown): Seed[] {
+  if (!Array.isArray(data)) return [];
+  const out: Seed[] = [];
+  for (const item of data as Array<{ url?: unknown; company_name?: unknown }>) {
+    if (typeof item?.url !== 'string') continue;
+    const name = typeof item.company_name === 'string' ? item.company_name.trim() : undefined;
+    out.push(...seedsFromText(item.url, name || undefined));
+  }
+  return out;
+}
+
+/** One seed per board; a named seed wins over an unnamed one; the most common name wins among names. */
+export function mergeSeeds(...lists: Seed[][]): Seed[] {
+  const byKey = new Map<string, { seed: Seed; names: Map<string, number> }>();
+  for (const s of lists.flat()) {
+    // Workday site names keep their case in URLs, but tenants and boards are case-insensitive.
+    const key = seedKey(s);
+    let e = byKey.get(key);
+    if (!e) {
+      e = { seed: { ats: s.ats, slug: s.slug, ...(s.host ? { host: s.host } : {}) }, names: new Map() };
+      byKey.set(key, e);
+    }
+    if (s.name) e.names.set(s.name, (e.names.get(s.name) ?? 0) + 1);
+  }
+  return [...byKey.values()]
+    .map(({ seed, names }) => {
+      const best = [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+      return best ? { ...seed, name: best } : seed;
+    })
+    .sort((a, b) => seedKey(a).localeCompare(seedKey(b)));
+}
