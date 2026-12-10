@@ -1,3 +1,4 @@
+import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, quickMatch } from '../match.ts';
 import { esc, FIELD_LABELS, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
@@ -94,12 +95,29 @@ ${list(r.projects.map((p) => ({ title: p.name, bullets: p.bullets })))}
 <p class="muted small">Read it over before you send it. Want different lines? Edit your resume, add it again, and tailor again.</p>`;
 }
 
+function resumeFacts(): ResumeFacts | undefined {
+  const r = getResume()?.master;
+  if (!r) return undefined;
+  const text = [...r.summaries.map((x) => x.text), ...r.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]), ...r.skills.flatMap((x) => x.items), ...r.certifications].join('\n');
+  return { education: r.education.map((e) => [e.line, e.detail].filter(Boolean).join(', ')), text };
+}
+
+/** Requirements that can rule someone out, quoted from the posting. Shown to every visitor; compared with the resume only in this browser. */
+function checksBox(d: Detail): string {
+  const checks = postingChecks(d.description ?? '', resumeFacts());
+  if (!checks.length) return '';
+  return `<section class="match-box checks" aria-labelledby="checks-h"><h2 id="checks-h">Check before you apply</h2><ul class="fit-list">${checks
+    .map((c) => `<li><strong>${esc(c.title)}</strong><q class="quote">${esc(c.evidence)}</q>${c.you ? `<span class="muted">${esc(c.you)}</span>` : ''}</li>`)
+    .join('')}</ul><p class="muted small">Quoted from the posting. Read the full posting to be sure.</p></section>`;
+}
+
 function render(d: Detail) {
   document.title = `${d.title} at ${d.company} · ApplyPilot`;
   const profile = getProfile();
   const tracked = getTracked()[d.id];
   const pay = formatPay(d.pay);
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
+  const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [
     ['Location', d.locations.length ? d.locations.join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed'],
     ['Workplace', WORKPLACE_LABELS[d.workplace]],
@@ -131,11 +149,12 @@ ${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : '<p
 ${
   m
     ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${m.score >= 70 ? 'hi' : m.score >= 50 ? 'mid' : 'lo'}">${m.score}%</span></h2>
-${m.matched.length ? `<p class="small">On your resume: ${m.matched.map((s) => `<span class="tag ok">${esc(s)}</span>`).join(' ')}</p>` : ''}
-${m.missing.length ? `<p class="small">Asked for, not on your resume: ${m.missing.slice(0, 10).map((s) => `<span class="tag">${esc(s)}</span>`).join(' ')}</p>` : ''}
+${fit && fit.reasons.length ? `<h3 class="fit-h">Why it fits</h3><ul class="fit-list ok-list">${fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-list">${fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
 <p class="muted small">${m.full ? '' : 'Estimated from the title and listed skills; the company’s posting has the full requirements. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
     : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Match my resume</a></section>`
 }
+${checksBox(d)}
 ${tailorBox()}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;

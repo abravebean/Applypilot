@@ -28,6 +28,7 @@ beforeAll(async () => {
   const seed = { ats: 'greenhouse' as const, slug: 'evil', name: `Evil ${EVIL} Co` };
   const postings = [
     { sourceJobId: '1', title: `Registered Nurse ${EVIL}`, locations: [`Dallas, TX ${EVIL}`], description: `Requirements:\n- BLS ${EVIL}\nPay: $40 - $55 per hour`, url: 'javascript:window.__pwned=1', postedAt: `${today}T00:00:00Z` },
+    { sourceJobId: 'c1', title: 'Registered Nurse, Cleared Unit', locations: ['Austin, TX'], description: `Requirements:\n- BLS, Epic and Python\n- Active Secret clearance required ${EVIL}\n- We are unable to sponsor visas for this role.`, url: 'https://example.com/c1', postedAt: `${today}T00:00:00Z` },
     ...Array.from({ length: 120 }, (_, i) => ({ sourceJobId: `n${i}`, title: i % 2 ? `Registered Nurse - ICU ${i}` : `Software Engineer ${i}`, locations: ['Austin, TX'], description: 'Requirements: BLS, Epic', url: `https://example.com/${i}`, postedAt: `${today}T00:00:00Z` })),
   ];
   const { company, jobs } = indexPostings(seed, { postings }, null, today);
@@ -156,6 +157,18 @@ describe('jobs site in a browser', () => {
     const pdf = await readFile((await download.path())!);
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     const shown = await page.locator('.tailored').textContent();
+    // Fit reasons and gaps, worked out in this browser.
+    expect(await page.locator('.ok-list').textContent()).toContain('Your resume names');
+    // A posting with a clearance and no sponsorship: quoted, and compared with the resume.
+    await page.goto(`${base}/?q=cleared`);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#checks-h');
+    const checks = (await page.locator('.checks').textContent())!;
+    expect(checks).toContain('Asks for a security clearance');
+    expect(checks).toContain('Active Secret clearance required');
+    expect(checks).toContain('Your resume doesn’t mention one.');
+    expect(checks).toContain('won’t sponsor a work visa');
+    expect(await page.locator('.gap-list').textContent()).toContain('python');
     expect(shown).toContain('Kept BLS and ACLS current and charted in Epic');
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
     expect(requests.every((u) => u.startsWith(base))).toBe(true);
