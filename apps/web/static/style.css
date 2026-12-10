@@ -109,8 +109,8 @@ a:hover { color: var(--accent-ink); }
 .foot nav a { padding: 3px 0; }
 
 .company-list { list-style: none; padding: 0; columns: 3 260px; gap: 24px; }
-.company-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
-.company-list a { display: flex; gap: 10px; align-items: center; text-decoration: none; min-width: 0; }
+.company-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); break-inside: avoid; min-width: 0; }
+.company-list a { display: flex; gap: 10px; align-items: center; text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
 .company-list .logo { width: 26px; height: 26px; font-size: 10px; }
 .company-list .n { font: 12px var(--mono); color: var(--ink-3); }
 .filter-box { width: 100%; max-width: 420px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; font: 15px var(--sans); background: var(--surface); color: var(--ink); }
