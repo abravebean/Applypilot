@@ -1,4 +1,5 @@
 import type { BotConfig } from '@applypilot/core/config/types.ts';
+import { postingKey } from '@applypilot/core/apply/application-id.ts';
 import { getConfig } from './profile.ts';
 import { getJobs, type KV, type StoredJob } from './store.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
@@ -16,20 +17,8 @@ export interface FillContext {
   resume: { file: File; name: string } | null;
 }
 
-/** Query parameters that only track where a click came from; everything else may identify the job (gh_jid=123). */
-const TRACKING = /^(utm_.*|gh_src|source|src|ref|referrer|lever-source.*|lever-origin|fbclid|gclid)$/i;
-
-/** One page per posting: host, path and identifying query, ignoring tracking, hash, a trailing slash and an /apply step. */
-export function postingKey(u: string): string {
-  try {
-    const x = new URL(u);
-    const path = x.pathname.replace(/\/(apply|application)\/?$/, '').replace(/\/$/, '');
-    const q = [...x.searchParams].filter(([k]) => !TRACKING.test(k)).sort(([a], [b]) => a.localeCompare(b));
-    return `${x.host}${path}${q.length ? `?${new URLSearchParams(q)}` : ''}`.toLowerCase();
-  } catch {
-    return '';
-  }
-}
+// One rule for "same posting" everywhere: core's, which application ids are built from too.
+export { postingKey } from '@applypilot/core/apply/application-id.ts';
 
 export function samePosting(pageUrl: string, jobUrl: string | null): boolean {
   if (!jobUrl) return false;

@@ -89,10 +89,11 @@ export function parseRange(option: string): [number, number] | null {
 }
 
 function pickRange(field: FormField, value: number, key: string): Answer {
-  const option = field.options?.find((o) => {
-    const r = parseRange(o);
-    return r !== null && value >= r[0] && value <= r[1] + (r[1] === r[0] ? 0 : 0.99);
-  });
+  const ranges = (field.options ?? []).map((o) => [o, parseRange(o)] as const);
+  // A range that holds the value, else one whose whole-number top covers it ("1-3" for 3.5 when the next is "4-6").
+  const option =
+    ranges.find(([, r]) => r !== null && value >= r[0] && value <= r[1])?.[0] ??
+    ranges.find(([, r]) => r !== null && r[1] !== r[0] && value >= r[0] && value < r[1] + 1)?.[0];
   return option ? { kind: 'option', value: option, key } : { kind: 'unknown', reason: `no option contains ${value}`, key };
 }
 
@@ -148,6 +149,24 @@ function educationAnswer(field: FormField, value: string | undefined, key: strin
     return field.required ? { kind: 'unknown', reason: `no option like "${value}"`, key } : { kind: 'skip', reason: `no option like "${value}"`, key };
   }
   return { kind: 'text', value, key };
+}
+
+/** Words that leave a years question about total experience. */
+const GENERIC_YEARS = new Set(['relevant', 'professional', 'work', 'working', 'total', 'overall', 'related', 'industry', 'paid', 'full-time', 'full', 'time', 'post-graduate', 'experience', 'of', 'do', 'you', 'have', 'in', 'this', 'the', 'role', 'field', 'position', 'similar', 'a', 'an', 'your']);
+const QA_TOPIC = /^(qa|quality assurance|(software |manual |qa )?testing|software qa|test(ing)? automation)$/i;
+
+/**
+ * What a years question is about, beyond experience in general: "Python" in "years of experience with Python",
+ * "QA" in "years of QA experience". Empty when it asks total experience.
+ */
+export function yearsTopic(label: string): string {
+  const l = label.toLowerCase().replace(/[?*:.]/g, ' ').replace(/\s+/g, ' ').trim();
+  // "How many years of Java do you have?", "How many years have you managed people?": not about experience in general.
+  if (!/\bexperience\b/.test(l)) return l.replace(/^.*?\byears?\b\s*/, '') || 'something other than experience';
+  const after = l.match(/experience (?:do you have )?(?:with|in|using|doing|working with|as an?) (.+)$/)?.[1] ?? '';
+  const before = l.match(/years of (.+?) experience/)?.[1] ?? '';
+  const words = `${before} ${after}`.split(' ').filter((w) => w && !GENERIC_YEARS.has(w));
+  return words.join(' ');
 }
 
 // ---------------------------------------------------------------- rules (order matters)
@@ -253,6 +272,16 @@ const RULES: Rule[] = [
   },
   // screening: sponsorship before authorization ("authorized ... without sponsorship")
   {
+    // Asked the other way round: "able to work ... WITHOUT sponsorship?" is Yes for someone who needs none.
+    key: 'work_without_sponsorship',
+    // Only when the question itself asks it; "require sponsorship? (select No if you can work without it)" is the usual question.
+    test: /^(?!.*\b(require|need)s?\b.{0,60}sponsor).*\b(able|authori[sz]ed|eligible|permitted|can you|could you)\b.{0,80}without (any |the )?(need (for|of) |requiring |needing )?(visa |employer |employment )?sponsorship/i,
+    answer: (f, c) => {
+      const needs = answersOf(c.config).work_authorization.requires_sponsorship_now_or_future;
+      return yesNo(f, typeof needs === 'boolean' ? !needs : undefined, 'work_without_sponsorship');
+    },
+  },
+  {
     key: 'sponsorship',
     test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.requires_sponsorship_now_or_future, 'sponsorship'),
@@ -271,7 +300,16 @@ const RULES: Rule[] = [
       return yesNo(f, accepts ? accepts.includes('onsite') || accepts.includes('hybrid') : undefined, 'onsite');
     },
   },
-  { key: 'over_18', test: /18 years|age of 18|at least 18|over 18/i, answer: (f, c) => yesNo(f, answersOf(c.config).legal?.over_18, 'over_18') },
+  {
+    key: 'over_18',
+    test: /18 years|age of 18|at least 18|over 18|are you (under|younger than) 18/i,
+    answer: (f, c) => {
+      const over = answersOf(c.config).legal?.over_18;
+      // "Are you under 18?" asks the opposite, unless the label also asks the usual way (help text about minors).
+      const inverted = /\bare you (under|younger than|less than) (the age of )?18\b/i.test(f.label) && !/at least 18|over 18|18 (years )?(of age )?or older|age of 18 or/i.test(f.label);
+      return yesNo(f, over === undefined ? undefined : inverted ? !over : over, 'over_18');
+    },
+  },
   { key: 'background_check', test: /background (check|screen)/i, answer: (f, c) => yesNo(f, answersOf(c.config).legal?.background_check_ok, 'background_check') },
   { key: 'drug_screen', test: /drug (test|screen)/i, answer: (f, c) => yesNo(f, answersOf(c.config).legal?.drug_screen_ok, 'drug_screen') },
   {
@@ -316,8 +354,16 @@ const RULES: Rule[] = [
     test: /years of (relevant |professional |qa |testing |work )?experience|how many years/i,
     answer: (f, c) => {
       const e = answersOf(c.config).experience;
-      if (f.type === 'number') return { kind: 'unknown', reason: 'numeric years field (answers.yaml says not to guess a number)', key: 'years_experience' };
-      if ((f.type === 'select' || f.type === 'radio') && e?.years_qa_for_ranges !== undefined) return pickRange(f, e.years_qa_for_ranges, 'years_experience');
+      // Their years answer only what it is: total experience (and QA experience, for a QA profile).
+      // Years with a named skill, tool or other kind of work are a different number, and go to the person.
+      const what = yearsTopic(f.label);
+      const qa = c.config.targets.role_family === 'qa';
+      if (what && !(qa && QA_TOPIC.test(what))) return { kind: 'unknown', reason: `asks years of ${what}, not total experience`, key: 'years_experience' };
+      const years = e?.years_qa_for_ranges;
+      if (f.type === 'number') {
+        return years === undefined ? { kind: 'unknown', reason: 'no years in answers.yaml', key: 'years_experience' } : { kind: 'text', value: String(Math.floor(years)), key: 'years_experience' };
+      }
+      if (pickable(f) && years !== undefined) return pickRange(f, years, 'years_experience');
       return text(e?.years_qa_text, 'years_experience', f);
     },
   },

@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
+import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
+
+// Question wording below is as it appears on live Greenhouse, Lever and Ashby application forms.
+const setup: PersonSetup = {
+  id: 'brandon',
+  managedBy: 'Kevin Tran',
+  contact: { firstName: 'Brandon', lastName: 'Example', email: 'brandon@example.com', phone: '555-010-0199' },
+  location: { city: 'Houston', state: 'TX' },
+  experienceYears: 3.5,
+  master: {
+    contact: { name: 'Brandon Example', location: 'Houston, TX', phone: '555-010-0199', email: 'brandon@example.com' },
+    summaries: [{ id: 's1', approved: true, text: 'QA analyst with 3 years of manual and API testing.' }],
+    skills: [{ category: 'Testing', items: ['Postman', 'SQL', 'Jira'] }],
+    experience: [
+      { id: 'e1', title: 'QA Analyst', company: 'Acme Health', location: 'Houston, TX', start: '2022-06', end: 'present', bullets: [{ id: 'b1', text: 'Tested claims APIs with Postman.' }] },
+    ],
+    projects: [],
+    certifications: [],
+    education: [],
+  },
+  targets: { titles: ['QA Analyst'], nearbyCities: [], remoteUs: true, industries: [] },
+  answers: {
+    authorizedToWorkInUs: true,
+    requiresSponsorship: false,
+    salaryUsd: 70000,
+    noticeWeeks: 2,
+    willingToRelocate: false,
+    arrangements: ['remote', 'hybrid'],
+    over18: true,
+    backgroundCheckOk: true,
+    consentDataProcessing: false,
+  },
+  authorization: null,
+};
+const ctx: AnswerContext = { config: configFromSetup(setup), resumePath: '/tmp/r.pdf', source: 'greenhouse' };
+const radio = (label: string, options = ['Yes', 'No']): FormField => ({ label, type: 'radio', required: true, options });
+const num = (label: string): FormField => ({ label, type: 'number', required: true });
+const text = (label: string): FormField => ({ label, type: 'text', required: true });
+
+describe('sponsorship questions asked either way round', () => {
+  it('"require sponsorship?" → No for someone who needs none', () => {
+    expect(answerField(radio('Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?'), ctx)).toMatchObject({ value: 'No' });
+  });
+
+  it('"able to work WITHOUT sponsorship?" → Yes for the same person (No would read as needing a visa)', () => {
+    expect(answerField(radio('Are you able to work in the United States without visa sponsorship?'), ctx)).toMatchObject({ value: 'Yes' });
+    expect(answerField(radio('Are you legally authorized to work in the US without sponsorship?'), ctx)).toMatchObject({ value: 'Yes' });
+    expect(answerField(radio('Can you work for any employer in the U.S. without requiring visa sponsorship now or in the future?'), ctx)).toMatchObject({ value: 'Yes' });
+  });
+
+  it('the usual question with "without sponsorship" in its help text is still the usual question', () => {
+    const needs = configFromSetup({ ...setup, answers: { ...setup.answers, requiresSponsorship: true } });
+    expect(answerField(radio('Will you now or in the future require visa sponsorship? (Select No if you can work without sponsorship)'), { ...ctx, config: needs })).toMatchObject({ value: 'Yes' });
+  });
+
+  it('someone who needs sponsorship gets the opposite answers', () => {
+    const needs = configFromSetup({ ...setup, answers: { ...setup.answers, requiresSponsorship: true } });
+    const c = { ...ctx, config: needs };
+    expect(answerField(radio('Will you now or in the future require visa sponsorship?'), c)).toMatchObject({ value: 'Yes' });
+    expect(answerField(radio('Are you able to work in the United States without visa sponsorship?'), c)).toMatchObject({ value: 'No' });
+  });
+});
+
+describe('age questions asked either way round', () => {
+  it('"18 or older?" → Yes; "under 18?" → No', () => {
+    expect(answerField(radio('Are you at least 18 years of age?'), ctx)).toMatchObject({ value: 'Yes' });
+    expect(answerField(radio('Are you under 18 years of age?'), ctx)).toMatchObject({ value: 'No' });
+  });
+
+  it('help text about minors does not flip the usual question, and other "under 18" questions go to the person', () => {
+    expect(answerField(radio('Are you at least 18 years of age? (Applicants under 18 cannot be considered)'), ctx)).toMatchObject({ value: 'Yes' });
+    expect(answerField(radio('Do you have dependents under 18?'), ctx).kind).toBe('unknown');
+  });
+});
+
+describe('"Years of experience?" turns into the right number', () => {
+  it('a number box asking total years gets the years they gave, rounded down (never overstated)', () => {
+    expect(answerField(num('Years of experience'), ctx)).toMatchObject({ kind: 'text', value: '3' });
+    expect(answerField(num('How many years of professional experience do you have?'), ctx)).toMatchObject({ kind: 'text', value: '3' });
+    expect(answerField(num('How many years of QA experience do you have?'), ctx)).toMatchObject({ kind: 'text', value: '3' });
+  });
+
+  it('a range picker gets the range holding their years', () => {
+    expect(answerField(radio('Years of relevant experience', ['0-1 years', '1-3 years', '3-5 years', '5+ years']), ctx)).toMatchObject({ value: '3-5 years' });
+  });
+
+  it('years with one named skill or tool is not their total: it goes to the person', () => {
+    for (const label of [
+      'How many years of experience do you have with Python?',
+      'Years of experience using Salesforce',
+      'How many years of Kubernetes experience do you have?',
+      'How many years of Java do you have?',
+      'How many years have you managed people?',
+      'How many years have you lived at your current address?',
+    ]) {
+      expect(answerField(num(label), ctx), label).toMatchObject({ kind: 'unknown' });
+      expect(answerField(text(label), ctx), label).toMatchObject({ kind: 'unknown' });
+    }
+  });
+
+  it('nobody but a QA profile has "QA years": a nurse asked for QA years goes to the person', () => {
+    const nurse = configFromSetup({ ...setup, targets: { ...setup.targets, titles: ['Registered Nurse'], qaPreset: false } });
+    expect(answerField(num('How many years of QA experience do you have?'), { ...ctx, config: nurse })).toMatchObject({ kind: 'unknown' });
+    expect(answerField(num('How many years of nursing experience do you have?'), { ...ctx, config: nurse })).toMatchObject({ kind: 'unknown' });
+    expect(answerField(num('Total years of work experience'), { ...ctx, config: nurse })).toMatchObject({ kind: 'text', value: '3' });
+  });
+});
+
+describe('questions that must go to the person', () => {
+  it.each([
+    'Have you ever been convicted of a felony?',
+    'Do you have a current, unrestricted RN license in Texas?',
+    'Do you hold an active Secret clearance?',
+    'Please describe a time you found a critical bug.',
+  ])('%s', (label) => {
+    expect(answerField(radio(label), ctx).kind).toBe('unknown');
+  });
+});
