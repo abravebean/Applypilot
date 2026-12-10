@@ -28,7 +28,8 @@ export const AtsSchema = z.enum([
 export type Ats = z.infer<typeof AtsSchema>;
 
 const yearMonth = z.union([
-  z.string().regex(/^\d{4}-\d{2}$/, 'expected YYYY-MM'),
+  z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM'),
+  z.string().regex(/^\d{4}$/, 'expected YYYY'), // a year alone, when that is all the resume gives
   z.literal('present'),
 ]);
 

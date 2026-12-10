@@ -121,7 +121,7 @@ Tableau Desktop Specialist certification
   });
 
   it('converts dates and counts overlapping roles once', () => {
-    expect(['Jun 2024', 'Sept. 2021', '03/2021', '2019', 'Present'].map(toYearMonth)).toEqual(['2024-06', '2021-09', '2021-03', '2019-01', 'present']);
+    expect(['Jun 2024', 'Sept. 2021', '03/2021', '2019', 'Present'].map(toYearMonth)).toEqual(['2024-06', '2021-09', '2021-03', '2019', 'present']);
     const now = new Date('2026-12-01T00:00:00Z');
     expect(yearsOfExperience([{ start: '2024-01', end: '2024-12' }, { start: '2024-07', end: '2025-12' }], now)).toBe(2);
     expect(yearsOfExperience([{ start: '', end: '' }, { start: '2025-01', end: '2025-12' }], now)).toBe(1);

@@ -101,15 +101,23 @@ function headingOf(line: ResumeLine): Section | null {
   return null;
 }
 
-/** "Jun 2024" → "2024-06"; "03/2021" → "2021-03"; "2023" → "2023-01"; "Present" → "present". */
+/**
+ * "Jun 2024" → "2024-06"; "03/2021" → "2021-03"; "Present" → "present". A year with no month stays a year
+ * ("2023" → "2023"): a month the resume doesn't give is never made up, because it would print on a resume.
+ */
 export function toYearMonth(s: string): string {
   const t = s.trim().toLowerCase();
   if (/^(present|current|now|today)$/.test(t)) return 'present';
   let m = t.match(/^([a-z]+)\.?\s+(\d{4})$/);
-  if (m) return `${m[2]}-${MONTHS[m[1]!.slice(0, 4) === 'sept' ? 'sept' : m[1]!.slice(0, 3)] ?? '01'}`;
+  if (m) {
+    const month = MONTHS[m[1]!.slice(0, 4) === 'sept' ? 'sept' : m[1]!.slice(0, 3)];
+    return month ? `${m[2]}-${month}` : m[2]!;
+  }
   m = t.match(/^(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[2]}-${m[1]!.padStart(2, '0')}`;
-  return `${t}-01`;
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12) return `${m[2]}-${m[1]!.padStart(2, '0')}`;
+  m = t.match(/^(\d{4})-(\d{1,2})$/);
+  if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return `${m[1]}-${m[2]!.padStart(2, '0')}`;
+  return t;
 }
 
 const slug = (s: string) =>
@@ -333,8 +341,9 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
 /** Months covered by any role (overlapping roles count once), as years rounded to the half. */
 export function yearsOfExperience(roles: Array<{ start: string; end: string }>, now = new Date()): number {
   const months = new Set<number>();
-  const idx = (ym: string) => (ym === 'present' ? now.getFullYear() * 12 + now.getMonth() : Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1);
-  const known = (ym: string) => ym === 'present' || /^\d{4}-\d{2}$/.test(ym);
+  // A year without a month counts from January of that year, for this estimate only.
+  const idx = (ym: string) => (ym === 'present' ? now.getFullYear() * 12 + now.getMonth() : Number(ym.slice(0, 4)) * 12 + Math.max(0, Number(ym.slice(5, 7) || 1) - 1));
+  const known = (ym: string) => ym === 'present' || /^\d{4}(-\d{2})?$/.test(ym);
   for (const r of roles) {
     if (!known(r.start) || !known(r.end)) continue; // a role without dates adds nothing rather than a guess
     for (let m = idx(r.start); m <= idx(r.end); m++) months.add(m);

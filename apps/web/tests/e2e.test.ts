@@ -109,4 +109,43 @@ describe('jobs site in a browser', () => {
     // The list made no per-job requests that would reveal which jobs fit this resume.
     expect(requests.filter((u) => u.includes('/d/'))).toEqual([]);
   }, 30_000);
+
+  it('tailors a one-page resume on a job page, in the browser, from the resume\'s own lines', async () => {
+    const page = await browser.newPage({ acceptDownloads: true });
+    const requests: string[] = [];
+    page.on('request', (r) => requests.push(r.url()));
+    await page.goto(`${base}/resume/`);
+    await page.click('summary');
+    await page.fill(
+      '#paste',
+      'Maria Lopez\nDallas, TX | maria@example.com | 214-555-0100\nSUMMARY\nICU nurse with six years of bedside care.\nEXPERIENCE\nRegistered Nurse, ICU\nHope Hospital, Dallas, TX | Jan 2019 - Present\n- Cared for 4-6 ICU patients per shift\n- Kept BLS and ACLS current and charted in Epic\nBarista\nBean Cafe, Austin, TX\n- Opened the store at 5am\nSKILLS\nBLS, Epic, ACLS',
+    );
+    await page.click('#use-text');
+    await page.waitForSelector('#review');
+    // The barista role had no dates: the page asks for them instead of inventing any.
+    await page.fill('input[name="start-1"]', '2015-06');
+    await page.fill('input[name="end-1"]', '2018-12');
+    await page.click('text=Save and see matches');
+    await page.waitForSelector('text=Saved in this browser');
+    await page.goto(`${base}/?sort=rel`);
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('ranked'));
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#tailor');
+    await page.click('#tailor');
+    const link = page.locator('a[download]');
+    await link.waitFor();
+    expect(await link.getAttribute('download')).toMatch(/^Maria-Lopez-Resume-.+\.pdf$/);
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    const pdf = await readFile((await download.path())!);
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    const shown = await page.locator('.tailored').textContent();
+    expect(shown).toContain('Kept BLS and ACLS current and charted in Epic');
+    expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+    expect(requests.every((u) => u.startsWith(base))).toBe(true);
+    // "Delete my data" removes the stored resume too.
+    page.on('dialog', (d) => void d.accept());
+    await page.goto(`${base}/resume/`);
+    await page.click('#delete');
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ap.')))).toEqual([]);
+  }, 45_000);
 });

@@ -4,8 +4,9 @@
  */
 import type { MatchProfile } from '../match.ts';
 import type { Job } from '../shared.ts';
+import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -29,6 +30,16 @@ export const getProfile = () => {
   return p && p.v === 1 && Array.isArray(p.skills) ? p : null;
 };
 export const saveProfile = (p: MatchProfile) => write(KEYS.profile, p);
+
+export const isStoredResume = (r: unknown): r is StoredResume =>
+  !!r && typeof r === 'object' && (r as StoredResume).v === 1 && !!(r as StoredResume).master && Array.isArray((r as StoredResume).master.experience);
+
+/** The whole resume as the person confirmed it (contact lines, summary, roles and bullets), for tailoring. */
+export const getResume = (): StoredResume | null => {
+  const r = read<unknown>(KEYS.resume);
+  return isStoredResume(r) ? r : null;
+};
+export const saveResume = (r: StoredResume) => write(KEYS.resume, r);
 
 export type TrackState = 'saved' | 'applied';
 export interface Tracked {

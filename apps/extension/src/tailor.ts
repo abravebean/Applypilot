@@ -19,8 +19,4 @@ export async function tailorJob(kv: KV, config: BotConfig, jobId: string, now = 
   return { ...result, pdf: fit.pdf };
 }
 
-/** A file name a recruiter would recognise: First-Last-Resume-Company.pdf */
-export function resumeFileName(name: string, company: string): string {
-  const clean = (s: string) => s.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
-  return `${clean(name)}-Resume-${clean(company)}.pdf`;
-}
+export { resumeFileName } from './resume-pdf.ts';
