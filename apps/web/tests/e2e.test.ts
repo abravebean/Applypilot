@@ -86,7 +86,7 @@ describe('jobs site in a browser', () => {
     const csv = await readFile((await download.path())!, 'utf8');
     const [header, row] = csv.split('\r\n');
     expect(header).toBe('\uFEFFStatus,Date,Title,Company,Location,Apply link,ApplyPilot page');
-    expect(row).toMatch(new RegExp(`^Applied,${today},${title},`));
+    expect(row!.startsWith(`Applied,${today},${title},`)).toBe(true); // fixture titles have no comma or quote
     expect(row).toContain(`${base}/job/?id=`);
   }, 30_000);
 

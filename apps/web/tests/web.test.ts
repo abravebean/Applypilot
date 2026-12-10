@@ -238,6 +238,11 @@ describe('saved jobs export', () => {
     expect(line).toBe(`Saved,2026-12-05,"'=HYPERLINK(""https://evil.example"",""click"")",'+Evil,'@home,,https://abravebean.github.io/Applypilot/job/?id=s2`);
   });
 
+  it('a leading minus, tab or carriage return is neutralized too', () => {
+    const t: Record<string, Tracked> = { x: { state: 'saved', day: '2026-12-02', job: { id: 'x', title: '\t=1', company: '-1+2', location: '\r=3' } } };
+    expect(rows(trackedCsv(t, site))[1]).toBe(`Saved,2026-12-02,'\t=1,'-1+2,"'\r=3",,https://abravebean.github.io/Applypilot/job/?id=x`);
+  });
+
   it('is just the header when nothing is tracked', () => {
     expect(rows(trackedCsv({}, site))).toEqual(['Status,Date,Title,Company,Location,Apply link,ApplyPilot page']);
   });
