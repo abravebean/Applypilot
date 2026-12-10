@@ -1,0 +1,29 @@
+# The form runner: dry runs, approvals and the never-twice ledger, tested against local mock forms only.
+name: Runner
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/runner/**', 'packages/core/**', 'package-lock.json', '.github/workflows/runner.yml']
+  pull_request:
+    paths: ['apps/runner/**', 'packages/core/**', 'package-lock.json', '.github/workflows/runner.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Type-check
+        working-directory: apps/runner
+        run: npx tsc --noEmit
+      - name: Runner tests (mock forms, no network)
+        working-directory: apps/runner
+        run: npx vitest run

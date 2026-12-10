@@ -1,0 +1,4 @@
+# Runs, screenshots, logs and real people's profiles stay on this computer.
+data/
+profiles/*
+!profiles/example/

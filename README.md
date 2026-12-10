@@ -18,6 +18,7 @@ apps/crawler     Nightly crawler: reads public job boards (Greenhouse, Lever, As
                  Workday) politely into per-board state. Public job data only. robots.txt honored.
 apps/web         The jobs site: static pages + a compact index; search, filters, resume matching in the browser.
 apps/extension   Chrome extension (Manifest V3) on core.
+apps/runner      Form runner on your computer: dry runs with screenshots, approval-only submission (README inside).
 ```
 
 The personal bot (Auto-Apply-Bot) uses the same `@applypilot/core`.
