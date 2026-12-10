@@ -1,0 +1,66 @@
+# ApplyPilot: notes for Claude
+
+Job-search product: nightly crawler of public job boards -> static jobs site (GitHub Pages) + Chrome extension +
+a local form runner. Owner Kevin Tran (`abravebean`). Read this file instead of exploring; open only the files
+the task names. Big files (`engine.ts` 35 KB, `app.ts` 44 KB, `build.ts` 28 KB, `questions.ts` 27 KB): grep for
+the symbol and read that range, never the whole file.
+
+## Rules that never bend
+
+- Never automate LinkedIn or Indeed. Never solve or bypass CAPTCHAs, create accounts, or enter emailed codes.
+- Never invent resume content: every tailored line traces verbatim to the user's resume (`core/tailoring/validator.ts`).
+- Never guess an answer to a required question: leave it for the person. Never apply to the same job twice.
+- A user's first run is a dry run. Nothing is submitted without Kevin's signed approval token (`core/apply/approval.ts`).
+- Personal data stays on the user's computer; the repo, site and crawler hold public job data only.
+- In development, only local mock forms (`apps/runner/tests/fixtures/forms/`). Never submit to a real employer.
+- Respect robots.txt and rate limits; never route around a block (Workday 429s and SmartRecruiters robots are skipped on purpose).
+- Legal pages must stay true: if behavior changes, update privacy/terms/about/bot text in `apps/web/src/build.ts` in the same commit.
+
+## Map (npm workspaces, Node 24 runs `.ts` directly, imports carry the `.ts` extension)
+
+| Workspace | What | Start at |
+|---|---|---|
+| `packages/core` | Pure rules, no fs/db/env. Import as `@applypilot/core/<dir>/<file>.ts` | `ranking/` score, skills, blockers · `tailoring/` select, fit, validator, resume-pdf, tone · `discovery/` sources (greenhouse/lever/ashby), pay, catalog · `onboard/` parse-resume, setup · `apply/` questions, approval, ledger, run-log, application-id |
+| `apps/crawler` | Nightly crawl into per-board JSON state | `crawl.ts`, `classify.ts` (field/level rules), `robots.ts`, `seeds.ts`, `store.ts`, `cli.ts` |
+| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `build.ts` (pages + legal text + esbuild of `client/*.ts`), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
+| `apps/extension` | Chrome MV3 (feed, tailored PDF, tracking, alerts). Feed not yet on the shared index | `src/app/app.ts`, `feed.ts`, `tailor.ts`, `content/` (form-filler patch slot) |
+| `apps/runner` | Local form filler: dry runs with evidence; submits only approved values | `engine.ts`, `batch.ts`, `cli.ts`; skill `verify-dry-run` |
+
+`DECISIONS.md` has numbered past decisions (add a row for a new one). `DEPLOY.md` explains the Pages workflow.
+
+## Commands
+
+```sh
+npm ci                                  # once per fresh container (~5s)
+npm run check:fast                      # inner loop: typecheck + tests of changed workspaces and their dependents, no browser tests (~2-5s)
+npm run check                           # before pushing: same, with the real-browser tests (up to ~75s if core changed)
+node scripts/check.ts web core          # name workspaces; --all for everything
+cd apps/X && npx vitest run tests/foo.test.ts -t "name"   # one test
+```
+
+`check` prints one line per passing step and only the tail of a failure. Re-run just the failing file while fixing.
+Build the site locally without network: `node apps/web/scripts/demo-state.ts <listings.json> --out /tmp/state --today YYYY-MM-DD`
+then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
+
+## Shipping
+
+- Commit as `Kevin Tran <abravebean@users.noreply.github.com>` (`git config user.name/user.email` in a fresh clone).
+- Pushing to `main` is approved and auto-deploys. Push nowhere else without asking. If a cloud session blocks a direct
+  main push, push the thread branch and open a PR for Kevin.
+- CI: `jobs-site.yml` (crawler + web tests, build, deploy; push rebuilds from cached state, no crawl),
+  `extension.yml`, `runner.yml`. Each runs only when its paths change.
+- After pushing, watch the run instead of guessing:
+  `gh api "repos/abravebean/Applypilot/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[]|[.name,.status,.conclusion]|@tsv'`
+  On failure: `gh api repos/abravebean/Applypilot/actions/runs/<id>/jobs --jq '.jobs[]|select(.conclusion=="failure")|.id'`
+  then `gh api repos/abravebean/Applypilot/actions/jobs/<job id>/logs | tail -80`.
+
+## Gotchas
+
+- The Claude cloud sandbox can't reach job boards or `*.github.io` (proxy 403). Crawl in Actions; judge the live site
+  from the deploy job's log (job counts, stats.json check) or ask Kevin. Chromium for tests is preinstalled; don't `playwright install`.
+- Only `gh api` (REST) works from the sandbox; `gh pr`/GraphQL don't.
+- The web list page must never fetch per-job files (that would reveal resume fit to the host). Full-text matching only
+  on a job page the visitor opens.
+- Implied skills are for scoring only; never show them as "on your resume". Pay only as a posting states it.
+- Jobs first seen on a board's first read get no invented date ("date not listed"). Year-only resume dates stay "YYYY".
+- Runner tests set `APPLYPILOT_WAIT_SCALE=0.2` (vitest.config.ts) so mock pages don't wait the real 20s timeouts.

@@ -8,6 +8,13 @@ import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/cor
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
+ * Long waits for slow real pages. Tests set APPLYPILOT_WAIT_SCALE (vitest.config.ts) so a mock page that never
+ * confirms doesn't cost 20 real seconds; real runs leave it unset (1).
+ */
+const WAIT_SCALE = Number(process.env.APPLYPILOT_WAIT_SCALE) > 0 ? Number(process.env.APPLYPILOT_WAIT_SCALE) : 1;
+const wait = (ms: number) => Math.round(ms * WAIT_SCALE);
+
+/**
  * Fills a company's own application form in a real browser.
  *
  * Guarantees, in every mode:
@@ -151,7 +158,7 @@ async function pickFromCombo(page: Page, field: DiscoveredField, search: string,
   await input.click({ timeout: 3000 });
   await input.fill('');
   await input.pressSequentially(search, { delay: 25 });
-  const deadline = Date.now() + 6000;
+  const deadline = Date.now() + wait(6000);
   let options: string[] = [];
   while (Date.now() < deadline) {
     await page.waitForTimeout(300);
@@ -533,7 +540,7 @@ async function watchAfterSubmit(
   before: Set<string>,
   urlBefore: string,
 ): Promise<ApplyResult> {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + wait(20_000);
   while (Date.now() < deadline) {
     await page.waitForTimeout(500);
     const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
@@ -574,7 +581,7 @@ export async function waitForForm(page: Page): Promise<void> {
         [...document.querySelectorAll('input:not([type=hidden]), select, textarea')].some((el) => (el as HTMLElement).offsetParent !== null) ||
         /verification code|create (an )?account|sign in|access (is )?(temporarily )?restricted/i.test(document.body?.innerText ?? ''),
       undefined,
-      { timeout: 15_000 },
+      { timeout: wait(15_000) },
     )
     .catch(() => {});
 }
@@ -597,7 +604,7 @@ export async function waitForContent(page: Page): Promise<void> {
         return [...document.querySelectorAll('a, button, [role="button"]')].some((el) => visible(el) && re.test((el.textContent ?? '').trim()));
       },
       APPLY_LINK.source,
-      { timeout: 12_000 },
+      { timeout: wait(12_000) },
     )
     .catch(() => {});
 }

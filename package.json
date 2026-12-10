@@ -9,6 +9,8 @@
   "devDependencies": { "@types/node": "^26.6.11", "typescript": "^7.0.2" },
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check": "node scripts/check.ts",
+    "check:fast": "node scripts/check.ts --fast"
   }
 }
