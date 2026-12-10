@@ -120,7 +120,7 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
-<a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot <span class="brand-sub">jobs</span></a>
+<a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
 <nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Match my resume</a></div>
 </div></header>
@@ -151,8 +151,8 @@ const opt = (name: string, value: string, label: string, n: number | undefined) 
 const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((a, b) => (counts.fields.get(b) ?? 0) - (counts.fields.get(a) ?? 0));
 
 const jobsBody = `
-<section class="hero wrap">
-<h1 class="mono">open_roles</h1>
+<div class="hero-band"><section class="hero wrap">
+<h1>Find a job that fits your life.</h1>
 <p class="lede"><strong>${fmt(usJobs)}</strong> open roles at <strong>${fmt(companies.size)}</strong> companies, in every field, read straight from company job boards.</p>
 <p class="hero-links"><a href="${BASE}companies/">Browse by company →</a><span class="new"><strong>${fmt(newThisWeek)}</strong> new this week</span></p>
 <aside class="promo" aria-labelledby="promo-h">
@@ -160,7 +160,7 @@ const jobsBody = `
 <p>Add your resume once and every role is ranked by how well it fits you. Matching runs in your browser; your resume is never uploaded.</p></div>
 <a class="btn solid" href="${BASE}resume/">Match my resume</a><span class="muted small">PDF · ~1 min</span>
 </aside>
-</section>
+</section></div>
 <section class="wrap board">
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
@@ -189,7 +189,7 @@ const jobsBody = `
 </div></div>
 </section>
 <section class="wrap browse" aria-labelledby="browse-h">
-<h2 id="browse-h" class="mono">browse</h2>
+<h2 id="browse-h">Browse jobs</h2>
 <div class="browse-grid">
 <div><h3>By field</h3><p>${facetFields.map((x) => `<a href="${BASE}?field=${x}&amp;sort=rel">${esc(FIELD_LABELS[x])}</a>`).join('')}</p></div>
 <div><h3>By place</h3><p><a href="${BASE}?workplace=remote&amp;sort=rel">Remote</a>${topPlaces.map(([p]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=rel">${esc(p)}</a>`).join('')}</p></div>
@@ -228,7 +228,7 @@ write(
     title: `${fmt(companies.size)} companies hiring · ${NAME}`,
     description: `Every company in the ${NAME} index, with its number of open roles.`,
     path: '/companies/',
-    body: `<section class="wrap"><h1 class="mono">companies</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
+    body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
 <label class="sr" for="cq">Filter companies</label><input id="cq" class="filter-box" type="search" placeholder="Filter companies">
 <ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${BASE}?company=${encodeURIComponent(c)}&amp;sort=new"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>
 <script>const q=document.getElementById('cq');q.addEventListener('input',()=>{const v=q.value.toLowerCase();for(const li of document.querySelectorAll('#company-list li'))li.hidden=!li.textContent.toLowerCase().includes(v);});</script>`,
@@ -242,7 +242,7 @@ write(
     description: 'Rank every open job by how well it fits your resume. Runs entirely in your browser.',
     path: '/resume/',
     scripts: ['assets/resume.js'],
-    body: `<section class="wrap narrow" id="resume-app"><h1 class="mono">match_my_resume</h1>
+    body: `<section class="wrap narrow" id="resume-app"><h1>Match my resume</h1>
 <p class="lede">Pick your resume PDF. ${NAME} reads it <strong>in this browser</strong>, ranks every job by fit, and can build a one-page resume for any job from your own lines. Nothing is uploaded: there is no account and no server that sees your resume.</p>
 <noscript><p>Resume matching needs JavaScript.</p></noscript><div id="resume-root"></div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
@@ -257,7 +257,7 @@ write(
     path: '/saved/',
     noindex: true,
     scripts: ['assets/saved.js'],
-    body: `<section class="wrap"><h1 class="mono">saved</h1><p class="lede">Jobs you saved or marked as applied. This list lives only in this browser.</p><div id="saved-root"><p class="muted">Loading…</p></div></section>
+    body: `<section class="wrap"><h1>Saved jobs</h1><p class="lede">Jobs you saved or marked as applied. This list lives only in this browser.</p><div id="saved-root"><p class="muted">Loading…</p></div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
   }),
 );
@@ -268,7 +268,7 @@ write(
     title: `How it works · ${NAME}`,
     description: `How ${NAME} finds jobs and matches them to your resume without collecting your data.`,
     path: '/about/',
-    body: `<article class="wrap narrow prose"><h1 class="mono">how_it_works</h1>
+    body: `<article class="wrap narrow prose"><h1>How it works</h1>
 <h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable and Workday) and lists every open role. A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
 <h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
 <h2>Fit reasons and things to check</h2><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p>
@@ -284,7 +284,7 @@ write(
     title: `Privacy · ${NAME}`,
     description: `${NAME} privacy policy.`,
     path: '/privacy/',
-    body: `<article class="wrap narrow prose"><h1 class="mono">privacy</h1><p class="muted">Effective ${esc(today)}</p>
+    body: `<article class="wrap narrow prose"><h1>Privacy</h1><p class="muted">Effective ${esc(today)}</p>
 <p><strong>Short version:</strong> ${NAME} does not collect personal information. Your resume and everything you save stay in your own browser.</p>
 <h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume PDF is made in your browser and saved only where you download it. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 <h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the hosting provider (GitHub Pages) receives standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse; see GitHub's privacy statement. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job. ${NAME} itself runs no analytics, sets no cookies, and loads no third-party scripts or ads.</p>
@@ -301,7 +301,7 @@ write(
     title: `Terms · ${NAME}`,
     description: `${NAME} terms of use.`,
     path: '/terms/',
-    body: `<article class="wrap narrow prose"><h1 class="mono">terms</h1><p class="muted">Effective ${esc(today)}</p>
+    body: `<article class="wrap narrow prose"><h1>Terms</h1><p class="muted">Effective ${esc(today)}</p>
 <h2>The service</h2><p>${NAME} lists job openings that companies publish on their public job boards and links to each company's own posting. ${NAME} is not the employer, is not an employment agency, does not make hiring decisions, and does not decide who sees which job. Rankings are computed in your browser from the resume you give it, to help you sort jobs; they are suggestions, not judgments about you. Tailored resumes are built in your browser only from lines on the resume you give it; check one before you send it, since you are responsible for what you submit to an employer.</p>
 <h2>Accuracy</h2><p>Listings are refreshed daily but can be out of date. Pay, location and other details are what the employer posted; always check the company's posting before applying. ${NAME} is provided “as is” without warranties of any kind.</p>
 <h2>Acceptable use</h2><p>Don't use ${NAME} to scrape, resell or bulk-download the listings, to overload the site, or for any unlawful purpose.</p>
@@ -317,7 +317,7 @@ write(
     title: `For employers and our crawler · ${NAME}`,
     description: `How ApplyPilotBot reads public job boards, and how to have a listing removed.`,
     path: '/bot/',
-    body: `<article class="wrap narrow prose"><h1 class="mono">applypilotbot</h1>
+    body: `<article class="wrap narrow prose"><h1>ApplyPilotBot</h1>
 <p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
 <ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby and Workable provide for listing jobs, and companies' public Workday career sites.</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
@@ -332,7 +332,7 @@ write(
 
 writeFileSync(
   join(out, '404.html'),
-  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1 class="mono">not_found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
+  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
 if (SITE_URL) {
