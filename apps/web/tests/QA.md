@@ -1,0 +1,67 @@
+# Website QA
+
+How the jobs site is tested, organised the way a small QA team would run it. Every test drives a real
+browser like a visitor would; none of them check internals.
+
+## Roles
+
+- **Architect** owns the test design: one fixture site built with the real crawler indexer and the real site
+  build (`ui/fixture.ts`), built once per run and served the way GitHub Pages serves it (`ui/global-setup.ts`),
+  and shared helpers (`ui/browser.ts`). Every page a test opens records script errors, console errors and
+  every request, and each test ends with `clean()`: no errors, no request to any other host, and no
+  job-board text ever ran as code.
+- **Lead QA** owns coverage (the matrix below) and the release gate: nothing deploys unless the whole suite
+  passes, and every deploy is followed by a live check of the real site. A bug found by hand gets a test
+  first, then the fix.
+
+## Layers
+
+| Layer | Where | When it runs | Blocks deploy? |
+|---|---|---|---|
+| Unit (rules, parsing, escaping, CSV) | `tests/*.test.ts` | every check, every push | yes |
+| UI, Chromium | `tests/ui/*.test.ts`, `tests/e2e.test.ts` | `npm run check`, every push + nightly in `jobs-site.yml` | yes |
+| UI, Firefox + WebKit (Safari), with screenshots | same files, `UI_BROWSER=firefox\|webkit` | `site-ui.yml` on push | no (red check on the commit) |
+| Live site | `tests/live/live.test.ts` | right after every deploy and every night | the run turns red |
+
+## Coverage matrix
+
+| Area | What is checked | File |
+|---|---|---|
+| Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden | `ui/jobs-list` |
+| Search | narrows while typing; title, company, city; empty state | `ui/jobs-list` |
+| Filters | field, workplace, level, type, place, posted, pay: narrow, live counts match, chips remove, "Clear all" keeps sort | `ui/jobs-list` |
+| Sort | highest pay, newest, relevant spreads companies | `ui/jobs-list` |
+| URL state | reload and shared links restore the view; junk in the URL is harmless | `ui/jobs-list` |
+| City box, region | any US city by typing, unknown city message, "also remote", "Everywhere" | `ui/jobs-list` |
+| Help me search | steps, live count, back keeps answers, skip, city add, close by × and Escape | `ui/guide` |
+| Job page | facts, excerpt, safe apply link, company link, save / applied toggle and persistence, bad id, closed job, network failure | `ui/job-page` |
+| Resume | PDF read in the browser; bad, scanned, huge PDF and short paste rejected with a reason; edit titles, skills, years, states, remote | `ui/resume` |
+| Matching | list ranked, fit % and reasons on the job page | `ui/resume` |
+| Tailored resume | one-page PDF download, file name, only the resume's own lines, missing summary/dates asked for (never made up), year-only dates kept | `ui/resume`, `tailor.test.ts` |
+| Delete my data | clears resume, profile and saved jobs | `ui/resume` |
+| Saved jobs | empty state, groups, move to applied, remove, CSV quoting and formula safety | `ui/saved` |
+| Every page | one h1, title, `lang`, no sideways scroll at desktop and phone size, screenshots | `ui/site` |
+| Accessibility | axe-core WCAG 2.1 AA, serious + critical, every page with and without a resume, and the dialog | `ui/site` |
+| Keyboard | search, reach a job, open, save, visible focus | `ui/site` |
+| Phone | filters fold behind a button | `ui/site` |
+| Storage blocked | the site still works with no localStorage | `ui/site` |
+| Links | every internal link answers 200 | `ui/site` |
+| Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
+| Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
+
+## Running
+
+```sh
+npm run check                                   # everything for changed workspaces, Chromium UI included
+cd apps/web && npx vitest run tests/ui          # just the UI suite (~40 s)
+UI_BROWSER=firefox npx vitest run tests/ui      # needs `npx playwright install firefox` (CI does this)
+UI_SCREENS=/tmp/shots npx vitest run tests/ui/site.test.ts   # screenshots of every page
+LIVE_URL=https://abravebean.github.io/Applypilot npx vitest run -c vitest.live.config.ts
+```
+
+## Bugs this suite found (Dec 10 2026)
+
+- "Show more roles (0 remaining)" stayed on screen after every job was shown: `.btn` overrode the `hidden`
+  attribute. Fixed site-wide with `[hidden] { display: none !important }`.
+- Filter counts and company counts were below the 4.5:1 contrast minimum.
+- Pressing Save or "I applied" with the keyboard lost focus (the buttons were redrawn); focus now returns.

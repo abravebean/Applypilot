@@ -129,6 +129,21 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
 
+      # The QA team's last word: the deployed site, checked in a real browser as a visitor sees it.
+      - name: Check the live site in a real browser
+        env:
+          LIVE_URL: ${{ vars.SITE_URL || steps.deploy.outputs.page_url }}
+        run: |
+          live="${LIVE_URL%/}"
+          want=$(echo "$GITHUB_SHA" | tr -cd 'a-zA-Z0-9')
+          # Pages can take a few minutes to serve new files: wait until the URLs the test loads show this build.
+          for i in $(seq 1 40); do
+            if curl -fsSL "$live/data/stats.json" | grep -q "\"build\":\"$want\"" && curl -fsSL "$live/" | grep -q "\"build\":\"$want\""; then ready=1; break; fi
+            sleep 15
+          done
+          [ -n "$ready" ] || { echo "::error::The live site still isn't serving this build after 10 minutes."; exit 1; }
+          cd apps/web && npx vitest run -c vitest.live.config.ts
+
       - name: Summary
         if: always()
         run: |

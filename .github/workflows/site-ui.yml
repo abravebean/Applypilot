@@ -1,0 +1,44 @@
+# The website's UI suite in all three browser engines people use (Chrome/Edge, Firefox, Safari), with
+# screenshots of every page at desktop and phone size uploaded for a person to look over.
+# Runs beside the deploy (it doesn't hold it up); a failure here shows up as a red check on the commit.
+name: Site UI (all browsers)
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'apps/crawler/**', 'packages/core/**', '.github/workflows/site-ui.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: UI tests in ${{ matrix.browser }}
+        working-directory: apps/web
+        env:
+          UI_BROWSER: ${{ matrix.browser }}
+          UI_SCREENS: ${{ github.workspace }}/screens
+        run: npx vitest run tests/ui tests/e2e.test.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-${{ matrix.browser }}
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 14

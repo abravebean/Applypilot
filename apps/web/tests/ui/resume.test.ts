@@ -1,0 +1,158 @@
+/**
+ * The resume flow: add by PDF or paste, review and correct, match, tailor a one-page resume, delete.
+ * Everything stays in the browser: each test also checks that nothing was sent anywhere.
+ */
+import { parseResume, textLines } from '@applypilot/core/onboard/parse-resume.ts';
+import { fromMaster } from '@applypilot/core/tailoring/validator.ts';
+import { renderResumePdf } from '@applypilot/core/tailoring/resume-pdf.ts';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument } from 'pdf-lib';
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addResume, base, launch, listReady, open, RESUME_TEXT } from './browser.ts';
+
+let browser: Browser;
+let resumePdf: Buffer;
+beforeAll(async () => {
+  browser = await launch();
+  // A real resume PDF, made the way a person's word processor would: selectable text, one column.
+  resumePdf = Buffer.from((await renderResumePdf(fromMaster(parseResume(textLines(RESUME_TEXT)).master))).pdf);
+});
+afterAll(() => browser?.close());
+
+describe('resume', () => {
+  it('reads a PDF in the browser and shows what it found for review', async () => {
+    const { page, requests, clean } = await open(browser, '/resume/');
+    const before = requests.length;
+    await page.setInputFiles('#pdf', { name: 'resume.pdf', mimeType: 'application/pdf', buffer: resumePdf });
+    await page.waitForSelector('#review');
+    expect(await page.locator('textarea[name="titles"]').inputValue()).toContain('Registered Nurse, ICU');
+    expect(await page.locator('#skills .tag').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('bls'), expect.stringContaining('epic')]));
+    expect(await page.locator('input[name="c-name"]').inputValue()).toBe('Maria Lopez');
+    expect(await page.locator('input[name="c-email"]').inputValue()).toBe('maria@example.com');
+    expect(await page.locator('textarea[name="summary"]').inputValue()).toContain('ICU nurse');
+    // Reading the PDF fetched only the site's own code, never sent the file anywhere.
+    expect(requests.slice(before).every((u) => u.startsWith(base()) && !/upload|resume\.pdf/.test(u))).toBe(true);
+    await clean();
+  });
+
+  it('turns away a PDF that isn\'t one, a scanned image, a huge file and a too-short paste, with a reason', async () => {
+    const { page, clean } = await open(browser, '/resume/');
+    await page.setInputFiles('#pdf', { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf at all') });
+    await expect.poll(() => page.locator('.error').textContent()).toMatch(/couldn.t be read/);
+    const blank = await PDFDocument.create();
+    blank.addPage();
+    await page.setInputFiles('#pdf', { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await blank.save()) });
+    await expect.poll(() => page.locator('.error').textContent()).toMatch(/No text found/);
+    await page.setInputFiles('#pdf', { name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(11 * 1024 * 1024, 32) });
+    await expect.poll(() => page.locator('.error').textContent()).toMatch(/over 10 MB/);
+    await page.click('summary:has-text("Paste")');
+    await page.fill('#paste', 'Nurse');
+    await page.click('#use-text');
+    await expect.poll(() => page.locator('.error').textContent()).toMatch(/whole resume/);
+    await clean();
+  });
+
+  it('lets the person fix titles, skills, years, states and remote before saving', async () => {
+    const { page, clean } = await open(browser, '/resume/');
+    await page.click('summary:has-text("Paste")');
+    await page.fill('#paste', RESUME_TEXT);
+    await page.click('#use-text');
+    await page.waitForSelector('#review');
+    await page.locator('#skills [data-s="epic"]').click();
+    expect(await page.locator('#skills [data-s="epic"]').count()).toBe(0);
+    await page.fill('#add-skill', 'Telemetry');
+    await page.press('#add-skill', 'Enter');
+    expect(await page.locator('#skills [data-s="telemetry"]').count()).toBe(1);
+    await page.fill('input[name="years"]', '6');
+    await page.fill('input[name="states"]', 'tx, co, XX, texas');
+    await page.locator('input[name="remote"]').uncheck();
+    await page.click('text=Save and see matches');
+    await page.waitForSelector('text=Saved in this browser');
+    const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.profile.v1')!));
+    expect(profile).toMatchObject({ years: 6, states: ['TX', 'CO'], remoteOk: false });
+    expect(profile.skills).toContain('telemetry');
+    expect(profile.skills).not.toContain('epic');
+    await clean();
+  });
+
+  it('ranks the list for the resume and explains the fit on a job page', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?sort=rel`);
+    await listReady(page);
+    await expect.poll(() => page.locator('#count').textContent()).toContain('ranked for your resume');
+    expect(await page.locator('.row-link .title').first().textContent()).toMatch(/Nurse/);
+    expect(await page.locator('.row-link .match').count()).toBeGreaterThan(0);
+    expect(await page.locator('.promo h2').textContent()).toBe('Ranked for your resume');
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.match-box');
+    const fit = await page.locator('#fit-h').textContent();
+    expect(fit).toMatch(/\d+%/);
+    expect((await page.locator('.ok-list').textContent())!.toLowerCase()).toContain('bls');
+    await clean();
+  });
+
+  it('tailors a one-page PDF from the resume\'s own lines', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=icu`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('#tailor');
+    const link = page.locator('a[download]');
+    await link.waitFor();
+    expect(await link.getAttribute('download')).toBe('Maria-Lopez-Resume-Hope-Health.pdf');
+    expect(await page.locator('#tailor-out [role=status]').textContent()).toMatch(/one page, \d+ of your 14 bullet points/);
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    const pdf = await PDFDocument.load(await readFile((await download.path())!));
+    expect(pdf.getPageCount()).toBe(1);
+    const lines = await page.locator('.tailored li').allTextContents();
+    expect(lines.length).toBeGreaterThan(3);
+    for (const line of lines) expect(RESUME_TEXT).toContain(line);
+    // Saving the job keeps the tailored resume on screen.
+    await page.click('[data-track=saved]');
+    expect(await page.locator('a[download]').count()).toBe(1);
+    await clean();
+  });
+
+  it('says what the resume is missing instead of making it up', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page, RESUME_TEXT.replace(/SUMMARY\n.*\n/, '').replace(' | 2015 - 2018', ''));
+    // The review page asked for the missing dates and summary.
+    await page.goto(`${base()}/resume/`);
+    expect(await page.locator('input[name="start-1"]').count()).toBe(1);
+    expect(await page.locator('.note, .error').first().textContent()).toMatch(/summary/i);
+    await page.goto(`${base()}/?q=icu`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('#tailor');
+    await expect.poll(() => page.locator('#tailor-out [role=alert]').textContent()).toMatch(/summary/i);
+    expect(await page.locator('a[download]').count()).toBe(0);
+    // Fill them in on the resume page and tailoring works.
+    await page.goto(`${base()}/resume/`);
+    await page.fill('textarea[name="summary"]', 'Nurse who loves ICU work.');
+    await page.fill('input[name="start-1"]', 'Jun 2015');
+    await page.fill('input[name="end-1"]', '2018');
+    await page.click('text=Save and see matches');
+    await page.waitForSelector('text=Saved in this browser');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.experience[1])).toMatchObject({ start: '2015-06', end: '2018' });
+    await clean();
+  });
+
+  it('"Delete my data" removes the resume, profile and saved jobs', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=teacher`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('[data-track=saved]');
+    await page.goto(`${base()}/resume/`);
+    await page.click('#delete');
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ap.')))).toEqual([]);
+    await page.goto(`${base()}/?sort=rel`);
+    await listReady(page);
+    expect(await page.locator('.row-link .match').count()).toBe(0);
+    await clean();
+  });
+});

@@ -1,0 +1,170 @@
+/** The awkward moments: a slow or failed job list, old saved data, interruptions, cancelled and blocked actions. */
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addResume, base, launch, listReady, open } from './browser.ts';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(() => browser?.close());
+
+describe('edge cases', () => {
+  it('choices made while the job list is still loading are kept and applied once it arrives', async () => {
+    const { page, clean } = await open(browser, '');
+    await page.route('**/data/index.json', async (r) => {
+      await new Promise((res) => setTimeout(res, 1500));
+      await r.continue();
+    });
+    await page.goto(`${base()}/`);
+    expect(await page.locator('#more').isHidden()).toBe(true);
+    await page.locator('input[name="workplace"][value="remote"]').check();
+    await page.fill('#city-in', 'Houston, TX');
+    await page.click('#city-btn');
+    expect(await page.locator('#city-msg').textContent()).toMatch(/Still loading/);
+    const n = await listReady(page);
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThan(110);
+    expect(new URL(page.url()).searchParams.get('workplace')).toBe('remote');
+    await clean();
+  });
+
+  it('if the job list can\'t load, the page says so and turns search and filters off instead of showing "no roles"', async () => {
+    const { page } = await open(browser, '');
+    await page.route('**/data/index.json', (r) => r.abort());
+    await page.goto(`${base()}/`);
+    await page.waitForSelector('body[data-ready="error"]', { state: 'attached' });
+    expect(await page.locator('#count').textContent()).toMatch(/Couldn.t load/);
+    expect(await page.locator('#q').isDisabled()).toBe(true);
+    expect(await page.locator('input[name="workplace"][value="remote"]').isDisabled()).toBe(true);
+    expect(await page.locator('.row-link').count()).toBeGreaterThan(0); // the rows built ahead of time stay
+  });
+
+  it('someone who saved a profile before tailored resumes existed is asked to add the resume again', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.evaluate(() => localStorage.removeItem('ap.resume.v1'));
+    await page.goto(`${base()}/?q=icu`);
+    await listReady(page);
+    expect(await page.locator('.row-link .match').count()).toBeGreaterThan(0); // matching still works
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#tailor').count()).toBe(0);
+    expect(await page.locator('a', { hasText: 'Add my resume' }).count()).toBe(1);
+    await page.goto(`${base()}/resume/`);
+    await page.click('[data-replace]');
+    await page.waitForSelector('#pdf', { state: 'attached' });
+    await clean();
+  });
+
+  it('pressing Save while a resume is being tailored doesn\'t interrupt it', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=icu`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('#tailor');
+    await page.click('[data-track=saved]');
+    await page.locator('a[download]').waitFor();
+    expect(await page.locator('[data-track=saved]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.locator('#tailor').isDisabled()).toBe(false);
+    await clean();
+  });
+
+  it('cancelling "Delete my data" keeps everything', async () => {
+    const { page, clean } = await open(browser, '', 'desktop', { manualDialogs: true });
+    await addResume(page);
+    page.once('dialog', (d) => void d.dismiss());
+    await page.click('#delete');
+    expect(await page.evaluate(() => localStorage.getItem('ap.resume.v1'))).not.toBeNull();
+    expect(await page.locator('#review').count()).toBe(1);
+    await clean();
+  });
+
+  it('with storage blocked, Save explains why nothing was kept', async () => {
+    const { page } = await open(browser, '', 'desktop', { manualDialogs: true });
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      };
+    });
+    await page.goto(`${base()}/?q=teacher`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    const message = new Promise<string>((resolve) => page.once('dialog', (d) => (resolve(d.message()), void d.accept())));
+    await page.click('[data-track=saved]');
+    expect(await message).toMatch(/isn.t letting the site save/);
+    expect(await page.locator('[data-track=saved]').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('the search and company chips clear the box and the URL', async () => {
+    const { page, clean } = await open(browser, `/?q=nurse&company=${encodeURIComponent('Hope Health')}`);
+    const n = await listReady(page);
+    expect(await page.locator('#chips .chip').count()).toBe(2);
+    await page.locator('#chips .chip', { hasText: 'nurse' }).click();
+    expect(await page.locator('#q').inputValue()).toBe('');
+    expect(new URL(page.url()).searchParams.get('q')).toBeNull();
+    expect(await listReady(page)).toBeGreaterThanOrEqual(n);
+    await page.locator('#chips .chip', { hasText: 'Hope Health' }).click();
+    expect(new URL(page.url()).searchParams.get('company')).toBeNull();
+    expect(await listReady(page)).toBe(110);
+    await clean();
+  });
+
+  it('"Show more" moves keyboard focus to the first new row', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.click('#more');
+    const focused = await page.evaluate(() => [...document.querySelectorAll('.row-link')].indexOf(document.activeElement as Element));
+    expect(focused).toBe(50);
+    await clean();
+  });
+
+  it('removing the last saved job shows the empty page again', async () => {
+    const { page, clean } = await open(browser, '/?q=warehouse');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('[data-track=saved]');
+    await page.goto(`${base()}/saved/`);
+    await page.locator('[data-remove]').click();
+    expect(await page.locator('#saved-root').textContent()).toContain('Nothing saved yet');
+    await clean();
+  });
+
+  it('Help me search: picking internships asks which term, and unpicking takes the question away', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.click('#guide-open');
+    const d = page.locator('dialog#guide');
+    await d.locator('[data-skip]').click(); // field
+    await d.locator('input[name="g-level"][value="intern"]').check();
+    await d.locator('[data-next]').click();
+    expect(await d.locator('input[name="g-term"]').count()).toBeGreaterThan(0);
+    await d.locator('input[name="g-term"][value="summer"]').check();
+    await d.locator('[data-back]').click();
+    // Back lands on the level question with the answer kept.
+    expect(await d.locator('input[name="g-level"][value="intern"]').isChecked()).toBe(true);
+    await d.locator('input[name="g-level"][value="intern"]').uncheck();
+    await d.locator('[data-next]').click();
+    expect(await d.locator('input[name="g-term"]').count()).toBe(0);
+    // Intern-only searches skip "What type of job?"; others are asked it.
+    const asked: string[] = [];
+    for (let i = 0; i < 8 && (await d.evaluate((x: HTMLDialogElement) => x.open)); i++) {
+      asked.push((await d.locator('#guide-h').textContent())!);
+      await d.locator('[data-skip]').click();
+    }
+    expect(asked.some((q) => /type of job/i.test(q))).toBe(true);
+    await clean();
+  });
+
+  it('a posting with a hard requirement gets "Check before you apply", quoted from the posting', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const box = page.locator('.checks');
+    expect(await box.count()).toBe(1);
+    expect((await box.locator('q').allTextContents()).join(' ')).toMatch(/citizen|degree/i);
+    await clean();
+  });
+});

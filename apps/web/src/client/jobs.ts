@@ -40,6 +40,8 @@ const regionEl = $<HTMLSelectElement>('#region');
 const qEl = $<HTMLInputElement>('#q');
 
 let jobs: Job[] = [];
+/** False until the full index is in: until then the page shows the rows built ahead of time, and changes wait. */
+let loaded = false;
 let f: Filters = filtersFromQuery(location.search);
 let shown = PAGE;
 const profile = getProfile();
@@ -186,6 +188,11 @@ function renderRows() {
 }
 
 function apply(pushUrl: boolean) {
+  if (!loaded) {
+    // Too early to filter: keep the choice (controls and URL) and apply it once the list arrives.
+    if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
+    return;
+  }
   shown = PAGE;
   const list = jobs.filter((j) => matches(j, f, day));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
@@ -224,9 +231,15 @@ async function load() {
     $('#guide-hint').hidden = false;
   } catch {
     countEl.textContent = 'Couldn’t load the full job list. Showing the newest roles; refresh to try again.';
+    // Search and filters need the full list: turn them off rather than show "no roles match".
+    for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('#search input, #search select, #search button, #filters input, #filters select, #filters button')) el.disabled = true;
+    document.body.dataset.ready = 'error';
     return;
   }
+  loaded = true;
+  f = readControls(); // anything changed while the list was loading (already in the URL)
   apply(false);
+  document.body.dataset.ready = '1';
 }
 
 form.addEventListener('submit', (e) => {
@@ -265,6 +278,10 @@ const cityMsg = $<HTMLElement>('#city-msg');
 function addCity() {
   const text = cityIn.value.trim();
   if (!text) return;
+  if (!loaded) {
+    cityMsg.textContent = 'Still loading the job list. Try again in a moment.';
+    return;
+  }
   const found = placesFor(text, knownPlaces);
   if (!found.length) {
     cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”.`;

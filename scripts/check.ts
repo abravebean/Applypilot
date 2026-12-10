@@ -19,7 +19,7 @@ const named = args.filter((a) => !a.startsWith('--'));
 
 // Test files that launch a real browser. --fast skips them; CI always runs them.
 const BROWSER_TESTS: Record<string, string[]> = {
-  web: ['tests/e2e.test.ts'],
+  web: ['tests/e2e.test.ts', 'tests/ui/**'],
   extension: ['tests/e2e.test.ts'],
   runner: ['tests/engine-dry.test.ts', 'tests/engine-real.test.ts', 'tests/batch.test.ts'],
 };
@@ -78,10 +78,10 @@ function pick(): Ws[] {
   return [...hit];
 }
 
-function run(cmd: string, argv: string[], cwd: string): Promise<{ ok: boolean; out: string; ms: number }> {
+function run(cmd: string, argv: string[], cwd: string, env: Record<string, string> = {}): Promise<{ ok: boolean; out: string; ms: number }> {
   const t = Date.now();
   return new Promise((resolve) => {
-    const p = spawn(cmd, argv, { cwd, env: { ...process.env, FORCE_COLOR: '0', CI: process.env.CI ?? '1' } });
+    const p = spawn(cmd, argv, { cwd, env: { ...process.env, FORCE_COLOR: '0', CI: process.env.CI ?? '1', ...env } });
     let out = '';
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
@@ -113,7 +113,7 @@ for (const w of chosen) {
   if (!pkg.scripts?.test) continue;
   const skip = fast ? (BROWSER_TESTS[w.name] ?? []) : [];
   const extra = skip.flatMap((f) => ['--exclude', f]);
-  const r = await run('npm', ['test', '--silent', '--', '--reporter=agent', ...extra], join(root, w.dir));
+  const r = await run('npm', ['test', '--silent', '--', '--reporter=agent', ...extra], join(root, w.dir), skip.length ? { SKIP_UI_SITE: '1' } : {});
   const counts = tail(r.out, 1e9).match(/Tests\s+(.*)/)?.[1]?.trim() ?? '';
   const note = skip.length ? ` (skipped browser tests: ${skip.join(', ')})` : '';
   if (r.ok) console.log(`ok   test ${w.name} ${secs(r.ms)} ${counts}${note}`);

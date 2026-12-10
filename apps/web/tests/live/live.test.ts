@@ -1,0 +1,80 @@
+/**
+ * Read-only check of the deployed site, as a visitor sees it, run by CI right after each deploy.
+ * Uses a made-up resume, keeps everything in the test browser, and never leaves the site (no employer links are followed).
+ */
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { a11y, addResume, base, launch, listReady, open } from '../ui/browser.ts';
+
+if (!process.env.LIVE_URL) throw new Error('Set LIVE_URL to the site to check, e.g. https://abravebean.github.io/Applypilot');
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(() => browser?.close());
+
+describe('live site', () => {
+  it('lists the night\'s jobs and its numbers agree with stats.json', async () => {
+    const { page, clean } = await open(browser, '/');
+    const n = await listReady(page);
+    const stats = (await (await page.request.get(`${base()}/data/stats.json`)).json()) as { jobs: number; usJobs: number; day: string };
+    expect(stats.usJobs).toBeGreaterThan(Number(process.env.LIVE_MIN_JOBS ?? 1000));
+    expect(n).toBe(stats.usJobs);
+    expect(await page.locator('.row-link').count()).toBe(50);
+    await clean();
+  });
+
+  it('search, a filter and sorting work on the real index', async () => {
+    const { page, clean } = await open(browser, '/');
+    const total = await listReady(page);
+    await page.fill('#q', 'nurse');
+    await expect.poll(() => listReady(page)).toBeLessThan(total);
+    await page.locator('input[name="workplace"][value="remote"]').check();
+    await listReady(page);
+    await page.selectOption('#sort', 'pay');
+    await listReady(page);
+    expect(new URL(page.url()).searchParams.get('sort')).toBe('pay');
+    await clean();
+  });
+
+  it('a job page loads with its facts and an https link to the employer', async () => {
+    const { page, clean } = await open(browser, '/?q=analyst');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts dt').count()).toBeGreaterThan(4);
+    expect(await page.locator('.job-actions a.btn.solid').getAttribute('href')).toMatch(/^https:\/\//);
+    await clean();
+  });
+
+  it('a made-up resume ranks the list and tailors a one-page PDF, all in the browser', async () => {
+    const { page, requests, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=registered%20nurse&sort=rel`);
+    await listReady(page);
+    await expect.poll(() => page.locator('#count').textContent()).toContain('ranked for your resume');
+    await page.locator('.row-link').first().click();
+    await page.click('#tailor');
+    // Real postings: the result is a PDF, or a plain reason why not (never a silent wait).
+    const result = page.locator('#tailor-out [role=status]:not(:has-text("Building")), #tailor-out [role=alert]');
+    await result.first().waitFor({ timeout: 30_000 });
+    expect(await result.first().textContent()).toMatch(/Ready: one page/);
+    expect(await page.locator('a[download]').count()).toBe(1);
+    expect(requests.filter((u) => u.includes('/d/')).length).toBe(1); // only the opened job's file
+    await clean();
+  });
+
+  it('every page answers, with one heading and no serious accessibility problems on the jobs list', async () => {
+    const w = await open(browser, '');
+    for (const p of ['/companies/', '/resume/', '/saved/', '/about/', '/privacy/', '/terms/', '/bot/']) {
+      const res = await w.page.goto(base() + p);
+      expect(res?.status(), p).toBe(200);
+      expect(await w.page.locator('h1').count(), p).toBe(1);
+    }
+    await w.page.goto(`${base()}/`);
+    await listReady(w.page);
+    expect(await a11y(w.page)).toEqual([]);
+    await w.clean();
+  });
+});

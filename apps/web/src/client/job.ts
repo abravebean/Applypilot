@@ -111,6 +111,16 @@ function checksBox(d: Detail): string {
     .join('')}</ul><p class="muted small">Quoted from the posting. Read the full posting to be sure.</p></section>`;
 }
 
+/** The Save and "I applied" buttons' pressed state and wording. */
+function drawTrack(id: string) {
+  const state = getTracked()[id]?.state;
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
+    const on = b.dataset.track === state;
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = b.dataset.track === 'saved' ? (on ? 'Saved ✓' : 'Save') : on ? 'Applied ✓' : 'I applied';
+  }
+}
+
 function render(d: Detail) {
   document.title = `${d.title} at ${d.company} · ApplyPilot`;
   const profile = getProfile();
@@ -166,7 +176,7 @@ ${tailorBox()}
       const now = getTracked()[d.id];
       const ok = setTracked(d.id, now?.state === state ? null : { state, day, job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } });
       if (!ok) alert('This browser isn’t letting the site save anything (private window or storage turned off).');
-      render(d);
+      drawTrack(d.id); // in place: keeps focus and leaves a resume being tailored alone
     });
   }
 }

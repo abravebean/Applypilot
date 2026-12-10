@@ -1,0 +1,127 @@
+/**
+ * Shared browser helpers for the UI suite. Every page opened through `open` records page errors, console
+ * errors and every request, so each test can end with `clean()`: no script error, nothing fetched from any
+ * host but the site itself, and no job-board text ever ran as code.
+ */
+import { createRequire } from 'node:module';
+import { chromium, devices, firefox, webkit, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
+import { afterEach, expect, inject } from 'vitest';
+
+// Every context a test opens is closed after it, so long runs in Firefox/WebKit don't pile up pages.
+const contexts = new Set<BrowserContext>();
+afterEach(async () => {
+  await Promise.all([...contexts].map((c) => c.close().catch(() => {})));
+  contexts.clear();
+});
+
+/** The site under test: the live site when LIVE_URL is set (tests/live), else the fixture site. */
+export const base = () => (process.env.LIVE_URL ?? inject('base')).replace(/\/$/, '');
+export const engine = (process.env.UI_BROWSER ?? 'chromium') as 'chromium' | 'firefox' | 'webkit';
+
+export function launch(): Promise<Browser> {
+  if (engine === 'firefox') return firefox.launch();
+  if (engine === 'webkit') return webkit.launch();
+  return chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+}
+
+/** Phone and desktop sizes the suite checks. Phone emulation is Chromium/WebKit only (Firefox has no isMobile). */
+export const VIEWPORTS: Record<'desktop' | 'phone', BrowserContextOptions> = {
+  desktop: { viewport: { width: 1280, height: 860 } },
+  phone: engine === 'firefox' ? { viewport: { width: 390, height: 844 } } : { ...devices['iPhone 13'], defaultBrowserType: undefined } as BrowserContextOptions,
+};
+
+export interface Watched {
+  page: Page;
+  errors: string[];
+  requests: string[];
+  /** Asserts nothing went wrong on this page so far. */
+  clean: () => Promise<void>;
+}
+
+/** Opens a page in a fresh context (empty storage). `manualDialogs` leaves confirm/alert for the test to answer. */
+export async function open(browser: Browser, path = '/', size: keyof typeof VIEWPORTS = 'desktop', opts: { manualDialogs?: boolean } = {}): Promise<Watched> {
+  const context = await browser.newContext({ ...VIEWPORTS[size], acceptDownloads: true });
+  contexts.add(context);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  const requests: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    // A 404 for a closed job's file is expected; the page handles it.
+    if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(`console: ${m.text()}`);
+  });
+  page.on('request', (r) => requests.push(r.url()));
+  if (!opts.manualDialogs) page.on('dialog', (d) => void d.accept());
+  if (path) await page.goto(base() + path);
+  return {
+    page,
+    errors,
+    requests,
+    clean: async () => {
+      expect(errors).toEqual([]);
+      const site = base();
+      expect(requests.filter((u) => !u.startsWith(site) && !u.startsWith('blob:') && !u.startsWith('data:'))).toEqual([]);
+      expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+    },
+  };
+}
+
+/**
+ * Waits until the jobs page has loaded the full index (the count and first rows are built ahead of time, so a
+ * number on screen proves nothing) and returns the count line's number.
+ */
+export async function listReady(page: Page): Promise<number> {
+  await page.waitForSelector('body[data-ready="1"]', { state: 'attached' });
+  return Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
+}
+
+const require = createRequire(import.meta.url);
+const AXE = require.resolve('axe-core/axe.min.js');
+
+/** Serious and critical accessibility problems on the page (WCAG 2.1 A/AA rules), as short strings. */
+export async function a11y(page: Page): Promise<string[]> {
+  await page.addScriptTag({ path: AXE });
+  const result = await page.evaluate(async () => {
+    const axe = (window as unknown as { axe: { run: (ctx: unknown, opts: unknown) => Promise<{ violations: Array<{ id: string; impact: string; help: string; nodes: Array<{ target: string[] }> }> }> } }).axe;
+    return axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
+  });
+  return result.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+/** True when the page scrolls sideways (content wider than the screen), a common phone layout bug. */
+// clientWidth, not innerWidth: with phone emulation innerWidth grows to fit wide content and hides the bug.
+export const overflowsX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+
+/** A resume, as pasted text. Long enough to need trimming to one page. */
+export const RESUME_TEXT = (() => {
+  const b = (n: number, w: string) => Array.from({ length: n }, (_, i) => `- ${w} ${i + 1}: cared for ${3 + i} patients a shift and kept accurate records in Epic for every visit`).join('\n');
+  return `Maria Lopez
+Dallas, TX | maria@example.com | 214-555-0100
+SUMMARY
+ICU nurse with six years of bedside care in busy hospitals.
+EXPERIENCE
+Registered Nurse, ICU
+Hope Hospital, Dallas, TX | Jan 2019 - Present
+${b(8, 'ICU care')}
+- Kept BLS and ACLS current and charted in Epic
+Barista
+Bean Cafe, Austin, TX | 2015 - 2018
+${b(5, 'Customer care')}
+SKILLS
+BLS, Epic, ACLS
+EDUCATION
+Associate Degree in Nursing, Dallas College`;
+})();
+
+/** Adds the resume through the paste box and saves it. */
+export async function addResume(page: Page, text = RESUME_TEXT) {
+  await page.goto(`${base()}/resume/`);
+  await page.click('summary:has-text("Paste")');
+  await page.fill('#paste', text);
+  await page.click('#use-text');
+  await page.waitForSelector('#review');
+  await page.click('text=Save and see matches');
+  await page.waitForSelector('text=Saved in this browser');
+}

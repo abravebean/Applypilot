@@ -1,0 +1,163 @@
+/**
+ * Site-wide checks on every page, at desktop and phone sizes: it loads without errors, has one h1 and a
+ * title, every internal link works, nothing scrolls sideways on a phone, keyboard users can reach the main
+ * controls, and there are no serious accessibility problems (axe-core, WCAG 2.1 AA rules).
+ * Screenshots of every page go to $UI_SCREENS (CI uploads them) for a person to look over.
+ */
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { a11y, addResume, base, engine, launch, listReady, open, overflowsX } from './browser.ts';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(() => browser?.close());
+
+const PAGES = ['/', '/job/?id=JOB', '/companies/', '/resume/', '/saved/', '/about/', '/privacy/', '/terms/', '/bot/', '/no-such-page/'];
+const SCREENS = process.env.UI_SCREENS;
+
+async function firstJobId(): Promise<string> {
+  const { page } = await open(browser, '/?q=accountant');
+  await listReady(page);
+  const href = (await page.locator('.row-link').first().getAttribute('href'))!;
+  await page.context().close();
+  return new URL(href, base()).searchParams.get('id')!;
+}
+
+async function settle(page: import('playwright').Page, path: string) {
+  if (path === '/') await listReady(page);
+  if (path.startsWith('/job/')) await page.waitForSelector('.job-actions');
+  if (path === '/resume/') await page.waitForSelector('#resume-root > *');
+}
+
+describe('every page', () => {
+  for (const size of ['desktop', 'phone'] as const) {
+    it(`loads cleanly at ${size} size, with one h1, a title, and no sideways scrolling`, async () => {
+      const id = await firstJobId();
+      if (SCREENS) await mkdir(SCREENS, { recursive: true });
+      for (const p of PAGES) {
+        const path = p.replace('JOB', id);
+        const w = await open(browser, path, size);
+        await settle(w.page, path);
+        expect(await w.page.locator('h1').count(), path).toBe(1);
+        expect((await w.page.title()).length, path).toBeGreaterThan(5);
+        expect(await w.page.locator('html').getAttribute('lang'), path).toBe('en');
+        expect(await overflowsX(w.page), `${path} scrolls sideways at ${size} size`).toBe(false);
+        if (SCREENS) await w.page.screenshot({ path: join(SCREENS, `${engine}-${size}${p.replace('/job/?id=JOB', '/job').replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') || '-home'}.png`), fullPage: true });
+        await w.clean();
+        await w.page.context().close();
+      }
+    });
+  }
+
+  // One test per page, so a slow engine never runs into one long timeout.
+  for (const p of PAGES) {
+    it(`has no serious accessibility problems on ${p.replace('JOB', '<a job>')}, with and without a resume`, async () => {
+      const path = p.replace('JOB', await firstJobId());
+      const problems: string[] = [];
+      const w = await open(browser, '');
+      for (const withResume of [false, true]) {
+        if (withResume) await addResume(w.page);
+        await w.page.goto(base() + path);
+        await settle(w.page, path);
+        for (const v of await a11y(w.page)) problems.push(`${withResume ? 'with resume: ' : ''}${v}`);
+      }
+      expect(problems).toEqual([]);
+    });
+  }
+
+  it('the Help me search dialog has no serious accessibility problems', async () => {
+    const { page } = await open(browser, '/');
+    await listReady(page);
+    await page.click('#guide-open');
+    await page.waitForSelector('dialog#guide[open]');
+    expect(await a11y(page)).toEqual([]);
+  });
+
+  it('every internal link on every page leads somewhere real', async () => {
+    const id = await firstJobId();
+    const w = await open(browser, '');
+    const links = new Set<string>();
+    for (const p of PAGES.slice(0, -1)) {
+      const path = p.replace('JOB', id);
+      await w.page.goto(base() + path);
+      await settle(w.page, path);
+      for (const href of await w.page.locator('a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))) {
+        const u = new URL(href);
+        if (u.origin === new URL(base()).origin) links.add(u.pathname);
+      }
+    }
+    const broken: string[] = [];
+    for (const path of links) {
+      const res = await w.page.request.get(base() + path);
+      if (res.status() !== 200) broken.push(`${path} → ${res.status()}`);
+    }
+    expect(links.size).toBeGreaterThan(8);
+    expect(broken).toEqual([]);
+  });
+
+  it('a keyboard user can search, filter, open a job and save it without a mouse', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.focus('#q');
+    await page.keyboard.type('accountant');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.locator('.row-link .title').allTextContents()).toEqual(['Staff Accountant']);
+    // Tab from the search box reaches a job row eventually, and Enter opens it.
+    // WebKit tabs to links only with Option held (a Safari setting); Chromium and Firefox with Tab alone.
+    const TAB = engine === 'webkit' ? 'Alt+Tab' : 'Tab';
+    let onRow = false;
+    for (let i = 0; i < 80 && !onRow; i++) {
+      await page.keyboard.press(TAB);
+      onRow = await page.evaluate(() => document.activeElement?.classList.contains('row-link') ?? false);
+    }
+    expect(onRow).toBe(true);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.job-actions');
+    await page.focus('[data-track=saved]');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.locator('[data-track=saved]').getAttribute('aria-pressed')).toBe('true');
+    // Focus is visible: the focused control draws an outline or ring.
+    const ring = await page.evaluate(() => {
+      const s = getComputedStyle(document.activeElement!);
+      return s.outlineStyle !== 'none' || s.boxShadow !== 'none';
+    });
+    expect(ring).toBe(true);
+    await clean();
+  });
+
+  it('on a phone, filters fold behind a button that opens and closes them', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    const toggle = page.locator('#toggle-filters');
+    expect(await toggle.isVisible()).toBe(true);
+    expect(await page.locator('#filters').isVisible()).toBe(false);
+    await toggle.click();
+    expect(await toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(await page.locator('#filters').isVisible()).toBe(true);
+    await page.locator('input[name="workplace"][value="remote"]').check();
+    expect(await listReady(page)).toBeGreaterThan(0);
+    await toggle.click();
+    expect(await page.locator('#filters').isVisible()).toBe(false);
+    await clean();
+  });
+
+  it('the site works with no saved data allowed (private windows, storage turned off)', async () => {
+    const w = await open(browser, '');
+    await w.page.addInitScript(() => {
+      const fail = () => {
+        throw new DOMException('denied', 'SecurityError');
+      };
+      Object.defineProperty(window, 'localStorage', { get: fail });
+    });
+    await w.page.goto(`${base()}/`);
+    expect(await listReady(w.page)).toBe(110);
+    await w.page.goto(`${base()}/saved/`);
+    await w.page.goto(`${base()}/resume/`);
+    await w.page.waitForSelector('#pdf', { state: 'attached' });
+    expect(w.errors).toEqual([]);
+  });
+});

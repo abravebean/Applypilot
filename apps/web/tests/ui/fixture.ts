@@ -1,0 +1,105 @@
+/**
+ * The fixture site every UI test runs against: a small but varied set of public-looking job postings across
+ * fields, places, workplaces, levels, pay and dates, plus one board whose text is hostile (scripts and
+ * handlers in titles, locations, descriptions and links). Built with the real crawler indexer and site build.
+ */
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { promisify } from 'node:util';
+import { indexPostings } from '@applypilot/crawler/src/crawl.ts';
+import { FileStore } from '@applypilot/crawler/src/store.ts';
+import type { Posting, Seed } from '@applypilot/crawler/src/types.ts';
+
+export const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>`;
+
+const daysAgo = (today: string, n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString();
+
+/** Boards in the fixture. Titles are chosen so each field, level, workplace and kind filter has jobs. */
+export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Posting[] }> {
+  const p = (id: string, title: string, locations: string[], description: string, ageDays: number | null, extra: Partial<Posting> = {}): Posting => ({
+    sourceJobId: id,
+    title,
+    locations,
+    description,
+    url: `https://jobs.example.com/${id}`,
+    postedAt: ageDays === null ? null : daysAgo(today, ageDays),
+    ...extra,
+  });
+  const nurseDesc = 'About the role\nJoin our ICU team.\nRequirements:\n- Active RN license\n- BLS and ACLS\n- 2+ years ICU experience\n- Epic charting\nPay: $42 - $58 per hour';
+  const sweDesc = 'Requirements:\n- 3+ years of experience with TypeScript and React\n- SQL and PostgreSQL\nNice to have: AWS\nSalary range: $120,000 - $160,000 per year';
+  return [
+    {
+      seed: { ats: 'greenhouse', slug: 'hope', name: 'Hope Health' },
+      postings: [
+        ...Array.from({ length: 70 }, (_, i) => p(`rn${i}`, i ? `Registered Nurse - ICU (Req R${100 + i})` : 'Registered Nurse - ICU', [i % 3 ? 'Dallas, TX' : 'Denver, CO'], nurseDesc, i % 40)),
+        p('cna', 'Certified Nursing Assistant', ['Houston, TX'], 'Requirements: CNA certification, BLS. $18 - $22 per hour', 3),
+        p('chg', 'Charge Nurse (Night Shift)', ['Austin, TX'], nurseDesc, null),
+      ],
+    },
+    {
+      seed: { ats: 'lever', slug: 'acme', name: 'Acme Software' },
+      postings: [
+        ...Array.from({ length: 30 }, (_, i) => p(`swe${i}`, i % 5 === 0 ? `Senior Software Engineer (R${200 + i})` : `Software Engineer (R${200 + i})`, [i % 2 ? 'Remote - US' : 'San Francisco, CA'], sweDesc, i % 20, i % 2 ? { remote: true } : {})),
+        p('intern', 'Software Engineering Intern, Summer 2027', ['New York, NY'], 'Internship for students. Python or Java. $35 - $45 per hour', 1),
+        p('qa', 'QA Analyst', ['Hybrid - Chicago, IL'], 'Requirements: 2+ years testing web apps, Playwright, SQL, JIRA. $70,000 - $90,000 per year', 5),
+        p('pt', 'Part-Time Customer Support Specialist', ['Remote'], 'Answer customer questions by chat and email. $20 per hour', 2, { remote: true }),
+      ],
+    },
+    {
+      seed: { ats: 'ashby', slug: 'ledger', name: 'Ledger & Co' },
+      postings: [
+        p('acct', 'Staff Accountant', ['Phoenix, AZ'], 'Requirements: CPA preferred, 2+ years GAAP, Excel, QuickBooks. $65,000 - $80,000 per year', 4),
+        p('teach', 'Elementary School Teacher', ['Seattle, WA'], 'Requirements:\n- Bachelor\'s degree in Education required.\n- Must be a US citizen.\n- State teaching license required. Classroom management.', 9),
+        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. Forklift a plus. $19 per hour', 0),
+        p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year', 6),
+        p('intl', 'Data Analyst', ['London, United Kingdom'], 'SQL, Python, Tableau.', 7),
+      ],
+    },
+    {
+      seed: { ats: 'greenhouse', slug: 'evil', name: `Evil ${EVIL} Co` },
+      postings: [
+        p('evil', `Registered Nurse ${EVIL}`, [`Dallas, TX ${EVIL}`], `Requirements:\n- BLS ${EVIL}\nPay: $40 - $55 per hour`, 0, { url: 'javascript:window.__pwned=1' }),
+      ],
+    },
+  ];
+}
+
+export async function buildFixtureSite(today = new Date().toISOString().slice(0, 10)): Promise<string> {
+  const state = await mkdtemp(join(tmpdir(), 'ui-state-'));
+  const out = await mkdtemp(join(tmpdir(), 'ui-site-'));
+  const store = new FileStore(state);
+  await store.init();
+  for (const { seed, postings } of fixtureBoards(today)) {
+    const { company, jobs } = indexPostings(seed, { postings }, null, today);
+    await store.writeBoard({ key: `${seed.ats}:${seed.slug}`, seed, company, lastRead: today, since: daysAgo(today, 60).slice(0, 10), lastError: null, jobs });
+  }
+  await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../../src/build.ts'), '--state', state, '--out', out, '--today', today]);
+  return out;
+}
+
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.xml': 'application/xml' };
+
+/** Serves the built site like GitHub Pages does: /x/ → /x/index.html, unknown paths → 404.html with status 404. */
+export async function serve(dir: string): Promise<{ server: Server; url: string }> {
+  const server = createServer(async (req, res) => {
+    let path = decodeURIComponent(new URL(req.url!, 'http://x').pathname);
+    if (path.endsWith('/')) path += 'index.html';
+    let body: Buffer;
+    try {
+      body = await readFile(join(dir, path));
+    } catch {
+      body = Buffer.alloc(0);
+    }
+    if (body.length || path.endsWith('.nojekyll')) {
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
+    } else {
+      const notFound = await readFile(join(dir, '404.html')).catch(() => Buffer.from('not found'));
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(notFound);
+    }
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  return { server, url: `http://127.0.0.1:${(server.address() as { port: number }).port}` };
+}

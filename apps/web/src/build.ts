@@ -39,6 +39,7 @@ const out = flag('out', join(here, '../dist'));
 const today = flag('today', new Date().toISOString().slice(0, 10));
 const SITE_URL = (process.env.SITE_URL ?? '').replace(/\/$/, '');
 const BASE = process.env.BASE_PATH ?? '/';
+const BUILD_ID = (process.env.GITHUB_SHA ?? 'local').slice(0, 40).replace(/[^a-z0-9]/gi, '');
 const CONTACT = process.env.CONTACT_EMAIL ?? '';
 const REPO = process.env.REPO_URL ?? '';
 const NAME = 'ApplyPilot';
@@ -100,7 +101,8 @@ mkdirSync(join(out, 'd'), { recursive: true });
 writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(encodeIndex(jobs, today)));
 writeFileSync(
   join(out, 'data', 'stats.json'),
-  JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek }),
+  // `build` lets the post-deploy check wait until Pages serves this build's files.
+  JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID }),
 );
 for (const j of indexed) {
   writeFileSync(
@@ -196,7 +198,7 @@ ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select na
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <ol class="rows" id="rows">${firstRows.map((j) => rowHtml(j, today, BASE)).join('')}</ol>
 <p class="showing muted" id="showing">Showing 1 to ${Math.min(50, firstRows.length)} of ${fmt(usJobs)}</p>
-<button class="btn ghost more" id="more" type="button">Show more roles</button>
+<button class="btn ghost more" id="more" type="button" hidden>Show more roles</button>
 </div></div>
 </section>
 <section class="wrap browse" aria-labelledby="browse-h">
@@ -207,7 +209,7 @@ ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select na
 <div><h3>By level</h3><p>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => `<a href="${BASE}?level=${x}&amp;sort=rel">${esc(LEVEL_LABELS[x])}</a>`).join('')}</p></div>
 <div><h3>By pay</h3><p><a href="${BASE}?pay=100000&amp;sort=pay">$100k+</a><a href="${BASE}?pay=200000&amp;sort=pay">$200k+</a><a href="${BASE}?pay=300000&amp;sort=pay">$300k+</a></p></div>
 </div></section>
-<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today }).replace(/</g, '\\u003c')}</script>`;
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, build: BUILD_ID }).replace(/</g, '\\u003c')}</script>`;
 
 const jobsPage = page({
   title: `${fmt(usJobs)} open jobs in every field · ${NAME}`,

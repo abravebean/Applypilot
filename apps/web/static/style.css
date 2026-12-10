@@ -1,3 +1,4 @@
+[hidden] { display: none !important; } /* .btn etc. set display, which would otherwise override the hidden attribute */
 :root { --bg:#f5f6fb; --surface:#fff; --ink:#0f172a; --ink-2:#475569; --ink-3:#64748b; --line:#e7e9f2; --line-2:#d5d9e6;
   --accent:#4f46e5; --accent-ink:#4338ca; --accent-soft:#eef0ff; --ok:#047857; --ok-soft:#e7f8f0;
   --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
@@ -289,3 +290,4 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .g-nav { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
 .g-nav span { flex: 1; }
 .g-nav [disabled] { opacity: .4; cursor: default; }
+.opt .n, .company-list .n { color: var(--ink-2); } /* --ink-3 on the pill background is below 4.5:1 contrast */

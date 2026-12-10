@@ -63,4 +63,5 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
   on a job page the visitor opens.
 - Implied skills are for scoring only; never show them as "on your resume". Pay only as a posting states it.
 - Jobs first seen on a board's first read get no invented date ("date not listed"). Year-only resume dates stay "YYYY".
+- Web UI tests (`apps/web/tests/ui`, see `tests/QA.md`): wait for the jobs list with `listReady()` (it waits for `body[data-ready="1"]`; the count and first rows are built ahead of time). New page or flow → add it to the QA.md matrix and a test.
 - Runner tests set `APPLYPILOT_WAIT_SCALE=0.2` (vitest.config.ts) so mock pages don't wait the real 20s timeouts.

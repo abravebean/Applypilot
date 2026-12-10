@@ -1,0 +1,88 @@
+/** A job's own page: facts, apply link, save / applied tracking, and every way it can fail to load. */
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { base, launch, listReady, open } from './browser.ts';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(() => browser?.close());
+
+describe('job page', () => {
+  it('shows the facts, an excerpt and a safe link to the employer\'s own posting', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('h1').textContent()).toBe('Staff Accountant');
+    expect(await page.title()).toBe('Staff Accountant at Ledger & Co · ApplyPilot');
+    const facts = Object.fromEntries(
+      await page.locator('.facts > div').evaluateAll((els) => els.map((e) => [e.querySelector('dt')!.textContent, e.querySelector('dd')!.textContent])),
+    );
+    expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80k', Field: 'Finance & accounting' });
+    expect(await page.locator('.desc').textContent()).toContain('QuickBooks');
+    const apply = page.locator('.job-actions a.btn.solid');
+    expect(await apply.getAttribute('href')).toBe('https://jobs.example.com/acct');
+    expect(await apply.getAttribute('target')).toBe('_blank');
+    expect(await apply.getAttribute('rel')).toContain('noopener');
+    // The breadcrumb goes back to the list; the company link lists only that company.
+    await page.click('.lede a');
+    expect(await listReady(page)).toBe(4);
+    await clean();
+  });
+
+  it('Save and "I applied" toggle, show on the list and on the saved page, and survive a reload', async () => {
+    const { page, clean } = await open(browser, '/?q=warehouse');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    const save = page.locator('[data-track=saved]');
+    await save.click();
+    await expect.poll(() => save.getAttribute('aria-pressed')).toBe('true');
+    expect(await save.textContent()).toContain('Saved');
+    await page.reload();
+    await expect.poll(() => page.locator('[data-track=saved]').getAttribute('aria-pressed')).toBe('true');
+    await page.locator('[data-track=applied]').click();
+    await expect.poll(() => page.locator('[data-track=applied]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.locator('[data-track=saved]').getAttribute('aria-pressed')).toBe('false');
+    await page.goto(`${base()}/?q=warehouse`);
+    await listReady(page);
+    expect(await page.locator('.row-link .mark.applied').count()).toBe(1);
+    await page.goto(`${base()}/saved/`);
+    expect(await page.locator('.tracked li').count()).toBe(1);
+    expect(await page.locator('h2', { hasText: 'Applied' }).count()).toBe(1);
+    // Pressing it again un-marks it.
+    await page.goBack();
+    await page.locator('.row-link').first().click();
+    await page.locator('[data-track=applied]').click();
+    await expect.poll(() => page.locator('[data-track=applied]').getAttribute('aria-pressed')).toBe('false');
+    await clean();
+  });
+
+  it('without a resume, the fit and tailor boxes point to the resume page', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('a[href$="/resume/"]', { hasText: /match my resume|add my resume/i }).count()).toBeGreaterThanOrEqual(2);
+    expect(await page.locator('#tailor').count()).toBe(0);
+    await clean();
+  });
+
+  it('a malformed id, a closed job, and a network failure each get a plain message', async () => {
+    const { page, clean } = await open(browser, '/job/?id=<script>');
+    await expect.poll(() => page.locator('h1').textContent()).toBe('Job not found');
+    // A job saved earlier that has since closed (its file is gone) still shows what it was.
+    await page.evaluate(() =>
+      localStorage.setItem('ap.tracked.v1', JSON.stringify({ zzzzzzzz9: { state: 'saved', day: '2026-01-01', job: { id: 'zzzzzzzz9', title: 'Night Baker', company: 'Crumb Co', location: 'Austin, TX' } } })),
+    );
+    await page.goto(`${base()}/job/?id=zzzzzzzz9`);
+    await expect.poll(() => page.locator('h1').textContent()).toBe('This job has closed');
+    expect(await page.locator('#job').textContent()).toContain('Night Baker at Crumb Co');
+    await clean();
+    const offline = await open(browser, '');
+    await offline.page.route('**/d/*.json', (r) => r.abort());
+    await offline.page.goto(`${base()}/job/?id=abcdef123`);
+    await expect.poll(() => offline.page.locator('h1').textContent()).toBe('Couldn’t load this job');
+  });
+});

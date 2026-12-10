@@ -10,7 +10,8 @@ import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { indexPostings } from '@applypilot/crawler/src/crawl.ts';
 import { FileStore } from '@applypilot/crawler/src/store.ts';
-import { chromium, type Browser } from 'playwright';
+import type { Browser } from 'playwright';
+import { launch } from './ui/browser.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const today = new Date().toISOString().slice(0, 10);
@@ -46,7 +47,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, r));
   base = `http://localhost:${(server.address() as { port: number }).port}`;
-  browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  browser = await launch();
 }, 60_000);
 
 afterAll(async () => {
