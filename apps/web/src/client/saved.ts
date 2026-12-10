@@ -1,3 +1,4 @@
+import { trackedCsv } from '../export.ts';
 import { esc } from '../shared.ts';
 import { boot, getTracked, setTracked, type TrackState } from './local.ts';
 
@@ -22,7 +23,10 @@ ${state === 'saved' ? `<button class="btn ghost sm" data-applied="${esc(id)}" ty
       )
       .join('')}</ul>`;
   };
-  root.innerHTML = group('applied', 'Applied') + group('saved', 'Saved');
+  root.innerHTML =
+    `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <span class="muted small">The file is made in this browser and saved to your device.</span></p>` +
+    group('applied', 'Applied') +
+    group('saved', 'Saved');
 }
 
 root.addEventListener('click', (e) => {
@@ -30,9 +34,18 @@ root.addEventListener('click', (e) => {
   const remove = el.dataset.remove;
   const applied = el.dataset.applied;
   const t = getTracked();
+  if (el.dataset.export !== undefined) download(trackedCsv(t, location.origin + base));
   if (remove) setTracked(remove, null);
   if (applied && t[applied]) setTracked(applied, { ...t[applied]!, state: 'applied', day: new Date().toISOString().slice(0, 10) });
   if (remove || applied) render();
 });
+
+function download(csv: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `applypilot-jobs-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 render();

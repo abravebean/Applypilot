@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fullMatch, profileFromDraft, quickMatch, titleFit, type MatchProfile } from '../src/match.ts';
+import type { Tracked } from '../src/client/local.ts';
+import { trackedCsv } from '../src/export.ts';
 import { rowHtml } from '../src/render.ts';
 import {
   decodeIndex,
@@ -202,5 +204,46 @@ describe('relevant sort mixes companies', () => {
     const others = Array.from({ length: 5 }, (_, i) => job({ id: `o${i}`, company: `Other ${i}`, posted: '2026-12-07' }));
     const top10 = sortJobs([...big, ...others], DEFAULT_FILTERS, today).slice(0, 10);
     expect(new Set(top10.map((j) => j.company)).size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('saved jobs export', () => {
+  const site = 'https://abravebean.github.io/Applypilot/';
+  const tracked: Record<string, Tracked> = {
+    s1: { state: 'saved', day: '2026-12-01', job: { id: 's1', title: 'Registered Nurse', company: 'Hope Hospital', location: 'Dallas, TX', url: 'https://boards.example.com/1' } },
+    a1: { state: 'applied', day: '2026-12-03', job: { id: 'a1', title: 'Data Analyst, "Senior"', company: 'Acme, Inc.', location: 'Austin, TX\nRemote' } },
+    s2: { state: 'saved', day: '2026-12-05', job: { id: 's2', title: '=HYPERLINK("https://evil.example","click")', company: '+Evil', location: '@home', url: 'javascript:alert(1)' } },
+  };
+  const rows = (csv: string) => csv.replace(/^﻿/, '').split('\r\n');
+
+  it('starts with a byte-order mark and a header so Excel reads it as UTF-8 columns', () => {
+    const csv = trackedCsv(tracked, site);
+    expect(csv.startsWith('﻿')).toBe(true);
+    expect(rows(csv)[0]).toBe('Status,Date,Title,Company,Location,Apply link,ApplyPilot page');
+  });
+
+  it('lists applied jobs first, then saved, newest first, like the saved page', () => {
+    const r = rows(trackedCsv(tracked, site));
+    expect(r.slice(1).map((l) => l.split(',')[0])).toEqual(['Applied', 'Saved', 'Saved']);
+    expect(r[2]).toContain('2026-12-05');
+    expect(r[3]).toBe('Saved,2026-12-01,Registered Nurse,Hope Hospital,"Dallas, TX",https://boards.example.com/1,https://abravebean.github.io/Applypilot/job/?id=s1');
+  });
+
+  it('quotes commas, quotes and line breaks', () => {
+    expect(trackedCsv(tracked, site)).toContain('Applied,2026-12-03,"Data Analyst, ""Senior""","Acme, Inc.","Austin, TX\nRemote",,https://abravebean.github.io/Applypilot/job/?id=a1');
+  });
+
+  it('job-board text never becomes a spreadsheet formula, and only https links are kept', () => {
+    const line = rows(trackedCsv(tracked, site))[2]!;
+    expect(line).toBe(`Saved,2026-12-05,"'=HYPERLINK(""https://evil.example"",""click"")",'+Evil,'@home,,https://abravebean.github.io/Applypilot/job/?id=s2`);
+  });
+
+  it('a leading minus, tab or carriage return is neutralized too', () => {
+    const t: Record<string, Tracked> = { x: { state: 'saved', day: '2026-12-02', job: { id: 'x', title: '\t=1', company: '-1+2', location: '\r=3' } } };
+    expect(rows(trackedCsv(t, site))[1]).toBe(`Saved,2026-12-02,'\t=1,'-1+2,"'\r=3",,https://abravebean.github.io/Applypilot/job/?id=x`);
+  });
+
+  it('is just the header when nothing is tracked', () => {
+    expect(rows(trackedCsv({}, site))).toEqual(['Status,Date,Title,Company,Location,Apply link,ApplyPilot page']);
   });
 });

@@ -73,6 +73,23 @@ describe('jobs site in a browser', () => {
     expect(errors).toEqual([]);
   }, 30_000);
 
+  it('saved jobs download as a CSV that opens in Excel', async () => {
+    const page = await browser.newPage();
+    await page.goto(`${base}/?q=icu`);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const title = (await page.locator('h1').first().textContent())!.trim();
+    await page.click('[data-track=applied]');
+    await page.goto(`${base}/saved/`);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-export]')]);
+    expect(download.suggestedFilename()).toMatch(/^applypilot-jobs-\d{4}-\d{2}-\d{2}\.csv$/);
+    const csv = await readFile((await download.path())!, 'utf8');
+    const [header, row] = csv.split('\r\n');
+    expect(header).toBe('\uFEFFStatus,Date,Title,Company,Location,Apply link,ApplyPilot page');
+    expect(row!.startsWith(`Applied,${today},${title},`)).toBe(true); // fixture titles have no comma or quote
+    expect(row).toContain(`${base}/job/?id=`);
+  }, 30_000);
+
   it('search, filters and sort live in the URL', async () => {
     const page = await browser.newPage();
     await page.goto(`${base}/`);
