@@ -1,7 +1,8 @@
 import { fullMatch, quickMatch } from '../match.ts';
 import { esc, FIELD_LABELS, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
-import { boot, getProfile, getTracked, setTracked, type TrackState } from './local.ts';
+import type { TailorOutcome } from '../tailor.ts';
+import { boot, getProfile, getResume, getTracked, setTracked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const root = document.getElementById('job')!;
@@ -19,6 +20,79 @@ function excerpt(text: string): string {
   return `${cut.slice(0, end > EXCERPT * 0.6 ? end + 1 : EXCERPT).trim()} …`;
 }
 
+
+/** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
+let tailored: { out: TailorOutcome; url: string; file: string } | null = null;
+let tailorProblems: string[] = [];
+let tailorError = '';
+
+function tailorBox(): string {
+  const stored = getResume();
+  if (!stored) {
+    return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume</h2><p class="small">Get a one-page resume for this job, made only from lines on your own resume. Add your resume first; it stays in this browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`;
+  }
+  return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume</h2>
+<p class="small">Picks the lines on your resume that fit this job best and fits them on one page. Every line is copied word for word; nothing is added or reworded. Made in this browser.</p>
+<button class="btn solid" type="button" id="tailor">${tailored ? 'Tailor again' : 'Tailor my resume'}</button>
+<div id="tailor-out" aria-live="polite"></div></section>`;
+}
+
+async function tailor(d: Detail) {
+  const out = root.querySelector('#tailor-out');
+  const stored = getResume();
+  if (!out || !stored) return;
+  const button = root.querySelector<HTMLButtonElement>('#tailor');
+  if (button) button.disabled = true;
+  out.innerHTML = '<p class="muted small" role="status">Building your resume…</p>';
+  tailorError = '';
+  try {
+    const [{ resumeProblems, tailorResume }, { renderResumePdf, resumeFileName }] = await Promise.all([import('../tailor.ts'), import('@applypilot/core/tailoring/resume-pdf.ts')]);
+    tailorProblems = resumeProblems(stored.master);
+    if (tailored) URL.revokeObjectURL(tailored.url);
+    tailored = null;
+    if (!tailorProblems.length) {
+      const res = await tailorResume(stored, getProfile()?.titles ?? [], { title: d.title, description: d.description ?? '' }, renderResumePdf);
+      const url = res.pdf ? URL.createObjectURL(new Blob([res.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' })) : '';
+      tailored = { out: res, url, file: resumeFileName(stored.master.contact.name, d.company) };
+    }
+  } catch {
+    tailorProblems = [];
+    tailorError = 'Something went wrong building the PDF. Refresh the page and try again.';
+  }
+  if (button) button.disabled = false;
+  void drawTailored();
+}
+
+async function drawTailored() {
+  const box = root.querySelector('#tailor-out');
+  if (!box) return;
+  if (tailorError) {
+    box.innerHTML = `<p class="error small" role="alert">${esc(tailorError)}</p>`;
+    return;
+  }
+  if (tailorProblems.length) {
+    box.innerHTML = `<div class="error small" role="alert"><p>Your resume needs a few things first:</p><ul>${tailorProblems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><p><a href="${base}resume/">Fix them on the resume page</a></p></div>`;
+    return;
+  }
+  if (!tailored) return;
+  const { out, url, file } = tailored;
+  if (!out.ok || !url) {
+    const { explainViolation } = await import('../tailor.ts');
+    box.innerHTML = `<div class="error small" role="alert"><p>No resume was made:</p><ul>${out.violations.map((v) => `<li>${esc(explainViolation(v))}</li>`).join('')}</ul></div>`;
+    return;
+  }
+  const r = out.resume;
+  const list = (items: Array<{ title: string; bullets: Array<{ text: string }> }>) =>
+    items.filter((x) => x.bullets.length).map((x) => `<p class="small"><strong>${esc(x.title)}</strong></p><ul class="small">${x.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul>`).join('');
+  box.innerHTML = `<p class="ok small" role="status">Ready: one page, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
+<a class="btn solid" href="${esc(url)}" download="${esc(file)}">Download PDF</a>
+<details class="tailored"><summary class="small">What’s on it</summary>
+<p class="small">${esc(r.summary.text)}</p>
+${list(r.experience.map((e) => ({ title: [e.title, e.company].filter(Boolean).join(", "), bullets: e.bullets })))}
+${list(r.projects.map((p) => ({ title: p.name, bullets: p.bullets })))}
+</details>
+<p class="muted small">Read it over before you send it. Want different lines? Edit your resume, add it again, and tailor again.</p>`;
+}
 
 function render(d: Detail) {
   document.title = `${d.title} at ${d.company} · ApplyPilot`;
@@ -62,8 +136,11 @@ ${m.missing.length ? `<p class="small">Asked for, not on your resume: ${m.missin
 <p class="muted small">${m.full ? '' : 'Estimated from the title and listed skills; the company’s posting has the full requirements. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
     : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Match my resume</a></section>`
 }
+${tailorBox()}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;
+  root.querySelector('#tailor')?.addEventListener('click', () => void tailor(d));
+  void drawTailored();
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
     b.addEventListener('click', () => {
       const state = b.dataset.track as TrackState;

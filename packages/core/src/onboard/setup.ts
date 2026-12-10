@@ -1,5 +1,6 @@
 import { AnswersSchema, MasterResumeSchema, ProfileSchema, RulesSchema, TargetsSchema, type Employer, type MasterResume } from '../config/schema.ts';
 import type { BotConfig } from '../config/types.ts';
+import type { TailorConfig } from '../tailoring/fit.ts';
 import { titleLooksRelevant } from '../discovery/normalize.ts';
 import { STATE_NAMES } from '../config/states.ts';
 
@@ -57,6 +58,28 @@ export interface PersonSetup {
   authorization: { grantedBy: string; grantedAt: string; how: string } | null;
 }
 
+
+/** Resume rules for a person's own resume: every role keeps the title it has there, and it fits on one page. */
+export function resumeRulesFor(master: MasterResume) {
+  return {
+    required_education_line: '',
+    locked_titles: Object.fromEntries(master.experience.map((e) => [e.id, e.title])),
+    forbidden_titles_for: {} as Record<string, string[]>,
+    forbidden_terms: [] as string[],
+    forbidden_patterns: [] as string[],
+    forbid_degree_claims: false,
+    max_pages: 1,
+  };
+}
+
+/**
+ * What tailoring needs, from a resume and the titles the person is after, and nothing else: no answers to
+ * application questions are made up for it. Throws (zod) when the resume isn't complete enough to use.
+ */
+export function tailorConfig(master: MasterResume, titles: string[]): TailorConfig {
+  const m = MasterResumeSchema.parse(master);
+  return { master: m, targets: { role_family: 'custom', search_terms: titles }, rules: { resume_rules: resumeRulesFor(m), scoring: { domain_keywords: [] } } };
+}
 
 const url = (s: string | undefined) => (s ? (/^https?:\/\//.test(s) ? s : `https://${s}`) : undefined);
 
@@ -130,15 +153,7 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         pacing: { min_seconds_between_applications: 90, max_seconds_between_applications: 300 },
         never: { create_accounts: true, solve_captchas: true, guess_answers: true, apply_twice: true },
       },
-      resume_rules: {
-        required_education_line: '',
-        locked_titles: Object.fromEntries(s.master.experience.map((e) => [e.id, e.title])),
-        forbidden_titles_for: {},
-        forbidden_terms: [],
-        forbidden_patterns: [],
-        forbid_degree_claims: false,
-        max_pages: 1,
-      },
+      resume_rules: resumeRulesFor(s.master),
     },
     'answers.yaml': {
       work_authorization: {

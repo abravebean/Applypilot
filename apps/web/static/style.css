@@ -173,3 +173,10 @@ a:hover { color: var(--accent-ink); }
 @media (min-width: 981px) { #toggle-filters { display: none; } }
 @media (max-width: 560px) { .hero h1 { font-size: 34px; } .search { flex-wrap: wrap; } .search input[type=search] { flex-basis: 100%; } .browse-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.linkish { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.note { background: var(--line); padding: 8px 12px; border-radius: 8px; }
+.note ul, .error ul { margin: 4px 0; padding-left: 18px; }
+.review .dates { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.review .dates > span { flex-basis: 100%; }
+.tailored { margin-top: 10px; } .tailored ul { padding-left: 18px; margin: 4px 0 8px; } .tailored p { margin: 6px 0 2px; }
+#tailor-out .btn { margin: 6px 0; }

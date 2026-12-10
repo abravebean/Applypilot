@@ -1,8 +1,10 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { parseResume, pdfLines, textLines } from '@applypilot/core/onboard/parse-resume.ts';
+import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/onboard/parse-resume.ts';
 import { profileFromDraft, type MatchProfile } from '../match.ts';
 import { esc } from '../shared.ts';
-import { boot, deleteEverything, getProfile, saveProfile } from './local.ts';
+import { DATE, resumeProblems } from '../resume-checks.ts';
+import { boot, deleteEverything, getProfile, getResume, saveProfile, saveResume } from './local.ts';
 
 const { base } = boot();
 const root = document.getElementById('resume-root')!;
@@ -12,7 +14,7 @@ function pickView(error = '') {
   root.innerHTML = `
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf"><span class="btn solid">Choose resume PDF</span></label>
-<p class="muted small">Read in this browser, then forgotten. Only the job titles, skills, years and places you confirm next are kept here.</p>
+<p class="muted small">Read in this browser; the file itself isn’t kept. What you confirm next (your resume’s text, used for matching and tailored resumes) is saved only in this browser.</p>
 <details><summary>No PDF? Paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 </div>`;
@@ -24,7 +26,8 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
     try {
       const lines = await pdfLines(new Uint8Array(await file.arrayBuffer()));
       if (lines.length < 3) return pickView('No text found in that PDF (it may be a scanned image). Paste your resume as text instead.');
-      reviewView(profileFromDraft(parseResume(lines)));
+      const draft = parseResume(lines);
+      reviewView(profileFromDraft(draft), false, draft.master);
     } catch {
       pickView('That PDF couldn’t be read. Try another file or paste the text.');
     }
@@ -32,11 +35,12 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
   root.querySelector('#use-text')!.addEventListener('click', () => {
     const text = root.querySelector<HTMLTextAreaElement>('#paste')!.value;
     if (text.trim().length < 40) return pickView('Paste the whole resume: job titles, dates and skills.');
-    reviewView(profileFromDraft(parseResume(textLines(text))));
+    const draft = parseResume(textLines(text));
+    reviewView(profileFromDraft(draft), false, draft.master);
   });
 }
 
-function reviewView(p: MatchProfile, saved = false) {
+function reviewView(p: MatchProfile, saved = false, master: MasterResume | null = getResume()?.master ?? null) {
   let skills = [...p.skills];
   root.innerHTML = `
 ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=rel">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
@@ -47,9 +51,10 @@ ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?s
 <label>Years of experience<input type="number" name="years" min="0" max="60" step="0.5" value="${p.years}"></label>
 <label>States you’d work in <span class="muted small">(two-letter codes, comma-separated; leave empty for anywhere)</span><input name="states" value="${esc(p.states.join(', '))}" placeholder="TX, CO"></label>
 <label class="check"><input type="checkbox" name="remote" ${p.remoteOk ? 'checked' : ''}> Remote jobs are fine</label>
+${tailorFields(master, saved)}
 <div class="row-actions"><button class="btn solid" type="submit">Save and see matches</button><button class="btn ghost" type="button" id="replace">Use a different resume</button></div>
 </form>
-<section class="card danger"><h2>Your data</h2><p class="small">Everything above is stored only in this browser. Deleting it also clears your saved and applied jobs.</p><button class="btn ghost" type="button" id="delete">Delete my data</button></section>`;
+<section class="card danger"><h2>Your data</h2><p class="small">Everything above, including your resume’s text, is stored only in this browser. Deleting it also clears your saved and applied jobs.</p><button class="btn ghost" type="button" id="delete">Delete my data</button></section>`;
   const tags = root.querySelector('#skills')!;
   const drawSkills = () => {
     tags.innerHTML = skills.length
@@ -78,7 +83,7 @@ ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?s
       add();
     }
   });
-  root.querySelector('#replace')!.addEventListener('click', () => pickView());
+  for (const b of root.querySelectorAll('#replace, [data-replace]')) b.addEventListener('click', () => pickView());
   root.querySelector('#delete')!.addEventListener('click', () => {
     if (!confirm('Delete your resume profile and saved jobs from this browser?')) return;
     deleteEverything();
@@ -102,12 +107,61 @@ ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?s
       states: [...new Set(states)],
       remoteOk: fd.get('remote') === 'on',
     };
-    if (!saveProfile(next)) {
+    const nextMaster = master ? withEdits(master, fd) : null;
+    if (!saveProfile(next) || (nextMaster && !saveResume({ v: 1, master: nextMaster }))) {
       alert('This browser isn’t letting the site save anything (private window or storage turned off).');
       return;
     }
-    reviewView(next, true);
+    reviewView(next, true, nextMaster);
   });
+}
+
+
+/** The parts of the resume that go on a tailored copy and that the person may need to fill in or fix. */
+function tailorFields(m: MasterResume | null, saved: boolean): string {
+  if (!m) {
+    return `<fieldset><legend>Tailored resumes</legend><p class="small">To build a one-page resume for a job from your own resume, <button class="linkish" type="button" data-replace>add your resume again</button>. Your current matching profile stays as it is until you save.</p></fieldset>`;
+  }
+  const c = m.contact;
+  const roles = m.experience.length;
+  const lines = [...m.experience, ...m.projects].reduce((n, x) => n + x.bullets.length, 0);
+  const problems = resumeProblems(m);
+  const dates = m.experience
+    .map((e, i) => ({ e, i }))
+    .filter(({ e }) => !DATE.test(e.start) || !DATE.test(e.end))
+    .map(
+      ({ e, i }) => `<div class="dates"><span class="small">${esc([e.title, e.company].filter(Boolean).join(' at '))}</span>
+<label>Started<input name="start-${i}" value="${esc(e.start === 'present' ? '' : e.start)}" placeholder="Jun 2015 or 2015"></label>
+<label>Ended<input name="end-${i}" value="${esc(e.end === 'present' ? '' : e.end)}" placeholder="Dec 2018 or 2018"></label>
+<label class="check"><input type="checkbox" name="now-${i}" ${e.end === 'present' ? 'checked' : ''}> I still work here</label></div>`,
+    )
+    .join('');
+  return `<fieldset><legend>Tailored resumes</legend>
+<p class="small">Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet points. On each job page you can build a one-page resume that uses only these lines, word for word.</p>
+<label>Name<input name="c-name" value="${esc(c.name)}" autocomplete="name"></label>
+<label>Email<input name="c-email" value="${esc(c.email)}" autocomplete="email"></label>
+<label>Phone<input name="c-phone" value="${esc(c.phone)}" autocomplete="tel"></label>
+<label>City, state<input name="c-location" value="${esc(c.location)}" placeholder="Dallas, TX"></label>
+<label>Summary <span class="muted small">(the top of every tailored resume; your own words)</span><textarea name="summary" rows="3">${esc(m.summaries.find((x) => x.approved)?.text ?? m.summaries[0]?.text ?? '')}</textarea></label>
+${dates}
+${problems.length ? `<div class="${saved ? 'error' : 'note'} small" role="${saved ? 'alert' : 'note'}"><p>Before you can tailor:</p><ul>${problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+</fieldset>`;
+}
+
+/** The resume with what the person typed in the review form. Bullets, titles and companies are never edited here. */
+function withEdits(m: MasterResume, fd: FormData): MasterResume {
+  const v = (k: string) => String(fd.get(k) ?? '').trim();
+  const summary = v('summary').replace(/\s+/g, ' ');
+  // Whatever the person typed, read the same way as dates on a resume; a month is never filled in for them.
+  const month = (s: string) => (s ? toYearMonth(s).slice(0, 40) : '');
+  return {
+    ...m,
+    contact: { ...m.contact, name: v('c-name'), email: v('c-email'), phone: v('c-phone'), location: v('c-location') },
+    summaries: [{ id: m.summaries[0]?.id ?? 'sum-resume', approved: true, text: summary }],
+    experience: m.experience.map((e, i) =>
+      fd.has(`start-${i}`) ? { ...e, start: month(v(`start-${i}`)), end: fd.get(`now-${i}`) === 'on' ? 'present' : month(v(`end-${i}`)) } : e,
+    ),
+  };
 }
 
 const existing = getProfile();

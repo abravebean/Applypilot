@@ -44,7 +44,7 @@ export interface Ranking {
 }
 
 /** Extra dictionary entries for this person (their own resume skills), or none for the QA profile. */
-export function extraSkillsFor(config: BotConfig): SkillDef[] {
+export function extraSkillsFor(config: { targets: Pick<BotConfig['targets'], 'role_family'>; master: Pick<BotConfig['master'], 'skills'> }): SkillDef[] {
   return config.targets.role_family === 'custom' ? resumeSkillDefs(config.master.skills.flatMap((s) => s.items)) : [];
 }
 

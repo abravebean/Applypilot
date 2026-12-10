@@ -22,8 +22,15 @@ export interface FitResult {
   violations: Violation[];
 }
 
+/** Only what tailoring reads, so an app can tailor without the apply-time answers (the website never asks for them). */
+export interface TailorConfig {
+  master: BotConfig['master'];
+  targets: Pick<BotConfig['targets'], 'role_family' | 'search_terms'>;
+  rules: { resume_rules: BotConfig['rules']['resume_rules']; scoring: Pick<BotConfig['rules']['scoring'], 'domain_keywords'> };
+}
+
 export async function tailorForJob(
-  config: BotConfig,
+  config: TailorConfig,
   job: { title: string; descriptionText: string },
   render: (r: TailoredResume) => Promise<{ pdf: Uint8Array; pages: number }>,
 ): Promise<FitResult> {
