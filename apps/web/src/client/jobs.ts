@@ -5,16 +5,21 @@ import {
   esc,
   facetCounts,
   FIELD_LABELS,
+  FIELDS,
   filtersFromQuery,
   filtersToQuery,
+  KIND_LABELS,
   LEVEL_LABELS,
   matches,
+  placesFor,
+  TERM_LABELS,
   sortJobs,
   WORKPLACE_LABELS,
   type Filters,
   type IndexFile,
   type Job,
 } from '../shared.ts';
+import { openGuide } from './guide.ts';
 import { boot, getProfile, getTracked } from './local.ts';
 
 const { base, day } = boot();
@@ -54,6 +59,9 @@ function syncControls() {
     if (input.name === 'level') input.checked = f.levels.includes(v as never);
     if (input.name === 'place') input.checked = f.places.includes(v);
     if (input.name === 'posted') input.checked = f.posted === v;
+    if (input.name === 'kind') input.checked = f.kinds.includes(v as never);
+    if (input.name === 'term') input.checked = f.terms.includes(v as never);
+    if (input.name === 'orRemote') input.checked = f.orRemote;
   }
   const pay = filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!;
   pay.value = [...pay.options].some((o) => o.value === String(f.payMin)) ? String(f.payMin) : '0';
@@ -69,11 +77,17 @@ function readControls(): Filters {
     fields: checked('field') as Filters['fields'],
     workplaces: checked('workplace') as Filters['workplaces'],
     levels: checked('level') as Filters['levels'],
-    places: checked('place'),
+    // Cities added by typing have no checkbox: keep them alongside the checked quick picks.
+    places: [...new Set([...checked('place'), ...f.places.filter((p) => !placeBoxes().includes(p))])],
+    orRemote: checked('orRemote').length > 0,
+    kinds: checked('kind') as Filters['kinds'],
+    terms: checked('term') as Filters['terms'],
     posted: (checked('posted')[0] ?? '') as Filters['posted'],
     payMin: Number(filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!.value) || 0,
   };
 }
+
+const placeBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=place]')].map((i) => i.value);
 
 function chip(label: string, clear: () => void) {
   const b = document.createElement('button');
@@ -96,6 +110,9 @@ function renderChips() {
   for (const x of f.workplaces) chipsEl.append(chip(WORKPLACE_LABELS[x], () => (f.workplaces = f.workplaces.filter((y) => y !== x))));
   for (const x of f.levels) chipsEl.append(chip(LEVEL_LABELS[x], () => (f.levels = f.levels.filter((y) => y !== x))));
   for (const x of f.places) chipsEl.append(chip(x, () => (f.places = f.places.filter((y) => y !== x))));
+  if (f.orRemote && f.places.length) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
+  for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
+  for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
   if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
   if (chipsEl.childElementCount > 1) {
@@ -117,8 +134,29 @@ function renderCounts() {
     const input = label.querySelector('input');
     const n = label.querySelector('.n');
     if (!input || !n) continue;
-    const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, posted: c.posted }[input.name as 'field'];
+    const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, posted: c.posted, kind: c.kinds, term: c.terms }[input.name as 'field'];
     if (map && input.value) n.textContent = fmt(map.get(input.value) ?? 0);
+  }
+  lastCounts = c;
+}
+
+/** How many options each folded group has picked, shown on its summary line. */
+function renderGroups(openActive: boolean) {
+  const picked: Record<string, number> = {
+    field: f.fields.length,
+    place: f.places.length,
+    workplace: f.workplaces.length,
+    kind: f.kinds.length,
+    level: f.levels.length,
+    term: f.terms.length,
+    posted: f.posted ? 1 : 0,
+    pay: f.payMin ? 1 : 0,
+  };
+  for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
+    const n = picked[d.dataset.group!] ?? 0;
+    d.querySelector('.picked')!.textContent = n ? String(n) : '';
+    d.querySelector('summary')!.setAttribute('aria-label', `${d.querySelector('summary')!.firstChild!.textContent}${n ? `, ${n} picked` : ''}`);
+    if (openActive && n) d.open = true;
   }
 }
 
@@ -133,6 +171,8 @@ const matchOf = (j: Job) => {
 };
 
 let current: Job[] = [];
+let lastCounts: ReturnType<typeof facetCounts> | null = null;
+let knownPlaces: string[] = [];
 
 function renderRows() {
   const tracked = getTracked();
@@ -152,6 +192,7 @@ function apply(pushUrl: boolean) {
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
   renderCounts();
+  renderGroups(!pushUrl);
   syncControls();
   renderRows();
   if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
@@ -172,6 +213,15 @@ async function load() {
     const res = await fetch(`${base}data/index.json`);
     if (!res.ok) throw new Error(String(res.status));
     jobs = decodeIndex((await res.json()) as IndexFile);
+    // Every US city any job lists, most jobs first: the city box suggests from these.
+    const n = new Map<string, number>();
+    for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
+    knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
+    const dl = document.getElementById('city-list')!;
+    dl.innerHTML = knownPlaces.map((p) => `<option value="${esc(p)}"></option>`).join('');
+    fieldOrder = FIELDS.filter((x) => jobs.some((j) => j.field === x)).sort((a, b) => count(b) - count(a));
+    guideBtn.hidden = false;
+    $('#guide-hint').hidden = false;
   } catch {
     countEl.textContent = 'Couldn’t load the full job list. Showing the newest roles; refresh to try again.';
     return;
@@ -209,6 +259,53 @@ moreBtn.addEventListener('click', () => {
   renderRows();
   rowsEl.children[shown - PAGE]?.querySelector<HTMLAnchorElement>('a')?.focus();
 });
+// Type any US city: "Dallas, Texas", "dallas tx", or just "Dallas".
+const cityIn = $<HTMLInputElement>('#city-in');
+const cityMsg = $<HTMLElement>('#city-msg');
+function addCity() {
+  const text = cityIn.value.trim();
+  if (!text) return;
+  const found = placesFor(text, knownPlaces);
+  if (!found.length) {
+    cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”.`;
+    return;
+  }
+  f = { ...readControls(), places: [...new Set([...f.places, ...found])] };
+  apply(true);
+  cityIn.value = '';
+  const n = found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
+  cityMsg.textContent = n ? `Added ${found.join(' and ')}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
+}
+$('#city-btn').addEventListener('click', addCity);
+cityIn.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addCity();
+  }
+});
+cityIn.addEventListener('change', (e) => e.stopPropagation());
+
+// "Help me search": a few questions that set the filters.
+let fieldOrder = FIELDS;
+const count = (field: string) => jobs.reduce((n, j) => n + (j.field === field ? 1 : 0), 0);
+const guideBtn = $<HTMLButtonElement>('#guide-open');
+guideBtn.addEventListener('click', () => {
+  openGuide($<HTMLDialogElement>('#guide'), {
+    start: f,
+    fields: fieldOrder,
+    places: knownPlaces,
+    count: (g) => jobs.reduce((n, j) => n + (matches(j, g, day) ? 1 : 0), 0),
+    done: (g) => {
+      f = g;
+      apply(true);
+      for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) d.open = false;
+      renderGroups(true);
+      countEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      countEl.focus({ preventScroll: true });
+    },
+  });
+});
+
 const toggle = $<HTMLButtonElement>('#toggle-filters');
 toggle.addEventListener('click', () => {
   const open = document.body.classList.toggle('filters-open');

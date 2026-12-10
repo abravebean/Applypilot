@@ -4,6 +4,7 @@
  */
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 
 export { FIELD_LABELS };
 export const FIELDS = Object.keys(FIELD_LABELS) as Field[];
@@ -30,10 +31,12 @@ export interface Job {
   yearsMin: number | null;
   /** City hub ("Austin, TX") the first location names, or ''. */
   place: string;
+  /** City hubs the job's other locations name (a job posted in Austin and Dallas is found under both). */
+  otherPlaces: string[];
 }
 
 /** Column order of one job row in index.json; keep in step with encodeJob/decodeJob. */
-type Row = [string, string, number, string, number, string, number, string, string, string, number, number, number, number, string, number, number];
+type Row = [string, string, number, string, number, string, number, string, string, string, number, number, number, number, string, number, number, number[]?];
 const COUNTRIES = ['us', 'intl', 'mixed', 'unknown'] as const;
 const WP: Record<Workplace, string> = { remote: 'r', hybrid: 'h', onsite: 'o' };
 const WP_BACK: Record<string, Workplace> = { r: 'remote', h: 'hybrid', o: 'onsite' };
@@ -83,7 +86,9 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     j.skills.join('|'),
     j.yearsMin ?? -1,
     j.place ? idx(placeIdx, places, j.place) : -1,
-  ]);
+    // Most jobs have one location: the column is left off rather than shipping 80k empty lists.
+    ...(j.otherPlaces.length ? [j.otherPlaces.map((x) => idx(placeIdx, places, x))] : []),
+  ] as Row);
   return { v: 1, day, companies, places, jobs: rows };
 }
 
@@ -104,6 +109,7 @@ export function decodeIndex(file: IndexFile): Job[] {
     skills: r[14] ? r[14].split('|') : [],
     yearsMin: r[15] < 0 ? null : r[15],
     place: r[16] >= 0 ? (file.places[r[16]] ?? '') : '',
+    otherPlaces: (r[17] ?? []).map((i) => file.places[i] ?? '').filter(Boolean),
   }));
 }
 
@@ -119,6 +125,12 @@ export function hubOf(location: string, states: string[]): string {
 
 export type Sort = 'rel' | 'new' | 'pay';
 export type Posted = '' | '1' | '7' | '30';
+export type Kind = 'full' | 'part' | 'contract' | 'intern';
+export const KIND_LABELS: Record<Kind, string> = { full: 'Full-time', part: 'Part-time', contract: 'Contract', intern: 'Internship' };
+export type Term = 'summer' | 'fall' | 'winter' | 'spring';
+export const TERM_LABELS: Record<Term, string> = { summer: 'Summer', fall: 'Fall', winter: 'Winter', spring: 'Spring' };
+const KINDS = Object.keys(KIND_LABELS) as Kind[];
+const TERMS = Object.keys(TERM_LABELS) as Term[];
 
 export interface Filters {
   q: string;
@@ -126,6 +138,11 @@ export interface Filters {
   workplaces: Workplace[];
   levels: Level[];
   places: string[];
+  /** With a city picked, remote jobs count too. */
+  orRemote: boolean;
+  kinds: Kind[];
+  /** Internship terms named in the title ("Summer 2027 Intern"). */
+  terms: Term[];
   posted: Posted;
   /** Minimum yearly pay (hourly × 2080); 0 for any, including jobs that state none. */
   payMin: number;
@@ -135,7 +152,7 @@ export interface Filters {
   sort: Sort;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: '', fields: [], workplaces: [], levels: [], places: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
+export const DEFAULT_FILTERS: Filters = { q: '', fields: [], workplaces: [], levels: [], places: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
 
 const list = <T extends string>(v: string | null, allowed?: readonly T[], sep = ',') =>
   (v ? v.split(sep).map((x) => x.trim()).filter(Boolean) : []).filter((x) => !allowed || allowed.includes(x as T)) as T[];
@@ -150,6 +167,9 @@ export function filtersFromQuery(search: string): Filters {
     workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
     places: list(p.get('place'), undefined, '|'),
+    orRemote: p.get('remote') === '1',
+    kinds: list(p.get('type'), KINDS),
+    terms: list(p.get('term'), TERMS),
     posted: posted === '1' || posted === '7' || posted === '30' ? posted : '',
     payMin: Math.max(0, Number(p.get('pay')) || 0),
     company: p.get('company') ?? '',
@@ -165,6 +185,9 @@ export function filtersToQuery(f: Filters): string {
   if (f.workplaces.length) p.set('workplace', f.workplaces.join(','));
   if (f.levels.length) p.set('level', f.levels.join(','));
   if (f.places.length) p.set('place', f.places.join('|'));
+  if (f.orRemote) p.set('remote', '1');
+  if (f.kinds.length) p.set('type', f.kinds.join(','));
+  if (f.terms.length) p.set('term', f.terms.join(','));
   if (f.posted) p.set('posted', f.posted);
   if (f.payMin) p.set('pay', String(f.payMin));
   if (f.company) p.set('company', f.company);
@@ -184,13 +207,72 @@ const HAY = new WeakMap<Job, string>();
 const haystack = (j: Job) => {
   let h = HAY.get(j);
   if (h === undefined) {
-    h = `${j.title} ${j.company} ${j.location} ${j.states.join(' ')}`.toLowerCase();
+    // State names too, so "nurse dallas texas" finds "Dallas, TX".
+    h = `${j.title} ${j.company} ${j.location} ${j.otherPlaces.join(' ')} ${j.states.map((s) => `${s} ${STATE_NAMES[s] ?? ''}`).join(' ')}`.toLowerCase();
     HAY.set(j, h);
   }
   return h;
 };
 
-type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'posted';
+type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'posted' | 'kinds' | 'terms';
+
+/** Internship terms a title names: "Summer 2027", "Fall/Winter co-op", "Autumn". */
+export function termsOf(title: string): Term[] {
+  const t = title.toLowerCase();
+  return TERMS.filter((x) => new RegExp(`\\b${x === 'fall' ? '(fall|autumn)' : x}\\b`).test(t));
+}
+const TERMS_OF = new WeakMap<Job, Term[]>();
+const jobTerms = (j: Job) => {
+  let t = TERMS_OF.get(j);
+  if (!t) TERMS_OF.set(j, (t = j.level === 'intern' ? termsOf(j.title) : []));
+  return t;
+};
+export const kindOf = (j: Pick<Job, 'title' | 'level'>): Kind => ({ Internship: 'intern', Contract: 'contract', 'Part-time': 'part' } as Record<string, Kind>)[jobType(j)] ?? 'full';
+const placeOk = (j: Job, f: Filters) =>
+  !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || (f.orRemote && j.workplace === 'remote');
+const kindOk = (j: Job, f: Filters) => !f.kinds.length || f.kinds.includes(kindOf(j));
+const termOk = (j: Job, f: Filters) => !f.terms.length || jobTerms(j).some((x) => f.terms.includes(x));
+
+// Longest names first, so "West Virginia" isn't read as "West" + Virginia.
+const STATE_BY_NAME = new Map(Object.entries(STATE_NAMES).map(([k, v]) => [v.toLowerCase(), k] as const).sort((x, y) => y[0].length - x[0].length));
+const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+
+/**
+ * What a visitor typed as a place, as city hubs: "Dallas, Texas", "dallas tx" and "Dallas, TX" all give
+ * "Dallas, TX". A city without a state gives every listed city of that name ("Springfield" → IL, MO, …).
+ * US only: a place without a US state that isn't a listed city gives nothing.
+ */
+export function placesFor(text: string, known: Iterable<string>): string[] {
+  const t = text.replace(/\b(united states( of america)?|usa|u\.s\.a?\.?|us)\s*$/i, '').replace(/[\s,]+$/, '').trim();
+  if (!t) return [];
+  const all = [...known];
+  // State at the end: a full name ("New York") or a two-letter code.
+  let city = t;
+  let state = '';
+  const lower = t.toLowerCase();
+  for (const [name, code] of STATE_BY_NAME) {
+    if (lower.endsWith(name) && (lower.length === name.length || /[\s,]/.test(lower[lower.length - name.length - 1]!))) {
+      city = t.slice(0, t.length - name.length);
+      state = code;
+      break;
+    }
+  }
+  if (!state) {
+    const m = /^(.*?)[\s,]+([A-Za-z]{2})$/.exec(t);
+    if (m && STATE_NAMES[m[2]!.toUpperCase()]) {
+      city = m[1]!;
+      state = m[2]!.toUpperCase();
+    }
+  }
+  city = city.replace(/[\s,]+$/, '').trim();
+  // "New York" or "Washington" alone is a city, not a state.
+  if (!city) [city, state] = [t, ''];
+  if (state) {
+    const label = `${titleCase(city)}, ${state}`;
+    return [all.find((p) => p.toLowerCase() === label.toLowerCase()) ?? label];
+  }
+  return all.filter((p) => p.slice(0, p.lastIndexOf(',')).toLowerCase() === city.toLowerCase()).sort();
+}
 
 /** Every filter except `skip`, so a facet's counts show what picking another option would give. */
 export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolean {
@@ -199,7 +281,9 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'fields' && f.fields.length && !f.fields.includes(j.field)) return false;
   if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(j.workplace)) return false;
   if (skip !== 'levels' && f.levels.length && !f.levels.includes(j.level)) return false;
-  if (skip !== 'places' && f.places.length && !f.places.includes(j.place)) return false;
+  if (skip !== 'places' && !placeOk(j, f)) return false;
+  if (skip !== 'kinds' && !kindOk(j, f)) return false;
+  if (skip !== 'terms' && !termOk(j, f)) return false;
   // "Past 24h" means posted today or yesterday by date; "past week" within 7 days; "past month" within 30.
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
   if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
@@ -216,6 +300,8 @@ export interface Counts {
   levels: Map<string, number>;
   places: Map<string, number>;
   posted: Map<string, number>;
+  kinds: Map<string, number>;
+  terms: Map<string, number>;
 }
 
 /**
@@ -223,7 +309,7 @@ export interface Counts {
  * (A job failing two facets counts nowhere; failing one, only in that one.)
  */
 export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
-  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), posted: new Map() };
+  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() };
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   const qWords = f.q ? words(f.q) : [];
   const company = f.company;
@@ -239,14 +325,21 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     const failField = f.fields.length > 0 && !f.fields.includes(j.field);
     const failWp = f.workplaces.length > 0 && !f.workplaces.includes(j.workplace);
     const failLevel = f.levels.length > 0 && !f.levels.includes(j.level);
-    const failPlace = f.places.length > 0 && !f.places.includes(j.place);
+    const failPlace = !placeOk(j, f);
     const failPosted = f.posted !== '' && age > Number(f.posted);
-    const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted;
+    const failKind = !kindOk(j, f);
+    const failTerm = !termOk(j, f);
+    const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted + +failKind + +failTerm;
     if (fails > 1) continue;
     if (!fails || failField) bump(c.fields, j.field);
     if (!fails || failWp) bump(c.workplaces, j.workplace);
     if (!fails || failLevel) bump(c.levels, j.level);
-    if (j.place && (!fails || failPlace)) bump(c.places, j.place);
+    if (!fails || failPlace) {
+      if (j.place) bump(c.places, j.place);
+      for (const x of j.otherPlaces) if (x !== j.place) bump(c.places, x);
+    }
+    if (!fails || failKind) bump(c.kinds, kindOf(j));
+    if (!fails || failTerm) for (const x of jobTerms(j)) bump(c.terms, x);
     if (!fails || failPosted) {
       if (age <= 1) bump(c.posted, '1');
       if (age <= 7) bump(c.posted, '7');

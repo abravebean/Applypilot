@@ -13,7 +13,10 @@ import {
   formatPay,
   hubOf,
   jobType,
+  kindOf,
   matches,
+  placesFor,
+  termsOf,
   postedLabel,
   safeUrl,
   sortJobs,
@@ -37,6 +40,7 @@ const job = (over: Partial<Job>): Job => ({
   skills: [],
   yearsMin: null,
   place: 'Dallas, TX',
+  otherPlaces: [],
   ...over,
 });
 
@@ -44,7 +48,7 @@ describe('index file', () => {
   it('round-trips every field', () => {
     const jobs = [
       job({}),
-      job({ id: 'x2', company: 'Acme', pay: { min: 40, max: 55, period: 'hour' }, skills: ['sql', 'python'], yearsMin: 3, place: '', country: 'mixed', workplace: 'remote', moreLocations: 2, posted: '2026-11-30' }),
+      job({ id: 'x2', company: 'Acme', pay: { min: 40, max: 55, period: 'hour' }, skills: ['sql', 'python'], yearsMin: 3, place: '', country: 'mixed', workplace: 'remote', moreLocations: 2, posted: '2026-11-30', otherPlaces: ['Austin, TX', 'Plano, TX'] }),
     ];
     const file = JSON.parse(JSON.stringify(encodeIndex(jobs, today)));
     expect(decodeIndex(file)).toEqual(jobs);
@@ -95,6 +99,66 @@ describe('filters', () => {
     expect(sortJobs([a, b, c], { ...DEFAULT_FILTERS, sort: 'new' }, today).map((j) => j.id)).toEqual(['b', 'c', 'a']);
     expect(sortJobs([a, b, c], { ...DEFAULT_FILTERS, sort: 'pay' }, today).map((j) => j.id)).toEqual(['c', 'b', 'a']);
     expect(sortJobs([a, b, c], DEFAULT_FILTERS, today)[0]!.id).toBe('b');
+  });
+});
+
+describe('cities, job types and internship terms', () => {
+  const known = ['Dallas, TX', 'Dallas, GA', 'Austin, TX', 'New York, NY', 'Charleston, WV', 'Washington, DC'];
+  it('reads a typed place as US city hubs, any spelling of the state', () => {
+    expect(placesFor('Dallas, Texas', known)).toEqual(['Dallas, TX']);
+    expect(placesFor('dallas tx', known)).toEqual(['Dallas, TX']);
+    expect(placesFor('Dallas, TX, United States', known)).toEqual(['Dallas, TX']);
+    expect(placesFor('dallas', known)).toEqual(['Dallas, GA', 'Dallas, TX']);
+    expect(placesFor('New York', known)).toEqual(['New York, NY']);
+    expect(placesFor('charleston, west virginia', known)).toEqual(['Charleston, WV']);
+    // A real US city with no jobs listed yet still becomes a filter (it shows nothing, honestly).
+    expect(placesFor('plano texas', known)).toEqual(['Plano, TX']);
+    // Not in the US: nothing.
+    expect(placesFor('Paris, France', known)).toEqual([]);
+    expect(placesFor('London', known)).toEqual([]);
+    expect(placesFor('  ', known)).toEqual([]);
+  });
+
+  it('a city filter finds jobs that list the city as a second location, and remote jobs when asked', () => {
+    const multi = job({ place: 'Austin, TX', location: 'Austin, TX', otherPlaces: ['Dallas, TX'] });
+    const remote = job({ place: '', location: 'Remote', workplace: 'remote' });
+    const f = { ...DEFAULT_FILTERS, places: ['Dallas, TX'] };
+    expect(matches(multi, f, today)).toBe(true);
+    expect(matches(remote, f, today)).toBe(false);
+    expect(matches(remote, { ...f, orRemote: true }, today)).toBe(true);
+    expect(facetCounts([multi], DEFAULT_FILTERS, today).places).toEqual(new Map([['Austin, TX', 1], ['Dallas, TX', 1]]));
+  });
+
+  it('a search for "dallas texas" finds jobs in Dallas, TX', () => {
+    expect(matches(job({}), { ...DEFAULT_FILTERS, q: 'nurse dallas texas' }, today)).toBe(true);
+    expect(matches(job({}), { ...DEFAULT_FILTERS, q: 'dallas georgia' }, today)).toBe(false);
+  });
+
+  it('internship terms come from the title, only for internships', () => {
+    expect(termsOf('Software Engineering Intern - Summer 2027')).toEqual(['summer']);
+    expect(termsOf('Fall/Winter Co-op Intern')).toEqual(['fall', 'winter']);
+    expect(termsOf('Autumn Internship')).toEqual(['fall']);
+    expect(termsOf('Data Intern')).toEqual([]);
+    const summer = job({ title: 'Data Intern, Summer 2027', level: 'intern' });
+    const anyTerm = job({ title: 'Data Intern', level: 'intern' });
+    const notIntern = job({ title: 'Summer Camp Counselor', level: 'entry' });
+    const f = { ...DEFAULT_FILTERS, terms: ['summer'] as never };
+    expect([summer, anyTerm, notIntern].map((j) => matches(j, f, today))).toEqual([true, false, false]);
+    expect(facetCounts([summer, anyTerm, notIntern], DEFAULT_FILTERS, today).terms).toEqual(new Map([['summer', 1]]));
+  });
+
+  it('job type filter', () => {
+    expect(kindOf(job({ title: 'Contract Recruiter' }))).toBe('contract');
+    expect(kindOf(job({ title: 'Nurse PRN' }))).toBe('part');
+    expect(kindOf(job({ level: 'intern' }))).toBe('intern');
+    expect(matches(job({}), { ...DEFAULT_FILTERS, kinds: ['part'] }, today)).toBe(false);
+    expect(matches(job({}), { ...DEFAULT_FILTERS, kinds: ['full'] }, today)).toBe(true);
+  });
+
+  it('new filters round-trip through the URL', () => {
+    const f = filtersFromQuery('?place=Dallas%2C%20TX&remote=1&type=intern,bogus&term=summer,spring,never');
+    expect(f).toMatchObject({ places: ['Dallas, TX'], orRemote: true, kinds: ['intern'], terms: ['summer', 'spring'] });
+    expect(filtersFromQuery(filtersToQuery(f))).toEqual(f);
   });
 });
 
@@ -158,24 +222,26 @@ describe('review fixes', () => {
   it('one-pass facet counts equal counting with the slow per-facet filter', () => {
     const fields = ['healthcare', 'software', 'data'] as const;
     const jobs = Array.from({ length: 300 }, (_, i) =>
-      job({ id: `j${i}`, field: fields[i % 3]!, workplace: (['remote', 'hybrid', 'onsite'] as const)[i % 5 % 3]!, level: (['entry', 'mid', 'senior'] as const)[i % 7 % 3]!, place: i % 4 ? 'Dallas, TX' : 'Austin, TX', posted: i % 6 ? `2026-12-0${(i % 9) + 1}` : '', pay: i % 2 ? { min: 50000, max: 50000 + i * 500, period: 'year' } : null, title: i % 3 ? 'Nurse' : 'Engineer' }),
+      job({ id: `j${i}`, otherPlaces: i % 5 ? [] : ['Plano, TX'], field: fields[i % 3]!, workplace: (['remote', 'hybrid', 'onsite'] as const)[i % 5 % 3]!, level: (['entry', 'mid', 'senior'] as const)[i % 7 % 3]!, place: i % 4 ? 'Dallas, TX' : 'Austin, TX', posted: i % 6 ? `2026-12-0${(i % 9) + 1}` : '', pay: i % 2 ? { min: 50000, max: 50000 + i * 500, period: 'year' } : null, title: i % 3 ? 'Nurse' : 'Engineer' }),
     );
     const filters = [
       DEFAULT_FILTERS,
       { ...DEFAULT_FILTERS, fields: ['healthcare'] as never, posted: '7' as const },
       { ...DEFAULT_FILTERS, workplaces: ['remote'] as never, levels: ['mid'] as never, places: ['Dallas, TX'], q: 'nurse', payMin: 100000 },
+      { ...DEFAULT_FILTERS, places: ['Plano, TX'], orRemote: true, kinds: ['full'] as never },
     ];
     for (const f of filters) {
       const fast = facetCounts(jobs, f, today);
       const slow = (facet: 'fields' | 'workplaces' | 'levels' | 'places', key: (j: Job) => string) => {
         const m = new Map<string, number>();
-        for (const j of jobs) if (matches(j, f, today, facet) && (facet !== 'places' || j.place)) m.set(key(j), (m.get(key(j)) ?? 0) + 1);
+        for (const j of jobs) if (matches(j, f, today, facet)) for (const k of facet === 'places' ? [j.place, ...j.otherPlaces].filter(Boolean) : [key(j)]) m.set(k, (m.get(k) ?? 0) + 1);
         return m;
       };
       expect(fast.fields).toEqual(slow('fields', (j) => j.field));
       expect(fast.workplaces).toEqual(slow('workplaces', (j) => j.workplace));
       expect(fast.levels).toEqual(slow('levels', (j) => j.level));
       expect(fast.places).toEqual(slow('places', (j) => j.place));
+      expect(fast.kinds).toEqual(slow('kinds' as never, (j) => kindOf(j)));
     }
   });
 

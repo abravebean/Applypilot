@@ -23,7 +23,9 @@ import {
   FIELD_LABELS,
   FIELDS,
   hubOf,
+  KIND_LABELS,
   LEVEL_LABELS,
+  TERM_LABELS,
   sortJobs,
   WORKPLACE_LABELS,
   type Job,
@@ -47,6 +49,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
   const j = { ...raw, locations, field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
+  const place = hubOf(location, j.states);
   return {
     id: j.id,
     title: j.title,
@@ -62,7 +65,8 @@ export function toJob(raw: IndexedJob, day: string): Job {
     posted: postedDay(j, day) ?? '',
     skills: j.skills,
     yearsMin: j.yearsMin,
-    place: hubOf(location, j.states),
+    place,
+    otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
   };
 }
 
@@ -148,6 +152,9 @@ const firstRows = sortJobs(jobs.filter((j) => j.country !== 'intl'), f, today).s
 const topPlaces = [...counts.places.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 const opt = (name: string, value: string, label: string, n: number | undefined) =>
   `<label class="opt"><input type="checkbox" name="${name}" value="${esc(value)}"><span>${esc(label)}</span><span class="n">${fmt(n ?? 0)}</span></label>`;
+// Each filter group folds open and shut; the summary shows how many options in it are picked.
+const group = (key: string, label: string, open: boolean, inner: string) =>
+  `<details class="fgroup" data-group="${key}"${open ? ' open' : ''}><summary>${esc(label)}<span class="picked" aria-hidden="true"></span></summary><fieldset><legend class="sr">${esc(label)}</legend>${inner}</fieldset></details>`;
 const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((a, b) => (counts.fields.get(b) ?? 0) - (counts.fields.get(a) ?? 0));
 
 const jobsBody = `
@@ -169,18 +176,22 @@ const jobsBody = `
 <button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">All filters</button>
 <button class="btn solid" type="submit">Search</button>
 </form>
+<p class="guide-line"><button type="button" class="btn ghost sm" id="guide-open" hidden>✦ Help me search</button><span class="muted small" id="guide-hint" hidden>Answer a few quick questions and we'll set the filters for you.</span></p>
+<dialog id="guide" aria-labelledby="guide-h"></dialog>
 <div class="chips" id="chips" aria-live="polite"></div>
 <div class="layout">
 <aside class="filters" id="filters" aria-label="Filters">
-<fieldset><legend>Field</legend>${facetFields.map((x) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x))).join('')}</fieldset>
-<fieldset><legend>Workplace</legend>${(['remote', 'hybrid', 'onsite'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join('')}</fieldset>
-<fieldset><legend>Posted</legend>${[['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('')}<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label></fieldset>
-<fieldset><legend>Level</legend>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join('')}</fieldset>
-<fieldset><legend>City</legend>${topPlaces.map(([p, n]) => opt('place', p, p, n)).join('')}</fieldset>
-<fieldset><legend>Pay</legend><label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p></fieldset>
+${group('field', 'Field', true, facetFields.map((x) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x))).join(''))}
+${group('place', 'City', true, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas, Texas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p>${topPlaces.map(([p, n]) => opt('place', p, p, n)).join('')}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}
+${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join(''))}
+${group('kind', 'Job type', false, (Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((x) => opt('kind', x, KIND_LABELS[x], counts.kinds.get(x))).join(''))}
+${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join(''))}
+${group('term', 'Internship term', false, (Object.keys(TERM_LABELS) as Array<keyof typeof TERM_LABELS>).map((x) => opt('term', x, TERM_LABELS[x], counts.terms.get(x))).join('') + '<p class="muted small">Internships whose title names the term.</p>')}
+${group('posted', 'Posted', false, [['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
+${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p>`)}
 </aside>
 <div class="results">
-<div class="results-head"><p id="count" aria-live="polite"><strong>${fmt(usJobs)}</strong> roles</p>
+<div class="results-head"><p id="count" aria-live="polite" tabindex="-1"><strong>${fmt(usJobs)}</strong> roles</p>
 <label class="sort">Sort <select id="sort" name="sort"><option value="rel">Relevant</option><option value="new">Newest</option><option value="pay">Highest pay</option></select></label></div>
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <ol class="rows" id="rows">${firstRows.map((j) => rowHtml(j, today, BASE)).join('')}</ol>
@@ -270,6 +281,7 @@ write(
     path: '/about/',
     body: `<article class="wrap narrow prose"><h1>How it works</h1>
 <h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable and Workday) and lists every open role. A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
+<h2>Finding jobs</h2><p>Filter by field, city, workplace, job type, level, internship term, posting date and pay; each group folds open and shut. Type any US city with its state (“Dallas, Texas” or “Dallas, TX”) to see jobs that list that city in any of their locations, and tick “Also show remote jobs” to add remote roles. Internship terms (summer, fall, winter, spring) come from the internship's title, so an internship that doesn't name its term shows only when no term is picked. “Help me search” asks a few short questions and sets these filters for you; your answers aren't saved.</p>
 <h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
 <h2>Fit reasons and things to check</h2><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p>
 <h2>Tailored resumes</h2><p>On any job page, “Tailor my resume” builds a one-page PDF from your own resume: it picks the bullet points that fit the job best, keeps every role with its real title and dates, and drops the least relevant lines until it fits on one page. Every line is copied word for word from your resume; nothing is added, reworded or invented, and a check refuses any line it can't trace back. The PDF is made in your browser and downloaded to your device; read it over before you send it.</p>
@@ -286,7 +298,7 @@ write(
     path: '/privacy/',
     body: `<article class="wrap narrow prose"><h1>Privacy</h1><p class="muted">Effective ${esc(today)}</p>
 <p><strong>Short version:</strong> ${NAME} does not collect personal information. Your resume and everything you save stay in your own browser.</p>
-<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume PDF is made in your browser and saved only where you download it. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
+<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume PDF is made in your browser and saved only where you download it. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 <h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the hosting provider (GitHub Pages) receives standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse; see GitHub's privacy statement. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job. ${NAME} itself runs no analytics, sets no cookies, and loads no third-party scripts or ads.</p>
 <h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
 <h2>Your rights</h2><p>Because ${NAME} holds no personal information about you, there is nothing for us to access, correct, delete or sell. Residents of California, Colorado, Virginia, Texas and other states with privacy laws: we do not sell or share personal information and do not use it for targeted advertising or profiling. Questions: ${mailto}.</p>

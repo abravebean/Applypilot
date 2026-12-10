@@ -19,6 +19,7 @@ const job = (over: Partial<Job>): Job => ({
   skills: [],
   yearsMin: null,
   place: 'Dallas, TX',
+  otherPlaces: [],
   ...over,
 });
 
