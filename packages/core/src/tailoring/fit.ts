@@ -9,8 +9,8 @@ import { fromMaster, validateResume, type Violation } from './validator.ts';
  * then fit the page limit by using a shorter approved summary and dropping the least relevant bullets
  * (down to 2 per role, then 1). The validator runs before and after; nothing is ever added or reworded.
  *
- * `render` turns a resume into a PDF and reports its page count. The desktop app renders with Chrome;
- * the extension renders in the browser with pdf-lib. Same rules either way.
+ * `render` turns a resume into a PDF and reports its page count. The extension and the website
+ * render in the browser with pdf-lib. Same rules either way.
  */
 export const MAX_BULLETS_PER_ROLE = 5; // same as the bot
 

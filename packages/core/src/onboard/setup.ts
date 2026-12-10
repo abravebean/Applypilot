@@ -85,7 +85,7 @@ const url = (s: string | undefined) => (s ? (/^https?:\/\//.test(s) ? s : `https
 
 /**
  * The person's setup answers as the five config documents (profile, master resume, targets, rules, answers),
- * keyed by their file names. The desktop app writes them as YAML; the extension keeps them in chrome.storage.
+ * keyed by their file names. The extension keeps them in chrome.storage.
  * Validate with the schemas (see configFromSetup) before use.
  */
 export function setupToFiles(s: PersonSetup): Record<string, unknown> {

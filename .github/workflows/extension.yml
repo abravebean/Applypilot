@@ -16,9 +16,6 @@ concurrency:
   group: extension-release
   cancel-in-progress: false
 
-env:
-  ELECTRON_SKIP_BINARY_DOWNLOAD: '1' # the parked desktop app's dependency; not needed here
-
 jobs:
   test:
     runs-on: ubuntu-latest

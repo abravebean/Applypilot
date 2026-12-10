@@ -7,6 +7,5 @@ playwright-report/
 .DS_Store
 *.log
 # user data never lives in the repo
-apps/desktop/.userdata/
 apps/web/dist/
 apps/crawler/data/
