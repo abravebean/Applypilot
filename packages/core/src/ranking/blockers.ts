@@ -3,7 +3,7 @@ import type { DescriptionLine } from './sections.ts';
 export type BlockerKind = 'degree' | 'clearance' | 'citizenship' | 'sponsorship' | 'suspicious';
 
 /** Wording typical of job-spam / data-harvesting postings for "QA tester" roles. */
-const SUSPICIOUS =
+export const SUSPICIOUS =
   /\bno (prior |previous )?(testing |qa |work )?experience (is )?(needed|required|necessary)\b|\bfull (paid )?training (is )?provided\b|\bbeginner[- ]friendly\b|\bno degree,? no experience\b/i;
 
 export interface Blocker {

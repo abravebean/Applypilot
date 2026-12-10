@@ -1,0 +1,59 @@
+{
+  "_capture": {
+    "name": "seniority-mismatch",
+    "source": "https://jobs.ashbyhq.com/drivewealth/29e77726-db40-46b7-a8fd-7acfe9fe0362",
+    "board": "ashby:drivewealth",
+    "capturedOn": "2026-12-10",
+    "note": "Public job posting as the crawler indexed it; description truncated at 8,001 characters by the index."
+  },
+  "job": {
+    "id": "1r08wu819eot6u",
+    "ats": "ashby",
+    "company": "DriveWealth",
+    "title": "Senior QA Engineer, Options",
+    "locations": [
+      "Chicago, IL, United States"
+    ],
+    "states": [
+      "IL"
+    ],
+    "country": "us",
+    "workplace": "onsite",
+    "field": "qa",
+    "level": "senior",
+    "pay": {
+      "min": 160000,
+      "max": 180000,
+      "period": "year"
+    },
+    "yearsMin": 8,
+    "skills": [
+      "api testing",
+      "aws",
+      "bdd",
+      "ci/cd",
+      "cucumber",
+      "data validation",
+      "git",
+      "github actions",
+      "java",
+      "jenkins",
+      "jira",
+      "performance testing",
+      "playwright",
+      "postgresql",
+      "regression testing",
+      "rest assured",
+      "sql",
+      "test automation",
+      "test planning",
+      "typescript"
+    ],
+    "description": "ABOUT US\n\nDriveWealth is on a mission to make investing easier. We believe access to financial markets shouldn’t be limited by geography, wealth, or legacy systems. Our API-based platform empowers partners to offer seamless investing and trading experiences to clients worldwide, with US equities, ETFs, mutual funds, fixed income, options, and fractional shares.\n\nOur culture blends the pace and agility of a fintech start-up with the stability and discipline of Wall Street. We encourage creativity and experimentation while holding ourselves to institutional-grade execution and compliance. Join us and help build the future of global investing!\n\n\n\n\nABOUT THE ROLE\n\nDriveWealth is seeking a hands-on Senior QA Engineer to join our Quality Assurance team supporting post-trade platforms: clearing, custody, settlement, and the back-office systems that follow trade execution. This role is embedded within a product engineering team and focuses on scalable automation, high-quality releases, and stronger testing practices across the SDLC.\n\nThe ideal candidate has strong technical automation experience and prior exposure to post-trade processing, reconciliation, and margin products in a broker-dealer or clearing environment.\n\n\n\n\nWHAT YOU’LL DO\n\n - Design, develop, and maintain automated test frameworks using Java, Cucumber (BDD), and RestAssured\n\n - Build and execute automated tests across API, event/messaging (Kafka, queue-based integrations), and data layers, with UI coverage where applicable\n\n - Validate end-to-end post-trade workflows, including trade settlement, positions and cash, corporate actions, options lifecycle (exercise, assignment, expiration), margin, asset transfers (ACATS), and cost basis/tax lots\n\n - Design and automate reconciliation tests between DriveWealth systems and clearing/custodian platforms, validating positions, balances, and transactions\n\n - Validate downstream outputs such as trade confirmations, statements, and regulatory reports (e.g., CAT/FINRA)\n\n - Create test plans, scenarios, and regression suites for financial systems, including migration and parallel-run validation\n\n - Build and maintain CI/CD test pipelines (Jenkins, GitHub Actions)\n\n - Performance Testing experience\n\n - Analyze test results, troubleshoot defects, and improve test coverage\n\n - Collaborate with Engineering, Product, Operations, and Compliance teams on testing strategy and quality improvements\n\n - Participate in test reviews, bug triage, and production issue analysis\n   \n   \n\n\nYOU BRING\n\n - 8+ years of QA experience in financial services, with direct exposure to post-trade, clearing, or back-office platforms\n\n - Bachelor's degree in Computer Science or a related field\n\n - Strong analytical and problem-solving skills\n\n - Excellent communication and collaboration abilities\n   \n\n - Strong hands-on programming in Java\n\n - Automation experience with Cucumber/BDD and RestAssured\n\n - Experience testing REST APIs and event-driven systems (Kafka; RabbitMQ or SQS a plus)\n\n - Strong SQL (Postgres) skills for data validation and reconciliation\n\n - Working knowledge of post-trade concepts: settlement cycles, corporate actions, margin, options lifecycle, and books-and-records requirements\n\n - Experience with AWS, Git, and Jenkins\n\n - Familiarity with JIRA and test management tools (Allure TestOps)\n   \n   \n\n\nSPECIAL KNOWLEDGE (NICE TO HAVE, BUT NOT REQUIRED)\n\n - Playwright and TypeScript for UI automation\n\n - Experience with a clearing system conversion or platform migration\n\n - Exposure to FIX protocol, crypto asset workflows, or data tools such as Databricks\n   \n   \n\n\nLOCATION\n\nThis role is open to candidates in the following location: Chicago, Ilinois - Hybrid\n\n - This role is expected to come into the office on a cadence set by the Hiring Manager/Team.\n\n - If you're not based in the location listed above, this role is not a fit, and we cannot accommodate remote work outside these locations.\n\n - Applicants must be authorized to work for any employer in the U.S. DriveWealth does not sponsor or take over sponsorship of an employment visa at this time.\n\nPay Range: $160,000 – $180,000 USD",
+    "url": "https://jobs.ashbyhq.com/drivewealth/29e77726-db40-46b7-a8fd-7acfe9fe0362",
+    "postedAt": "2026-12-04T22:58:38.105+00:00"
+  },
+  "boardContext": {
+    "sameRoleListings": 1
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "_capture": {
+    "name": "red-flags-talent-network",
+    "source": "https://job-boards.greenhouse.io/altentechnologyusa/jobs/5196825007",
+    "board": "greenhouse:altentechnologyusa",
+    "capturedOn": "2026-12-10",
+    "note": "Public job posting as the crawler indexed it; description truncated at 8,001 characters by the index."
+  },
+  "job": {
+    "id": "0tkxs270xh9bhl",
+    "ats": "greenhouse",
+    "company": "ALTEN Technology",
+    "title": "Quality Engineer — All Levels (Junior to Senior)",
+    "locations": [
+      "United States"
+    ],
+    "states": [],
+    "country": "us",
+    "workplace": "onsite",
+    "field": "qa",
+    "level": "senior",
+    "pay": {
+      "min": 60000,
+      "max": 150000,
+      "period": "year"
+    },
+    "yearsMin": null,
+    "skills": [],
+    "description": "We’re ALTEN Technology USA, an engineering company helping clients bring groundbreaking ideas to life—from advancing space exploration and life-saving medical devices to building autonomous electric vehicles. With 3,000+ experts across North America, we partner with leading companies in aerospace, medical devices, robotics, automotive, commercial vehicles, EVs, rail, and more.\n\nAs part of the global ALTEN Group—57,000+ engineers in 30 countries—we deliver across the entire product development cycle, from consulting to full project outsourcing.\n\nWhen you join ALTEN Technology USA, you’ll collaborate on some of the world’s toughest engineering challenges, supported by mentorship, career growth opportunities, and comprehensive benefits. We take pride in fostering a culture where employees feel valued, supported, and inspired to grow.\n\nThis is a Prospective/Pipeline Posting — Not an Active Role\n\nAbout the Opportunity\n\nWe're building a talent pipeline for upcoming quality engineering opportunities across multiple levels. Connect with us now so you're on our radar when the right role opens.\n\n- Junior Quality Engineer (0–3 years)\n\n- Quality Engineer (3–6 years)\n\n- Senior Quality Engineer (6–10 years)\n\n- Staff/Principal Quality Engineer (10+ years)\n\nWhat You Might Work On\n\n- Quality planning, inspection processes, and control plan development\n\n- Root cause analysis and corrective/preventive action (CAPA, 8D)\n\n- Supplier quality management and incoming inspection\n\n- Statistical process control (SPC) and process capability studies\n\n- Cross-functional collaboration with design, manufacturing, and supply chain teams\n\nWhat We Look For\n\n- Bachelor's degree in Quality, Industrial, or Mechanical Engineering (Six Sigma/ASQ certification a plus for senior-level roles)\n\n- Experience with quality management systems (ISO 9001, IATF 16949, or similar)\n\n- Familiarity with root cause analysis tools and SPC methods\n\n- Experience ranging from recent graduates to engineers with 10+ years leading quality programs\n\nWhy Join Our Talent Network\n\n- Get connected before roles are publicly posted\n\n- Be matched to opportunities that fit your specific experience level and interests\n\n- No commitment required — this is simply an opportunity to introduce yourself\n\nInterested? Submit your resume and a short note on what kind of role you're looking for. We'll keep your information on file and reach out as soon as a relevant opportunity becomes available.\n\nThis is a pipeline-building posting. There is no guarantee of an interview or offer, as we are not actively hiring for a specific position at this time.\n\nSalary Range: $60,000-$150,000\n\nThe actual salary offered is dependent on various factors including, but not limited to, location, the candidate’s combination of job-related knowledge, qualifications, skills, education, training, and experience\n\nAll qualified applicants will receive consideration for employment and will not be discriminated against on the basis of race, color, religion, sex, sexual orientation, gender identity, national origin, disability, protected veteran status, age, genetic information, or pregnancy.\n\nPlease beware of job seeker scams and see this important notice on our careers page for more information about our recruiting process.\n\nCompliance Notice: Alten USA is a federal contractor subject to the requirements of the Vietnam Era Veterans’ Readjustment Assistance Act (VEVRAA) and Executive Order 11246. We are an Equal Opportunity Employer and consider all qualified applicants without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability, or veteran status.\n\nDrug Screening Requirement: As a federal contractor, Alten USA maintains a drug-free workplace. All candidates selected for employment will be required to successfully complete a pre-employment drug screening as a condition of hire.",
+    "url": "https://job-boards.greenhouse.io/altentechnologyusa/jobs/5196825007",
+    "postedAt": "2026-07-27T14:29:30-04:00"
+  },
+  "boardContext": {
+    "sameRoleListings": 1
+  }
+}

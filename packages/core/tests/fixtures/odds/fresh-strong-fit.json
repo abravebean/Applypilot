@@ -1,0 +1,45 @@
+{
+  "_capture": {
+    "name": "fresh-strong-fit",
+    "source": "https://jobs.ashbyhq.com/Clera/21115424-02eb-48e6-b51a-b5f29a96c595",
+    "board": "ashby:clera",
+    "capturedOn": "2026-12-10",
+    "note": "Public job posting as the crawler indexed it; description truncated at 8,001 characters by the index."
+  },
+  "job": {
+    "id": "1xztg5z0d4fdwh",
+    "ats": "ashby",
+    "company": "Clera",
+    "title": "QA Engineer",
+    "locations": [
+      "San Francisco, California, United States"
+    ],
+    "states": [
+      "CA"
+    ],
+    "country": "us",
+    "workplace": "onsite",
+    "field": "qa",
+    "level": "mid",
+    "pay": {
+      "min": 180000,
+      "max": 200000,
+      "period": "year"
+    },
+    "yearsMin": null,
+    "skills": [
+      "ci/cd",
+      "kubernetes",
+      "linux",
+      "playwright",
+      "regression testing",
+      "test automation"
+    ],
+    "description": "ABOUT THE ROLE\n\nA Series A/B AI infrastructure company is hiring its first QA engineer to own quality across an AI-native GPU fleet management platform. You will test conversational and web interfaces alongside the Kubernetes-based backend, helping ensure safe, reliable operations on production clusters.\n\n\nWHAT YOU'LL DO\n\n - Test conversational workflows end to end, including command accuracy and actions performed on clusters.\n\n - Build evaluations for agent behavior, including correct answers, safe actions, and handling of ambiguous or invalid requests.\n\n - Create end-to-end tests for the web interface and verify consistent behavior across interfaces.\n\n - Write Go integration tests for backend workflows such as installation, upgrades, and failover.\n\n - Provision and tear down Kubernetes test clusters to validate controllers, operators, and CRDs across Kubernetes versions.\n\n - Verify alerting across notification channels and the user interface.\n\n - Gate releases in CI and turn bugs and incidents into regression tests.\n\n\nWHAT WE'RE LOOKING FOR\n\n - At least 3 years in QA, SDET, or test automation, building or delivering test suites and automation frameworks.\n\n - Strong Go experience writing integration tests or backend test automation, plus experience building end-to-end web UI tests.\n\n - Experience with Kubernetes, React, RPC systems such as gRPC, CI/CD platforms, and Linux fundamentals.\n\n - Familiarity with observability tools such as Prometheus, Alertmanager, and Grafana.\n\n - Experience testing LLM-powered or conversational products and building agent evaluations is valuable.\n\n - Exposure to multicluster tooling, chaos engineering, Kubernetes testing tools, Playwright, or Slack apps and bots is a plus.\n\n - Experience as an early-stage company's first QA hire is helpful.\n\n\nCOMPENSATION & BENEFITS\n\nBase salary: $180,000 to $200,000 annually.\n\n\nLOCATION\n\nOn-site in San Francisco.",
+    "url": "https://jobs.ashbyhq.com/Clera/21115424-02eb-48e6-b51a-b5f29a96c595",
+    "postedAt": "2026-12-09T17:03:15.041+00:00"
+  },
+  "boardContext": {
+    "sameRoleListings": 1
+  }
+}
