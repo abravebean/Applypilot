@@ -15,7 +15,12 @@ export function boardRef(raw: string): BoardRef | null {
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
   const host = u.hostname.toLowerCase();
-  const parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null; // malformed escapes (%E0%A4%A): not a link we can read
+  }
   if (/(^|\.)greenhouse\.io$/.test(host)) {
     // boards.greenhouse.io/<slug>/jobs/<id>, job-boards.greenhouse.io/<slug>/jobs/<id>, or ?for=<slug>&token=<id>
     const i = parts.indexOf('jobs');

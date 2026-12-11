@@ -14,10 +14,12 @@ export interface Persona {
 }
 
 const b = (id: string, text: string) => ({ id, text });
+/** 555-0100 to 555-0199 are reserved for fiction. */
+const PHONE_SUFFIX: Record<string, number> = { swe: 1, data: 2, rn: 3 };
 
 function person(id: string, label: string, blurb: string, first: string, last: string, city: string, state: string, years: number, titles: string[], master: Omit<MasterResume, 'contact' | 'certifications'> & { certifications?: string[] }): Persona {
   const email = `${first}.${last}@example.com`.toLowerCase();
-  const phone = '(555) 010-' + String(1000 + id.length * 37).slice(-4);
+  const phone = `(555) 555-01${String(10 + PHONE_SUFFIX[id]!).padStart(2, '0')}`;
   return {
     id,
     label,
@@ -58,7 +60,7 @@ export const PERSONAS: Persona[] = [
       { category: 'Infrastructure', items: ['AWS', 'Docker', 'Kubernetes', 'PostgreSQL', 'Redis', 'Terraform', 'CI/CD'] },
     ],
     experience: [
-      { id: 'brightloop', title: 'Senior Software Engineer', company: 'Brightloop Labs', location: 'Austin, TX', start: '2022-03', end: 'present', bullets: [
+      { id: 'brightloop', title: 'Senior Software Engineer', company: 'Brightloop Labs', location: 'Austin, TX', start: '2023-03', end: 'present', bullets: [
         b('b1', 'Led the rebuild of the checkout API in TypeScript and Node.js, cutting p95 latency from 820 ms to 140 ms for 3M monthly users.'),
         b('b2', 'Designed a PostgreSQL event schema and Redis cache that removed 70% of read load from the primary database.'),
         b('b3', 'Built a React design system of 40 components adopted by 5 product teams, halving new-screen build time.'),
@@ -66,19 +68,19 @@ export const PERSONAS: Persona[] = [
         b('b5', 'Mentored 4 engineers and ran the weekly architecture review for a 25-person org.'),
         b('b6', 'Added contract tests and canary deploys to CI/CD, lowering failed releases from 9% to 1.5%.'),
       ] },
-      { id: 'parcelwise', title: 'Software Engineer', company: 'Parcelwise', location: 'Remote', start: '2019-06', end: '2022-02', bullets: [
+      { id: 'parcelwise', title: 'Software Engineer', company: 'Parcelwise', location: 'Remote', start: '2021-06', end: '2023-02', bullets: [
         b('b1', 'Shipped a GraphQL gateway in Node.js that unified 6 REST services for web and mobile clients.'),
         b('b2', 'Wrote Python data pipelines that reconciled 2M shipments a day against carrier invoices.'),
         b('b3', 'Built real-time tracking pages in React and Next.js with server rendering, raising conversion by 11%.'),
         b('b4', 'Containerized the monolith with Docker and introduced trunk-based development.'),
       ] },
-      { id: 'tidewater', title: 'Junior Developer', company: 'Tidewater Digital', location: 'Austin, TX', start: '2018-01', end: '2019-05', bullets: [
+      { id: 'tidewater', title: 'Junior Developer', company: 'Tidewater Digital', location: 'Austin, TX', start: '2020-09', end: '2021-05', bullets: [
         b('b1', 'Built client websites in JavaScript and maintained a Go microservice for image resizing.'),
         b('b2', 'Wrote SQL reports for account managers and automated their weekly exports.'),
       ] },
     ],
     projects: [{ id: 'openlint', name: 'openlint (open source)', bullets: [b('b1', 'Maintainer of a TypeScript lint plugin with 1,200 GitHub stars and 40 contributors.')] }],
-    education: [{ line: 'B.S. Computer Science, University of Texas at Austin, 2017' }],
+    education: [{ line: 'B.S. Computer Science, University of Texas at Austin, 2020' }],
   }),
   person('data', 'Sam Okafor · Data analyst', 'SQL, Python, dashboards, 4 years', 'Sam', 'Okafor', 'Chicago', 'IL', 4, ['Data Analyst', 'Business Intelligence Analyst', 'Analytics Engineer'], {
     summaries: [
@@ -90,23 +92,23 @@ export const PERSONAS: Persona[] = [
       { category: 'Tools', items: ['Tableau', 'Power BI', 'dbt', 'Snowflake', 'Looker', 'Airflow'] },
     ],
     experience: [
-      { id: 'harborline', title: 'Data Analyst', company: 'Harborline Logistics', location: 'Chicago, IL', start: '2021-08', end: 'present', bullets: [
+      { id: 'harborline', title: 'Data Analyst', company: 'Harborline Logistics', location: 'Chicago, IL', start: '2023-08', end: 'present', bullets: [
         b('b1', 'Built 14 Tableau dashboards on Snowflake that replaced a weekly 20-hour manual report for operations leaders.'),
         b('b2', 'Modeled delivery data in dbt with tests and documentation, cutting analyst query time by 60%.'),
         b('b3', 'Designed and analyzed A/B tests of route pricing that lifted gross margin by 3.1 points.'),
         b('b4', 'Wrote Python and pandas scripts that flag late shipments a day early with 87% precision.'),
         b('b5', 'Trained 30 managers on self-serve analytics in Looker.'),
       ] },
-      { id: 'greenmark', title: 'Business Analyst', company: 'Greenmark Retail', location: 'Chicago, IL', start: '2020-01', end: '2021-07', bullets: [
+      { id: 'greenmark', title: 'Business Analyst', company: 'Greenmark Retail', location: 'Chicago, IL', start: '2022-01', end: '2023-07', bullets: [
         b('b1', 'Owned the SQL behind monthly sales reporting for 120 stores.'),
         b('b2', 'Built Power BI and Excel models that sized inventory for seasonal launches.'),
         b('b3', 'Scheduled Airflow jobs to refresh store metrics every morning.'),
       ] },
     ],
     projects: [],
-    education: [{ line: 'B.A. Economics, University of Illinois Chicago, 2019' }],
+    education: [{ line: 'B.A. Economics, University of Illinois Chicago, 2021' }],
   }),
-  person('rn', 'Priya Nandakumar · Registered nurse', 'ICU RN, 5 years', 'Priya', 'Nandakumar', 'Dallas', 'TX', 5, ['Registered Nurse', 'ICU Nurse', 'Critical Care Nurse'], {
+  person('rn', 'Priya Nandakumar · Registered nurse', 'ICU RN, 6 years', 'Priya', 'Nandakumar', 'Dallas', 'TX', 6, ['Registered Nurse', 'ICU Nurse', 'Critical Care Nurse'], {
     summaries: [
       { id: 's1', approved: true, text: 'Registered nurse with 5 years in adult ICU care, trusted with ventilated and post-surgical patients, precise Epic charting and calm rapid-response work.' },
       { id: 's2', approved: true, text: 'ICU registered nurse with 5 years of critical care.' },
@@ -124,13 +126,13 @@ export const PERSONAS: Persona[] = [
         b('b4', 'Precepted 7 new graduate nurses through ICU orientation.'),
         b('b5', 'Led a sepsis bundle audit in Epic that raised on-time antibiotic starts from 71% to 92%.'),
       ] },
-      { id: 'mercy', title: 'Registered Nurse - Telemetry', company: 'Mercy Plains Hospital', location: 'Plano, TX', start: '2019-06', end: '2021-03', bullets: [
+      { id: 'mercy', title: 'Registered Nurse - Telemetry', company: 'Mercy Plains Hospital', location: 'Plano, TX', start: '2020-06', end: '2021-03', bullets: [
         b('b1', 'Monitored telemetry for 5 cardiac patients per shift and escalated rhythm changes.'),
         b('b2', 'Taught discharge medication plans to patients and families, lowering 30-day readmissions on the unit.'),
       ] },
     ],
     projects: [],
-    education: [{ line: 'B.S. Nursing, Texas Woman’s University, 2019' }],
+    education: [{ line: 'B.S. Nursing, Texas Woman’s University, 2020' }],
   }),
 ];
 

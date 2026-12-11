@@ -6,6 +6,9 @@ import { jobId } from '@applypilot/crawler/src/classify.ts';
 import { runMission, type LabJob, type LabPerson } from '../src/lab/mission.ts';
 import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
 import { boardRef, idForRef } from '../src/lab/url.ts';
+import { bootstrapLift, buildMatrix, hungarian, rng } from '../src/lab/matrix.ts';
+import { chars } from '../src/lab/optimize.ts';
+import { PAGE_BUDGET } from '../src/lab/mission.ts';
 
 const TODAY = '2026-12-11';
 const personOf = (id: string, own = false): LabPerson => {
@@ -32,30 +35,40 @@ describe('job links', () => {
   });
 
   it('refuses anything else instead of guessing', () => {
-    for (const bad of ['', 'not a url', 'javascript:alert(1)', 'https://www.linkedin.com/jobs/view/123', 'https://evil.example/boards.greenhouse.io/acme/jobs/1', 'https://jobs.lever.co/acme/not-a-uuid']) expect(boardRef(bad)).toBeNull();
+    for (const bad of ['', 'not a url', 'javascript:alert(1)', 'https://www.linkedin.com/jobs/view/123', 'https://evil.example/boards.greenhouse.io/acme/jobs/1', 'https://jobs.lever.co/acme/not-a-uuid', 'https://jobs.lever.co/%E0%A4%A/x']) expect(boardRef(bad)).toBeNull();
   });
 });
 
 describe('mission', () => {
   for (const p of PERSONAS) {
-    it(`${p.id}: eight agents, a validated resume of only the person's own lines, and Submit never pressed`, async () => {
+    it(`${p.id}: twelve agents, a validated resume of only the person's own lines, and Submit never pressed`, async () => {
       const person = personOf(p.id);
       const m = runMission(jobOf(p.id), person, { today: TODAY });
-      expect(m.agents.map((a) => a.id)).toEqual(['intake', 'skills', 'walls', 'odds', 'swarm', 'proof', 'writer', 'pilot']);
+      expect(m.agents.map((a) => a.id)).toEqual(['intake', 'skills', 'walls', 'odds', 'evidence', 'swarm', 'optimizer', 'critic', 'proof', 'writer', 'pilot', 'director']);
       expect(m.violations).toEqual([]);
+      expect(m.verified).toBe(m.provenance.length);
       const own = new Set([...person.master.experience.flatMap((e) => e.bullets.map((b) => b.text)), ...person.master.projects.flatMap((x) => x.bullets.map((b) => b.text)), ...person.master.summaries.map((s) => s.text)]);
       for (const line of m.provenance) expect(own.has(line.text)).toBe(true);
-      for (const c of [...m.swarm.candidates, m.swarm.evolved]) expect(c.valid).toBe(true);
-      // The champion only evolves upward, and the result is never below the production default.
-      const g = m.swarm.generations.map((x) => x.best);
-      expect([...g].sort((a, b) => a - b)).toEqual(g);
-      expect(m.swarm.evolved.screen.total).toBeGreaterThanOrEqual(m.swarm.baseline.screen.total);
+      for (const c of m.swarm.candidates) expect(c.valid).toBe(true);
+      // The search is exact: its incremental score is the real one, and no strategy that fits beats it.
+      const o = m.optimum!;
+      expect(o.complete).toBe(true);
+      expect(o.leafScore).toBe(o.screen.total);
+      for (const c of m.swarm.candidates) if (chars(c.resume) <= PAGE_BUDGET) expect(o.screen.total).toBeGreaterThanOrEqual(c.screen.total);
+      expect(o.front.length).toBeGreaterThan(0);
+      // The held-out interval brackets its mean.
+      expect(m.critic.ci.lo).toBeLessThanOrEqual(m.critic.ci.mean);
+      expect(m.critic.ci.hi).toBeGreaterThanOrEqual(m.critic.ci.mean);
+      for (const r of m.critic.rounds) if (r.accepted) expect(r.heldAfter).toBeGreaterThan(r.heldBefore);
+      expect(m.verdict.call).toBe('apply');
       // No guessed answers: salary and the felony question are left for the person.
       expect(m.form.find((r) => /salary/i.test(r.label))?.outcome).toBe('asks-you');
       expect(m.form.find((r) => /felony/i.test(r.label))?.outcome).toBe('asks-you');
-      expect(m.agents.at(-1)!.lines.at(-1)).toMatchObject({ kind: 'stop', text: expect.stringContaining('Submit: not pressed') });
+      expect(m.agents.find((a) => a.id === 'pilot')!.lines.at(-1)).toMatchObject({ kind: 'stop', text: expect.stringContaining('Submit: not pressed') });
       // The cover letter's bullets are the resume's own.
-      for (const b of m.final.experience.flatMap((e) => e.bullets).slice(0, 1)) expect(m.letter.text).toContain(b.text);
+      const quoted = m.final.experience.flatMap((e) => e.bullets).filter((b) => m.letter.text.includes(b.text));
+      expect(quoted.length).toBeGreaterThan(0);
+      for (const para of m.letter.text.split('\n').filter((l) => /^[-•]/.test(l.trim()))) expect([...own].some((t) => para.includes(t))).toBe(true);
       const { pages } = await renderResumePdf(m.final);
       expect(pages).toBe(1);
     });
@@ -74,6 +87,28 @@ describe('mission', () => {
     expect(m.form.find((r) => r.label === 'Email')?.value).toBe(personOf('data').master.contact.email);
   });
 
+  it('the nurse’s license is found in her certifications, by meaning, not by a skill list', () => {
+    const m = runMission(jobOf('rn'), personOf('rn'), { today: TODAY });
+    const i = m.evidence.reqs.findIndex((r) => /Texas RN license/.test(r.text));
+    expect(m.evidence.units[m.evidence.pairs[i]!.unit!]!.text).toBe('RN license (Texas)');
+  });
+
+  it('years asked are checked against the role dates, and too few is a gap, never padded', () => {
+    const m = runMission(jobOf('data', { description: 'Requirements:\n- 9+ years of analytics experience\n- Expert SQL' }), personOf('data'), { today: TODAY });
+    const i = m.evidence.reqs.findIndex((r) => /9\+ years/.test(r.text));
+    expect(m.evidence.pairs[i]!.unit).toBeNull();
+    expect(m.critic.gaps).toContain('9+ years of analytics experience');
+  });
+
+  it('the director skips a job in another line of work and asks for review when there are deal-breakers', () => {
+    expect(runMission(jobOf('swe'), personOf('rn'), { today: TODAY }).verdict.call).toBe('skip');
+    const walled = runMission(jobOf('swe', { description: `${jobOf('swe').description}\nRequirements:\n- An active Top Secret clearance is required.` }), personOf('swe'), { today: TODAY });
+    expect(walled.verdict.call).toBe('skip');
+    const flagged = runMission(jobOf('swe', { description: `${jobOf('swe').description}\nRequirements:\n- Bachelor's degree in Computer Science required.` }), personOf('swe'), { today: TODAY });
+    expect(flagged.checks.map((c) => c.kind)).toContain('degree');
+    expect(flagged.verdict.call).toBe('review');
+  });
+
   it('flags deal-breakers with the posting’s own words', () => {
     const m = runMission(jobOf('swe', { description: `${jobOf('swe').description}\nRequirements:\n- Must be a US citizen.\n- An active Top Secret clearance is required.` }), personOf('swe'), { today: TODAY });
     expect(m.checks.map((c) => c.kind)).toEqual(expect.arrayContaining(['clearance', 'citizenship']));
@@ -87,5 +122,31 @@ describe('mission', () => {
     const empty = runMission(jobOf('rn', { description: '' }), personOf('rn'), { today: TODAY });
     expect(empty.violations).toEqual([]);
     expect(empty.asked).toEqual([]);
+  });
+});
+
+describe('solvers', () => {
+  it('the Hungarian algorithm finds the best one-to-one pairing (checked against brute force)', () => {
+    const rand = rng(42);
+    const perms = (n: number, k: number): number[][] => (k === 0 ? [[]] : perms(n, k - 1).flatMap((p) => Array.from({ length: n }, (_, j) => j).filter((j) => !p.includes(j)).map((j) => [...p, j])));
+    for (let t = 0; t < 30; t++) {
+      const rows = 1 + Math.floor(rand() * 4);
+      const cols = rows + Math.floor(rand() * 3);
+      const w = Array.from({ length: rows }, () => Array.from({ length: cols }, () => Math.round(rand() * 100) / 100));
+      const got = hungarian(w);
+      expect(new Set(got).size).toBe(rows);
+      const value = (a: number[]) => a.reduce((n, j, i) => n + w[i]![j]!, 0);
+      const best = Math.max(...perms(cols, rows).map(value));
+      expect(value(got)).toBeCloseTo(best, 9);
+    }
+    expect(hungarian([[0.9, 0.1]])).toEqual([0]);
+    expect(hungarian([[0.2], [0.9]])).toEqual([-1, 0]);
+  });
+
+  it('the bootstrap is seeded, so the same evidence gives the same interval', () => {
+    const m = buildMatrix([{ text: 'TypeScript and React', weight: 1, context: 'required' }, { text: 'AWS', weight: 1, context: 'required' }], [{ id: 'a', text: 'Built React apps in TypeScript', kind: 'bullet', where: 'x' }, { id: 'b', text: 'Ran AWS', kind: 'bullet', where: 'x' }], []);
+    const a = bootstrapLift(m, new Set([0]), new Set([0, 1]));
+    expect(bootstrapLift(m, new Set([0]), new Set([0, 1]))).toEqual(a);
+    expect(a.mean).toBeGreaterThan(0);
   });
 });

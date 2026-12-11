@@ -13,20 +13,38 @@ afterAll(() => browser?.close());
 const done = (page: import('playwright').Page) => page.waitForSelector('body[data-mission="done"]', { timeout: 20_000 });
 
 describe('mission control', () => {
-  it('runs all eight agents on a sample job and shows the report, with Submit blocked', async () => {
+  it('runs all twelve agents on a sample job and shows the report, with Submit blocked', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0');
     await page.waitForSelector('body[data-ready="1"]');
     expect(await page.locator('#lab-person option').count()).toBe(3);
     await page.click('#lab-go');
     await done(page);
-    expect(await page.locator('#lab-rail .agent.done').count()).toBe(8);
+    expect(await page.locator('#lab-rail .agent.done').count()).toBe(12);
     expect(await page.locator('#lab-log li').count()).toBeGreaterThan(30);
-    for (const p of ['skills', 'walls', 'odds', 'swarm', 'proof', 'writer', 'pilot']) expect(await page.locator(`.p-${p}`).count()).toBe(1);
+    for (const p of ['skills', 'odds', 'evidence', 'swarm', 'optimizer', 'critic', 'proof', 'writer', 'pilot']) expect(await page.locator(`.p-${p}`).count()).toBe(1);
     expect(await page.locator('.p-swarm tbody tr').count()).toBe(5);
     expect(await page.locator('.p-proof .pill').textContent()).toBe('validator passed');
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
     expect(await page.locator('#lab-report .kv').count()).toBe(6);
+    expect(await page.locator('#lab-report .vc').textContent()).toBe('Ready for you');
+    expect(await page.locator('.p-optimizer .pill').textContent()).toBe('proven optimum');
+    expect(await page.locator('.p-evidence .hcell.pick').count()).toBeGreaterThan(3);
+    expect(await page.locator('.pareto .star').count()).toBe(1);
+    await clean();
+  });
+
+  it('keeps the page script small: the engine loads on its own after the page paints', async () => {
+    const { page, clean } = await open(browser, '/lab/');
+    const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
+    expect((await res.body()).length).toBeLessThan(60_000);
+    await clean();
+  });
+
+  it('fits a phone screen after a full mission', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&autorun=1', 'phone');
+    await done(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await clean();
   });
 

@@ -1,33 +1,39 @@
 /**
- * Mission control (/lab/): pick a job (a sample, a link to a job on this site, or pasted text) and a resume
- * (a fictional person, or your own from /resume/), then watch eight agents work. The mission is computed at
- * once by lab/mission.ts; this page replays its trace line by line so it can be read, with the real times.
- * Nothing is sent anywhere and nothing typed here is stored.
+ * Mission control (/lab/): pick a job (a sample, a random live job, a link to a job on this site, or pasted
+ * text) and a resume (a fictional person, or your own from /resume/), then watch twelve agents work. The
+ * mission is computed at once by lab/mission.ts; this page replays its trace line by line, with real times.
+ * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
+ * or sent anywhere.
  */
-import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
 import { decodeIndex, esc, safeUrl, type IndexFile, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
-import { runMission, type AgentRun, type LabJob, type LabPerson, type Mission } from '../lab/mission.ts';
+import type { AgentRun, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
-import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import { boot, getProfile, getResume } from './local.ts';
 
 const { base, day } = boot();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
+const paceParam = Number(params.get('pace'));
 
-type Detail = Job & { description: string; url: string; locations?: string[] };
+type Detail = Job & { description: string; url: string };
+type Source = 'sample' | 'live' | 'url' | 'paste';
+const SOURCES: readonly Source[] = ['sample', 'live', 'url', 'paste'];
+const isSource = (v: unknown): v is Source => SOURCES.includes(v as Source);
+
+const engine = () => Promise.all([import('../lab/mission.ts'), import('@applypilot/core/onboard/setup.ts')]);
 
 // ---------------------------------------------------------------- inputs
 
-function personFor(choice: string): LabPerson | null {
+async function personFor(choice: string): Promise<LabPerson | null> {
   if (choice === 'mine') {
     const r = getResume();
     const p = getProfile();
     if (!r) return null;
     return { master: r.master, titles: p?.titles?.length ? p.titles : r.master.experience.map((e) => e.title), years: p?.years ?? 0, config: null, fictional: false, states: p?.states ?? [] };
   }
+  const [, { configFromSetup }] = await engine();
   const persona = personaById(choice);
   const config = configFromSetup(persona.setup);
   return { master: config.master, titles: persona.setup.targets.titles, years: persona.setup.experienceYears, config, fictional: true, states: [persona.setup.location.state] };
@@ -54,11 +60,12 @@ async function liveIndex(): Promise<Job[]> {
   return indexCache;
 }
 
+/** Fields for the fictional people only: a random job for your own resume is drawn from every job, so the job file fetched says nothing about you. */
 const PERSONA_FIELD: Record<string, Job['field']> = { swe: 'software', data: 'data', rn: 'healthcare' };
 
-/** Resolves the job source the visitor chose into a posting, or a message saying why it couldn't. */
 async function resolveJob(personaChoice: string): Promise<LabJob | string> {
-  const mode = ($<HTMLInputElement>('input[name="src"]:checked')?.value ?? 'sample') as 'sample' | 'live' | 'url' | 'paste';
+  const raw = $<HTMLInputElement>('input[name="src"]:checked')?.value;
+  const mode: Source = isSource(raw) ? raw : 'sample';
   if (mode === 'sample') {
     const s = SAMPLE_JOBS.find((j) => j.persona === personaChoice) ?? SAMPLE_JOBS[0]!;
     return { id: s.id, title: s.title, company: s.company, description: s.description, location: s.location, workplace: s.workplace, posted: day, url: '' };
@@ -70,17 +77,18 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
     } catch {
       return 'The live job list could not be loaded. Try a sample job, or paste a posting.';
     }
-    const mine = getProfile()?.titles?.[0];
-    const field = personaChoice === 'mine' ? (mine ? fieldOf(mine) : undefined) : PERSONA_FIELD[personaChoice];
-    const pool = jobs.filter((j) => j.country !== 'intl' && (!field || j.field === field) && j.skills.length >= 3);
-    const pick = (pool.length ? pool : jobs)[Math.floor(Math.random() * (pool.length || jobs.length))];
+    const field = PERSONA_FIELD[personaChoice];
+    const all = jobs.filter((j) => j.country !== 'intl');
+    const pool = field ? all.filter((j) => j.field === field && j.skills.length >= 3) : all;
+    const from = pool.length ? pool : all;
+    const pick = from[Math.floor(Math.random() * from.length)];
     const d = pick && (await jobFile(pick.id));
     return d ? fromDetail(d) : 'That job could not be opened. Press Launch again for another.';
   }
   if (mode === 'url') {
-    const raw = $<HTMLInputElement>('#lab-url').value.trim();
-    const own = /\/job\/?\?(?:.*&)?id=([a-z0-9]+)/i.exec(raw);
-    const ref = boardRef(raw);
+    const link = $<HTMLInputElement>('#lab-url').value.trim();
+    const own = /\/job\/?\?(?:.*&)?id=([a-z0-9]+)/i.exec(link);
+    const ref = boardRef(link);
     const id = own?.[1] ?? (ref ? idForRef(ref) : null);
     if (!id) return 'Paste a Greenhouse, Lever or Ashby job link, or a job link from this site.';
     const d = await jobFile(id);
@@ -92,22 +100,24 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
   return { id: 'pasted', title, company: $<HTMLInputElement>('#lab-company').value.trim() || 'the company', description: text.slice(0, 20000), location: '', workplace: /\bremote\b/i.test(text) ? 'remote' : 'onsite', posted: '', url: '' };
 }
 
-// ---------------------------------------------------------------- rendering
+// ---------------------------------------------------------------- small views
 
 const ICON: Record<string, string> = { think: '›', tool: 'ƒ', ok: '✓', warn: '!', gap: '−', stop: '■' };
 const ms = (n: number) => (n < 1 ? '<1 ms' : `${n.toFixed(n < 10 ? 1 : 0)} ms`);
 const sleep = (t: number) => new Promise((r) => setTimeout(r, t));
+const signed = (x: number, d = 1) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(d)}`;
+const plural = (n: number, w: string) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-function rail(m: Mission | null, active = -1) {
-  const agents = m?.agents ?? [];
-  $('#lab-rail').innerHTML = agents
-    .map((a, i) => `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"><span class="dot" aria-hidden="true"></span><span class="an">${esc(a.name)}</span><span class="ar">${esc(a.role)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span>${i < active ? `<span class="ah">${esc(a.headline)}</span>` : ''}</li>`)
+function rail(m: Mission, active: number) {
+  $('#lab-rail').innerHTML = m.agents
+    .map((a, i) => `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}><span class="dot" aria-hidden="true"></span><span class="an">${esc(a.name)}</span><span class="ar">${esc(a.role)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span>${i < active ? `<span class="ah">${esc(a.headline)}</span>` : ''}</li>`)
     .join('');
 }
 
 function line(kind: string, text: string, agent: string) {
   const li = document.createElement('li');
-  li.className = `tl k-${kind}`;
+  li.className = `tl k-${kind} cur`;
   li.innerHTML = `<span class="tg">${esc(agent)}</span><span class="ti" aria-hidden="true">${ICON[kind] ?? '›'}</span><span class="tt">${esc(text)}</span>`;
   const log = $('#lab-log');
   log.append(li);
@@ -116,49 +126,101 @@ function line(kind: string, text: string, agent: string) {
 
 function ring(score: number, label: string) {
   const c = 2 * Math.PI * 42;
-  return `<svg viewBox="0 0 100 100" class="ring" role="img" aria-label="${esc(label)}: ${score} out of 100"><circle cx="50" cy="50" r="42" class="rt"/><circle cx="50" cy="50" r="42" class="rv" style="stroke-dasharray:${((score / 100) * c).toFixed(1)} ${c.toFixed(1)}"/><text x="50" y="55" text-anchor="middle">${score}</text></svg>`;
+  return `<svg viewBox="0 0 100 100" class="ring" role="img" aria-label="${esc(label)}: ${score} out of 100"><circle cx="50" cy="50" r="42" class="rt"/><circle cx="50" cy="50" r="42" class="rv" style="stroke-dasharray:${((score / 100) * c).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
 }
 
-function spark(values: number[]) {
-  if (values.length < 2) values = [values[0] ?? 0, values[0] ?? 0];
-  const lo = Math.min(...values) - 2, hi = Math.max(...values) + 2;
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 200).toFixed(1)},${(48 - ((v - lo) / (hi - lo)) * 44).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 200 50" class="spark" role="img" aria-label="Score by generation: ${values.join(', ')}"><polyline points="${pts}"/>${values.map((v, i) => `<circle cx="${((i / (values.length - 1)) * 200).toFixed(1)}" cy="${(48 - ((v - lo) / (hi - lo)) * 44).toFixed(1)}" r="2.6"/>`).join('')}</svg>`;
+const bar = (x: number, label: string) => `<span class="mbar" role="img" aria-label="${esc(label)} ${Math.round(x * 100)}%"><i style="width:${Math.round(x * 100)}%"></i></span>`;
+
+/** Every page the optimizer scored (binned), its Pareto front, the production default and the pick. */
+function pareto(m: Mission) {
+  const o = m.optimum;
+  if (!o) return '';
+  const X = (a: number) => 24 + a * 266;
+  const Y = (b: number) => 168 - b * 150;
+  const b0 = m.swarm.baseline.screen;
+  const pick = m.critic.final.screen;
+  return `<svg viewBox="0 0 300 190" class="pareto" role="img" aria-label="${plural(o.searched, 'page')} scored; Pareto front of ${o.front.length}; the pick scores ${Math.round(pick.ats * 100)}% keywords and ${Math.round(pick.manager * 100)}% manager">
+<line x1="24" y1="168" x2="295" y2="168" class="ax"/><line x1="24" y1="14" x2="24" y2="168" class="ax"/>
+<text x="295" y="184" text-anchor="end" class="lbl">keyword coverage →</text><text x="28" y="11" class="lbl">manager score ↑</text>
+${o.cloud.map(([a, b]) => `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="1.8" class="pt"/>`).join('')}
+<polyline class="front" points="${o.front.map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join(' ')}"/>
+<circle cx="${X(b0.ats).toFixed(1)}" cy="${Y(b0.manager).toFixed(1)}" r="5" class="base"/>
+<path class="star" transform="translate(${X(pick.ats).toFixed(1)} ${Y(pick.manager).toFixed(1)})" d="M0,-8 2.3,-2.4 8,-2.4 3.4,1.2 5.1,7.4 0,3.8 -5.1,7.4 -3.4,1.2 -8,-2.4 -2.3,-2.4Z"/>
+</svg>`;
 }
 
-const bar = (x: number, label: string) => `<span class="mbar" title="${esc(label)} ${Math.round(x * 100)}%"><i style="width:${Math.round(x * 100)}%"></i></span>`;
+function heatmap(m: Mission) {
+  const ev = m.evidence;
+  const cols = [...new Set(ev.pairs.flatMap((p) => (p.unit === null ? [] : [p.unit])))].slice(0, 10);
+  if (!ev.reqs.length || !cols.length) return '<p class="muted">The posting names no requirement lines to map.</p>';
+  return `<div class="heat-wrap"><table class="heat"><caption class="sr">Similarity of each requirement (rows) to resume lines (numbered columns, listed below); outlined cells are the pairing.</caption>
+<thead><tr><th scope="col">Posting asks</th>${cols.map((j, i) => `<th scope="col" class="hc" title="${esc(ev.units[j]!.text)}">${i + 1}</th>`).join('')}<th scope="col">Best evidence</th></tr></thead><tbody>
+${ev.reqs.map((r, i) => {
+    const p = ev.pairs[i]!;
+    return `<tr class="ctx-${r.context}"><th scope="row">${esc(cut(r.text, 70))}</th>${cols.map((j) => {
+      const s = ev.sim[i]![j]!;
+      return `<td class="hcell${p.unit === j ? ' pick' : ''}" style="--s:${s.toFixed(2)}" title="${s.toFixed(2)}"><span class="sr">${s.toFixed(2)}</span></td>`;
+    }).join('')}<td class="be">${p.unit !== null ? `${esc(cut(ev.units[p.unit]!.text, 64))} <span class="muted">${p.sim.toFixed(2)}</span>` : '<span class="ask">no evidence</span>'}</td></tr>`;
+  }).join('')}
+</tbody></table></div>
+<ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol>`;
+}
 
-const PANELS: Record<string, (m: Mission) => string> = {
-  skills: (m) => `<h3>Fit</h3><div class="fitrow">${ring(m.fit.score, 'Fit')}<div><p class="big">${m.fit.score}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
+function interval(ci: { mean: number; lo: number; hi: number }) {
+  const span = Math.max(4, Math.abs(ci.lo), Math.abs(ci.hi)) * 1.25;
+  const X = (v: number) => (150 + (v / span) * 135).toFixed(1);
+  return `<svg viewBox="0 0 300 50" class="ci" role="img" aria-label="Held-out lift ${signed(ci.mean)} points, 95% interval ${signed(ci.lo)} to ${signed(ci.hi)}">
+<line x1="10" y1="26" x2="290" y2="26" class="ax"/><line x1="150" y1="12" x2="150" y2="40" class="zero"/>
+<line x1="${X(ci.lo)}" y1="26" x2="${X(ci.hi)}" y2="26" class="band"/><circle cx="${X(ci.mean)}" cy="26" r="5" class="mean"/>
+<text x="150" y="49" text-anchor="middle" class="lbl">0</text><text x="${X(ci.lo)}" y="12" text-anchor="middle" class="lbl">${signed(ci.lo)}</text><text x="${X(ci.hi)}" y="12" text-anchor="middle" class="lbl">${signed(ci.hi)}</text></svg>`;
+}
+
+const PANELS: Partial<Record<AgentRun['id'], (m: Mission) => string>> = {
+  skills: (m) => `<h3>Fit</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.score, 'Fit')}<span>${m.fit.score}</span></div><div><p class="big">${m.fit.score}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
 <ul class="chips">${m.asked.map((s) => `<li class="chip ${s.have ? 'have' : 'miss'} c-${s.context}" title="${s.context}, weight ${s.weight}">${s.have ? '✓' : '·'} ${esc(s.skill)}</li>`).join('')}</ul>
 ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}`,
-  walls: (m) => `<h3>Deal-breakers</h3>${m.checks.length ? `<ul class="gaps">${m.checks.map((c) => `<li><strong>${esc(c.title)}</strong><q>${esc(c.evidence)}</q>${c.you ? `<span class="muted"> ${esc(c.you)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="okline">None found: no clearance, citizenship, sponsorship, degree-only or spam wording.</p>'}`,
   odds: (m) => {
     const o = m.odds;
-    if (!o) return '<h3>Interview odds</h3><p class="muted">Needs your work-authorization answers, which a resume doesn’t state, so it is skipped rather than guessed.</p>';
-    if (o.kind === 'excluded') return `<h3>Interview odds</h3><p class="stopline">Excluded: ${o.walls.map((w) => esc(w.id)).join(', ')}</p>`;
-    return `<h3>Interview odds</h3><p class="big">${o.odds.toFixed(2)}×<small> a typical application · ${esc(o.tier)}</small></p>
+    const walls = m.checks.length
+      ? `<ul class="gaps">${m.checks.map((c) => `<li><strong>${esc(c.title)}</strong><q>${esc(c.evidence)}</q>${c.you ? `<span class="muted"> ${esc(c.you)}</span>` : ''}</li>`).join('')}</ul>`
+      : '<p class="okline small">No deal-breakers: no clearance, citizenship, sponsorship, degree-only or spam wording.</p>';
+    if (!o) return `<h3>Risk and odds</h3>${walls}<p class="muted">Interview odds need your work-authorization answers, which a resume doesn’t state, so they are skipped rather than guessed.</p>`;
+    if (o.kind === 'excluded') return `<h3>Risk and odds</h3>${walls}<p class="stopline">Excluded: ${o.walls.map((w) => esc(w.text || w.id)).join('; ')}</p>`;
+    return `<h3>Risk and odds</h3>${walls}<p class="big">${o.odds.toFixed(2)}×<small> a typical application · ${esc(o.tier)}</small></p>
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
-<p class="muted small">Multipliers start as labelled priors (“guess”, or “observed” from public data) and are tuned only by a person's real outcomes.</p>`;
+<p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it.</p>`;
   },
+  evidence: (m) => `<h3>Evidence matrix <span class="pill">held out</span></h3><p class="muted small">Each requirement line against each resume line (character-trigram TF-IDF, word overlap, skill links), then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}`,
   swarm: (m) => {
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
-    return `<h3>Tailoring swarm <span class="pill">simulated screeners</span></h3>
-<table class="board-t"><thead><tr><th scope="col">Strategy</th><th scope="col">ATS</th><th scope="col">Manager</th><th scope="col">Skim</th><th scope="col">Score</th><th scope="col">Wins</th></tr></thead><tbody>
-${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="row">${esc(c.name)}<span class="muted small">${esc(c.idea)}</span></th><td>${bar(c.screen.ats, 'ATS')}</td><td>${bar(c.screen.manager, 'Manager')}</td><td>${bar(c.screen.skim, 'Skim')}</td><td class="num">${c.valid ? c.screen.total : '✕'}</td><td class="num">${c.wins}</td></tr>`).join('')}
-</tbody></table>
-<div class="evo"><div><p class="muted small">Champion evolves: ${s.generations.length - 1} generation${s.generations.length === 2 ? '' : 's'}, ${s.generations.reduce((n, g) => n + g.tried, 0)} mutants, each checked by the validator</p>${spark(s.generations.map((g) => g.best))}</div>
-<div class="ab"><span class="muted small">A/B vs production default</span><p class="big ${s.lift > 0 ? 'up' : ''}">${s.lift >= 0 ? '+' : ''}${s.lift}</p><span class="muted small">${s.baseline.screen.total} → ${s.evolved.screen.total}</span></div></div>
-<ol class="moves">${s.generations.slice(1).map((g) => `<li><span class="num">${g.best}</span> ${esc(g.move)}</li>`).join('')}</ol>`;
+    return `<h3>Strategy swarm <span class="pill">simulated screeners</span></h3>
+<table class="board-t"><thead><tr><th scope="col">Strategy</th><th scope="col" class="m-hide">Keywords</th><th scope="col" class="m-hide">Manager</th><th scope="col" class="m-hide">Skim</th><th scope="col">Score</th><th scope="col">Wins</th></tr></thead><tbody>
+${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="row">${esc(c.name)}<span class="muted small">${esc(c.idea)}</span></th><td class="m-hide">${bar(c.screen.ats, 'Keywords')}</td><td class="m-hide">${bar(c.screen.manager, 'Manager')}</td><td class="m-hide">${bar(c.screen.skim, 'Skim')}</td><td class="num">${c.valid ? c.screen.total : '✕'}</td><td class="num">${c.wins}</td></tr>`).join('')}
+</tbody></table><p class="muted small">${s.votes} head-to-head votes from three deterministic screeners: a keyword screen, a hiring manager who wants on-topic results, and a six-second skim. They are not people and promise no outcome.</p>`;
   },
-  proof: (m) => `<h3>Every line is yours <span class="pill ok">${m.violations.length ? 'refused' : 'validator passed'}</span></h3>
-<ol class="prov">${m.provenance.map((p) => `<li><span class="pw">${esc(p.where)}</span><span class="pt">${esc(p.text)}</span><span class="ps">✓ ${esc(p.source)}</span></li>`).join('')}</ol>
-<div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download tailored resume (PDF)</button><span class="muted small" id="lab-pdf-note"></span></div>`,
-  writer: (m) => `<h3>Cover letter</h3><pre class="lab-letter">${esc(m.letter.text)}</pre>${m.letter.tone.length ? `<p class="muted small">Tone hints: ${m.letter.tone.map(esc).join('; ')}</p>` : '<p class="okline">Tone check: nothing machine-sounding.</p>'}`,
+  optimizer: (m) => {
+    const o = m.optimum;
+    if (!o) return '<h3>Exact optimizer</h3><p class="muted">No page fit the length budget, so the champion strategy stands.</p>';
+    return `<h3>Exact optimizer <span class="pill ok">${o.complete ? 'proven optimum' : 'best of strongest lines'}</span></h3>
+<div class="opt"><div>${pareto(m)}</div><div class="opt-k"><p class="big">${plural(o.searched, 'page')}</p><p class="muted small">scored in ${ms(m.agents.find((a) => a.id === 'optimizer')!.ms)}: every subset of every role’s lines, every lead line, every approved summary${o.complete ? '' : ' (each role first cut to its strongest lines)'}.</p>
+<p><span class="big">${o.screen.total}</span><small class="muted"> vs production default ${m.swarm.baseline.screen.total}</small></p><p class="muted small"><span class="key-star">★</span> the pick · <span class="key-base">●</span> the production default · line: the Pareto front (${plural(o.front.length, 'page')})</p></div></div>`;
+  },
+  critic: (m) => {
+    const c = m.critic;
+    return `<h3>Critic <span class="pill">held-out judge</span></h3>
+<p class="muted small">Scores pages with the evidence matrix, which the optimizer never optimized for, so the lift isn’t graded by its own yardstick. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
+<div class="crit"><div><p class="big ${c.ci.lo > 0 ? 'up' : ''}">${signed(c.ci.mean)}<small> points vs the production default</small></p>${interval(c.ci)}<p class="muted small">95% interval ${signed(c.ci.lo)} to ${signed(c.ci.hi)}: ${c.ci.lo > 0 ? 'a real gain' : c.ci.hi < 0 ? 'a loss, reported as is' : 'within noise, reported as is'}.</p></div>
+<div>${c.rounds.length ? `<ol class="moves">${c.rounds.map((r) => `<li class="${r.accepted ? 'acc' : 'rej'}">${r.accepted ? 'Accepted' : 'Rejected'}: “${esc(cut(r.ask, 80))}” → asked for “${esc(cut(r.line, 80))}” (evidence ${r.heldBefore}→${r.heldAfter}${r.screenCost === null ? '' : `, screeners ${r.screenCost > 0 ? '−' : '+'}${Math.abs(r.screenCost)}`})</li>`).join('')}</ol>` : '<p class="okline small">Every must-have the resume can answer is answered on the page.</p>'}
+${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (nothing is invented; these are yours to address):</p><ul class="gaps">${c.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}</div></div>`;
+  },
+  proof: (m) => `<h3>Every line is yours <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'refused' : 'validator passed'}</span></h3>
+<ol class="prov">${m.provenance.map((p) => `<li class="${p.ok ? '' : 'bad'}"><span class="pw">${esc(p.where)}</span><span class="pt">${esc(p.text)}</span><span class="ps">${p.ok ? '✓' : '✕'} ${esc(p.source)}</span></li>`).join('')}</ol>
+<div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download tailored resume (PDF)</button><span class="muted small" id="lab-pdf-note" role="status"></span></div>`,
+  writer: (m) => `<h3>Cover letter</h3><pre class="lab-letter">${esc(m.letter.text)}</pre>${m.letter.tone.length ? `<p class="muted small">Tone hints: ${m.letter.tone.map(esc).join('; ')}</p>` : '<p class="okline small">Tone check: nothing machine-sounding.</p>'}`,
   pilot: (m) => `<h3>Form pilot <span class="pill">dry run · mock form</span></h3>
-<table class="form-t"><tbody>${m.form.map((r) => `<tr class="o-${r.outcome}"><th scope="row">${esc(r.label)}${r.required ? ' <span aria-label="required">*</span>' : ''}</th><td>${r.outcome === 'filled' ? esc(r.value) : r.outcome === 'asks-you' ? '<span class="ask">Left for you</span>' : '<span class="muted">Skipped</span>'}<span class="muted small">${esc(r.why)}</span></td></tr>`).join('')}</tbody></table>
-<p class="wall"><button class="btn" type="button" disabled aria-describedby="wall-why">Submit</button><span id="wall-why">Blocked. Nothing is ever sent from this page; real submissions need the person.</span></p>`,
+<table class="form-t"><tbody>${m.form.map((r) => `<tr class="o-${r.outcome}"><th scope="row">${esc(r.label)}${r.required ? ' <span aria-label="required">*</span>' : ''}</th><td>${r.outcome === 'filled' ? esc(cut(r.value, 70)) : r.outcome === 'asks-you' ? '<span class="ask">Left for you</span>' : '<span class="muted">Skipped</span>'}<span class="muted small">${esc(r.why)}</span></td></tr>`).join('')}</tbody></table>
+<p class="wall"><button class="btn" type="button" disabled aria-describedby="wall-why">Submit</button><span id="wall-why">Blocked. Nothing is ever sent from this page; a real submission needs the person.</span></p>`,
 };
 
 function panel(a: AgentRun, m: Mission) {
@@ -166,6 +228,7 @@ function panel(a: AgentRun, m: Mission) {
   if (!html) return;
   const el = document.createElement('section');
   el.className = `card lab-p p-${a.id}`;
+  el.setAttribute('aria-label', a.name);
   el.innerHTML = html;
   $('#lab-panels').append(el);
   if (a.id === 'proof') el.querySelector('#lab-pdf')?.addEventListener('click', () => void downloadPdf(m));
@@ -174,82 +237,127 @@ function panel(a: AgentRun, m: Mission) {
 async function downloadPdf(m: Mission) {
   const note = $('#lab-pdf-note');
   note.textContent = 'Typesetting…';
-  const { renderResumePdf, resumeFileName } = await import('@applypilot/core/tailoring/resume-pdf.ts');
-  const { pdf, pages } = await renderResumePdf(m.final);
-  const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: resumeFileName(m.final.contact.name, m.job.company) });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  note.textContent = `${pages} page${pages === 1 ? '' : 's'}, made in your browser.`;
+  try {
+    const { renderResumePdf, resumeFileName } = await import('@applypilot/core/tailoring/resume-pdf.ts');
+    const { pdf, pages } = await renderResumePdf(m.final);
+    const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
+    Object.assign(document.createElement('a'), { href: url, download: resumeFileName(m.final.contact.name, m.job.company) }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    note.textContent = `${pages} page${pages === 1 ? '' : 's'}, made in your browser.`;
+  } catch {
+    note.textContent = 'The PDF could not be made in this browser.';
+  }
 }
 
 function exportTrace(m: Mission) {
-  const data = { tool: 'ApplyPilot mission control', day, job: { title: m.job.title, company: m.job.company }, person: m.person.fictional ? m.person.name : 'your resume', totalMs: Math.round(m.totalMs * 10) / 10, agents: m.agents.map((a) => ({ id: a.id, ms: Math.round(a.ms * 10) / 10, status: a.status, headline: a.headline, trace: a.lines })) };
+  const data = {
+    tool: 'ApplyPilot mission control', day, job: { title: m.job.title, company: m.job.company }, person: m.person.fictional ? m.person.name : 'your resume', verdict: m.verdict,
+    totalMs: Math.round(m.totalMs * 10) / 10, agents: m.agents.map((a) => ({ id: a.id, ms: Math.round(a.ms * 10) / 10, status: a.status, headline: a.headline, trace: a.lines })),
+  };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: 'mission-trace.json' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+function countUp(el: HTMLElement, to: number, fmt: (n: number) => string, fast: boolean) {
+  if (fast) {
+    el.textContent = fmt(to);
+    return;
+  }
+  const t0 = performance.now();
+  const step = (t: number) => {
+    const k = Math.min(1, (t - t0) / 700);
+    el.textContent = fmt(to * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const CALL = { apply: 'Ready for you', review: 'Review first', skip: 'Skip' } as const;
+
+function report(m: Mission, fast: boolean) {
+  const v = m.verdict;
+  const kpis: Array<[number, (n: number) => string, string]> = [
+    [m.fit.score, (n) => String(Math.round(n)), 'fit / 100'],
+    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds'],
+    [m.evidence.pairs.filter((p) => p.unit !== null).length, (n) => `${Math.round(n)}/${m.evidence.reqs.length}`, 'requirements evidenced'],
+    [m.optimum?.searched ?? 0, (n) => Math.round(n).toLocaleString('en-US'), 'pages searched'],
+    [m.critic.ci.mean, (n) => signed(n), 'held-out lift (points)'],
+    [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified'],
+  ];
+  $('#lab-report').className = `card lab-report v-${v.call}`;
+  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
+<div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>`;
+  kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
+  $('#lab-trace').hidden = false;
+}
+
 // ---------------------------------------------------------------- the run
 
 let runId = 0;
-async function launch() {
+async function launch(scroll: boolean) {
   const id = ++runId;
   const status = $('#lab-status');
+  const go = $<HTMLButtonElement>('#lab-go');
   const choice = $<HTMLSelectElement>('#lab-person').value;
-  const person = personFor(choice);
-  if (!person) {
-    status.textContent = 'No resume saved in this browser yet. Add one on “Match my resume”, or pick a sample person.';
-    return;
-  }
-  status.textContent = 'Resolving the job…';
-  $('#lab-go').setAttribute('disabled', '');
-  const job = await resolveJob(choice === 'mine' ? 'mine' : choice);
-  $('#lab-go').removeAttribute('disabled');
-  if (typeof job === 'string') {
-    status.textContent = job;
-    return;
-  }
+  go.disabled = true;
   let m: Mission;
   try {
-    m = runMission(job, person, { today: day });
-  } catch (e) {
-    status.textContent = `This resume can’t be tailored yet: ${e instanceof Error ? e.message.slice(0, 160) : 'check it on the resume page'}.`;
+    const person = await personFor(choice);
+    if (!person) {
+      status.textContent = 'No resume saved in this browser yet. Add one on “Match my resume”, or pick a sample person.';
+      return;
+    }
+    status.textContent = 'Loading the job…';
+    const job = await resolveJob(choice);
+    if (typeof job === 'string') {
+      status.textContent = job;
+      return;
+    }
+    const [{ runMission }] = await engine();
+    try {
+      m = runMission(job, person, { today: day });
+    } catch (e) {
+      status.textContent = `This resume can’t be tailored yet: ${e instanceof Error ? e.message.slice(0, 160) : 'check it on the resume page'}.`;
+      return;
+    }
+  } catch {
+    status.textContent = 'Something went wrong loading the mission. Reload the page and try again.';
     return;
+  } finally {
+    go.disabled = false;
   }
+  if (id !== runId) return;
   document.body.dataset.mission = 'running';
-  $('#lab-stage').hidden = false;
+  const stage = $('#lab-stage');
+  stage.hidden = false;
   $('#lab-log').innerHTML = '';
   $('#lab-panels').innerHTML = '';
-  $('#lab-report').hidden = true;
-  $('#lab-target').innerHTML = `<span class="muted">Target</span> <strong>${esc(job.title)}</strong> · ${esc(job.company)}${job.url && job.url !== '#' ? ` · <a href="${esc(job.url)}" rel="noopener nofollow" target="_blank">posting ↗</a>` : ''} <span class="muted">· Candidate</span> <strong>${esc(m.person.name)}</strong>${m.person.fictional ? ' <span class="pill">fictional</span>' : ' <span class="pill ok">your resume</span>'}`;
+  $('#lab-trace').hidden = true;
+  $('#lab-report').className = 'card lab-report running';
+  $('#lab-report-body').innerHTML = '<p class="verdict"><span class="vc">Running</span> Agents at work…</p>';
+  $('#lab-target').innerHTML = `<span class="muted">Target</span> <strong>${esc(m.job.title)}</strong> · ${esc(m.job.company)}${m.job.url && m.job.url !== '#' ? ` · <a href="${esc(m.job.url)}" rel="noopener nofollow" target="_blank">posting ↗</a>` : ''} <span class="muted">· Candidate</span> <strong>${esc(m.person.name)}</strong>${m.person.fictional ? ' <span class="pill">fictional</span>' : ' <span class="pill ok">your resume</span>'}`;
+  if (scroll) stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   status.textContent = `Computed in ${ms(m.totalMs)}. Replaying the trace…`;
   const fast = reduced || $<HTMLInputElement>('#lab-instant').checked;
-  const pace = Number(params.get('pace') ?? (fast ? 0 : 28));
+  const pace = params.has('pace') && Number.isFinite(paceParam) ? Math.max(0, Math.min(500, paceParam)) : fast ? 0 : 24;
   for (let i = 0; i < m.agents.length; i++) {
     if (id !== runId) return;
     const a = m.agents[i]!;
     rail(m, i);
+    for (const old of document.querySelectorAll('#lab-log .cur')) old.classList.remove('cur');
     for (const l of a.lines) {
       line(l.kind, l.text, a.name);
       if (pace) await sleep(pace);
       if (id !== runId) return;
     }
     panel(a, m);
-    if (pace) await sleep(pace * 4);
+    if (pace) await sleep(pace * 3);
   }
   rail(m, m.agents.length);
-  const s = m.swarm;
-  $('#lab-report').hidden = false;
-  $('#lab-report-body').innerHTML = `<div class="kpis">
-<div><span class="kv">${m.fit.score}</span><span class="kl">fit / 100</span></div>
-<div><span class="kv">${m.odds && m.odds.kind === 'ranked' ? `${m.odds.odds.toFixed(1)}×` : '—'}</span><span class="kl">interview odds</span></div>
-<div><span class="kv">${s.lift >= 0 ? '+' : ''}${s.lift}</span><span class="kl">swarm lift vs default</span></div>
-<div><span class="kv">${m.provenance.length}/${m.provenance.length}</span><span class="kl">lines verbatim</span></div>
-<div><span class="kv">${m.form.filter((r) => r.outcome === 'asks-you').length}</span><span class="kl">questions left for the person</span></div>
-<div><span class="kv">${ms(m.totalMs)}</span><span class="kl">compute, in your browser</span></div></div>`;
+  report(m, fast || !pace);
   $('#lab-trace').onclick = () => exportTrace(m);
-  status.textContent = `Done. ${m.agents.length} agents, ${m.agents.reduce((n, a) => n + a.lines.length, 0)} trace lines, ${ms(m.totalMs)} of compute, 0 network calls after the job loaded.`;
+  status.textContent = `Done: ${m.agents.length} agents, ${m.agents.reduce((n, a) => n + a.lines.length, 0)} trace lines, ${ms(m.totalMs)} of compute in your browser.`;
   document.body.dataset.mission = 'done';
 }
 
@@ -273,10 +381,14 @@ function init() {
   syncSource();
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    void launch();
+    void launch(true);
   });
   document.body.dataset.ready = '1';
-  if (params.get('autorun') === '1' || job) void launch();
+  // Fetch the engine once the page has painted, so Launch is instant.
+  const warm = () => void engine().catch(() => undefined);
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 1500 });
+  else setTimeout(warm, 300);
+  if (params.get('autorun') === '1' || job) void launch(!!job);
 }
 
 init();

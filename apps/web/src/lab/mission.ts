@@ -15,7 +15,9 @@ import { fromConfig, toScoring } from '@applypilot/core/odds/profile-file.ts';
 import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
-import { findSkills, resumeSkillDefs, withImplied, type SkillDef } from '@applypilot/core/ranking/skills.ts';
+import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
+import { bootstrapLift, buildMatrix, solveMatrix, COVERED, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
+import { optimize, screen, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
 import { resumeRulesFor } from '@applypilot/core/onboard/setup.ts';
 import { writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
 import { coreRoleFor, selectResume } from '@applypilot/core/tailoring/select.ts';
@@ -52,13 +54,15 @@ export interface LabPerson {
 
 export type LineKind = 'think' | 'tool' | 'ok' | 'warn' | 'gap' | 'stop';
 export interface TraceLine { kind: LineKind; text: string }
-export type AgentId = 'intake' | 'skills' | 'walls' | 'odds' | 'swarm' | 'proof' | 'writer' | 'pilot';
+export type AgentId = 'intake' | 'skills' | 'walls' | 'odds' | 'evidence' | 'swarm' | 'optimizer' | 'critic' | 'proof' | 'writer' | 'pilot' | 'director';
 export interface AgentRun { id: AgentId; name: string; role: string; ms: number; status: 'ok' | 'warn' | 'stop'; lines: TraceLine[]; headline: string }
 
-export interface Screen { ats: number; manager: number; skim: number; total: number }
-export interface Candidate { id: string; name: string; idea: string; resume: TailoredResume; screen: Screen; valid: boolean; wins: number }
-export interface Generation { n: number; best: number; tried: number; rejected: number; move: string }
-export interface Swarm { candidates: Candidate[]; champion: string; generations: Generation[]; evolved: Candidate; baseline: Candidate; lift: number; votes: number }
+export type { Screen } from './optimize.ts';
+export interface Candidate { id: string; name: string; idea: string; resume: TailoredResume; screen: Screen; valid: boolean; wins: number; heldOut: number }
+export interface Swarm { candidates: Candidate[]; champion: string; baseline: Candidate; votes: number }
+export interface CriticRound { round: number; ask: string; line: string; accepted: boolean; heldBefore: number; heldAfter: number; screenCost: number | null }
+export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume; screen: Screen }; heldBaseline: number; heldFinal: number; ci: { mean: number; lo: number; hi: number }; gaps: string[] }
+export interface Verdict { call: 'apply' | 'review' | 'skip'; text: string; why: string[]; left: number }
 
 export interface FormRow { label: string; required: boolean; outcome: 'filled' | 'asks-you' | 'skipped'; value: string; why: string }
 
@@ -72,9 +76,15 @@ export interface Mission {
   checks: PostingCheck[];
   odds: OddsScore | null;
   swarm: Swarm;
+  evidence: Matrix;
+  optimum: Optimum | null;
+  critic: Critic;
+  verdict: Verdict;
   final: TailoredResume;
+  /** Lines the validator traced to the resume, of provenance.length. */
+  verified: number;
   violations: Violation[];
-  provenance: Array<{ where: string; text: string; source: string }>;
+  provenance: Array<{ where: string; text: string; source: string; ok: boolean }>;
   letter: { text: string; tone: string[] };
   form: FormRow[];
 }
@@ -83,9 +93,9 @@ export interface Mission {
 export const PAGE_BUDGET = 2100;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const sign = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const short = (s: string, n = 110) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const list = (xs: string[], n = 6) => (xs.length ? xs.slice(0, n).join(', ') + (xs.length > n ? ` +${xs.length - n}` : '') : 'none');
 
 class Recorder {
   runs: AgentRun[] = [];
@@ -96,45 +106,6 @@ class Recorder {
     this.runs.push({ id, name, role, ms: now() - t0, status: out.status ?? 'ok', lines, headline: out.headline });
     return out.value;
   }
-}
-
-// ---------------------------------------------------------------- screeners (simulated, deterministic)
-
-interface Lexicon { asked: Map<string, number>; total: number; extra: readonly SkillDef[]; titleWords: Set<string> }
-
-const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w.length > 2));
-const skillsIn = (text: string, lex: Lexicon) => [...withImplied(findSkills(text, lex.extra))].filter((s) => lex.asked.has(s));
-const weightOf = (skills: Iterable<string>, lex: Lexicon) => [...new Set(skills)].reduce((n, s) => n + (lex.asked.get(s) ?? 0), 0);
-const bulletsOf = (r: TailoredResume) => [...r.experience.flatMap((e) => e.bullets), ...r.projects.flatMap((p) => p.bullets)];
-const chars = (r: TailoredResume) => r.summary.text.length + bulletsOf(r).reduce((n, b) => n + b.text.length, 0);
-
-/** ATS keyword screen: share of the posting's weighted skills that experience lines (not just the skills list) show. */
-function ats(r: TailoredResume, lex: Lexicon): number {
-  if (!lex.total) return 0.5;
-  return Math.min(1, weightOf(skillsIn([r.summary.text, ...bulletsOf(r).map((b) => b.text)].join('\n'), lex), lex) / lex.total);
-}
-/** Hiring manager: each line should be on topic and show a result; off-topic lines cost attention, too few lines read thin. */
-function manager(r: TailoredResume, lex: Lexicon): number {
-  const bs = bulletsOf(r);
-  if (!bs.length) return 0;
-  const each = bs.map((b) => (skillsIn(b.text, lex).length ? 1 : 0.35) * (/\d/.test(b.text) ? 1 : 0.75));
-  // Six strong lines is a full story; fewer is thin, and each weak line beyond that dilutes the rest.
-  return each.reduce((a, b) => a + b, 0) / Math.max(bs.length, 6);
-}
-/** Six-second skim: the summary, the newest title and the first line of each role. */
-function skim(r: TailoredResume, lex: Lexicon): number {
-  const top = [r.summary.text, ...r.experience.map((e) => e.bullets[0]?.text ?? '')].join('\n');
-  const cover = lex.total ? Math.min(1, weightOf(skillsIn(top, lex), lex) / lex.total) : 0.5;
-  const first = r.experience[0]?.title ?? '';
-  const overlap = [...words(first)].filter((w) => lex.titleWords.has(w)).length / Math.max(1, lex.titleWords.size);
-  return 0.7 * cover + 0.3 * Math.min(1, overlap * 1.5);
-}
-function screen(r: TailoredResume, lex: Lexicon, budget: number): Screen {
-  const s = { ats: ats(r, lex), manager: manager(r, lex), skim: skim(r, lex) };
-  // A half-empty page wastes the reader's one look; past the budget it would not fit one page.
-  const fill = Math.min(1, chars(r) / (0.8 * budget));
-  const total = Math.round(100 * (0.4 * s.ats + 0.35 * s.manager + 0.25 * s.skim) * (0.8 + 0.2 * fill));
-  return { ...s, total };
 }
 
 // ---------------------------------------------------------------- the mission
@@ -251,7 +222,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     );
     log('tool', 'scoreJob(posting, profile) → 7 factors');
     if (s.kind === 'excluded') {
-      for (const w of s.walls) log('stop', `Wall: ${w.id}${'text' in w ? ` (${String((w as { text?: string }).text ?? '')})` : ''}`);
+      for (const w of s.walls) log('stop', `Wall: ${w.id}`);
       return { value: s, headline: 'Excluded by a wall', status: 'stop' };
     }
     for (const r of s.reasons) log(r.effect === 'hurts' ? 'gap' : r.effect === 'helps' ? 'ok' : 'think', `${r.factor}: ${r.text} → ×${r.multiplier.toFixed(2)} (${r.basis})`);
@@ -259,31 +230,73 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     return { value: s, headline: `${s.odds.toFixed(1)}× typical · ${s.tier}`, status: s.tier === 'weak' ? 'warn' : 'ok' };
   });
 
-  // 5. Swarm: five tailoring strategies compete, the champion evolves line by line, all from the person's own lines.
+  // 5. Evidence: every requirement line against every line of the resume, paired by the assignment solver.
   const rules = resumeRulesFor(master);
   const lex: Lexicon = { asked: new Map(skills.rows.map((r) => [r.skill, r.weight])), total: skills.rows.reduce((n, r) => n + r.weight, 0), extra, titleWords: words(job.title) };
   const coreRole = coreRoleFor({ role_family: 'custom', search_terms: person.titles }, master.experience.map((e) => e.title));
   const reqText = intake.lines.filter((l) => l.context === 'required').map((l) => l.text).join('\n');
   const prefText = intake.lines.filter((l) => l.context !== 'ignore').map((l) => l.text).join('\n');
-  const swarm = rec.agent('swarm', 'Tailoring swarm', 'A/B tests resume variants', (log) => {
+  const evidence = rec.agent('evidence', 'Evidence mapper', 'Pairs requirements with proof', (log) => {
+    const weightOf = { required: 1, other: 0.6, preferred: 0.4 } as const;
+    const reqs: Requirement[] = intake.lines
+      .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && l.text.split(/\s+/).length >= 2)
+      .map((l) => ({ text: l.text.replace(/^[-•*·]\s*/, ''), weight: weightOf[l.context], context: l.context }))
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, 30);
+    const units: Unit[] = [
+      ...master.summaries.filter((x) => x.approved).map((x) => ({ id: `summary:${x.id}`, text: x.text, kind: 'summary' as const, where: 'Summary' })),
+      ...master.experience.flatMap((e) => e.bullets.map((b) => ({ id: `${e.id}:${b.id}`, text: b.text, kind: 'bullet' as const, where: `${e.title}, ${e.company}` }))),
+      ...master.projects.flatMap((p) => p.bullets.map((b) => ({ id: `${p.id}:${b.id}`, text: b.text, kind: 'bullet' as const, where: p.name }))),
+      ...master.skills.map((g, i) => ({ id: `skills:${i}`, text: `${g.category}: ${g.items.join(', ')}`, kind: 'skill' as const, where: 'Skills' })),
+      ...master.certifications.map((c, i) => ({ id: `cert:${i}`, text: c, kind: 'cert' as const, where: 'Certifications' })),
+      ...master.education.map((e, i) => ({ id: `edu:${i}`, text: e.line, kind: 'education' as const, where: 'Education' })),
+    ];
+    // Years asked are checked against the resume's own role dates, not by wording: the roles whose titles share
+    // a word with the requirement ("ICU", "software"), or all roles when none do.
+    const monthOf = (d: string, end: boolean) => (d === 'present' ? Date.parse(`${opts.today}T00:00:00Z`) / 2.628e9 : Date.parse(`${/^\d{4}$/.test(d) ? `${d}-${end ? '12' : '01'}` : d}-01T00:00:00Z`) / 2.628e9);
+    const yearsIn = (roles: MasterResume['experience']) => Math.floor(roles.reduce((n, e) => n + Math.max(0, monthOf(e.end, true) - monthOf(e.start, false)), 0) / 12);
+    const titleStems = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(senior|junior|lead|staff|years?|experience|professional|with|and|the)$/.test(w)));
+    const yearUnits: Array<{ req: number; unit: number; ok: boolean }> = [];
+    reqs.forEach((r, i) => {
+      const asks = /(\d{1,2})\s*\+?\s*(?:-\s*\d+\s*)?years?/i.exec(r.text);
+      if (!asks) return;
+      const want = titleStems(r.text);
+      const roles = master.experience.filter((e) => [...titleStems(e.title)].some((w) => want.has(w) || [...want].some((x) => x.startsWith(w) || w.startsWith(x))));
+      const have = yearsIn(roles.length ? roles : master.experience);
+      units.push({ id: `dates:${i}`, text: `${have} years${roles.length ? ` as ${[...new Set(roles.map((e) => e.title))].slice(0, 2).join(', ')}` : ' in all roles'}, from the role dates`, kind: 'education', where: 'Role dates' });
+      yearUnits.push({ req: i, unit: units.length - 1, ok: have >= Number(asks[1]) });
+    });
+    const m = buildMatrix(reqs, units, extra);
+    for (const y of yearUnits) {
+      m.sim.forEach((row, i) => { row[y.unit] = 0; if (i === y.req) for (let j = 0; j < row.length; j++) row[j] = Math.min(row[j]!, COVERED - 0.01); });
+      m.sim[y.req]![y.unit] = y.ok ? 1 : 0;
+    }
+    const solved = solveMatrix(m);
+    m.pairs = solved;
+    const covered = m.pairs.filter((p) => p.unit !== null);
+    log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → trigram TF-IDF + stem overlap + skill links`);
+    log('tool', `hungarian(${reqs.length}×${units.length}) → one distinct piece of evidence per requirement`);
+    for (const p of m.pairs.slice(0, 7)) {
+      const r = m.reqs[p.req]!;
+      log(p.unit !== null ? 'ok' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)})` : `nothing close (best ${p.sim.toFixed(2)})`}`);
+    }
+    log('think', `${covered.length} of ${reqs.length} requirement lines have evidence on the resume. This score is held out: the optimizer never sees it.`);
+    return { value: m, headline: `${covered.length}/${reqs.length} requirements evidenced`, status: covered.length >= reqs.length / 2 ? 'ok' : 'warn' };
+  });
+
+  // 6. Swarm: five tailoring strategies, judged by three simulated screeners in a round robin.
+  const budget = PAGE_BUDGET;
+  const swarm = rec.agent('swarm', 'Strategy swarm', 'Races five resume strategies', (log) => {
     const pick = (text: string, maxBullets: number) => selectResume(master, { title: job.title, descriptionText: text }, { maxBulletsPerRole: maxBullets, extraSkills: extra, coreRole }).resume;
-    const baseRes = pick(job.description, 5);
-    const budget = PAGE_BUDGET;
     const strategies: Array<[string, string, string, TailoredResume]> = [
-      ['baseline', 'Production default', 'The same selection the site ships today', baseRes],
+      ['baseline', 'Production default', 'The selection the site ships today', pick(job.description, 5)],
       ['must', 'Must-haves first', 'Ranks lines only against the requirement lines', pick(reqText || job.description, 4)],
       ['title', 'Title anchor', 'Leans on the job title and what the work is', pick(`${job.title}\n${job.title}\n${prefText}`, 4)],
-      ['lean', 'Lean page', 'Three strongest lines per role, more white space', pick(job.description, 3)],
+      ['lean', 'Lean page', 'Three strongest lines per role', pick(job.description, 3)],
       ['broad', 'Breadth', 'Two lines from every role, shows range', pick(job.description, 2)],
     ];
-    const cands: Candidate[] = strategies.map(([id, name, idea, resume]) => {
-      const v = validateResume(resume, master, rules);
-      return { id, name, idea, resume, screen: screen(resume, lex, budget), valid: v.length === 0, wins: 0 };
-    });
-    log('tool', `selectResume × ${cands.length} strategies · page budget ≈ ${budget} characters`);
-    for (const c of cands) log(c.valid ? 'think' : 'stop', `${c.name}: ATS ${pct(c.screen.ats)} · manager ${pct(c.screen.manager)} · skim ${pct(c.screen.skim)} → ${c.screen.total}${c.valid ? '' : ' · rejected by validator'}`);
-
-    // Round robin: in each pairing every simulated screener votes for the variant it scores higher.
+    const cands: Candidate[] = strategies.map(([id, name, idea, resume]) => ({ id, name, idea, resume, screen: screen(resume, lex, budget), valid: validateResume(resume, master, rules).length === 0, wins: 0, heldOut: 0 }));
+    log('tool', `selectResume × ${cands.length} strategies, page budget ${budget} characters`);
     let votes = 0;
     const keys = ['ats', 'manager', 'skim'] as const;
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) {
@@ -295,91 +308,106 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
         else if (b.screen[k] > a.screen[k]) b.wins++;
       }
     }
-    const ranked = cands.filter((c) => c.valid).sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
-    const champ = ranked[0] ?? cands[0]!;
-    log('ok', `Round robin: ${votes} screener votes. Champion: ${champ.name} (${champ.wins} wins).`);
+    for (const c of cands) log(c.valid ? 'think' : 'stop', `${c.name}: keywords ${pct(c.screen.ats)} · manager ${pct(c.screen.manager)} · skim ${pct(c.screen.skim)} → ${c.screen.total}, ${c.wins} wins${c.valid ? '' : ' · refused by the validator'}`);
+    const champ = cands.filter((c) => c.valid).sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total)[0] ?? cands[0]!;
+    log('ok', `${votes} head-to-head screener votes. Champion: ${champ.name}.`);
+    return { value: { candidates: cands, champion: champ.id, votes, baseline: cands[0]! }, headline: `Champion: ${champ.name} (${champ.screen.total})` };
+  });
 
-    // Evolution: hill-climb from the champion. Moves only add, drop or swap the person's own lines.
-    let cur = structuredClone(champ.resume);
-    let curScore = screen(cur, lex, budget).total;
-    const gens: Generation[] = [{ n: 0, best: curScore, tried: 0, rejected: 0, move: `start from ${champ.name}` }];
-    const masterRoles = [...master.experience.map((e) => ({ id: e.id, bullets: e.bullets, kind: 'experience' as const })), ...master.projects.map((p) => ({ id: p.id, bullets: p.bullets, kind: 'projects' as const }))];
-    const sectionOf = (r: TailoredResume, kind: 'experience' | 'projects', id: string) => (r[kind] as Array<{ id: string; bullets: Array<{ id: string; text: string }> }>).find((x) => x.id === id)!;
-    const value = (text: string) => weightOf(skillsIn(text, lex), lex) + (/\d/.test(text) ? 0.3 : 0);
-    for (let g = 1; g <= (opts.maxGenerations ?? 10); g++) {
-      let best: { r: TailoredResume; s: number; move: string } | null = null;
-      let tried = 0;
-      let rejected = 0;
-      const consider = (r: TailoredResume, move: string) => {
-        tried++;
-        if (validateResume(r, master, rules).length || chars(r) > budget) { rejected++; return; }
-        const s = screen(r, lex, budget).total;
-        if (s > curScore && (!best || s > best.s)) best = { r, s, move };
-      };
-      for (const m of masterRoles) {
-        const sec = sectionOf(cur, m.kind, m.id);
-        const used = new Set(sec.bullets.map((b) => b.id));
-        const unused = m.bullets.filter((b) => !used.has(b.id));
-        for (const b of unused) {
-          if (sec.bullets.length < 5) {
-            const r = structuredClone(cur);
-            sectionOf(r, m.kind, m.id).bullets.push({ ...b });
-            sectionOf(r, m.kind, m.id).bullets.sort((x, y) => value(y.text) - value(x.text));
-            consider(r, `add "${short(b.text, 48)}"`);
-          }
-          for (const old of sec.bullets) {
-            const r = structuredClone(cur);
-            const s2 = sectionOf(r, m.kind, m.id);
-            s2.bullets = s2.bullets.map((x) => (x.id === old.id ? { ...b } : x)).sort((x, y) => value(y.text) - value(x.text));
-            consider(r, `swap in "${short(b.text, 48)}"`);
-          }
-        }
-        if (sec.bullets.length > 1) for (const old of sec.bullets) {
-          const r = structuredClone(cur);
-          const s2 = sectionOf(r, m.kind, m.id);
-          s2.bullets = s2.bullets.filter((x) => x.id !== old.id);
-          consider(r, `drop "${short(old.text, 48)}"`);
-        }
-      }
-      for (const s of master.summaries.filter((x) => x.approved && x.id !== cur.summary.id)) {
-        const r = structuredClone(cur);
-        r.summary = { id: s.id, text: s.text };
-        consider(r, 'switch to the other approved summary');
-      }
-      const chosen = best as { r: TailoredResume; s: number; move: string } | null;
-      if (!chosen) {
-        gens.push({ n: g, best: curScore, tried, rejected, move: 'no move improves the score: converged' });
-        log('think', `Gen ${g}: ${tried} mutants, none better. Converged.`);
+  // 7. Optimizer: instead of trusting any one strategy, search every page that can be made from the person's lines.
+  const opt = rec.agent('optimizer', 'Exact optimizer', 'Searches every possible page', (log) => {
+    const o = optimize(master, lex, budget);
+    if (!o) {
+      log('stop', 'No page fits the budget; keeping the champion.');
+      return { value: null, headline: 'No page fits', status: 'warn' };
+    }
+    log('tool', `optimize(master, budget) → ${o.searched.toLocaleString('en-US')} pages scored, ${o.overBudget.toLocaleString('en-US')} branches cut for length`);
+    log(o.complete ? 'ok' : 'think', o.complete ? 'Every valid page was searched, so this is the best page for these screeners: a proof, not a guess.' : 'The resume is large, so each role was first cut to its strongest lines; the best page among those is returned.');
+    log('think', `Pareto front: ${o.front.length} page${o.front.length === 1 ? '' : 's'} where keyword coverage can only rise if the hiring-manager score falls.`);
+    const champ = swarm.candidates.find((c) => c.id === swarm.champion)!;
+    log(o.screen.total >= champ.screen.total ? 'ok' : 'warn', `Optimum ${o.screen.total} vs swarm champion ${champ.screen.total} vs production default ${swarm.baseline.screen.total}.`);
+    return { value: o, headline: `${o.searched.toLocaleString('en-US')} pages → best ${o.screen.total}` };
+  });
+
+  // 8. Critic: judges with the held-out evidence score, asks the optimizer for missing proof, and measures the lift.
+  const unitIndex = new Map(evidence.units.map((u, i) => [u.id, i]));
+  const unitsOn = (r: TailoredResume) => new Set<number>([
+    unitIndex.get(`summary:${r.summary.id}`),
+    ...r.experience.flatMap((e) => e.bullets.map((b) => unitIndex.get(`${e.id}:${b.id}`))),
+    ...r.projects.flatMap((p) => p.bullets.map((b) => unitIndex.get(`${p.id}:${b.id}`))),
+    ...evidence.units.flatMap((u, i) => (u.kind === 'skill' || u.kind === 'cert' || u.kind === 'education' ? [i] : [])),
+  ].filter((x): x is number => x !== undefined));
+  const critic = rec.agent('critic', 'Critic', 'Checks with a held-out judge', (log) => {
+    const champ = swarm.candidates.find((c) => c.id === swarm.champion)!;
+    let cur: { resume: TailoredResume; screen: Screen } = opt ?? champ;
+    const force = new Set<string>();
+    const rounds: CriticRound[] = [];
+    const held = (r: TailoredResume) => Math.round(100 * evidenceScore(evidence, unitsOn(r)));
+    log('tool', 'evidenceScore(page) — a judge the optimizer never optimized against');
+    for (let round = 1; round <= 3; round++) {
+      const on = unitsOn(cur.resume);
+      const asks = evidence.reqs
+        .map((r, i) => ({ r, i, onBest: Math.max(0, ...[...on].map((u) => evidence.sim[i]![u]!)) }))
+        .filter((x) => x.r.context === 'required' && x.onBest < COVERED)
+        .flatMap((x) => {
+          const off = evidence.units.map((u, j) => ({ u, j, s: evidence.sim[x.i]![j]! })).filter((y) => y.u.kind === 'bullet' && !on.has(y.j) && y.s >= COVERED).sort((a, b) => b.s - a.s)[0];
+          return off ? [{ req: x.r.text, unit: off.u, sim: off.s }] : [];
+        })
+        .sort((a, b) => b.sim - a.sim);
+      const ask = asks.find((a) => !force.has(a.unit.id));
+      if (!ask) {
+        log('ok', round === 1 ? 'Every must-have that the resume can answer is answered on the page.' : 'No more must-haves to fix.');
         break;
       }
-      cur = chosen.r;
-      curScore = chosen.s;
-      gens.push({ n: g, best: curScore, tried, rejected, move: chosen.move });
-      log('ok', `Gen ${g}: ${tried} mutants (${rejected} over budget or refused) → ${curScore} by ${chosen.move}`);
+      const tryForce = new Set([...force, ask.unit.id]);
+      const next = optimize(master, lex, budget, tryForce);
+      const before = held(cur.resume);
+      const after = next ? held(next.resume) : before;
+      const cost = next ? cur.screen.total - next.screen.total : Infinity;
+      const accepted = !!next && after > before && cost <= 4;
+      rounds.push({ round, ask: ask.req, line: ask.unit.text, accepted, heldBefore: before, heldAfter: after, screenCost: Number.isFinite(cost) ? cost : null });
+      log(accepted ? 'ok' : 'think', `Round ${round}: "${short(ask.req, 50)}" has no proof on the page; asked for "${short(ask.unit.text, 50)}" → held-out ${before}→${after}, screeners ${cost >= 0 ? '−' : '+'}${Math.abs(Number.isFinite(cost) ? cost : 0)}: ${accepted ? 'accepted' : 'rejected'}`);
+      force.add(ask.unit.id);
+      if (accepted && next) cur = next;
     }
-    const evolved: Candidate = { id: 'evolved', name: 'Evolved', idea: `${champ.name}, refined over ${gens.length - 1} generations`, resume: cur, screen: screen(cur, lex, budget), valid: validateResume(cur, master, rules).length === 0, wins: 0 };
-    const baseline = cands[0]!;
-    const lift = evolved.screen.total - baseline.screen.total;
-    log(lift > 0 ? 'ok' : 'think', `A/B: evolved ${evolved.screen.total} vs production default ${baseline.screen.total} (${lift >= 0 ? '+' : ''}${lift}). Screeners are simulated, not real recruiters.`);
-    return { value: { candidates: cands, champion: champ.id, generations: gens, evolved, baseline, lift, votes }, headline: `${champ.name} → evolved ${evolved.screen.total} (${lift >= 0 ? '+' : ''}${lift} vs default)` };
+    const base = unitsOn(swarm.baseline.resume);
+    const fin = unitsOn(cur.resume);
+    const ci = bootstrapLift(evidence, base, fin);
+    const gaps = evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < COVERED).map((r) => r.text);
+    log('tool', 'bootstrapLift(1,000 resamples of the requirement lines)');
+    log(ci.lo > 0 ? 'ok' : 'think', `Held-out lift vs production default: ${sign(ci.mean)} points, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${ci.lo > 0 ? ': a real gain' : ci.hi < 0 ? ': worse, kept honest' : ': within noise'}.`);
+    for (const g of gaps.slice(0, 4)) log('gap', `No line on the resume answers "${short(g, 70)}". Nothing is invented; this is for you to address.`);
+    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, gaps }, headline: `held-out ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})`, status: ci.hi < 0 ? 'warn' : 'ok' };
   });
 
-  // 6. Proof: the validator re-checks the winner, and every line is traced to where it came from.
+  // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
   const proof = rec.agent('proof', 'Validator', 'Proves every line is yours', (log) => {
-    const final = swarm.evolved.valid ? swarm.evolved.resume : swarm.baseline.resume;
-    const violations = validateResume(final, master, rules);
-    const provenance: Mission['provenance'] = [{ where: 'Summary', text: final.summary.text, source: `your summary "${final.summary.id}", verbatim` }];
-    for (const e of final.experience) {
-      const m = master.experience.find((x) => x.id === e.id)!;
-      for (const b of e.bullets) provenance.push({ where: `${e.title}, ${e.company}`, text: b.text, source: `line ${m.bullets.findIndex((x) => x.id === b.id) + 1} of this role, verbatim` });
+    let final = critic.final.resume;
+    let violations = validateResume(final, master, rules);
+    if (violations.length) {
+      log('stop', `Refused the optimized page (${violations.map((v) => v.rule).join(', ')}); falling back to the production default.`);
+      final = swarm.baseline.resume;
+      violations = validateResume(final, master, rules);
     }
-    for (const p of final.projects) for (const b of p.bullets) provenance.push({ where: p.name, text: b.text, source: 'your project line, verbatim' });
+    const provenance: Mission['provenance'] = [{ where: 'Summary', text: final.summary.text, source: `your summary "${final.summary.id}", verbatim`, ok: true }];
+    for (const e of final.experience) {
+      const m = master.experience.find((x) => x.id === e.id);
+      for (const b of e.bullets) {
+        const at = m ? m.bullets.findIndex((x) => x.id === b.id && x.text === b.text) : -1;
+        provenance.push({ where: `${e.title}, ${e.company}`, text: b.text, source: at >= 0 ? `line ${at + 1} of this role, verbatim` : 'not found on the resume', ok: at >= 0 });
+      }
+    }
+    for (const p of final.projects) {
+      const m = master.projects.find((x) => x.id === p.id);
+      for (const b of p.bullets) provenance.push({ where: p.name, text: b.text, source: 'your project line, verbatim', ok: !!m?.bullets.some((x) => x.id === b.id && x.text === b.text) });
+    }
+    const okCount = provenance.filter((x) => x.ok).length;
     log('tool', `validateResume(final, master) → ${violations.length} violation${violations.length === 1 ? '' : 's'}`);
-    log(violations.length ? 'stop' : 'ok', violations.length ? `Refused: ${violations.map((v) => v.rule).join(', ')}` : `${provenance.length} lines traced to your resume, word for word. Titles, employers and dates unchanged.`);
-    return { value: { final, violations, provenance }, headline: violations.length ? 'Refused' : `${provenance.length}/${provenance.length} lines verbatim`, status: violations.length ? 'stop' : 'ok' };
+    log(violations.length ? 'stop' : 'ok', violations.length ? `Refused: ${violations.map((v) => v.rule).join(', ')}` : `${okCount} of ${provenance.length} lines traced to the resume word for word. Titles, employers and dates unchanged.`);
+    return { value: { final, violations, provenance, okCount }, headline: violations.length ? 'Refused' : `${okCount}/${provenance.length} lines verbatim`, status: violations.length ? 'stop' : 'ok' };
   });
 
-  // 7. Writer: the cover letter, assembled only from the validated resume, then a tone check.
+  // 10. Writer: the cover letter, assembled only from the validated resume, then a tone check.
   const letter = rec.agent('writer', 'Cover letter', 'Writes from your lines only', (log) => {
     const l = writeCoverLetter(proof.final, { company: job.company, title: job.title });
     const tone = toneFindings(l.text).map(describeFinding);
@@ -390,7 +418,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     return { value: { text: l.text, tone }, headline: tone.length ? `${tone.length} tone hint${tone.length > 1 ? 's' : ''}` : 'Ready, tone clean' };
   });
 
-  // 8. Pilot: a dry run of a typical application form. Unknown answers go to the person; Submit is a wall.
+  // 11. Pilot: a dry run of a typical application form. Unknown answers go to the person; Submit is a wall.
   const form = rec.agent('pilot', 'Form pilot', 'Dry-runs the application', (log) => {
     const fields = FORM(job.company);
     const rows = fields.map((f) => {
@@ -411,8 +439,28 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     return { value: rows, headline: `${filled} filled · ${ask.length} left for you · Submit blocked`, status: 'stop' };
   });
 
+  // 12. Director: one decision from everything above. It recommends; the person decides and submits.
+  const verdict = rec.agent('director', 'Director', 'Makes the call', (log) => {
+    const why: string[] = [];
+    let call: Verdict['call'] = 'apply';
+    if (odds?.kind === 'excluded') { call = 'skip'; why.push('a wall in the posting rules this person out'); }
+    if (skills.match.score < 40) { call = 'skip'; why.push(`fit is ${skills.match.score}/100`); }
+    if (call !== 'skip') {
+      if (checks.length) { call = 'review'; why.push(`${checks.length} deal-breaker${checks.length > 1 ? 's' : ''} to read first`); }
+      if (critic.gaps.length > 1) { call = 'review'; why.push(`${critic.gaps.length} must-haves the resume can't answer`); }
+      if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push('interview odds are weak'); }
+      if (proof.violations.length) { call = 'review'; why.push('the validator refused the page'); }
+    }
+    if (call === 'apply') why.push(`fit ${skills.match.score}/100`, `${evidence.pairs.filter((p) => p.unit !== null).length}/${evidence.reqs.length} requirements evidenced`, 'every line verified');
+    const left = form.filter((r) => r.outcome === 'asks-you').length;
+    const text = { apply: 'Strong match. The application is ready for your review', review: 'Worth a look, but read the flags first', skip: 'Skip this one' }[call];
+    log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
+    log('think', `${left} question${left === 1 ? '' : 's'} wait for the person. Nothing was submitted, and nothing can be from here.`);
+    return { value: { call, text, why, left }, headline: text, status: call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok' };
+  });
+
   return {
-    job,
+    job,verdict,
     person: { name: master.contact.name, fictional: person.fictional },
     agents: rec.runs,
     totalMs: now() - t0,
@@ -421,7 +469,11 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     checks,
     odds,
     swarm,
+    evidence,
+    optimum: opt,
+    critic,
     final: proof.final,
+    verified: proof.okCount,
     violations: proof.violations,
     provenance: proof.provenance,
     letter,
@@ -429,4 +481,3 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
   };
 }
 
-export { list as joinList };

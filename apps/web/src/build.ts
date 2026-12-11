@@ -297,12 +297,13 @@ write(
   'lab',
   page({
     title: `Mission control · ${NAME}`,
-    description: 'Watch eight job-search agents read a posting, score fit and odds, A/B test resume variants, prove every line, write a cover letter and dry-run the application, all in your browser.',
+    description: 'Watch twelve job-search agents read a posting, map evidence, search every possible resume page, check it with a held-out judge, prove every line and dry-run the application, all in your browser.',
     path: '/lab/',
     scripts: ['assets/lab.js'],
     body: `<div class="lab">
-<section class="lab-hero wrap"><p class="eyebrow">ApplyPilot lab</p><h1>Mission control</h1>
-<p class="lede">Eight agents take one job from posting to a ready application while you watch: they read it, weigh every skill, scan for deal-breakers, estimate interview odds, race five resume strategies and evolve the winner, prove every line came from the resume, write the cover letter and dry-run the form. It all runs in your browser in milliseconds. No AI service, no account, nothing sent, nothing submitted.</p>
+<section class="lab-hero wrap"><p class="eyebrow">ApplyPilot lab · runs in your browser · no AI service · nothing sent</p><h1>Mission control</h1>
+<p class="lede">Twelve agents take one job from posting to a ready application in about a tenth of a second, and show their work. Nothing is invented, guessed or submitted.</p>
+<ol class="pipe" aria-label="The twelve agents, in order"><li class="stg"><p class="stg-n">Read</p><ol><li style="--i:1"><strong>Intake</strong><span>reads the posting</span></li><li style="--i:2"><strong>Skill matcher</strong><span>weighs every skill</span></li><li style="--i:3"><strong>Risk scanner</strong><span>finds deal-breakers</span></li><li style="--i:4"><strong>Odds model</strong><span>estimates interview odds</span></li><li style="--i:5"><strong>Evidence mapper</strong><span>pairs requirements with proof</span></li></ol></li><li class="stg"><p class="stg-n">Tailor</p><ol><li style="--i:6"><strong>Strategy swarm</strong><span>races 5 strategies</span></li><li style="--i:7"><strong>Exact optimizer</strong><span>searches every page</span></li><li style="--i:8"><strong>Critic</strong><span>held-out judge</span></li></ol></li><li class="stg"><p class="stg-n">Prove</p><ol><li style="--i:9"><strong>Validator</strong><span>every line verbatim</span></li><li style="--i:10"><strong>Cover letter</strong><span>from your lines only</span></li></ol></li><li class="stg"><p class="stg-n">Act</p><ol><li style="--i:11"><strong>Form pilot</strong><span>dry-runs the form</span></li><li style="--i:12"><strong>Director</strong><span>makes the call</span></li></ol></li></ol>
 <form id="lab-form" class="lab-console" aria-label="Mission setup">
 <fieldset class="lab-src"><legend>Job</legend>
 <label><input type="radio" name="src" value="sample" checked> Sample posting</label>
@@ -319,18 +320,18 @@ write(
 </form></section>
 <section id="lab-stage" class="lab-stage wrap" hidden aria-label="Mission">
 <p id="lab-target" class="lab-target"></p>
+<section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
 <div class="lab-grid">
 <ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol>
 <div class="lab-term"><div class="term-bar"><span></span><span></span><span></span><strong>agent trace</strong><em>deterministic · computed live</em></div><ol id="lab-log" class="lab-log" aria-label="Agent trace"></ol></div>
 </div>
 <div id="lab-panels" class="lab-panels"></div>
-<section id="lab-report" class="card lab-report" hidden aria-labelledby="lab-report-h"><h2 id="lab-report-h">Mission report</h2><div id="lab-report-body"></div><button class="btn" type="button" id="lab-trace">Export the full trace (JSON)</button></section>
 </section>
 <section class="wrap lab-how"><h2>What is real here</h2><ul>
-<li><strong>The rules are the product’s own.</strong> The same TypeScript the site, Chrome extension and form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
-<li><strong>The swarm writes nothing.</strong> Every variant is a choice of the resume’s own lines; every mutant is re-checked by the validator, and any line that isn’t word-for-word from the resume is refused.</li>
-<li><strong>The screeners are simulated.</strong> Three deterministic scoring functions (keyword screen, hiring-manager evidence, six-second skim) stand in for readers. They help compare variants; they are not people and promise no outcome.</li>
-<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, and Submit is never pressed. The sample people are fictional.</li>
+<li><strong>The rules are the product’s own.</strong> The same TypeScript the site, the Chrome extension and the form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
+<li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. A separate critic grades the result with a held-out evidence matrix it was never tuned on, and reports a bootstrap interval, even when the gain is zero.</li>
+<li><strong>Nothing is written.</strong> Every candidate is a choice of the resume’s own lines, and the validator refuses any line that isn’t word for word.</li>
+<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No language model runs here: these are rules you can check.</li>
 </ul></section>
 </div>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
