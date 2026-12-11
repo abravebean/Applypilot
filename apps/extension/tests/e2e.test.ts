@@ -135,6 +135,21 @@ describe('extension, end to end', () => {
     expect(href).toBe('https://job-boards.greenhouse.io/denverhealth/jobs/101');
   });
 
+  it('on the company form, "Fill with ApplyPilot" fills her answers and tailored resume, and never submits', async () => {
+    // The company's form is the runner's local mock, served at the real form address; nothing reaches Greenhouse.
+    const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
+    await ctx.route('https://job-boards.greenhouse.io/denverhealth/jobs/101', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const form = await ctx.newPage();
+    form.on('pageerror', (e) => errors.push(e.message));
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/101');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByText('Ready for your review').waitFor();
+    expect(await form.inputValue('#first_name')).toBe('Maria');
+    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await form.close();
+  });
+
   it('records "I applied" once and tracks it', async () => {
     await page.click('[data-applied]');
     await page.waitForSelector('[data-applied]', { state: 'detached' });
@@ -183,6 +198,15 @@ describe('extension, end to end', () => {
     await page.waitForSelector('[data-refresh]:not([disabled])', { timeout: 30_000 });
     await page.waitForSelector('text=/new jobs? from 2 companies/');
     expect(await page.$$eval('.feed-row', (r) => r.length)).toBeGreaterThan(0);
+  });
+
+  it('once she applied, the filler on that form fills nothing (never apply twice)', async () => {
+    const form = await ctx.newPage();
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/101');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByText('Already applied').waitFor();
+    expect(await form.inputValue('#first_name')).toBe('');
+    await form.close();
   });
 
   it('only ever called the public job-board APIs, and threw no page errors', () => {

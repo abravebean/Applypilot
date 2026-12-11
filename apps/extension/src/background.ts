@@ -1,5 +1,7 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { dailyCheck, nextMorning } from './alerts.ts';
+import { markApplied } from './applications.ts';
+import { fillPayload } from './fill-context.ts';
 import { chromeKV } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
@@ -55,4 +57,22 @@ chrome.alarms.onAlarm.addListener(async (a) => {
 chrome.notifications.onClicked.addListener((id) => {
   if (id === 'new-matches') void openApp('#/jobs?fresh=1');
   void chrome.notifications.clear(id);
+});
+
+// The form filler on a company's page asks for the person's own data here; it never gets more than this.
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string }, sender, reply) => {
+  if (!sender.tab) return false; // only content scripts in a tab
+  if (msg.type === 'ap-fill' && typeof msg.url === 'string') {
+    fillPayload(chromeKV, msg.url).then(reply, () => reply({ ok: false, reason: 'setup' }));
+    return true;
+  }
+  if (msg.type === 'ap-applied' && typeof msg.jobId === 'string') {
+    markApplied(chromeKV, msg.jobId).then(
+      () => reply({ ok: true }),
+      (e: Error) => reply({ ok: false, error: e.message }),
+    );
+    return true;
+  }
+  if (msg.type === 'ap-open-setup') void openApp('#/setup');
+  return false;
 });

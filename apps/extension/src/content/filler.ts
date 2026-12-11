@@ -1,0 +1,166 @@
+import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
+import type { FillPayload, PayloadFile } from '../fill-context.ts';
+import { accountWall, fillForm, visibleCaptcha, type FillReport } from '../filler/fill-form.ts';
+
+/**
+ * The form filler on a company's application page (Greenhouse, Lever, Ashby; see manifest.json). It adds one
+ * button. Nothing happens until the person presses it. Then it fills what their own answers cover, marks what
+ * it left for them, and tells them to review and press the form's Submit themselves. It never submits.
+ */
+const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even if a match pattern slips
+
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-open-setup' };
+const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
+
+const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
+
+const CSS = `
+:host{all:initial}
+.ap{position:fixed;right:16px;bottom:16px;z-index:2147483647;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937}
+.btn{border:0;border-radius:999px;padding:10px 16px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#fff;background:linear-gradient(135deg,#6d28d9,#4f46e5);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.btn.sec{background:#fff;color:#4f46e5;border:1px solid #c7d2fe;box-shadow:none}
+.panel{width:340px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.panel h2{font-size:15px;margin:0 0 6px}
+.panel p{margin:6px 0}
+.panel ul{margin:4px 0 8px;padding-left:18px}
+.warn{color:#92400e}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+details summary{cursor:pointer;color:#4f46e5}
+`;
+
+function ui(): { root: ShadowRoot; box: HTMLDivElement } {
+  const host = document.createElement('applypilot-filler');
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${CSS}</style><div class="ap"></div>`;
+  document.documentElement.appendChild(host);
+  return { root, box: root.querySelector('.ap')! };
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+
+function list(items: string[]): HTMLUListElement {
+  const ul = el('ul');
+  for (const t of items) ul.append(el('li', t));
+  return ul;
+}
+
+function panel(box: HTMLElement, title: string, ...parts: Node[]): HTMLDivElement {
+  const p = el('div', '', 'panel');
+  p.append(el('h2', title), ...parts);
+  box.replaceChildren(p);
+  return p;
+}
+
+function closeButton(box: HTMLElement): HTMLButtonElement {
+  const b = el('button', 'Close', 'btn sec');
+  b.onclick = () => box.replaceChildren(fillButton(box));
+  return b;
+}
+
+function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
+  const parts: Node[] = [el('p', `Filled ${r.filled.length} answer${r.filled.length === 1 ? '' : 's'} from your setup.`)];
+  if (r.forYou.length) {
+    parts.push(el('p', `${r.forYou.length} question${r.forYou.length === 1 ? '' : 's'} need${r.forYou.length === 1 ? 's' : ''} you (outlined in orange):`, 'warn'));
+    parts.push(list(r.forYou.map((q) => `${q.label}: ${q.reason}`)));
+  }
+  parts.push(...r.notes.map((n) => el('p', n, 'warn')));
+  if (r.filled.length) {
+    const d = el('details');
+    d.append(el('summary', 'What was filled'), list(r.filled.map((f) => `${f.label}: ${f.value}`)));
+    parts.push(d);
+  }
+  parts.push(el('p', 'Check every answer, then press the form’s own Submit button yourself. ApplyPilot never submits.'));
+  const row = el('div', '', 'row');
+  if (payload.job) {
+    const done = el('button', 'I submitted it', 'btn');
+    done.onclick = async () => {
+      const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId: payload.job!.id }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Record it from the job in ApplyPilot.' }));
+      panel(box, res.ok ? 'Recorded as applied' : 'Not recorded', el('p', res.ok ? 'You’ll find it under Applications in ApplyPilot.' : (res.error ?? 'Try again from ApplyPilot.')), closeButton(box));
+    };
+    row.append(done);
+  }
+  row.append(closeButton(box));
+  parts.push(row);
+  panel(box, 'Ready for your review', ...parts);
+}
+
+async function run(box: HTMLElement): Promise<void> {
+  panel(box, 'Filling…');
+  let payload: FillPayload;
+  try {
+    payload = await send<FillPayload>({ type: 'ap-fill', url: location.href });
+  } catch {
+    panel(box, 'ApplyPilot isn’t ready', el('p', 'Reload this page and try again.'), closeButton(box));
+    return;
+  }
+  if (!payload.ok) {
+    const go = el('button', 'Set up ApplyPilot', 'btn');
+    go.onclick = () => void send({ type: 'ap-open-setup' });
+    panel(box, 'Set up first', el('p', 'ApplyPilot fills forms only from answers you gave it. Set it up from your resume first.'), go);
+    return;
+  }
+  if (payload.appliedAt) {
+    const when = new Date(payload.appliedAt).toLocaleDateString();
+    panel(box, 'Already applied', el('p', `You recorded this job as applied on ${when}. ApplyPilot doesn’t fill a job twice.`), closeButton(box));
+    return;
+  }
+  if (accountWall()) {
+    panel(box, 'Sign-in page', el('p', 'This step asks for a password or a new account. ApplyPilot never signs in or creates accounts for you. Do this step yourself, then press Fill again.'), closeButton(box));
+    return;
+  }
+  const files: Partial<Record<string, File>> = {};
+  if (payload.resume) files['resume'] = fileOf(payload.resume);
+  if (payload.coverLetter) files['cover_letter'] = fileOf(payload.coverLetter.file);
+  const report = await fillForm({
+    files,
+    ctx: {
+      config: payload.config,
+      source: payload.source,
+      resumePath: payload.resume?.name ?? '',
+      ...(payload.job ? { jobTitle: payload.job.title } : {}),
+      ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name } } : {}),
+    },
+  });
+  if (!payload.resume) report.notes.push('No tailored resume for this page: open the job in ApplyPilot first, or attach your resume yourself.');
+  if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
+  showReport(box, report, payload);
+}
+
+function fillButton(box: HTMLElement): HTMLButtonElement {
+  const b = el('button', 'Fill with ApplyPilot', 'btn');
+  b.title = 'Fill this form from your ApplyPilot setup. You review and submit.';
+  b.onclick = () => void run(box);
+  return b;
+}
+
+function start(): void {
+  if (BLOCKED.test(location.hostname)) return;
+  let shown = false;
+  let timer = 0;
+  const check = () => {
+    if (shown) return;
+    try {
+      if (!looksLikeApplication(scanForm())) return;
+    } catch {
+      return;
+    }
+    shown = true;
+    observer.disconnect();
+    const { box } = ui();
+    box.append(fillButton(box));
+  };
+  // Lever and Ashby draw the form after load (and Ashby on a tab switch), so watch for it.
+  const observer = new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = window.setTimeout(check, 600);
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  check();
+}
+
+start();

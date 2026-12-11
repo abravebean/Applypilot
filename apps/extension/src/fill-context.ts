@@ -1,7 +1,10 @@
 import type { BotConfig } from '@applypilot/core/config/types.ts';
 import { postingKey } from '@applypilot/core/apply/application-id.ts';
+import type { SourceName } from '@applypilot/core/discovery/types.ts';
+import { coverLetterFileName, writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
+import { renderCoverLetterPdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { getConfig } from './profile.ts';
-import { getJobs, type KV, type StoredJob } from './store.ts';
+import { getApplications, getJobs, type KV, type StoredJob } from './store.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
 
 /**
@@ -55,4 +58,74 @@ export async function fillContextFor(kv: KV, pageUrl: string): Promise<FillConte
     }
   }
   return { config, job, resume };
+}
+
+/** A file as a message can carry it (extension messages are JSON: no Blob or Uint8Array). */
+export interface PayloadFile {
+  name: string;
+  base64: string;
+}
+
+/**
+ * What the background sends to the form filler on a company's page. Plain JSON. When she already recorded this
+ * job as applied, `appliedAt` is set and no resume or letter is built: the filler shows that and fills nothing.
+ */
+export type FillPayload =
+  | { ok: false; reason: 'setup' }
+  | {
+      ok: true;
+      config: BotConfig;
+      source: SourceName;
+      job: { id: string; title: string; company: string } | null;
+      appliedAt: string | null;
+      resume: PayloadFile | null;
+      coverLetter: { text: string; body: string; file: PayloadFile } | null;
+    };
+
+export function toBase64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export function fromBase64(b64: string): Uint8Array {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+/** The board a form page belongs to, for "how did you hear about us?". */
+function sourceOf(pageUrl: string, job: StoredJob | null): SourceName {
+  if (job) return job.source;
+  try {
+    const host = new URL(pageUrl).hostname;
+    if (/(^|\.)greenhouse\.io$/.test(host)) return 'greenhouse';
+    if (host === 'jobs.lever.co') return 'lever';
+    if (host === 'jobs.ashbyhq.com') return 'ashby';
+  } catch {
+    // not a URL
+  }
+  return 'manual';
+}
+
+export async function fillPayload(kv: KV, pageUrl: string): Promise<FillPayload> {
+  const config = await getConfig(kv);
+  if (!config) return { ok: false, reason: 'setup' };
+  const url = greenhouseEmbed(pageUrl) ?? pageUrl;
+  const matches = Object.values(await getJobs(kv)).filter((j) => samePosting(url, j.applyUrl) || samePosting(url, j.listingUrl));
+  const job = matches.length === 1 ? matches[0]! : null;
+  const base = { ok: true as const, config, source: sourceOf(url, job), job: job && { id: job.id, title: job.title, company: job.company } };
+  const applied = job ? (await getApplications(kv))[job.id] : undefined;
+  if (applied) return { ...base, appliedAt: applied.appliedAt, resume: null, coverLetter: null };
+  let resume: PayloadFile | null = null;
+  let coverLetter: Extract<FillPayload, { ok: true }>['coverLetter'] = null;
+  if (job) {
+    const r = await tailorJob(kv, config, job.id);
+    if (r.ok && r.pdf) {
+      const name = config.profile.display_name;
+      resume = { name: resumeFileName(name, job.company), base64: toBase64(r.pdf) };
+      const letter = writeCoverLetter(r.resume, job);
+      const pdf = await renderCoverLetterPdf(letter, name);
+      coverLetter = { ...letter, file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };
+    }
+  }
+  return { ...base, appliedAt: null, resume, coverLetter };
 }

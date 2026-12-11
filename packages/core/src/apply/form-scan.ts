@@ -1,0 +1,167 @@
+import type { FormField } from './questions.ts';
+import { inState, STATE_NAMES } from '../config/states.ts';
+
+/**
+ * Reading an application form, shared by the runner (Playwright sends `scanForm` into the page) and the
+ * extension's form filler (runs it in the page directly). One reader means both see the same questions.
+ */
+
+/** A form question as found on the page. Its inputs carry `data-aab-id="<id>"` so a filler can find them. */
+export interface ScannedField extends FormField {
+  id: string;
+}
+
+/**
+ * Lists the visible questions of the form in `document`, in page order, and tags their inputs.
+ * It must stay self-contained (no imports or outside names): the runner sends its source text into the page.
+ * Type-to-search drop-downs come back with no options; the caller opens them to read their options.
+ */
+export function scanForm(): ScannedField[] {
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+  };
+  const textOf = (node: Element | null): string => {
+    if (!node) return '';
+    const clone = node.cloneNode(true) as Element;
+    clone.querySelectorAll('input, select, textarea, button, script, style').forEach((n) => n.remove());
+    return clone.textContent ?? '';
+  };
+  const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+  const starred = (t: string) => /[*✱]/.test(t);
+  const labelFor = (el: HTMLElement): string => {
+    const labels = (el as HTMLInputElement).labels;
+    if (labels && labels.length) return textOf(labels[0]!);
+    const by = el.getAttribute('aria-labelledby');
+    if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    return el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.getAttribute('name') ?? '';
+  };
+
+  // The question for a set of inputs with no fieldset/legend (e.g. Ashby): the nearest ancestor holding all
+  // of them, minus the options' own labels.
+  // A [role="group"] wrapper names a checkbox group, but for radios it is often a whole section
+  // ("Voluntary Self-Identification") holding several questions, so radios use fieldset/radiogroup only.
+  const questionFor = (el: Element, inputs: Element[], allowRoleGroup = false): string => {
+    const group = el.closest(allowRoleGroup ? 'fieldset, [role="radiogroup"], [role="group"]' : 'fieldset, [role="radiogroup"]');
+    let questionText = group?.querySelector('legend')?.textContent ?? group?.getAttribute('aria-label') ?? '';
+    if (!questionText.trim()) {
+      let box: Element | null = el.parentElement;
+      while (box && !inputs.every((r) => box!.contains(r))) box = box.parentElement;
+      if (box) {
+        const clone = box.cloneNode(true) as Element;
+        clone.querySelectorAll('input, label, script, style').forEach((n) => n.remove());
+        questionText = clone.textContent ?? '';
+      }
+    }
+    return questionText;
+  };
+
+  const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; group?: boolean }> = [];
+  const seenGroups = new Set<string>();
+  let n = 0;
+  for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
+    const type = el instanceof HTMLSelectElement ? 'select' : el instanceof HTMLTextAreaElement ? 'textarea' : (el.type || 'text').toLowerCase();
+    if (['hidden', 'submit', 'button', 'image', 'reset', 'search', 'password'].includes(type)) continue;
+    if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && !visible(el)) continue;
+    // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
+    if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && !clean(labelFor(el as HTMLElement))) continue;
+
+    // "Select all that apply": checkboxes sharing a name like question_1[] are one question, not one per box.
+    if (type === 'checkbox' && /\[\]$/.test(el.getAttribute('name') ?? '')) {
+      const name = el.getAttribute('name')!;
+      const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${CSS.escape(name)}"]`)];
+      if (boxes.length > 1) {
+        if (seenGroups.has(name)) continue;
+        seenGroups.add(name);
+        const question = questionFor(el, boxes, true);
+        const rawLabel = question.trim() ? question : name;
+        const id = `aab${n++}`;
+        boxes.forEach((b) => (b.dataset['aabId'] = id));
+        fields.push({
+          id,
+          label: clean(rawLabel),
+          type: 'checkbox',
+          group: true,
+          required: boxes.some((b) => b.required) || starred(rawLabel),
+          options: boxes.map((b) => clean(textOf(b.labels?.[0] ?? null)) || b.value),
+        });
+        continue;
+      }
+    }
+
+    if (type === 'radio') {
+      const name = el.getAttribute('name') ?? `radio${n}`;
+      if (seenGroups.has(name)) continue;
+      seenGroups.add(name);
+      const radios = [...document.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(name)}"]`)];
+      const questionText = questionFor(el, radios);
+      const rawLabel = questionText.trim() ? questionText : name;
+      const id = `aab${n++}`;
+      radios.forEach((r) => (r.dataset['aabId'] = id));
+      fields.push({
+        id,
+        label: clean(rawLabel),
+        type: 'radio',
+        required: radios.some((r) => r.required) || starred(rawLabel),
+        options: radios.map((r) => clean(textOf(r.labels?.[0] ?? null)) || r.value),
+      });
+      continue;
+    }
+
+    const rawLabel = labelFor(el);
+    const id = `aab${n++}`;
+    el.dataset['aabId'] = id;
+    if (el.getAttribute('role') === 'combobox' && el instanceof HTMLInputElement) {
+      // Options load when it opens; discoverFields' caller reads them.
+      fields.push({ id, label: clean(rawLabel), type: 'select', combobox: true, required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel), options: [] });
+      continue;
+    }
+    fields.push({
+      id,
+      label: clean(rawLabel),
+      type: ['text', 'email', 'tel', 'url', 'number', 'date', 'file', 'checkbox', 'select', 'textarea'].includes(type) ? type : 'text',
+      required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel),
+      options:
+        el instanceof HTMLSelectElement
+          ? [...el.options].filter((o) => o.value !== '' && !/^(please )?select|^--|^choose/i.test(o.text.trim())).map((o) => o.text.trim())
+          : undefined,
+    });
+  }
+  return fields as ScannedField[];
+}
+
+/** For a city answer ("Dallas, TX"): an option naming that city in that state ("Dallas, Texas, United States"). */
+export function cityOptionMatcher(value: string): (options: string[]) => string | undefined {
+  const [city = '', state = ''] = value.split(',').map((p) => p.trim());
+  const cityRe = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  return (options) =>
+    options.find((o) => cityRe.test(o) && (!state || inState(state, o) || new RegExp(`\\b${STATE_NAMES[state.toUpperCase()] ?? state}\\b`, 'i').test(o)));
+}
+
+/**
+ * For a typed answer in a search drop-down: the option that is the answer, or the only option that starts with
+ * it ("Bachelor's" → "Bachelor's Degree"). Two candidates means it isn't clear which, so nothing is picked.
+ */
+export function textOptionMatcher(value: string): (options: string[]) => string | undefined {
+  const v = value.toLowerCase();
+  return (options) => {
+    const exact = options.find((o) => o.toLowerCase() === v);
+    if (exact) return exact;
+    const starts = options.filter((o) => o.toLowerCase().startsWith(v));
+    return starts.length === 1 ? starts[0] : undefined;
+  };
+}
+
+/**
+ * Whether the fields on a page are a job application rather than, say, a newsletter box in the footer (the
+ * bot once typed the applicant's email into a careers page's marketing sign-up). An application asks for a name or a
+ * resume; anything else means the form is still behind an Apply button, or not there at all.
+ */
+export function looksLikeApplication(fields: Array<Pick<FormField, 'label' | 'type'> & { required?: boolean }>): boolean {
+  if (fields.some((f) => f.type === 'file' || /first name|last name|full name|legal name|given name|surname|family name|^name$|your name|resume|résumé|\bcv\b/i.test(f.label))) {
+    return true;
+  }
+  // A step of a multi-step form that asks several required things (a newsletter box asks one).
+  return fields.filter((f) => f.required && f.type !== 'checkbox').length >= 2;
+}

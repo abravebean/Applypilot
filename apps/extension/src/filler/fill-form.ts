@@ -1,0 +1,204 @@
+import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
+import { cityOptionMatcher, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
+
+/**
+ * Fills the application form on the current page from the person's own answers, in their own browser.
+ * The same rules as the runner: answers come only from core's questions.ts, a question it can't answer is left
+ * empty and listed (never guessed), and it never presses Submit. The person reviews and submits.
+ */
+export interface FillInput {
+  ctx: AnswerContext;
+  /** Files by answer key: "resume", "cover_letter". */
+  files: Partial<Record<string, File>>;
+}
+
+export interface FillReport {
+  filled: Array<{ label: string; value: string }>;
+  /** Questions left for the person, with why. */
+  forYou: Array<{ label: string; reason: string }>;
+  notes: string[];
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MARK = 'data-applypilot-left';
+
+/** A field marked "needs you" so the person can find it. */
+function markForPerson(field: ScannedField): void {
+  for (const el of document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)) {
+    const box = (el.type === 'radio' || el.type === 'checkbox' ? el.closest<HTMLElement>('fieldset, [role="radiogroup"], [role="group"]') : null) ?? el;
+    box.setAttribute(MARK, '1');
+    box.style.outline = '3px solid #f59e0b';
+    box.style.outlineOffset = '2px';
+  }
+}
+
+function clearMarks(): void {
+  for (const el of document.querySelectorAll<HTMLElement>(`[${MARK}]`)) {
+    el.removeAttribute(MARK);
+    el.style.outline = '';
+    el.style.outlineOffset = '';
+  }
+}
+
+/** Sets a value so page frameworks (React and others) see it, as if typed. */
+function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string): void {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function setChecked(el: HTMLInputElement, on: boolean): void {
+  if (el.checked !== on) el.click(); // a click fires the events the page listens for
+  if (el.checked !== on) throw new Error('checkbox did not change');
+}
+
+const optionText = (el: HTMLInputElement) => (el.labels?.[0]?.textContent ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function visibleOptions(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) => o.getClientRects().length > 0);
+}
+const textOf = (o: HTMLElement) => (o.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+function press(el: HTMLElement): void {
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+  }
+}
+
+function escape(input: HTMLElement): void {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
+/** Opens a type-to-search drop-down to read its options, then closes it. Search-as-you-type ones have none yet. */
+async function comboOptions(input: HTMLInputElement): Promise<string[]> {
+  input.focus();
+  press(input);
+  await sleep(250);
+  const out = visibleOptions().map(textOf).filter(Boolean);
+  escape(input);
+  return out;
+}
+
+/** Types `search`, waits for options, and picks the one `choose` accepts. None fits: throws, the person answers. */
+async function pickFromCombo(input: HTMLInputElement, search: string, choose: (options: string[]) => string | undefined): Promise<void> {
+  input.focus();
+  press(input);
+  setValue(input, search);
+  const deadline = Date.now() + 4000;
+  while (Date.now() < deadline) {
+    await sleep(200);
+    const options = visibleOptions();
+    const pick = choose(options.map(textOf));
+    if (pick !== undefined) {
+      // The exact option, not the first containing the text ("No" must not pick "I'd prefer not to say").
+      press(options.find((o) => textOf(o) === pick)!);
+      return;
+    }
+  }
+  setValue(input, '');
+  escape(input);
+  throw new Error(`no option matching "${search}"`);
+}
+
+async function fill(field: ScannedField, answer: Answer, files: FillInput['files']): Promise<void> {
+  const els = [...document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)];
+  const el = els[0];
+  if (!el) throw new Error('field is gone');
+  if (field.combobox) {
+    if (answer.kind === 'option') {
+      const want = answer.value;
+      return pickFromCombo(el, want.replace(/\s*\+\d+$/, '').slice(0, 40), (opts) => opts.find((o) => o === want));
+    }
+    if (answer.kind === 'text') {
+      const loc = answer.key === 'location';
+      return pickFromCombo(el, loc ? answer.value.split(',')[0]!.trim() : answer.value, (loc ? cityOptionMatcher : textOptionMatcher)(answer.value));
+    }
+    throw new Error('drop-down needs an option');
+  }
+  if (field.group || field.type === 'radio') {
+    if (answer.kind === 'check' && !answer.value) return; // "leave it unticked"
+    if (answer.kind !== 'option') throw new Error('needs a person');
+    const box = els.find((b) => optionText(b) === answer.value);
+    if (!box) throw new Error(`option "${answer.value}" not found`);
+    return setChecked(box, true);
+  }
+  switch (answer.kind) {
+    case 'text':
+      return setValue(el, answer.value);
+    case 'option': {
+      const select = el as unknown as HTMLSelectElement;
+      const opt = [...select.options].find((o) => o.text.trim() === answer.value);
+      if (!opt) throw new Error(`option "${answer.value}" not found`);
+      return setValue(select, opt.value);
+    }
+    case 'check':
+      return setChecked(el, answer.value);
+    case 'file': {
+      const file = files[answer.key];
+      if (!file) throw new Error('no file to attach');
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      el.files = dt.files;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+export async function fillForm(input: FillInput): Promise<FillReport> {
+  clearMarks();
+  const report: FillReport = { filled: [], forYou: [], notes: [] };
+  const fields = scanForm();
+  for (const f of fields) if (f.combobox) f.options = await comboOptions(document.querySelector<HTMLInputElement>(`[data-aab-id="${f.id}"]`)!);
+  for (const field of fields) {
+    const answer = answerField(field, input.ctx);
+    if (answer.kind === 'skip') continue;
+    if (answer.kind === 'unknown') {
+      if (field.required) {
+        report.forYou.push({ label: field.label, reason: answer.reason });
+        markForPerson(field);
+      }
+      continue;
+    }
+    // Generated prose (cover letter, "why us") is checked for machine-sounding wording; never rewritten.
+    const prose = answer.key === 'cover_letter' || answer.key === 'why_interested' ? (answer.kind === 'text' ? answer.value : input.ctx.coverLetter?.text) : undefined;
+    if (prose) {
+      const findings = toneFindings(prose);
+      const held = findings.filter((x) => x.severity === 'hold');
+      if (held.length) {
+        report.forYou.push({ label: field.label, reason: `the letter reads machine-written (${held.map(describeFinding).join(', ')}); write this one yourself` });
+        markForPerson(field);
+        continue;
+      }
+    }
+    try {
+      await fill(field, answer, input.files);
+      const value = answer.kind === 'file' ? (input.files[answer.key]?.name ?? '') : answer.kind === 'check' ? (answer.value ? 'ticked' : 'left unticked') : String(answer.value);
+      report.filled.push({ label: field.label, value });
+    } catch (err) {
+      // Optional and not fillable: left blank. Required: the person's.
+      if (field.required) {
+        report.forYou.push({ label: field.label, reason: `couldn't fill it: ${(err as Error).message}` });
+        markForPerson(field);
+      }
+    }
+  }
+  return report;
+}
+
+/** A sign-in or create-account step: ApplyPilot never types passwords or makes accounts. */
+export function accountWall(): boolean {
+  return [...document.querySelectorAll<HTMLInputElement>('input[type="password"]')].some((p) => p.getClientRects().length > 0);
+}
+
+/** A CAPTCHA the person must solve themselves. ApplyPilot never touches it. */
+export function visibleCaptcha(): boolean {
+  return [...document.querySelectorAll<HTMLElement>('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare.com"], .g-recaptcha, .h-captcha, .cf-turnstile')].some(
+    (el) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 20,
+  );
+}

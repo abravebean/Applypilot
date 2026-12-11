@@ -1,18 +1,23 @@
-# Form filler (to be merged)
+# Form filler
 
-The form filler comes from Kevin's separate patch (built and tested against live Greenhouse and Lever forms). It is
-merged here as-is, not rewritten.
+`filler.ts` is the content script on company application forms: Greenhouse (`job-boards.` / `boards.greenhouse.io`,
+including the embed inside an employer's site), Lever (`jobs.lever.co`) and Ashby (`jobs.ashbyhq.com`). See
+`static/manifest.json`. Every `*.ts` file directly in this folder is built into `dist/content/<name>.js` as a classic
+script; helpers live in `src/filler/`.
 
-How it plugs in:
+How it works:
 
-- Its content scripts go in this folder as `*.ts`. `build.mjs` bundles each one into `dist/content/<name>.js` as a
-  classic script, which is what Chrome content scripts need.
-- It registers them in `static/manifest.json` (`content_scripts` matches for the form hosts, plus any `permissions`
-  it needs).
-- `src/fill-context.ts` gives it the person's data from `chrome.storage.local`: their config (contact details and
-  the answers only they gave, with EEO always "decline"), the job the page belongs to, and that job's one-page
-  resume as a `File` ready for the resume upload field.
+- When the page shows an application form (core `looksLikeApplication`), it adds one "Fill with ApplyPilot"
+  button. Nothing is filled until the person presses it.
+- It asks the background for `fillPayload` (`src/fill-context.ts`): the person's config, the job this page belongs
+  to, that job's one-page resume and a cover letter built only from it. Personal data never leaves the browser.
+- It reads the form with core `apply/form-scan.ts` (the same reader the runner uses) and answers each question
+  with core `apply/questions.ts` (the same rules as the runner).
 
-The rules it keeps: fill only from the person's own answers, never guess a required question (leave it and say
-so), never get around a CAPTCHA or sign-in, and never press Submit. The person reviews and submits. Then they
-press "I applied" on the job.
+Rules it keeps: fill only from the person's own answers; a required question it can't answer is left empty,
+outlined and listed (never guessed); a sign-in or create-account step stops it; a CAPTCHA is left to the person;
+a job already recorded as applied is not filled again; LinkedIn and Indeed are never touched. It never presses
+Submit. The person reviews, submits, and can press "I submitted it" to record the application.
+
+Tests: `tests/filler.test.ts` (built script on the runner's local mock forms) and `tests/e2e.test.ts` (the real
+unpacked extension on a mock form served at a Greenhouse address).

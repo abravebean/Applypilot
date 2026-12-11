@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { fillContextFor, samePosting } from '../src/fill-context.ts';
+import { fillContextFor, fillPayload, fromBase64, samePosting } from '../src/fill-context.ts';
+import { markApplied } from '../src/applications.ts';
 import { refreshFeed } from '../src/feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
 import { memoryKV } from '../src/store.ts';
@@ -35,5 +36,44 @@ describe('fill context for a form filler', () => {
     const other = (await fillContextFor(kv, 'https://jobs.lever.co/acme/xyz'))!;
     expect(other.job).toBeNull();
     expect(other.resume).toBeNull();
+  });
+});
+
+describe('fill payload sent to the page', () => {
+  const url = 'https://job-boards.greenhouse.io/denverhealth/jobs/101';
+  const ready = async () => {
+    const kv = memoryKV();
+    await saveSetup(kv, await nurseSetup());
+    await refreshFeed(kv, (await getConfig(kv))!, new PoliteHttp({ userAgent: 't', minIntervalMs: 0, fetchImpl: boardFetch() }));
+    return kv;
+  };
+
+  it('says "set up first" before setup, and never sends anything to fill', async () => {
+    expect(await fillPayload(memoryKV(), url)).toEqual({ ok: false, reason: 'setup' });
+  });
+
+  it('carries her answers, the resume and a cover letter built from it, as plain data a message can hold', async () => {
+    const p = await fillPayload(await ready(), url);
+    if (!p.ok) throw new Error('expected a payload');
+    expect(p.source).toBe('greenhouse');
+    expect(p.job?.title).toBe('Registered Nurse - Telemetry');
+    expect(p.appliedAt).toBeNull();
+    expect(p.resume?.name).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect((await PDFDocument.load(fromBase64(p.resume!.base64))).getPageCount()).toBe(1);
+    expect(p.coverLetter?.text).toContain('Dear Denver Health Hiring Team');
+    expect(JSON.parse(JSON.stringify(p))).toEqual(p);
+  });
+
+  it('refuses to fill a job she already applied to (never apply twice)', async () => {
+    const kv = await ready();
+    const job = (await fillPayload(kv, url)) as Extract<Awaited<ReturnType<typeof fillPayload>>, { ok: true }>;
+    await markApplied(kv, job.job!.id, new Date('2026-12-11T15:00:00Z'));
+    const again = await fillPayload(kv, url);
+    expect(again).toMatchObject({ ok: true, appliedAt: '2026-12-11T15:00:00.000Z', resume: null, coverLetter: null });
+  });
+
+  it('a form for a job not in her list gets her answers and the source from the page, but no resume', async () => {
+    const p = await fillPayload(await ready(), 'https://jobs.lever.co/acme/7a1b2c3d-0000-4000-8000-000000000000/apply');
+    expect(p).toMatchObject({ ok: true, source: 'lever', job: null, resume: null, coverLetter: null });
   });
 });
