@@ -151,7 +151,7 @@ describe('jobs site in a browser', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('#tailor');
     await page.click('#tailor');
-    const link = page.locator('a[download]');
+    const link = page.locator('#resume-pdf');
     await link.waitFor();
     expect(await link.getAttribute('download')).toMatch(/^Maria-Lopez-Resume-.+\.pdf$/);
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);

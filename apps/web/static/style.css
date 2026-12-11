@@ -171,6 +171,10 @@ a:hover { color: var(--accent-ink); }
 .note ul, .error ul { margin: 4px 0; padding-left: 18px; }
 .review .dates { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
 .review .dates > span { flex-basis: 100%; }
+.cl-h { font-size: 15px; margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.letter { font: 14px/1.5 var(--sans); padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; margin: 6px 0 8px; resize: vertical; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tailored { margin-top: 10px; } .tailored ul { padding-left: 18px; margin: 4px 0 8px; } .tailored p { margin: 6px 0 2px; }
 #tailor-out .btn { margin: 6px 0; }
 .fit-h { font-size: 13px; margin: 12px 0 4px; }

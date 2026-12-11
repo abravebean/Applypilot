@@ -133,6 +133,30 @@ export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Ar
   return { pdf, pages: doc.getPageCount() };
 }
 
+/** The cover letter (tailoring/cover-letter.ts) as a plain one-column letter, same fonts as the resume. */
+export async function renderCoverLetterPdf(letter: { text: string }, name: string): Promise<{ pdf: Uint8Array; pages: number }> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(`${name} - Cover Letter`);
+  doc.setAuthor(name);
+  doc.setCreator('ApplyPilot');
+  doc.setProducer('ApplyPilot');
+  const w = new Writer(doc, {
+    regular: await doc.embedFont(StandardFonts.Helvetica),
+    bold: await doc.embedFont(StandardFonts.HelveticaBold),
+    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
+  });
+  w.y -= 36;
+  for (const block of letter.text.split('\n\n')) {
+    for (const line of block.split('\n')) {
+      if (line.startsWith('- ')) w.text(line.slice(2), { size: 11, indent: 14, bulletGlyph: true, after: 2 });
+      else w.text(line, { size: 11 });
+    }
+    w.y -= 11;
+  }
+  const pdf = await doc.save();
+  return { pdf, pages: doc.getPageCount() };
+}
+
 /** A file name a recruiter would recognise: First-Last-Resume-Company.pdf */
 export function resumeFileName(name: string, company: string): string {
   const clean = (s: string) => s.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().replace(/\s+/g, '-');

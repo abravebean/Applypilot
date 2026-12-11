@@ -38,6 +38,7 @@ browser like a visitor would; none of them check internals.
 | Resume | PDF read in the browser; bad, scanned, huge PDF and short paste rejected with a reason; edit titles, skills, years, states, remote | `ui/resume` |
 | Matching | list ranked, fit % and reasons on the job page | `ui/resume` |
 | Tailored resume | one-page PDF download, file name, only the resume's own lines, missing summary/dates asked for (never made up), year-only dates kept | `ui/resume`, `tailor.test.ts` |
+| Cover letter | built after a tailored resume passes; greeting/name/contact from the resume, at most 3 bullets copied verbatim, one-page PDF + file name, edits go into the downloaded PDF | `ui/resume`, core `cover-letter.test.ts` |
 | Delete my data | clears resume, profile and saved jobs | `ui/resume` |
 | Saved jobs | empty state, groups, move to applied, remove, CSV quoting and formula safety | `ui/saved` |
 | Every page | one h1, title, `lang`, no sideways scroll at desktop and phone size, screenshots | `ui/site` |

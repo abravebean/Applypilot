@@ -65,7 +65,7 @@ describe('edge cases', () => {
     await page.locator('.row-link').first().click();
     await page.click('#tailor');
     await page.click('[data-track=saved]');
-    await page.locator('a[download]').waitFor();
+    await page.locator('#resume-pdf').waitFor();
     expect(await page.locator('[data-track=saved]').getAttribute('aria-pressed')).toBe('true');
     expect(await page.locator('#tailor').isDisabled()).toBe(false);
     await clean();

@@ -23,17 +23,19 @@ function excerpt(text: string): string {
 
 
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
-let tailored: { out: TailorOutcome; url: string; file: string } | null = null;
+let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
+/** `text` is what the person sees (their edits included); `made` is the text the current PDF was made from. */
+type Letter = { text: string; made: string; url: string; file: string; tone: string[] };
 let tailorProblems: string[] = [];
 let tailorError = '';
 
 function tailorBox(): string {
   const stored = getResume();
   if (!stored) {
-    return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume</h2><p class="small">Get a one-page resume for this job, made only from lines on your own resume. Add your resume first; it stays in this browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`;
+    return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume and cover letter</h2><p class="small">Get a one-page resume and a cover letter for this job, made only from lines on your own resume. Add your resume first; it stays in this browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`;
   }
-  return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume</h2>
-<p class="small">Picks the lines on your resume that fit this job best and fits them on one page. Every line is copied word for word; nothing is added or reworded. Made in this browser.</p>
+  return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume and cover letter</h2>
+<p class="small">Picks the lines on your resume that fit this job best, fits them on one page, and writes a short cover letter from the same lines. Every line is copied word for word; nothing is added or reworded. Made in this browser.</p>
 <button class="btn solid" type="button" id="tailor">${tailored ? 'Tailor again' : 'Tailor my resume'}</button>
 <div id="tailor-out" aria-live="polite"></div></section>`;
 }
@@ -47,14 +49,25 @@ async function tailor(d: Detail) {
   out.innerHTML = '<p class="muted small" role="status">Building your resume…</p>';
   tailorError = '';
   try {
-    const [{ resumeProblems, tailorResume }, { renderResumePdf, resumeFileName }] = await Promise.all([import('../tailor.ts'), import('@applypilot/core/tailoring/resume-pdf.ts')]);
+    const [{ resumeProblems, tailorResume, coverLetter }, { renderResumePdf, renderCoverLetterPdf, resumeFileName }, { coverLetterFileName }] = await Promise.all([
+      import('../tailor.ts'),
+      import('@applypilot/core/tailoring/resume-pdf.ts'),
+      import('@applypilot/core/tailoring/cover-letter.ts'),
+    ]);
     tailorProblems = resumeProblems(stored.master);
-    if (tailored) URL.revokeObjectURL(tailored.url);
+    if (tailored) {
+      URL.revokeObjectURL(tailored.url);
+      if (tailored.letter) URL.revokeObjectURL(tailored.letter.url);
+    }
     tailored = null;
     if (!tailorProblems.length) {
       const res = await tailorResume(stored, getProfile()?.titles ?? [], { title: d.title, description: d.description ?? '' }, renderResumePdf);
-      const url = res.pdf ? URL.createObjectURL(new Blob([res.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' })) : '';
-      tailored = { out: res, url, file: resumeFileName(stored.master.contact.name, d.company) };
+      const pdfUrl = (b: Uint8Array) => URL.createObjectURL(new Blob([b as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+      const url = res.pdf ? pdfUrl(res.pdf) : '';
+      // Only a resume that passed every check gets a letter: the letter is built from its lines.
+      const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company }, renderCoverLetterPdf) : null;
+      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone } : null;
+      tailored = { out: res, url, file: resumeFileName(stored.master.contact.name, d.company), letter };
     }
   } catch {
     tailorProblems = [];
@@ -76,7 +89,7 @@ async function drawTailored() {
     return;
   }
   if (!tailored) return;
-  const { out, url, file } = tailored;
+  const { out, url, file, letter } = tailored;
   if (!out.ok || !url) {
     const { explainViolation } = await import('../tailor.ts');
     box.innerHTML = `<div class="error small" role="alert"><p>No resume was made:</p><ul>${out.violations.map((v) => `<li>${esc(explainViolation(v))}</li>`).join('')}</ul></div>`;
@@ -86,13 +99,56 @@ async function drawTailored() {
   const list = (items: Array<{ title: string; bullets: Array<{ text: string }> }>) =>
     items.filter((x) => x.bullets.length).map((x) => `<p class="small"><strong>${esc(x.title)}</strong></p><ul class="small">${x.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul>`).join('');
   box.innerHTML = `<p class="ok small" role="status">Ready: one page, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
-<a class="btn solid" href="${esc(url)}" download="${esc(file)}">Download PDF</a>
+<a class="btn solid" id="resume-pdf" href="${esc(url)}" download="${esc(file)}">Download resume PDF</a>
 <details class="tailored"><summary class="small">What’s on it</summary>
 <p class="small">${esc(r.summary.text)}</p>
 ${list(r.experience.map((e) => ({ title: [e.title, e.company].filter(Boolean).join(", "), bullets: e.bullets })))}
 ${list(r.projects.map((p) => ({ title: p.name, bullets: p.bullets })))}
 </details>
-<p class="muted small">Read it over before you send it. Want different lines? Edit your resume, add it again, and tailor again.</p>`;
+<p class="muted small">Read it over before you send it. Want different lines? Edit your resume, add it again, and tailor again.</p>${letter ? letterHtml(letter) : ''}`;
+  wireLetter();
+}
+
+/** Copy, and a PDF that follows the person's own edits to the letter (made in this browser, like the first one). */
+function wireLetter() {
+  const t = root.querySelector<HTMLTextAreaElement>('#letter-text');
+  const a = root.querySelector<HTMLAnchorElement>('#letter-pdf');
+  const letter = tailored?.letter;
+  if (!t || !a || !letter) return;
+  t.addEventListener('input', () => (letter.text = t.value));
+  a.addEventListener('click', async (e) => {
+    if (t.value === letter.made) return;
+    e.preventDefault();
+    const { renderCoverLetterPdf } = await import('@applypilot/core/tailoring/resume-pdf.ts');
+    const { pdf } = await renderCoverLetterPdf({ text: t.value }, tailored?.out.resume.contact.name ?? '');
+    URL.revokeObjectURL(letter.url);
+    letter.url = URL.createObjectURL(new Blob([pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+    a.href = letter.url;
+    letter.made = t.value;
+    a.click();
+  });
+  const copy = root.querySelector<HTMLButtonElement>('#letter-copy');
+  copy?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(t.value);
+      copy.textContent = 'Copied';
+    } catch {
+      t.select();
+      copy.textContent = 'Press Ctrl+C (or ⌘C) to copy';
+    }
+  });
+}
+
+function letterHtml(l: Letter): string {
+  const tone = l.tone.length
+    ? `<p class="muted small">Some wording on your resume can read as stock to recruiters: ${esc(l.tone.join(', '))}. It was left as you wrote it; change it on your resume if you like.</p>`
+    : '';
+  return `<h3 class="cl-h" id="letter-h">Cover letter</h3>
+<p class="small">Your summary and up to three of the bullet points above, word for word, with the job title and company. Edit it here before you copy it, or download it as a PDF.</p>
+<label class="sr-only" for="letter-text">Cover letter text</label>
+<textarea id="letter-text" class="letter" rows="14" spellcheck="true">${esc(l.text)}</textarea>
+<div class="row-btns"><a class="btn solid" id="letter-pdf" href="${esc(l.url)}" download="${esc(l.file)}">Download cover letter PDF</a> <button class="btn ghost" type="button" id="letter-copy">Copy text</button></div>
+${tone}`;
 }
 
 function resumeFacts(): ResumeFacts | undefined {

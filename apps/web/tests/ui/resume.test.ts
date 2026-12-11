@@ -100,7 +100,7 @@ describe('resume', () => {
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.click('#tailor');
-    const link = page.locator('a[download]');
+    const link = page.locator('#resume-pdf');
     await link.waitFor();
     expect(await link.getAttribute('download')).toBe('Maria-Lopez-Resume-Hope-Health.pdf');
     expect(await page.locator('#tailor-out [role=status]').textContent()).toMatch(/one page, \d+ of your 14 bullet points/);
@@ -112,7 +112,36 @@ describe('resume', () => {
     for (const line of lines) expect(RESUME_TEXT).toContain(line);
     // Saving the job keeps the tailored resume on screen.
     await page.click('[data-track=saved]');
-    expect(await page.locator('a[download]').count()).toBe(1);
+    expect(await page.locator('#resume-pdf').count()).toBe(1);
+    await clean();
+  });
+
+  it('writes a cover letter beside it from the same resume lines, and nothing else', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=icu`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('#tailor');
+    const link = page.locator('#letter-pdf');
+    await link.waitFor();
+    expect(await link.getAttribute('download')).toBe('Maria-Lopez-Cover-Letter-Hope-Health.pdf');
+    const text = await page.locator('#letter-text').inputValue();
+    expect(text).toMatch(/^Dear Hope Health Hiring Team,/);
+    expect(text).toContain('Sincerely,\nMaria Lopez');
+    const points = text.split('\n').filter((l) => l.startsWith('- '));
+    expect(points.length).toBeGreaterThan(0);
+    expect(points.length).toBeLessThanOrEqual(3);
+    for (const p of points) expect(RESUME_TEXT).toContain(p.slice(2).replace(/ \([^()]+\)$/, ''));
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    const pdf = await PDFDocument.load(await readFile((await download.path())!));
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getTitle()).toBe('Maria Lopez - Cover Letter');
+    // The person's own edits go into the PDF they download.
+    const first = await readFile((await download.path())!);
+    await page.fill('#letter-text', `${text}\nP.S. I can start in January.`);
+    const [edited] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    expect(Buffer.compare(first, await readFile((await edited.path())!))).not.toBe(0);
     await clean();
   });
 
@@ -128,7 +157,7 @@ describe('resume', () => {
     await page.locator('.row-link').first().click();
     await page.click('#tailor');
     await expect.poll(() => page.locator('#tailor-out [role=alert]').textContent()).toMatch(/summary/i);
-    expect(await page.locator('a[download]').count()).toBe(0);
+    expect(await page.locator('#tailor-out a[download]').count()).toBe(0);
     // Fill them in on the resume page and tailoring works.
     await page.goto(`${base()}/resume/`);
     await page.fill('textarea[name="summary"]', 'Nurse who loves ICU work.');
