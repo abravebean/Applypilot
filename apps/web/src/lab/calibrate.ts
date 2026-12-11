@@ -1,8 +1,8 @@
 /**
  * Trains the evidence matcher and measures it, every run, on the visitor's device.
  *
- * Matchers are logistic regressions on similarity features, fitted by plain gradient descent from zero (so every
- * run gives the same weights), with every weight but the intercept kept non-negative (more similarity never
+ * Matchers are logistic regressions on similarity features, fitted by Newton's method (so every run gives the
+ * same weights), with every weight but the intercept kept non-negative (more similarity never
  * lowers the probability). They are fitted without class weights, so their output is a probability at the
  * labelled set's own base rate, and that is measured (Brier score, expected calibration error, reliability bins).
  *
@@ -47,6 +47,12 @@ export interface Matcher extends Scorer {
   /** Out-of-fold check of the conformal rule: share of non-proof lines called proof, and of proof lines called no. */
   falseYes: number;
   falseNo: number;
+  /** False when the matcher in use is no better than chance (its AUC interval reaches 0.5): its calls are not evidence. */
+  informative: boolean;
+  /** How the cut-offs were set. */
+  cutoffs: 'conformal' | 'hand-set';
+  /** A plain note on the comparison (e.g. a fusion that gave its extra signals no weight). */
+  note: string;
 }
 
 /** Features for (lexical, sentence cosine, late interaction). */
@@ -59,33 +65,83 @@ const LEXICAL = (l: number) => sigmoid(12 * (l - 0.34));
 const LEXICAL_CUT = { hi: 0.5, lo: 0.3 };
 export const ALPHA = 0.1;
 
-function fit(xs: number[][], ys: number[], steps = 1500, lr = 2, l2 = 1e-3): number[] {
-  const w = new Array<number>(xs[0]!.length).fill(0);
-  for (let t = 0; t < steps; t++) {
-    const g = new Array<number>(w.length).fill(0);
-    xs.forEach((x, i) => {
-      const err = sigmoid(x.reduce((z, v, k) => z + v * w[k]!, 0)) - ys[i]!;
-      x.forEach((v, k) => (g[k] = g[k]! + err * v));
-    });
-    for (let k = 0; k < w.length; k++) w[k] = Math.max(k ? 0 : -Infinity, w[k]! - lr * (g[k]! / xs.length + (k ? l2 * w[k]! : 0)));
+/** Solves A x = b (small, symmetric positive definite) by Gaussian elimination with partial pivoting. */
+function solve(A: number[][], b: number[]): number[] {
+  const n = b.length;
+  const M = A.map((r, i) => [...r, b[i]!]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r]![c]!) > Math.abs(M[p]![c]!)) p = r;
+    [M[c], M[p]] = [M[p]!, M[c]!];
+    for (let r = c + 1; r < n; r++) {
+      const f = M[r]![c]! / M[c]![c]!;
+      for (let k = c; k <= n; k++) M[r]![k] = M[r]![k]! - f * M[c]![k]!;
+    }
   }
-  return w;
+  const x = new Array<number>(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let v = M[r]![n]!;
+    for (let k = r + 1; k < n; k++) v -= M[r]![k]! * x[k]!;
+    x[r] = v / M[r]![r]!;
+  }
+  return x;
+}
+
+/**
+ * L2-regularised logistic regression by Newton's method, with every weight but the intercept kept >= 0
+ * (active set: a feature whose weight would go negative is fixed at 0 and the rest refitted). Deterministic.
+ */
+export function fit(xs: number[][], ys: number[], l2 = 1e-3): number[] {
+  const d = xs[0]!.length;
+  const free = new Set(Array.from({ length: d }, (_, k) => k));
+  for (;;) {
+    const idx = [...free];
+    let w = new Array<number>(idx.length).fill(0);
+    for (let it = 0; it < 30; it++) {
+      const g = new Array<number>(idx.length).fill(0);
+      const H = idx.map(() => new Array<number>(idx.length).fill(0));
+      xs.forEach((x, i) => {
+        const p = sigmoid(idx.reduce((z, k, a) => z + x[k]! * w[a]!, 0));
+        const r = p * (1 - p);
+        idx.forEach((k, a) => {
+          g[a] = g[a]! + (p - ys[i]!) * x[k]!;
+          idx.forEach((k2, b) => (H[a]![b] = H[a]![b]! + r * x[k]! * x[k2]!));
+        });
+      });
+      idx.forEach((k, a) => {
+        g[a] = g[a]! / xs.length + (k ? l2 * w[a]! : 0);
+        idx.forEach((_, b) => (H[a]![b] = H[a]![b]! / xs.length + (a === b ? (k ? l2 : 1e-9) : 0)));
+      });
+      const step = solve(H, g);
+      w = w.map((v, a) => v - step[a]!);
+      if (Math.max(...step.map(Math.abs)) < 1e-10) break;
+    }
+    const worst = idx.map((k, a) => [k, w[a]!] as const).filter(([k, v]) => k && v < 0).sort((a, b) => a[1] - b[1])[0];
+    if (!worst) {
+      const out = new Array<number>(d).fill(0);
+      idx.forEach((k, a) => (out[k] = w[a]!));
+      return out;
+    }
+    free.delete(worst[0]);
+  }
 }
 const score = (w: number[], x: number[]) => sigmoid(x.reduce((z, v, k) => z + v * w[k]!, 0));
 
-/** ROC AUC by the rank statistic (ties count half). */
+/** ROC AUC by the rank statistic (Mann–Whitney; ties count half), in O(n log n). */
 export function auc(ps: readonly number[], ys: readonly number[]): number {
-  let pairs = 0;
-  let wins = 0;
-  ps.forEach((p, i) => {
-    if (ys[i] !== 1) return;
-    ps.forEach((q, j) => {
-      if (ys[j] !== 0) return;
-      pairs++;
-      wins += p > q ? 1 : p === q ? 0.5 : 0;
-    });
-  });
-  return pairs ? wins / pairs : 0.5;
+  const order = ps.map((p, i) => [p, ys[i]!] as const).sort((a, b) => a[0] - b[0]);
+  let pos = 0;
+  let neg = 0;
+  let rankSum = 0;
+  for (let i = 0; i < order.length; ) {
+    let j = i;
+    while (j < order.length && order[j]![0] === order[i]![0]) j++;
+    const mid = (i + 1 + j) / 2; // average rank of the tie group (1-based)
+    for (let k = i; k < j; k++) if (order[k]![1] === 1) (rankSum += mid), pos++;
+    else neg++;
+    i = j;
+  }
+  return pos && neg ? (rankSum - (pos * (pos + 1)) / 2) / (pos * neg) : 0.5;
 }
 
 /** Ten equal-width bins: mean predicted probability, observed rate, count (empty bins left out). */
@@ -111,7 +167,7 @@ export function conformal(neg: readonly number[], pos: readonly number[], alpha 
 export type Call = 'yes' | 'unsure' | 'no';
 export const callOf = (p: number, c: { hi: number; lo: number }): Call => (p > c.hi ? 'yes' : p < c.lo ? 'no' : 'unsure');
 
-function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number }): Metrics {
+function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number }, rank: number[] = ps): Metrics {
   // Bootstrap over requirements (all of a requirement's pairs move together), seeded.
   const ids = [...new Set(item)];
   const rows = new Map(ids.map((id) => [id, [] as number[]]));
@@ -120,7 +176,7 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
   const boots: number[] = [];
   for (let b = 0; b < 400; b++) {
     const pick = Array.from({ length: ids.length }, () => rows.get(ids[Math.floor(rand() * ids.length)]!)!).flat();
-    boots.push(auc(pick.map((i) => ps[i]!), pick.map((i) => ys[i]!)));
+    boots.push(auc(pick.map((i) => rank[i]!), pick.map((i) => ys[i]!)));
   }
   boots.sort((a, b) => a - b);
   const rel = reliability(ps, ys);
@@ -133,7 +189,7 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
   });
   return {
     n: ps.length,
-    auc: auc(ps, ys),
+    auc: auc(rank, ys),
     aucLo: boots[Math.floor(0.025 * boots.length)]!,
     aucHi: boots[Math.floor(0.975 * boots.length)]!,
     brier: ps.reduce((s, p, i) => s + (p - ys[i]!) ** 2, 0) / ps.length,
@@ -188,26 +244,31 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   }
 
   const evaluate = ({ name, f }: Candidate) => {
-    const oof = new Array<number>(ys.length).fill(0);
+    const raw = new Array<number>(ys.length).fill(0);
     for (let k = 0; k < FOLDS; k++) {
       const x = (i: number) => f(lexFold[k]![i]!, sem[i]!, lat[i]!);
       const tr = ys.map((_, i) => i).filter((i) => fold(i) !== k);
       const w = fit(tr.map(x), tr.map((i) => ys[i]!));
       ys.forEach((_, i) => {
-        if (fold(i) === k) oof[i] = score(w, x(i));
+        if (fold(i) === k) raw[i] = score(w, x(i));
       });
     }
+    const oof = raw;
     const cut = conformal(oof.filter((_, i) => !ys[i]), oof.filter((_, i) => ys[i]));
-    return { name, oof, cut, metrics: measure(oof, ys, item, cut) };
+    return { name, raw, oof, cut, metrics: measure(oof, ys, item, cut, raw) };
   };
   // The word-overlap matcher is a fixed, hand-set curve, not trained: this set's look-alikes are written to share
   // words with the requirement, so a monotone fit gives word overlap no weight at all. It is measured all the same.
   const lexOof = EVAL_PAIRS.map((_, i) => LEXICAL(lexFold[fold(i)]![i]!));
-  const lexResult = { name: 'Word overlap (hand-set curve)', oof: lexOof, cut: LEXICAL_CUT, metrics: measure(lexOof, ys, item, LEXICAL_CUT) };
-  const learned = candidates.map(evaluate);
+  const lexResult = { name: 'Word overlap (hand-set curve)', raw: lexOof, oof: lexOof, cut: LEXICAL_CUT, metrics: measure(lexOof, ys, item, LEXICAL_CUT) };
+  const all = candidates.map(evaluate);
+  // A fusion that gives its extra signals no weight is the cosine matcher again: shown once, with a note.
+  const same = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9);
+  const learned = all.filter((r, k) => !all.slice(0, k).some((q) => same(q.raw, r.raw)));
+  const note = learned.length < all.length ? `Fusing word overlap and late interaction with the cosine gave them zero weight on this set (scores identical to cosine alone), so the simpler matcher is used.` : '';
   // The learned matcher with the best cross-validated AUC is used (the simpler one on a tie).
   const pickAt = learned.reduce((b, r, k) => (r.metrics.auc > learned[b]!.metrics.auc + 1e-9 ? k : b), 0);
-  const use = candidates[pickAt];
+  const use = learned.length ? candidates.find((c) => c.name === learned[pickAt]!.name) : undefined;
   const chosen = use ? learned[pickAt]! : lexResult;
   const { oof, cut } = chosen;
   const w = use ? fit(EVAL_PAIRS.map((_, i) => use.f(lexAll[i]!, sem[i]!, lat[i]!)), ys) : [-12 * 0.34, 12];
@@ -223,6 +284,9 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
     pairs: EVAL_PAIRS.length,
     falseYes: negs.filter((p) => p > cut.hi).length / negs.length,
     falseNo: poss.filter((p) => p < cut.lo).length / poss.length,
+    informative: chosen.metrics.aucLo > 0.5,
+    cutoffs: use ? 'conformal' : 'hand-set',
+    note,
     hi: cut.hi,
     lo: cut.lo,
     predict: (l, s, t) => {

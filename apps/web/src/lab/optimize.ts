@@ -42,11 +42,11 @@ function skim(r: TailoredResume, lex: Lexicon): number {
 const titleOverlap = (title: string, lex: Lexicon) => Math.min(1, 1.5 * ([...words(title)].filter((w) => lex.titleWords.has(w)).length / Math.max(1, lex.titleWords.size)));
 const combine = (a: number, m: number, s: number, fill: number) => Math.round(100 * (0.4 * a + 0.35 * m + 0.25 * s) * (0.8 + 0.2 * fill));
 
-/** The same screen under other weights for (keywords, manager, skim), for robustness checks. */
-export function screenWith(r: TailoredResume, lex: Lexicon, budget: number, w: readonly [number, number, number]): number {
-  const fill = Math.min(1, chars(r) / (0.8 * budget));
-  return (w[0] * ats(r, lex) + w[1] * manager(r, lex) + w[2] * skim(r, lex)) * (0.8 + 0.2 * fill);
+/** The parts of the screen that weights apply to, for robustness checks: score = (w · parts) · fill. */
+export function screenParts(r: TailoredResume, lex: Lexicon, budget: number): { parts: [number, number, number]; fill: number } {
+  return { parts: [ats(r, lex), manager(r, lex), skim(r, lex)], fill: 0.8 + 0.2 * Math.min(1, chars(r) / (0.8 * budget)) };
 }
+export const weighted = (p: ReturnType<typeof screenParts>, w: readonly [number, number, number]) => (w[0] * p.parts[0] + w[1] * p.parts[1] + w[2] * p.parts[2]) * p.fill;
 
 export function screen(r: TailoredResume, lex: Lexicon, budget: number): Screen {
   const s = { ats: ats(r, lex), manager: manager(r, lex), skim: skim(r, lex) };

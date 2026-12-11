@@ -13,6 +13,7 @@ import hashlib, json, shutil, sys, tarfile, tempfile, urllib.request
 from pathlib import Path
 
 URL = "https://chroma-onnx-models.s3.amazonaws.com/all-MiniLM-L6-v2/onnx.tar.gz"
+INT8_SHA256 = "abf8f6288439f191eaf877442c6ea0d743a8c7a0b9da61f63f412b2715ae7578"  # must equal MINILM_INT8_SHA256 in src/lab/embed/card.ts
 SHA256 = "913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3"  # chromadb ONNXMiniLM_L6_V2._MODEL_SHA256
 CHECK = [
     "Train and ship ranking models in Python with PyTorch",
@@ -61,6 +62,8 @@ def main() -> None:
             sys.exit(f"int8 model drifted from full precision (worst cosine {worst:.4f})")
         # Reference token ids from the Hugging Face tokenizer, so the site's own tokenizer can be tested against it.
         (stage / "tokens.json").write_text(json.dumps({t: tok.encode(t).ids for t in CHECK + TOKEN_CHECK}, ensure_ascii=False))
+        if hashlib.sha256(q.read_bytes()).hexdigest() != INT8_SHA256:
+            sys.exit(f"int8 model hash {hashlib.sha256(q.read_bytes()).hexdigest()} != pinned {INT8_SHA256} (did a tool version change?)")
         meta = {"name": "all-MiniLM-L6-v2 (int8)", "license": "Apache-2.0", "source": URL, "sourceSha256": SHA256,
             "sha256": hashlib.sha256(q.read_bytes()).hexdigest(), "bytes": q.stat().st_size, "worstCosineVsFp32": round(worst, 4)}
         (stage / "model.json").write_text(json.dumps(meta, indent=1))

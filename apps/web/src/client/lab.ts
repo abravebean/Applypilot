@@ -7,10 +7,11 @@
  */
 import { decodeIndex, esc, safeUrl, type IndexFile, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
-import type { AgentRun, LabJob, LabPerson, Mission, MissionOptions } from '../lab/mission.ts';
+import type { AgentRun, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume } from './local.ts';
-import type { Embedder, Ort, similarity as Similarity } from '../lab/embed/minilm.ts';
+import type { ModelCard } from '../lab/embed/card.ts';
+import type { FromWorker, ToWorker } from './lab-worker.ts';
 
 const { base, day } = boot();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -23,78 +24,53 @@ type Source = 'sample' | 'live' | 'url' | 'paste';
 const SOURCES: readonly Source[] = ['sample', 'live', 'url', 'paste'];
 const isSource = (v: unknown): v is Source => SOURCES.includes(v as Source);
 
-const engine = () => Promise.all([import('../lab/mission.ts'), import('@applypilot/core/onboard/setup.ts')]);
+const engine = () => import('@applypilot/core/onboard/setup.ts');
 
-// ---------------------------------------------------------------- on-device model
+// ---------------------------------------------------------------- on-device model and worker
 
-/**
- * What this build ships, written into this script at build time (null when the build has no model): the model
- * card, and the SHA-256 of every file the model needs. Each file is checked against these before it runs, so a
- * changed file on the server (or in between) is refused, not just a corrupted one.
- */
-interface ModelCard { name: string; license: string; source: string; bytes: number; worstCosineVsFp32: number; sha256: Record<string, string> }
 declare const __LAB_MODEL__: ModelCard | null;
 const card: ModelCard | null = typeof __LAB_MODEL__ === 'undefined' ? null : __LAB_MODEL__;
-type Loaded = { embedder: Embedder; similarity: typeof Similarity };
-let loaded: Promise<Loaded> | null = null;
-
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-/** Downloads a file of this site and checks it against its pinned SHA-256 (progress: bytes so far). */
-async function pinned(path: string, onBytes: (n: number) => void = () => undefined): Promise<Uint8Array<ArrayBuffer>> {
-  const res = await fetch(`${base}${path}`);
-  if (!res.ok || !res.body) throw new Error(`${path}: ${res.status}`);
-  const parts: Uint8Array[] = [];
-  let n = 0;
-  for (const reader = res.body.getReader(); ;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    onBytes((n += value.length));
-  }
-  const all = new Uint8Array(n);
-  let at = 0;
-  for (const p of parts) (all.set(p, at), (at += p.length));
-  if (hex(await crypto.subtle.digest('SHA-256', all)) !== card!.sha256[path]) throw new Error(`${path}: checksum mismatch`);
-  return all;
-}
-const moduleUrl = (bytes: Uint8Array<ArrayBuffer>) => URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
+let worker: Worker | null = null;
+const missionWorker = () => (worker ??= new Worker(`${base}assets/lab-worker.js`, { type: 'module' }));
+let jobId = 0;
 
-/** Loads ONNX Runtime and the model from this site, each file checked against its pinned hash, once per visit. */
-function loadModel(onStatus: (t: string) => void): Promise<Loaded> {
-  loaded ??= (async () => {
-    const c = card!;
-    let live = true;
-    const say = (t: string) => live && onStatus(t);
-    const mb = (n: number) => (n / 1e6).toFixed(1);
-    const [runtime, glue, wasm, model, vocab, emb, { parseVocab }] = await Promise.all([
-      pinned('ort/ort.wasm.min.mjs'),
-      pinned('ort/ort-wasm-simd-threaded.mjs'),
-      pinned('ort/ort-wasm-simd-threaded.wasm'),
-      pinned('models/minilm/minilm-int8.onnx', (n) => say(`Downloading the on-device model: ${mb(n)} of ${mb(c.bytes)} MB…`)),
-      pinned('models/minilm/vocab.txt'),
-      import('../lab/embed/minilm.ts'),
-      import('../lab/embed/wordpiece.ts'),
-    ]).finally(() => (live = false));
-    // The runtime runs from the bytes just checked (never re-fetched), and gets the checked WebAssembly directly.
-    const ort = (await import(/* webpackIgnore: true */ moduleUrl(runtime))) as Ort & { env: { wasm: { wasmPaths: unknown; wasmBinary: ArrayBuffer; numThreads: number } } };
-    ort.env.wasm.wasmPaths = { mjs: moduleUrl(glue) };
-    ort.env.wasm.wasmBinary = wasm.buffer;
-    ort.env.wasm.numThreads = 1;
-    onStatus('Starting the model on this device…');
-    return { embedder: await emb.loadEmbedder(ort, model, parseVocab(new TextDecoder().decode(vocab))), similarity: emb.similarity };
-  })();
-  loaded.catch(() => (loaded = null));
-  return loaded;
+/** Runs a mission in the worker (model loading and embedding included); status lines arrive as it goes. */
+function compute(job: LabJob, person: LabPerson, model: boolean, onStatus: (t: string) => void): Promise<{ mission: Mission; fellBack: boolean }> {
+  const id = ++jobId;
+  const w = missionWorker();
+  return new Promise((resolve, reject) => {
+    const onMessage = (e: MessageEvent<FromWorker>) => {
+      const d = e.data;
+      if (d.id !== id) return;
+      if (d.type === 'status') return onStatus(d.text);
+      w.removeEventListener('message', onMessage);
+      w.removeEventListener('error', onError);
+      if (d.type === 'done') resolve({ mission: d.mission, fellBack: d.fellBack });
+      else reject(new Error(d.message));
+    };
+    const onError = () => {
+      w.removeEventListener('message', onMessage);
+      reject(new Error('worker failed'));
+    };
+    w.addEventListener('message', onMessage);
+    w.addEventListener('error', onError);
+    const msg: ToWorker = { type: 'run', id, base, job, person, today: day, model };
+    w.postMessage(msg);
+  });
 }
 
 /** Shows the model switch only when this build ships the model. */
 function offerModel() {
   if (!card) return;
   $('#lab-model-box').hidden = false;
-  $('#lab-model-size').textContent = `${Math.round((card.bytes + 15e6) / 1e6)} MB, once`;
-  if (params.get('model') === '1') $<HTMLInputElement>('#lab-model').checked = true;
+  $('#lab-model-size').textContent = `${Math.round((card.bytes + card.runtimeBytes) / 1e6)} MB, once`;
+  // On by default (the page's evidence steps need it), except when the visitor asked to save data or is on a
+  // very slow connection; ?model=0 or ?model=1 forces it.
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  const slow = !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '');
+  $<HTMLInputElement>('#lab-model').checked = params.get('model') === '1' || (params.get('model') !== '0' && !slow);
 }
 
 // ---------------------------------------------------------------- inputs
@@ -106,7 +82,7 @@ async function personFor(choice: string): Promise<LabPerson | null> {
     if (!r) return null;
     return { master: r.master, titles: p?.titles?.length ? p.titles : r.master.experience.map((e) => e.title), years: p?.years ?? 0, config: null, fictional: false, states: p?.states ?? [] };
   }
-  const [, { configFromSetup }] = await engine();
+  const { configFromSetup } = await engine();
   const persona = personaById(choice);
   const config = configFromSetup(persona.setup);
   return { master: config.master, titles: persona.setup.targets.titles, years: persona.setup.experienceYears, config, fictional: true, states: [persona.setup.location.state] };
@@ -289,9 +265,9 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
     return `<h3>Strategy swarm <span class="pill">simulated screeners</span></h3>
-<table class="board-t"><thead><tr><th scope="col">Strategy</th><th scope="col" class="m-hide">Keywords</th><th scope="col" class="m-hide">Manager</th><th scope="col" class="m-hide">Skim</th><th scope="col">Score</th><th scope="col">Wins</th></tr></thead><tbody>
+<div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Strategy</th><th scope="col" class="m-hide">Keywords</th><th scope="col" class="m-hide">Manager</th><th scope="col" class="m-hide">Skim</th><th scope="col">Score</th><th scope="col">Wins</th></tr></thead><tbody>
 ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="row">${esc(c.name)}<span class="muted small">${esc(c.idea)}</span></th><td class="m-hide">${bar(c.screen.ats, 'Keywords')}</td><td class="m-hide">${bar(c.screen.manager, 'Manager')}</td><td class="m-hide">${bar(c.screen.skim, 'Skim')}</td><td class="num">${c.valid ? c.screen.total : '✕'}</td><td class="num">${c.wins}</td></tr>`).join('')}
-</tbody></table><p class="muted small">${s.votes} head-to-head votes from three deterministic screeners: a keyword screen, a hiring manager who wants on-topic results, and a six-second skim. They are not people and promise no outcome.</p>`;
+</tbody></table></div><p class="muted small">${s.votes} head-to-head votes from three deterministic screeners: a keyword screen, a hiring manager who wants on-topic results, and a six-second skim. They are not people and promise no outcome.</p>`;
   },
   optimizer: (m) => {
     const o = m.optimum;
@@ -302,7 +278,10 @@ ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="
   },
   critic: (m) => {
     const c = m.critic;
-    return `<h3>Critic <span class="pill">evidence judge</span></h3>
+    if (!c.usable) return `<h3>Critic <span class="pill warn">needs the model</span></h3><p>Word overlap alone is no better than chance at telling proof from look-alikes, so the critic asks for no proof and claims no lift. Turn on the on-device model to run this step.</p><p class="small"><strong>Robustness:</strong> the optimizer’s page beats or ties all five strategies under <strong>${pct(c.robust)}</strong> of 1,000 random weightings of the three screeners.</p>`;
+    const restored = c.rounds.filter((r) => r.accepted).length;
+    const lead = `The optimizer’s page scored ${signed(c.ciOptimizer.mean)} evidence points against the default${restored ? `; after the critic restored ${plural(restored, 'must-have proof')}, the final page scores ${signed(c.ci.mean)}` : ''}.`;
+    return `<h3>Critic <span class="pill">evidence judge</span></h3><p class="lead">${lead}</p>
 <p class="muted small">Scores pages with the evidence matrix. The optimizer never saw it (though both reward the posting’s skills), so its page’s lift (${signed(c.ciOptimizer.mean)}, 95% interval ${signed(c.ciOptimizer.lo)} to ${signed(c.ciOptimizer.hi)}) is an independent check, not a held-out test. The critic then uses the matrix on purpose to fill must-have gaps, so the final number below is a measured gain. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
 <div class="crit"><div><p class="big ${c.ci.lo > 0 ? 'up' : ''}">${signed(c.ci.mean)}<small> points vs the production default</small></p>${interval(c.ci)}<p class="muted small">95% interval ${signed(c.ci.lo)} to ${signed(c.ci.hi)}: ${c.ci.lo > 0 ? 'a real gain' : c.ci.hi < 0 ? 'a loss, reported as is' : 'within noise, reported as is'}.</p></div>
 <div>${c.rounds.length ? `<ol class="moves">${c.rounds.map((r) => `<li class="${r.accepted ? 'acc' : 'rej'}">${r.accepted ? 'Accepted' : 'Rejected'}: “${esc(cut(r.ask, 80))}” → asked for “${esc(cut(r.line, 80))}” (evidence ${r.heldBefore}→${r.heldAfter}${r.screenCost === null ? '' : `, screeners ${r.screenCost > 0 ? '−' : '+'}${Math.abs(r.screenCost)}`})</li>`).join('')}</ol>` : '<p class="okline small">Every must-have the resume can answer is answered on the page.</p>'}
@@ -344,6 +323,7 @@ function panel(a: AgentRun, m: Mission) {
   if (!html) return;
   const el = document.createElement('section');
   el.className = `card lab-p p-${a.id}`;
+  el.id = `panel-${a.id}`;
   el.setAttribute('aria-label', a.name);
   el.innerHTML = html;
   $('#lab-panels').append(el);
@@ -397,16 +377,30 @@ function report(m: Mission, fast: boolean) {
   const kpis: Array<[number, (n: number) => string, string]> = [
     [m.optimum?.searched ?? 0, (n) => Math.round(n).toLocaleString('en-US'), m.optimum?.complete ? 'pages searched, best proven' : 'pages searched'],
     [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`],
-    [m.evidence.pairs.filter((p) => p.call === 'yes').length, (n) => `${Math.round(n)}/${m.evidence.reqs.length}`, m.unsure.length ? `requirements evidenced · ${m.unsure.length} for you` : 'requirements evidenced'],
+    m.expected
+      ? [m.expected.mean, (n) => `${n.toFixed(1)}/${m.evidence.reqs.length}`, `requirements met, expected (${m.expected.lo.toFixed(1)}–${m.expected.hi.toFixed(1)})`]
+      : [0, () => '—', 'requirements met (needs the model)'],
     [fixed, (n) => `${Math.round(n)}`, fixed === 1 ? 'must-have proof restored by the critic' : 'must-have proofs restored by the critic'],
     [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds vs typical'],
     [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified word for word'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
-  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
+  // One line of "so what": what changed against the default, and what is left for the person.
+  const delta = m.critic.final.screen.total - m.swarm.baseline.screen.total;
+  const takeaway = [
+    `<span class="${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta > 0 ? '+' : ''}${delta} screener points vs the default page</span>`,
+    m.critic.usable ? `${m.critic.robust >= 0.5 ? 'holds' : 'depends on weights'}: best under ${pct(m.critic.robust)} of screener weightings` : '',
+    m.critic.gaps.length ? `proof missing: ${m.critic.gaps.slice(0, 2).map((g) => esc(cut(g, 40))).join('; ')}` : '',
+    m.unsure.length ? `${plural(m.unsure.length, 'pairing')} for you to judge` : '',
+  ].filter(Boolean).join(' · ');
+  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
+  // A jump bar to the panels, once the mission is done.
+  const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
+  $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
+  $('#lab-jump').hidden = false;
 }
 
 // ---------------------------------------------------------------- the run
@@ -456,22 +450,8 @@ async function launch(scroll: boolean) {
       }
       return;
     }
-    const [{ runMission, textsToEmbed }] = await engine();
-    fellBack = false;
-    let sem: MissionOptions['sem'];
-    if (card && $<HTMLInputElement>('#lab-model').checked) {
-      try {
-        const { embedder, similarity } = await loadModel((t) => (status.textContent = t));
-        status.textContent = 'Embedding the posting and the resume on this device…';
-        const texts = textsToEmbed(job, person.master);
-        const vecs = await embedder.embed(texts);
-        sem = similarity(new Map(texts.map((t, i) => [t, vecs[i]!])));
-      } catch {
-        fellBack = true;
-      }
-    }
     try {
-      m = runMission(job, person, { today: day, sem });
+      ({ mission: m, fellBack } = await compute(job, person, !!card && $<HTMLInputElement>('#lab-model').checked, (t) => (status.textContent = t)));
     } catch (e) {
       failWith(`This resume can’t be tailored yet: ${e instanceof Error ? e.message.slice(0, 160) : 'check it on the resume page'}.`);
       return;
@@ -487,6 +467,7 @@ async function launch(scroll: boolean) {
   const stage = $('#lab-stage');
   stage.hidden = false;
   stage.classList.remove('stale');
+  $('#lab-jump').hidden = true;
   $('#lab-log').innerHTML = '';
   $('#lab-panels').innerHTML = '';
   $('#lab-trace').hidden = true;
@@ -547,7 +528,10 @@ function init() {
   document.body.dataset.ready = '1';
   offerModel();
   // Fetch the engine once the page has painted, so Launch is instant.
-  const warm = () => void engine().catch(() => undefined);
+  const warm = () => {
+    void engine().catch(() => undefined);
+    missionWorker();
+  };
   if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 1500 });
   else setTimeout(warm, 300);
   if (params.get('autorun') === '1' || job) void launch(!!job);

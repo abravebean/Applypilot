@@ -35,7 +35,7 @@ export interface Matrix {
   /** The lexical score behind each probability, and the sentence-model cosine when the model ran. */
   lex: number[][];
   sem: number[][] | null;
-  /** The matcher's cut-offs: at or above `hi` a pairing is evidence; below `lo` it is not; between, unsure. */
+  /** The matcher's cut-offs: above `hi` a pairing is evidence; below `lo` it is not; in between, unsure. */
   hi: number;
   lo: number;
   /** The assignment: one distinct unit per requirement (null when nothing is likely enough). */
@@ -105,7 +105,7 @@ export function solveMatrix(m: Matrix): Pair[] {
   return m.reqs.map((_, r) => {
     const j = pick[r] ?? -1;
     const s = j >= 0 ? m.sim[r]![j]! : 0;
-    const call = j < 0 || s < m.lo ? 'no' : s >= m.hi ? 'yes' : 'unsure';
+    const call = j < 0 || s < m.lo ? 'no' : s > m.hi ? 'yes' : 'unsure';
     return { req: r, unit: call === 'no' ? null : j, sim: s, call };
   });
 }

@@ -20,7 +20,7 @@ import { trainMatcher, type Matcher } from './calibrate.ts';
 import type { Similarity } from './embed/minilm.ts';
 import { EVAL_TEXTS } from './eval-set.ts';
 import { bootstrapLift, buildMatrix, rng, solveMatrix, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
-import { optimize, screen, screenWith, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
+import { optimize, screen, screenParts, weighted, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
 import { resumeRulesFor } from '@applypilot/core/onboard/setup.ts';
 import { writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
 import { coreRoleFor, selectResume } from '@applypilot/core/tailoring/select.ts';
@@ -68,7 +68,9 @@ export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume
   /** Share of 1,000 random screener weightings (flat Dirichlet) under which the optimizer's page still beats or ties every swarm strategy. */
   robust: number;
   /** The page's load-bearing lines: removing one loses the proof of a requirement (exact leave-one-out on the evidence matrix). */
-  loadBearing: Array<{ line: string; req: string; drop: number }> }
+  loadBearing: Array<{ line: string; req: string; drop: number }>;
+  /** False when the matcher is at chance: then no proof is asked for and no lift is claimed. */
+  usable: boolean }
 export interface Verdict { call: 'apply' | 'review' | 'skip'; text: string; why: string[]; left: number }
 
 export interface FormRow { label: string; required: boolean; outcome: 'filled' | 'asks-you' | 'skipped'; value: string; why: string }
@@ -84,7 +86,10 @@ export interface Mission {
   odds: OddsScore | null;
   swarm: Swarm;
   evidence: Matrix;
-  matcher: Matcher;
+  /** The matcher's report (its predict function stays in the engine, so a mission is plain data). */
+  matcher: Omit<Matcher, 'predict'>;
+  /** Expected number of requirements the resume meets, with a 95% interval (null when the matcher is at chance). */
+  expected: { mean: number; lo: number; hi: number } | null;
   /** Requirement indexes whose pairing the matcher can't call (left for the person). */
   unsure: number[];
   /** Per requirement: the token pairs behind its pairing (on-device model only). */
@@ -103,6 +108,10 @@ export interface Mission {
 
 /** Summary plus bullet characters that fit one page beside the header, skills and education (resume-pdf layout). */
 export const PAGE_BUDGET = 2100;
+/** The most screener points the critic may give up to put proof of a must-have on the page. */
+export const CRITIC_MAX_COST = 4;
+/** This many must-haves that nothing on the resume answers turn "apply" into "review". */
+export const REVIEW_AT_GAPS = 2;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const sign = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
@@ -291,7 +300,9 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     // Years asked are checked against the resume's own role dates, not by wording: the roles whose titles share
     // a word with the requirement ("ICU", "software"), or all roles when none do.
     const monthOf = (d: string, end: boolean) => (d === 'present' ? Date.parse(`${opts.today}T00:00:00Z`) / 2.628e9 : Date.parse(`${/^\d{4}$/.test(d) ? `${d}-${end ? '12' : '01'}` : d}-01T00:00:00Z`) / 2.628e9);
-    const yearsIn = (roles: MasterResume['experience']) => Math.floor(roles.reduce((n, e) => n + Math.max(0, monthOf(e.end, true) - monthOf(e.start, false)), 0) / 12);
+    // Roles with a missing or unreadable date are left out, never counted as zero or guessed.
+    const dated = (roles: MasterResume['experience']) => roles.filter((e) => Number.isFinite(monthOf(e.end, true)) && Number.isFinite(monthOf(e.start, false)));
+    const yearsIn = (roles: MasterResume['experience']) => Math.floor(dated(roles).reduce((n, e) => n + Math.max(0, monthOf(e.end, true) - monthOf(e.start, false)), 0) / 12);
     const titleStems = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(senior|junior|lead|staff|years?|experience|professional|with|and|the)$/.test(w)));
     const yearUnits: Array<{ req: number; unit: number; ok: boolean }> = [];
     reqs.forEach((r, i) => {
@@ -299,6 +310,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       if (!asks) return;
       const want = titleStems(r.text);
       const roles = master.experience.filter((e) => [...titleStems(e.title)].some((w) => want.has(w) || [...want].some((x) => x.startsWith(w) || w.startsWith(x))));
+      if (!dated(roles.length ? roles : master.experience).length) return;
       const have = yearsIn(roles.length ? roles : master.experience);
       units.push({ id: `dates:${i}`, text: `${have} years${roles.length ? ` as ${[...new Set(roles.map((e) => e.title))].slice(0, 2).join(', ')}` : ' in all roles'}, from the role dates`, kind: 'education', where: 'Role dates' });
       yearUnits.push({ req: i, unit: units.length - 1, ok: have >= Number(asks[1]) });
@@ -314,26 +326,37 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       m.sim[y.req]![y.unit] = y.ok ? 1 : 0;
     }
     m.pairs = solveMatrix(m);
+    // Years asked are checked by arithmetic on the role dates, so they count whichever matcher runs.
+    const yearGaps = yearUnits.filter((y) => !y.ok && reqs[y.req]!.context === 'required').map((y) => reqs[y.req]!.text);
     const yes = m.pairs.filter((p) => p.call === 'yes');
     const unsure = m.pairs.filter((p) => p.call === 'unsure').map((p) => p.req);
-    const best = matcher.models.at(-1)!;
+    const best = matcher.models.find((x) => x.used)!;
     const lexOnly = matcher.models[0]!.metrics;
     const ci = (x: { auc: number; aucLo: number; aucHi: number }) => `AUC ${x.auc.toFixed(2)} [${x.aucLo.toFixed(2)}–${x.aucHi.toFixed(2)}]`;
     log('tool', `trainMatcher(${matcher.items} labelled requirements, ${matcher.pairs} pairs) → 5-fold cross-validation grouped by requirement`);
     log('think', matcher.mode === 'semantic'
-      ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; lexical alone: ${ci(lexOnly)}.`
-      : `Lexical matcher (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, Brier ${lexOnly.brier.toFixed(3)}. Turn on the on-device model for matching by meaning.`);
-    log('think', `Conformal cut-offs (α = ${matcher.alpha}): evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Out of fold: ${pct(matcher.falseYes)} of non-proof lines called proof, ${pct(matcher.falseNo)} of proof lines missed.`);
+      ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; word overlap alone: ${ci(lexOnly)}.${matcher.note ? ` ${matcher.note}` : ''}`
+      : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
+    if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Out of fold: ${pct(matcher.falseYes)} of non-proof lines called proof, ${pct(matcher.falseNo)} of proof lines missed.`);
+    else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
     log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
     const ground: Array<Array<{ from: string; to: string; sim: number }>> = m.pairs.map((p) => (p.unit !== null && sim ? sim.ground(m.reqs[p.req]!.text, m.units[p.unit]!.text) : []));
     for (const p of m.pairs.slice(0, 7)) {
       const r = m.reqs[p.req]!;
       const g = ground[p.req]!.length ? ` · grounded on ${ground[p.req]!.map((x) => `${x.from}→${x.to}`).join(', ')}` : '';
-      log(p.call === 'yes' ? 'ok' : p.call === 'unsure' ? 'warn' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)}${p.call === 'unsure' ? ', unsure' : ''})${g}` : `nothing close (best ${p.sim.toFixed(2)})`}`);
+      log(!matcher.informative ? 'think' : p.call === 'yes' ? 'ok' : p.call === 'unsure' ? 'warn' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)}${p.call === 'unsure' ? ', unsure' : ''})${g}` : `nothing close (best ${p.sim.toFixed(2)})`}`);
     }
-    log('think', `${yes.length} of ${reqs.length} requirement lines have evidence on the resume. The optimizer never sees this matrix.`);
-    if (unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
-    return { value: { matrix: m, matcher, unsure, ground }, headline: `${yes.length}/${reqs.length} evidenced${unsure.length ? ` · ${unsure.length} unsure` : ''}${matcher.mode === 'semantic' ? ' · MiniLM' : ''}`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
+    // Expected requirements met: the pairings' probabilities summed, with a normal interval (Poisson-binomial).
+    const ps = m.pairs.map((p) => (p.unit === null ? 0 : p.sim));
+    const mean = ps.reduce((a, b) => a + b, 0);
+    const sd = Math.sqrt(ps.reduce((a, p) => a + p * (1 - p), 0));
+    const expected = { mean, lo: Math.max(0, mean - 1.96 * sd), hi: Math.min(ps.length, mean + 1.96 * sd) };
+    if (matcher.informative) {
+      log('think', `${yes.length} of ${reqs.length} requirement lines have evidence above the cut-off. Expected requirements met, from the probabilities: ${mean.toFixed(1)} (95% interval ${expected.lo.toFixed(1)}–${expected.hi.toFixed(1)}). The optimizer never sees this matrix.`);
+    }
+    if (matcher.informative && unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
+    if (!matcher.informative) return { value: { matrix: m, matcher, unsure: [] as number[], ground, expected: null as Mission['expected'], yearGaps }, headline: 'word overlap only · not used as evidence', status: 'warn' };
+    return { value: { matrix: m, matcher, unsure, ground, expected, yearGaps }, headline: `${yes.length}/${reqs.length} evidenced${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
 
   const evidence = mapped.matrix;
@@ -398,14 +421,16 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     const tried = new Set<string>();
     const rounds: CriticRound[] = [];
     const held = (r: TailoredResume) => Math.round(100 * evidenceScore(evidence, unitsOn(r)));
-    log('tool', 'evidenceScore(page) — a judge the optimizer never optimized against');
-    for (let round = 1; round <= 3; round++) {
+    const usable = mapped.matcher.informative;
+    if (usable) log('tool', 'evidenceScore(page) — a judge the optimizer never optimized against');
+    else log('think', 'The evidence matcher in use is no better than chance on the labelled set, so no proof is asked for and no evidence lift is claimed. Turn on the on-device model for this step.');
+    for (let round = 1; usable && round <= 3; round++) {
       const on = unitsOn(cur.resume);
       const asks = evidence.reqs
         .map((r, i) => ({ r, i, onBest: Math.max(0, ...[...on].map((u) => evidence.sim[i]![u]!)) }))
-        .filter((x) => x.r.context === 'required' && x.onBest < evidence.hi)
+        .filter((x) => x.r.context === 'required' && x.onBest <= evidence.hi)
         .flatMap((x) => {
-          const off = evidence.units.map((u, j) => ({ u, j, s: evidence.sim[x.i]![j]! })).filter((y) => y.u.kind === 'bullet' && !on.has(y.j) && y.s >= evidence.hi).sort((a, b) => b.s - a.s)[0];
+          const off = evidence.units.map((u, j) => ({ u, j, s: evidence.sim[x.i]![j]! })).filter((y) => y.u.kind === 'bullet' && !on.has(y.j) && y.s > evidence.hi).sort((a, b) => b.s - a.s)[0];
           return off ? [{ req: x.r.text, unit: off.u, sim: off.s }] : [];
         })
         .sort((a, b) => b.sim - a.sim);
@@ -419,7 +444,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       const before = held(cur.resume);
       const after = next ? held(next.resume) : before;
       const cost = next ? cur.screen.total - next.screen.total : Infinity;
-      const accepted = !!next && after > before && cost <= 4;
+      const accepted = !!next && after > before && cost <= CRITIC_MAX_COST;
       rounds.push({ round, ask: ask.req, line: ask.unit.text, accepted, heldBefore: before, heldAfter: after, screenCost: Number.isFinite(cost) ? cost : null });
       log(accepted ? 'ok' : 'think', `Round ${round}: "${short(ask.req, 50)}" has no proof on the page; asked for "${short(ask.unit.text, 50)}" → evidence ${before}→${after}, screeners ${cost >= 0 ? '−' : '+'}${Math.abs(Number.isFinite(cost) ? cost : 0)}: ${accepted ? 'accepted' : 'rejected'}`);
       tried.add(ask.unit.id);
@@ -429,21 +454,30 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       }
     }
     const base = unitsOn(swarm.baseline.resume);
-    const fin = unitsOn(cur.resume);
+    let fin = unitsOn(cur.resume);
     // The optimizer never saw the evidence matrix (though both reward the posting's skills, so they are related):
     // its lift is an independent check, not a held-out test. The critic then uses the matrix on purpose, so the
     // final lift is reported as a measured gain.
     const ciOptimizer = bootstrapLift(evidence, base, unitsOn((opt ?? champ).resume));
-    const ci = bootstrapLift(evidence, base, fin);
+    let ci = bootstrapLift(evidence, base, fin);
+    // If even after the critic's fixes the page proves less than the production default (the whole interval
+    // below zero), the production default ships instead: the screeners don't get to trade proof away.
+    if (usable && ci.hi < 0) {
+      log('warn', `The optimized page proves less than the production default (${sign(ci.mean)}, interval ${sign(ci.lo)} to ${sign(ci.hi)}), so the production default is kept.`);
+      cur = swarm.baseline;
+      fin = base;
+      ci = { mean: 0, lo: 0, hi: 0 };
+    }
     // A gap: no line on the whole resume reaches even "unsure" (unsure pairings are the person's call, not gaps).
-    const gaps = evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < evidence.lo).map((r) => r.text);
-    log('tool', 'bootstrapLift(1,000 resamples of the requirement lines)');
+    const gaps = !usable ? mapped.yearGaps : evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < evidence.lo).map((r) => r.text);
     const verdictOf = (c: typeof ci) => (c.lo > 0 ? ': a real gain' : c.hi < 0 ? ': worse, kept honest' : ': within noise');
-    log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Independent check of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% interval ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
+    if (usable) log('tool', 'bootstrapLift(1,000 resamples of the requirement lines)');
+    if (usable) log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Independent check of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% interval ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
     if (rounds.some((r) => r.accepted)) log(ci.lo > 0 ? 'ok' : 'think', `After the critic's fixes (it used this matrix, so this is not an independent check): ${sign(ci.mean)}, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${verdictOf(ci)}.`);
     // Robustness: the screener weights (0.4 / 0.35 / 0.25) are a choice. Would another choice pick another page?
     const subject = (opt ?? champ).resume;
-    const table = swarm.candidates.filter((c) => c.valid).map((c) => c.resume);
+    const table = swarm.candidates.filter((c) => c.valid).map((c) => screenParts(c.resume, lex, budget));
+    const me = screenParts(subject, lex, budget);
     const rand = rng(23);
     const gamma = () => -Math.log(1 - rand());
     let wins = 0;
@@ -451,18 +485,18 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       const g = [gamma(), gamma(), gamma()];
       const t = g[0]! + g[1]! + g[2]!;
       const w = [g[0]! / t, g[1]! / t, g[2]! / t] as const;
-      const mine = screenWith(subject, lex, budget, w);
-      if (table.every((r) => screenWith(r, lex, budget, w) <= mine + 1e-12)) wins++;
+      const mine = weighted(me, w);
+      if (table.every((r) => weighted(r, w) <= mine + 1e-12)) wins++;
     }
     const robust = wins / 1000;
     log('tool', 'robustness(1,000 random screener weightings)');
     log(robust >= 0.5 ? 'ok' : 'think', `The optimizer's page beats or ties all ${table.length} strategies under ${pct(robust)} of random screener weightings${robust < 0.5 ? ': which page is best depends on how the screeners are weighed' : ''}.`);
     // Counterfactuals: which lines hold up which proof (remove one line, re-score exactly).
-    const onPage = [...fin].filter((u) => evidence.units[u]!.kind === 'bullet' || evidence.units[u]!.kind === 'summary');
+    const onPage = !usable ? [] : [...fin].filter((u) => evidence.units[u]!.kind === 'bullet' || evidence.units[u]!.kind === 'summary');
     const loadBearing = onPage
       .map((u) => {
         const without = new Set([...fin].filter((x) => x !== u));
-        const lost = evidence.reqs.map((r, i) => ({ r, i, before: Math.max(0, ...[...fin].map((x) => evidence.sim[i]![x]!)), after: Math.max(0, ...[...without].map((x) => evidence.sim[i]![x]!)) })).filter((x) => x.before >= evidence.hi && x.after < evidence.hi).sort((a, b) => b.r.weight - a.r.weight)[0];
+        const lost = evidence.reqs.map((r, i) => ({ r, i, before: Math.max(0, ...[...fin].map((x) => evidence.sim[i]![x]!)), after: Math.max(0, ...[...without].map((x) => evidence.sim[i]![x]!)) })).filter((x) => x.before > evidence.hi && x.after <= evidence.hi).sort((a, b) => b.r.weight - a.r.weight)[0];
         return lost ? { line: evidence.units[u]!.text, req: lost.r.text, drop: Math.round(100 * (evidenceScore(evidence, fin) - evidenceScore(evidence, without))) } : null;
       })
       .filter((x): x is { line: string; req: string; drop: number } => x !== null)
@@ -470,7 +504,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       .slice(0, 3);
     for (const l of loadBearing) log('think', `Without "${short(l.line, 46)}", "${short(l.req, 40)}" loses its proof (evidence −${l.drop}).`);
     for (const g of gaps.slice(0, 4)) log('gap', `No line on the resume answers "${short(g, 70)}". Nothing is invented; this is for you to address.`);
-    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing }, headline: `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})`, status: ci.hi < 0 ? 'warn' : 'ok' };
+    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing, usable }, headline: usable ? `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})` : 'no evidence claims (matcher at chance)', status: usable ? 'ok' : 'warn' };
   });
 
   // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
@@ -541,11 +575,12 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     if (skills.match.score < 40) { call = 'skip'; why.push(`Skill matcher: fit ${skills.match.score}/100, below the 40 needed to apply`); }
     if (call !== 'skip') {
       if (checks.length) { call = 'review'; why.push(`Risk scanner: ${checks.map((c) => `${c.title} ("${short(c.evidence, 50)}")`).join(', ')}`); }
-      if (critic.gaps.length > 1) { call = 'review'; why.push(`Critic: ${critic.gaps.length} required lines nothing on the resume answers ("${short(critic.gaps[0]!, 50)}"…)`); }
+      if (critic.gaps.length >= REVIEW_AT_GAPS) { call = 'review'; why.push(`Critic: ${critic.gaps.length} required lines nothing on the resume answers ("${short(critic.gaps[0]!, 50)}"…)`); }
       if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push(`Odds model: ${odds.odds.toFixed(1)}× a typical application (weak)`); }
+      if (!mapped.expected) { call = 'review'; why.push('Evidence mapper: not checked, because word overlap alone is no better than chance (turn on the on-device model)'); }
       if (proof.violations.length) { call = 'review'; why.push(`Validator: refused ${proof.violations.length} line${proof.violations.length > 1 ? 's' : ''}`); }
     }
-    if (call === 'apply') why.push(`Skill matcher: fit ${skills.match.score}/100`, `Evidence mapper: ${evidence.pairs.filter((p) => p.call === 'yes').length}/${evidence.reqs.length} requirement lines evidenced`, `Validator: all ${proof.provenance.length} lines verified`);
+    if (call === 'apply') why.push(`Skill matcher: fit ${skills.match.score}/100`, `Evidence mapper: ${mapped.expected!.mean.toFixed(1)} of ${evidence.reqs.length} requirements expected met (${mapped.expected!.lo.toFixed(1)}–${mapped.expected!.hi.toFixed(1)})`, `Validator: all ${proof.provenance.length} lines verified`);
     const left = form.filter((r) => r.outcome === 'asks-you').length;
     const text = { apply: 'Strong match. The application is ready for your review', review: 'Worth a look, but read the flags first', skip: 'Skip this one' }[call];
     log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
@@ -554,7 +589,8 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
   });
 
   return {
-    job,verdict,
+    job,
+    verdict,
     person: { name: master.contact.name, fictional: person.fictional },
     agents: rec.runs,
     totalMs: now() - t0,
@@ -564,8 +600,9 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     odds,
     swarm,
     evidence,
-    matcher: mapped.matcher,
+    matcher: (({ predict: _predict, ...report }) => report)(mapped.matcher),
     unsure: mapped.unsure,
+    expected: mapped.expected,
     ground: mapped.ground,
     optimum: opt,
     critic,

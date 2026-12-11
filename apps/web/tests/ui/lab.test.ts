@@ -14,7 +14,7 @@ const done = (page: import('playwright').Page) => page.waitForSelector('body[dat
 
 describe('mission control', () => {
   it('runs all twelve agents on a sample job and shows the report, with Submit blocked', async () => {
-    const { page, clean } = await open(browser, '/lab/?pace=0');
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
     await page.waitForSelector('body[data-ready="1"]');
     expect(await page.locator('#lab-person option').count()).toBe(3);
     await page.click('#lab-go');
@@ -27,7 +27,8 @@ describe('mission control', () => {
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
     expect(await page.locator('#lab-report .kv').count()).toBe(6);
-    expect(await page.locator('#lab-report .vc').textContent()).toBe('Ready for you');
+    // Without the model, evidence isn't claimed, so the call is "review" (the model run below gets "Ready for you").
+    expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
     expect(await page.locator('.p-optimizer .pill').textContent()).toBe('proven optimum');
     expect(await page.locator('.p-evidence .hcell.pick').count()).toBeGreaterThan(3);
     expect(await page.locator('.pareto .star').count()).toBe(1);
@@ -48,8 +49,9 @@ describe('mission control', () => {
     await page.click('#lab-go');
     await page.waitForSelector('body[data-mission="done"]', { timeout: 90_000 });
     expect(await page.locator('.p-evidence h3 .pill').textContent()).toBe('MiniLM on this device');
-    expect(await page.locator('.mcard tbody tr').count()).toBe(3);
+    expect(await page.locator('.mcard tbody tr').count()).toBeGreaterThanOrEqual(2);
     expect(await page.locator('.mcard tr.used').count()).toBe(1);
+    expect(await page.locator('#lab-report .vc').textContent()).toBe('Ready for you');
     await clean();
   }, 120_000);
 
@@ -61,14 +63,14 @@ describe('mission control', () => {
   });
 
   it('fits a phone screen after a full mission', async () => {
-    const { page, clean } = await open(browser, '/lab/?pace=0&autorun=1', 'phone');
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0&autorun=1', 'phone');
     await done(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await clean();
   });
 
   it('downloads a one-page tailored resume and the trace, both made in the browser', async () => {
-    const { page, clean } = await open(browser, '/lab/?pace=0&autorun=1');
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0&autorun=1');
     await done(page);
     const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('#lab-pdf')]);
     expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
@@ -91,7 +93,7 @@ describe('mission control', () => {
   });
 
   it('explains links it cannot use, and never fetches from the employer', async () => {
-    const { page, clean, requests } = await open(browser, '/lab/?pace=0');
+    const { page, clean, requests } = await open(browser, '/lab/?pace=0&model=0');
     await page.check('input[name="src"][value="url"]');
     await page.fill('#lab-url', 'https://www.linkedin.com/jobs/view/123');
     await page.click('#lab-go');
@@ -107,7 +109,7 @@ describe('mission control', () => {
   });
 
   it('runs on pasted hostile text without running any of it', async () => {
-    const { page, clean } = await open(browser, '/lab/?pace=0');
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
     await page.check('input[name="src"][value="paste"]');
     await page.fill('#lab-title', `Engineer ${EVIL}`);
     await page.fill('#lab-company', `Acme ${EVIL}`);

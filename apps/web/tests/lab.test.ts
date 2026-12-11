@@ -63,7 +63,12 @@ describe('mission', () => {
       expect(m.critic.ci.lo).toBeLessThanOrEqual(m.critic.ci.mean);
       expect(m.critic.ci.hi).toBeGreaterThanOrEqual(m.critic.ci.mean);
       for (const r of m.critic.rounds) if (r.accepted) expect(r.heldAfter).toBeGreaterThan(r.heldBefore);
-      expect(m.verdict.call).toBe('apply');
+      // Without the on-device model, word overlap is at chance on the labelled set, so evidence isn't claimed and
+      // the call is "review", saying why (tests/lab-model.test.ts covers the same missions with the model).
+      expect(m.matcher.informative).toBe(false);
+      expect(m.expected).toBeNull();
+      expect(m.verdict.call).toBe('review');
+      expect(m.verdict.why.join(' ')).toMatch(/not checked/);
       // No guessed answers: salary and the felony question are left for the person.
       expect(m.form.find((r) => /salary/i.test(r.label))?.outcome).toBe('asks-you');
       expect(m.form.find((r) => /felony/i.test(r.label))?.outcome).toBe('asks-you');
@@ -101,6 +106,15 @@ describe('mission', () => {
     const i = m.evidence.reqs.findIndex((r) => /9\+ years/.test(r.text));
     expect(m.evidence.pairs[i]!.unit).toBeNull();
     expect(m.critic.gaps).toContain('9+ years of analytics experience');
+  });
+
+  it('a resume with missing role dates never shows "NaN" and never invents years', () => {
+    const own = personOf('swe', true);
+    own.master = structuredClone(own.master);
+    for (const e of own.master.experience) e.start = '' as typeof e.start;
+    const m = runMission(jobOf('swe'), own, { today: TODAY });
+    expect(JSON.stringify(m)).not.toMatch(/NaN/);
+    expect(m.evidence.units.some((u) => u.where === 'Role dates')).toBe(false);
   });
 
   it('the director skips a job in another line of work and asks for review when there are deal-breakers', () => {
@@ -207,6 +221,15 @@ describe('optimizer and critic', () => {
   it('reads "requires U.S. citizenship" as a deal-breaker', () => {
     const b = findBlockers(classifyLines('Requirements:\n- This role requires U.S. citizenship.\n- 3 years of Python'), { requiresSponsorship: false });
     expect(b.map((x) => x.kind)).toContain('citizenship');
+  });
+});
+
+describe('model pin', () => {
+  it('the build and the model script pin the same int8 model', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { MINILM_INT8_SHA256 } = await import('../src/lab/embed/card.ts');
+    const py = readFileSync(new URL('../scripts/fetch-model.py', import.meta.url), 'utf8');
+    expect(py).toContain(`INT8_SHA256 = "${MINILM_INT8_SHA256}"`);
   });
 });
 
