@@ -24,8 +24,8 @@ Clinical: BLS, ACLS, Epic
 EDUCATION
 Associate Degree in Nursing, Dallas College`),
 ).master;
-// The person names each employer on the resume page; the parser can't always split it from the city.
-master.experience[0]!.company = 'Hope Hospital';
+// The parser splits "Hope Hospital, Dallas, TX"; a role with no employer on file must still read right.
+master.experience[1]!.company = '';
 const resume = fromMaster(master);
 const letter = writeCoverLetter(resume, { company: 'Hope  Health', title: 'ICU  Nurse' });
 

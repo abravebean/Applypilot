@@ -14,6 +14,11 @@ export interface ResumeLine {
   x: number;
   /** Font size in points (0 when unknown). */
   size: number;
+  /**
+   * The line's columns, when wide gaps split it (a right-aligned city or date in a PDF, tabs or runs of
+   * spaces in pasted text). Only header lines use them; `text` stays the line's words, joined by one space.
+   */
+  cells?: string[];
 }
 
 export interface ResumeDraft {
@@ -39,22 +44,32 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
-    const rows = new Map<number, Array<{ x: number; str: string; size: number }>>();
-    for (const item of content.items as Array<{ str?: string; transform?: number[]; height?: number }>) {
+    const rows = new Map<number, Array<{ x: number; str: string; size: number; width: number }>>();
+    for (const item of content.items as Array<{ str?: string; transform?: number[]; height?: number; width?: number }>) {
       if (!item.str?.trim() || !item.transform) continue;
       const y = Math.round(item.transform[5]! / 2) * 2; // items on one baseline differ by a fraction of a point
       const row = rows.get(y) ?? [];
-      row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0 });
+      row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0, width: item.width ?? 0 });
       rows.set(y, row);
     }
     for (const y of [...rows.keys()].sort((a, b) => b - a)) {
       const row = rows.get(y)!.sort((a, b) => a.x - b.x);
-      const text = row
-        .map((r) => r.str)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      lines.push({ text, x: Math.round(row[0]!.x), size: Math.round(Math.max(...row.map((r) => r.size))) });
+      const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
+      const text = collapse(row.map((r) => r.str).join(' '));
+      // A gap wider than about two letters' width is a column break, never a space between words.
+      const cells: string[] = [];
+      let cell = '';
+      row.forEach((r, i) => {
+        const before = row[i - 1];
+        if (before && before.width > 0 && r.x - (before.x + before.width) > 1.5 * Math.max(before.size, 6)) {
+          cells.push(collapse(cell));
+          cell = '';
+        }
+        cell += ` ${r.str}`;
+      });
+      cells.push(collapse(cell));
+      const size = Math.round(Math.max(...row.map((r) => r.size)));
+      lines.push({ text, x: Math.round(row[0]!.x), size, ...withCells(cells) });
     }
   }
   return lines;
@@ -65,7 +80,12 @@ export function textLines(text: string): ResumeLine[] {
     .split(/\r?\n/)
     .map((l) => ({ raw: l, text: l.replace(/\s+/g, ' ').trim() }))
     .filter((l) => l.text)
-    .map((l) => ({ text: l.text, x: l.raw.search(/\S/) * 4, size: 0 }));
+    .map((l) => ({ text: l.text, x: l.raw.search(/\S/) * 4, size: 0, ...withCells(l.raw.trim().split(/\t+\s*|\s{2,}/)) }));
+}
+
+function withCells(cells: string[]): { cells?: string[] } {
+  const kept = cells.map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return kept.length > 1 ? { cells: kept } : {};
 }
 
 // ------------------------------------------------------------------ patterns
@@ -151,6 +171,8 @@ function blocks(lines: ResumeLine[]): Block[] {
     const glyph = BULLET.test(line.text);
     const indented = line.x > left + 6;
     const text = line.text.replace(BULLET, '').trim();
+    // Header lines keep their columns apart ("Acme Corp | San Francisco, CA"); bullets keep their words.
+    const headerText = line.cells && !glyph ? line.cells.join(' | ') : text;
     const continues =
       prev !== null && cur !== null && cur.bullets.length > 0 && !glyph && indented && (usesGlyphs || /^[a-z0-9(,&]/.test(text));
     if (continues) {
@@ -163,7 +185,7 @@ function blocks(lines: ResumeLine[]): Block[] {
         cur = { header: [], bullets: [] };
         out.push(cur);
       }
-      cur.header.push(text);
+      cur.header.push(headerText);
     }
     prev = line;
   }
@@ -191,6 +213,65 @@ function splitParts(s: string): string[] {
     .split(/\s*[|•·]\s*|\s+[–—-]\s+|\s{2,}/)
     .map((p) => p.trim().replace(/[,;]$/, ''))
     .filter(Boolean);
+}
+
+// Words that name a job. Used only to tell which of two header parts is the title and which the employer.
+const TITLE_WORD =
+  /\b(engineer|developer|programmer|analyst|manager|director|lead|head|chief|officer|president|vp|nurse|rn|lpn|cna|physician|therapist|pharmacist|technician|technologist|tech|assistant|associate|aide|specialist|coordinator|consultant|administrator|architect|scientist|researcher|designer|writer|editor|teacher|tutor|instructor|professor|intern|apprentice|representative|rep|agent|advisor|counselor|supervisor|foreman|operator|driver|mechanic|electrician|plumber|carpenter|welder|cashier|clerk|barista|server|cook|chef|bartender|host|hostess|receptionist|accountant|bookkeeper|auditor|recruiter|planner|buyer|owner|founder|volunteer|tester|sdet|qa|attendant|caregiver|paralegal|attorney|lawyer|secretary|dispatcher)s?\b/i;
+const looksLikeTitle = (s: string) => TITLE_WORD.test(s);
+
+const REMOTE = /^(remote|hybrid)$/i;
+const CITY_ST = '[A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\\s*[A-Z]{2}';
+const IS_CITY = new RegExp(`^${CITY_ST}$`);
+const ENDS_WITH_CITY = new RegExp(`^(.+?),\\s*(${CITY_ST}|[Rr]emote|REMOTE|[Hh]ybrid|HYBRID)$`);
+const ENDS_WITH_REMOTE = /^(.+?)\s*\((remote|hybrid)\)$/i;
+const RUNS_INTO_CITY = new RegExp(`\\s(${CITY_ST})$`);
+// Words that end employer names, never city names.
+const EMPLOYER_WORD =
+  /\b(inc|llc|llp|ltd|corp|corporation|company|co|group|hospital|clinic|health|healthcare|medical|center|bank|labs?|university|college|school|academy|store|stores|cafe|restaurant|bakery|pharmacy|systems|solutions|technologies|services|partners|agency|foundation|studios?)\b\.?/i;
+// "Registered Nurse, ER" and "Acme Corp Austin, TX" have the shape of "San Francisco, CA" but are not cities.
+const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(",")[0]!);
+
+/**
+ * Splits an experience header (dates already removed) into title, employer and location. Only separators
+ * the resume itself uses count: "|", " – ", a wide gap, ", " before a city, "(Remote)", " at ", " @ ".
+ * When an employer runs straight into a city ("Acme Corp Austin, TX") the split is unknowable, so the
+ * employer is left empty and `runTogether` names the text for the person to fix.
+ */
+function roleHeader(header: string): { title: string; company: string; location: string | null; runTogether?: string } {
+  const parts = splitParts(header).filter((p) => !/^(\d{4}|present)$/i.test(p));
+  let location: string | null = null;
+  let runTogether: string | undefined;
+  // The location is usually the last thing named, so look from the end.
+  for (let i = parts.length - 1; i >= 0 && location === null; i--) {
+    const p = parts[i]!;
+    if (REMOTE.test(p) || isCity(p)) {
+      location = p;
+      parts.splice(i, 1);
+      continue;
+    }
+    const m = p.match(ENDS_WITH_REMOTE) ?? p.match(ENDS_WITH_CITY);
+    if (m && (REMOTE.test(m[2]!) || isCity(m[2]!))) {
+      location = m[2]!;
+      parts[i] = m[1]!.trim();
+    }
+  }
+  if (location === null) {
+    const i = parts.findLastIndex((p) => RUNS_INTO_CITY.test(p) && !looksLikeTitle(p));
+    if (i >= 0) {
+      location = runTogether = parts[i]!;
+      parts.splice(i, 1);
+    }
+  }
+  if (parts.length === 1) {
+    const m = parts[0]!.match(/^(.+?)\s+(?:@|at)\s+(.+)$/);
+    if (m && looksLikeTitle(m[1]!)) parts.splice(0, 1, m[1]!, m[2]!);
+  }
+  // "Acme Corp" then "QA Analyst": the part that names a job is the title.
+  const isTitle = (s: string) => looksLikeTitle(s) && !EMPLOYER_WORD.test(s);
+  if (parts.length >= 2 && !looksLikeTitle(parts[0]!) && isTitle(parts[1]!)) parts.splice(0, 2, parts[1]!, parts[0]!);
+  const [title = '', company = ''] = parts;
+  return { title, company, location, ...(runTogether ? { runTogether } : {}) };
 }
 
 export function parseResume(lines: ResumeLine[]): ResumeDraft {
@@ -262,13 +343,11 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   for (const b of blocks(sections.get('experience') ?? [])) {
     const headerText = b.header.join(' | ');
     const range = headerText.match(RANGE);
-    const parts = splitParts(headerText.replace(RANGE, ' ')).filter((p) => !/^(\d{4}|present)$/i.test(p));
-    const locIdx = parts.findIndex((p) => CITY_STATE.test(p) || /^remote$/i.test(p) || /^hybrid$/i.test(p));
-    const loc = locIdx >= 0 ? parts.splice(locIdx, 1)[0]! : null;
-    const [title = '', company = ''] = parts;
+    const { title, company, location: loc, runTogether } = roleHeader(headerText.replace(RANGE, ' '));
     const label = `${title || '?'} at ${company || '?'}`;
     if (!range) warnings.push(`${label}: no date range found; enter its start and end below.`);
-    if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
+    if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
+    else if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
     if (!b.bullets.length) {
       warnings.push(`${label}: no bullet points found under this role; it was left out.`);
       continue;
