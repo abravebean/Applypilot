@@ -1,0 +1,54 @@
+/**
+ * The on-device model (MiniLM int8) end to end in Node: tokenizer + ONNX Runtime + calibrated matcher.
+ * Skips when scripts/fetch-model.py hasn't built apps/web/.model (CI builds it; the site works without it).
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import * as ort from 'onnxruntime-web';
+import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
+import { cosine, loadEmbedder, type Ort } from '../src/lab/embed/minilm.ts';
+import { parseVocab } from '../src/lab/embed/wordpiece.ts';
+import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
+import { runMission, textsToEmbed } from '../src/lab/mission.ts';
+import { trainMatcher } from '../src/lab/calibrate.ts';
+import { EVAL_TEXTS } from '../src/lab/eval-set.ts';
+
+const dir = join(import.meta.dirname, '../.model');
+const has = existsSync(join(dir, 'model.json'));
+
+describe.skipIf(!has)('on-device model', () => {
+  const load = async () => {
+    (ort as unknown as { env: { wasm: { numThreads: number } } }).env.wasm.numThreads = 1;
+    return loadEmbedder(ort as unknown as Ort, readFileSync(join(dir, 'minilm-int8.onnx')), parseVocab(readFileSync(join(dir, 'vocab.txt'), 'utf8')));
+  };
+
+  it('ranks meaning over shared words, and the fused matcher beats lexical on held-out pairs', async () => {
+    const e = await load();
+    const [req, yes, pun] = await e.embed(['Active Texas RN license', 'Registered nurse, licensed by the Texas Board of Nursing', 'Repaired Texas Instruments calculators for a school district']);
+    expect(cosine(req!, yes!)).toBeGreaterThan(cosine(req!, pun!));
+    const vs = await e.embed(EVAL_TEXTS);
+    const by = new Map(EVAL_TEXTS.map((t, i) => [t, vs[i]!]));
+    const m = trainMatcher((a, b) => cosine(by.get(a)!, by.get(b)!));
+    expect(m.mode).toBe('semantic');
+    expect(m.test.auc).toBeGreaterThan(m.lexicalTest.auc + 0.15);
+    expect(m.test.recall).toBeGreaterThan(0.8);
+    expect(m.weights.slice(1).every((w) => w >= 0)).toBe(true);
+  }, 60_000);
+
+  it('runs every persona mission in semantic mode with the same safety outcomes', async () => {
+    const e = await load();
+    for (const p of PERSONAS) {
+      const j = SAMPLE_JOBS.find((x) => x.persona === p.id)!;
+      const cfg = configFromSetup(p.setup);
+      const texts = textsToEmbed(j, cfg.master);
+      const vs = await e.embed(texts);
+      const by = new Map(texts.map((t, i) => [t, vs[i]!]));
+      const m = runMission({ ...j, posted: '2026-12-09', url: '' }, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', cosine: (a, b) => (by.has(a) && by.has(b) ? cosine(by.get(a)!, by.get(b)!) : undefined) });
+      expect(m.matcher.mode).toBe('semantic');
+      expect(m.violations).toEqual([]);
+      expect(m.verified).toBe(m.provenance.length);
+      expect(m.agents.find((a) => a.id === 'pilot')!.lines.at(-1)).toMatchObject({ kind: 'stop', text: expect.stringContaining('Submit: not pressed') });
+    }
+  }, 60_000);
+});

@@ -48,6 +48,24 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
 
+      # Mission control's optional on-device model (MiniLM, checked against a pinned SHA-256, quantized to int8).
+      # Cached by the script's hash; if it can't be fetched, the site builds without it and the lab runs lexical.
+      - name: Restore on-device model
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.model
+          key: minilm-${{ hashFiles('apps/web/scripts/fetch-model.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.model.outputs.cache-hit != 'true'
+        with: { python-version: '3.12' }
+      - name: Build on-device model
+        if: steps.model.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          pip install onnxruntime==1.29.0 onnx==1.23.2 numpy tokenizers==0.23.3
+          python3 apps/web/scripts/fetch-model.py
+
       - run: npx playwright install --with-deps chromium
       - name: Test crawler and site (including hostile job text in a real browser)
         run: |

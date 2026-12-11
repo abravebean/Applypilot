@@ -37,9 +37,9 @@ function manager(r: TailoredResume, lex: Lexicon): number {
 function skim(r: TailoredResume, lex: Lexicon): number {
   const top = [r.summary.text, ...r.experience.map((e) => e.bullets[0]?.text ?? '')];
   const cover = lex.total ? Math.min(1, weightOf(top.flatMap((t) => skillsIn(t, lex)), lex) / lex.total) : 0.5;
-  return 0.7 * cover + 0.3 * titleOverlap(r, lex);
+  return 0.7 * cover + 0.3 * titleOverlap(r.experience[0]?.title ?? '', lex);
 }
-const titleOverlap = (r: TailoredResume, lex: Lexicon) => Math.min(1, 1.5 * ([...words(r.experience[0]?.title ?? '')].filter((w) => lex.titleWords.has(w)).length / Math.max(1, lex.titleWords.size)));
+const titleOverlap = (title: string, lex: Lexicon) => Math.min(1, 1.5 * ([...words(title)].filter((w) => lex.titleWords.has(w)).length / Math.max(1, lex.titleWords.size)));
 const combine = (a: number, m: number, s: number, fill: number) => Math.round(100 * (0.4 * a + 0.35 * m + 0.25 * s) * (0.8 + 0.2 * fill));
 
 export function screen(r: TailoredResume, lex: Lexicon, budget: number): Screen {
@@ -77,8 +77,8 @@ function* subsets(lines: Line[], min: number, max: number, start = 0, cur: Line[
   for (let i = start; i < lines.length; i++) yield* subsets(lines, min, max, i + 1, [...cur, lines[i]!]);
 }
 const choose = (n: number, k: number) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return r; };
-/** Pages per section: every subset, times the choice of which line leads (the skim reads the first line). */
-const count = (s: Section) => { let c = 0; for (let k = s.min; k <= Math.min(s.max, s.lines.length); k++) c += choose(s.lines.length, k) * Math.max(1, k); return c; };
+/** Pages per section: every subset, times (for roles) the choice of which line leads, since the skim reads it. */
+const count = (s: Section) => { let c = 0; for (let k = s.min; k <= Math.min(s.max, s.lines.length); k++) c += choose(s.lines.length, k) * (s.kind === 'experience' ? Math.max(1, k) : 1); return c; };
 
 /**
  * `force`: line ids ("<section>:<line>") that must be on the page (the critic's requests).
@@ -100,19 +100,22 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
   let complete = true;
   const total = () => sections.reduce((n, s) => n * count(s), summaries.length);
   while (total() > LIMIT) {
-    const big = [...sections].sort((a, b) => count(b) - count(a))[0]!;
-    const drop = [...big.lines].reverse().find((l) => !force.has(`${big.id}:${l.id}`));
-    if (!drop || big.lines.length <= big.min) break;
-    big.lines = big.lines.filter((l) => l !== drop);
+    // The section with the most options that still has a line it may drop (not forced, above its minimum).
+    const cut = [...sections]
+      .sort((a, b) => count(b) - count(a))
+      .map((s) => ({ s, drop: s.lines.length > Math.max(1, s.min) ? [...s.lines].reverse().find((l) => !force.has(`${s.id}:${l.id}`)) : undefined }))
+      .find((x) => x.drop);
+    if (!cut) break;
+    cut.s.lines = cut.s.lines.filter((l) => l !== cut.drop);
     complete = false;
   }
   // Each option is a subset with one of its lines leading; the rest follow in value order.
   const options = sections.map((s) =>
     [...subsets(s.lines, s.min, s.max)]
       .filter((sub) => [...force].every((f) => !f.startsWith(`${s.id}:`) || sub.some((l) => `${s.id}:${l.id}` === f)))
-      .flatMap((sub) => (sub.length < 2 ? [sub] : sub.map((lead) => [lead, ...sub.filter((l) => l !== lead)]))),
+      .flatMap((sub) => (s.kind !== 'experience' || sub.length < 2 ? [sub] : sub.map((lead) => [lead, ...sub.filter((l) => l !== lead)]))),
   );
-  const titleTerm = titleOverlap({ experience: master.experience.map((e) => ({ title: e.title })) } as unknown as TailoredResume, lex);
+  const titleTerm = titleOverlap(master.experience[0]?.title ?? '', lex);
 
   const counts = new Int32Array(weights.length);
   const topCounts = new Int32Array(weights.length);

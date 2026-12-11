@@ -10,6 +10,7 @@ import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import type { AgentRun, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume } from './local.ts';
+import type { Embedder, Ort } from '../lab/embed/minilm.ts';
 
 const { base, day } = boot();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -23,6 +24,81 @@ const SOURCES: readonly Source[] = ['sample', 'live', 'url', 'paste'];
 const isSource = (v: unknown): v is Source => SOURCES.includes(v as Source);
 
 const engine = () => Promise.all([import('../lab/mission.ts'), import('@applypilot/core/onboard/setup.ts')]);
+
+// ---------------------------------------------------------------- on-device model
+
+interface ModelCard { name: string; license: string; source: string; sha256: string; bytes: number; worstCosineVsFp32: number }
+const MODEL = `${base}models/minilm/`;
+let card: ModelCard | null = null;
+let embedder: Promise<Embedder> | null = null;
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+/** Download with a progress callback (bytes so far). */
+async function bytesOf(url: string, onBytes: (n: number) => void): Promise<Uint8Array<ArrayBuffer>> {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`${res.status}`);
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (const reader = res.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    onBytes((n += value.length));
+  }
+  const all = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) (all.set(p, at), (at += p.length));
+  return all;
+}
+
+/** Loads ONNX Runtime and the model from this site, checks the model's SHA-256, and keeps it for later runs. */
+function loadModel(onStatus: (t: string) => void): Promise<Embedder> {
+  embedder ??= (async () => {
+    const c = card!;
+    let live = true;
+    const say = (t: string) => live && onStatus(t);
+    const mb = (n: number) => (n / 1e6).toFixed(1);
+    // The runtime is a file on this site, imported at run time so the page bundle stays small.
+    const ortUrl = `${base}ort/ort.wasm.min.mjs`;
+    const [ort, model, vocabText, { loadEmbedder }, { parseVocab }] = await Promise.all([
+      import(/* webpackIgnore: true */ ortUrl) as Promise<Ort & { env: { wasm: { wasmPaths: string; numThreads: number } } }>,
+      bytesOf(`${MODEL}minilm-int8.onnx`, (n) => say(`Downloading the on-device model: ${mb(n)} of ${mb(c.bytes)} MB…`)),
+      fetch(`${MODEL}vocab.txt`).then((r) => r.text()),
+      import('../lab/embed/minilm.ts'),
+      import('../lab/embed/wordpiece.ts'),
+    ]).finally(() => (live = false));
+    if (hex(await crypto.subtle.digest('SHA-256', model)) !== c.sha256) throw new Error('model checksum mismatch');
+    ort.env.wasm.wasmPaths = `${base}ort/`;
+    ort.env.wasm.numThreads = 1;
+    onStatus('Starting the model on this device…');
+    return loadEmbedder(ort, model, parseVocab(vocabText));
+  })();
+  embedder.catch(() => (embedder = null));
+  return embedder;
+}
+
+/** Shows the model switch only when this build ships the model. */
+async function offerModel() {
+  try {
+    const r = await fetch(`${MODEL}model.json`);
+    if (!r.ok) return;
+    card = (await r.json()) as ModelCard;
+    const box = $('#lab-model-box');
+    box.hidden = false;
+    $('#lab-model-size').textContent = `${Math.round((card.bytes + 15e6) / 1e6)} MB, once`;
+    if (params.get('model') === '1') $<HTMLInputElement>('#lab-model').checked = true;
+  } catch {
+    // No model in this build: the lexical matcher runs.
+  }
+}
+
+const dot = (a: Float32Array, b: Float32Array) => {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!;
+  return s;
+};
 
 // ---------------------------------------------------------------- inputs
 
@@ -163,13 +239,17 @@ ${ev.reqs.map((r, i) => {
     }).join('')}<td class="be">${p.unit !== null ? `${esc(cut(ev.units[p.unit]!.text, 64))} <span class="muted">${p.sim.toFixed(2)}</span>` : '<span class="ask">no evidence</span>'}</td></tr>`;
   }).join('')}
 </tbody></table></div>
-<ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol>`;
+<ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol>
+<ol class="pairs" aria-label="Each requirement and its best evidence">${ev.reqs.map((r, i) => {
+    const p = ev.pairs[i]!;
+    return `<li class="ctx-${r.context}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b style="--s:${p.sim.toFixed(2)}">${p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
+  }).join('')}</ol>`;
 }
 
 function interval(ci: { mean: number; lo: number; hi: number }) {
   const span = Math.max(4, Math.abs(ci.lo), Math.abs(ci.hi)) * 1.25;
   const X = (v: number) => (150 + (v / span) * 135).toFixed(1);
-  return `<svg viewBox="0 0 300 50" class="ci" role="img" aria-label="Held-out lift ${signed(ci.mean)} points, 95% interval ${signed(ci.lo)} to ${signed(ci.hi)}">
+  return `<svg viewBox="0 0 300 50" class="ci" role="img" aria-label="Evidence lift ${signed(ci.mean)} points, 95% interval ${signed(ci.lo)} to ${signed(ci.hi)}">
 <line x1="10" y1="26" x2="290" y2="26" class="ax"/><line x1="150" y1="12" x2="150" y2="40" class="zero"/>
 <line x1="${X(ci.lo)}" y1="26" x2="${X(ci.hi)}" y2="26" class="band"/><circle cx="${X(ci.mean)}" cy="26" r="5" class="mean"/>
 <text x="150" y="49" text-anchor="middle" class="lbl">0</text><text x="${X(ci.lo)}" y="12" text-anchor="middle" class="lbl">${signed(ci.lo)}</text><text x="${X(ci.hi)}" y="12" text-anchor="middle" class="lbl">${signed(ci.hi)}</text></svg>`;
@@ -190,7 +270,7 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
 <p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it.</p>`;
   },
-  evidence: (m) => `<h3>Evidence matrix <span class="pill">held out</span></h3><p class="muted small">Each requirement line against each resume line (character-trigram TF-IDF, word overlap, skill links), then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}`,
+  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (sentence embeddings from a neural model running in this tab, fused with trigram TF-IDF, word overlap and skill links by a calibrated logistic model)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${modelCard(m)}`,
   swarm: (m) => {
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
@@ -208,8 +288,8 @@ ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="
   },
   critic: (m) => {
     const c = m.critic;
-    return `<h3>Critic <span class="pill">held-out judge</span></h3>
-<p class="muted small">Scores pages with the evidence matrix, which the optimizer never optimized for, so the lift isn’t graded by its own yardstick. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
+    return `<h3>Critic <span class="pill">evidence judge</span></h3>
+<p class="muted small">Scores pages with the evidence matrix. The optimizer never saw it, so its page’s lift (${signed(c.ciOptimizer.mean)}, 95% interval ${signed(c.ciOptimizer.lo)} to ${signed(c.ciOptimizer.hi)}) is a held-out test. The critic then uses the matrix on purpose to fill must-have gaps, so the final number below is a measured gain, not a held-out one. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
 <div class="crit"><div><p class="big ${c.ci.lo > 0 ? 'up' : ''}">${signed(c.ci.mean)}<small> points vs the production default</small></p>${interval(c.ci)}<p class="muted small">95% interval ${signed(c.ci.lo)} to ${signed(c.ci.hi)}: ${c.ci.lo > 0 ? 'a real gain' : c.ci.hi < 0 ? 'a loss, reported as is' : 'within noise, reported as is'}.</p></div>
 <div>${c.rounds.length ? `<ol class="moves">${c.rounds.map((r) => `<li class="${r.accepted ? 'acc' : 'rej'}">${r.accepted ? 'Accepted' : 'Rejected'}: “${esc(cut(r.ask, 80))}” → asked for “${esc(cut(r.line, 80))}” (evidence ${r.heldBefore}→${r.heldAfter}${r.screenCost === null ? '' : `, screeners ${r.screenCost > 0 ? '−' : '+'}${Math.abs(r.screenCost)}`})</li>`).join('')}</ol>` : '<p class="okline small">Every must-have the resume can answer is answered on the page.</p>'}
 ${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (nothing is invented; these are yours to address):</p><ul class="gaps">${c.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}</div></div>`;
@@ -222,6 +302,15 @@ ${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (n
 <table class="form-t"><tbody>${m.form.map((r) => `<tr class="o-${r.outcome}"><th scope="row">${esc(r.label)}${r.required ? ' <span aria-label="required">*</span>' : ''}</th><td>${r.outcome === 'filled' ? esc(cut(r.value, 70)) : r.outcome === 'asks-you' ? '<span class="ask">Left for you</span>' : '<span class="muted">Skipped</span>'}<span class="muted small">${esc(r.why)}</span></td></tr>`).join('')}</tbody></table>
 <p class="wall"><button class="btn" type="button" disabled aria-describedby="wall-why">Submit</button><span id="wall-why">Blocked. Nothing is ever sent from this page; a real submission needs the person.</span></p>`,
 };
+
+function modelCard(m: Mission): string {
+  const { test, lexicalTest, mode, weights } = m.matcher;
+  const row = (name: string, t: typeof test) => `<tr><th scope="row">${name}</th><td class="num">${t.auc.toFixed(2)}</td><td class="num">${pct(t.precision)}</td><td class="num">${pct(t.recall)}</td><td class="num">${t.f1.toFixed(2)}</td></tr>`;
+  return `<details class="mcard"${mode === 'semantic' ? ' open' : ''}><summary>Model card: how well the matcher tells proof from look-alikes</summary>
+<table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F1</th></tr></thead><tbody>${mode === 'semantic' ? row('MiniLM + lexical', test) : ''}${row('Lexical only', lexicalTest)}</tbody></table>
+<p class="muted small">Scored on held-out pairs from a hand-labelled set of 46 fictional requirements (each with a true proof line, a pun that shares its words but not its meaning, and two unrelated lines), split by requirement: half trains, half tests. ${mode === 'semantic' ? `Weights, all non-negative so more similarity never lowers a score: ${weights.map((w) => w.toFixed(2)).join(', ')} (bias, lexical, semantic, both).` : 'Turn on the on-device model to see the neural matcher’s numbers.'}</p>
+${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). SHA-256 <code>${esc(card.sha256.slice(0, 16))}…</code>, checked in your browser before it runs. It runs with ONNX Runtime WebAssembly in this tab; no text leaves the page.</p>` : ''}</details>`;
+}
 
 function panel(a: AgentRun, m: Mission) {
   const html = PANELS[a.id]?.(m);
@@ -278,11 +367,11 @@ const CALL = { apply: 'Ready for you', review: 'Review first', skip: 'Skip' } as
 function report(m: Mission, fast: boolean) {
   const v = m.verdict;
   const kpis: Array<[number, (n: number) => string, string]> = [
-    [m.fit.score, (n) => String(Math.round(n)), 'fit / 100'],
+    [m.fit.score, (n) => String(Math.round(n)), 'skill fit / 100'],
     [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds'],
     [m.evidence.pairs.filter((p) => p.unit !== null).length, (n) => `${Math.round(n)}/${m.evidence.reqs.length}`, 'requirements evidenced'],
     [m.optimum?.searched ?? 0, (n) => Math.round(n).toLocaleString('en-US'), 'pages searched'],
-    [m.critic.ci.mean, (n) => signed(n), 'held-out lift (points)'],
+    [m.critic.ci.mean, (n) => signed(n), 'evidence lift (points)'],
     [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
@@ -295,6 +384,7 @@ function report(m: Mission, fast: boolean) {
 // ---------------------------------------------------------------- the run
 
 let runId = 0;
+let fellBack = false;
 async function launch(scroll: boolean) {
   const id = ++runId;
   const status = $('#lab-status');
@@ -310,13 +400,47 @@ async function launch(scroll: boolean) {
     }
     status.textContent = 'Loading the job…';
     const job = await resolveJob(choice);
+    const url = $<HTMLInputElement>('#lab-url');
+    url.removeAttribute('aria-invalid');
     if (typeof job === 'string') {
       status.textContent = job;
+      if ($<HTMLInputElement>('input[name="src"]:checked')?.value === 'url') {
+        url.setAttribute('aria-invalid', 'true');
+        url.setAttribute('aria-describedby', 'lab-status');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ghost small';
+        b.textContent = 'Paste the text instead';
+        b.onclick = () => {
+          $<HTMLInputElement>('input[name="src"][value="paste"]').checked = true;
+          syncSource();
+          $('#lab-text').focus();
+        };
+        status.append(' ', b);
+      }
       return;
     }
-    const [{ runMission }] = await engine();
+    const [{ runMission, textsToEmbed }] = await engine();
+    fellBack = false;
+    let cosine: ((a: string, b: string) => number | undefined) | undefined;
+    if (card && $<HTMLInputElement>('#lab-model').checked) {
+      try {
+        const emb = await loadModel((t) => (status.textContent = t));
+        status.textContent = 'Embedding the posting and the resume on this device…';
+        const texts = textsToEmbed(job, person.master);
+        const vecs = await emb.embed(texts);
+        const by = new Map(texts.map((t, i) => [t, vecs[i]!]));
+        cosine = (a, b) => {
+          const x = by.get(a);
+          const y = by.get(b);
+          return x && y ? dot(x, y) : undefined;
+        };
+      } catch {
+        fellBack = true;
+      }
+    }
     try {
-      m = runMission(job, person, { today: day });
+      m = runMission(job, person, { today: day, cosine });
     } catch (e) {
       status.textContent = `This resume can’t be tailored yet: ${e instanceof Error ? e.message.slice(0, 160) : 'check it on the resume page'}.`;
       return;
@@ -338,13 +462,17 @@ async function launch(scroll: boolean) {
   $('#lab-report-body').innerHTML = '<p class="verdict"><span class="vc">Running</span> Agents at work…</p>';
   $('#lab-target').innerHTML = `<span class="muted">Target</span> <strong>${esc(m.job.title)}</strong> · ${esc(m.job.company)}${m.job.url && m.job.url !== '#' ? ` · <a href="${esc(m.job.url)}" rel="noopener nofollow" target="_blank">posting ↗</a>` : ''} <span class="muted">· Candidate</span> <strong>${esc(m.person.name)}</strong>${m.person.fictional ? ' <span class="pill">fictional</span>' : ' <span class="pill ok">your resume</span>'}`;
   if (scroll) stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-  status.textContent = `Computed in ${ms(m.totalMs)}. Replaying the trace…`;
+  status.textContent = `${fellBack ? 'The on-device model couldn’t start in this browser, so the lexical matcher ran. ' : ''}Computed in ${ms(m.totalMs)}. Replaying the trace…`;
   const fast = reduced || $<HTMLInputElement>('#lab-instant').checked;
   const pace = params.has('pace') && Number.isFinite(paceParam) ? Math.max(0, Math.min(500, paceParam)) : fast ? 0 : 24;
+  const stages = [...document.querySelectorAll<HTMLElement>('.pipe .stg li')];
   for (let i = 0; i < m.agents.length; i++) {
     if (id !== runId) return;
     const a = m.agents[i]!;
     rail(m, i);
+    stages.forEach((el, j) => el.classList.toggle('on', j === i));
+    stages.forEach((el, j) => el.classList.toggle('did', j < i));
+    $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">Running</span> Agent ${i + 1} of ${m.agents.length}: ${esc(a.name)}</p><div class="prog" role="progressbar" aria-label="Mission progress" aria-valuemin="0" aria-valuemax="${m.agents.length}" aria-valuenow="${i}"><i style="width:${((100 * i) / m.agents.length).toFixed(1)}%"></i></div>`;
     for (const old of document.querySelectorAll('#lab-log .cur')) old.classList.remove('cur');
     for (const l of a.lines) {
       line(l.kind, l.text, a.name);
@@ -355,6 +483,7 @@ async function launch(scroll: boolean) {
     if (pace) await sleep(pace * 3);
   }
   rail(m, m.agents.length);
+  for (const el of stages) (el.classList.remove('on'), el.classList.add('did'));
   report(m, fast || !pace);
   $('#lab-trace').onclick = () => exportTrace(m);
   status.textContent = `Done: ${m.agents.length} agents, ${m.agents.reduce((n, a) => n + a.lines.length, 0)} trace lines, ${ms(m.totalMs)} of compute in your browser.`;
@@ -384,6 +513,7 @@ function init() {
     void launch(true);
   });
   document.body.dataset.ready = '1';
+  void offerModel();
   // Fetch the engine once the page has painted, so Launch is instant.
   const warm = () => void engine().catch(() => undefined);
   if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 1500 });

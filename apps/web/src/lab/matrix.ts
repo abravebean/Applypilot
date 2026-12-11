@@ -1,12 +1,9 @@
 /**
- * The evidence matrix: how well each line of the person's resume answers each requirement line of the
- * posting, by meaning-bearing overlap rather than a fixed skill list. It never writes anything: it only
- * scores pairs of existing lines, so the validator's guarantee is untouched.
- *
- * Similarity of two lines = 0.45 · cosine of character-trigram TF-IDF vectors (catches "licensed" ~ "license",
- * "Texas RN" ~ "RN license (Texas)") + 0.35 · IDF-weighted share of the requirement's word stems the
- * evidence has + 0.35 if both name the same canonical skill (implied skills count), capped at 1.
- * IDF comes from the posting and the resume together, so words every line uses ("experience") count little.
+ * The evidence matrix: how likely each line of the person's resume is to show what each requirement line
+ * of the posting asks. It never writes anything: it only scores pairs of existing lines, so the validator's
+ * guarantee is untouched. Scores come from a lexical similarity (below) and, when the on-device sentence
+ * model has run, its cosine; a logistic model trained on labelled pairs (calibrate.ts) turns them into a
+ * probability.
  *
  * Pairing: each requirement gets its own piece of evidence by solving the assignment problem (Hungarian
  * algorithm, maximum total similarity), so one generic line can't claim every requirement.
@@ -32,58 +29,72 @@ function trigrams(s: string): Map<string, number> {
 export interface Matrix {
   reqs: Requirement[];
   units: Unit[];
-  /** sim[r][u] in 0..1 */
+  /** sim[r][u]: the matcher's probability that unit u shows what requirement r asks (0..1). */
   sim: number[][];
-  /** The assignment: one distinct unit per requirement (null when nothing is close enough). */
+  /** The lexical score behind each probability, and the sentence-model cosine when the model ran. */
+  lex: number[][];
+  sem: number[][] | null;
+  /** The assignment: one distinct unit per requirement (null when nothing is likely enough). */
   pairs: Pair[];
 }
 
-/** Similarity at or above this counts as evidence. */
-export const COVERED = 0.34;
+/** A pairing counts as evidence at or above this probability. */
+export const COVERED = 0.5;
 
-export function buildMatrix(reqs: Requirement[], units: Unit[], extra: readonly SkillDef[]): Matrix {
-  const docs = [...reqs.map((r) => r.text), ...units.map((u) => u.text)];
-  const grams = docs.map(trigrams);
-  const stems = docs.map((d) => new Set(wordsOf(d)));
-  const skills = docs.map((d) => withImplied(findSkills(d, extra)));
+/**
+ * Lexical similarity of every line in `a` to every line in `b`: 0.45 · cosine of character-trigram TF-IDF
+ * vectors + 0.35 · IDF-weighted share of a's word stems found in b + 0.35 if both name the same canonical
+ * skill (implied skills count), capped at 1. IDF comes from `corpus` (default: a and b together).
+ */
+export function lexicalMatrix(a: readonly string[], b: readonly string[], extra: readonly SkillDef[], corpus: readonly string[] = [...a, ...b]): number[][] {
   const df = new Map<string, number>();
   const wdf = new Map<string, number>();
-  for (const g of grams) for (const k of g.keys()) df.set(k, (df.get(k) ?? 0) + 1);
-  for (const s of stems) for (const k of s) wdf.set(k, (wdf.get(k) ?? 0) + 1);
-  const n = docs.length;
-  const idf = (d: number) => Math.log(1 + n / d);
-  const vecs = grams.map((g) => {
+  for (const d of corpus) {
+    for (const k of trigrams(d).keys()) df.set(k, (df.get(k) ?? 0) + 1);
+    for (const k of new Set(wordsOf(d))) wdf.set(k, (wdf.get(k) ?? 0) + 1);
+  }
+  const n = corpus.length;
+  const idf = (d: number | undefined) => Math.log(1 + n / (d ?? 1));
+  const vec = (text: string) => {
     const v = new Map<string, number>();
     let norm = 0;
-    for (const [k, c] of g) {
-      const x = (1 + Math.log(c)) * idf(df.get(k)!);
+    for (const [k, c] of trigrams(text)) {
+      const x = (1 + Math.log(c)) * idf(df.get(k));
       v.set(k, x);
       norm += x * x;
     }
-    return { v, norm: Math.sqrt(norm) || 1 };
-  });
-  const cos = (a: number, b: number) => {
-    const [x, y] = vecs[a]!.v.size < vecs[b]!.v.size ? [vecs[a]!, vecs[b]!] : [vecs[b]!, vecs[a]!];
-    let dot = 0;
-    for (const [k, w] of x.v) dot += w * (y.v.get(k) ?? 0);
-    return dot / (x.norm * y.norm);
+    return { v, norm: Math.sqrt(norm) || 1, stems: new Set(wordsOf(text)), skills: withImplied(findSkills(text, extra)) };
   };
-  const sim = reqs.map((_, r) =>
-    units.map((_, j) => {
-      const u = reqs.length + j;
-      const rs = stems[r]!;
+  const A = a.map(vec);
+  const B = b.map(vec);
+  return A.map((x) =>
+    B.map((y) => {
+      const [s, l] = x.v.size < y.v.size ? [x, y] : [y, x];
+      let dot = 0;
+      for (const [k, w] of s.v) dot += w * (l.v.get(k) ?? 0);
       let have = 0;
       let all = 0;
-      for (const w of rs) {
-        const x = idf(wdf.get(w)!);
-        all += x;
-        if (stems[u]!.has(w)) have += x;
+      for (const w of x.stems) {
+        const f = idf(wdf.get(w));
+        all += f;
+        if (y.stems.has(w)) have += f;
       }
-      const shared = [...skills[r]!].some((s) => skills[u]!.has(s));
-      return Math.min(1, 0.45 * cos(r, u) + 0.35 * (all ? have / all : 0) + (shared ? 0.35 : 0));
+      const shared = [...x.skills].some((k) => y.skills.has(k));
+      return Math.min(1, 0.45 * (dot / (x.norm * y.norm)) + 0.35 * (all ? have / all : 0) + (shared ? 0.35 : 0));
     }),
   );
-  const m: Matrix = { reqs, units, sim, pairs: [] };
+}
+
+/** Turns scores into a probability of "this line is evidence"; trained by calibrate.ts. */
+export interface Scorer { predict(lex: number, sem: number | null): number }
+
+export function buildMatrix(reqs: Requirement[], units: Unit[], extra: readonly SkillDef[], scorer: Scorer, sem: number[][] | null = null): Matrix {
+  const lex = lexicalMatrix(reqs.map((r) => r.text), units.map((u) => u.text), extra);
+  const sim = lex.map((row, r) => row.map((l, u) => {
+    const c = sem?.[r]?.[u];
+    return scorer.predict(l, c !== undefined && Number.isFinite(c) ? c : null);
+  }));
+  const m: Matrix = { reqs, units, sim, lex, sem, pairs: [] };
   m.pairs = solveMatrix(m);
   return m;
 }
@@ -163,7 +174,7 @@ export function evidenceScore(m: Matrix, unitIds: ReadonlySet<number>, reqIdx: r
     all += req.weight;
     let best = 0;
     for (const u of unitIds) best = Math.max(best, m.sim[r]![u]!);
-    got += req.weight * Math.min(1, best / 0.6);
+    got += req.weight * Math.min(1, best / 0.8);
   }
   return all ? got / all : 0;
 }

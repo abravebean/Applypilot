@@ -34,6 +34,24 @@ describe('mission control', () => {
     await clean();
   });
 
+  it('runs the on-device model when this build has it, and says so in the evidence panel', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=1');
+    await page.waitForSelector('body[data-ready="1"]');
+    const has = await page.evaluate(async () => (await fetch('../models/minilm/model.json')).ok);
+    if (!has) {
+      // A build without the model offers no switch and runs the lexical matcher.
+      expect(await page.locator('#lab-model-box').isHidden()).toBe(true);
+      await clean();
+      return;
+    }
+    await page.waitForSelector('#lab-model-box:not([hidden])');
+    await page.click('#lab-go');
+    await page.waitForSelector('body[data-mission="done"]', { timeout: 90_000 });
+    expect(await page.locator('.p-evidence h3 .pill').textContent()).toBe('MiniLM on this device');
+    expect(await page.locator('.mcard tbody tr').count()).toBe(2);
+    await clean();
+  }, 120_000);
+
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
@@ -81,6 +99,9 @@ describe('mission control', () => {
     await page.click('#lab-go');
     await page.waitForFunction(() => /isn’t in today’s index/.test(document.querySelector('#lab-status')?.textContent ?? ''));
     expect(requests.some((u) => /greenhouse|linkedin/.test(new URL(u).hostname))).toBe(false);
+    expect(await page.getAttribute('#lab-url', 'aria-invalid')).toBe('true');
+    await page.click('#lab-status button');
+    expect(await page.locator('#lab-text').isVisible()).toBe(true);
     await clean();
   });
 

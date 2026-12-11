@@ -28,7 +28,7 @@ const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i
 const CLEARANCE =
   /\b(top secret|ts\/sci|secret|security|public trust)\s+(security\s+)?clearance\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/i;
 const CITIZENSHIP =
-  /\b(must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only)\b/i;
+  /\b(must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
 const NO_SPONSORSHIP =
   /\b(unable|not able|cannot|can't|will not|won't|does not|do not|not)\b[^.]{0,30}\bsponsor|\bwithout (the need for )?(visa )?sponsorship\b|\bno (visa )?sponsorship\b/i;
 

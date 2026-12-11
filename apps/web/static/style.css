@@ -442,3 +442,27 @@ body:has(.lab) .top .btn.ghost { background: transparent; color: #e6e9ff; border
   .form-t th, .form-t td { display: block; width: auto; border: 0; padding: 4px 0; } .form-t tr { display: block; border-bottom: 1px solid var(--ll); padding: 6px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .launch, .agent.live .dot, .tl, .lab .card, .stg li, .lab-report.running .vc { animation: none; } }
+/* Round 3: live progress, pipe lights the running agent, mobile evidence list, model card */
+.lab-console { margin-bottom: 18px; }
+.stg li.on { border-color: var(--lv); background: rgba(124,92,255,.22); animation: none; box-shadow: 0 0 0 3px rgba(124,92,255,.18); }
+.stg li.did { animation: none; opacity: .75; }
+body[data-mission] .stg li { animation: none; }
+.prog { height: 6px; border-radius: 6px; background: var(--ll); overflow: hidden; margin-top: 8px; }
+.prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--lv), var(--lg)); transition: width .2s; }
+.board-t th[scope="col"] { white-space: nowrap; }
+.pairs { display: none; list-style: none; margin: 10px 0 0; padding: 0; }
+.pairs li { padding: 8px 0; border-top: 1px solid var(--ll); display: grid; gap: 4px; font-size: 13px; }
+.pairs .pq { font-weight: 600; } .pairs .pa { color: var(--lt2); }
+.pairs b { display: inline-block; min-width: 38px; text-align: center; border-radius: 6px; padding: 0 4px; font: 600 12px var(--mono); color: #fff; background: rgba(52, 211, 153, calc(.25 + .75 * var(--s))); }
+.mcard { margin-top: 12px; border-top: 1px solid var(--ll); padding-top: 8px; }
+.mcard summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.mcard code { font-family: var(--mono); font-size: 11px; }
+.agent[data-agent="pilot"].s-stop .dot { background: var(--ly); }
+@media (max-width: 700px) {
+  .pipe { display: none; }
+  .term-bar em { display: none; }
+}
+@media (max-width: 600px) {
+  .heat-wrap, .heat-key { display: none; }
+  .pairs { display: block; }
+}

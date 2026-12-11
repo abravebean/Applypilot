@@ -16,6 +16,8 @@ import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
+import { trainMatcher, type Metrics } from './calibrate.ts';
+import { EVAL_ITEMS, EVAL_TEXTS } from './eval-set.ts';
 import { bootstrapLift, buildMatrix, solveMatrix, COVERED, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
 import { optimize, screen, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
 import { resumeRulesFor } from '@applypilot/core/onboard/setup.ts';
@@ -61,7 +63,7 @@ export type { Screen } from './optimize.ts';
 export interface Candidate { id: string; name: string; idea: string; resume: TailoredResume; screen: Screen; valid: boolean; wins: number; heldOut: number }
 export interface Swarm { candidates: Candidate[]; champion: string; baseline: Candidate; votes: number }
 export interface CriticRound { round: number; ask: string; line: string; accepted: boolean; heldBefore: number; heldAfter: number; screenCost: number | null }
-export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume; screen: Screen }; heldBaseline: number; heldFinal: number; ci: { mean: number; lo: number; hi: number }; gaps: string[] }
+export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume; screen: Screen }; heldBaseline: number; heldFinal: number; ci: { mean: number; lo: number; hi: number }; ciOptimizer: { mean: number; lo: number; hi: number }; gaps: string[] }
 export interface Verdict { call: 'apply' | 'review' | 'skip'; text: string; why: string[]; left: number }
 
 export interface FormRow { label: string; required: boolean; outcome: 'filled' | 'asks-you' | 'skipped'; value: string; why: string }
@@ -77,6 +79,9 @@ export interface Mission {
   odds: OddsScore | null;
   swarm: Swarm;
   evidence: Matrix;
+  matcher: { mode: 'lexical' | 'semantic'; test: Metrics; lexicalTest: Metrics; weights: number[] };
+  /** Requirement indexes whose pairing is weak. */
+  weak: number[];
   optimum: Optimum | null;
   critic: Critic;
   verdict: Verdict;
@@ -137,10 +142,47 @@ function asRow(f: FormField, a: Answer): FormRow {
   }
 }
 
+
+// ---------------------------------------------------------------- what the evidence mapper compares
+
+const REQ_WEIGHT = { required: 1, other: 0.6, preferred: 0.4 } as const;
+
+/** Lines about what the employer offers (pay, benefits, equal-opportunity notes), which no resume line answers. */
+const NOT_ASKED = /^\W*(salary|pay|compensation|base pay|wage|benefits?|perks|we offer|equal opportunity|eeo)\b|\$\s?\d[\d,]*(\.\d+)?\s*(k\b)?\s*(-|–|to)\s*\$/i;
+
+/** The posting's lines that ask for something, strongest first (at most 30). */
+export function requirementsOf(lines: ReturnType<typeof classifyLines>): Requirement[] {
+  return lines
+    .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && l.text.split(/\s+/).length >= 2 && !NOT_ASKED.test(l.text))
+    .map((l) => ({ text: l.text.replace(/^[-•*·]\s*/, ''), weight: REQ_WEIGHT[l.context], context: l.context }))
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 30);
+}
+
+/** Every line of the resume that could be evidence. */
+export function unitsOf(master: MasterResume): Unit[] {
+  return [
+    ...master.summaries.filter((x) => x.approved).map((x) => ({ id: `summary:${x.id}`, text: x.text, kind: 'summary' as const, where: 'Summary' })),
+    ...master.experience.flatMap((e) => e.bullets.map((b) => ({ id: `${e.id}:${b.id}`, text: b.text, kind: 'bullet' as const, where: `${e.title}, ${e.company}` }))),
+    ...master.projects.flatMap((p) => p.bullets.map((b) => ({ id: `${p.id}:${b.id}`, text: b.text, kind: 'bullet' as const, where: p.name }))),
+    ...master.skills.map((g, i) => ({ id: `skills:${i}`, text: `${g.category}: ${g.items.join(', ')}`, kind: 'skill' as const, where: 'Skills' })),
+    ...master.certifications.map((c, i) => ({ id: `cert:${i}`, text: c, kind: 'cert' as const, where: 'Certifications' })),
+    ...master.education.map((e, i) => ({ id: `edu:${i}`, text: e.line, kind: 'education' as const, where: 'Education' })),
+  ];
+}
+
+/** Every text the sentence model needs for this mission, so the page can embed them before it runs. */
+export const textsToEmbed = (job: Pick<LabJob, 'description'>, master: MasterResume) => [
+  ...requirementsOf(classifyLines(job.description)).map((r) => r.text),
+  ...unitsOf(master).map((u) => u.text),
+  ...EVAL_TEXTS,
+];
+
 export interface MissionOptions {
   /** Today (yyyy-mm-dd), so a replay is the same every time. */
   today: string;
-  maxGenerations?: number;
+  /** The on-device sentence model's cosine for two texts (from embeddings made beforehand); absent = lexical only. */
+  cosine?: (a: string, b: string) => number | undefined;
 }
 
 export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions): Mission {
@@ -173,7 +215,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     else log('think', 'No pay stated; none is assumed.');
     const firstReq = lines.find((l) => l.context === 'required');
     if (firstReq) log('think', `First hard requirement: "${short(firstReq.text, 90)}"`);
-    return { value: { lines, field, level, pay, yearsMin: years ? Number(years[1]) : null }, headline: `${by.required} must-haves · ${by.preferred} nice-to-haves` };
+    return { value: { lines, field, level, pay, yearsMin: years ? Number(years[1]) : null }, headline: `${by.required} required lines · ${by.preferred} preferred lines` };
   });
 
   const states = statesIn(job.location);
@@ -236,21 +278,9 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
   const coreRole = coreRoleFor({ role_family: 'custom', search_terms: person.titles }, master.experience.map((e) => e.title));
   const reqText = intake.lines.filter((l) => l.context === 'required').map((l) => l.text).join('\n');
   const prefText = intake.lines.filter((l) => l.context !== 'ignore').map((l) => l.text).join('\n');
-  const evidence = rec.agent('evidence', 'Evidence mapper', 'Pairs requirements with proof', (log) => {
-    const weightOf = { required: 1, other: 0.6, preferred: 0.4 } as const;
-    const reqs: Requirement[] = intake.lines
-      .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && l.text.split(/\s+/).length >= 2)
-      .map((l) => ({ text: l.text.replace(/^[-•*·]\s*/, ''), weight: weightOf[l.context], context: l.context }))
-      .sort((a, b) => b.weight - a.weight)
-      .slice(0, 30);
-    const units: Unit[] = [
-      ...master.summaries.filter((x) => x.approved).map((x) => ({ id: `summary:${x.id}`, text: x.text, kind: 'summary' as const, where: 'Summary' })),
-      ...master.experience.flatMap((e) => e.bullets.map((b) => ({ id: `${e.id}:${b.id}`, text: b.text, kind: 'bullet' as const, where: `${e.title}, ${e.company}` }))),
-      ...master.projects.flatMap((p) => p.bullets.map((b) => ({ id: `${p.id}:${b.id}`, text: b.text, kind: 'bullet' as const, where: p.name }))),
-      ...master.skills.map((g, i) => ({ id: `skills:${i}`, text: `${g.category}: ${g.items.join(', ')}`, kind: 'skill' as const, where: 'Skills' })),
-      ...master.certifications.map((c, i) => ({ id: `cert:${i}`, text: c, kind: 'cert' as const, where: 'Certifications' })),
-      ...master.education.map((e, i) => ({ id: `edu:${i}`, text: e.line, kind: 'education' as const, where: 'Education' })),
-    ];
+  const mapped = rec.agent('evidence', 'Evidence mapper', 'Pairs requirements with proof', (log) => {
+    const reqs = requirementsOf(intake.lines);
+    const units = unitsOf(master);
     // Years asked are checked against the resume's own role dates, not by wording: the roles whose titles share
     // a word with the requirement ("ICU", "software"), or all roles when none do.
     const monthOf = (d: string, end: boolean) => (d === 'present' ? Date.parse(`${opts.today}T00:00:00Z`) / 2.628e9 : Date.parse(`${/^\d{4}$/.test(d) ? `${d}-${end ? '12' : '01'}` : d}-01T00:00:00Z`) / 2.628e9);
@@ -266,7 +296,12 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       units.push({ id: `dates:${i}`, text: `${have} years${roles.length ? ` as ${[...new Set(roles.map((e) => e.title))].slice(0, 2).join(', ')}` : ' in all roles'}, from the role dates`, kind: 'education', where: 'Role dates' });
       yearUnits.push({ req: i, unit: units.length - 1, ok: have >= Number(asks[1]) });
     });
-    const m = buildMatrix(reqs, units, extra);
+    const matcher = trainMatcher(opts.cosine);
+    const sem = matcher.mode === 'semantic' ? reqs.map((r) => units.map((u) => opts.cosine!(r.text, u.text) ?? NaN)) : null;
+    // Every posting and resume line was embedded beforehand; the derived "years from role dates" lines are not
+    // (they are checked by arithmetic below), so a missing cosine falls back to the lexical curve.
+    const usable = sem && sem.some((row) => row.some((x) => Number.isFinite(x))) ? sem : null;
+    const m = buildMatrix(reqs, units, extra, matcher, usable);
     for (const y of yearUnits) {
       m.sim.forEach((row, i) => { row[y.unit] = 0; if (i === y.req) for (let j = 0; j < row.length; j++) row[j] = Math.min(row[j]!, COVERED - 0.01); });
       m.sim[y.req]![y.unit] = y.ok ? 1 : 0;
@@ -274,15 +309,23 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     const solved = solveMatrix(m);
     m.pairs = solved;
     const covered = m.pairs.filter((p) => p.unit !== null);
-    log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → trigram TF-IDF + stem overlap + skill links`);
+    const t = usable ? matcher.test : matcher.lexicalTest;
+    log('tool', usable
+      ? `MiniLM (int8, on this device) + lexical → logistic matcher trained on ${Math.ceil(EVAL_ITEMS.length / 2)} labelled requirements; on the other ${Math.floor(EVAL_ITEMS.length / 2)}: AUC ${t.auc.toFixed(2)}, recall ${pct(t.recall)} (lexical alone: AUC ${matcher.lexicalTest.auc.toFixed(2)})`
+      : `Lexical matcher (trigram TF-IDF, stems, skills); on held-out labelled requirements: AUC ${t.auc.toFixed(2)}. Load the on-device model for meaning-level matching.`);
+    log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → probability each line shows each requirement`);
     log('tool', `hungarian(${reqs.length}×${units.length}) → one distinct piece of evidence per requirement`);
     for (const p of m.pairs.slice(0, 7)) {
       const r = m.reqs[p.req]!;
       log(p.unit !== null ? 'ok' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)})` : `nothing close (best ${p.sim.toFixed(2)})`}`);
     }
     log('think', `${covered.length} of ${reqs.length} requirement lines have evidence on the resume. This score is held out: the optimizer never sees it.`);
-    return { value: m, headline: `${covered.length}/${reqs.length} requirements evidenced`, status: covered.length >= reqs.length / 2 ? 'ok' : 'warn' };
+    const weak = m.pairs.filter((p) => p.unit !== null && p.sim < 0.65).map((p) => p.req);
+    if (weak.length) log('warn', `${weak.length} pairing${weak.length > 1 ? 's are' : ' is'} weak (probability under 0.65): worth a human look.`);
+    return { value: { matrix: m, matcher: { mode: usable ? ('semantic' as const) : ('lexical' as const), test: t, lexicalTest: matcher.lexicalTest, weights: matcher.weights }, weak }, headline: `${covered.length}/${reqs.length} requirements evidenced${usable ? ' · MiniLM' : ''}`, status: covered.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
+
+  const evidence = mapped.matrix;
 
   // 6. Swarm: five tailoring strategies, judged by three simulated screeners in a round robin.
   const budget = PAGE_BUDGET;
@@ -337,10 +380,11 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     ...r.projects.flatMap((p) => p.bullets.map((b) => unitIndex.get(`${p.id}:${b.id}`))),
     ...evidence.units.flatMap((u, i) => (u.kind === 'skill' || u.kind === 'cert' || u.kind === 'education' ? [i] : [])),
   ].filter((x): x is number => x !== undefined));
-  const critic = rec.agent('critic', 'Critic', 'Checks with a held-out judge', (log) => {
+  const critic = rec.agent('critic', 'Critic', 'Fills must-have gaps, measures lift', (log) => {
     const champ = swarm.candidates.find((c) => c.id === swarm.champion)!;
     let cur: { resume: TailoredResume; screen: Screen } = opt ?? champ;
     const force = new Set<string>();
+    const tried = new Set<string>();
     const rounds: CriticRound[] = [];
     const held = (r: TailoredResume) => Math.round(100 * evidenceScore(evidence, unitsOn(r)));
     log('tool', 'evidenceScore(page) — a judge the optimizer never optimized against');
@@ -354,7 +398,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
           return off ? [{ req: x.r.text, unit: off.u, sim: off.s }] : [];
         })
         .sort((a, b) => b.sim - a.sim);
-      const ask = asks.find((a) => !force.has(a.unit.id));
+      const ask = asks.find((a) => !tried.has(a.unit.id));
       if (!ask) {
         log('ok', round === 1 ? 'Every must-have that the resume can answer is answered on the page.' : 'No more must-haves to fix.');
         break;
@@ -367,17 +411,25 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       const accepted = !!next && after > before && cost <= 4;
       rounds.push({ round, ask: ask.req, line: ask.unit.text, accepted, heldBefore: before, heldAfter: after, screenCost: Number.isFinite(cost) ? cost : null });
       log(accepted ? 'ok' : 'think', `Round ${round}: "${short(ask.req, 50)}" has no proof on the page; asked for "${short(ask.unit.text, 50)}" → held-out ${before}→${after}, screeners ${cost >= 0 ? '−' : '+'}${Math.abs(Number.isFinite(cost) ? cost : 0)}: ${accepted ? 'accepted' : 'rejected'}`);
-      force.add(ask.unit.id);
-      if (accepted && next) cur = next;
+      tried.add(ask.unit.id);
+      if (accepted && next) {
+        force.add(ask.unit.id);
+        cur = next;
+      }
     }
     const base = unitsOn(swarm.baseline.resume);
     const fin = unitsOn(cur.resume);
+    // The optimizer never saw the evidence matrix, so its lift is a held-out test. The critic then uses the matrix
+    // on purpose to fill must-have gaps, so the final lift is reported as a measured gain, not a held-out one.
+    const ciOptimizer = bootstrapLift(evidence, base, unitsOn((opt ?? champ).resume));
     const ci = bootstrapLift(evidence, base, fin);
     const gaps = evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < COVERED).map((r) => r.text);
     log('tool', 'bootstrapLift(1,000 resamples of the requirement lines)');
-    log(ci.lo > 0 ? 'ok' : 'think', `Held-out lift vs production default: ${sign(ci.mean)} points, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${ci.lo > 0 ? ': a real gain' : ci.hi < 0 ? ': worse, kept honest' : ': within noise'}.`);
+    const verdictOf = (c: typeof ci) => (c.lo > 0 ? ': a real gain' : c.hi < 0 ? ': worse, kept honest' : ': within noise');
+    log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Held-out test of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% interval ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
+    if (rounds.some((r) => r.accepted)) log(ci.lo > 0 ? 'ok' : 'think', `After the critic's fixes (it used this matrix, so not held out): ${sign(ci.mean)}, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${verdictOf(ci)}.`);
     for (const g of gaps.slice(0, 4)) log('gap', `No line on the resume answers "${short(g, 70)}". Nothing is invented; this is for you to address.`);
-    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, gaps }, headline: `held-out ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})`, status: ci.hi < 0 ? 'warn' : 'ok' };
+    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps }, headline: `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})`, status: ci.hi < 0 ? 'warn' : 'ok' };
   });
 
   // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
@@ -436,22 +488,23 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     log('tool', `answerField × ${rows.length} questions (mock form, nothing sent)`);
     for (const r of rows) log(r.outcome === 'filled' ? 'ok' : r.outcome === 'asks-you' ? 'gap' : 'think', `${short(r.label, 60)} → ${r.outcome === 'filled' ? r.value : r.outcome === 'asks-you' ? 'left for you' : 'skipped'} (${r.why})`);
     log('stop', 'Submit: not pressed. A dry run stops here; a real one needs the person (or their signed approval).');
-    return { value: rows, headline: `${filled} filled · ${ask.length} left for you · Submit blocked`, status: 'stop' };
+    return { value: rows, headline: `${filled} filled · ${ask.length} left for you · stopped before Submit`, status: ask.length ? 'warn' : 'ok' };
   });
 
   // 12. Director: one decision from everything above. It recommends; the person decides and submits.
   const verdict = rec.agent('director', 'Director', 'Makes the call', (log) => {
     const why: string[] = [];
     let call: Verdict['call'] = 'apply';
-    if (odds?.kind === 'excluded') { call = 'skip'; why.push('a wall in the posting rules this person out'); }
-    if (skills.match.score < 40) { call = 'skip'; why.push(`fit is ${skills.match.score}/100`); }
+    // Every reason names the agent it comes from and quotes what that agent found.
+    if (odds?.kind === 'excluded') { call = 'skip'; for (const w of odds.walls) why.push(`Odds model, ${w.id} wall: ${short(w.text, 90)}`); }
+    if (skills.match.score < 40) { call = 'skip'; why.push(`Skill matcher: fit ${skills.match.score}/100, below the 40 needed to apply`); }
     if (call !== 'skip') {
-      if (checks.length) { call = 'review'; why.push(`${checks.length} deal-breaker${checks.length > 1 ? 's' : ''} to read first`); }
-      if (critic.gaps.length > 1) { call = 'review'; why.push(`${critic.gaps.length} must-haves the resume can't answer`); }
-      if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push('interview odds are weak'); }
-      if (proof.violations.length) { call = 'review'; why.push('the validator refused the page'); }
+      if (checks.length) { call = 'review'; why.push(`Risk scanner: ${checks.map((c) => `${c.title} ("${short(c.evidence, 50)}")`).join(', ')}`); }
+      if (critic.gaps.length > 1) { call = 'review'; why.push(`Critic: ${critic.gaps.length} required lines nothing on the resume answers ("${short(critic.gaps[0]!, 50)}"…)`); }
+      if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push(`Odds model: ${odds.odds.toFixed(1)}× a typical application (weak)`); }
+      if (proof.violations.length) { call = 'review'; why.push(`Validator: refused ${proof.violations.length} line${proof.violations.length > 1 ? 's' : ''}`); }
     }
-    if (call === 'apply') why.push(`fit ${skills.match.score}/100`, `${evidence.pairs.filter((p) => p.unit !== null).length}/${evidence.reqs.length} requirements evidenced`, 'every line verified');
+    if (call === 'apply') why.push(`Skill matcher: fit ${skills.match.score}/100`, `Evidence mapper: ${evidence.pairs.filter((p) => p.unit !== null).length}/${evidence.reqs.length} requirement lines evidenced`, `Validator: all ${proof.provenance.length} lines verified`);
     const left = form.filter((r) => r.outcome === 'asks-you').length;
     const text = { apply: 'Strong match. The application is ready for your review', review: 'Worth a look, but read the flags first', skip: 'Skip this one' }[call];
     log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
@@ -470,6 +523,8 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     odds,
     swarm,
     evidence,
+    matcher: mapped.matcher,
+    weak: mapped.weak,
     optimum: opt,
     critic,
     final: proof.final,

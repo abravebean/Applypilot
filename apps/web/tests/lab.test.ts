@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
 import { renderResumePdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { jobId } from '@applypilot/crawler/src/classify.ts';
-import { runMission, type LabJob, type LabPerson } from '../src/lab/mission.ts';
+import { requirementsOf, runMission, type LabJob, type LabPerson } from '../src/lab/mission.ts';
 import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
 import { boardRef, idForRef } from '../src/lab/url.ts';
 import { bootstrapLift, buildMatrix, hungarian, rng } from '../src/lab/matrix.ts';
-import { chars } from '../src/lab/optimize.ts';
+import { chars, optimize, screen, type Lexicon } from '../src/lab/optimize.ts';
+import { findBlockers } from '@applypilot/core/ranking/blockers.ts';
+import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { PAGE_BUDGET } from '../src/lab/mission.ts';
 
 const TODAY = '2026-12-11';
@@ -125,6 +127,53 @@ describe('mission', () => {
   });
 });
 
+describe('optimizer and critic', () => {
+  const lex: Lexicon = { asked: new Map([['python', 3], ['sql', 2], ['aws', 2], ['react', 1]]), total: 8, extra: [], titleWords: new Set(['engineer']) };
+  const big = () => {
+    const m = structuredClone(personOf('swe').master);
+    const extra = ['Wrote Python jobs on AWS that cut costs 20%', 'Tuned SQL queries for 3 dashboards', 'Built React pages for 2 teams', 'Ran on-call for 40 services', 'Wrote Python and SQL reports each week', 'Moved 6 apps to AWS'];
+    for (const e of m.experience) e.bullets.push(...extra.map((text, i) => ({ id: `${e.id}-x${i}`, text, tags: [] }) as (typeof e.bullets)[number]));
+    return m;
+  };
+
+  it('cuts a resume too large to search to its strongest lines, says so, and still scores what it returns exactly', () => {
+    const o = optimize(big(), lex, PAGE_BUDGET)!;
+    expect(o.complete).toBe(false);
+    expect(o.searched).toBeLessThanOrEqual(120_000);
+    expect(o.leafScore).toBe(screen(o.resume, lex, PAGE_BUDGET).total);
+    expect(chars(o.resume)).toBeLessThanOrEqual(PAGE_BUDGET);
+  });
+
+  it('keeps a forced line on the page even when cutting, and returns null when nothing fits', () => {
+    const m = big();
+    const weakest = m.experience[0]!.bullets.find((b) => b.text.startsWith('Ran on-call'))!;
+    const id = `${m.experience[0]!.id}:${weakest.id}`;
+    const o = optimize(m, lex, PAGE_BUDGET, new Set([id]))!;
+    expect(o.resume.experience[0]!.bullets.some((b) => b.text === weakest.text)).toBe(true);
+    expect(optimize(m, lex, 10)).toBeNull();
+  });
+
+  it('the critic accepts only rounds that add proof, and never asks for the same line twice', () => {
+    for (const p of PERSONAS) {
+      const m = runMission(jobOf(p.id), personOf(p.id), { today: TODAY });
+      for (const r of m.critic.rounds) if (r.accepted) expect(r.heldAfter).toBeGreaterThan(r.heldBefore);
+      expect(new Set(m.critic.rounds.map((r) => r.line)).size).toBe(m.critic.rounds.length);
+      // The optimizer's own page is tested against the evidence matrix it never saw.
+      expect(m.critic.ciOptimizer.lo).toBeLessThanOrEqual(m.critic.ciOptimizer.mean);
+    }
+  });
+
+  it('never asks the resume to prove a salary or benefits line', () => {
+    const reqs = requirementsOf(classifyLines('Requirements:\n- 3 years of Python\n- Salary range: $165,000 - $205,000 per year\n- Pay: $40 - $55 per hour\n- Benefits: health, dental'));
+    expect(reqs.map((r) => r.text)).toEqual(['3 years of Python']);
+  });
+
+  it('reads "requires U.S. citizenship" as a deal-breaker', () => {
+    const b = findBlockers(classifyLines('Requirements:\n- This role requires U.S. citizenship.\n- 3 years of Python'), { requiresSponsorship: false });
+    expect(b.map((x) => x.kind)).toContain('citizenship');
+  });
+});
+
 describe('solvers', () => {
   it('the Hungarian algorithm finds the best one-to-one pairing (checked against brute force)', () => {
     const rand = rng(42);
@@ -144,7 +193,7 @@ describe('solvers', () => {
   });
 
   it('the bootstrap is seeded, so the same evidence gives the same interval', () => {
-    const m = buildMatrix([{ text: 'TypeScript and React', weight: 1, context: 'required' }, { text: 'AWS', weight: 1, context: 'required' }], [{ id: 'a', text: 'Built React apps in TypeScript', kind: 'bullet', where: 'x' }, { id: 'b', text: 'Ran AWS', kind: 'bullet', where: 'x' }], []);
+    const m = buildMatrix([{ text: 'TypeScript and React', weight: 1, context: 'required' }, { text: 'AWS', weight: 1, context: 'required' }], [{ id: 'a', text: 'Built React apps in TypeScript', kind: 'bullet', where: 'x' }, { id: 'b', text: 'Ran AWS', kind: 'bullet', where: 'x' }], [], { predict: (l) => l });
     const a = bootstrapLift(m, new Set([0]), new Set([0, 1]));
     expect(bootstrapLift(m, new Set([0]), new Set([0, 1]))).toEqual(a);
     expect(a.mean).toBeGreaterThan(0);

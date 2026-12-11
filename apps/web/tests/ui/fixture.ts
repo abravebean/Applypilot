@@ -81,7 +81,7 @@ export async function buildFixtureSite(today = new Date().toISOString().slice(0,
   return out;
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.xml': 'application/xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.xml': 'application/xml', '.ico': 'image/x-icon', '.png': 'image/png' };
 
 /** Serves the built site like GitHub Pages does: /x/ → /x/index.html, unknown paths → 404.html with status 404. */
 export async function serve(dir: string): Promise<{ server: Server; url: string }> {

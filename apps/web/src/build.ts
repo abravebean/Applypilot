@@ -6,7 +6,8 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
@@ -297,13 +298,13 @@ write(
   'lab',
   page({
     title: `Mission control · ${NAME}`,
-    description: 'Watch twelve job-search agents read a posting, map evidence, search every possible resume page, check it with a held-out judge, prove every line and dry-run the application, all in your browser.',
+    description: 'Watch twelve job-search agents read a posting, map evidence, search every possible resume page, fill must-have gaps, prove every line and dry-run the application, all in your browser.',
     path: '/lab/',
     scripts: ['assets/lab.js'],
     body: `<div class="lab">
 <section class="lab-hero wrap"><p class="eyebrow">ApplyPilot lab · runs in your browser · no AI service · nothing sent</p><h1>Mission control</h1>
 <p class="lede">Twelve agents take one job from posting to a ready application in about a tenth of a second, and show their work. Nothing is invented, guessed or submitted.</p>
-<ol class="pipe" aria-label="The twelve agents, in order"><li class="stg"><p class="stg-n">Read</p><ol><li style="--i:1"><strong>Intake</strong><span>reads the posting</span></li><li style="--i:2"><strong>Skill matcher</strong><span>weighs every skill</span></li><li style="--i:3"><strong>Risk scanner</strong><span>finds deal-breakers</span></li><li style="--i:4"><strong>Odds model</strong><span>estimates interview odds</span></li><li style="--i:5"><strong>Evidence mapper</strong><span>pairs requirements with proof</span></li></ol></li><li class="stg"><p class="stg-n">Tailor</p><ol><li style="--i:6"><strong>Strategy swarm</strong><span>races 5 strategies</span></li><li style="--i:7"><strong>Exact optimizer</strong><span>searches every page</span></li><li style="--i:8"><strong>Critic</strong><span>held-out judge</span></li></ol></li><li class="stg"><p class="stg-n">Prove</p><ol><li style="--i:9"><strong>Validator</strong><span>every line verbatim</span></li><li style="--i:10"><strong>Cover letter</strong><span>from your lines only</span></li></ol></li><li class="stg"><p class="stg-n">Act</p><ol><li style="--i:11"><strong>Form pilot</strong><span>dry-runs the form</span></li><li style="--i:12"><strong>Director</strong><span>makes the call</span></li></ol></li></ol>
+
 <form id="lab-form" class="lab-console" aria-label="Mission setup">
 <fieldset class="lab-src"><legend>Job</legend>
 <label><input type="radio" name="src" value="sample" checked> Sample posting</label>
@@ -315,9 +316,11 @@ write(
 <div data-src="paste" hidden class="lab-paste"><label for="lab-title">Job title</label><input id="lab-title" autocomplete="off"><label for="lab-company">Company</label><input id="lab-company" autocomplete="off"><label for="lab-text">Posting text</label><textarea id="lab-text" rows="7" maxlength="20000"></textarea></div>
 <div class="lab-run"><label for="lab-person">Candidate</label><select id="lab-person"></select>
 <label class="inline"><input type="checkbox" id="lab-instant"> Instant replay</label>
+<label class="inline" id="lab-model-box" hidden><input type="checkbox" id="lab-model"> On-device AI model <span class="muted small">(MiniLM, <span id="lab-model-size">38 MB, once</span>)</span></label>
 <button class="btn solid launch" id="lab-go" type="submit">Launch mission</button></div>
 <p id="lab-status" class="lab-status" role="status" aria-live="polite"></p>
-</form></section>
+</form>
+<ol class="pipe" aria-label="The twelve agents, in order"><li class="stg"><p class="stg-n">Read</p><ol><li style="--i:1"><strong>Intake</strong><span>reads the posting</span></li><li style="--i:2"><strong>Skill matcher</strong><span>weighs every skill</span></li><li style="--i:3"><strong>Risk scanner</strong><span>finds deal-breakers</span></li><li style="--i:4"><strong>Odds model</strong><span>estimates interview odds</span></li><li style="--i:5"><strong>Evidence mapper</strong><span>pairs requirements with proof</span></li></ol></li><li class="stg"><p class="stg-n">Tailor</p><ol><li style="--i:6"><strong>Strategy swarm</strong><span>races 5 strategies</span></li><li style="--i:7"><strong>Exact optimizer</strong><span>searches every page</span></li><li style="--i:8"><strong>Critic</strong><span>fills must-have gaps</span></li></ol></li><li class="stg"><p class="stg-n">Prove</p><ol><li style="--i:9"><strong>Validator</strong><span>every line verbatim</span></li><li style="--i:10"><strong>Cover letter</strong><span>from your lines only</span></li></ol></li><li class="stg"><p class="stg-n">Act</p><ol><li style="--i:11"><strong>Form pilot</strong><span>dry-runs the form</span></li><li style="--i:12"><strong>Director</strong><span>makes the call</span></li></ol></li></ol></section>
 <section id="lab-stage" class="lab-stage wrap" hidden aria-label="Mission">
 <p id="lab-target" class="lab-target"></p>
 <section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
@@ -329,9 +332,9 @@ write(
 </section>
 <section class="wrap lab-how"><h2>What is real here</h2><ul>
 <li><strong>The rules are the product’s own.</strong> The same TypeScript the site, the Chrome extension and the form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
-<li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. A separate critic grades the result with a held-out evidence matrix it was never tuned on, and reports a bootstrap interval, even when the gain is zero.</li>
+<li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. An evidence matrix the optimizer never sees then tests its page (a held-out check with a bootstrap interval, reported even when the gain is zero), and a critic uses that matrix to ask for proof of any must-have the page leaves out.</li>
 <li><strong>Nothing is written.</strong> Every candidate is a choice of the resume’s own lines, and the validator refuses any line that isn’t word for word.</li>
-<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No language model runs here: these are rules you can check.</li>
+<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No AI service is called. The optional neural model only scores how well a resume line proves a requirement; it never writes a word, and its accuracy on a held-out labelled set is shown next to the lexical matcher’s.</li>
 </ul></section>
 </div>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
@@ -346,7 +349,7 @@ write(
     path: '/privacy/',
     body: `<article class="wrap narrow prose"><h1>Privacy</h1><p class="muted">Effective ${esc(today)}</p>
 <p><strong>Short version:</strong> ${NAME} does not collect personal information. Your resume and everything you save stay in your own browser.</p>
-<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume and cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste is only looked up in this site's own files, never fetched from the employer. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
+<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume and cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste is only looked up in this site's own files, never fetched from the employer. If you turn on its on-device AI model, your browser downloads the model (all-MiniLM-L6-v2) and the ONNX Runtime engine from this site once and runs them in the page; the text it reads never leaves your device. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 <h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the companies that host it receive standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse: Cloudflare, which serves this address, and GitHub Pages, which stores the files. See Cloudflare's and GitHub's privacy statements. Cloudflare may set a security cookie of its own to tell visitors from automated traffic. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job. The ${NAME} Chrome extension downloads the same job list and, for jobs that fit the titles and area you set in it, those jobs' files (so these requests can show which jobs those are); your resume and answers stay in the extension. ${NAME} itself runs no analytics, sets no cookies of its own, and loads no third-party scripts or ads.</p>
 <h2 id="extension">The Chrome extension</h2><p>The ${NAME} extension keeps your resume, your answers, the jobs it found, tailored resumes and the applications you record in Chrome's storage for the extension, on your computer only; it has no account and no server of its own, and it is not synced. It sends nothing about you to ${NAME} or anyone else. It makes these requests from your browser: the ${NAME} job list and the files of jobs that fit your titles and area, or of a job you pressed “Fill with extension” on (Cloudflare and GitHub Pages see these, as above); the public job lists of companies you add, from Greenhouse, Lever and Ashby; and the public job lists of Workday career sites you add, only after you allow that site in Chrome, following each site's robots.txt (that company's Workday site sees these requests, like any visit). On ${NAME}'s job pages it tells the page it is installed, so the page can show “Fill with extension”; when you press it, the page gets back only a status message. Your details reach an employer only when the extension fills that employer's form at your request and you submit it yourself. Removing the extension, or “Delete all my data” in its settings, deletes what it stored.</p>
 <h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
@@ -406,6 +409,17 @@ if (SITE_URL) {
 }
 writeFileSync(join(out, '.nojekyll'), '');
 cpSync(join(here, '../static'), out, { recursive: true });
+
+// On-device sentence model for Mission control: copied only when scripts/fetch-model.py has produced it (CI does).
+// The page offers the model only if models/minilm/model.json exists, so a build without it still works.
+const modelDir = join(here, '../.model');
+if (existsSync(join(modelDir, 'model.json'))) {
+  mkdirSync(join(out, 'models/minilm'), { recursive: true });
+  for (const f of ['minilm-int8.onnx', 'vocab.txt', 'model.json']) cpSync(join(modelDir, f), join(out, 'models/minilm', f));
+  const ortDist = dirname(createRequire(import.meta.url).resolve('onnxruntime-web'));
+  mkdirSync(join(out, 'ort'), { recursive: true });
+  for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) cpSync(join(ortDist, f), join(out, 'ort', f));
+}
 
 await esbuild({
   entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), lab: join(here, 'client/lab.ts') },
