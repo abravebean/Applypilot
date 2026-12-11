@@ -48,7 +48,7 @@ describe('live site', () => {
     await clean();
   });
 
-  it('a made-up resume ranks the list and tailors a one-page PDF, all in the browser', async () => {
+  it('a made-up resume ranks the list and tailors a one-page PDF and cover letter, all in the browser', async () => {
     const { page, requests, clean } = await open(browser, '');
     await addResume(page);
     await page.goto(`${base()}/?q=registered%20nurse&sort=rel`);
@@ -60,7 +60,8 @@ describe('live site', () => {
     const result = page.locator('#tailor-out [role=status]:not(:has-text("Building")), #tailor-out [role=alert]');
     await result.first().waitFor({ timeout: 30_000 });
     expect(await result.first().textContent()).toMatch(/Ready: one page/);
-    expect(await page.locator('a[download]').count()).toBe(1);
+    expect(await page.locator('#resume-pdf').count()).toBe(1);
+    expect(await page.locator('#letter-pdf').count()).toBe(1); // the cover letter beside it
     expect(requests.filter((u) => u.includes('/d/')).length).toBe(1); // only the opened job's file
     await clean();
   });
