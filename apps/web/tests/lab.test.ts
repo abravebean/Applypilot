@@ -11,7 +11,7 @@ import { chars, optimize, screen, type Lexicon } from '../src/lab/optimize.ts';
 import { auc, callOf, conformal, reliability, trainMatcher } from '../src/lab/calibrate.ts';
 import { findBlockers } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
-import { PAGE_BUDGET } from '../src/lab/mission.ts';
+import { CRITIC_MAX_COST, PAGE_BUDGET } from '../src/lab/mission.ts';
 
 const TODAY = '2026-12-11';
 const personOf = (id: string, own = false): LabPerson => {
@@ -66,7 +66,7 @@ describe('mission', () => {
       // Without the on-device model, word overlap is at chance on the labelled set, so evidence isn't claimed and
       // the call is "review", saying why (tests/lab-model.test.ts covers the same missions with the model).
       expect(m.matcher.informative).toBe(false);
-      expect(m.expected).toBeNull();
+      expect(m.coverage).toBeNull();
       expect(m.verdict.call).toBe('review');
       expect(m.verdict.why.join(' ')).toMatch(/not checked/);
       // No guessed answers: salary and the felony question are left for the person.
@@ -106,6 +106,24 @@ describe('mission', () => {
     const i = m.evidence.reqs.findIndex((r) => /9\+ years/.test(r.text));
     expect(m.evidence.pairs[i]!.unit).toBeNull();
     expect(m.critic.gaps).toContain('9+ years of analytics experience');
+  });
+
+  it('overlapping roles are counted once, never twice', () => {
+    const own = personOf('data', true);
+    own.master = structuredClone(own.master);
+    // Two roles over the same two years: still 2 years, not 4.
+    own.master.experience = own.master.experience.slice(0, 2).map((e) => ({ ...e, start: '2023-01', end: '2024-12' }) as typeof e);
+    const m = runMission(jobOf('data', { description: 'Requirements:\n- 3+ years of analytics experience' }), own, { today: TODAY });
+    const years = m.evidence.units.find((u) => u.where === 'Role dates')!;
+    expect(years.text).toMatch(/^2 years/);
+  });
+
+  it('the critic gives up at most CRITIC_MAX_COST screener points in total', () => {
+    for (const p of PERSONAS) {
+      const m = runMission(jobOf(p.id), personOf(p.id), { today: TODAY });
+      const start = (m.optimum ?? m.swarm.candidates.find((c) => c.id === m.swarm.champion)!).screen.total;
+      expect(start - m.critic.final.screen.total).toBeLessThanOrEqual(CRITIC_MAX_COST);
+    }
   });
 
   it('a resume with missing role dates never shows "NaN" and never invents years', () => {
@@ -299,5 +317,31 @@ describe('solvers', () => {
     const a = bootstrapLift(m, new Set([0]), new Set([0, 1]));
     expect(bootstrapLift(m, new Set([0]), new Set([0, 1]))).toEqual(a);
     expect(a.mean).toBeGreaterThan(0);
+  });
+
+  it('a pasted posting with no location is not skipped on a guessed wall: the location is left unchecked and flagged', () => {
+    const m = runMission(jobOf('data', { location: '', workplace: 'onsite' }), personOf('data'), { today: TODAY });
+    expect(m.odds).toBeNull();
+    expect(m.verdict.call).not.toBe('skip');
+    expect(m.verdict.why.join(' ')).toContain('no location given');
+    expect(JSON.stringify(m)).not.toContain('Can\'t confirm ""');
+  });
+
+  it('a skills line that lists every skill a short requirement names is proof by rule; years and implied skills are not', () => {
+    const reqs = [
+      { text: 'SQL and PostgreSQL', weight: 1, context: 'required' as const },
+      { text: '5+ years of SQL', weight: 1, context: 'required' as const },
+      { text: 'Kubernetes', weight: 1, context: 'required' as const },
+    ];
+    const units = [
+      { id: 's', text: 'Languages: Python, SQL, PostgreSQL, Docker', kind: 'skill' as const, where: 'Skills' },
+      { id: 'b', text: 'Wrote Python services for a parcel company', kind: 'bullet' as const, where: 'x' },
+    ];
+    const m = buildMatrix(reqs, units, [], { predict: () => 0.1, hi: 0.6, lo: 0.3 });
+    expect(m.pairs[0]).toMatchObject({ call: 'yes', unit: 0, listed: true });
+    expect(m.pairs[1]!.call).toBe('no');
+    expect(m.pairs[2]!.call).toBe('no');
+    // A bullet that names the skill is not a list: the matcher decides.
+    expect(m.listed[0]![1]).toBe(false);
   });
 });

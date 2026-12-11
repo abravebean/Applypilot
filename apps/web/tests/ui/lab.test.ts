@@ -29,7 +29,7 @@ describe('mission control', () => {
     expect(await page.locator('#lab-report .kv').count()).toBe(6);
     // Without the model, evidence isn't claimed, so the call is "review" (the model run below gets "Ready for you").
     expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
-    expect(await page.locator('.p-optimizer .pill').textContent()).toBe('proven optimum');
+    expect(await page.locator('.p-optimizer .pill').textContent()).toBe('exact optimum');
     expect(await page.locator('.p-evidence .hcell.pick').count()).toBeGreaterThan(3);
     expect(await page.locator('.pareto .star').count()).toBe(1);
     await clean();
@@ -52,6 +52,15 @@ describe('mission control', () => {
     expect(await page.locator('.mcard tbody tr').count()).toBeGreaterThanOrEqual(2);
     expect(await page.locator('.mcard tr.used').count()).toBe(1);
     expect(await page.locator('#lab-report .vc').textContent()).toBe('Ready for you');
+    // Pairings the matcher can't call are the person's: judging one as proof raises the proven count on the page.
+    const box = page.locator('.judge');
+    if (await box.count()) {
+      const before = await box.locator('.judged strong').textContent();
+      await box.locator('button[data-judge="yes"]').first().click();
+      expect(await box.locator('button[data-judge="yes"]').first().getAttribute('aria-pressed')).toBe('true');
+      expect(await box.locator('.judged strong').textContent()).not.toBe(before);
+      expect(await box.locator('.judged').textContent()).toContain('on your word');
+    }
     await clean();
   }, 120_000);
 
@@ -117,6 +126,9 @@ describe('mission control', () => {
     await page.click('#lab-go');
     await done(page);
     expect(await page.locator('#lab-target').textContent()).toContain('<script>');
+    // No location given: the location wall is left unchecked and said so, not tripped on an empty string.
+    expect(await page.locator('#lab-report').textContent()).not.toContain("Can't confirm \"\"");
+    expect(await page.locator('#lab-report').textContent()).toContain('no location given');
     await clean();
   });
 });

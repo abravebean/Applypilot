@@ -40,7 +40,9 @@ function skim(r: TailoredResume, lex: Lexicon): number {
   return 0.7 * cover + 0.3 * titleOverlap(r.experience[0]?.title ?? '', lex);
 }
 const titleOverlap = (title: string, lex: Lexicon) => Math.min(1, 1.5 * ([...words(title)].filter((w) => lex.titleWords.has(w)).length / Math.max(1, lex.titleWords.size)));
-const combine = (a: number, m: number, s: number, fill: number) => Math.round(100 * (0.4 * a + 0.35 * m + 0.25 * s) * (0.8 + 0.2 * fill));
+/** The unrounded screen score: the search maximises this, so ties in the rounded score don't decide the pick. */
+const exactScore = (a: number, m: number, s: number, fill: number) => 100 * (0.4 * a + 0.35 * m + 0.25 * s) * (0.8 + 0.2 * fill);
+const combine = (a: number, m: number, s: number, fill: number) => Math.round(exactScore(a, m, s, fill));
 
 /** The parts of the screen that weights apply to, for robustness checks: score = (w · parts) · fill. */
 export function screenParts(r: TailoredResume, lex: Lexicon, budget: number): { parts: [number, number, number]; fill: number } {
@@ -148,8 +150,8 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
     const a = lex.total ? Math.min(1, got / lex.total) : 0.5;
     const m = q / Math.max(n, 6);
     const s = 0.7 * (lex.total ? Math.min(1, topGot / lex.total) : 0.5) + 0.3 * titleTerm;
-    const score = combine(a, m, s, Math.min(1, len / (0.8 * budget)));
-    if (!best || score > best.score) best = { score, summary: sumIdx, picks: picks.map((p) => p) };
+    const score = exactScore(a, m, s, Math.min(1, len / (0.8 * budget)));
+    if (!best || score > best.score + 1e-9) best = { score, summary: sumIdx, picks: picks.map((p) => p) };
     const key = `${Math.round(a * 60)}:${Math.round(m * 60)}`;
     if (!grid.has(key)) { grid.add(key); cloud.push([a, m]); }
     if (!front.some(([x, y]) => x >= a && y >= m)) {
@@ -191,5 +193,5 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
     certifications: [...master.certifications],
     education: master.education.map((e) => e.line),
   };
-  return { resume, screen: screen(resume, lex, budget), leafScore: win.score, searched, overBudget, complete, front: front.sort((a, b) => a[0] - b[0]), cloud };
+  return { resume, screen: screen(resume, lex, budget), leafScore: Math.round(win.score), searched, overBudget, complete, front: front.sort((a, b) => a[0] - b[0]), cloud };
 }

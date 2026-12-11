@@ -510,3 +510,20 @@ body[data-mission] .stg li { animation: none; }
   .lab-grid { grid-template-columns: minmax(0, 1fr); }
   .lab-term { height: 300px; }
 }
+.takeaway strong.up { color: var(--lg); }
+@media (max-width: 700px) {
+  .lab-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .lab-jump a { flex: none; }
+  .tscroll { max-width: 100%; }
+  .tscroll table { min-width: 0; font-size: 12px; }
+  .lab-report .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.judge { margin-top: 14px; padding: 12px; border: 1px dashed var(--ll); border-radius: 12px; }
+.judge h4 { margin: 0 0 4px; }
+.judge ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.judge li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.judge .pa { color: var(--lt2); }
+.judge .jb { display: flex; gap: 4px; }
+.judge button[aria-pressed="true"][data-judge="yes"] { border-color: var(--lg); color: var(--lg); }
+.judge button[aria-pressed="true"][data-judge="no"] { border-color: #f87171; color: #f87171; }
+@media (max-width: 600px) { .judge li { grid-template-columns: minmax(0, 1fr); } }

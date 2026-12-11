@@ -1,5 +1,5 @@
 /**
- * Mission control: one job, one resume, eight agents, every step computed here with the same core rules the
+ * Mission control: one job, one resume, twelve agents, every step computed here with the same core rules the
  * site, extension and runner use. Nothing calls a language model and nothing leaves the browser. Each agent
  * records what it looked at and why it decided, so the page can replay the trace; the times are real.
  *
@@ -65,6 +65,8 @@ export interface Candidate { id: string; name: string; idea: string; resume: Tai
 export interface Swarm { candidates: Candidate[]; champion: string; baseline: Candidate; votes: number }
 export interface CriticRound { round: number; ask: string; line: string; accepted: boolean; heldBefore: number; heldAfter: number; screenCost: number | null }
 export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume; screen: Screen }; heldBaseline: number; heldFinal: number; ci: { mean: number; lo: number; hi: number }; ciOptimizer: { mean: number; lo: number; hi: number }; gaps: string[];
+  /** Requirements with a line above the "met" cut-off on the default page, on the final page, and anywhere on the resume. */
+  proven: { before: number; after: number; possible: number; total: number };
   /** Share of 1,000 random screener weightings (flat Dirichlet) under which the optimizer's page still beats or ties every swarm strategy. */
   robust: number;
   /** The page's load-bearing lines: removing one loses the proof of a requirement (exact leave-one-out on the evidence matrix). */
@@ -88,8 +90,9 @@ export interface Mission {
   evidence: Matrix;
   /** The matcher's report (its predict function stays in the engine, so a mission is plain data). */
   matcher: Omit<Matcher, 'predict'>;
-  /** Expected number of requirements the resume meets, with a 95% interval (null when the matcher is at chance). */
-  expected: { mean: number; lo: number; hi: number } | null;
+  /** Requirements the resume proves (one distinct line each, above the "met" cut-off), those left unsure, and the
+   *  matcher's out-of-fold precision for a "met" call on the labelled set (null when the matcher is at chance). */
+  coverage: { met: number; unsure: number; total: number; precision: number } | null;
   /** Requirement indexes whose pairing the matcher can't call (left for the person). */
   unsure: number[];
   /** Per requirement: the token pairs behind its pairing (on-device model only). */
@@ -108,7 +111,7 @@ export interface Mission {
 
 /** Summary plus bullet characters that fit one page beside the header, skills and education (resume-pdf layout). */
 export const PAGE_BUDGET = 2100;
-/** The most screener points the critic may give up to put proof of a must-have on the page. */
+/** The most screener points the critic may give up, over all its rounds, to put proof of must-haves on the page. */
 export const CRITIC_MAX_COST = 4;
 /** This many must-haves that nothing on the resume answers turn "apply" into "review". */
 export const REVIEW_AT_GAPS = 2;
@@ -235,6 +238,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
   });
 
   const states = statesIn(job.location);
+  const located = job.location.trim() !== '' || job.workplace === 'remote';
   const siteJob: Job = {
     id: job.id, title: job.title, company: job.company, location: job.location, moreLocations: 0, states,
     country: job.workplace === 'remote' || states.length ? 'us' : 'unknown', workplace: job.workplace, field: intake.field, level: intake.level,
@@ -272,6 +276,10 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       log('think', 'Odds need your work-authorization answers, which a resume doesn’t say. Skipped rather than guessed.');
       return { value: null, headline: 'Skipped: needs your answers', status: 'warn' };
     }
+    if (!located) {
+      log('warn', 'No location given, so where the job is was not checked (that check is a wall, and a guess could hide one). Add a location to check it.');
+      return { value: null, headline: 'Needs a location', status: 'warn' };
+    }
     const scoring = toScoring(fromConfig(person.config));
     const s = scoreJob(
       { id: job.id, title: job.title, company: job.company, locations: [job.location], states, country: siteJob.country, workplace: job.workplace, level: intake.level, yearsMin: intake.yearsMin, pay: siteJob.pay, description: job.description, url: job.url, postedAt: job.posted ? `${job.posted}T12:00:00Z` : null },
@@ -299,10 +307,28 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     const units = unitsOf(master);
     // Years asked are checked against the resume's own role dates, not by wording: the roles whose titles share
     // a word with the requirement ("ICU", "software"), or all roles when none do.
-    const monthOf = (d: string, end: boolean) => (d === 'present' ? Date.parse(`${opts.today}T00:00:00Z`) / 2.628e9 : Date.parse(`${/^\d{4}$/.test(d) ? `${d}-${end ? '12' : '01'}` : d}-01T00:00:00Z`) / 2.628e9);
+    // Months since year 0; an end month counts in full ("2024-12" ends at the end of December), and a year alone
+    // runs January to December. Anything else is NaN (unreadable), and such roles are left out below.
+    const monthOf = (d: string, end: boolean) => {
+      const x = d === 'present' ? /^(\d{4})-(\d{2})/.exec(opts.today) : /^(\d{4})(?:-(\d{2}))?$/.exec(d);
+      if (!x) return NaN;
+      const y = Number(x[1]) * 12;
+      return x[2] ? y + Number(x[2]) - (end ? 0 : 1) : y + (end ? 12 : 0);
+    };
     // Roles with a missing or unreadable date are left out, never counted as zero or guessed.
     const dated = (roles: MasterResume['experience']) => roles.filter((e) => Number.isFinite(monthOf(e.end, true)) && Number.isFinite(monthOf(e.start, false)));
-    const yearsIn = (roles: MasterResume['experience']) => Math.floor(dated(roles).reduce((n, e) => n + Math.max(0, monthOf(e.end, true) - monthOf(e.start, false)), 0) / 12);
+    // Overlapping roles (two jobs at once) are merged first, so a month is never counted twice.
+    const yearsIn = (roles: MasterResume['experience']) => {
+      const spans = dated(roles).map((e) => [monthOf(e.start, false), monthOf(e.end, true)] as const).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+      let total = 0;
+      let at = -Infinity;
+      for (const [a, b] of spans) {
+        if (b <= at) continue;
+        total += b - Math.max(a, at);
+        at = b;
+      }
+      return Math.floor(total / 12);
+    };
     const titleStems = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(senior|junior|lead|staff|years?|experience|professional|with|and|the)$/.test(w)));
     const yearUnits: Array<{ req: number; unit: number; ok: boolean }> = [];
     reqs.forEach((r, i) => {
@@ -337,26 +363,26 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     log('think', matcher.mode === 'semantic'
       ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; word overlap alone: ${ci(lexOnly)}.${matcher.note ? ` ${matcher.note}` : ''}`
       : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
-    if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Out of fold: ${pct(matcher.falseYes)} of non-proof lines called proof, ${pct(matcher.falseNo)} of proof lines missed.`);
+    if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(matcher.falseNo)} with proof were called not met.`);
     else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
     log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
     const ground: Array<Array<{ from: string; to: string; sim: number }>> = m.pairs.map((p) => (p.unit !== null && sim ? sim.ground(m.reqs[p.req]!.text, m.units[p.unit]!.text) : []));
     for (const p of m.pairs.slice(0, 7)) {
       const r = m.reqs[p.req]!;
       const g = ground[p.req]!.length ? ` · grounded on ${ground[p.req]!.map((x) => `${x.from}→${x.to}`).join(', ')}` : '';
-      log(!matcher.informative ? 'think' : p.call === 'yes' ? 'ok' : p.call === 'unsure' ? 'warn' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)}${p.call === 'unsure' ? ', unsure' : ''})${g}` : `nothing close (best ${p.sim.toFixed(2)})`}`);
+      log(!matcher.informative ? 'think' : p.call === 'yes' ? 'ok' : p.call === 'unsure' ? 'warn' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.listed ? 'listed in skills' : p.sim.toFixed(2)}${p.call === 'unsure' ? ', unsure' : ''})${g}` : `nothing close (best ${p.sim.toFixed(2)})`}`);
     }
-    // Expected requirements met: the pairings' probabilities summed, with a normal interval (Poisson-binomial).
-    const ps = m.pairs.map((p) => (p.unit === null ? 0 : p.sim));
-    const mean = ps.reduce((a, b) => a + b, 0);
-    const sd = Math.sqrt(ps.reduce((a, p) => a + p * (1 - p), 0));
-    const expected = { mean, lo: Math.max(0, mean - 1.96 * sd), hi: Math.min(ps.length, mean + 1.96 * sd) };
+    // A count of calls, not a sum of probabilities: the scores are calibrated on a small, one-author set, so the
+    // honest figure is how many requirements were called met and how often such a call was right out of fold.
+    const coverage = { met: yes.length, unsure: unsure.length, total: reqs.length, precision: best.metrics.precision };
     if (matcher.informative) {
-      log('think', `${yes.length} of ${reqs.length} requirement lines have evidence above the cut-off. Expected requirements met, from the probabilities: ${mean.toFixed(1)} (95% interval ${expected.lo.toFixed(1)}–${expected.hi.toFixed(1)}). The optimizer never sees this matrix.`);
+      log('think', `${yes.length} of ${reqs.length} requirements called met (out of fold, ${pct(coverage.precision)} of "met" calls were right on the labelled set). The optimizer never sees this matrix.`);
     }
+    const byList = m.pairs.filter((p) => p.listed).length;
+    if (byList) log('think', `${byList} requirement${byList > 1 ? 's' : ''} proven by the skill-list rule: every skill named is listed word for word on a skills line.`);
     if (matcher.informative && unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
-    if (!matcher.informative) return { value: { matrix: m, matcher, unsure: [] as number[], ground, expected: null as Mission['expected'], yearGaps }, headline: 'word overlap only · not used as evidence', status: 'warn' };
-    return { value: { matrix: m, matcher, unsure, ground, expected, yearGaps }, headline: `${yes.length}/${reqs.length} evidenced${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
+    if (!matcher.informative) return { value: { matrix: m, matcher, unsure: [] as number[], ground, coverage: null as Mission['coverage'], yearGaps }, headline: 'word overlap only · not used as evidence', status: 'warn' };
+    return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${yes.length}/${reqs.length} evidenced${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
 
   const evidence = mapped.matrix;
@@ -399,7 +425,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       return { value: null, headline: 'No page fits', status: 'warn' };
     }
     log('tool', `optimize(master, budget) → ${o.searched.toLocaleString('en-US')} pages scored, ${o.overBudget.toLocaleString('en-US')} branches cut for length`);
-    log(o.complete ? 'ok' : 'think', o.complete ? 'Every valid page was searched, so this is the best page for these screeners: a proof, not a guess.' : 'The resume is large, so each role was first cut to its strongest lines; the best page among those is returned.');
+    log(o.complete ? 'ok' : 'think', o.complete ? 'Every valid page was searched, so this is the best page for these three screeners at these weights (checked exhaustively, not sampled).' : 'The resume is large, so each role was first cut to its strongest lines; the best page among those is returned.');
     log('think', `Pareto front: ${o.front.length} page${o.front.length === 1 ? '' : 's'} where keyword coverage can only rise if the hiring-manager score falls.`);
     const champ = swarm.candidates.find((c) => c.id === swarm.champion)!;
     log(o.screen.total >= champ.screen.total ? 'ok' : 'warn', `Optimum ${o.screen.total} vs swarm champion ${champ.screen.total} vs production default ${swarm.baseline.screen.total}.`);
@@ -421,6 +447,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     const tried = new Set<string>();
     const rounds: CriticRound[] = [];
     const held = (r: TailoredResume) => Math.round(100 * evidenceScore(evidence, unitsOn(r)));
+    const provenOn = (on: ReadonlySet<number>) => evidence.reqs.filter((_, i) => [...on].some((u) => evidence.sim[i]![u]! > evidence.hi)).length;
     const usable = mapped.matcher.informative;
     if (usable) log('tool', 'evidenceScore(page) — a judge the optimizer never optimized against');
     else log('think', 'The evidence matcher in use is no better than chance on the labelled set, so no proof is asked for and no evidence lift is claimed. Turn on the on-device model for this step.');
@@ -443,7 +470,8 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       const next = optimize(master, lex, budget, tryForce);
       const before = held(cur.resume);
       const after = next ? held(next.resume) : before;
-      const cost = next ? cur.screen.total - next.screen.total : Infinity;
+      // Cost is counted from the optimizer's own page, so all rounds together give up at most CRITIC_MAX_COST.
+      const cost = next ? (opt ?? champ).screen.total - next.screen.total : Infinity;
       const accepted = !!next && after > before && cost <= CRITIC_MAX_COST;
       rounds.push({ round, ask: ask.req, line: ask.unit.text, accepted, heldBefore: before, heldAfter: after, screenCost: Number.isFinite(cost) ? cost : null });
       log(accepted ? 'ok' : 'think', `Round ${round}: "${short(ask.req, 50)}" has no proof on the page; asked for "${short(ask.unit.text, 50)}" → evidence ${before}→${after}, screeners ${cost >= 0 ? '−' : '+'}${Math.abs(Number.isFinite(cost) ? cost : 0)}: ${accepted ? 'accepted' : 'rejected'}`);
@@ -504,7 +532,8 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       .slice(0, 3);
     for (const l of loadBearing) log('think', `Without "${short(l.line, 46)}", "${short(l.req, 40)}" loses its proof (evidence −${l.drop}).`);
     for (const g of gaps.slice(0, 4)) log('gap', `No line on the resume answers "${short(g, 70)}". Nothing is invented; this is for you to address.`);
-    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing, usable }, headline: usable ? `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})` : 'no evidence claims (matcher at chance)', status: usable ? 'ok' : 'warn' };
+    const proven = { before: provenOn(unitsOn(swarm.baseline.resume)), after: provenOn(unitsOn(cur.resume)), possible: provenOn(new Set(evidence.units.map((_, j) => j))), total: evidence.reqs.length };
+    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing, usable, proven }, headline: usable ? `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})` : 'no evidence claims (matcher at chance)', status: usable ? 'ok' : 'warn' };
   });
 
   // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
@@ -577,10 +606,11 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       if (checks.length) { call = 'review'; why.push(`Risk scanner: ${checks.map((c) => `${c.title} ("${short(c.evidence, 50)}")`).join(', ')}`); }
       if (critic.gaps.length >= REVIEW_AT_GAPS) { call = 'review'; why.push(`Critic: ${critic.gaps.length} required lines nothing on the resume answers ("${short(critic.gaps[0]!, 50)}"…)`); }
       if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push(`Odds model: ${odds.odds.toFixed(1)}× a typical application (weak)`); }
-      if (!mapped.expected) { call = 'review'; why.push('Evidence mapper: not checked, because word overlap alone is no better than chance (turn on the on-device model)'); }
+      if (!located) { call = 'review'; why.push('Odds model: no location given, so the location wall was not checked'); }
+      if (!mapped.coverage) { call = 'review'; why.push('Evidence mapper: not checked, because word overlap alone is no better than chance (turn on the on-device model)'); }
       if (proof.violations.length) { call = 'review'; why.push(`Validator: refused ${proof.violations.length} line${proof.violations.length > 1 ? 's' : ''}`); }
     }
-    if (call === 'apply') why.push(`Skill matcher: fit ${skills.match.score}/100`, `Evidence mapper: ${mapped.expected!.mean.toFixed(1)} of ${evidence.reqs.length} requirements expected met (${mapped.expected!.lo.toFixed(1)}–${mapped.expected!.hi.toFixed(1)})`, `Validator: all ${proof.provenance.length} lines verified`);
+    if (call === 'apply') why.push(`Evidence mapper: ${mapped.coverage!.met} of ${mapped.coverage!.total} requirements proven${mapped.coverage!.unsure ? `, ${mapped.coverage!.unsure} for you to judge` : ''}`, `Validator: all ${proof.provenance.length} lines verified`);
     const left = form.filter((r) => r.outcome === 'asks-you').length;
     const text = { apply: 'Strong match. The application is ready for your review', review: 'Worth a look, but read the flags first', skip: 'Skip this one' }[call];
     log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
@@ -602,7 +632,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     evidence,
     matcher: (({ predict: _predict, ...report }) => report)(mapped.matcher),
     unsure: mapped.unsure,
-    expected: mapped.expected,
+    coverage: mapped.coverage,
     ground: mapped.ground,
     optimum: opt,
     critic,

@@ -27,7 +27,7 @@ export interface Metrics {
   aucHi: number;
   brier: number;
   ece: number;
-  /** At the conformal cut-offs: precision and recall of "evidenced", and the share of pairs left unsure. */
+  /** At the cut-offs, per requirement (best line in its field): precision and recall of "met", and the share left unsure. */
   precision: number;
   recall: number;
   unsure: number;
@@ -44,7 +44,7 @@ export interface Matcher extends Scorer {
   alpha: number;
   items: number;
   pairs: number;
-  /** Out-of-fold check of the conformal rule: share of non-proof lines called proof, and of proof lines called no. */
+  /** Out-of-fold check at the requirement level (best line in the field's pool): share of requirements without their proof line called met, and with it called not met. */
   falseYes: number;
   falseNo: number;
   /** False when the matcher in use is no better than chance (its AUC interval reaches 0.5): its calls are not evidence. */
@@ -167,7 +167,8 @@ export function conformal(neg: readonly number[], pos: readonly number[], alpha 
 export type Call = 'yes' | 'unsure' | 'no';
 export const callOf = (p: number, c: { hi: number; lo: number }): Call => (p > c.hi ? 'yes' : p < c.lo ? 'no' : 'unsure');
 
-function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number }, rank: number[] = ps): Metrics {
+/** Ranking and calibration are measured per pair; precision, recall and the unsure share per requirement (its best line, with and without its proof line in the pool), since that is the call the mission makes. */
+function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number }, req: { pos: number[]; neg: number[] }, rank: number[] = ps): Metrics {
   // Bootstrap over requirements (all of a requirement's pairs move together), seeded.
   const ids = [...new Set(item)];
   const rows = new Map(ids.map((id) => [id, [] as number[]]));
@@ -180,13 +181,10 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
   }
   boots.sort((a, b) => a - b);
   const rel = reliability(ps, ys);
-  let tp = 0, fp = 0, pos = 0, un = 0;
-  ps.forEach((p, i) => {
-    const c = callOf(p, cut);
-    if (ys[i]) pos++;
-    if (c === 'unsure') un++;
-    if (c === 'yes') ys[i] ? tp++ : fp++;
-  });
+  const tp = req.pos.filter((p) => callOf(p, cut) === 'yes').length;
+  const fp = req.neg.filter((p) => callOf(p, cut) === 'yes').length;
+  const pos = req.pos.length;
+  const un = [...req.pos, ...req.neg].filter((p) => callOf(p, cut) === 'unsure').length;
   return {
     n: ps.length,
     auc: auc(rank, ys),
@@ -196,7 +194,7 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
     ece: rel.reduce((s, b) => s + (b.n / ps.length) * Math.abs(b.p - b.rate), 0),
     precision: tp + fp ? tp / (tp + fp) : 0,
     recall: pos ? tp / pos : 0,
-    unsure: un / ps.length,
+    unsure: un / (req.pos.length + req.neg.length),
   };
 }
 
@@ -228,10 +226,35 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   const lexWith = (inCorpus: (i: number) => boolean) => {
     const corpus = [...new Set(EVAL_PAIRS.flatMap(([a, b], i) => (inCorpus(i) ? [a, b] : [])))];
     const m = lexicalMatrix(reqs, lines, [], corpus);
-    return EVAL_PAIRS.map(([a, b]) => m[reqs.indexOf(a)]![lines.indexOf(b)]!);
+    return { m, pairs: EVAL_PAIRS.map(([a, b]) => m[reqs.indexOf(a)]![lines.indexOf(b)]!) };
   };
-  const lexFold = Array.from({ length: FOLDS }, (_, f) => lexWith((i) => fold(i) !== f));
-  const lexAll = lexWith(() => true);
+  const lexFoldM = Array.from({ length: FOLDS }, (_, f) => lexWith((i) => fold(i) !== f));
+  const lexFold = lexFoldM.map((x) => x.pairs);
+  const lexAll = lexWith(() => true).pairs;
+
+  // Requirement-level calibration. The mission asks "is this requirement met by any line?", so the cut-offs are set on
+  // the best score over the lines labelled for each requirement (its proof, look-alike, near miss and two other lines
+  // from its field), scored by the model that never saw this requirement. With its proof line in the pool the
+  // requirement is met; without it, it is not. Only labelled pairs are used: no line is assumed to be a non-match.
+  const pools = EVAL_ITEMS.map((_, i) => EVAL_PAIRS.filter(([, , , j]) => j === i).map(([, b]) => b));
+  const reqLevel = (s: (k: number, r: number, l: number, a: string, b: string) => number) => {
+    const pos: number[] = [];
+    const neg: number[] = [];
+    EVAL_ITEMS.forEach((it, i) => {
+      const k = i % FOLDS;
+      const r = reqs.indexOf(it.req);
+      let withYes = -Infinity;
+      let without = -Infinity;
+      for (const b of pools[i]!) {
+        const v = s(k, r, lines.indexOf(b), it.req, b);
+        withYes = Math.max(withYes, v);
+        if (b !== it.yes) without = Math.max(without, v);
+      }
+      pos.push(withYes);
+      neg.push(without);
+    });
+    return { pos, neg };
+  };
 
   const candidates: Candidate[] = [];
   if (semantic) {
@@ -245,22 +268,26 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
 
   const evaluate = ({ name, f }: Candidate) => {
     const raw = new Array<number>(ys.length).fill(0);
+    const ws: number[][] = [];
     for (let k = 0; k < FOLDS; k++) {
       const x = (i: number) => f(lexFold[k]![i]!, sem[i]!, lat[i]!);
       const tr = ys.map((_, i) => i).filter((i) => fold(i) !== k);
       const w = fit(tr.map(x), tr.map((i) => ys[i]!));
+      ws.push(w);
       ys.forEach((_, i) => {
         if (fold(i) === k) raw[i] = score(w, x(i));
       });
     }
     const oof = raw;
-    const cut = conformal(oof.filter((_, i) => !ys[i]), oof.filter((_, i) => ys[i]));
-    return { name, raw, oof, cut, metrics: measure(oof, ys, item, cut, raw) };
+    const req = reqLevel((k, r, l, a, b) => score(ws[k]!, f(lexFoldM[k]!.m[r]![l]!, cos?.(a, b) ?? 0, late?.(a, b) ?? 0)));
+    const cut = conformal(req.neg, req.pos);
+    return { name, raw, oof, cut, req, metrics: measure(oof, ys, item, cut, req, raw) };
   };
   // The word-overlap matcher is a fixed, hand-set curve, not trained: this set's look-alikes are written to share
   // words with the requirement, so a monotone fit gives word overlap no weight at all. It is measured all the same.
   const lexOof = EVAL_PAIRS.map((_, i) => LEXICAL(lexFold[fold(i)]![i]!));
-  const lexResult = { name: 'Word overlap (hand-set curve)', raw: lexOof, oof: lexOof, cut: LEXICAL_CUT, metrics: measure(lexOof, ys, item, LEXICAL_CUT) };
+  const lexReq = reqLevel((k, r, l) => LEXICAL(lexFoldM[k]!.m[r]![l]!));
+  const lexResult = { name: 'Word overlap (hand-set curve)', raw: lexOof, oof: lexOof, cut: LEXICAL_CUT, req: lexReq, metrics: measure(lexOof, ys, item, LEXICAL_CUT, lexReq) };
   const all = candidates.map(evaluate);
   // A fusion that gives its extra signals no weight is the cosine matcher again: shown once, with a note.
   const same = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9);
@@ -270,10 +297,16 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   const pickAt = learned.reduce((b, r, k) => (r.metrics.auc > learned[b]!.metrics.auc + 1e-9 ? k : b), 0);
   const use = learned.length ? candidates.find((c) => c.name === learned[pickAt]!.name) : undefined;
   const chosen = use ? learned[pickAt]! : lexResult;
-  const { oof, cut } = chosen;
+  const { oof, cut, req } = chosen;
   const w = use ? fit(EVAL_PAIRS.map((_, i) => use.f(lexAll[i]!, sem[i]!, lat[i]!)), ys) : [-12 * 0.34, 12];
-  const negs = oof.filter((_, i) => !ys[i]);
-  const poss = oof.filter((_, i) => ys[i]);
+  // The check of the cut-offs is itself held out: each requirement is judged by cut-offs set without its fold.
+  const held = EVAL_ITEMS.map((_, i) => {
+    const out = (j: number) => j % FOLDS !== i % FOLDS;
+    return conformal(req.neg.filter((_, j) => out(j)), req.pos.filter((_, j) => out(j)));
+  });
+  const heldCut = (i: number) => (use ? held[i]! : cut);
+  const falseYes = req.neg.filter((p, i) => p > heldCut(i).hi).length / req.neg.length;
+  const falseNo = req.pos.filter((p, i) => p < heldCut(i).lo).length / req.pos.length;
   return {
     mode: semantic ? 'semantic' : 'lexical',
     weights: use ? use.names.map((n, k) => [n, w[k]!]) : [['bias', w[0]!], ['word overlap', w[1]!]],
@@ -282,8 +315,8 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
     alpha: ALPHA,
     items: EVAL_ITEMS.length,
     pairs: EVAL_PAIRS.length,
-    falseYes: negs.filter((p) => p > cut.hi).length / negs.length,
-    falseNo: poss.filter((p) => p < cut.lo).length / poss.length,
+    falseYes,
+    falseNo,
     informative: chosen.metrics.aucLo > 0.5,
     cutoffs: use ? 'conformal' : 'hand-set',
     note,

@@ -13,7 +13,7 @@ import { findSkills, withImplied, type SkillDef } from '@applypilot/core/ranking
 export interface Unit { id: string; text: string; kind: 'summary' | 'bullet' | 'skill' | 'cert' | 'education'; where: string }
 export interface Requirement { text: string; weight: number; context: 'required' | 'preferred' | 'other' }
 /** `call`: yes = evidenced, unsure = the matcher can't tell (the person decides), no = nothing likely enough. */
-export interface Pair { req: number; unit: number | null; sim: number; call: 'yes' | 'unsure' | 'no' }
+export interface Pair { req: number; unit: number | null; sim: number; call: 'yes' | 'unsure' | 'no'; /** Proven by the skill-list rule, not the matcher. */ listed?: boolean }
 
 const STOP = new Set('a an and or the of to in on for with at by from as is are be will you your our we us this that who what have has it its their they them can able strong plus work working years year experience including such using use etc into across within per'.split(' '));
 const stem = (w: string) => w.replace(/(ings|ing|ed|es|s|ly)$/, '').replace(/(e)$/, '');
@@ -38,6 +38,8 @@ export interface Matrix {
   /** The matcher's cut-offs: above `hi` a pairing is evidence; below `lo` it is not; in between, unsure. */
   hi: number;
   lo: number;
+  /** listed[r][u]: the skill-list rule fired (every skill the requirement names is listed, word for word, in skills line u). */
+  listed: boolean[][];
   /** The assignment: one distinct unit per requirement (null when nothing is likely enough). */
   pairs: Pair[];
 }
@@ -93,10 +95,28 @@ export interface Scorer { predict(lex: number, sem: number | null, late: number 
 export function buildMatrix(reqs: Requirement[], units: Unit[], extra: readonly SkillDef[], scorer: Scorer, sem: number[][] | null = null, late: number[][] | null = null): Matrix {
   const lex = lexicalMatrix(reqs.map((r) => r.text), units.map((u) => u.text), extra);
   const num = (x: number | undefined) => (x !== undefined && Number.isFinite(x) ? x : null);
-  const sim = lex.map((row, r) => row.map((l, u) => scorer.predict(l, num(sem?.[r]?.[u]), num(late?.[r]?.[u]))));
-  const m: Matrix = { reqs, units, sim, lex, sem, hi: scorer.hi, lo: scorer.lo, pairs: [] };
+  const listed = skillListed(reqs, units, extra);
+  // A skill-list hit is proof by rule: put it just above the "met" cut-off (a matcher score already higher stays).
+  const sim = lex.map((row, r) => row.map((l, u) => {
+    const p = scorer.predict(l, num(sem?.[r]?.[u]), num(late?.[r]?.[u]));
+    return listed[r]![u] ? Math.max(p, Math.min(1, scorer.hi + 0.01)) : p;
+  }));
+  const m: Matrix = { reqs, units, sim, lex, sem, hi: scorer.hi, lo: scorer.lo, listed, pairs: [] };
   m.pairs = solveMatrix(m);
   return m;
+}
+
+/**
+ * The skill-list rule: a short requirement that names skills ("SQL and PostgreSQL") is proven by a skills line that
+ * lists every one of them. Only skills written on the line count (implied skills are for scoring, never proof), and a
+ * requirement with a number in it ("5 years of SQL") is never proven by a list.
+ */
+export function skillListed(reqs: readonly Requirement[], units: readonly Unit[], extra: readonly SkillDef[]): boolean[][] {
+  const lists = units.map((u) => (u.kind === 'skill' ? findSkills(u.text, extra) : null));
+  return reqs.map((r) => {
+    const want = /\d/.test(r.text) || wordsOf(r.text).length > 8 ? new Set<string>() : findSkills(r.text, extra);
+    return lists.map((have) => !!have && want.size > 0 && [...want].every((k) => have.has(k)));
+  });
 }
 
 /** The assignment for a matrix (re-run it after changing similarities). */
@@ -106,7 +126,7 @@ export function solveMatrix(m: Matrix): Pair[] {
     const j = pick[r] ?? -1;
     const s = j >= 0 ? m.sim[r]![j]! : 0;
     const call = j < 0 || s < m.lo ? 'no' : s > m.hi ? 'yes' : 'unsure';
-    return { req: r, unit: call === 'no' ? null : j, sim: s, call };
+    return { req: r, unit: call === 'no' ? null : j, sim: s, call, ...(j >= 0 && m.listed[r]?.[j] ? { listed: true } : {}) };
   });
 }
 

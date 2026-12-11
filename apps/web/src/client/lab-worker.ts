@@ -8,7 +8,7 @@ import type { ModelCard } from '../lab/embed/card.ts';
 
 export type ToWorker = { type: 'run'; id: number; base: string; job: LabJob; person: LabPerson; today: string; model: boolean };
 export type FromWorker =
-  | { type: 'status'; id: number; text: string }
+  | { type: 'status'; id: number; text: string; frac?: number }
   | { type: 'done'; id: number; mission: Mission; fellBack: boolean }
   | { type: 'error'; id: number; message: string };
 
@@ -42,15 +42,15 @@ async function pinned(base: string, path: string, onBytes: (n: number) => void =
 const moduleUrl = (bytes: Uint8Array<ArrayBuffer>) => URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
 
 /** Loads ONNX Runtime and the model from this site, each file checked against its pinned hash, once per visit. */
-function loadModel(base: string, onStatus: (t: string) => void): Promise<Loaded> {
+function loadModel(base: string, onStatus: (t: string, frac?: number) => void): Promise<Loaded> {
   loaded ??= (async () => {
     const c = card!;
     let live = true;
-    const say = (t: string) => live && onStatus(t);
+    const say = (t: string, frac?: number) => live && onStatus(t, frac);
     const mb = (n: number) => (n / 1e6).toFixed(1);
     let got = 0, gotRuntime = 0;
     const total = c.bytes + c.runtimeBytes;
-    const progress = () => say(`Downloading the on-device model and runtime: ${mb(got + gotRuntime)} of ${mb(total)} MB…`);
+    const progress = () => say(`Downloading the on-device model (${mb(c.bytes)} MB) and its engine (${mb(c.runtimeBytes)} MB), once: ${mb(got + gotRuntime)} of ${mb(total)} MB…`, (got + gotRuntime) / total);
     const [runtime, glue, wasm, model, vocab, emb, { parseVocab }] = await Promise.all([
       pinned(base, 'ort/ort.wasm.min.mjs'),
       pinned(base, 'ort/ort-wasm-simd-threaded.mjs'),
@@ -81,12 +81,14 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     let fellBack = false;
     if (model && card) {
       try {
-        const { embedder, similarity } = await loadModel(base, (text) => post({ type: 'status', id, text }));
+        const { embedder, similarity } = await loadModel(base, (text, frac) => post({ type: 'status', id, text, ...(frac === undefined ? {} : { frac }) }));
         post({ type: 'status', id, text: 'Embedding the posting and the resume on this device…' });
         const texts = textsToEmbed(job, person.master);
         const vecs = await embedder.embed(texts);
         sem = similarity(new Map(texts.map((t, i) => [t, vecs[i]!])));
-      } catch {
+      } catch (err) {
+        // The mission still runs, with the lexical matcher; the page says so. The reason goes to the console.
+        console.warn('On-device model unavailable, using the lexical matcher:', err);
         fellBack = true;
       }
     }

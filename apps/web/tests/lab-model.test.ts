@@ -46,7 +46,9 @@ describe.skipIf(!has)('on-device model', () => {
     expect(used.aucHi).toBeGreaterThanOrEqual(used.auc);
     expect(m.informative).toBe(true);
     // The conformal rule keeps its promise out of fold (alpha 0.1, with a little slack for the cross-fitting).
-    expect(m.falseYes).toBeLessThanOrEqual(0.13);
+    // Requirement-level, and judged by cut-offs set without the requirement's fold.
+    expect(m.falseYes).toBeLessThanOrEqual(0.15);
+    expect(m.falseNo).toBeLessThanOrEqual(0.15);
     expect(m.weights.slice(1).every(([, w]) => w >= 0)).toBe(true);
   }, 60_000);
 
@@ -61,7 +63,10 @@ describe.skipIf(!has)('on-device model', () => {
       const m = runMission({ ...j, posted: '2026-12-09', url: '' }, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', sem });
       expect(m.matcher.mode).toBe('semantic');
       expect(m.matcher.informative).toBe(true);
-      expect(m.expected!.lo).toBeLessThanOrEqual(m.expected!.mean);
+      expect(m.coverage!.met + m.coverage!.unsure).toBeLessThanOrEqual(m.coverage!.total);
+      // Proof on the page never goes down after the critic, and never exceeds what the resume can prove.
+      expect(m.critic.proven.after).toBeGreaterThanOrEqual(m.critic.proven.before);
+      expect(m.critic.proven.after).toBeLessThanOrEqual(m.critic.proven.possible);
       expect(['apply', 'review']).toContain(m.verdict.call);
       expect(m.violations).toEqual([]);
       expect(m.verified).toBe(m.provenance.length);
