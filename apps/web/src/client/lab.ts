@@ -7,10 +7,10 @@
  */
 import { decodeIndex, esc, safeUrl, type IndexFile, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
-import type { AgentRun, LabJob, LabPerson, Mission } from '../lab/mission.ts';
+import type { AgentRun, LabJob, LabPerson, Mission, MissionOptions } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume } from './local.ts';
-import type { Embedder, Ort } from '../lab/embed/minilm.ts';
+import type { Embedder, Ort, similarity as Similarity } from '../lab/embed/minilm.ts';
 
 const { base, day } = boot();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -27,18 +27,24 @@ const engine = () => Promise.all([import('../lab/mission.ts'), import('@applypil
 
 // ---------------------------------------------------------------- on-device model
 
-interface ModelCard { name: string; license: string; source: string; sha256: string; bytes: number; worstCosineVsFp32: number }
-const MODEL = `${base}models/minilm/`;
-let card: ModelCard | null = null;
-let embedder: Promise<Embedder> | null = null;
+/**
+ * What this build ships, written into this script at build time (null when the build has no model): the model
+ * card, and the SHA-256 of every file the model needs. Each file is checked against these before it runs, so a
+ * changed file on the server (or in between) is refused, not just a corrupted one.
+ */
+interface ModelCard { name: string; license: string; source: string; bytes: number; worstCosineVsFp32: number; sha256: Record<string, string> }
+declare const __LAB_MODEL__: ModelCard | null;
+const card: ModelCard | null = typeof __LAB_MODEL__ === 'undefined' ? null : __LAB_MODEL__;
+type Loaded = { embedder: Embedder; similarity: typeof Similarity };
+let loaded: Promise<Loaded> | null = null;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-/** Download with a progress callback (bytes so far). */
-async function bytesOf(url: string, onBytes: (n: number) => void): Promise<Uint8Array<ArrayBuffer>> {
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`${res.status}`);
+/** Downloads a file of this site and checks it against its pinned SHA-256 (progress: bytes so far). */
+async function pinned(path: string, onBytes: (n: number) => void = () => undefined): Promise<Uint8Array<ArrayBuffer>> {
+  const res = await fetch(`${base}${path}`);
+  if (!res.ok || !res.body) throw new Error(`${path}: ${res.status}`);
   const parts: Uint8Array[] = [];
   let n = 0;
   for (const reader = res.body.getReader(); ;) {
@@ -50,55 +56,46 @@ async function bytesOf(url: string, onBytes: (n: number) => void): Promise<Uint8
   const all = new Uint8Array(n);
   let at = 0;
   for (const p of parts) (all.set(p, at), (at += p.length));
+  if (hex(await crypto.subtle.digest('SHA-256', all)) !== card!.sha256[path]) throw new Error(`${path}: checksum mismatch`);
   return all;
 }
+const moduleUrl = (bytes: Uint8Array<ArrayBuffer>) => URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
 
-/** Loads ONNX Runtime and the model from this site, checks the model's SHA-256, and keeps it for later runs. */
-function loadModel(onStatus: (t: string) => void): Promise<Embedder> {
-  embedder ??= (async () => {
+/** Loads ONNX Runtime and the model from this site, each file checked against its pinned hash, once per visit. */
+function loadModel(onStatus: (t: string) => void): Promise<Loaded> {
+  loaded ??= (async () => {
     const c = card!;
     let live = true;
     const say = (t: string) => live && onStatus(t);
     const mb = (n: number) => (n / 1e6).toFixed(1);
-    // The runtime is a file on this site, imported at run time so the page bundle stays small.
-    const ortUrl = `${base}ort/ort.wasm.min.mjs`;
-    const [ort, model, vocabText, { loadEmbedder }, { parseVocab }] = await Promise.all([
-      import(/* webpackIgnore: true */ ortUrl) as Promise<Ort & { env: { wasm: { wasmPaths: string; numThreads: number } } }>,
-      bytesOf(`${MODEL}minilm-int8.onnx`, (n) => say(`Downloading the on-device model: ${mb(n)} of ${mb(c.bytes)} MB…`)),
-      fetch(`${MODEL}vocab.txt`).then((r) => r.text()),
+    const [runtime, glue, wasm, model, vocab, emb, { parseVocab }] = await Promise.all([
+      pinned('ort/ort.wasm.min.mjs'),
+      pinned('ort/ort-wasm-simd-threaded.mjs'),
+      pinned('ort/ort-wasm-simd-threaded.wasm'),
+      pinned('models/minilm/minilm-int8.onnx', (n) => say(`Downloading the on-device model: ${mb(n)} of ${mb(c.bytes)} MB…`)),
+      pinned('models/minilm/vocab.txt'),
       import('../lab/embed/minilm.ts'),
       import('../lab/embed/wordpiece.ts'),
     ]).finally(() => (live = false));
-    if (hex(await crypto.subtle.digest('SHA-256', model)) !== c.sha256) throw new Error('model checksum mismatch');
-    ort.env.wasm.wasmPaths = `${base}ort/`;
+    // The runtime runs from the bytes just checked (never re-fetched), and gets the checked WebAssembly directly.
+    const ort = (await import(/* webpackIgnore: true */ moduleUrl(runtime))) as Ort & { env: { wasm: { wasmPaths: unknown; wasmBinary: ArrayBuffer; numThreads: number } } };
+    ort.env.wasm.wasmPaths = { mjs: moduleUrl(glue) };
+    ort.env.wasm.wasmBinary = wasm.buffer;
     ort.env.wasm.numThreads = 1;
     onStatus('Starting the model on this device…');
-    return loadEmbedder(ort, model, parseVocab(vocabText));
+    return { embedder: await emb.loadEmbedder(ort, model, parseVocab(new TextDecoder().decode(vocab))), similarity: emb.similarity };
   })();
-  embedder.catch(() => (embedder = null));
-  return embedder;
+  loaded.catch(() => (loaded = null));
+  return loaded;
 }
 
 /** Shows the model switch only when this build ships the model. */
-async function offerModel() {
-  try {
-    const r = await fetch(`${MODEL}model.json`);
-    if (!r.ok) return;
-    card = (await r.json()) as ModelCard;
-    const box = $('#lab-model-box');
-    box.hidden = false;
-    $('#lab-model-size').textContent = `${Math.round((card.bytes + 15e6) / 1e6)} MB, once`;
-    if (params.get('model') === '1') $<HTMLInputElement>('#lab-model').checked = true;
-  } catch {
-    // No model in this build: the lexical matcher runs.
-  }
+function offerModel() {
+  if (!card) return;
+  $('#lab-model-box').hidden = false;
+  $('#lab-model-size').textContent = `${Math.round((card.bytes + 15e6) / 1e6)} MB, once`;
+  if (params.get('model') === '1') $<HTMLInputElement>('#lab-model').checked = true;
 }
-
-const dot = (a: Float32Array, b: Float32Array) => {
-  let s = 0;
-  for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!;
-  return s;
-};
 
 // ---------------------------------------------------------------- inputs
 
@@ -211,19 +208,36 @@ const bar = (x: number, label: string) => `<span class="mbar" role="img" aria-la
 function pareto(m: Mission) {
   const o = m.optimum;
   if (!o) return '';
-  const X = (a: number) => 24 + a * 266;
-  const Y = (b: number) => 168 - b * 150;
   const b0 = m.swarm.baseline.screen;
   const pick = m.critic.final.screen;
-  return `<svg viewBox="0 0 300 190" class="pareto" role="img" aria-label="${plural(o.searched, 'page')} scored; Pareto front of ${o.front.length}; the pick scores ${Math.round(pick.ats * 100)}% keywords and ${Math.round(pick.manager * 100)}% manager">
-<line x1="24" y1="168" x2="295" y2="168" class="ax"/><line x1="24" y1="14" x2="24" y2="168" class="ax"/>
-<text x="295" y="184" text-anchor="end" class="lbl">keyword coverage →</text><text x="28" y="11" class="lbl">manager score ↑</text>
-${o.cloud.map(([a, b]) => `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="1.8" class="pt"/>`).join('')}
-<polyline class="front" points="${o.front.map(([a, b]) => `${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join(' ')}"/>
-<circle cx="${X(b0.ats).toFixed(1)}" cy="${Y(b0.manager).toFixed(1)}" r="5" class="base"/>
-<path class="star" transform="translate(${X(pick.ats).toFixed(1)} ${Y(pick.manager).toFixed(1)})" d="M0,-8 2.3,-2.4 8,-2.4 3.4,1.2 5.1,7.4 0,3.8 -5.1,7.4 -3.4,1.2 -8,-2.4 -2.3,-2.4Z"/>
+  const pts: Array<[number, number]> = [...o.cloud, ...o.front, [b0.ats, b0.manager], [pick.ats, pick.manager]];
+  // Zoom to the pages that exist, on round 10% steps.
+  const span = (v: number[]) => [Math.max(0, Math.floor(Math.min(...v) * 10 - 0.5) / 10), Math.min(1, Math.ceil(Math.max(...v) * 10 + 0.5) / 10)] as const;
+  const [x0, x1] = span(pts.map((p) => p[0]));
+  const [y0, y1] = span(pts.map((p) => p[1]));
+  const L = 40, R = 292, T = 14, B = 160;
+  const X = (a: number) => L + ((a - x0) / (x1 - x0 || 1)) * (R - L);
+  const Y = (b: number) => B - ((b - y0) / (y1 - y0 || 1)) * (B - T);
+  const ticks = (lo: number, hi: number) => Array.from({ length: Math.round((hi - lo) * 10) + 1 }, (_, k) => lo + k / 10);
+  const f = (n: number) => n.toFixed(1);
+  // The front as a staircase: from each page, right then down to the next (nothing beats it on both axes).
+  const fr = [...o.front].sort((a, b) => a[0] - b[0]);
+  const stair = fr.map(([a, b], k) => (k ? `H${f(X(a))}V${f(Y(b))}` : `M${f(X(a))},${f(Y(b))}`)).join('');
+  const sx = X(pick.ats), sy = Y(pick.manager), bx = X(b0.ats), by = Y(b0.manager);
+  const near = Math.hypot(sx - bx, sy - by) < 26;
+  return `<svg viewBox="0 0 300 200" class="pareto" role="img" aria-label="${plural(o.searched, 'page')} scored; Pareto front of ${plural(o.front.length, 'page')}; the pick scores ${Math.round(pick.ats * 100)}% keywords and ${Math.round(pick.manager * 100)}% manager; the production default ${Math.round(b0.ats * 100)}% and ${Math.round(b0.manager * 100)}%">
+${ticks(x0, x1).map((t) => `<line x1="${f(X(t))}" y1="${B}" x2="${f(X(t))}" y2="${T}" class="grid"/><text x="${f(X(t))}" y="${B + 12}" text-anchor="middle" class="tick">${Math.round(t * 100)}%</text>`).join('')}
+${ticks(y0, y1).map((t) => `<line x1="${L}" y1="${f(Y(t))}" x2="${R}" y2="${f(Y(t))}" class="grid"/><text x="${L - 4}" y="${f(Y(t) + 3)}" text-anchor="end" class="tick">${Math.round(t * 100)}%</text>`).join('')}
+<text x="${R}" y="196" text-anchor="end" class="lbl">keyword coverage →</text><text x="${L}" y="9" class="lbl">manager score ↑</text>
+${o.cloud.map(([a, b]) => `<circle cx="${f(X(a))}" cy="${f(Y(b))}" r="1.8" class="pt"/>`).join('')}
+<path class="front" d="${stair}"/>${fr.map(([a, b]) => `<circle cx="${f(X(a))}" cy="${f(Y(b))}" r="3" class="fp"/>`).join('')}
+<circle cx="${f(bx)}" cy="${f(by)}" r="5" class="base"/><text x="${f(bx + 8)}" y="${f(by + (near ? 14 : 4))}" class="tag">default ${m.swarm.baseline.screen.total}</text>
+<path class="star" transform="translate(${f(sx)} ${f(sy)})" d="M0,-8 2.3,-2.4 8,-2.4 3.4,1.2 5.1,7.4 0,3.8 -5.1,7.4 -3.4,1.2 -8,-2.4 -2.3,-2.4Z"/><text x="${f(sx + 10)}" y="${f(sy - 6)}" class="tag pick">pick ${pick.total}</text>
 </svg>`;
 }
+
+/** The token pairs the model matched for a requirement's pairing (late interaction), when the model ran. */
+const grounding = (m: Mission, i: number) => (m.ground[i]?.length ? `<span class="gr">${m.ground[i]!.map((g) => `<i>${esc(g.from)}</i>→<i>${esc(g.to)}</i>`).join(' ')}</span>` : '');
 
 function heatmap(m: Mission) {
   const ev = m.evidence;
@@ -235,14 +249,14 @@ ${ev.reqs.map((r, i) => {
     const p = ev.pairs[i]!;
     return `<tr class="ctx-${r.context}"><th scope="row">${esc(cut(r.text, 70))}</th>${cols.map((j) => {
       const s = ev.sim[i]![j]!;
-      return `<td class="hcell${p.unit === j ? ' pick' : ''}" style="--s:${s.toFixed(2)}" title="${s.toFixed(2)}"><span class="sr">${s.toFixed(2)}</span></td>`;
-    }).join('')}<td class="be">${p.unit !== null ? `${esc(cut(ev.units[p.unit]!.text, 64))} <span class="muted">${p.sim.toFixed(2)}</span>` : '<span class="ask">no evidence</span>'}</td></tr>`;
+      return `<td class="hcell${p.unit === j ? (p.call === 'unsure' ? ' pick unsure' : ' pick') : ''}" style="--s:${s.toFixed(2)}" title="${s.toFixed(2)}"><span class="sr">${s.toFixed(2)}</span></td>`;
+    }).join('')}<td class="be">${p.unit !== null ? `${esc(cut(ev.units[p.unit]!.text, 64))} <span class="muted">${p.sim.toFixed(2)}</span>${p.call === 'unsure' ? ' <span class="pill warn">unsure: yours to judge</span>' : ''}${grounding(m, i)}` : '<span class="ask">no evidence</span>'}</td></tr>`;
   }).join('')}
 </tbody></table></div>
 <ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol>
 <ol class="pairs" aria-label="Each requirement and its best evidence">${ev.reqs.map((r, i) => {
     const p = ev.pairs[i]!;
-    return `<li class="ctx-${r.context}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b style="--s:${p.sim.toFixed(2)}">${p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
+    return `<li class="ctx-${r.context}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b style="--s:${p.sim.toFixed(2)}">${p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}${p.call === 'unsure' ? ' <span class="pill warn">unsure</span>' : ''}${grounding(m, i)}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
   }).join('')}</ol>`;
 }
 
@@ -270,7 +284,7 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
 <p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it.</p>`;
   },
-  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (sentence embeddings from a neural model running in this tab, fused with trigram TF-IDF, word overlap and skill links by a calibrated logistic model)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${modelCard(m)}`,
+  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${modelCard(m)}`,
   swarm: (m) => {
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
@@ -284,14 +298,16 @@ ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="
     if (!o) return '<h3>Exact optimizer</h3><p class="muted">No page fit the length budget, so the champion strategy stands.</p>';
     return `<h3>Exact optimizer <span class="pill ok">${o.complete ? 'proven optimum' : 'best of strongest lines'}</span></h3>
 <div class="opt"><div>${pareto(m)}</div><div class="opt-k"><p class="big">${plural(o.searched, 'page')}</p><p class="muted small">scored in ${ms(m.agents.find((a) => a.id === 'optimizer')!.ms)}: every subset of every role’s lines, every lead line, every approved summary${o.complete ? '' : ' (each role first cut to its strongest lines)'}.</p>
-<p><span class="big">${o.screen.total}</span><small class="muted"> vs production default ${m.swarm.baseline.screen.total}</small></p><p class="muted small"><span class="key-star">★</span> the pick · <span class="key-base">●</span> the production default · line: the Pareto front (${plural(o.front.length, 'page')})</p></div></div>`;
+<p><span class="big">${o.screen.total}</span><small class="muted"> vs production default ${m.swarm.baseline.screen.total}${m.critic.final.screen.total !== o.screen.total ? ` · ${m.critic.final.screen.total} after the critic restored must-have proof` : ''}</small></p><p class="muted small"><span class="key-star">★</span> the pick · <span class="key-base">●</span> the production default · line: the Pareto front (${plural(o.front.length, 'page')})</p></div></div>`;
   },
   critic: (m) => {
     const c = m.critic;
     return `<h3>Critic <span class="pill">evidence judge</span></h3>
-<p class="muted small">Scores pages with the evidence matrix. The optimizer never saw it, so its page’s lift (${signed(c.ciOptimizer.mean)}, 95% interval ${signed(c.ciOptimizer.lo)} to ${signed(c.ciOptimizer.hi)}) is a held-out test. The critic then uses the matrix on purpose to fill must-have gaps, so the final number below is a measured gain, not a held-out one. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
+<p class="muted small">Scores pages with the evidence matrix. The optimizer never saw it (though both reward the posting’s skills), so its page’s lift (${signed(c.ciOptimizer.mean)}, 95% interval ${signed(c.ciOptimizer.lo)} to ${signed(c.ciOptimizer.hi)}) is an independent check, not a held-out test. The critic then uses the matrix on purpose to fill must-have gaps, so the final number below is a measured gain. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
 <div class="crit"><div><p class="big ${c.ci.lo > 0 ? 'up' : ''}">${signed(c.ci.mean)}<small> points vs the production default</small></p>${interval(c.ci)}<p class="muted small">95% interval ${signed(c.ci.lo)} to ${signed(c.ci.hi)}: ${c.ci.lo > 0 ? 'a real gain' : c.ci.hi < 0 ? 'a loss, reported as is' : 'within noise, reported as is'}.</p></div>
 <div>${c.rounds.length ? `<ol class="moves">${c.rounds.map((r) => `<li class="${r.accepted ? 'acc' : 'rej'}">${r.accepted ? 'Accepted' : 'Rejected'}: “${esc(cut(r.ask, 80))}” → asked for “${esc(cut(r.line, 80))}” (evidence ${r.heldBefore}→${r.heldAfter}${r.screenCost === null ? '' : `, screeners ${r.screenCost > 0 ? '−' : '+'}${Math.abs(r.screenCost)}`})</li>`).join('')}</ol>` : '<p class="okline small">Every must-have the resume can answer is answered on the page.</p>'}
+<p class="small"><strong>Robustness:</strong> the optimizer’s page beats or ties all five strategies under <strong>${pct(c.robust)}</strong> of 1,000 random weightings of the three screeners (it is tuned to one weighting, so this shows how much that choice matters).</p>
+${c.loadBearing.length ? `<p class="small"><strong>Load-bearing lines</strong> (remove one and a requirement loses its proof):</p><ul class="gaps lb">${c.loadBearing.map((l) => `<li>“${esc(cut(l.line, 70))}” holds up “${esc(cut(l.req, 50))}” <span class="muted">(−${l.drop})</span></li>`).join('')}</ul>` : ''}
 ${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (nothing is invented; these are yours to address):</p><ul class="gaps">${c.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}</div></div>`;
   },
   proof: (m) => `<h3>Every line is yours <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'refused' : 'validator passed'}</span></h3>
@@ -303,13 +319,24 @@ ${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (n
 <p class="wall"><button class="btn" type="button" disabled aria-describedby="wall-why">Submit</button><span id="wall-why">Blocked. Nothing is ever sent from this page; a real submission needs the person.</span></p>`,
 };
 
+/** Reliability diagram: predicted probability (x) against how often it was right (y), out of fold. */
+function relPlot(m: Mission): string {
+  const W = 160, P = 18;
+  const x = (v: number) => P + v * (W - 2 * P);
+  const y = (v: number) => W - P - v * (W - 2 * P);
+  const dots = m.matcher.reliability.map((b) => `<circle cx="${x(b.p).toFixed(1)}" cy="${y(b.rate).toFixed(1)}" r="${(2 + Math.sqrt(b.n) / 2).toFixed(1)}"><title>${b.n} pairs: predicted ${pct(b.p)}, observed ${pct(b.rate)}</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${W} ${W}" class="rel" role="img" aria-label="Reliability diagram: predicted probability against observed rate"><line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" class="diag"/><line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(0)}" class="ax"/><line x1="${x(0)}" y1="${y(0)}" x2="${x(0)}" y2="${y(1)}" class="ax"/><text x="${x(0.5)}" y="${W - 3}" text-anchor="middle">predicted</text><text x="4" y="${y(0.5)}" transform="rotate(-90 4 ${y(0.5)})" text-anchor="middle" dominant-baseline="hanging">observed</text>${dots}</svg>`;
+}
+
 function modelCard(m: Mission): string {
-  const { test, lexicalTest, mode, weights } = m.matcher;
-  const row = (name: string, t: typeof test) => `<tr><th scope="row">${name}</th><td class="num">${t.auc.toFixed(2)}</td><td class="num">${pct(t.precision)}</td><td class="num">${pct(t.recall)}</td><td class="num">${t.f1.toFixed(2)}</td></tr>`;
-  return `<details class="mcard"${mode === 'semantic' ? ' open' : ''}><summary>Model card: how well the matcher tells proof from look-alikes</summary>
-<table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F1</th></tr></thead><tbody>${mode === 'semantic' ? row('MiniLM + lexical', test) : ''}${row('Lexical only', lexicalTest)}</tbody></table>
-<p class="muted small">Scored on held-out pairs from a hand-labelled set of 46 fictional requirements (each with a true proof line, a pun that shares its words but not its meaning, and two unrelated lines), split by requirement: half trains, half tests. ${mode === 'semantic' ? `Weights, all non-negative so more similarity never lowers a score: ${weights.map((w) => w.toFixed(2)).join(', ')} (bias, lexical, semantic, both).` : 'Turn on the on-device model to see the neural matcher’s numbers.'}</p>
-${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). SHA-256 <code>${esc(card.sha256.slice(0, 16))}…</code>, checked in your browser before it runs. It runs with ONNX Runtime WebAssembly in this tab; no text leaves the page.</p>` : ''}</details>`;
+  const t = m.matcher;
+  const row = (r: (typeof t.models)[number]) => `<tr class="${r.used ? 'used' : ''}"><th scope="row">${esc(r.name)}${r.used ? ' <span class="pill ok">in use</span>' : ''}</th><td class="num">${r.metrics.auc.toFixed(2)} <span class="muted">[${r.metrics.aucLo.toFixed(2)}–${r.metrics.aucHi.toFixed(2)}]</span></td><td class="num">${r.metrics.brier.toFixed(3)}</td><td class="num">${r.metrics.ece.toFixed(3)}</td><td class="num">${pct(r.metrics.precision)}</td><td class="num">${pct(r.metrics.recall)}</td><td class="num">${pct(r.metrics.unsure)}</td></tr>`;
+  return `<details class="mcard"${t.mode === 'semantic' ? ' open' : ''}><summary>Model card: how well the matcher tells proof from look-alikes</summary>
+<div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC [95%]</th><th scope="col">Brier</th><th scope="col">ECE</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Unsure</th></tr></thead><tbody>${t.models.map(row).join('')}</tbody></table></div>
+<div class="mc-grid">${relPlot(m)}<div><p class="muted small">5-fold cross-validation grouped by requirement on ${t.items} hand-labelled fictional requirements (${t.pairs} pairs): each with a line that proves it, a look-alike that shares its words, often a near miss (read about it, assisted, did it by hand), and unrelated lines. One author wrote and labelled them, so treat this as a sanity check, not a benchmark. AUC intervals resample requirements.</p>
+<p class="muted small">Calls use conformal cut-offs (α = ${t.alpha}): a pairing counts as evidence above ${m.evidence.hi.toFixed(2)} and as none below ${m.evidence.lo.toFixed(2)}; in between it is <strong>unsure</strong> and left to you. Out of fold, ${pct(t.falseYes)} of non-proof lines were called proof and ${pct(t.falseNo)} of proof lines were missed.</p>
+<p class="muted small">Weights in use (non-negative, so more similarity never lowers a score): ${t.weights.map(([n, w]) => `${esc(n)} ${w.toFixed(2)}`).join(' · ')}. A zero means that signal added nothing on this set.</p></div></div>
+${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). The SHA-256 of the model, its vocabulary and the ONNX Runtime files is built into this page and checked before anything runs. It runs in this tab; no text leaves the page.</p>` : '<p class="muted small">Turn on the on-device model to compare the neural matchers.</p>'}</details>`;
 }
 
 function panel(a: AgentRun, m: Mission) {
@@ -366,13 +393,14 @@ const CALL = { apply: 'Ready for you', review: 'Review first', skip: 'Skip' } as
 
 function report(m: Mission, fast: boolean) {
   const v = m.verdict;
+  const fixed = m.critic.rounds.filter((r) => r.accepted).length;
   const kpis: Array<[number, (n: number) => string, string]> = [
-    [m.fit.score, (n) => String(Math.round(n)), 'skill fit / 100'],
-    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds'],
-    [m.evidence.pairs.filter((p) => p.unit !== null).length, (n) => `${Math.round(n)}/${m.evidence.reqs.length}`, 'requirements evidenced'],
-    [m.optimum?.searched ?? 0, (n) => Math.round(n).toLocaleString('en-US'), 'pages searched'],
-    [m.critic.ci.mean, (n) => signed(n), 'evidence lift (points)'],
-    [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified'],
+    [m.optimum?.searched ?? 0, (n) => Math.round(n).toLocaleString('en-US'), m.optimum?.complete ? 'pages searched, best proven' : 'pages searched'],
+    [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`],
+    [m.evidence.pairs.filter((p) => p.call === 'yes').length, (n) => `${Math.round(n)}/${m.evidence.reqs.length}`, m.unsure.length ? `requirements evidenced · ${m.unsure.length} for you` : 'requirements evidenced'],
+    [fixed, (n) => `${Math.round(n)}`, fixed === 1 ? 'must-have proof restored by the critic' : 'must-have proofs restored by the critic'],
+    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds vs typical'],
+    [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified word for word'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
@@ -384,6 +412,13 @@ function report(m: Mission, fast: boolean) {
 // ---------------------------------------------------------------- the run
 
 let runId = 0;
+/** Shows a problem as an alert, and greys out the previous mission so it isn't read as this one's result. */
+function failWith(text: string) {
+  const status = $('#lab-status');
+  status.textContent = text;
+  status.classList.add('err');
+  $('#lab-stage').classList.add('stale');
+}
 let fellBack = false;
 async function launch(scroll: boolean) {
   const id = ++runId;
@@ -391,11 +426,12 @@ async function launch(scroll: boolean) {
   const go = $<HTMLButtonElement>('#lab-go');
   const choice = $<HTMLSelectElement>('#lab-person').value;
   go.disabled = true;
+  status.classList.remove('err');
   let m: Mission;
   try {
     const person = await personFor(choice);
     if (!person) {
-      status.textContent = 'No resume saved in this browser yet. Add one on “Match my resume”, or pick a sample person.';
+      failWith('No resume saved in this browser yet. Add one on “Match my resume”, or pick a sample person.');
       return;
     }
     status.textContent = 'Loading the job…';
@@ -403,7 +439,7 @@ async function launch(scroll: boolean) {
     const url = $<HTMLInputElement>('#lab-url');
     url.removeAttribute('aria-invalid');
     if (typeof job === 'string') {
-      status.textContent = job;
+      failWith(job);
       if ($<HTMLInputElement>('input[name="src"]:checked')?.value === 'url') {
         url.setAttribute('aria-invalid', 'true');
         url.setAttribute('aria-describedby', 'lab-status');
@@ -422,31 +458,26 @@ async function launch(scroll: boolean) {
     }
     const [{ runMission, textsToEmbed }] = await engine();
     fellBack = false;
-    let cosine: ((a: string, b: string) => number | undefined) | undefined;
+    let sem: MissionOptions['sem'];
     if (card && $<HTMLInputElement>('#lab-model').checked) {
       try {
-        const emb = await loadModel((t) => (status.textContent = t));
+        const { embedder, similarity } = await loadModel((t) => (status.textContent = t));
         status.textContent = 'Embedding the posting and the resume on this device…';
         const texts = textsToEmbed(job, person.master);
-        const vecs = await emb.embed(texts);
-        const by = new Map(texts.map((t, i) => [t, vecs[i]!]));
-        cosine = (a, b) => {
-          const x = by.get(a);
-          const y = by.get(b);
-          return x && y ? dot(x, y) : undefined;
-        };
+        const vecs = await embedder.embed(texts);
+        sem = similarity(new Map(texts.map((t, i) => [t, vecs[i]!])));
       } catch {
         fellBack = true;
       }
     }
     try {
-      m = runMission(job, person, { today: day, cosine });
+      m = runMission(job, person, { today: day, sem });
     } catch (e) {
-      status.textContent = `This resume can’t be tailored yet: ${e instanceof Error ? e.message.slice(0, 160) : 'check it on the resume page'}.`;
+      failWith(`This resume can’t be tailored yet: ${e instanceof Error ? e.message.slice(0, 160) : 'check it on the resume page'}.`);
       return;
     }
   } catch {
-    status.textContent = 'Something went wrong loading the mission. Reload the page and try again.';
+    failWith('Something went wrong loading the mission. Reload the page and try again.');
     return;
   } finally {
     go.disabled = false;
@@ -455,6 +486,7 @@ async function launch(scroll: boolean) {
   document.body.dataset.mission = 'running';
   const stage = $('#lab-stage');
   stage.hidden = false;
+  stage.classList.remove('stale');
   $('#lab-log').innerHTML = '';
   $('#lab-panels').innerHTML = '';
   $('#lab-trace').hidden = true;
@@ -513,7 +545,7 @@ function init() {
     void launch(true);
   });
   document.body.dataset.ready = '1';
-  void offerModel();
+  offerModel();
   // Fetch the engine once the page has painted, so Launch is instant.
   const warm = () => void engine().catch(() => undefined);
   if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 1500 });

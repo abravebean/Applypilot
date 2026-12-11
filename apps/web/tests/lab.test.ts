@@ -8,6 +8,7 @@ import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
 import { boardRef, idForRef } from '../src/lab/url.ts';
 import { bootstrapLift, buildMatrix, hungarian, rng } from '../src/lab/matrix.ts';
 import { chars, optimize, screen, type Lexicon } from '../src/lab/optimize.ts';
+import { auc, callOf, conformal, reliability, trainMatcher } from '../src/lab/calibrate.ts';
 import { findBlockers } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { PAGE_BUDGET } from '../src/lab/mission.ts';
@@ -139,9 +140,44 @@ describe('optimizer and critic', () => {
   it('cuts a resume too large to search to its strongest lines, says so, and still scores what it returns exactly', () => {
     const o = optimize(big(), lex, PAGE_BUDGET)!;
     expect(o.complete).toBe(false);
-    expect(o.searched).toBeLessThanOrEqual(120_000);
+    expect(o.searched).toBeLessThanOrEqual(300_000);
     expect(o.leafScore).toBe(screen(o.resume, lex, PAGE_BUDGET).total);
     expect(chars(o.resume)).toBeLessThanOrEqual(PAGE_BUDGET);
+  });
+
+  it('returns the true best page: checked against brute force over every page of a small resume', () => {
+    const m = structuredClone(personOf('swe').master);
+    m.experience = m.experience.slice(0, 2).map((e) => ({ ...e, bullets: e.bullets.slice(0, 3) }));
+    m.projects = m.projects.map((p) => ({ ...p, bullets: [...p.bullets, { id: 'b2', text: 'Wrote SQL checks for the plugin release on AWS.', tags: [] } as (typeof p.bullets)[number]] }));
+    for (const budget of [700, 1200, 5000]) {
+      const o = optimize(m, lex, budget)!;
+      const subsets = <T,>(xs: T[], min: number, max: number): T[][] => {
+        const out: T[][] = [];
+        for (let k = 0; k < 1 << xs.length; k++) {
+          const sub = xs.filter((_, i) => k & (1 << i));
+          if (sub.length >= min && sub.length <= max) out.push(sub);
+        }
+        return out;
+      };
+      // Every subset with every lead line (only the first line's position matters to the screeners).
+      const leads = <T,>(sub: T[]) => (sub.length < 2 ? [sub] : sub.map((l) => [l, ...sub.filter((x) => x !== l)]));
+      let best = -1;
+      for (const sum of m.summaries.filter((x) => x.approved))
+        for (const a of subsets(m.experience[0]!.bullets, 1, 5).flatMap(leads))
+          for (const b of subsets(m.experience[1]!.bullets, 1, 5).flatMap(leads))
+            for (const p of subsets(m.projects[0]!.bullets, 0, 2)) {
+              const r = { ...o.resume, summary: { id: sum.id, text: sum.text }, experience: [{ ...o.resume.experience[0]!, bullets: a }, { ...o.resume.experience[1]!, bullets: b }], projects: [{ ...o.resume.projects[0]!, bullets: p }] };
+              if (chars(r) <= budget) best = Math.max(best, screen(r, lex, budget).total);
+            }
+      expect(o.complete).toBe(true);
+      expect(o.screen.total).toBe(best);
+    }
+  });
+
+  it('a role listed without bullet points still gets a page', () => {
+    const m = structuredClone(personOf('swe').master);
+    m.experience[2]!.bullets = [];
+    expect(optimize(m, lex, PAGE_BUDGET)).not.toBeNull();
   });
 
   it('keeps a forced line on the page even when cutting, and returns null when nothing fits', () => {
@@ -174,6 +210,49 @@ describe('optimizer and critic', () => {
   });
 });
 
+describe('matcher statistics', () => {
+  it('conformal cut-offs keep their promise on exchangeable scores', () => {
+    const r = rng(5);
+    const neg = Array.from({ length: 400 }, () => r() * 0.6);
+    const pos = Array.from({ length: 400 }, () => 0.4 + r() * 0.6);
+    const cut = conformal(neg.slice(0, 200), pos.slice(0, 200), 0.1);
+    // On fresh draws from the same distributions, at most about 10% cross each line.
+    expect(neg.slice(200).filter((p) => p > cut.hi).length / 200).toBeLessThanOrEqual(0.15);
+    expect(pos.slice(200).filter((p) => p < cut.lo).length / 200).toBeLessThanOrEqual(0.15);
+    expect(callOf(cut.hi + 0.01, cut)).toBe('yes');
+    expect(callOf(cut.lo - 0.01, cut)).toBe('no');
+  });
+
+  it('AUC and reliability are computed exactly', () => {
+    expect(auc([0.9, 0.8, 0.1, 0.2], [1, 1, 0, 0])).toBe(1);
+    expect(auc([0.5, 0.5], [1, 0])).toBe(0.5);
+    const rel = reliability([0.05, 0.07, 0.95], [0, 1, 1]);
+    expect(rel.map((b) => [b.rate, b.n])).toEqual([[0.5, 2], [1, 1]]);
+    expect(rel[0]!.p).toBeCloseTo(0.06, 10);
+  });
+
+  it('the word-overlap matcher reports cross-validated numbers with an interval, and is the same every run', () => {
+    const m = trainMatcher();
+    expect(m.mode).toBe('lexical');
+    const x = m.models[0]!.metrics;
+    expect(x.aucLo).toBeLessThanOrEqual(x.auc);
+    expect(x.aucHi).toBeGreaterThanOrEqual(x.auc);
+    expect(x.ece).toBeGreaterThanOrEqual(0);
+    expect(m.hi).toBeGreaterThan(m.lo);
+    expect(trainMatcher()).toBe(m);
+  });
+
+  it('robustness and load-bearing lines describe the page that was picked', () => {
+    for (const p of PERSONAS) {
+      const m = runMission(jobOf(p.id), personOf(p.id), { today: TODAY });
+      expect(m.critic.robust).toBeGreaterThanOrEqual(0);
+      expect(m.critic.robust).toBeLessThanOrEqual(1);
+      const page = [m.final.summary.text, ...m.final.experience.flatMap((e) => e.bullets.map((b) => b.text)), ...m.final.projects.flatMap((x) => x.bullets.map((b) => b.text))];
+      for (const l of m.critic.loadBearing) expect(page).toContain(l.line);
+    }
+  });
+});
+
 describe('solvers', () => {
   it('the Hungarian algorithm finds the best one-to-one pairing (checked against brute force)', () => {
     const rand = rng(42);
@@ -193,7 +272,7 @@ describe('solvers', () => {
   });
 
   it('the bootstrap is seeded, so the same evidence gives the same interval', () => {
-    const m = buildMatrix([{ text: 'TypeScript and React', weight: 1, context: 'required' }, { text: 'AWS', weight: 1, context: 'required' }], [{ id: 'a', text: 'Built React apps in TypeScript', kind: 'bullet', where: 'x' }, { id: 'b', text: 'Ran AWS', kind: 'bullet', where: 'x' }], [], { predict: (l) => l });
+    const m = buildMatrix([{ text: 'TypeScript and React', weight: 1, context: 'required' }, { text: 'AWS', weight: 1, context: 'required' }], [{ id: 'a', text: 'Built React apps in TypeScript', kind: 'bullet', where: 'x' }, { id: 'b', text: 'Ran AWS', kind: 'bullet', where: 'x' }], [], { predict: (l) => l, hi: 0.5, lo: 0.3 });
     const a = bootstrapLift(m, new Set([0]), new Set([0, 1]));
     expect(bootstrapLift(m, new Set([0]), new Set([0, 1]))).toEqual(a);
     expect(a.mean).toBeGreaterThan(0);

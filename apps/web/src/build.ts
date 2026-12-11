@@ -6,7 +6,8 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -303,7 +304,7 @@ write(
     scripts: ['assets/lab.js'],
     body: `<div class="lab">
 <section class="lab-hero wrap"><p class="eyebrow">ApplyPilot lab · runs in your browser · no AI service · nothing sent</p><h1>Mission control</h1>
-<p class="lede">Twelve agents take one job from posting to a ready application in about a tenth of a second, and show their work. Nothing is invented, guessed or submitted.</p>
+<p class="lede">Twelve agents take one job from posting to a ready application. The work takes about a tenth of a second in your browser; the trace is then replayed slowly so you can follow it. Nothing is invented, guessed or submitted.</p>
 
 <form id="lab-form" class="lab-console" aria-label="Mission setup">
 <fieldset class="lab-src"><legend>Job</legend>
@@ -314,9 +315,11 @@ write(
 </fieldset>
 <div data-src="url" hidden><label for="lab-url">Greenhouse, Lever, Ashby or ApplyPilot job link</label><input id="lab-url" type="url" inputmode="url" placeholder="https://boards.greenhouse.io/company/jobs/1234567" autocomplete="off"><p class="muted small">Looked up in this site’s own job files. Nothing is fetched from the employer.</p></div>
 <div data-src="paste" hidden class="lab-paste"><label for="lab-title">Job title</label><input id="lab-title" autocomplete="off"><label for="lab-company">Company</label><input id="lab-company" autocomplete="off"><label for="lab-text">Posting text</label><textarea id="lab-text" rows="7" maxlength="20000"></textarea></div>
-<div class="lab-run"><label for="lab-person">Candidate</label><select id="lab-person"></select>
-<label class="inline"><input type="checkbox" id="lab-instant"> Instant replay</label>
-<label class="inline" id="lab-model-box" hidden><input type="checkbox" id="lab-model"> On-device AI model <span class="muted small">(MiniLM, <span id="lab-model-size">38 MB, once</span>)</span></label>
+<div class="lab-run"><div class="lab-cand"><label for="lab-person">Candidate</label><select id="lab-person"></select></div>
+<fieldset class="lab-opts"><legend>Options</legend>
+<label class="opt" id="lab-model-box" hidden><input type="checkbox" id="lab-model" aria-describedby="lab-model-hint"> <span><strong>On-device AI model</strong> <span class="muted small" id="lab-model-hint">A neural sentence model (MiniLM) matches requirements to your lines by meaning. Downloads <span id="lab-model-size">38 MB, once</span> from this site; runs in this tab.</span></span></label>
+<label class="opt"><input type="checkbox" id="lab-instant" aria-describedby="lab-instant-hint"> <span><strong>Instant replay</strong> <span class="muted small" id="lab-instant-hint">Show every agent’s result at once instead of replaying the trace.</span></span></label>
+</fieldset>
 <button class="btn solid launch" id="lab-go" type="submit">Launch mission</button></div>
 <p id="lab-status" class="lab-status" role="status" aria-live="polite"></p>
 </form>
@@ -332,9 +335,9 @@ write(
 </section>
 <section class="wrap lab-how"><h2>What is real here</h2><ul>
 <li><strong>The rules are the product’s own.</strong> The same TypeScript the site, the Chrome extension and the form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
-<li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. An evidence matrix the optimizer never sees then tests its page (a held-out check with a bootstrap interval, reported even when the gain is zero), and a critic uses that matrix to ask for proof of any must-have the page leaves out.</li>
+<li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. An evidence matrix the optimizer never sees then checks its page (an independent check with a bootstrap interval, reported even when the gain is zero or negative), and a critic uses that matrix to ask for proof of any must-have the page leaves out.</li>
 <li><strong>Nothing is written.</strong> Every candidate is a choice of the resume’s own lines, and the validator refuses any line that isn’t word for word.</li>
-<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No AI service is called. The optional neural model only scores how well a resume line proves a requirement; it never writes a word, and its accuracy on a held-out labelled set is shown next to the lexical matcher’s.</li>
+<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No AI service is called. The optional neural model only scores how well a resume line proves a requirement; it never writes a word, and its cross-validated accuracy on a labelled set is shown next to the word-overlap matcher’s, and pairings it can’t call are left to you.</li>
 </ul></section>
 </div>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
@@ -411,14 +414,21 @@ writeFileSync(join(out, '.nojekyll'), '');
 cpSync(join(here, '../static'), out, { recursive: true });
 
 // On-device sentence model for Mission control: copied only when scripts/fetch-model.py has produced it (CI does).
-// The page offers the model only if models/minilm/model.json exists, so a build without it still works.
+// Its card and the SHA-256 of every file it needs are written into lab.js, which checks each file before use.
 const modelDir = join(here, '../.model');
+let labModel: Record<string, unknown> | null = null;
 if (existsSync(join(modelDir, 'model.json'))) {
-  mkdirSync(join(out, 'models/minilm'), { recursive: true });
-  for (const f of ['minilm-int8.onnx', 'vocab.txt', 'model.json']) cpSync(join(modelDir, f), join(out, 'models/minilm', f));
+  const sha256: Record<string, string> = {};
+  const put = (from: string, to: string) => {
+    mkdirSync(dirname(join(out, to)), { recursive: true });
+    cpSync(from, join(out, to));
+    sha256[to] = createHash('sha256').update(readFileSync(from)).digest('hex');
+  };
+  for (const f of ['minilm-int8.onnx', 'vocab.txt']) put(join(modelDir, f), `models/minilm/${f}`);
   const ortDist = dirname(createRequire(import.meta.url).resolve('onnxruntime-web'));
-  mkdirSync(join(out, 'ort'), { recursive: true });
-  for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) cpSync(join(ortDist, f), join(out, 'ort', f));
+  for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) put(join(ortDist, f), `ort/${f}`);
+  const meta = JSON.parse(readFileSync(join(modelDir, 'model.json'), 'utf8')) as { name: string; license: string; source: string; bytes: number; worstCosineVsFp32: number };
+  labModel = { name: meta.name, license: meta.license, source: meta.source, bytes: meta.bytes, worstCosineVsFp32: meta.worstCosineVsFp32, sha256 };
 }
 
 await esbuild({
@@ -433,6 +443,7 @@ await esbuild({
   sourcemap: false,
   legalComments: 'none',
   logLevel: 'warning',
+  define: { __LAB_MODEL__: JSON.stringify(labModel) },
 });
 
 console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies into ${out}`);

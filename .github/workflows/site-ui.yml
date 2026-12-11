@@ -44,7 +44,7 @@ jobs:
         if: steps.model.outputs.cache-hit != 'true'
         continue-on-error: true
         run: |
-          pip install onnxruntime==1.29.0 onnx==1.23.2 numpy tokenizers==0.23.3
+          pip install onnxruntime==1.29.0 onnx==1.23.2 numpy==2.5.3 tokenizers==0.23.3
           python3 apps/web/scripts/fetch-model.py
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: UI tests in ${{ matrix.browser }}

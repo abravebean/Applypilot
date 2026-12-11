@@ -42,6 +42,12 @@ function skim(r: TailoredResume, lex: Lexicon): number {
 const titleOverlap = (title: string, lex: Lexicon) => Math.min(1, 1.5 * ([...words(title)].filter((w) => lex.titleWords.has(w)).length / Math.max(1, lex.titleWords.size)));
 const combine = (a: number, m: number, s: number, fill: number) => Math.round(100 * (0.4 * a + 0.35 * m + 0.25 * s) * (0.8 + 0.2 * fill));
 
+/** The same screen under other weights for (keywords, manager, skim), for robustness checks. */
+export function screenWith(r: TailoredResume, lex: Lexicon, budget: number, w: readonly [number, number, number]): number {
+  const fill = Math.min(1, chars(r) / (0.8 * budget));
+  return (w[0] * ats(r, lex) + w[1] * manager(r, lex) + w[2] * skim(r, lex)) * (0.8 + 0.2 * fill);
+}
+
 export function screen(r: TailoredResume, lex: Lexicon, budget: number): Screen {
   const s = { ats: ats(r, lex), manager: manager(r, lex), skim: skim(r, lex) };
   return { ...s, total: combine(s.ats, s.manager, s.skim, Math.min(1, chars(r) / (0.8 * budget))) };
@@ -56,7 +62,7 @@ export interface Optimum {
   leafScore: number;
   /** Pages scored. */
   searched: number;
-  /** Pages skipped because they would not fit. */
+  /** Branches of the search cut because they could not fit the page (each may hold many pages). */
   overBudget: number;
   /** True when every page was searched; false when roles were first cut to their strongest lines. */
   complete: boolean;
@@ -68,7 +74,7 @@ export interface Optimum {
 interface Line { id: string; text: string; len: number; skills: number[]; q: number; value: number }
 interface Section { kind: 'experience' | 'projects'; id: string; min: number; max: number; lines: Line[] }
 
-const LIMIT = 120_000;
+const LIMIT = 300_000;
 const MAX_PER_ROLE = 5;
 
 function* subsets(lines: Line[], min: number, max: number, start = 0, cur: Line[] = []): Generator<Line[]> {
@@ -92,7 +98,7 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
   });
   const byValue = (a: Line, b: Line) => b.value - a.value;
   const sections: Section[] = [
-    ...master.experience.map((e) => ({ kind: 'experience' as const, id: e.id, min: 1, max: MAX_PER_ROLE, lines: e.bullets.map((b) => toLine(b)).sort(byValue) })),
+    ...master.experience.map((e) => ({ kind: 'experience' as const, id: e.id, min: e.bullets.length ? 1 : 0, max: MAX_PER_ROLE, lines: e.bullets.map((b) => toLine(b)).sort(byValue) })),
     ...master.projects.map((p) => ({ kind: 'projects' as const, id: p.id, min: 0, max: Math.min(2, p.bullets.length), lines: p.bullets.map((b) => toLine(b)).sort(byValue) })),
   ];
   const summaries = master.summaries.filter((s) => s.approved);

@@ -37,7 +37,7 @@ describe('mission control', () => {
   it('runs the on-device model when this build has it, and says so in the evidence panel', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=1');
     await page.waitForSelector('body[data-ready="1"]');
-    const has = await page.evaluate(async () => (await fetch('../models/minilm/model.json')).ok);
+    const has = await page.evaluate(async () => (await fetch('../models/minilm/vocab.txt')).ok);
     if (!has) {
       // A build without the model offers no switch and runs the lexical matcher.
       expect(await page.locator('#lab-model-box').isHidden()).toBe(true);
@@ -48,7 +48,8 @@ describe('mission control', () => {
     await page.click('#lab-go');
     await page.waitForSelector('body[data-mission="done"]', { timeout: 90_000 });
     expect(await page.locator('.p-evidence h3 .pill').textContent()).toBe('MiniLM on this device');
-    expect(await page.locator('.mcard tbody tr').count()).toBe(2);
+    expect(await page.locator('.mcard tbody tr').count()).toBe(3);
+    expect(await page.locator('.mcard tr.used').count()).toBe(1);
     await clean();
   }, 120_000);
 

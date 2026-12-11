@@ -12,7 +12,8 @@ import { findSkills, withImplied, type SkillDef } from '@applypilot/core/ranking
 
 export interface Unit { id: string; text: string; kind: 'summary' | 'bullet' | 'skill' | 'cert' | 'education'; where: string }
 export interface Requirement { text: string; weight: number; context: 'required' | 'preferred' | 'other' }
-export interface Pair { req: number; unit: number | null; sim: number }
+/** `call`: yes = evidenced, unsure = the matcher can't tell (the person decides), no = nothing likely enough. */
+export interface Pair { req: number; unit: number | null; sim: number; call: 'yes' | 'unsure' | 'no' }
 
 const STOP = new Set('a an and or the of to in on for with at by from as is are be will you your our we us this that who what have has it its their they them can able strong plus work working years year experience including such using use etc into across within per'.split(' '));
 const stem = (w: string) => w.replace(/(ings|ing|ed|es|s|ly)$/, '').replace(/(e)$/, '');
@@ -34,12 +35,13 @@ export interface Matrix {
   /** The lexical score behind each probability, and the sentence-model cosine when the model ran. */
   lex: number[][];
   sem: number[][] | null;
+  /** The matcher's cut-offs: at or above `hi` a pairing is evidence; below `lo` it is not; between, unsure. */
+  hi: number;
+  lo: number;
   /** The assignment: one distinct unit per requirement (null when nothing is likely enough). */
   pairs: Pair[];
 }
 
-/** A pairing counts as evidence at or above this probability. */
-export const COVERED = 0.5;
 
 /**
  * Lexical similarity of every line in `a` to every line in `b`: 0.45 · cosine of character-trigram TF-IDF
@@ -86,15 +88,13 @@ export function lexicalMatrix(a: readonly string[], b: readonly string[], extra:
 }
 
 /** Turns scores into a probability of "this line is evidence"; trained by calibrate.ts. */
-export interface Scorer { predict(lex: number, sem: number | null): number }
+export interface Scorer { predict(lex: number, sem: number | null, late: number | null): number; hi: number; lo: number }
 
-export function buildMatrix(reqs: Requirement[], units: Unit[], extra: readonly SkillDef[], scorer: Scorer, sem: number[][] | null = null): Matrix {
+export function buildMatrix(reqs: Requirement[], units: Unit[], extra: readonly SkillDef[], scorer: Scorer, sem: number[][] | null = null, late: number[][] | null = null): Matrix {
   const lex = lexicalMatrix(reqs.map((r) => r.text), units.map((u) => u.text), extra);
-  const sim = lex.map((row, r) => row.map((l, u) => {
-    const c = sem?.[r]?.[u];
-    return scorer.predict(l, c !== undefined && Number.isFinite(c) ? c : null);
-  }));
-  const m: Matrix = { reqs, units, sim, lex, sem, pairs: [] };
+  const num = (x: number | undefined) => (x !== undefined && Number.isFinite(x) ? x : null);
+  const sim = lex.map((row, r) => row.map((l, u) => scorer.predict(l, num(sem?.[r]?.[u]), num(late?.[r]?.[u]))));
+  const m: Matrix = { reqs, units, sim, lex, sem, hi: scorer.hi, lo: scorer.lo, pairs: [] };
   m.pairs = solveMatrix(m);
   return m;
 }
@@ -105,7 +105,8 @@ export function solveMatrix(m: Matrix): Pair[] {
   return m.reqs.map((_, r) => {
     const j = pick[r] ?? -1;
     const s = j >= 0 ? m.sim[r]![j]! : 0;
-    return { req: r, unit: j >= 0 && s >= COVERED ? j : null, sim: s };
+    const call = j < 0 || s < m.lo ? 'no' : s >= m.hi ? 'yes' : 'unsure';
+    return { req: r, unit: call === 'no' ? null : j, sim: s, call };
   });
 }
 
@@ -165,7 +166,7 @@ export function hungarian(w: number[][]): number[] {
   return out;
 }
 
-/** Weighted share of requirements a set of units answers (each requirement takes its best unit in the set). */
+/** Weighted share of requirements a set of units answers (each takes its best unit in the set; a unit at the evidence cut-off counts in full). */
 export function evidenceScore(m: Matrix, unitIds: ReadonlySet<number>, reqIdx: readonly number[] = m.reqs.map((_, i) => i)): number {
   let got = 0;
   let all = 0;
@@ -174,7 +175,7 @@ export function evidenceScore(m: Matrix, unitIds: ReadonlySet<number>, reqIdx: r
     all += req.weight;
     let best = 0;
     for (const u of unitIds) best = Math.max(best, m.sim[r]![u]!);
-    got += req.weight * Math.min(1, best / 0.8);
+    got += req.weight * Math.min(1, best / (m.hi || 1));
   }
   return all ? got / all : 0;
 }

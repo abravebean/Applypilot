@@ -73,6 +73,7 @@ export const PERSONAS: Persona[] = [
         b('b2', 'Wrote Python data pipelines that reconciled 2M shipments a day against carrier invoices.'),
         b('b3', 'Built real-time tracking pages in React and Next.js with server rendering, raising conversion by 11%.'),
         b('b4', 'Containerized the monolith with Docker and introduced trunk-based development.'),
+        b('b5', 'Ran the on-call rotation for 8 services and led a blameless review after every outage.'),
       ] },
       { id: 'tidewater', title: 'Junior Developer', company: 'Tidewater Digital', location: 'Austin, TX', start: '2020-09', end: '2021-05', bullets: [
         b('b1', 'Built client websites in JavaScript and maintained a Go microservice for image resizing.'),
@@ -154,6 +155,8 @@ Requirements:
 - Strong TypeScript and React
 - Experience with AWS and Docker
 - SQL and PostgreSQL
+- Experience running an on-call rotation and outage reviews
+- Kafka or another event streaming platform
 Nice to have:
 - Kubernetes and Terraform
 - GraphQL

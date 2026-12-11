@@ -16,10 +16,11 @@ import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { trainMatcher, type Metrics } from './calibrate.ts';
-import { EVAL_ITEMS, EVAL_TEXTS } from './eval-set.ts';
-import { bootstrapLift, buildMatrix, solveMatrix, COVERED, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
-import { optimize, screen, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
+import { trainMatcher, type Matcher } from './calibrate.ts';
+import type { Similarity } from './embed/minilm.ts';
+import { EVAL_TEXTS } from './eval-set.ts';
+import { bootstrapLift, buildMatrix, rng, solveMatrix, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
+import { optimize, screen, screenWith, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
 import { resumeRulesFor } from '@applypilot/core/onboard/setup.ts';
 import { writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
 import { coreRoleFor, selectResume } from '@applypilot/core/tailoring/select.ts';
@@ -63,7 +64,11 @@ export type { Screen } from './optimize.ts';
 export interface Candidate { id: string; name: string; idea: string; resume: TailoredResume; screen: Screen; valid: boolean; wins: number; heldOut: number }
 export interface Swarm { candidates: Candidate[]; champion: string; baseline: Candidate; votes: number }
 export interface CriticRound { round: number; ask: string; line: string; accepted: boolean; heldBefore: number; heldAfter: number; screenCost: number | null }
-export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume; screen: Screen }; heldBaseline: number; heldFinal: number; ci: { mean: number; lo: number; hi: number }; ciOptimizer: { mean: number; lo: number; hi: number }; gaps: string[] }
+export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume; screen: Screen }; heldBaseline: number; heldFinal: number; ci: { mean: number; lo: number; hi: number }; ciOptimizer: { mean: number; lo: number; hi: number }; gaps: string[];
+  /** Share of 1,000 random screener weightings (flat Dirichlet) under which the optimizer's page still beats or ties every swarm strategy. */
+  robust: number;
+  /** The page's load-bearing lines: removing one loses the proof of a requirement (exact leave-one-out on the evidence matrix). */
+  loadBearing: Array<{ line: string; req: string; drop: number }> }
 export interface Verdict { call: 'apply' | 'review' | 'skip'; text: string; why: string[]; left: number }
 
 export interface FormRow { label: string; required: boolean; outcome: 'filled' | 'asks-you' | 'skipped'; value: string; why: string }
@@ -79,9 +84,11 @@ export interface Mission {
   odds: OddsScore | null;
   swarm: Swarm;
   evidence: Matrix;
-  matcher: { mode: 'lexical' | 'semantic'; test: Metrics; lexicalTest: Metrics; weights: number[] };
-  /** Requirement indexes whose pairing is weak. */
-  weak: number[];
+  matcher: Matcher;
+  /** Requirement indexes whose pairing the matcher can't call (left for the person). */
+  unsure: number[];
+  /** Per requirement: the token pairs behind its pairing (on-device model only). */
+  ground: Array<Array<{ from: string; to: string; sim: number }>>;
   optimum: Optimum | null;
   critic: Critic;
   verdict: Verdict;
@@ -181,8 +188,8 @@ export const textsToEmbed = (job: Pick<LabJob, 'description'>, master: MasterRes
 export interface MissionOptions {
   /** Today (yyyy-mm-dd), so a replay is the same every time. */
   today: string;
-  /** The on-device sentence model's cosine for two texts (from embeddings made beforehand); absent = lexical only. */
-  cosine?: (a: string, b: string) => number | undefined;
+  /** The on-device sentence model's similarities (from embeddings made beforehand); absent = lexical only. */
+  sem?: Similarity;
 }
 
 export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions): Mission {
@@ -296,33 +303,37 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       units.push({ id: `dates:${i}`, text: `${have} years${roles.length ? ` as ${[...new Set(roles.map((e) => e.title))].slice(0, 2).join(', ')}` : ' in all roles'}, from the role dates`, kind: 'education', where: 'Role dates' });
       yearUnits.push({ req: i, unit: units.length - 1, ok: have >= Number(asks[1]) });
     });
-    const matcher = trainMatcher(opts.cosine);
-    const sem = matcher.mode === 'semantic' ? reqs.map((r) => units.map((u) => opts.cosine!(r.text, u.text) ?? NaN)) : null;
+    const sim = opts.sem;
+    const matcher = trainMatcher(sim?.cosine, sim?.late);
+    const grid = (f: ((a: string, b: string) => number | undefined) | undefined) => (f && matcher.mode === 'semantic' ? reqs.map((r) => units.map((u) => f(r.text, u.text) ?? NaN)) : null);
     // Every posting and resume line was embedded beforehand; the derived "years from role dates" lines are not
-    // (they are checked by arithmetic below), so a missing cosine falls back to the lexical curve.
-    const usable = sem && sem.some((row) => row.some((x) => Number.isFinite(x))) ? sem : null;
-    const m = buildMatrix(reqs, units, extra, matcher, usable);
+    // (they are checked by arithmetic below), so those cells fall back to the lexical matcher.
+    const m = buildMatrix(reqs, units, extra, matcher, grid(sim?.cosine), grid(sim?.late));
     for (const y of yearUnits) {
-      m.sim.forEach((row, i) => { row[y.unit] = 0; if (i === y.req) for (let j = 0; j < row.length; j++) row[j] = Math.min(row[j]!, COVERED - 0.01); });
+      m.sim.forEach((row, i) => { row[y.unit] = 0; if (i === y.req) for (let j = 0; j < row.length; j++) row[j] = Math.min(row[j]!, m.lo / 2); });
       m.sim[y.req]![y.unit] = y.ok ? 1 : 0;
     }
-    const solved = solveMatrix(m);
-    m.pairs = solved;
-    const covered = m.pairs.filter((p) => p.unit !== null);
-    const t = usable ? matcher.test : matcher.lexicalTest;
-    log('tool', usable
-      ? `MiniLM (int8, on this device) + lexical → logistic matcher trained on ${Math.ceil(EVAL_ITEMS.length / 2)} labelled requirements; on the other ${Math.floor(EVAL_ITEMS.length / 2)}: AUC ${t.auc.toFixed(2)}, recall ${pct(t.recall)} (lexical alone: AUC ${matcher.lexicalTest.auc.toFixed(2)})`
-      : `Lexical matcher (trigram TF-IDF, stems, skills); on held-out labelled requirements: AUC ${t.auc.toFixed(2)}. Load the on-device model for meaning-level matching.`);
-    log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → probability each line shows each requirement`);
-    log('tool', `hungarian(${reqs.length}×${units.length}) → one distinct piece of evidence per requirement`);
+    m.pairs = solveMatrix(m);
+    const yes = m.pairs.filter((p) => p.call === 'yes');
+    const unsure = m.pairs.filter((p) => p.call === 'unsure').map((p) => p.req);
+    const best = matcher.models.at(-1)!;
+    const lexOnly = matcher.models[0]!.metrics;
+    const ci = (x: { auc: number; aucLo: number; aucHi: number }) => `AUC ${x.auc.toFixed(2)} [${x.aucLo.toFixed(2)}–${x.aucHi.toFixed(2)}]`;
+    log('tool', `trainMatcher(${matcher.items} labelled requirements, ${matcher.pairs} pairs) → 5-fold cross-validation grouped by requirement`);
+    log('think', matcher.mode === 'semantic'
+      ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; lexical alone: ${ci(lexOnly)}.`
+      : `Lexical matcher (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, Brier ${lexOnly.brier.toFixed(3)}. Turn on the on-device model for matching by meaning.`);
+    log('think', `Conformal cut-offs (α = ${matcher.alpha}): evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Out of fold: ${pct(matcher.falseYes)} of non-proof lines called proof, ${pct(matcher.falseNo)} of proof lines missed.`);
+    log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
+    const ground: Array<Array<{ from: string; to: string; sim: number }>> = m.pairs.map((p) => (p.unit !== null && sim ? sim.ground(m.reqs[p.req]!.text, m.units[p.unit]!.text) : []));
     for (const p of m.pairs.slice(0, 7)) {
       const r = m.reqs[p.req]!;
-      log(p.unit !== null ? 'ok' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)})` : `nothing close (best ${p.sim.toFixed(2)})`}`);
+      const g = ground[p.req]!.length ? ` · grounded on ${ground[p.req]!.map((x) => `${x.from}→${x.to}`).join(', ')}` : '';
+      log(p.call === 'yes' ? 'ok' : p.call === 'unsure' ? 'warn' : r.context === 'required' ? 'gap' : 'think', `"${short(r.text, 54)}" ⇐ ${p.unit !== null ? `"${short(m.units[p.unit]!.text, 54)}" (${p.sim.toFixed(2)}${p.call === 'unsure' ? ', unsure' : ''})${g}` : `nothing close (best ${p.sim.toFixed(2)})`}`);
     }
-    log('think', `${covered.length} of ${reqs.length} requirement lines have evidence on the resume. This score is held out: the optimizer never sees it.`);
-    const weak = m.pairs.filter((p) => p.unit !== null && p.sim < 0.65).map((p) => p.req);
-    if (weak.length) log('warn', `${weak.length} pairing${weak.length > 1 ? 's are' : ' is'} weak (probability under 0.65): worth a human look.`);
-    return { value: { matrix: m, matcher: { mode: usable ? ('semantic' as const) : ('lexical' as const), test: t, lexicalTest: matcher.lexicalTest, weights: matcher.weights }, weak }, headline: `${covered.length}/${reqs.length} requirements evidenced${usable ? ' · MiniLM' : ''}`, status: covered.length >= reqs.length / 2 ? 'ok' : 'warn' };
+    log('think', `${yes.length} of ${reqs.length} requirement lines have evidence on the resume. The optimizer never sees this matrix.`);
+    if (unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
+    return { value: { matrix: m, matcher, unsure, ground }, headline: `${yes.length}/${reqs.length} evidenced${unsure.length ? ` · ${unsure.length} unsure` : ''}${matcher.mode === 'semantic' ? ' · MiniLM' : ''}`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
 
   const evidence = mapped.matrix;
@@ -372,7 +383,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     return { value: o, headline: `${o.searched.toLocaleString('en-US')} pages → best ${o.screen.total}` };
   });
 
-  // 8. Critic: judges with the held-out evidence score, asks the optimizer for missing proof, and measures the lift.
+  // 8. Critic: judges with the evidence matrix, asks the optimizer for missing proof, and measures the lift.
   const unitIndex = new Map(evidence.units.map((u, i) => [u.id, i]));
   const unitsOn = (r: TailoredResume) => new Set<number>([
     unitIndex.get(`summary:${r.summary.id}`),
@@ -392,9 +403,9 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       const on = unitsOn(cur.resume);
       const asks = evidence.reqs
         .map((r, i) => ({ r, i, onBest: Math.max(0, ...[...on].map((u) => evidence.sim[i]![u]!)) }))
-        .filter((x) => x.r.context === 'required' && x.onBest < COVERED)
+        .filter((x) => x.r.context === 'required' && x.onBest < evidence.hi)
         .flatMap((x) => {
-          const off = evidence.units.map((u, j) => ({ u, j, s: evidence.sim[x.i]![j]! })).filter((y) => y.u.kind === 'bullet' && !on.has(y.j) && y.s >= COVERED).sort((a, b) => b.s - a.s)[0];
+          const off = evidence.units.map((u, j) => ({ u, j, s: evidence.sim[x.i]![j]! })).filter((y) => y.u.kind === 'bullet' && !on.has(y.j) && y.s >= evidence.hi).sort((a, b) => b.s - a.s)[0];
           return off ? [{ req: x.r.text, unit: off.u, sim: off.s }] : [];
         })
         .sort((a, b) => b.sim - a.sim);
@@ -410,7 +421,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       const cost = next ? cur.screen.total - next.screen.total : Infinity;
       const accepted = !!next && after > before && cost <= 4;
       rounds.push({ round, ask: ask.req, line: ask.unit.text, accepted, heldBefore: before, heldAfter: after, screenCost: Number.isFinite(cost) ? cost : null });
-      log(accepted ? 'ok' : 'think', `Round ${round}: "${short(ask.req, 50)}" has no proof on the page; asked for "${short(ask.unit.text, 50)}" → held-out ${before}→${after}, screeners ${cost >= 0 ? '−' : '+'}${Math.abs(Number.isFinite(cost) ? cost : 0)}: ${accepted ? 'accepted' : 'rejected'}`);
+      log(accepted ? 'ok' : 'think', `Round ${round}: "${short(ask.req, 50)}" has no proof on the page; asked for "${short(ask.unit.text, 50)}" → evidence ${before}→${after}, screeners ${cost >= 0 ? '−' : '+'}${Math.abs(Number.isFinite(cost) ? cost : 0)}: ${accepted ? 'accepted' : 'rejected'}`);
       tried.add(ask.unit.id);
       if (accepted && next) {
         force.add(ask.unit.id);
@@ -419,17 +430,47 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     }
     const base = unitsOn(swarm.baseline.resume);
     const fin = unitsOn(cur.resume);
-    // The optimizer never saw the evidence matrix, so its lift is a held-out test. The critic then uses the matrix
-    // on purpose to fill must-have gaps, so the final lift is reported as a measured gain, not a held-out one.
+    // The optimizer never saw the evidence matrix (though both reward the posting's skills, so they are related):
+    // its lift is an independent check, not a held-out test. The critic then uses the matrix on purpose, so the
+    // final lift is reported as a measured gain.
     const ciOptimizer = bootstrapLift(evidence, base, unitsOn((opt ?? champ).resume));
     const ci = bootstrapLift(evidence, base, fin);
-    const gaps = evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < COVERED).map((r) => r.text);
+    // A gap: no line on the whole resume reaches even "unsure" (unsure pairings are the person's call, not gaps).
+    const gaps = evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < evidence.lo).map((r) => r.text);
     log('tool', 'bootstrapLift(1,000 resamples of the requirement lines)');
     const verdictOf = (c: typeof ci) => (c.lo > 0 ? ': a real gain' : c.hi < 0 ? ': worse, kept honest' : ': within noise');
-    log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Held-out test of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% interval ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
-    if (rounds.some((r) => r.accepted)) log(ci.lo > 0 ? 'ok' : 'think', `After the critic's fixes (it used this matrix, so not held out): ${sign(ci.mean)}, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${verdictOf(ci)}.`);
+    log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Independent check of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% interval ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
+    if (rounds.some((r) => r.accepted)) log(ci.lo > 0 ? 'ok' : 'think', `After the critic's fixes (it used this matrix, so this is not an independent check): ${sign(ci.mean)}, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${verdictOf(ci)}.`);
+    // Robustness: the screener weights (0.4 / 0.35 / 0.25) are a choice. Would another choice pick another page?
+    const subject = (opt ?? champ).resume;
+    const table = swarm.candidates.filter((c) => c.valid).map((c) => c.resume);
+    const rand = rng(23);
+    const gamma = () => -Math.log(1 - rand());
+    let wins = 0;
+    for (let k = 0; k < 1000; k++) {
+      const g = [gamma(), gamma(), gamma()];
+      const t = g[0]! + g[1]! + g[2]!;
+      const w = [g[0]! / t, g[1]! / t, g[2]! / t] as const;
+      const mine = screenWith(subject, lex, budget, w);
+      if (table.every((r) => screenWith(r, lex, budget, w) <= mine + 1e-12)) wins++;
+    }
+    const robust = wins / 1000;
+    log('tool', 'robustness(1,000 random screener weightings)');
+    log(robust >= 0.5 ? 'ok' : 'think', `The optimizer's page beats or ties all ${table.length} strategies under ${pct(robust)} of random screener weightings${robust < 0.5 ? ': which page is best depends on how the screeners are weighed' : ''}.`);
+    // Counterfactuals: which lines hold up which proof (remove one line, re-score exactly).
+    const onPage = [...fin].filter((u) => evidence.units[u]!.kind === 'bullet' || evidence.units[u]!.kind === 'summary');
+    const loadBearing = onPage
+      .map((u) => {
+        const without = new Set([...fin].filter((x) => x !== u));
+        const lost = evidence.reqs.map((r, i) => ({ r, i, before: Math.max(0, ...[...fin].map((x) => evidence.sim[i]![x]!)), after: Math.max(0, ...[...without].map((x) => evidence.sim[i]![x]!)) })).filter((x) => x.before >= evidence.hi && x.after < evidence.hi).sort((a, b) => b.r.weight - a.r.weight)[0];
+        return lost ? { line: evidence.units[u]!.text, req: lost.r.text, drop: Math.round(100 * (evidenceScore(evidence, fin) - evidenceScore(evidence, without))) } : null;
+      })
+      .filter((x): x is { line: string; req: string; drop: number } => x !== null)
+      .sort((a, b) => b.drop - a.drop)
+      .slice(0, 3);
+    for (const l of loadBearing) log('think', `Without "${short(l.line, 46)}", "${short(l.req, 40)}" loses its proof (evidence −${l.drop}).`);
     for (const g of gaps.slice(0, 4)) log('gap', `No line on the resume answers "${short(g, 70)}". Nothing is invented; this is for you to address.`);
-    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps }, headline: `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})`, status: ci.hi < 0 ? 'warn' : 'ok' };
+    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing }, headline: `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})`, status: ci.hi < 0 ? 'warn' : 'ok' };
   });
 
   // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
@@ -504,7 +545,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push(`Odds model: ${odds.odds.toFixed(1)}× a typical application (weak)`); }
       if (proof.violations.length) { call = 'review'; why.push(`Validator: refused ${proof.violations.length} line${proof.violations.length > 1 ? 's' : ''}`); }
     }
-    if (call === 'apply') why.push(`Skill matcher: fit ${skills.match.score}/100`, `Evidence mapper: ${evidence.pairs.filter((p) => p.unit !== null).length}/${evidence.reqs.length} requirement lines evidenced`, `Validator: all ${proof.provenance.length} lines verified`);
+    if (call === 'apply') why.push(`Skill matcher: fit ${skills.match.score}/100`, `Evidence mapper: ${evidence.pairs.filter((p) => p.call === 'yes').length}/${evidence.reqs.length} requirement lines evidenced`, `Validator: all ${proof.provenance.length} lines verified`);
     const left = form.filter((r) => r.outcome === 'asks-you').length;
     const text = { apply: 'Strong match. The application is ready for your review', review: 'Worth a look, but read the flags first', skip: 'Skip this one' }[call];
     log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
@@ -524,7 +565,8 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     swarm,
     evidence,
     matcher: mapped.matcher,
-    weak: mapped.weak,
+    unsure: mapped.unsure,
+    ground: mapped.ground,
     optimum: opt,
     critic,
     final: proof.final,

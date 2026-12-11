@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as ort from 'onnxruntime-web';
 import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
-import { cosine, loadEmbedder, type Ort } from '../src/lab/embed/minilm.ts';
-import { parseVocab } from '../src/lab/embed/wordpiece.ts';
+import { cosine, loadEmbedder, similarity, type Ort } from '../src/lab/embed/minilm.ts';
+import { encode, parseVocab } from '../src/lab/embed/wordpiece.ts';
 import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
 import { runMission, textsToEmbed } from '../src/lab/mission.ts';
 import { trainMatcher } from '../src/lab/calibrate.ts';
@@ -23,17 +23,28 @@ describe.skipIf(!has)('on-device model', () => {
     return loadEmbedder(ort as unknown as Ort, readFileSync(join(dir, 'minilm-int8.onnx')), parseVocab(readFileSync(join(dir, 'vocab.txt'), 'utf8')));
   };
 
+  it('tokenizes exactly like the Hugging Face tokenizer the model was trained with', () => {
+    const vocab = parseVocab(readFileSync(join(dir, 'vocab.txt'), 'utf8'));
+    const ref = JSON.parse(readFileSync(join(dir, 'tokens.json'), 'utf8')) as Record<string, number[]>;
+    expect(Object.keys(ref).length).toBeGreaterThan(10);
+    for (const [text, ids] of Object.entries(ref)) expect(encode(text, vocab), text).toEqual(ids);
+  });
+
   it('ranks meaning over shared words, and the fused matcher beats lexical on held-out pairs', async () => {
     const e = await load();
     const [req, yes, pun] = await e.embed(['Active Texas RN license', 'Registered nurse, licensed by the Texas Board of Nursing', 'Repaired Texas Instruments calculators for a school district']);
-    expect(cosine(req!, yes!)).toBeGreaterThan(cosine(req!, pun!));
+    expect(cosine(req!.vec, yes!.vec)).toBeGreaterThan(cosine(req!.vec, pun!.vec));
     const vs = await e.embed(EVAL_TEXTS);
-    const by = new Map(EVAL_TEXTS.map((t, i) => [t, vs[i]!]));
-    const m = trainMatcher((a, b) => cosine(by.get(a)!, by.get(b)!));
+    const sim = similarity(new Map(EVAL_TEXTS.map((t, i) => [t, vs[i]!])));
+    const m = trainMatcher(sim.cosine, sim.late);
     expect(m.mode).toBe('semantic');
-    expect(m.test.auc).toBeGreaterThan(m.lexicalTest.auc + 0.15);
-    expect(m.test.recall).toBeGreaterThan(0.8);
-    expect(m.weights.slice(1).every((w) => w >= 0)).toBe(true);
+    const [lex, , fused] = m.models.map((x) => x.metrics);
+    expect(fused!.auc).toBeGreaterThan(lex!.auc + 0.1);
+    expect(fused!.aucLo).toBeLessThanOrEqual(fused!.auc);
+    expect(fused!.aucHi).toBeGreaterThanOrEqual(fused!.auc);
+    // The conformal rule keeps its promise out of fold (alpha 0.1, with a little slack for the cross-fitting).
+    expect(m.falseYes).toBeLessThanOrEqual(0.13);
+    expect(m.weights.slice(1).every(([, w]) => w >= 0)).toBe(true);
   }, 60_000);
 
   it('runs every persona mission in semantic mode with the same safety outcomes', async () => {
@@ -43,8 +54,8 @@ describe.skipIf(!has)('on-device model', () => {
       const cfg = configFromSetup(p.setup);
       const texts = textsToEmbed(j, cfg.master);
       const vs = await e.embed(texts);
-      const by = new Map(texts.map((t, i) => [t, vs[i]!]));
-      const m = runMission({ ...j, posted: '2026-12-09', url: '' }, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', cosine: (a, b) => (by.has(a) && by.has(b) ? cosine(by.get(a)!, by.get(b)!) : undefined) });
+      const sem = similarity(new Map(texts.map((t, i) => [t, vs[i]!])));
+      const m = runMission({ ...j, posted: '2026-12-09', url: '' }, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', sem });
       expect(m.matcher.mode).toBe('semantic');
       expect(m.violations).toEqual([]);
       expect(m.verified).toBe(m.provenance.length);

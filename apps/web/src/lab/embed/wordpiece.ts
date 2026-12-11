@@ -1,7 +1,7 @@
 /**
  * BERT WordPiece tokenizer (uncased), as all-MiniLM-L6-v2 expects: lower-case, strip accents, split on
  * whitespace and punctuation, then greedy longest-match sub-words with "##" continuations.
- * Checked against the Hugging Face tokenizer in tests/embed.test.ts.
+ * Checked against the Hugging Face tokenizer's ids (written by scripts/fetch-model.py) in tests/lab-model.test.ts.
  */
 export interface Vocab { ids: Map<string, number>; cls: number; sep: number; unk: number; pad: number }
 
