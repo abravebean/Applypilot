@@ -6,7 +6,7 @@ name: Extension
 on:
   push:
     branches: [main]
-    paths: ['apps/extension/**', 'packages/core/**', 'package-lock.json', '.github/workflows/extension.yml']
+    paths: ['apps/extension/**', 'packages/core/**', 'apps/web/src/shared.ts', 'apps/crawler/src/**', 'package-lock.json', '.github/workflows/extension.yml']
   workflow_dispatch:
 
 permissions:

@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseResume, pdfLines } from '@applypilot/core/onboard/parse-resume.ts';
+import { encodeIndex, type Job } from '@applypilot/web/src/shared.ts';
+import { SITE } from '../src/index-feed.ts';
 
 /** A fictional Denver nurse's setup, built from her PDF resume the way the setup page builds it. */
 type Board = { name: string; ats: 'greenhouse' | 'lever' | 'ashby'; board: string };
@@ -63,13 +65,37 @@ export const NURSE_JOBS = [
   },
 ];
 
-/** Answers the public job-board APIs for a fictional "Denver Health"; everything else is a 404. */
-export function boardFetch(jobs = NURSE_JOBS): typeof fetch & { calls: string[] } {
+/** A job in the site's shared index, with its full-text file (d/<id>.json). */
+export interface SiteJob {
+  job: Partial<Job> & Pick<Job, 'id' | 'title' | 'company' | 'location'>;
+  description: string;
+  url: string;
+  ats?: string;
+}
+
+/** The site's index.json and d/ files for these jobs, keyed by URL. */
+export function siteFiles(jobs: SiteJob[], day = '2026-12-08'): Map<string, unknown> {
+  const full: Job[] = jobs.map(({ job }) => ({
+    moreLocations: 0, states: [], country: 'us', workplace: 'onsite', field: 'healthcare' as Job['field'], level: 'mid', pay: null,
+    posted: day, skills: [], yearsMin: null, place: '', otherPlaces: [], ...job,
+  }));
+  const files = new Map<string, unknown>([[`${SITE}/data/index.json`, encodeIndex(full, day)]]);
+  jobs.forEach((s, i) => files.set(`${SITE}/d/${s.job.id}.json`, { ...full[i], locations: [s.job.location], description: s.description, url: s.url, ats: s.ats ?? 'greenhouse' }));
+  return files;
+}
+
+/**
+ * Answers the public job-board APIs for a fictional "Denver Health", and the ApplyPilot site's shared index
+ * (empty unless `site` names jobs); everything else is a 404.
+ */
+export function boardFetch(jobs = NURSE_JOBS, site: SiteJob[] = []): typeof fetch & { calls: string[] } {
+  const files = siteFiles(site);
   const calls: string[] = [];
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const f = (async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     calls.push(url);
+    if (files.has(url)) return json(files.get(url));
     if (url === 'https://boards-api.greenhouse.io/v1/boards/denverhealth') return json({ name: 'Denver Health' });
     if (url.startsWith('https://boards-api.greenhouse.io/v1/boards/denverhealth/jobs')) return json({ jobs });
     if (url.startsWith('https://api.lever.co/v0/postings/frontrangeclinics')) return json([{ id: 'x' }]);

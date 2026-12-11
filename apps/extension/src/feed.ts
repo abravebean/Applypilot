@@ -9,9 +9,11 @@ import { fetchLever } from '@applypilot/core/discovery/sources/lever.ts';
 import type { RawJob, SourceContext } from '@applypilot/core/discovery/types.ts';
 import { candidateFromConfig, rankJob } from '@applypilot/core/ranking/score.ts';
 import { getApplications, getJobs, KEYS, type KV, type StoredJob } from './store.ts';
+import { INDEX_KEY, readIndex } from './index-feed.ts';
 
 /**
- * The job feed: pulls each of the person's companies from its public Greenhouse, Lever or Ashby board,
+ * The job feed: the shared job index the website is built from (index-feed.ts), plus any companies the person
+ * named, read from their public Greenhouse, Lever or Ashby board. It
  * keeps jobs whose title matches their target titles and whose location fits (their area, or US remote if
  * they want it), and scores each 0-100 against their resume with the core rules. Jobs that disappear from a
  * board are marked closed; jobs the person dismissed or applied to keep that status.
@@ -26,6 +28,8 @@ export interface FeedResult {
   newStrong: Array<{ id: string; title: string; company: string }>;
   errors: Array<{ company: string; error: string }>;
   at: string;
+  /** Index jobs fetched once and set aside (not hers after all, or the same as a board job): not fetched again. */
+  indexSkipped?: string[];
 }
 
 const FETCH = { greenhouse: fetchGreenhouse, lever: fetchLever, ashby: fetchAshby } as const;
@@ -48,14 +52,14 @@ export async function refreshFeed(kv: KV, config: BotConfig, http: PoliteHttp, n
   const found = new Map<string, Omit<StoredJob, 'status' | 'firstSeenAt'>>();
   const close = new Set<string>(); // gone from its company's board
   const drop = new Set<string>(); // no longer one of theirs: company removed, or title/area no longer matches
-  const configured = new Set(config.targets.employers.map(employerKey));
+  const configured = new Set([...config.targets.employers.map(employerKey), INDEX_KEY]);
   for (const j of Object.values(before)) if (!configured.has(j.employerKey)) drop.add(j.id);
   const seenKeys = new Map<string, string>();
 
   const readable = config.targets.employers.filter((e) => e.ats in FETCH);
   for (const [i, employer] of readable.entries()) {
     const fetch = FETCH[employer.ats as keyof typeof FETCH];
-    onProgress?.(employer.name, i + 1, readable.length);
+    onProgress?.(employer.name, i + 1, readable.length + 1);
     const key = employerKey(employer);
     let raws: RawJob[];
     try {
@@ -93,6 +97,42 @@ export async function refreshFeed(kv: KV, config: BotConfig, http: PoliteHttp, n
       found.set(id, { ...job, id, employerKey: key, lastSeenAt: at, ranking, pay: parsePay(job.descriptionText), workplace: workplaceOf(job.locations, job.descriptionText) });
     }
     for (const j of Object.values(before)) if (j.employerKey === key && !onBoard.has(j.id)) close.add(j.id);
+  }
+
+  // The shared index last, so a job also read from its company's own board keeps that record.
+  onProgress?.('the shared job list', readable.length + 1, readable.length + 1);
+  const skipped = (await kv.get<FeedResult>(KEYS.feed))?.indexSkipped ?? [];
+  result.indexSkipped = skipped;
+  try {
+    const known = new Set([...Object.values(before).filter((j) => j.employerKey === INDEX_KEY).map((j) => j.id), ...skipped]);
+    const idx = await readIndex(http, config, titles, known);
+    const setAside = [...skipped, ...idx.rejected];
+    result.stats.postings += idx.postings;
+    result.stats.otherTitles += idx.otherTitles;
+    result.stats.otherPlaces += idx.otherPlaces;
+    for (const job of idx.fetched) {
+      const id = `${INDEX_KEY}:${job.sourceJobId}`;
+      if (seenKeys.has(job.dedupeKey)) {
+        setAside.push(id);
+        continue;
+      }
+      seenKeys.set(job.dedupeKey, id);
+      const ranking = rankJob(
+        { title: job.title, company: job.company, descriptionText: job.descriptionText, locationFit: job.locationFit, locationRaw: job.locations.join('; '), yearsMin: job.yearsMin },
+        candidate,
+        config,
+      );
+      found.set(id, { ...job, id, employerKey: INDEX_KEY, lastSeenAt: at, ranking, pay: parsePay(job.descriptionText), workplace: workplaceOf(job.locations, job.descriptionText) });
+    }
+    for (const j of Object.values(before)) {
+      if (j.employerKey !== INDEX_KEY || idx.matching.has(j.id)) continue;
+      if (idx.all.has(j.id)) drop.add(j.id); // still listed, no longer matches their titles or area
+      else close.add(j.id); // gone from the list
+    }
+    result.indexSkipped = [...new Set(setAside)].filter((id) => idx.all.has(id));
+  } catch (err) {
+    // The list couldn't be read: index jobs stay as they were.
+    result.errors.push({ company: 'the shared job list', error: (err as Error).message.slice(0, 160) });
   }
 
   // Merge into what is stored now, not what was stored when the refresh began.

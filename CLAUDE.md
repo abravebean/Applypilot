@@ -23,7 +23,7 @@ the symbol and read that range, never the whole file.
 | `packages/core` | Pure rules, no fs/db/env. Import as `@applypilot/core/<dir>/<file>.ts` | `ranking/` score, skills, blockers · `tailoring/` select, fit, validator, resume-pdf, tone · `discovery/` sources (greenhouse/lever/ashby), pay, catalog · `onboard/` parse-resume, setup · `apply/` questions, approval, ledger, run-log, application-id |
 | `apps/crawler` | Nightly crawl into per-board JSON state | `crawl.ts`, `classify.ts` (field/level rules), `robots.ts`, `seeds.ts`, `store.ts`, `cli.ts` |
 | `apps/web` | Static site built from crawler state; resume match runs only in the browser | `build.ts` (pages + legal text + esbuild of `client/*.ts`), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
-| `apps/extension` | Chrome MV3 (feed, tailored PDF, tracking, alerts). Feed not yet on the shared index | `src/app/app.ts`, `feed.ts`, `tailor.ts`, `content/` (form-filler patch slot) |
+| `apps/extension` | Chrome MV3 (feed from the shared site index + named boards, tailored PDF, form filler, tracking, alerts) | `src/app/app.ts`, `feed.ts`, `index-feed.ts`, `tailor.ts`, `content/filler.ts` + `filler/` |
 | `apps/runner` | Local form filler: dry runs with evidence; submits only approved values | `engine.ts`, `batch.ts`, `cli.ts`; skill `verify-dry-run` |
 
 `DECISIONS.md` has numbered past decisions (add a row for a new one). `DEPLOY.md` explains the Pages workflow.

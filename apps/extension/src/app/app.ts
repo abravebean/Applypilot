@@ -161,6 +161,7 @@ function viewSetup(): string {
     const picks = catalogFor([...pick.industries]);
     body = `<form class="card card-pad wiz" data-wiz="4">
       <h2>Where should ApplyPilot look?</h2>
+      <p class="subtle">ApplyPilot already searches every company on the ApplyPilot jobs site for your titles. Companies you pick here are also read straight from their own job boards.</p>
       <h3 class="wiz-h">Pick your fields</h3>
       <div class="chips-row">${INDUSTRIES.map((i) => `<label class="pill"><input type="checkbox" data-industry="${esc(i)}"${pick.industries.has(i) ? ' checked' : ''}> ${esc(i)}</label>`).join('')}</div>
       ${
@@ -223,7 +224,6 @@ async function finishSetup() {
     else skipped.push(c.name);
   }
   if (skipped.length) toast(`Skipped ${skipped.join(', ')}: their job board couldn't be checked right now`, true);
-  if (!employers.length) throw new Error('Pick a field or add at least one company with a job board, so ApplyPilot has somewhere to look');
   const name = `${v['firstName']} ${v['lastName']}`;
   const master = structuredClone(d.master);
   master.contact = { ...master.contact, name, email: v['email'], phone: v['phone'], location: `${v['city']}, ${v['state']}`, ...(v['linkedin'] ? { linkedin: v['linkedin'] } : {}) };
@@ -485,7 +485,7 @@ async function viewSettings(): Promise<string> {
     </div>
     <div class="card card-pad">
       <div class="card-head"><h2>Your data</h2></div>
-      <p class="subtle">Your resume, answers, jobs and applications are kept only in this browser's storage on this computer. ApplyPilot reads public job boards and sends nothing about you anywhere. Your details reach an employer only when you submit their form yourself.</p>
+      <p class="subtle">Your resume, answers, jobs and applications are kept only in this browser's storage on this computer. ApplyPilot reads public job boards and the ApplyPilot jobs site's job list, and sends nothing about you anywhere (the site's host sees which job files were downloaded, never your resume or answers). Your details reach an employer only when you submit their form yourself.</p>
       <p class="subtle">Looking for: ${esc(s.targets.titles.join(', '))} · ${esc(s.location.city)}, ${esc(s.location.state)}${s.targets.remoteUs ? ' or remote' : ''}</p>
       <button class="btn btn-ghost" type="button" data-redo-setup>Redo setup</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>

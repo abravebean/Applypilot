@@ -40,7 +40,7 @@ describe('extension, end to end', () => {
       args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--no-proxy-server'],
     });
     // The only network the extension uses: the public job-board APIs. Answer them locally.
-    await ctx.route(/^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com)\//, async (route) => {
+    await ctx.route(/^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com|applypilot\.kevinvtran\.dev)\//, async (route) => {
       const res = await boards(route.request().url());
       await route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() });
     });
@@ -211,7 +211,7 @@ describe('extension, end to end', () => {
 
   it('only ever called the public job-board APIs, and threw no page errors', () => {
     expect(boards.calls.length).toBeGreaterThan(0);
-    expect(boards.calls.every((u) => /^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com)\//.test(u))).toBe(true);
+    expect(boards.calls.every((u) => /^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com|applypilot\.kevinvtran\.dev)\//.test(u))).toBe(true);
     expect(errors).toEqual([]);
   });
 });
