@@ -1,6 +1,6 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, quickMatch } from '../match.ts';
-import { esc, FIELD_LABELS, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
+import { esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, setTracked, type TrackState } from './local.ts';
@@ -151,6 +151,26 @@ function letterHtml(l: Letter): string {
 ${tone}`;
 }
 
+/**
+ * "Fill with extension", for jobs whose form the ApplyPilot extension fills. The extension's own script on this
+ * page marks the page and handles the button (it opens the company's form); the page never asks it anything
+ * and learns nothing about the person, only a status line. Without the extension, a short note says what it does.
+ */
+function extensionBox(d: Detail): string {
+  if (!fillableByExtension(d.url)) return '';
+  return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
+<div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>
+<button class="btn solid" type="button" data-applypilot-fill="${esc(id)}">Fill with extension</button>
+<p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
+<div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a></p></div></section>`;
+}
+
+function showExtension() {
+  const on = document.documentElement.dataset['applypilotExtension'] === '1';
+  for (const el of root.querySelectorAll<HTMLElement>('[data-ext]')) el.hidden = (el.dataset['ext'] === 'on') !== on;
+}
+document.addEventListener('applypilot-extension', showExtension);
+
 function resumeFacts(): ResumeFacts | undefined {
   const r = getResume()?.master;
   if (!r) return undefined;
@@ -222,8 +242,10 @@ ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-l
 }
 ${checksBox(d)}
 ${tailorBox()}
+${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;
+  showExtension();
   root.querySelector('#tailor')?.addEventListener('click', () => void tailor(d));
   void drawTailored();
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {

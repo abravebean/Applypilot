@@ -35,7 +35,8 @@ describe('extension, end to end', () => {
     ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ap-ext-')), {
       ...(process.env['CHROME_PATH'] ? { executablePath: process.env['CHROME_PATH'] } : { channel: 'chromium' }),
       headless: true,
-      viewport: { width: 1360, height: 860 },
+      // Screenshots at the Chrome Web Store's size (1280x800), so they can go on the listing as they are.
+      viewport: SHOTS ? { width: 1280, height: 800 } : { width: 1360, height: 860 },
       acceptDownloads: true,
       args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--no-proxy-server'],
     });
@@ -170,6 +171,12 @@ describe('extension, end to end', () => {
     await page.click('[data-alert]');
     await page.waitForSelector('text=Daily alert off');
     expect(await page.textContent('#view')).toMatch(/Oscar Health\s*Added/);
+    // A Workday site is added from its link; anything else is refused before Chrome is asked for anything.
+    await page.click('#workday-box summary');
+    await page.fill('#workday-name', 'Somewhere Else');
+    await page.fill('#workday-link', 'https://www.linkedin.com/jobs/view/123');
+    await page.click('[data-add-workday]');
+    await page.waitForSelector('text=That link isn’t a Workday career site');
     await shot('settings');
     const prefs = (await page.evaluate(() => chrome.storage.local.get('prefs')))['prefs'] as { dailyAlert: boolean; industries: string[] };
     expect(prefs).toEqual({ industries: ['Healthcare'], dailyAlert: false });
@@ -198,6 +205,52 @@ describe('extension, end to end', () => {
     await page.waitForSelector('[data-refresh]:not([disabled])', { timeout: 30_000 });
     await page.waitForSelector('text=/new jobs? from 2 companies/');
     expect(await page.$$eval('.feed-row', (r) => r.length)).toBeGreaterThan(0);
+  });
+
+  it('"Fill with extension" on a website job page opens the company form with her answers ready to fill', async () => {
+    // The website's job page, reduced to its contract with the extension: the button names the job by id.
+    const sitePage = `<!doctype html><html lang="en"><title>Job</title><main><h1>Patient Care Technician</h1>
+      <div data-ext="on" hidden><button type="button" data-applypilot-fill="pct77abc">Fill with extension</button><p data-applypilot-status role="status"></p></div>
+      <script>const on = () => { if (document.documentElement.dataset.applypilotExtension) document.querySelector('[data-ext=on]').hidden = false; };
+      on(); document.addEventListener('applypilot-extension', on);</script></main></html>`;
+    await ctx.route('https://applypilot.kevinvtran.dev/job/**', (r) => r.fulfill({ contentType: 'text/html', body: sitePage }));
+    await ctx.route('https://applypilot.kevinvtran.dev/d/pct77abc.json', (r) =>
+      r.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'pct77abc', title: 'Patient Care Technician', company: 'UCHealth', location: 'Aurora, CO', moreLocations: 0, states: ['CO'], country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: '2026-12-08', skills: [], yearsMin: null, place: '', otherPlaces: [], locations: ['Aurora, CO'], description: 'Patient care on a busy unit. BLS. Epic EHR.', url: 'https://job-boards.greenhouse.io/uchealth/jobs/77', ats: 'greenhouse' }),
+      }),
+    );
+    const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
+    await ctx.route('https://job-boards.greenhouse.io/uchealth/jobs/77', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const site = await ctx.newPage();
+    site.on('pageerror', (e) => errors.push(e.message));
+    await site.goto('https://applypilot.kevinvtran.dev/job/?id=pct77abc');
+    const button = site.getByRole('button', { name: 'Fill with extension' });
+    await button.waitFor();
+    // Note every tab the extension opens (tabs.create is looked up at each call).
+    const sw = ctx.serviceWorkers()[0]!;
+    await sw.evaluate(() => {
+      const g = globalThis as unknown as { opened: string[] };
+      g.opened = [];
+      const create = chrome.tabs.create.bind(chrome.tabs);
+      chrome.tabs.create = ((o: chrome.tabs.CreateProperties) => (g.opened.push(o.url ?? ''), create(o))) as typeof chrome.tabs.create;
+    });
+    const [form] = await Promise.all([ctx.waitForEvent('page'), button.click()]);
+    await site.getByText('Opened the company’s form in a new tab').waitFor();
+    // The extension opened this tab itself, which Playwright's local answers don't reach on its first load:
+    // check where the tab was sent, then load it again through them.
+    expect(await sw.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://job-boards.greenhouse.io/uchealth/jobs/77']);
+    await form.goto('https://job-boards.greenhouse.io/uchealth/jobs/77');
+    form.on('pageerror', (e) => errors.push(e.message));
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByText('Ready for your review').waitFor();
+    expect(await form.inputValue('#first_name')).toBe('Maria');
+    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria-Lopez-Resume-UCHealth.pdf');
+    if (SHOTS) await form.screenshot({ path: join(SHOTS, 'form-filled.png') });
+    expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    // The page learned only that it worked; it was given nothing about her.
+    expect(await site.evaluate(() => document.body.innerText)).not.toMatch(/Maria|example\.com|303-555/);
+    await Promise.all([form.close(), site.close()]);
   });
 
   it('once she applied, the filler on that form fills nothing (never apply twice)', async () => {

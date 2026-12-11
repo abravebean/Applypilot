@@ -39,6 +39,7 @@ browser like a visitor would; none of them check internals.
 | Matching | list ranked, fit % and reasons on the job page | `ui/resume` |
 | Tailored resume | one-page PDF download, file name, only the resume's own lines, missing summary/dates asked for (never made up), year-only dates kept | `ui/resume`, `tailor.test.ts` |
 | Cover letter | built after a tailored resume passes; greeting/name/contact from the resume, at most 3 bullets copied verbatim, one-page PDF + file name, edits go into the downloaded PDF | `ui/resume`, core `cover-letter.test.ts` |
+| Fill with extension | only on jobs whose form the extension fills (Greenhouse, Lever, Ashby); a note and an about link without the extension; the button once the extension marks the page (before or after it draws), naming only the job id; a status line for the extension to write; on the live site a real Greenhouse/Lever/Ashby job shows the note. The extension side (opens the company form, fills it, attaches the tailored resume, tells the page nothing about the person) is the extension's own end-to-end test | `ui/job-page`, `live`, extension `e2e.test.ts` |
 | Delete my data | clears resume, profile and saved jobs | `ui/resume` |
 | Saved jobs | empty state, groups, move to applied, remove, CSV quoting and formula safety | `ui/saved` |
 | Every page | one h1, title, `lang`, no sideways scroll at desktop and phone size, screenshots | `ui/site` |
@@ -48,7 +49,7 @@ browser like a visitor would; none of them check internals.
 | Storage blocked | the site still works with no localStorage | `ui/site` |
 | Links | every internal link answers 200 | `ui/site` |
 | Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's purple gradient and white triangle; all three answer on the live site | `ui/site`, `live` |
-| Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) | `ui/site` |
+| Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) and has an extension section (what it stores, every request it makes, what a job page learns) | `ui/site` |
 | Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 

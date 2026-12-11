@@ -6,14 +6,15 @@ import { annualPay, parsePay, workplaceOf } from '@applypilot/core/discovery/pay
 import { fetchAshby } from '@applypilot/core/discovery/sources/ashby.ts';
 import { fetchGreenhouse } from '@applypilot/core/discovery/sources/greenhouse.ts';
 import { fetchLever } from '@applypilot/core/discovery/sources/lever.ts';
-import type { RawJob, SourceContext } from '@applypilot/core/discovery/types.ts';
+import { readWorkday } from '@applypilot/core/discovery/sources/workday.ts';
+import type { NormalizedJob, RawJob, SourceContext } from '@applypilot/core/discovery/types.ts';
 import { candidateFromConfig, rankJob } from '@applypilot/core/ranking/score.ts';
 import { getApplications, getJobs, KEYS, type KV, type StoredJob } from './store.ts';
 import { INDEX_KEY, readIndex } from './index-feed.ts';
 
 /**
  * The job feed: the shared job index the website is built from (index-feed.ts), plus any companies the person
- * named, read from their public Greenhouse, Lever or Ashby board. It
+ * named, read from their public Greenhouse, Lever or Ashby board or their Workday career site. It
  * keeps jobs whose title matches their target titles and whose location fits (their area, or US remote if
  * they want it), and scores each 0-100 against their resume with the core rules. Jobs that disappear from a
  * board are marked closed; jobs the person dismissed or applied to keep that status.
@@ -32,9 +33,37 @@ export interface FeedResult {
   indexSkipped?: string[];
 }
 
+/** A job as stored, scored 0-100 against the person's resume with the core rules (status and first-seen date aside). */
+export function scoredJob(job: NormalizedJob, id: string, key: string, at: string, config: BotConfig, candidate = candidateFromConfig(config)): Omit<StoredJob, 'status' | 'firstSeenAt'> {
+  const ranking = rankJob(
+    { title: job.title, company: job.company, descriptionText: job.descriptionText, locationFit: job.locationFit, locationRaw: job.locations.join('; '), yearsMin: job.yearsMin },
+    candidate,
+    config,
+  );
+  return { ...job, id, employerKey: key, lastSeenAt: at, ranking, pay: parsePay(job.descriptionText), workplace: workplaceOf(job.locations, job.descriptionText) };
+}
+
 const FETCH = { greenhouse: fetchGreenhouse, lever: fetchLever, ashby: fetchAshby } as const;
 
-export const employerKey = (e: { ats: string; board?: string | undefined }) => `${e.ats}:${e.board ?? ''}`;
+export const employerKey = (e: { ats: string; board?: string | undefined; workday?: { host: string; site: string } | undefined }) =>
+  e.ats === 'workday' && e.workday ? `workday:${e.workday.host}/${e.workday.site}` : `${e.ats}:${e.board ?? ''}`;
+
+/** Reads one named company. `complete` is false when the read stopped at a limit, so unseen jobs aren't closed. */
+async function readEmployer(employer: BotConfig['targets']['employers'][number], ctx: SourceContext, before: Record<string, StoredJob>, now: Date): Promise<{ raws: RawJob[]; complete: boolean }> {
+  if (employer.ats === 'workday') {
+    const r = await readWorkday(employer, ctx, {
+      now,
+      // A job read before isn't opened again: its stored text, places and date are reused.
+      known: (sourceJobId) => {
+        const j = before[`workday:${sourceJobId}`];
+        return j && j.descriptionText ? { descriptionText: j.descriptionText, locations: j.locations, postedAt: j.postedAt } : undefined;
+      },
+    });
+    return { raws: r.jobs, complete: r.complete };
+  }
+  return { raws: await FETCH[employer.ats as keyof typeof FETCH](employer, ctx), complete: true };
+}
+const READABLE = new Set([...Object.keys(FETCH), 'workday']);
 
 /** Called before each company is read, for a progress line ("Reading Stripe, 3 of 8"). */
 export type FeedProgress = (company: string, index: number, total: number) => void;
@@ -56,14 +85,14 @@ export async function refreshFeed(kv: KV, config: BotConfig, http: PoliteHttp, n
   for (const j of Object.values(before)) if (!configured.has(j.employerKey)) drop.add(j.id);
   const seenKeys = new Map<string, string>();
 
-  const readable = config.targets.employers.filter((e) => e.ats in FETCH);
+  const readable = config.targets.employers.filter((e) => READABLE.has(e.ats));
   for (const [i, employer] of readable.entries()) {
-    const fetch = FETCH[employer.ats as keyof typeof FETCH];
     onProgress?.(employer.name, i + 1, readable.length + 1);
     const key = employerKey(employer);
     let raws: RawJob[];
+    let complete: boolean;
     try {
-      raws = await fetch(employer, ctx);
+      ({ raws, complete } = await readEmployer(employer, ctx, before, now));
     } catch (err) {
       result.errors.push({ company: employer.name, error: (err as Error).message.slice(0, 160) });
       // A board that no longer exists closes its jobs; any other error leaves them as they were.
@@ -89,14 +118,9 @@ export async function refreshFeed(kv: KV, config: BotConfig, http: PoliteHttp, n
       const dup = seenKeys.get(job.dedupeKey);
       if (dup && dup !== id) continue; // the same role posted twice
       seenKeys.set(job.dedupeKey, id);
-      const ranking = rankJob(
-        { title: job.title, company: job.company, descriptionText: job.descriptionText, locationFit: job.locationFit, locationRaw: job.locations.join('; '), yearsMin: job.yearsMin },
-        candidate,
-        config,
-      );
-      found.set(id, { ...job, id, employerKey: key, lastSeenAt: at, ranking, pay: parsePay(job.descriptionText), workplace: workplaceOf(job.locations, job.descriptionText) });
+      found.set(id, scoredJob(job, id, key, at, config, candidate));
     }
-    for (const j of Object.values(before)) if (j.employerKey === key && !onBoard.has(j.id)) close.add(j.id);
+    if (complete) for (const j of Object.values(before)) if (j.employerKey === key && !onBoard.has(j.id)) close.add(j.id);
   }
 
   // The shared index last, so a job also read from its company's own board keeps that record.
@@ -117,16 +141,14 @@ export async function refreshFeed(kv: KV, config: BotConfig, http: PoliteHttp, n
         continue;
       }
       seenKeys.set(job.dedupeKey, id);
-      const ranking = rankJob(
-        { title: job.title, company: job.company, descriptionText: job.descriptionText, locationFit: job.locationFit, locationRaw: job.locations.join('; '), yearsMin: job.yearsMin },
-        candidate,
-        config,
-      );
-      found.set(id, { ...job, id, employerKey: INDEX_KEY, lastSeenAt: at, ranking, pay: parsePay(job.descriptionText), workplace: workplaceOf(job.locations, job.descriptionText) });
+      found.set(id, scoredJob(job, id, INDEX_KEY, at, config, candidate));
     }
     for (const j of Object.values(before)) {
       if (j.employerKey !== INDEX_KEY || idx.matching.has(j.id)) continue;
-      if (idx.all.has(j.id)) drop.add(j.id); // still listed, no longer matches their titles or area
+      if (idx.all.has(j.id)) {
+        // Still listed, no longer matches their titles or area. A job they picked on the website stays.
+        if (!j.fromSite) drop.add(j.id);
+      }
       else close.add(j.id); // gone from the list
     }
     result.indexSkipped = [...new Set(setAside)].filter((id) => idx.all.has(id));

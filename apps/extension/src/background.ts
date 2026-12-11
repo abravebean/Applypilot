@@ -2,6 +2,8 @@ import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { dailyCheck, nextMorning } from './alerts.ts';
 import { markApplied } from './applications.ts';
 import { fillPayload } from './fill-context.ts';
+import { SITE } from './index-feed.ts';
+import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
 import { chromeKV } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
@@ -60,8 +62,21 @@ chrome.notifications.onClicked.addListener((id) => {
 });
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
+  // "Fill with extension" on the website's job page: only from that page, and only a job id.
+  if (msg.type === 'ap-site-fill') {
+    if (!sender.url?.startsWith(`${SITE}/job/`) || typeof msg.id !== 'string') return false;
+    const http = new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500, retries: 1, timeoutMs: 15_000 });
+    pickFromSite(chromeKV, http, msg.id)
+      .then(async (r) => {
+        if (r.ok) await chrome.tabs.create({ url: r.url, ...(sender.tab?.index !== undefined ? { index: sender.tab.index + 1 } : {}) });
+        else if (r.reason === 'setup') await openApp('#/setup');
+        return r;
+      })
+      .then(reply, () => reply({ ok: false, reason: 'unavailable', message: SITE_FILL_MESSAGES.unavailable }));
+    return true;
+  }
   if (msg.type === 'ap-fill' && typeof msg.url === 'string') {
     fillPayload(chromeKV, msg.url).then(reply, () => reply({ ok: false, reason: 'setup' }));
     return true;

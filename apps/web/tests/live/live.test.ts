@@ -48,6 +48,28 @@ describe('live site', () => {
     await clean();
   });
 
+  it('a job whose form the extension fills offers "Fill with extension" (a note, since this browser has no extension)', async () => {
+    const { page, clean } = await open(browser, '/?q=engineer');
+    await listReady(page);
+    // Find a listed job on Greenhouse, Lever or Ashby from its file (read outside the page, so the page's own
+    // requests stay those of a visitor who opened one job).
+    const ids = await page.locator('.row-link').evaluateAll((els) => els.slice(0, 20).map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('id')));
+    let pick: string | null = null;
+    for (const id of ids) {
+      const d = (await (await page.request.get(`${base()}/d/${id}.json`)).json()) as { url: string };
+      if (/^https:\/\/(job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\//.test(d.url)) {
+        pick = id;
+        break;
+      }
+    }
+    expect(pick, 'one of the first 20 engineering jobs is on Greenhouse, Lever or Ashby').not.toBeNull();
+    await page.goto(`${base()}/job/?id=${pick}`);
+    await page.waitForSelector('#ext-h');
+    expect(await page.locator('[data-ext=off]').isVisible()).toBe(true);
+    expect(await page.locator('[data-applypilot-fill]').isVisible()).toBe(false);
+    await clean();
+  });
+
   it('a made-up resume ranks the list and tailors a one-page PDF and cover letter, all in the browser', async () => {
     const { page, requests, clean } = await open(browser, '');
     await addResume(page);

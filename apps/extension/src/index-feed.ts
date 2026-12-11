@@ -26,11 +26,41 @@ function locationsOf(j: Job): string[] {
 
 const SOURCES: readonly string[] = ['greenhouse', 'lever', 'ashby'];
 
-interface Detail {
+/** A job's full-text file on the site (`d/<id>.json`): its index fields plus these. */
+export interface Detail {
   description: string;
   url: string;
   ats: string;
   locations: string[];
+}
+
+/** The index's view of a job, before its full text is known. */
+function indexRaw(j: Job): RawJob {
+  return {
+    source: 'manual' as SourceName,
+    sourceJobId: j.id,
+    company: j.company,
+    title: j.title,
+    locations: locationsOf(j),
+    descriptionText: '',
+    listingUrl: `${SITE}/job/?id=${encodeURIComponent(j.id)}`,
+    applyUrl: null,
+    ats: 'unknown',
+    postedAt: j.posted || null,
+  };
+}
+
+/** The job once its full-text file is read: the board it came from, its places, text and form link. */
+export function rawFromDetail(job: Job, d: Detail): RawJob {
+  const raw = indexRaw(job);
+  return {
+    ...raw,
+    source: (SOURCES.includes(d.ats) ? d.ats : 'manual') as SourceName,
+    ats: AtsSchema.safeParse(d.ats).data ?? 'unknown',
+    locations: Array.isArray(d.locations) && d.locations.length ? d.locations : raw.locations,
+    descriptionText: d.description,
+    applyUrl: d.url,
+  };
 }
 
 export interface IndexRead {
@@ -51,7 +81,7 @@ export async function readIndex(http: PoliteHttp, config: BotConfig, titles: Tit
   const file = (await (await http.request(`${SITE}/data/index.json`)).json()) as IndexFile;
   if (file?.v !== 1 || !Array.isArray(file.jobs)) throw new Error('the shared job list has an unknown format');
   const out: IndexRead = { matching: new Set(), all: new Set(), rejected: [], fetched: [], postings: file.jobs.length, otherTitles: 0, otherPlaces: 0 };
-  const fresh: Array<{ job: Job; raw: RawJob }> = [];
+  const fresh: Job[] = [];
   for (const j of decodeIndex(file)) {
     out.all.add(`${INDEX_KEY}:${j.id}`);
     if (j.country === 'intl') continue;
@@ -60,28 +90,16 @@ export async function readIndex(http: PoliteHttp, config: BotConfig, titles: Tit
       out.otherTitles++;
       continue;
     }
-    const raw: RawJob = {
-      source: 'manual' as SourceName,
-      sourceJobId: j.id,
-      company: j.company,
-      title: j.title,
-      locations: locationsOf(j),
-      descriptionText: '',
-      listingUrl: `${SITE}/job/?id=${encodeURIComponent(j.id)}`,
-      applyUrl: null,
-      ats: 'unknown',
-      postedAt: j.posted || null,
-    };
-    if (normalizeJob(raw, config).locationFit === 'other') {
+    if (normalizeJob(indexRaw(j), config).locationFit === 'other') {
       out.otherPlaces++;
       continue;
     }
     const id = `${INDEX_KEY}:${j.id}`;
     out.matching.add(id);
-    if (!known.has(id)) fresh.push({ job: j, raw });
+    if (!known.has(id)) fresh.push(j);
   }
-  fresh.sort((a, b) => b.job.posted.localeCompare(a.job.posted));
-  for (const { job, raw } of fresh.slice(0, MAX_NEW_PER_REFRESH)) {
+  fresh.sort((a, b) => b.posted.localeCompare(a.posted));
+  for (const job of fresh.slice(0, MAX_NEW_PER_REFRESH)) {
     let d: Detail;
     try {
       d = (await (await http.request(`${SITE}/d/${encodeURIComponent(job.id)}.json`)).json()) as Detail;
@@ -95,16 +113,7 @@ export async function readIndex(http: PoliteHttp, config: BotConfig, titles: Tit
       out.rejected.push(`${INDEX_KEY}:${job.id}`);
       continue;
     }
-    const source = (SOURCES.includes(d.ats) ? d.ats : 'manual') as SourceName;
-    const full: RawJob = {
-      ...raw,
-      source,
-      ats: AtsSchema.safeParse(d.ats).data ?? 'unknown',
-      locations: Array.isArray(d.locations) && d.locations.length ? d.locations : raw.locations,
-      descriptionText: d.description,
-      applyUrl: d.url,
-    };
-    out.fetched.push(normalizeJob(full, config));
+    out.fetched.push(normalizeJob(rawFromDetail(job, d), config));
   }
   return out;
 }

@@ -4,6 +4,7 @@ import { MasterResumeSchema, type Employer } from '@applypilot/core/config/schem
 import type { BotConfig } from '@applypilot/core/config/types.ts';
 import { asEmployer, verifyCatalogEntry, type CatalogEntry } from '@applypilot/core/discovery/catalog.ts';
 import type { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { isWorkdaySite, parseWorkdayUrl, type WorkdaySite } from '@applypilot/core/discovery/sources/workday.ts';
 import { KEYS, type KV, type Setup } from './store.ts';
 
 /**
@@ -12,7 +13,12 @@ import { KEYS, type KV, type Setup } from './store.ts';
  * resume; EEO questions are always declined (see core's setupToFiles).
  */
 const text = z.string().trim().min(1).max(200);
-const EmployerInput = z.object({ name: z.string().trim().min(1).max(120), ats: z.enum(['greenhouse', 'lever', 'ashby']), board: z.string().regex(/^[a-z0-9][a-z0-9-]{1,80}$/) });
+const companyName = z.string().trim().min(1, 'Type the company name').max(120);
+const EmployerInput = z.union([
+  z.object({ name: companyName, ats: z.enum(['greenhouse', 'lever', 'ashby']), board: z.string().regex(/^[a-z0-9][a-z0-9-]{1,80}$/) }),
+  // A Workday career site the person named; read from their own browser (core sources/workday.ts).
+  z.object({ name: companyName, ats: z.literal('workday'), workday: z.custom<WorkdaySite>(isWorkdaySite, 'not a Workday career site') }),
+]);
 
 export const SetupSchema = z.object({
   timezone: z.string().max(64).optional(),
@@ -80,6 +86,18 @@ export async function setEmployers(kv: KV, employers: Employer[]): Promise<Setup
   const next = { ...s, targets: { ...s.targets, employers: list } };
   await kv.set(KEYS.setup, next);
   return next;
+}
+
+/** Adds a company's Workday career site from a link to it (any page of the site); the same site twice is kept once. */
+export async function addWorkdaySite(kv: KV, name: string, link: string): Promise<Setup> {
+  const s = await getSetup(kv);
+  if (!s) throw new Error('Set up your profile first');
+  const workday = parseWorkdayUrl(link);
+  if (!workday) throw new Error('That link isn’t a Workday career site (it looks like https://company.wd5.myworkdayjobs.com/Careers)');
+  const clean = companyName.safeParse(name);
+  if (!clean.success) throw new Error('Type the company name');
+  if (s.targets.employers.some((e) => e.ats === 'workday' && e.workday?.host === workday.host && e.workday.site.toLowerCase() === workday.site.toLowerCase())) return s;
+  return setEmployers(kv, [...s.targets.employers, { name: clean.data, ats: 'workday', workday }]);
 }
 
 /**

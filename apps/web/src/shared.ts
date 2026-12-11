@@ -419,6 +419,20 @@ export function locationLabel(j: Job): string {
   return j.moreLocations ? `${where} +${j.moreLocations}` : where;
 }
 
+/** A job's id on the site (`/job/?id=`, `d/<id>.json`). */
+export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
+
+/** Application-form hosts the ApplyPilot extension fills (its manifest's content script matches; a test keeps them in step). */
+export const FILLABLE_HOSTS: readonly string[] = ['job-boards.greenhouse.io', 'boards.greenhouse.io', 'jobs.lever.co', 'jobs.ashbyhq.com'];
+export function fillableByExtension(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && FILLABLE_HOSTS.includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Links to postings come from job boards: only https is ever followed. */
 export const safeUrl = (u: string) => (/^https:\/\//i.test(u) ? u : '#');
 

@@ -3,6 +3,7 @@ import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
 import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sources/lever.ts';
+import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
 import type { Ats, BoardRead, Posting, Seed } from '../types.ts';
 
@@ -151,17 +152,8 @@ interface WorkdayList {
   jobPostings: Array<{ title: string; externalPath: string; locationsText?: string; postedOn?: string; remoteType?: string }>;
 }
 
-/** "Posted Today", "Posted Yesterday", "Posted 3 Days Ago", "Posted 30+ Days Ago" → a date, or null. */
-export function workdayPostedOn(text: string | undefined, now: Date): string | null {
-  if (!text) return null;
-  const day = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
-  if (/today/i.test(text)) return day(0);
-  if (/yesterday/i.test(text)) return day(1);
-  const m = /(\d+)(\+)?\s*days?\s*ago/i.exec(text);
-  if (!m) return null;
-  // "30+ days" only says "a month or more": keep it unknown rather than invent a date.
-  return m[2] ? null : day(Number(m[1]));
-}
+// One reading of Workday's "Posted 3 Days Ago" for the crawler and the extension.
+export { workdayPostedOn };
 
 export function parseWorkdayList(data: WorkdayList, host: string, site: string, now: Date): Posting[] {
   return data.jobPostings

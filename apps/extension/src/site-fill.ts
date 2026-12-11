@@ -1,0 +1,53 @@
+import type { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { normalizeJob } from '@applypilot/core/discovery/normalize-job.ts';
+import { fillableByExtension, SITE_JOB_ID, type Job } from '@applypilot/web/src/shared.ts';
+import { scoredJob } from './feed.ts';
+import { samePosting } from './fill-context.ts';
+import { INDEX_KEY, rawFromDetail, SITE, type Detail } from './index-feed.ts';
+import { getConfig } from './profile.ts';
+import { getJobs, KEYS, type KV } from './store.ts';
+
+/**
+ * "Fill with extension" on a job page of the ApplyPilot website. The page only says which job (its id); the
+ * extension reads that job's file from the site itself, keeps the job in the person's list, and opens the
+ * company's own form, where the form filler does the rest and the person submits. The page is told only
+ * whether it worked, never anything about the person, and it can't make the extension open any other address.
+ */
+export type SiteFillResult =
+  | { ok: true; url: string; jobId: string }
+  | { ok: false; reason: 'setup' | 'bad-id' | 'unavailable' | 'not-fillable'; message: string };
+
+export const SITE_FILL_MESSAGES = {
+  setup: 'Set up the ApplyPilot extension first: it fills forms only from answers you gave it. Setup is open in a new tab.',
+  'bad-id': 'That isn’t a job ApplyPilot knows.',
+  unavailable: 'Couldn’t read this job just now. Refresh the page and try again.',
+  'not-fillable': 'The extension fills forms on Greenhouse, Lever and Ashby. This company uses another system: apply on its site.',
+} as const;
+
+const fail = (reason: keyof typeof SITE_FILL_MESSAGES): SiteFillResult => ({ ok: false, reason, message: SITE_FILL_MESSAGES[reason] });
+
+export async function pickFromSite(kv: KV, http: PoliteHttp, siteId: string, now = new Date()): Promise<SiteFillResult> {
+  if (typeof siteId !== 'string' || !SITE_JOB_ID.test(siteId)) return fail('bad-id');
+  const config = await getConfig(kv);
+  if (!config) return fail('setup');
+  let file: Job & Detail;
+  try {
+    file = (await (await http.request(`${SITE}/d/${encodeURIComponent(siteId)}.json`)).json()) as Job & Detail;
+  } catch {
+    return fail('unavailable');
+  }
+  if (typeof file?.url !== 'string' || typeof file.title !== 'string' || typeof file.company !== 'string' || typeof file.description !== 'string') return fail('unavailable');
+  if (!fillableByExtension(file.url)) return fail('not-fillable');
+
+  const jobs = await getJobs(kv);
+  // Already in their list (from the site or a company's own board): one record, so the filler finds one job.
+  const have = Object.values(jobs).find((j) => j.id === `${INDEX_KEY}:${siteId}` || samePosting(file.url, j.applyUrl) || samePosting(file.url, j.listingUrl));
+  if (have) return { ok: true, url: file.url, jobId: have.id };
+
+  const id = `${INDEX_KEY}:${siteId}`;
+  const at = now.toISOString();
+  const job = normalizeJob(rawFromDetail({ ...file, id: siteId, location: String(file.location ?? ''), otherPlaces: Array.isArray(file.otherPlaces) ? file.otherPlaces : [], states: Array.isArray(file.states) ? file.states : [] }, file), config);
+  jobs[id] = { ...scoredJob(job, id, INDEX_KEY, at, config), firstSeenAt: at, status: 'new', fromSite: true };
+  await kv.set(KEYS.jobs, jobs);
+  return { ok: true, url: file.url, jobId: id };
+}

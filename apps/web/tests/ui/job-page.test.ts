@@ -85,4 +85,49 @@ describe('job page', () => {
     await offline.page.goto(`${base()}/job/?id=abcdef123`);
     await expect.poll(() => offline.page.locator('h1').textContent()).toBe('Couldn’t load this job');
   });
+
+  it('"Fill with extension": a note without the extension, the button once it is there, and only for forms it fills', async () => {
+    const { page, clean } = await open(browser, '/?q=qa%20analyst');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#ext-h');
+    const id = new URL(page.url()).searchParams.get('id')!;
+    // No extension: a short note and a link to what it is; no button.
+    expect(await page.locator('[data-ext=off]').isVisible()).toBe(true);
+    expect(await page.locator('[data-applypilot-fill]').isVisible()).toBe(false);
+    expect(await page.locator('[data-ext=off] a').getAttribute('href')).toMatch(/\/about\/#extension$/);
+    // The extension's page script arrives after the page drew (it runs when the page is idle).
+    await page.evaluate(() => {
+      document.documentElement.dataset['applypilotExtension'] = '1';
+      document.dispatchEvent(new Event('applypilot-extension'));
+    });
+    const button = page.getByRole('button', { name: 'Fill with extension' });
+    await button.waitFor();
+    expect(await page.locator('[data-ext=off]').isVisible()).toBe(false);
+    // The button names only this job; the extension's script writes its status into the page.
+    expect(await button.getAttribute('data-applypilot-fill')).toBe(id);
+    expect(await page.locator('[data-applypilot-status]').getAttribute('role')).toBe('status');
+    await clean();
+  });
+
+  it('with the extension already marked before the page draws, the button shows straight away', async () => {
+    const { page, clean } = await open(browser, '');
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => (document.documentElement.dataset['applypilotExtension'] = '1'));
+    });
+    await page.goto(`${base()}/?q=qa%20analyst`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.getByRole('button', { name: 'Fill with extension' }).waitFor();
+    await clean();
+  });
+
+  it('a job whose form the extension can\'t fill has no "Fill with extension" box', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#ext-h').count()).toBe(0);
+    await clean();
+  });
 });

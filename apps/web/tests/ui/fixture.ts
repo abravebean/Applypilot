@@ -44,7 +44,8 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
       postings: [
         ...Array.from({ length: 30 }, (_, i) => p(`swe${i}`, i % 5 === 0 ? `Senior Software Engineer (R${200 + i})` : `Software Engineer (R${200 + i})`, [i % 2 ? 'Remote - US' : 'San Francisco, CA'], sweDesc, i % 20, i % 2 ? { remote: true } : {})),
         p('intern', 'Software Engineering Intern, Summer 2027', ['New York, NY'], 'Internship for students. Python or Java. $35 - $45 per hour', 1),
-        p('qa', 'QA Analyst', ['Hybrid - Chicago, IL'], 'Requirements: 2+ years testing web apps, Playwright, SQL, JIRA. $70,000 - $90,000 per year', 5),
+        // Its form is on a board the extension fills ("Fill with extension" shows on its page).
+        p('qa', 'QA Analyst', ['Hybrid - Chicago, IL'], 'Requirements: 2+ years testing web apps, Playwright, SQL, JIRA. $70,000 - $90,000 per year', 5, { url: 'https://jobs.lever.co/acme/qa' }),
         p('pt', 'Part-Time Customer Support Specialist', ['Remote'], 'Answer customer questions by chat and email. $20 per hour', 2, { remote: true }),
       ],
     },

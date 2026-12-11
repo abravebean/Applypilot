@@ -21,3 +21,12 @@ Submit. The person reviews, submits, and can press "I submitted it" to record th
 
 Tests: `tests/filler.test.ts` (built script on the runner's local mock forms) and `tests/e2e.test.ts` (the real
 unpacked extension on a mock form served at a Greenhouse address).
+
+## The website's job pages (`site.ts`)
+
+`site.ts` runs only on `https://applypilot.kevinvtran.dev/job/*`. It sets `data-applypilot-extension="1"` on the
+page's root element (and fires `applypilot-extension`) so the page shows its "Fill with extension" button, and
+when that button (`button[data-applypilot-fill="<job id>"]`) is pressed it sends only the id to the background.
+The background (`src/site-fill.ts`) reads `d/<id>.json` from the site itself, refuses forms the filler can't fill,
+keeps the job (marked `fromSite`, so a refresh doesn't drop it), and opens the company's form in a new tab. The
+page gets a status line in `[data-applypilot-status]` and nothing else. The page can't choose the address opened.

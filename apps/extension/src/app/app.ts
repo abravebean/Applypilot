@@ -2,10 +2,12 @@ import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { findEmployerBoard, type EmployerLookup } from '@applypilot/core/discovery/employer-lookup.ts';
 import { asEmployer, CATALOG, CATALOG_CHECKED, catalogFor, INDUSTRIES, verifyCatalogEntry } from '@applypilot/core/discovery/catalog.ts';
 import { formatPay } from '@applypilot/core/discovery/pay.ts';
+import { parseWorkdayUrl } from '@applypilot/core/discovery/sources/workday.ts';
+import type { Employer } from '@applypilot/core/config/schema.ts';
 import { parseResume, pdfLines, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { listApplications, markApplied, setApplicationStatus } from '../applications.ts';
 import { browseJobs, DEFAULT_FILTERS, isFresh, refreshFeed, setJobStatus, type FeedResult, type JobFilters } from '../feed.ts';
-import { addCatalogCompanies, getConfig, getSetup, saveSetup, setEmployers } from '../profile.ts';
+import { addCatalogCompanies, addWorkdaySite, getConfig, getSetup, saveSetup, setEmployers } from '../profile.ts';
 import { APPLICATION_STATUSES, chromeKV, getJobs, getPrefs, getResumes, KEYS, postedOf, setPrefs, type ApplicationStatus, type KV, type StoredJob } from '../store.ts';
 import { resumeFileName, tailorJob } from '../tailor.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
@@ -48,7 +50,7 @@ const band = (s: number) => (s >= 80 ? 'good' : s >= 60 ? 'warn' : 'low');
 const chip = ([cls, label]: [string, string]) => `<span class="chip ${cls}">${esc(label)}</span>`;
 
 // ---------------------------------------------------------------- setup wizard
-const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string; lastName: string; city: string; state: string; titles: string[] } }) | null; v: Record<string, any>; lookups: Array<EmployerLookup & { picked?: boolean }> } = {
+const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string; lastName: string; city: string; state: string; titles: string[] } }) | null; v: Record<string, any>; lookups: Array<{ name: string; employer: Employer | null; note: string; picked?: boolean }> } = {
   step: 1,
   draft: null,
   v: {},
@@ -461,6 +463,12 @@ async function viewSettings(): Promise<string> {
       <label class="field"><span>Add companies, one per line</span><textarea id="add-companies" rows="3"></textarea></label>
       <button class="btn" type="button" data-add-companies>Find and add</button>
       <div id="add-result"></div>
+      <details class="table-toggle" id="workday-box"><summary>Add a Workday career site</summary>
+        <p class="subtle">Hospitals, schools and big employers often list jobs on Workday. Paste a link to the company's Workday jobs page (it looks like https://company.wd5.myworkdayjobs.com/Careers). ApplyPilot reads its public job list from this browser, slowly, and follows its robots.txt. Chrome asks you once to let it read that site. Applying there still needs your own Workday account; ApplyPilot never signs in for you.</p>
+        <label class="field"><span>Company name</span><input id="workday-name" maxlength="120" autocomplete="off"></label>
+        <label class="field"><span>Workday jobs link</span><input id="workday-link" type="url" placeholder="https://company.wd5.myworkdayjobs.com/Careers" autocomplete="off"></label>
+        <button class="btn" type="button" data-add-workday>Add Workday site</button>
+      </details>
     </div>
     <form class="card card-pad" data-search-form>
       <div class="card-head"><h2>What you're looking for</h2></div>
@@ -524,7 +532,7 @@ async function render() {
 
 document.addEventListener('click', async (e) => {
   const t = (e.target as Element).closest<HTMLElement>(
-    '[data-job],[data-refresh],[data-resume],[data-industry],[data-catalog],[data-add-catalog],[data-alert],[data-applied],[data-dismiss],[data-undismiss],[data-wiz-back],[data-lookup],[data-pick],[data-add-companies],[data-remove-employer],[data-redo-setup],[data-delete-all]',
+    '[data-job],[data-refresh],[data-resume],[data-industry],[data-catalog],[data-add-catalog],[data-alert],[data-applied],[data-dismiss],[data-undismiss],[data-wiz-back],[data-lookup],[data-pick],[data-add-companies],[data-add-workday],[data-remove-employer],[data-redo-setup],[data-delete-all]',
   );
   if (!t) return;
   const d = t.dataset;
@@ -595,14 +603,31 @@ document.addEventListener('click', async (e) => {
       if (add.length) await setEmployers(kv, [...have, ...add]);
       await render();
       $('#add-result')!.innerHTML = `<ul class="lookups">${found.map((f) => `<li><b>${esc(f.name)}</b> <span class="subtle">${esc(f.note)}</span></li>`).join('')}</ul>`;
+    } else if (d['addWorkday'] !== undefined) {
+      const name = $<HTMLInputElement>('#workday-name')!.value;
+      const site = parseWorkdayUrl($<HTMLInputElement>('#workday-link')!.value);
+      if (!site) throw new Error('That link isn’t a Workday career site (it looks like https://company.wd5.myworkdayjobs.com/Careers)');
+      if (!name.trim()) throw new Error('Type the company name');
+      // Asked first, while the click still counts as the person's: Chrome allows the request only then.
+      // Only this one company's site, never every Workday site.
+      const granted = await chrome.permissions.request({ origins: [`https://${site.host}/*`] });
+      if (!granted) throw new Error('ApplyPilot can’t read that site without your permission');
+      await addWorkdaySite(kv, name, $<HTMLInputElement>('#workday-link')!.value);
+      toast(`Added ${name.trim()}. Press Find new jobs to read it.`);
+      await render();
     } else if (d['removeEmployer'] !== undefined) {
       const s = (await getSetup(kv))!;
-      await setEmployers(kv, s.targets.employers.filter((_, i) => i !== Number(d['removeEmployer'])));
+      const gone = s.targets.employers[Number(d['removeEmployer'])];
+      const rest = s.targets.employers.filter((_, i) => i !== Number(d['removeEmployer']));
+      await setEmployers(kv, rest);
+      // A Workday site's read permission goes with it, unless another company in the list uses the same site.
+      const host = gone?.ats === 'workday' ? gone.workday?.host : undefined;
+      if (host && !rest.some((e) => e.workday?.host === host)) await chrome.permissions.remove({ origins: [`https://${host}/*`] }).catch(() => false);
       await render();
     } else if (d['redoSetup'] !== undefined) {
       // Keep the companies they already have; the last step shows them ticked.
       const s = await getSetup(kv);
-      wiz.lookups = (s?.targets.employers ?? []).map((e) => ({ name: e.name, employer: { ...e, ats: e.ats as 'greenhouse' | 'lever' | 'ashby', board: e.board! }, note: 'Already in your list' }));
+      wiz.lookups = (s?.targets.employers ?? []).map((e) => ({ name: e.name, employer: e, note: 'Already in your list' }));
       wiz.v = { companies: (s?.targets.employers ?? []).map((e) => e.name).join('\n') };
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {

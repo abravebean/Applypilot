@@ -1,6 +1,6 @@
 {
   "name": "@applypilot/extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "ApplyPilot as a Chrome extension: find and rank jobs in any field, tailor a truthful one-page resume, fill company application forms for the person to review and submit.",
   "type": "module",

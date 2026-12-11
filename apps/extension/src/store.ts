@@ -59,6 +59,8 @@ export interface StoredJob extends NormalizedJob {
   /** Pay the posting states, or null; never estimated. */
   pay: Pay | null;
   workplace: Workplace;
+  /** Picked on the website ("Fill with extension"), so it stays even when it isn't one of their titles or area. */
+  fromSite?: boolean;
 }
 
 /** When a job was posted, or first seen when the board doesn't say. */
