@@ -1,0 +1,80 @@
+/** Mission control (/lab/): a full mission replays in the browser, job links resolve from the site's own files, nothing leaves the page. */
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EVIL } from './fixture.ts';
+import { launch, open } from './browser.ts';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(() => browser?.close());
+
+const done = (page: import('playwright').Page) => page.waitForSelector('body[data-mission="done"]', { timeout: 20_000 });
+
+describe('mission control', () => {
+  it('runs all eight agents on a sample job and shows the report, with Submit blocked', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0');
+    await page.waitForSelector('body[data-ready="1"]');
+    expect(await page.locator('#lab-person option').count()).toBe(3);
+    await page.click('#lab-go');
+    await done(page);
+    expect(await page.locator('#lab-rail .agent.done').count()).toBe(8);
+    expect(await page.locator('#lab-log li').count()).toBeGreaterThan(30);
+    for (const p of ['skills', 'walls', 'odds', 'swarm', 'proof', 'writer', 'pilot']) expect(await page.locator(`.p-${p}`).count()).toBe(1);
+    expect(await page.locator('.p-swarm tbody tr').count()).toBe(5);
+    expect(await page.locator('.p-proof .pill').textContent()).toBe('validator passed');
+    expect(await page.locator('.wall button').isDisabled()).toBe(true);
+    expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
+    expect(await page.locator('#lab-report .kv').count()).toBe(6);
+    await clean();
+  });
+
+  it('downloads a one-page tailored resume and the trace, both made in the browser', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&autorun=1');
+    await done(page);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('#lab-pdf')]);
+    expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+    await page.waitForFunction(() => /1 page/.test(document.querySelector('#lab-pdf-note')?.textContent ?? ''));
+    const [trace] = await Promise.all([page.waitForEvent('download'), page.click('#lab-trace')]);
+    expect(trace.suggestedFilename()).toBe('mission-trace.json');
+    await clean();
+  });
+
+  it('opens a job from this site by link, and from a job page button', async () => {
+    const { page, clean } = await open(browser, '/?q=nurse');
+    await page.waitForSelector('body[data-ready="1"]');
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#to-lab');
+    const title = (await page.locator('h1').textContent())!.trim();
+    await page.click('#to-lab');
+    await done(page);
+    expect(await page.locator('#lab-target').textContent()).toContain(title);
+    await clean();
+  });
+
+  it('explains links it cannot use, and never fetches from the employer', async () => {
+    const { page, clean, requests } = await open(browser, '/lab/?pace=0');
+    await page.check('input[name="src"][value="url"]');
+    await page.fill('#lab-url', 'https://www.linkedin.com/jobs/view/123');
+    await page.click('#lab-go');
+    await page.waitForFunction(() => /Greenhouse, Lever or Ashby/.test(document.querySelector('#lab-status')?.textContent ?? ''));
+    await page.fill('#lab-url', 'https://boards.greenhouse.io/nobody/jobs/999999999');
+    await page.click('#lab-go');
+    await page.waitForFunction(() => /isn’t in today’s index/.test(document.querySelector('#lab-status')?.textContent ?? ''));
+    expect(requests.some((u) => /greenhouse|linkedin/.test(new URL(u).hostname))).toBe(false);
+    await clean();
+  });
+
+  it('runs on pasted hostile text without running any of it', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0');
+    await page.check('input[name="src"][value="paste"]');
+    await page.fill('#lab-title', `Engineer ${EVIL}`);
+    await page.fill('#lab-company', `Acme ${EVIL}`);
+    await page.fill('#lab-text', `Requirements:\n- TypeScript and React ${EVIL}\n- 3+ years with AWS\nNice to have: Docker`);
+    await page.click('#lab-go');
+    await done(page);
+    expect(await page.locator('#lab-target').textContent()).toContain('<script>');
+    await clean();
+  });
+});

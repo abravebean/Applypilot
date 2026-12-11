@@ -90,7 +90,7 @@ describe('live site', () => {
 
   it('every page answers, with one heading and no serious accessibility problems on the jobs list', async () => {
     const w = await open(browser, '');
-    for (const p of ['/companies/', '/resume/', '/saved/', '/about/', '/privacy/', '/terms/', '/bot/']) {
+    for (const p of ['/companies/', '/resume/', '/saved/', '/lab/', '/about/', '/privacy/', '/terms/', '/bot/']) {
       const res = await w.page.goto(base() + p);
       expect(res?.status(), p).toBe(200);
       expect(await w.page.locator('h1').count(), p).toBe(1);

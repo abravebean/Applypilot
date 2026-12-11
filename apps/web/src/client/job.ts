@@ -223,6 +223,7 @@ function render(d: Detail) {
 <a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <button class="btn ghost" type="button" data-track="saved" aria-pressed="${tracked?.state === 'saved'}">${tracked?.state === 'saved' ? 'Saved ✓' : 'Save'}</button>
 <button class="btn ghost" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied'}">${tracked?.state === 'applied' ? 'Applied ✓' : 'I applied'}</button>
+<a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Run in Mission control</a>
 </div>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">

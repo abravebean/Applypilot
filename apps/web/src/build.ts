@@ -127,13 +127,13 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
-<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a></nav>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a><a class="nav-lab" href="${BASE}lab/">Mission control</a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Match my resume</a></div>
 </div></header>
 <main id="main">${opts.body}</main>
 <footer class="foot"><div class="wrap foot-in">
 <div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
-<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Match my resume</a><a href="${BASE}saved/">Saved jobs</a><a href="${BASE}about/">How it works</a></nav>
+<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Match my resume</a><a href="${BASE}saved/">Saved jobs</a><a href="${BASE}lab/">Mission control</a><a href="${BASE}about/">How it works</a></nav>
 <nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
 </div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
 ${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}"></script>`).join('')}
@@ -163,7 +163,7 @@ const jobsBody = `
 <div class="hero-band"><section class="hero wrap">
 <h1>Find a job that fits your life.</h1>
 <p class="lede"><strong>${fmt(usJobs)}</strong> open roles at <strong>${fmt(companies.size)}</strong> companies, in every field, read straight from company job boards.</p>
-<p class="hero-links"><a href="${BASE}companies/">Browse by company →</a><span class="new"><strong>${fmt(newThisWeek)}</strong> new this week</span></p>
+<p class="hero-links"><a href="${BASE}companies/">Browse by company →</a><a href="${BASE}lab/">Watch the agents work →</a><span class="new"><strong>${fmt(newThisWeek)}</strong> new this week</span></p>
 <aside class="promo" aria-labelledby="promo-h">
 <div><h2 id="promo-h">One resume. Every job.</h2>
 <p>Add your resume once and every role is ranked by how well it fits you. Matching runs in your browser; your resume is never uploaded.</p></div>
@@ -294,6 +294,50 @@ write(
 );
 
 write(
+  'lab',
+  page({
+    title: `Mission control · ${NAME}`,
+    description: 'Watch eight job-search agents read a posting, score fit and odds, A/B test resume variants, prove every line, write a cover letter and dry-run the application, all in your browser.',
+    path: '/lab/',
+    scripts: ['assets/lab.js'],
+    body: `<div class="lab">
+<section class="lab-hero wrap"><p class="eyebrow">ApplyPilot lab</p><h1>Mission control</h1>
+<p class="lede">Eight agents take one job from posting to a ready application while you watch: they read it, weigh every skill, scan for deal-breakers, estimate interview odds, race five resume strategies and evolve the winner, prove every line came from the resume, write the cover letter and dry-run the form. It all runs in your browser in milliseconds. No AI service, no account, nothing sent, nothing submitted.</p>
+<form id="lab-form" class="lab-console" aria-label="Mission setup">
+<fieldset class="lab-src"><legend>Job</legend>
+<label><input type="radio" name="src" value="sample" checked> Sample posting</label>
+<label><input type="radio" name="src" value="live"> Random live job</label>
+<label><input type="radio" name="src" value="url"> Job link</label>
+<label><input type="radio" name="src" value="paste"> Paste text</label>
+</fieldset>
+<div data-src="url" hidden><label for="lab-url">Greenhouse, Lever, Ashby or ApplyPilot job link</label><input id="lab-url" type="url" inputmode="url" placeholder="https://boards.greenhouse.io/company/jobs/1234567" autocomplete="off"><p class="muted small">Looked up in this site’s own job files. Nothing is fetched from the employer.</p></div>
+<div data-src="paste" hidden class="lab-paste"><label for="lab-title">Job title</label><input id="lab-title" autocomplete="off"><label for="lab-company">Company</label><input id="lab-company" autocomplete="off"><label for="lab-text">Posting text</label><textarea id="lab-text" rows="7" maxlength="20000"></textarea></div>
+<div class="lab-run"><label for="lab-person">Candidate</label><select id="lab-person"></select>
+<label class="inline"><input type="checkbox" id="lab-instant"> Instant replay</label>
+<button class="btn solid launch" id="lab-go" type="submit">Launch mission</button></div>
+<p id="lab-status" class="lab-status" role="status" aria-live="polite"></p>
+</form></section>
+<section id="lab-stage" class="lab-stage wrap" hidden aria-label="Mission">
+<p id="lab-target" class="lab-target"></p>
+<div class="lab-grid">
+<ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol>
+<div class="lab-term"><div class="term-bar"><span></span><span></span><span></span><strong>agent trace</strong><em>deterministic · computed live</em></div><ol id="lab-log" class="lab-log" aria-label="Agent trace"></ol></div>
+</div>
+<div id="lab-panels" class="lab-panels"></div>
+<section id="lab-report" class="card lab-report" hidden aria-labelledby="lab-report-h"><h2 id="lab-report-h">Mission report</h2><div id="lab-report-body"></div><button class="btn" type="button" id="lab-trace">Export the full trace (JSON)</button></section>
+</section>
+<section class="wrap lab-how"><h2>What is real here</h2><ul>
+<li><strong>The rules are the product’s own.</strong> The same TypeScript the site, Chrome extension and form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
+<li><strong>The swarm writes nothing.</strong> Every variant is a choice of the resume’s own lines; every mutant is re-checked by the validator, and any line that isn’t word-for-word from the resume is refused.</li>
+<li><strong>The screeners are simulated.</strong> Three deterministic scoring functions (keyword screen, hiring-manager evidence, six-second skim) stand in for readers. They help compare variants; they are not people and promise no outcome.</li>
+<li><strong>Walls stay walls.</strong> Questions without an answer go to the person, and Submit is never pressed. The sample people are fictional.</li>
+</ul></section>
+</div>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+write(
   'privacy',
   page({
     title: `Privacy · ${NAME}`,
@@ -301,7 +345,7 @@ write(
     path: '/privacy/',
     body: `<article class="wrap narrow prose"><h1>Privacy</h1><p class="muted">Effective ${esc(today)}</p>
 <p><strong>Short version:</strong> ${NAME} does not collect personal information. Your resume and everything you save stay in your own browser.</p>
-<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume and cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
+<h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume and cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste is only looked up in this site's own files, never fetched from the employer. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 <h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the companies that host it receive standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse: Cloudflare, which serves this address, and GitHub Pages, which stores the files. See Cloudflare's and GitHub's privacy statements. Cloudflare may set a security cookie of its own to tell visitors from automated traffic. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job. The ${NAME} Chrome extension downloads the same job list and, for jobs that fit the titles and area you set in it, those jobs' files (so these requests can show which jobs those are); your resume and answers stay in the extension. ${NAME} itself runs no analytics, sets no cookies of its own, and loads no third-party scripts or ads.</p>
 <h2 id="extension">The Chrome extension</h2><p>The ${NAME} extension keeps your resume, your answers, the jobs it found, tailored resumes and the applications you record in Chrome's storage for the extension, on your computer only; it has no account and no server of its own, and it is not synced. It sends nothing about you to ${NAME} or anyone else. It makes these requests from your browser: the ${NAME} job list and the files of jobs that fit your titles and area, or of a job you pressed “Fill with extension” on (Cloudflare and GitHub Pages see these, as above); the public job lists of companies you add, from Greenhouse, Lever and Ashby; and the public job lists of Workday career sites you add, only after you allow that site in Chrome, following each site's robots.txt (that company's Workday site sees these requests, like any visit). On ${NAME}'s job pages it tells the page it is installed, so the page can show “Fill with extension”; when you press it, the page gets back only a status message. Your details reach an employer only when the extension fills that employer's form at your request and you submit it yourself. Removing the extension, or “Delete all my data” in its settings, deletes what it stored.</p>
 <h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
@@ -353,7 +397,7 @@ writeFileSync(
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/terms/', '/bot/', '/resume/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`)];
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`)];
   writeFileSync(
     join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,
@@ -363,7 +407,7 @@ writeFileSync(join(out, '.nojekyll'), '');
 cpSync(join(here, '../static'), out, { recursive: true });
 
 await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), lab: join(here, 'client/lab.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
