@@ -52,8 +52,10 @@ export interface Matcher extends Scorer {
   /** Out-of-fold check at the requirement level (best line in the field's pool): share of requirements without their proof line called met, and with it called not met. */
   falseYes: number;
   falseNo: number;
-  /** False when the matcher in use is no better than chance (its AUC interval reaches 0.5): its calls are not evidence. */
+  /** True when its "met" calls count as proof: better than chance, and held out at least MIN_PRECISION of them cite the right line. */
   informative: boolean;
+  /** True when it ranks lines better than chance (AUC interval above 0.5): good enough to suggest a line, not to prove. */
+  ranks: boolean;
   /** How the cut-offs were set. */
   cutoffs: 'conformal' | 'hand-set';
   /** A plain note on the comparison (e.g. a fusion that gave its extra signals no weight). */
@@ -65,6 +67,8 @@ type Feats = (l: number, s: number, t: number) => number[];
 type Candidate = { name: string; names: string[]; f: Feats };
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 const FOLDS = 5;
+/** Held-out share of "met" calls that cite the right line, below which the matcher only suggests. */
+export const MIN_PRECISION = 0.5;
 /** Without the sentence model: a fixed curve on the word-overlap score, with hand-set cut-offs (not learned). */
 const LEXICAL = (l: number) => sigmoid(12 * (l - 0.34));
 const LEXICAL_CUT = { hi: 0.5, lo: 0.3 };
@@ -93,16 +97,28 @@ function solve(A: number[][], b: number[]): number[] {
 }
 
 /**
- * L2-regularised logistic regression by Newton's method, with every weight but the intercept kept >= 0
- * (active set: a feature whose weight would go negative is fixed at 0 and the rest refitted). Deterministic.
+ * L2-regularised logistic regression with every weight but the intercept kept >= 0. The matcher has at most four
+ * features, so the constrained optimum is found exactly: every subset of features is fitted unconstrained (damped
+ * Newton with a backtracking line search), and the feasible fit with the lowest loss wins. Deterministic.
  */
 export function fit(xs: number[][], ys: number[], l2 = 1e-3): number[] {
   const d = xs[0]!.length;
-  const free = new Set(Array.from({ length: d }, (_, k) => k));
-  for (;;) {
-    const idx = [...free];
+  const loss = (w: number[]) =>
+    xs.reduce((s, x, i) => {
+      const z = x.reduce((a, v, k) => a + v * w[k]!, 0);
+      // log(1 + e^z) - y z, computed stably.
+      return s + (z > 0 ? z + Math.log1p(Math.exp(-z)) : Math.log1p(Math.exp(z))) - ys[i]! * z;
+    }, 0) / xs.length + w.reduce((a, v, k) => a + (k ? (l2 / 2) * v * v : 0), 0);
+  let best: { w: number[]; f: number } | null = null;
+  for (let mask = 0; mask < 1 << (d - 1); mask++) {
+    const idx = [0, ...Array.from({ length: d - 1 }, (_, k) => k + 1).filter((k) => mask & (1 << (k - 1)))];
+    const full = (v: number[]) => {
+      const out = new Array<number>(d).fill(0);
+      idx.forEach((k, a) => (out[k] = v[a]!));
+      return out;
+    };
     let w = new Array<number>(idx.length).fill(0);
-    for (let it = 0; it < 30; it++) {
+    for (let it = 0; it < 50; it++) {
       const g = new Array<number>(idx.length).fill(0);
       const H = idx.map(() => new Array<number>(idx.length).fill(0));
       xs.forEach((x, i) => {
@@ -118,17 +134,24 @@ export function fit(xs: number[][], ys: number[], l2 = 1e-3): number[] {
         idx.forEach((_, b) => (H[a]![b] = H[a]![b]! / xs.length + (a === b ? (k ? l2 : 1e-9) : 0)));
       });
       const step = solve(H, g);
-      w = w.map((v, a) => v - step[a]!);
-      if (Math.max(...step.map(Math.abs)) < 1e-10) break;
+      if (step.some((v) => !Number.isFinite(v))) break;
+      // Backtracking: halve the step until the loss goes down (near-separable data can overshoot).
+      const f0 = loss(full(w));
+      let t = 1;
+      let next = w.map((v, a) => v - step[a]!);
+      while (t > 1e-6 && !(loss(full(next)) <= f0)) {
+        t /= 2;
+        next = w.map((v, a) => v - t * step[a]!);
+      }
+      w = next;
+      if (t * Math.max(...step.map(Math.abs)) < 1e-10) break;
     }
-    const worst = idx.map((k, a) => [k, w[a]!] as const).filter(([k, v]) => k && v < 0).sort((a, b) => a[1] - b[1])[0];
-    if (!worst) {
-      const out = new Array<number>(d).fill(0);
-      idx.forEach((k, a) => (out[k] = w[a]!));
-      return out;
-    }
-    free.delete(worst[0]);
+    const wf = full(w);
+    if (wf.some((v, k) => k && v < 0) || wf.some((v) => !Number.isFinite(v))) continue;
+    const f = loss(wf);
+    if (!best || f < best.f - 1e-12) best = { w: wf, f };
   }
+  return best!.w;
 }
 const score = (w: number[], x: number[]) => sigmoid(x.reduce((z, v, k) => z + v * w[k]!, 0));
 
@@ -176,15 +199,16 @@ type Kind = 'yes' | 'lookalike' | 'near' | 'other';
 const KIND: Kind[] = EVAL_PAIRS.map(([, b, y, i]) => (y ? 'yes' : b === EVAL_ITEMS[i]!.pun ? 'lookalike' : b === EVAL_ITEMS[i]!.near ? 'near' : 'other'));
 
 /** Conformal cut-offs for requirement i, set on the other folds' requirements only. */
-function heldCut(req: { pos: number[]; neg: number[] }, i: number) {
-  const out = (j: number) => j % FOLDS !== i % FOLDS;
-  return conformal(req.neg.filter((_, j) => out(j)), req.pos.filter((_, j) => out(j)));
+/** Requirement-level scores of cited lines: right citations (pos) and wrong ones (neg), with each one's fold. */
+interface Req { pos: number[]; neg: number[]; posF: number[]; negF: number[]; items: number }
+function heldCut(req: Req, fold: number) {
+  return conformal(req.neg.filter((_, j) => req.negF[j] !== fold), req.pos.filter((_, j) => req.posF[j] !== fold));
 }
 
 /** Ranking and calibration are measured per pair; precision, recall and the unsure share per requirement (its best line, with and without its proof line in the pool), since that is the call the mission makes. */
-function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number } | 'held', req: { pos: number[]; neg: number[] }, rank: number[] = ps): Metrics {
+function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number } | 'held', req: Req, rank: number[] = ps): Metrics {
   // 'held': conformal cut-offs set without each requirement's fold, so precision and recall are out of sample too.
-  const cutAt = (i: number) => (cut === 'held' ? heldCut(req, i) : cut);
+  const cutAt = (fold: number) => (cut === 'held' ? heldCut(req, fold) : cut);
   // Bootstrap over requirements (all of a requirement's pairs move together), seeded.
   const ids = [...new Set(item)];
   const rows = new Map(ids.map((id) => [id, [] as number[]]));
@@ -206,10 +230,11 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
     const b = r.reduce((x, i) => (rank[i]! > rank[x]! ? i : x), r[0]!);
     return ys[b] === 1;
   }).length;
-  const tp = req.pos.filter((p, i) => callOf(p, cutAt(i)) === 'yes').length;
-  const fp = req.neg.filter((p, i) => callOf(p, cutAt(i)) === 'yes').length;
-  const pos = req.pos.length;
-  const un = req.pos.filter((p, i) => callOf(p, cutAt(i)) === 'unsure').length + req.neg.filter((p, i) => callOf(p, cutAt(i)) === 'unsure').length;
+  const tp = req.pos.filter((p, i) => callOf(p, cutAt(req.posF[i]!)) === 'yes').length;
+  const fp = req.neg.filter((p, i) => callOf(p, cutAt(req.negF[i]!)) === 'yes').length;
+  // Recall over every requirement that has a proof line: a wrong citation is a miss.
+  const pos = req.items;
+  const un = req.pos.filter((p, i) => callOf(p, cutAt(req.posF[i]!)) === 'unsure').length + req.neg.filter((p, i) => callOf(p, cutAt(req.negF[i]!)) === 'unsure').length;
   return {
     n: ps.length,
     auc: auc(rank, ys),
@@ -257,30 +282,33 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   };
   const lexFoldM = Array.from({ length: FOLDS }, (_, f) => lexWith((i) => fold(i) !== f));
   const lexFold = lexFoldM.map((x) => x.pairs);
-  const lexAll = lexWith(() => true).pairs;
 
-  // Requirement-level calibration. The mission asks "is this requirement met by any line?", so the cut-offs are set on
-  // the best score over the lines labelled for each requirement (its proof, look-alike, near miss and two other lines
-  // from its field), scored by the model that never saw this requirement. With its proof line in the pool the
-  // requirement is met; without it, it is not. Only labelled pairs are used: no line is assumed to be a non-match.
+  // Requirement-level calibration. The mission cites one line as the proof of a requirement: the best-scoring one. So
+  // the cut-offs are set on that cited line's score, over the lines labelled for each requirement (its proof,
+  // look-alike, near miss and two other lines from its field), scored by the model that never saw this requirement.
+  // A call is right only when the cited line is the proof line: a look-alike that outscores the proof counts as a
+  // wrong "met", and so does the best line of the pool with the proof taken out. Only labelled pairs are used.
   const pools = EVAL_ITEMS.map((_, i) => EVAL_PAIRS.filter(([, , , j]) => j === i).map(([, b]) => b));
   const reqLevel = (s: (k: number, r: number, l: number, a: string, b: string) => number) => {
-    const pos: number[] = [];
-    const neg: number[] = [];
+    const out: Req = { pos: [], neg: [], posF: [], negF: [], items: EVAL_ITEMS.length };
     EVAL_ITEMS.forEach((it, i) => {
       const k = i % FOLDS;
       const r = reqs.indexOf(it.req);
-      let withYes = -Infinity;
-      let without = -Infinity;
+      let yes = -Infinity;
+      let other = -Infinity;
       for (const b of pools[i]!) {
         const v = s(k, r, lines.indexOf(b), it.req, b);
-        withYes = Math.max(withYes, v);
-        if (b !== it.yes) without = Math.max(without, v);
+        if (b === it.yes) yes = v;
+        else other = Math.max(other, v);
       }
-      pos.push(withYes);
-      neg.push(without);
+      // With the proof in the pool: right if the proof is cited (strictly best), wrong otherwise.
+      if (yes > other) (out.pos.push(yes), out.posF.push(k));
+      else (out.neg.push(other), out.negF.push(k));
+      // Without it: whatever is cited is wrong.
+      out.neg.push(other);
+      out.negF.push(k);
     });
-    return { pos, neg };
+    return out;
   };
 
   const candidates: Candidate[] = [];
@@ -308,13 +336,13 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
     const oof = raw;
     const req = reqLevel((k, r, l, a, b) => score(ws[k]!, f(lexFoldM[k]!.m[r]![l]!, cos?.(a, b) ?? 0, late?.(a, b) ?? 0)));
     const cut = conformal(req.neg, req.pos);
-    return { name, raw, oof, cut, req, metrics: measure(oof, ys, item, 'held', req, raw) };
+    return { name, raw, oof, cut, req, ws, metrics: measure(oof, ys, item, 'held', req, raw) };
   };
   // The word-overlap matcher is a fixed, hand-set curve, not trained: this set's look-alikes are written to share
   // words with the requirement, so a monotone fit gives word overlap no weight at all. It is measured all the same.
   const lexOof = EVAL_PAIRS.map((_, i) => LEXICAL(lexFold[fold(i)]![i]!));
   const lexReq = reqLevel((k, r, l) => LEXICAL(lexFoldM[k]!.m[r]![l]!));
-  const lexResult = { name: 'Word overlap (hand-set curve)', raw: lexOof, oof: lexOof, cut: LEXICAL_CUT, req: lexReq, metrics: measure(lexOof, ys, item, LEXICAL_CUT, lexReq) };
+  const lexResult = { name: 'Word overlap (hand-set curve)', raw: lexOof, oof: lexOof, cut: LEXICAL_CUT, req: lexReq, ws: [] as number[][], metrics: measure(lexOof, ys, item, LEXICAL_CUT, lexReq) };
   const all = candidates.map(evaluate);
   // A fusion that gives its extra signals no weight is the cosine matcher again: shown once, with a note.
   const same = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9);
@@ -325,11 +353,15 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   const use = learned.length ? candidates.find((c) => c.name === learned[pickAt]!.name) : undefined;
   const chosen = use ? learned[pickAt]! : lexResult;
   const { oof, cut, req } = chosen;
-  const w = use ? fit(EVAL_PAIRS.map((_, i) => use.f(lexAll[i]!, sem[i]!, lat[i]!)), ys) : [-12 * 0.34, 12];
+  // Cross-conformal: live scores are the average of the fold models, the same models whose held-out scores set the
+  // cut-offs (a refit on all the data would be a different model from the one that was calibrated).
+  const ws = chosen.ws;
+  const w = use ? ws[0]!.map((_, k) => ws.reduce((a, v) => a + v[k]!, 0) / ws.length) : [-12 * 0.34, 12];
+  const live = (x: number[]) => ws.reduce((a, v) => a + score(v, x), 0) / ws.length;
   // The check of the cut-offs is itself held out: each requirement is judged by cut-offs set without its fold.
-  const cutFor = (i: number) => (use ? heldCut(req, i) : cut);
-  const falseYes = req.neg.filter((p, i) => p > cutFor(i).hi).length / req.neg.length;
-  const falseNo = req.pos.filter((p, i) => p < cutFor(i).lo).length / req.pos.length;
+  const cutFor = (fold: number) => (use ? heldCut(req, fold) : cut);
+  const falseYes = req.neg.filter((p, i) => p > cutFor(req.negF[i]!).hi).length / req.neg.length;
+  const falseNo = req.pos.length ? req.pos.filter((p, i) => p < cutFor(req.posF[i]!).lo).length / req.pos.length : 1;
   return {
     mode: semantic ? 'semantic' : 'lexical',
     weights: use ? use.names.map((n, k) => [n, w[k]!]) : [['bias', w[0]!], ['word overlap', w[1]!]],
@@ -340,14 +372,16 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
     pairs: EVAL_PAIRS.length,
     falseYes,
     falseNo,
-    informative: chosen.metrics.aucLo > 0.5,
+    // Its "met" calls count as proof only if, held out, at least half of them cite the right line.
+    informative: chosen.metrics.aucLo > 0.5 && chosen.metrics.precision >= MIN_PRECISION,
+    ranks: chosen.metrics.aucLo > 0.5,
     cutoffs: use ? 'conformal' : 'hand-set',
     note,
     hi: cut.hi,
     lo: cut.lo,
     predict: (l, s, t) => {
       if (!use) return LEXICAL(l);
-      if (s !== null && (!hasLate || t !== null)) return score(w, use.f(l, s, t ?? 0));
+      if (s !== null && (!hasLate || t !== null)) return live(use.f(l, s, t ?? 0));
       // A cell the model has no scores for (a line derived from role dates): the word-overlap matcher's call,
       // placed on this matcher's scale so "yes", "unsure" and "no" mean the same.
       const c = callOf(LEXICAL(l), LEXICAL_CUT);

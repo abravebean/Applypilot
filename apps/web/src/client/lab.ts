@@ -224,7 +224,8 @@ function heatmap(m: Mission) {
   const ev = m.evidence;
   const cols = [...new Set(ev.pairs.flatMap((p) => (p.unit === null ? [] : [p.unit])))].slice(0, 10);
   if (!ev.reqs.length || !cols.length) return '<p class="muted">The posting names no requirement lines to map.</p>';
-  return `<div class="heat-wrap"><table class="heat"><caption class="sr">Similarity of each requirement (rows) to resume lines (numbered columns, listed below); outlined cells are the pairing.</caption>
+  // When the matcher's calls don't count (chance, or suggestions only), the colours are muted so they don't read as proof.
+  return `<div class="heat-wrap${m.matcher.informative ? '' : m.matcher.ranks ? ' sugg' : ' off'}">${m.matcher.informative ? '' : `<p class="muted small">${m.matcher.ranks ? 'Shaded by topic similarity: suggestions, not proof.' : 'Word-overlap scores, shown for reference: no better than chance here, so not evidence.'}</p>`}<table class="heat"><caption class="sr">Similarity of each requirement (rows) to resume lines (numbered columns, listed below); outlined cells are the pairing.</caption>
 <thead><tr><th scope="col">Posting asks</th>${cols.map((j, i) => `<th scope="col" class="hc" title="${esc(ev.units[j]!.text)}">${i + 1}</th>`).join('')}<th scope="col">Best evidence</th></tr></thead><tbody>
 ${ev.reqs.map((r, i) => {
     const p = ev.pairs[i]!;
@@ -248,7 +249,7 @@ ${ev.reqs.map((r, i) => {
 function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><p class="muted small">The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.</p>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><p class="muted small">${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
     return `<li><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="false">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
@@ -312,7 +313,7 @@ ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="
   },
   critic: (m) => {
     const c = m.critic;
-    if (!c.usable) return `<h3>Critic <span class="pill warn">needs the model</span></h3><p>Word overlap alone is no better than chance at telling proof from look-alikes, so the critic asks for no proof and claims no lift. Turn on the on-device model to run this step.</p><p class="small"><strong>Robustness:</strong> the optimizer’s page beats or ties all five strategies under <strong>${pct(c.robust)}</strong> of 1,000 random weightings of the three screeners.</p>`;
+    if (!c.usable) return `<h3>Critic <span class="pill warn">${m.matcher.ranks ? 'standing down' : 'needs the model'}</span></h3><p>${m.matcher.ranks ? 'The on-device model ranks lines by topic, but held out its “met” calls cite the right line too rarely to decide what counts as proof. So the critic asks for no proof and claims no lift; your confirmations in the evidence panel are what count.' : 'Word overlap alone is no better than chance at telling proof from look-alikes, so the critic asks for no proof and claims no lift. Turn on the on-device model to see suggested proofs.'}</p><p class="small"><strong>Robustness:</strong> the optimizer’s page beats or ties all five strategies under <strong>${pct(c.robust)}</strong> of 1,000 random weightings of the three screeners.</p>`;
     const restored = c.rounds.filter((r) => r.accepted).length;
     const lead = `The optimizer’s page scored ${signed(c.ciOptimizer.mean)} evidence points against the default${restored ? `; after the critic restored ${plural(restored, 'must-have proof')}, the final page scores ${signed(c.ci.mean)}` : ''}.`;
     return `<h3>Critic <span class="pill">evidence judge</span></h3><p class="lead">${lead}</p>
@@ -352,7 +353,7 @@ function modelCard(m: Mission): string {
 <div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC per pair [95%]</th><th scope="col">vs look-alikes</th><th scope="col">vs near misses</th><th scope="col">vs other lines</th><th scope="col">Proof ranked first</th><th scope="col">Brier</th><th scope="col">Met: precision</th><th scope="col">Met: recall</th><th scope="col">Unsure</th></tr></thead><tbody>${t.models.map(row).join('')}</tbody></table></div>
 <div class="mc-grid">${relPlot(m)}<div><p class="muted small">5-fold cross-validation grouped by requirement on ${t.items} hand-labelled fictional requirements (${t.pairs} pairs): each with a line that proves it, a look-alike that shares its words, often a near miss (read about it, assisted, did it by hand), and unrelated lines. One author wrote and labelled them, so treat this as a sanity check, not a benchmark. AUC intervals resample requirements.</p>
 <p class="muted small">Calls use conformal cut-offs (α = ${t.alpha}): a requirement counts as met when its best line scores above ${m.evidence.hi.toFixed(2)} and as unmet below ${m.evidence.lo.toFixed(2)}; in between it is <strong>unsure</strong> and left to you. The cut-offs are set on each labelled requirement's best line among the lines labelled for it, so they answer the question the mission asks. Checked with cut-offs set without each requirement's fold: ${pct(t.falseYes)} of requirements without proof were called met and ${pct(t.falseNo)} with proof were called unmet. Precision, recall and the unsure share are measured the same way. The matcher in use was picked by this same cross-validation, so its numbers lean slightly optimistic.</p>
-<p class="muted small">Weights in use (non-negative, so more similarity never lowers a score): ${t.weights.map(([n, w]) => `${esc(n)} ${w.toFixed(2)}`).join(' · ')}. A zero means that signal added nothing on this set.</p></div></div>
+<p class="muted small">Weights in use, averaged over the five fold models that score live (non-negative, so more similarity never lowers a score): ${t.weights.map(([n, w]) => `${esc(n)} ${w.toFixed(2)}`).join(' · ')}. A zero means that signal added nothing on this set.</p></div></div>
 ${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). The SHA-256 of the model, its vocabulary and the ONNX Runtime files is built into this page and checked before anything runs. It runs in this tab; no text leaves the page.</p>` : '<p class="muted small">Turn on the on-device model to compare the neural matchers.</p>'}</details>`;
 }
 
@@ -415,7 +416,9 @@ function report(m: Mission, fast: boolean) {
   const kpis: Array<[number, (n: number) => string, string]> = [
     m.critic.usable
       ? [m.critic.proven.after, (n) => `${Math.round(n)}/${m.critic.proven.total}`, `requirements proven on the page (default page ${m.critic.proven.before})`]
-      : [0, () => '—', 'requirements proven (needs the model)'],
+      : m.coverage
+        ? [m.coverage.unsure, (n) => `${Math.round(n)}`, `suggested proofs for you to confirm${m.coverage.met ? ` (${m.coverage.met} listed in skills)` : ''}`]
+        : [0, () => '—', 'requirements proven (needs the model)'],
     [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`],
     [fixed, (n) => `${Math.round(n)}`, fixed === 1 ? 'must-have proof restored by the critic' : 'must-have proofs restored by the critic'],
     [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds vs typical'],
@@ -425,6 +428,7 @@ function report(m: Mission, fast: boolean) {
   // One line of "so what": what changed against the default, and what is left for the person.
   const pv = m.critic.proven;
   const takeaway = [
+    !m.critic.usable && m.coverage ? `<strong>${m.coverage.unsure} suggested proofs to confirm below</strong>: the model finds the likely line, you decide if it proves the requirement` : '',
     m.critic.usable ? `<strong class="${pv.after > pv.before ? 'up' : ''}">${pv.before} → ${pv.after} of ${pv.total} requirements proven on the page</strong>${pv.possible > pv.after ? ` (the resume can prove ${pv.possible})` : ''}` : '',
     m.critic.usable ? `${m.critic.robust >= 0.5 ? 'holds' : 'depends on weights'}: best under ${pct(m.critic.robust)} of screener weightings` : '',
     m.critic.gaps.length ? `proof missing: ${m.critic.gaps.slice(0, 2).map((g) => esc(cut(g, 40))).join('; ')}` : '',

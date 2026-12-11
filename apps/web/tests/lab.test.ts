@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
 import { renderResumePdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { jobId } from '@applypilot/crawler/src/classify.ts';
-import { requirementsOf, runMission, type LabJob, type LabPerson } from '../src/lab/mission.ts';
+import { linesOf, requirementsOf, runMission, type LabJob, type LabPerson } from '../src/lab/mission.ts';
 import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
 import { boardRef, idForRef } from '../src/lab/url.ts';
 import { bootstrapLift, buildMatrix, hungarian, rng } from '../src/lab/matrix.ts';
 import { chars, optimize, screen, type Lexicon } from '../src/lab/optimize.ts';
-import { auc, callOf, conformal, reliability, trainMatcher } from '../src/lab/calibrate.ts';
+import { auc, callOf, conformal, fit, reliability, trainMatcher } from '../src/lab/calibrate.ts';
 import { findBlockers } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { CRITIC_MAX_COST, PAGE_BUDGET } from '../src/lab/mission.ts';
@@ -330,8 +330,8 @@ describe('solvers', () => {
 
   it('reads a pasted posting the way a recruiter would: no title or tagline as a must-have, work authorization left to the form, data tools counted', () => {
     const description = 'Senior Data Engineer\nWe build pipelines.\nRequirements:\n- 4+ years Python and SQL\n- Spark, Airflow, dbt\nMust be authorized to work in the US\nNice to have: Kafka, Terraform.';
-    const reqs = requirementsOf(classifyLines(description)).map((r) => r.text);
-    expect(reqs).toEqual(['4+ years Python and SQL', 'Spark, Airflow, dbt', 'Nice to have: Kafka, Terraform.']);
+    const reqs = requirementsOf(classifyLines(linesOf(description))).map((r) => r.text);
+    expect(reqs).toEqual(['4+ years Python and SQL', 'Spark, Airflow, dbt', 'Kafka, Terraform.']);
     const m = runMission(jobOf('data', { description, title: 'Senior Data Engineer', location: 'Chicago, IL' }), personOf('data'), { today: TODAY });
     expect(m.asked.map((a) => a.skill)).toEqual(expect.arrayContaining(['spark', 'airflow', 'dbt']));
   });
@@ -341,6 +341,35 @@ describe('solvers', () => {
     const why = m.form.find((r) => /^Why do you want/.test(r.label))!;
     expect(why.value).not.toMatch(/^Dear /);
     expect(m.letter.text).toContain(why.value.slice(0, 60));
+  });
+
+  it('reads a posting pasted as one paragraph into its requirement sentences, dropping the company pitch and benefits', () => {
+    const prose = 'We are hiring a data engineer to join our growing team. Requirements: 5+ years of Python and SQL experience. Must have built data pipelines with Airflow or dbt. Nice to have: Kafka experience. We offer great benefits.';
+    const reqs = requirementsOf(classifyLines(linesOf(prose)));
+    expect(reqs.map((r) => [r.text, r.context])).toEqual([
+      ['5+ years of Python and SQL experience.', 'required'],
+      ['Must have built data pipelines with Airflow or dbt.', 'required'],
+      ['Kafka experience.', 'preferred'],
+    ]);
+    // Words are never changed, only split into lines.
+    expect(linesOf(prose).split(/\s+/)).toEqual(prose.split(/\s+/));
+  });
+
+  it('the constrained fit is the true optimum: no feasible weights do better, and near-separable data stays finite', () => {
+    const r = rng(3);
+    const xs = Array.from({ length: 120 }, () => [1, r(), r(), r()]);
+    const ys = xs.map((x) => (x[1]! - 0.6 * x[2]! + 0.1 * (r() - 0.5) > 0.2 ? 1 : 0));
+    const w = fit(xs, ys);
+    expect(w.every(Number.isFinite)).toBe(true);
+    expect(w.slice(1).every((v) => v >= 0)).toBe(true);
+    const loss = (v: number[]) => xs.reduce((s, x, i) => { const z = x.reduce((a, t, k) => a + t * v[k]!, 0); return s + Math.log1p(Math.exp(z)) - ys[i]! * z; }, 0) / xs.length + v.slice(1).reduce((a, t) => a + 5e-4 * t * t, 0);
+    for (let t = 0; t < 300; t++) {
+      const v = w.map((x, k) => (k ? Math.max(0, x + (r() - 0.5)) : x + (r() - 0.5)));
+      expect(loss(v)).toBeGreaterThanOrEqual(loss(w) - 1e-9);
+    }
+    // Separable data: weights grow but stay finite thanks to L2 and the line search.
+    const sep = fit(xs, xs.map((x) => (x[1]! > 0.5 ? 1 : 0)));
+    expect(sep.every(Number.isFinite)).toBe(true);
   });
 
   it('a skills line that lists every skill a short requirement names is proof by rule; years and implied skills are not', () => {

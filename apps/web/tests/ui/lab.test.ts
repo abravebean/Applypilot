@@ -27,7 +27,7 @@ describe('mission control', () => {
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
     expect(await page.locator('#lab-report .kv').count()).toBe(5); // "pages searched" moved to the optimizer panel
-    // Without the model, evidence isn't claimed, so the call is "review" (the model run below gets "Ready for you").
+    // Without the model, evidence isn't claimed, so the call is "review".
     expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
     expect(await page.locator('.p-optimizer .pill').textContent()).toBe('exact optimum');
     expect(await page.locator('.p-evidence .hcell.pick').count()).toBeGreaterThan(3);
@@ -51,10 +51,14 @@ describe('mission control', () => {
     expect(await page.locator('.p-evidence h3 .pill').textContent()).toBe('MiniLM on this device');
     expect(await page.locator('.mcard tbody tr').count()).toBeGreaterThanOrEqual(2);
     expect(await page.locator('.mcard tr.used').count()).toBe(1);
-    expect(await page.locator('#lab-report .vc').textContent()).toBe('Ready for you');
+    // The model only suggests proof (held out, its "met" calls cite the right line too rarely), so it's still a review,
+    // and the suggestions are the person's to confirm.
+    expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
+    expect(await page.locator('.p-evidence h3 .pill').count()).toBe(1);
+    expect(await page.locator('.judge li').count()).toBeGreaterThan(0);
     // Pairings the matcher can't call are the person's: judging one as proof raises the proven count on the page.
     const box = page.locator('.judge');
-    if (await box.count()) {
+    {
       const before = await box.locator('.judged strong').textContent();
       await box.locator('button[data-judge="yes"]').first().click();
       expect(await box.locator('button[data-judge="yes"]').first().getAttribute('aria-pressed')).toBe('true');

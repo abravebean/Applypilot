@@ -528,3 +528,11 @@ body[data-mission] .stg li { animation: none; }
 .judge button[aria-pressed="true"][data-judge="no"] { border-color: #f87171; color: #f87171; }
 @media (max-width: 600px) { .judge li { grid-template-columns: minmax(0, 1fr); } }
 .pairs b.unsure { background: rgba(251, 191, 36, .55); color: #111; } .pairs b.no { background: rgba(148, 163, 184, .35); }
+.heat-wrap.off .hcell { filter: grayscale(1) opacity(.45); }
+.heat-wrap.sugg .hcell { filter: grayscale(.6); }
+@media (min-width: 981px) {
+  .lab-term { position: sticky; top: 72px; }
+  .lab-panels { grid-auto-flow: row dense; align-items: start; }
+}
+.lab-letter { max-height: none !important; overflow: visible !important; white-space: pre-wrap; }
+.lab-panels .chip { background: rgba(7,10,26,.6); color: var(--lt); } .lab-panels .chip.have { background: rgba(52,211,153,.14); color: #a7f3d0; } .lab-panels .chip.miss.c-required { background: rgba(248,113,113,.12); color: #fecaca; }

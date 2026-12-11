@@ -16,10 +16,10 @@ import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { trainMatcher, type Matcher } from './calibrate.ts';
+import { MIN_PRECISION, trainMatcher, type Matcher } from './calibrate.ts';
 import type { Similarity } from './embed/minilm.ts';
 import { EVAL_TEXTS } from './eval-set.ts';
-import { bootstrapLift, buildMatrix, rng, solveMatrix, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
+import { bootstrapLift, buildMatrix, hungarian, rng, solveMatrix, evidenceScore, type Matrix, type Requirement, type Unit } from './matrix.ts';
 import { optimize, screen, screenParts, weighted, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
 import { resumeRulesFor } from '@applypilot/core/onboard/setup.ts';
 import { writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
@@ -92,7 +92,7 @@ export interface Mission {
   matcher: Omit<Matcher, 'predict'>;
   /** Requirements the resume proves (one distinct line each, above the "met" cut-off), those left unsure, and the
    *  matcher's out-of-fold precision for a "met" call on the labelled set (null when the matcher is at chance). */
-  coverage: { met: number; unsure: number; total: number; precision: number } | null;
+  coverage: { met: number; unsure: number; total: number; precision: number; byModel: boolean } | null;
   /** Requirement indexes whose pairing the matcher can't call (left for the person). */
   unsure: number[];
   /** Per requirement: the token pairs behind its pairing (on-device model only). */
@@ -173,11 +173,12 @@ const FORM_ONLY = /\b(authori[sz]ed to work|work authori[sz]ation|right to work|
 
 /** The posting's lines that ask for something, strongest first (at most 30). */
 export function requirementsOf(lines: ReturnType<typeof classifyLines>): Requirement[] {
-  // Short loose lines outside a requirements section (the title, "We build pipelines.") are not asks; duties stay
-  // (bulleted or a full sentence). Without requirement sections, every line is kept.
+  // Short loose lines outside a requirements section (the title, "We build pipelines.") and lines about the company
+  // ("We are hiring…", "Our team…") are not asks; duties stay (bulleted or a full sentence). Without requirement
+  // sections, every line is kept.
   const sectioned = lines.filter((l) => l.context === 'required' || l.context === 'preferred').length >= 2;
   return lines
-    .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && (!sectioned || l.context !== 'other' || /^[-•*·]/.test(l.text) || l.text.split(/\s+/).length >= 6) && l.text.split(/\s+/).length >= 2 && !NOT_ASKED.test(l.text) && !FORM_ONLY.test(l.text))
+    .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && (!sectioned || l.context !== 'other' || ((/^[-•*·]/.test(l.text) || l.text.split(/\s+/).length >= 6) && !/^\W*(we|we're|our|join|about|at [A-Z]\w*,)\b/i.test(l.text))) && l.text.split(/\s+/).length >= 2 && !NOT_ASKED.test(l.text) && !FORM_ONLY.test(l.text))
     .map((l) => ({ text: l.text.replace(/^[-•*·]\s*/, ''), weight: REQ_WEIGHT[l.context], context: l.context }))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 30);
@@ -195,9 +196,24 @@ export function unitsOf(master: MasterResume): Unit[] {
   ];
 }
 
+/**
+ * A posting pasted as prose ("Requirements: 5+ years of Python. Must have built pipelines.") put into lines the way a
+ * recruiter reads it: section headings on their own line, long paragraphs split into sentences. Words are unchanged.
+ */
+const HEADINGS = /[ \t]*\b(minimum qualifications|preferred qualifications|basic qualifications|qualifications|requirements|nice to have|bonus points|responsibilities|what you(?:'|’)ll do|what you(?:'|’)ll need|what we(?:'|’)re looking for|about you|you have)[ \t]*:[ \t]*/gi;
+export function linesOf(text: string): string {
+  return text
+    .replace(HEADINGS, '\n$1:\n')
+    .split('\n')
+    .flatMap((l) => l.split(/(?<=[.!?;])\s+(?=[A-Z0-9(])/))
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
 /** Every text the sentence model needs for this mission, so the page can embed them before it runs. */
 export const textsToEmbed = (job: Pick<LabJob, 'description'>, master: MasterResume) => [
-  ...requirementsOf(classifyLines(job.description)).map((r) => r.text),
+  ...requirementsOf(classifyLines(linesOf(job.description))).map((r) => r.text),
   ...unitsOf(master).map((u) => u.text),
   ...EVAL_TEXTS,
 ];
@@ -212,7 +228,8 @@ export interface MissionOptions {
 /** Common tools the site's skill dictionary doesn't list, used only in the lab. */
 export const LAB_TECH = ['React', 'Vue', 'Angular', 'Next.js', 'Django', 'Flask', 'FastAPI', 'C++', 'Rust', 'Scala', 'pandas', 'NumPy', 'PyTorch', 'TensorFlow', 'scikit-learn', 'Spark', 'Airflow', 'dbt', 'Kafka', 'Snowflake', 'BigQuery', 'Redshift', 'Databricks', 'Tableau', 'Power BI', 'Looker', 'Redis', 'Elasticsearch', 'Terraform', 'Ansible', 'Prometheus', 'Grafana', 'Figma', 'Salesforce', 'HubSpot', 'ACLS', 'BLS'];
 
-export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions): Mission {
+export function runMission(posting: LabJob, person: LabPerson, opts: MissionOptions): Mission {
+  const job = { ...posting, description: linesOf(posting.description) };
   const rec = new Recorder();
   const t0 = now();
   const master = person.master;
@@ -364,11 +381,13 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     m.pairs = solveMatrix(m);
     // Years asked are checked by arithmetic on the role dates, so they count whichever matcher runs.
     const yearGaps = yearUnits.filter((y) => !y.ok && reqs[y.req]!.context === 'required').map((y) => reqs[y.req]!.text);
-    // "Proven" means some line on the resume is above the "met" cut-off for that requirement: the same test the
-    // critic applies to a page, so the counts on the page agree. The one-to-one pairing is for showing the proof.
-    const provenReq = reqs.map((_, i) => m.sim[i]!.some((v) => v > m.hi));
+    // "Proven" means the requirement's own line in the one-to-one pairing is above the "met" cut-off: the same test the
+    // critic applies to a page, so the counts on the page agree and one line can't prove everything.
+    // When the matcher's calls don't count, only the skill-list rule proves anything, and every other pairing with a
+    // candidate line becomes a suggestion for the person.
+    const provenReq = reqs.map((_, i) => (matcher.informative ? m.pairs[i]!.call === 'yes' : m.pairs[i]!.listed === true));
     const yes = m.pairs.filter((p) => provenReq[p.req]);
-    const unsure = m.pairs.filter((p) => p.call === 'unsure' && !provenReq[p.req]).map((p) => p.req);
+    const unsure = m.pairs.filter((p) => !provenReq[p.req] && p.unit !== null && (matcher.informative ? p.call === 'unsure' : p.call !== 'no')).map((p) => p.req);
     const best = matcher.models.find((x) => x.used)!;
     const lexOnly = matcher.models[0]!.metrics;
     const ci = (x: { auc: number; aucLo: number; aucHi: number }) => `AUC ${x.auc.toFixed(2)} [${x.aucLo.toFixed(2)}–${x.aucHi.toFixed(2)}]`;
@@ -378,6 +397,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
     if (matcher.mode === 'semantic') log('warn', `By kind of non-proof line: unrelated lines AUC ${best.metrics.byKind.other.toFixed(2)}, look-alikes sharing words ${best.metrics.byKind.lookalike.toFixed(2)}, near misses ${best.metrics.byKind.near.toFixed(2)}. It hears the topic, not who did what, so close calls are left to the person.`);
     if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(matcher.falseNo)} with proof were called not met.`);
+    else if (matcher.ranks) log('warn', `Held out, only ${pct(best.metrics.precision)} of its "met" calls cited the right line (it needs ${pct(MIN_PRECISION)}), so it proves nothing on its own: its best line for each requirement is a suggestion for the person to confirm.`);
     else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
     log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
     const ground: Array<Array<{ from: string; to: string; sim: number }>> = m.pairs.map((p) => (p.unit !== null && sim ? sim.ground(m.reqs[p.req]!.text, m.units[p.unit]!.text) : []));
@@ -388,13 +408,14 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     }
     // A count of calls, not a sum of probabilities: the scores are calibrated on a small, one-author set, so the
     // honest figure is how many requirements were called met and how often such a call was right out of fold.
-    const coverage = { met: yes.length, unsure: unsure.length, total: reqs.length, precision: best.metrics.precision };
+    const coverage = { met: yes.length, unsure: unsure.length, total: reqs.length, precision: best.metrics.precision, byModel: matcher.informative };
     if (matcher.informative) {
       log('think', `${yes.length} of ${reqs.length} requirements called met (out of fold, ${pct(coverage.precision)} of "met" calls were right on the labelled set). The optimizer never sees this matrix.`);
     }
     const byList = m.pairs.filter((p) => p.listed).length;
     if (byList) log('think', `${byList} requirement${byList > 1 ? 's' : ''} proven by the skill-list rule: every skill named is listed word for word on a skills line.`);
     if (matcher.informative && unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
+    if (matcher.ranks && !matcher.informative) return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${unsure.length} suggested proof${unsure.length === 1 ? '' : 's'} for you to confirm${yes.length ? ` · ${yes.length} listed in skills` : ''} · MiniLM`, status: 'warn' };
     if (!matcher.informative) return { value: { matrix: m, matcher, unsure: [] as number[], ground, coverage: null as Mission['coverage'], yearGaps }, headline: 'word overlap only · not used as evidence', status: 'warn' };
     return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${yes.length}/${reqs.length} proven${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
@@ -461,10 +482,14 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     const tried = new Set<string>();
     const rounds: CriticRound[] = [];
     const held = (r: TailoredResume) => Math.round(100 * evidenceScore(evidence, unitsOn(r)));
-    const provenOn = (on: ReadonlySet<number>) => evidence.reqs.filter((_, i) => [...on].some((u) => evidence.sim[i]![u]! > evidence.hi)).length;
+    const provenOn = (on: ReadonlySet<number>) => {
+      const cols = [...on];
+      const sub = evidence.sim.map((row) => cols.map((u) => row[u]!));
+      return hungarian(sub).filter((j, i) => j >= 0 && sub[i]![j]! > evidence.hi).length;
+    };
     const usable = mapped.matcher.informative;
     if (usable) log('tool', 'evidenceScore(page) — a judge the optimizer never optimized against');
-    else log('think', 'The evidence matcher in use is no better than chance on the labelled set, so no proof is asked for and no evidence lift is claimed. Turn on the on-device model for this step.');
+    else log('think', mapped.matcher.ranks ? 'The matcher\'s "met" calls are not reliable enough to count as proof (see the model card), so no proof is asked for and no evidence lift is claimed. The person\'s confirmations are what count.' : 'The evidence matcher in use is no better than chance on the labelled set, so no proof is asked for and no evidence lift is claimed. Turn on the on-device model for suggested proofs.');
     for (let round = 1; usable && round <= 3; round++) {
       const on = unitsOn(cur.resume);
       const asks = evidence.reqs
@@ -621,6 +646,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
       if (critic.gaps.length >= REVIEW_AT_GAPS) { call = 'review'; why.push(`Critic: ${critic.gaps.length} required lines nothing on the resume answers ("${short(critic.gaps[0]!, 50)}"…)`); }
       if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push(`Odds model: ${odds.odds.toFixed(1)}× a typical application (weak)`); }
       if (!located) { call = 'review'; why.push('Odds model: no location given, so the location wall was not checked'); }
+      if (mapped.coverage && !mapped.coverage.byModel) { call = 'review'; why.push(`Evidence mapper: ${mapped.coverage.unsure} suggested proofs for you to confirm (held out, the model's "met" calls cited the right line ${pct(mapped.coverage.precision)} of the time, too rarely to decide for you)`); }
       if (!mapped.coverage) { call = 'review'; why.push('Evidence mapper: not checked, because word overlap alone is no better than chance (turn on the on-device model)'); }
       if (proof.violations.length) { call = 'review'; why.push(`Validator: refused ${proof.violations.length} line${proof.violations.length > 1 ? 's' : ''}`); }
     }

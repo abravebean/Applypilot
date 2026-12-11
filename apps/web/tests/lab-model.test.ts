@@ -44,7 +44,11 @@ describe.skipIf(!has)('on-device model', () => {
     expect(used.aucLo).toBeGreaterThan(0.5);
     expect(used.aucLo).toBeLessThanOrEqual(used.auc);
     expect(used.aucHi).toBeGreaterThanOrEqual(used.auc);
-    expect(m.informative).toBe(true);
+    expect(m.ranks).toBe(true);
+    // Held out, too few of its "met" calls cite the right line, so on this set it only suggests (the page says so).
+    // If a better scorer clears the bar, this flips and the page starts claiming proof: that should be a decision.
+    expect(m.informative).toBe(used.precision >= 0.5);
+    expect(m.informative).toBe(false);
     // The known limit, stated on the page: topic is easy, look-alikes and near misses are not.
     expect(used.byKind.other).toBeGreaterThan(used.byKind.lookalike);
     expect(used.top1).toBeGreaterThan(0);
@@ -66,11 +70,20 @@ describe.skipIf(!has)('on-device model', () => {
       const sem = similarity(new Map(texts.map((t, i) => [t, vs[i]!])));
       const m = runMission({ ...j, posted: '2026-12-09', url: '' }, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', sem });
       expect(m.matcher.mode).toBe('semantic');
-      expect(m.matcher.informative).toBe(true);
+      expect(m.matcher.ranks).toBe(true);
+      expect(m.coverage!.byModel).toBe(m.matcher.informative);
       expect(m.coverage!.met + m.coverage!.unsure).toBeLessThanOrEqual(m.coverage!.total);
+      // Suggestions only: no proof is claimed from the model, every pairing with a line is the person's call.
+      if (!m.matcher.informative) {
+        expect(m.critic.usable).toBe(false);
+        expect(m.coverage!.met).toBe(m.evidence.pairs.filter((p) => p.listed).length);
+        expect(m.verdict.call).not.toBe('apply');
+      }
       // Proof on the page never goes down after the critic, and never exceeds what the resume can prove.
-      expect(m.critic.proven.after).toBeGreaterThanOrEqual(m.critic.proven.before);
-      expect(m.critic.proven.after).toBeLessThanOrEqual(m.critic.proven.possible);
+      if (m.critic.usable) {
+        expect(m.critic.proven.after).toBeGreaterThanOrEqual(m.critic.proven.before);
+        expect(m.critic.proven.after).toBeLessThanOrEqual(m.critic.proven.possible);
+      }
       expect(['apply', 'review']).toContain(m.verdict.call);
       expect(m.violations).toEqual([]);
       expect(m.verified).toBe(m.provenance.length);
