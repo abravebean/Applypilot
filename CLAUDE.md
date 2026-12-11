@@ -56,7 +56,8 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 
 ## Gotchas
 
-- The Claude cloud sandbox can't reach job boards or `*.github.io` (proxy 403). Crawl in Actions; judge the live site
+- Live site: https://applypilot.kevinvtran.dev (Cloudflare in front of the Pages custom domain; repo var `SITE_URL`).
+- The Claude cloud sandbox can't reach job boards, `*.github.io` or the live site (proxy 403). Crawl in Actions; judge the live site
   from the deploy job's log (job counts, stats.json check) or ask Kevin. Chromium for tests is preinstalled; don't `playwright install`.
 - Only `gh api` (REST) works from the sandbox; `gh pr`/GraphQL don't.
 - The web list page must never fetch per-job files (that would reveal resume fit to the host). Full-text matching only

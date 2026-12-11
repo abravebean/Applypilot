@@ -71,7 +71,8 @@ export async function open(browser: Browser, path = '/', size: keyof typeof VIEW
  * number on screen proves nothing) and returns the count line's number.
  */
 export async function listReady(page: Page): Promise<number> {
-  await page.waitForSelector('body[data-ready="1"]', { state: 'attached' });
+  // The live site's index comes over the internet, so it gets longer than the local fixture.
+  await page.waitForSelector('body[data-ready="1"]', { state: 'attached', timeout: process.env.LIVE_URL ? 60_000 : undefined });
   return Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
 }
 

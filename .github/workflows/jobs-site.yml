@@ -142,6 +142,9 @@ jobs:
             sleep 15
           done
           [ -n "$ready" ] || { echo "::error::The live site still isn't serving this build after 10 minutes."; exit 1; }
+          # The first read of the big index through Cloudflare can be slow (its edge fetches it from Pages):
+          # read it once first, and log how long it takes so a slow site shows up here.
+          for i in 1 2; do curl -fsS --compressed -o /dev/null -w "index.json: %{size_download} bytes in %{time_total}s\n" "$live/data/index.json" || true; done
           cd apps/web && npx vitest run -c vitest.live.config.ts
 
       - name: Summary

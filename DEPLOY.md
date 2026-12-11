@@ -20,7 +20,8 @@ There is no server and no database, so there's nothing to pay for and no persona
 3. **Turn on Pages**: *Settings → Pages → Build and deployment → Source: GitHub Actions*.
 4. **Run it**: *Actions → Jobs site → Run workflow*. The first run reads every board, so it takes up to
    about 2½ hours; after that it runs every night by itself at 2:17 a.m. Mountain.
-5. The site appears at `https://abravebean.github.io/applypilot/`.
+5. The site appears at `https://abravebean.github.io/Applypilot/` (or at your own domain, below).
+   It lives at **https://applypilot.kevinvtran.dev** since Dec 11 2026.
 
 ## Optional settings
 
@@ -36,6 +37,15 @@ There is no server and no database, so there's nothing to pay for and no persona
 A domain is about $10–15 a year. Buy it anywhere (Cloudflare Registrar sells at cost), then in
 *Settings → Pages → Custom domain* enter it and follow GitHub's DNS instructions. Set the `SITE_URL`
 variable to the new address. HTTPS is free and automatic.
+
+How ApplyPilot does it now: `kevinvtran.dev` is on Cloudflare, `applypilot.kevinvtran.dev` is the Pages custom
+domain (GitHub redirects the old github.io address to it), and the repo variable `SITE_URL` is
+`https://applypilot.kevinvtran.dev`. With `SITE_URL` set, the build uses `/` as its base path and writes the
+canonical links, sitemap and `robots.txt` for that address, the crawler's user agent points at its `/bot/`
+page, and the live check after each deploy tests that address. Cloudflare also sees each request, which the
+privacy page says; if you turn on Cloudflare features that add scripts or cookies (Web Analytics, Rocket
+Loader, bot challenges), update the privacy page in the same change, and the live check will fail on any
+request to another host.
 
 ## What runs each night
 

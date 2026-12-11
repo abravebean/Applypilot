@@ -46,6 +46,8 @@ browser like a visitor would; none of them check internals.
 | Phone | filters fold behind a button | `ui/site` |
 | Storage blocked | the site still works with no localStorage | `ui/site` |
 | Links | every internal link answers 200 | `ui/site` |
+| Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's purple gradient and white triangle; all three answer on the live site | `ui/site`, `live` |
+| Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) | `ui/site` |
 | Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 
@@ -56,7 +58,7 @@ npm run check                                   # everything for changed workspa
 cd apps/web && npx vitest run tests/ui          # just the UI suite (~40 s)
 UI_BROWSER=firefox npx vitest run tests/ui      # needs `npx playwright install firefox` (CI does this)
 UI_SCREENS=/tmp/shots npx vitest run tests/ui/site.test.ts   # screenshots of every page
-LIVE_URL=https://abravebean.github.io/Applypilot npx vitest run -c vitest.live.config.ts
+LIVE_URL=https://applypilot.kevinvtran.dev npx vitest run -c vitest.live.config.ts
 ```
 
 ## Bugs this suite found (Dec 10 2026)

@@ -6,7 +6,7 @@ import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { a11y, addResume, base, launch, listReady, open } from '../ui/browser.ts';
 
-if (!process.env.LIVE_URL) throw new Error('Set LIVE_URL to the site to check, e.g. https://abravebean.github.io/Applypilot');
+if (!process.env.LIVE_URL) throw new Error('Set LIVE_URL to the site to check, e.g. https://applypilot.kevinvtran.dev');
 
 let browser: Browser;
 beforeAll(async () => {
@@ -72,6 +72,7 @@ describe('live site', () => {
       expect(res?.status(), p).toBe(200);
       expect(await w.page.locator('h1').count(), p).toBe(1);
     }
+    for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) expect((await w.page.request.get(`${base()}/${f}`)).status(), f).toBe(200);
     await w.page.goto(`${base()}/`);
     await listReady(w.page);
     expect(await a11y(w.page)).toEqual([]);

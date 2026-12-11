@@ -161,3 +161,39 @@ describe('every page', () => {
     expect(w.errors).toEqual([]);
   });
 });
+
+describe('site icon', () => {
+  it('every page links one icon set, and the tab icon uses the header logo\'s colours', async () => {
+    const w = await open(browser, '');
+    for (const p of PAGES.filter((x) => !x.includes('JOB'))) {
+      await w.page.goto(base() + p);
+      const hrefs = await w.page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((els) => els.map((e) => (e as HTMLLinkElement).href));
+      expect(hrefs.map((h) => new URL(h).pathname.split('/').pop()), p).toEqual(['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']);
+    }
+    // The header mark is a purple gradient square with a white triangle; the favicon must be the same.
+    const mark = await w.page.locator('header .brand-mark').evaluate((e) => [getComputedStyle(e).backgroundImage, getComputedStyle(e).color]);
+    expect(mark[0]).toContain('rgb(99, 102, 241)');
+    expect(mark[0]).toContain('rgb(168, 85, 247)');
+    expect(mark[1]).toBe('rgb(255, 255, 255)');
+    const svg = await w.page.request.get(`${base()}/favicon.svg`);
+    expect(svg.status()).toBe(200);
+    const text = await svg.text();
+    expect(text).toContain('#6366f1');
+    expect(text).toContain('#a855f7');
+    expect(text).toMatch(/<path[^>]*fill="#fff"/);
+    for (const [f, type] of [['favicon.ico', /icon/], ['apple-touch-icon.png', /png/]] as const) {
+      const res = await w.page.request.get(`${base()}/${f}`);
+      expect(res.status(), f).toBe(200);
+      expect(res.headers()['content-type'], f).toMatch(type);
+    }
+    await w.clean();
+  });
+
+  it('the privacy page names both companies that see requests', async () => {
+    const { page, clean } = await open(browser, '/privacy/');
+    const text = await page.locator('main, article').first().textContent();
+    expect(text).toContain('Cloudflare');
+    expect(text).toContain('GitHub Pages');
+    await clean();
+  });
+});

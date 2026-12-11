@@ -274,7 +274,7 @@ describe('relevant sort mixes companies', () => {
 });
 
 describe('saved jobs export', () => {
-  const site = 'https://abravebean.github.io/Applypilot/';
+  const site = 'https://applypilot.kevinvtran.dev/';
   const tracked: Record<string, Tracked> = {
     s1: { state: 'saved', day: '2026-12-01', job: { id: 's1', title: 'Registered Nurse', company: 'Hope Hospital', location: 'Dallas, TX', url: 'https://boards.example.com/1' } },
     a1: { state: 'applied', day: '2026-12-03', job: { id: 'a1', title: 'Data Analyst, "Senior"', company: 'Acme, Inc.', location: 'Austin, TX\nRemote' } },
@@ -292,21 +292,21 @@ describe('saved jobs export', () => {
     const r = rows(trackedCsv(tracked, site));
     expect(r.slice(1).map((l) => l.split(',')[0])).toEqual(['Applied', 'Saved', 'Saved']);
     expect(r[2]).toContain('2026-12-05');
-    expect(r[3]).toBe('Saved,2026-12-01,Registered Nurse,Hope Hospital,"Dallas, TX",https://boards.example.com/1,https://abravebean.github.io/Applypilot/job/?id=s1');
+    expect(r[3]).toBe('Saved,2026-12-01,Registered Nurse,Hope Hospital,"Dallas, TX",https://boards.example.com/1,https://applypilot.kevinvtran.dev/job/?id=s1');
   });
 
   it('quotes commas, quotes and line breaks', () => {
-    expect(trackedCsv(tracked, site)).toContain('Applied,2026-12-03,"Data Analyst, ""Senior""","Acme, Inc.","Austin, TX\nRemote",,https://abravebean.github.io/Applypilot/job/?id=a1');
+    expect(trackedCsv(tracked, site)).toContain('Applied,2026-12-03,"Data Analyst, ""Senior""","Acme, Inc.","Austin, TX\nRemote",,https://applypilot.kevinvtran.dev/job/?id=a1');
   });
 
   it('job-board text never becomes a spreadsheet formula, and only https links are kept', () => {
     const line = rows(trackedCsv(tracked, site))[2]!;
-    expect(line).toBe(`Saved,2026-12-05,"'=HYPERLINK(""https://evil.example"",""click"")",'+Evil,'@home,,https://abravebean.github.io/Applypilot/job/?id=s2`);
+    expect(line).toBe(`Saved,2026-12-05,"'=HYPERLINK(""https://evil.example"",""click"")",'+Evil,'@home,,https://applypilot.kevinvtran.dev/job/?id=s2`);
   });
 
   it('a leading minus, tab or carriage return is neutralized too', () => {
     const t: Record<string, Tracked> = { x: { state: 'saved', day: '2026-12-02', job: { id: 'x', title: '\t=1', company: '-1+2', location: '\r=3' } } };
-    expect(rows(trackedCsv(t, site))[1]).toBe(`Saved,2026-12-02,'\t=1,'-1+2,"'\r=3",,https://abravebean.github.io/Applypilot/job/?id=x`);
+    expect(rows(trackedCsv(t, site))[1]).toBe(`Saved,2026-12-02,'\t=1,'-1+2,"'\r=3",,https://applypilot.kevinvtran.dev/job/?id=x`);
   });
 
   it('is just the header when nothing is tracked', () => {
