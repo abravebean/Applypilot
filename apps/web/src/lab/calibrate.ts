@@ -31,6 +31,11 @@ export interface Metrics {
   precision: number;
   recall: number;
   unsure: number;
+  /** AUC of the proof line against each kind of non-proof line: look-alikes that share its words, near misses
+   *  (same topic, not what is asked), and other lines from the same field. Pooled AUC hides the hard kinds. */
+  byKind: { lookalike: number; near: number; other: number };
+  /** Share of requirements whose proof line scores highest among the lines labelled for it. */
+  top1: number;
 }
 export interface ModelReport { name: string; metrics: Metrics; used: boolean }
 export interface Reliability { p: number; rate: number; n: number }
@@ -167,8 +172,19 @@ export function conformal(neg: readonly number[], pos: readonly number[], alpha 
 export type Call = 'yes' | 'unsure' | 'no';
 export const callOf = (p: number, c: { hi: number; lo: number }): Call => (p > c.hi ? 'yes' : p < c.lo ? 'no' : 'unsure');
 
+type Kind = 'yes' | 'lookalike' | 'near' | 'other';
+const KIND: Kind[] = EVAL_PAIRS.map(([, b, y, i]) => (y ? 'yes' : b === EVAL_ITEMS[i]!.pun ? 'lookalike' : b === EVAL_ITEMS[i]!.near ? 'near' : 'other'));
+
+/** Conformal cut-offs for requirement i, set on the other folds' requirements only. */
+function heldCut(req: { pos: number[]; neg: number[] }, i: number) {
+  const out = (j: number) => j % FOLDS !== i % FOLDS;
+  return conformal(req.neg.filter((_, j) => out(j)), req.pos.filter((_, j) => out(j)));
+}
+
 /** Ranking and calibration are measured per pair; precision, recall and the unsure share per requirement (its best line, with and without its proof line in the pool), since that is the call the mission makes. */
-function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number }, req: { pos: number[]; neg: number[] }, rank: number[] = ps): Metrics {
+function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; lo: number } | 'held', req: { pos: number[]; neg: number[] }, rank: number[] = ps): Metrics {
+  // 'held': conformal cut-offs set without each requirement's fold, so precision and recall are out of sample too.
+  const cutAt = (i: number) => (cut === 'held' ? heldCut(req, i) : cut);
   // Bootstrap over requirements (all of a requirement's pairs move together), seeded.
   const ids = [...new Set(item)];
   const rows = new Map(ids.map((id) => [id, [] as number[]]));
@@ -181,10 +197,19 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
   }
   boots.sort((a, b) => a - b);
   const rel = reliability(ps, ys);
-  const tp = req.pos.filter((p) => callOf(p, cut) === 'yes').length;
-  const fp = req.neg.filter((p) => callOf(p, cut) === 'yes').length;
+  const sub = (k: Kind) => {
+    const idx = ys.map((_, i) => i).filter((i) => ys[i] || KIND[i] === k);
+    return auc(idx.map((i) => rank[i]!), idx.map((i) => ys[i]!));
+  };
+  const top = ids.filter((id) => {
+    const r = rows.get(id)!;
+    const b = r.reduce((x, i) => (rank[i]! > rank[x]! ? i : x), r[0]!);
+    return ys[b] === 1;
+  }).length;
+  const tp = req.pos.filter((p, i) => callOf(p, cutAt(i)) === 'yes').length;
+  const fp = req.neg.filter((p, i) => callOf(p, cutAt(i)) === 'yes').length;
   const pos = req.pos.length;
-  const un = [...req.pos, ...req.neg].filter((p) => callOf(p, cut) === 'unsure').length;
+  const un = req.pos.filter((p, i) => callOf(p, cutAt(i)) === 'unsure').length + req.neg.filter((p, i) => callOf(p, cutAt(i)) === 'unsure').length;
   return {
     n: ps.length,
     auc: auc(rank, ys),
@@ -195,6 +220,8 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
     precision: tp + fp ? tp / (tp + fp) : 0,
     recall: pos ? tp / pos : 0,
     unsure: un / (req.pos.length + req.neg.length),
+    byKind: { lookalike: sub('lookalike'), near: sub('near'), other: sub('other') },
+    top1: top / ids.length,
   };
 }
 
@@ -281,7 +308,7 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
     const oof = raw;
     const req = reqLevel((k, r, l, a, b) => score(ws[k]!, f(lexFoldM[k]!.m[r]![l]!, cos?.(a, b) ?? 0, late?.(a, b) ?? 0)));
     const cut = conformal(req.neg, req.pos);
-    return { name, raw, oof, cut, req, metrics: measure(oof, ys, item, cut, req, raw) };
+    return { name, raw, oof, cut, req, metrics: measure(oof, ys, item, 'held', req, raw) };
   };
   // The word-overlap matcher is a fixed, hand-set curve, not trained: this set's look-alikes are written to share
   // words with the requirement, so a monotone fit gives word overlap no weight at all. It is measured all the same.
@@ -300,13 +327,9 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   const { oof, cut, req } = chosen;
   const w = use ? fit(EVAL_PAIRS.map((_, i) => use.f(lexAll[i]!, sem[i]!, lat[i]!)), ys) : [-12 * 0.34, 12];
   // The check of the cut-offs is itself held out: each requirement is judged by cut-offs set without its fold.
-  const held = EVAL_ITEMS.map((_, i) => {
-    const out = (j: number) => j % FOLDS !== i % FOLDS;
-    return conformal(req.neg.filter((_, j) => out(j)), req.pos.filter((_, j) => out(j)));
-  });
-  const heldCut = (i: number) => (use ? held[i]! : cut);
-  const falseYes = req.neg.filter((p, i) => p > heldCut(i).hi).length / req.neg.length;
-  const falseNo = req.pos.filter((p, i) => p < heldCut(i).lo).length / req.pos.length;
+  const cutFor = (i: number) => (use ? heldCut(req, i) : cut);
+  const falseYes = req.neg.filter((p, i) => p > cutFor(i).hi).length / req.neg.length;
+  const falseNo = req.pos.filter((p, i) => p < cutFor(i).lo).length / req.pos.length;
   return {
     mode: semantic ? 'semantic' : 'lexical',
     weights: use ? use.names.map((n, k) => [n, w[k]!]) : [['bias', w[0]!], ['word overlap', w[1]!]],

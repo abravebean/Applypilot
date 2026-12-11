@@ -349,7 +349,7 @@ body:has(.lab) .top .btn.ghost { background: transparent; color: #e6e9ff; border
 .verdict { font-size: 20px; font-weight: 600; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .vc { font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 4px 10px; border-radius: 99px; background: var(--lv); color: #1e1b4b; }
 .v-apply .vc { background: var(--lg); } .v-review .vc { background: var(--ly); } .v-skip .vc { background: var(--lr); }
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
 .kpis div { background: rgba(7,10,26,.45); border-radius: 12px; padding: 12px; min-width: 0; }
 .kv { display: block; font: 700 26px var(--sans); font-variant-numeric: tabular-nums; } .kl { font-size: 12px; color: var(--lt2); }
 .lab-grid { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -527,3 +527,4 @@ body[data-mission] .stg li { animation: none; }
 .judge button[aria-pressed="true"][data-judge="yes"] { border-color: var(--lg); color: var(--lg); }
 .judge button[aria-pressed="true"][data-judge="no"] { border-color: #f87171; color: #f87171; }
 @media (max-width: 600px) { .judge li { grid-template-columns: minmax(0, 1fr); } }
+.pairs b.unsure { background: rgba(251, 191, 36, .55); color: #111; } .pairs b.no { background: rgba(148, 163, 184, .35); }

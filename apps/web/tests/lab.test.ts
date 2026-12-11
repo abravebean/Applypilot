@@ -243,11 +243,12 @@ describe('optimizer and critic', () => {
 });
 
 describe('model pin', () => {
-  it('the build and the model script pin the same int8 model', async () => {
+  it('the build and the model script pin the same int8 model and vocabulary', async () => {
     const { readFileSync } = await import('node:fs');
-    const { MINILM_INT8_SHA256 } = await import('../src/lab/embed/card.ts');
+    const { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256 } = await import('../src/lab/embed/card.ts');
     const py = readFileSync(new URL('../scripts/fetch-model.py', import.meta.url), 'utf8');
     expect(py).toContain(`INT8_SHA256 = "${MINILM_INT8_SHA256}"`);
+    expect(py).toContain(`VOCAB_SHA256 = "${MINILM_VOCAB_SHA256}"`);
   });
 });
 
@@ -325,6 +326,21 @@ describe('solvers', () => {
     expect(m.verdict.call).not.toBe('skip');
     expect(m.verdict.why.join(' ')).toContain('no location given');
     expect(JSON.stringify(m)).not.toContain('Can\'t confirm ""');
+  });
+
+  it('reads a pasted posting the way a recruiter would: no title or tagline as a must-have, work authorization left to the form, data tools counted', () => {
+    const description = 'Senior Data Engineer\nWe build pipelines.\nRequirements:\n- 4+ years Python and SQL\n- Spark, Airflow, dbt\nMust be authorized to work in the US\nNice to have: Kafka, Terraform.';
+    const reqs = requirementsOf(classifyLines(description)).map((r) => r.text);
+    expect(reqs).toEqual(['4+ years Python and SQL', 'Spark, Airflow, dbt', 'Nice to have: Kafka, Terraform.']);
+    const m = runMission(jobOf('data', { description, title: 'Senior Data Engineer', location: 'Chicago, IL' }), personOf('data'), { today: TODAY });
+    expect(m.asked.map((a) => a.skill)).toEqual(expect.arrayContaining(['spark', 'airflow', 'dbt']));
+  });
+
+  it('answers "why do you want to work here" with the letter body, not the whole letter with its greeting', () => {
+    const m = runMission(jobOf('swe'), personOf('swe'), { today: TODAY });
+    const why = m.form.find((r) => /^Why do you want/.test(r.label))!;
+    expect(why.value).not.toMatch(/^Dear /);
+    expect(m.letter.text).toContain(why.value.slice(0, 60));
   });
 
   it('a skills line that lists every skill a short requirement names is proof by rule; years and implied skills are not', () => {

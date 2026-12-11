@@ -52,6 +52,10 @@ function compute(job: LabJob, person: LabPerson, model: boolean, onStatus: (t: s
     };
     const onError = () => {
       w.removeEventListener('message', onMessage);
+      w.removeEventListener('error', onError);
+      // A worker that failed (e.g. its module didn't load) is dropped, so the next run starts a fresh one.
+      w.terminate();
+      if (worker === w) worker = null;
       reject(new Error('worker failed'));
     };
     w.addEventListener('message', onMessage);
@@ -233,7 +237,7 @@ ${ev.reqs.map((r, i) => {
 <ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol>
 <ol class="pairs" aria-label="Each requirement and its best evidence">${ev.reqs.map((r, i) => {
     const p = ev.pairs[i]!;
-    return `<li class="ctx-${r.context}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b style="--s:${p.sim.toFixed(2)}">${p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}${p.call === 'unsure' ? ' <span class="pill warn">unsure</span>' : ''}${grounding(m, i)}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
+    return `<li class="ctx-${r.context}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b class="${p.call}" style="--s:${p.sim.toFixed(2)}">${p.listed ? 'list' : p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}${p.call === 'unsure' ? ' <span class="pill warn">unsure</span>' : ''}${grounding(m, i)}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
   }).join('')}</ol>`;
 }
 
@@ -276,7 +280,7 @@ function interval(ci: { mean: number; lo: number; hi: number }) {
 }
 
 const PANELS: Partial<Record<AgentRun['id'], (m: Mission) => string>> = {
-  skills: (m) => `<h3>Fit</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.score, 'Fit')}<span>${m.fit.score}</span></div><div><p class="big">${m.fit.score}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
+  skills: (m) => `<h3>Skill keywords</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.score, 'Skill keywords')}<span>${m.fit.score}</span></div><div><p class="big">${m.fit.score}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
 <ul class="chips">${m.asked.map((s) => `<li class="chip ${s.have ? 'have' : 'miss'} c-${s.context}" title="${s.context}, weight ${s.weight}">${s.have ? '✓' : '·'} ${esc(s.skill)}</li>`).join('')}</ul>
 ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}`,
   odds: (m) => {
@@ -312,8 +316,8 @@ ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="
     const restored = c.rounds.filter((r) => r.accepted).length;
     const lead = `The optimizer’s page scored ${signed(c.ciOptimizer.mean)} evidence points against the default${restored ? `; after the critic restored ${plural(restored, 'must-have proof')}, the final page scores ${signed(c.ci.mean)}` : ''}.`;
     return `<h3>Critic <span class="pill">evidence judge</span></h3><p class="lead">${lead}</p>
-<p class="muted small">Scores pages with the evidence matrix. The optimizer never saw it (though both reward the posting’s skills), so its page’s lift (${signed(c.ciOptimizer.mean)}, 95% interval ${signed(c.ciOptimizer.lo)} to ${signed(c.ciOptimizer.hi)}) is an independent check, not a held-out test. The critic then uses the matrix on purpose to fill must-have gaps, so the final number below is a measured gain. Bootstrap: 1,000 resamples of the posting’s requirement lines.</p>
-<div class="crit"><div><p class="big ${c.ci.lo > 0 ? 'up' : ''}">${signed(c.ci.mean)}<small> points vs the production default</small></p>${interval(c.ci)}<p class="muted small">95% interval ${signed(c.ci.lo)} to ${signed(c.ci.hi)}: ${c.ci.lo > 0 ? 'a real gain' : c.ci.hi < 0 ? 'a loss, reported as is' : 'within noise, reported as is'}.</p></div>
+<p class="muted small">Scores pages with the evidence matrix. The optimizer never saw it (though both reward the posting’s skills), so its page’s lift (${signed(c.ciOptimizer.mean)}, 95% bootstrap range ${signed(c.ciOptimizer.lo)} to ${signed(c.ciOptimizer.hi)}) is an independent check, not a held-out test. The critic then uses the matrix on purpose to fill must-have gaps, so the final number below is a measured gain. The range comes from 1,000 resamples of this posting’s requirement lines: it shows how much the result depends on which lines the posting happened to list, not how often the matcher is wrong (that is in the model card).</p>
+<div class="crit"><div><p class="big ${c.ci.lo > 0 ? 'up' : ''}">${signed(c.ci.mean)}<small> points vs the production default</small></p>${interval(c.ci)}<p class="muted small">95% bootstrap range ${signed(c.ci.lo)} to ${signed(c.ci.hi)}: ${c.ci.lo > 0 ? 'a real gain' : c.ci.hi < 0 ? 'a loss, reported as is' : 'within noise, reported as is'}.</p></div>
 <div>${c.rounds.length ? `<ol class="moves">${c.rounds.map((r) => `<li class="${r.accepted ? 'acc' : 'rej'}">${r.accepted ? 'Accepted' : 'Rejected'}: “${esc(cut(r.ask, 80))}” → asked for “${esc(cut(r.line, 80))}” (evidence ${r.heldBefore}→${r.heldAfter}${r.screenCost === null ? '' : `, screeners ${r.screenCost > 0 ? '−' : '+'}${Math.abs(r.screenCost)}`})</li>`).join('')}</ol>` : '<p class="okline small">Every must-have the resume can answer is answered on the page.</p>'}
 <p class="small"><strong>Robustness:</strong> the optimizer’s page beats or ties all five strategies under <strong>${pct(c.robust)}</strong> of 1,000 random weightings of the three screeners (it is tuned to one weighting, so this shows how much that choice matters).</p>
 ${c.loadBearing.length ? `<p class="small"><strong>Load-bearing lines</strong> (remove one and a requirement loses its proof):</p><ul class="gaps lb">${c.loadBearing.map((l) => `<li>“${esc(cut(l.line, 70))}” holds up “${esc(cut(l.req, 50))}” <span class="muted">(−${l.drop})</span></li>`).join('')}</ul>` : ''}
@@ -339,11 +343,15 @@ function relPlot(m: Mission): string {
 
 function modelCard(m: Mission): string {
   const t = m.matcher;
-  const row = (r: (typeof t.models)[number]) => `<tr class="${r.used ? 'used' : ''}"><th scope="row">${esc(r.name)}${r.used ? ' <span class="pill ok">in use</span>' : ''}</th><td class="num">${r.metrics.auc.toFixed(2)} <span class="muted">[${r.metrics.aucLo.toFixed(2)}–${r.metrics.aucHi.toFixed(2)}]</span></td><td class="num">${r.metrics.brier.toFixed(3)}</td><td class="num">${r.metrics.ece.toFixed(3)}</td><td class="num">${pct(r.metrics.precision)}</td><td class="num">${pct(r.metrics.recall)}</td><td class="num">${pct(r.metrics.unsure)}</td></tr>`;
-  return `<details class="mcard"${t.mode === 'semantic' ? ' open' : ''}><summary>Model card: how well the matcher tells proof from look-alikes</summary>
-<div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC per pair [95%]</th><th scope="col">Brier</th><th scope="col">ECE</th><th scope="col">Met: precision</th><th scope="col">Met: recall</th><th scope="col">Unsure</th></tr></thead><tbody>${t.models.map(row).join('')}</tbody></table></div>
+  const row = (r: (typeof t.models)[number]) => `<tr class="${r.used ? 'used' : ''}"><th scope="row">${esc(r.name)}${r.used ? ' <span class="pill ok">in use</span>' : ''}</th><td class="num">${r.metrics.auc.toFixed(2)} <span class="muted">[${r.metrics.aucLo.toFixed(2)}–${r.metrics.aucHi.toFixed(2)}]</span></td><td class="num">${r.metrics.byKind.lookalike.toFixed(2)}</td><td class="num">${r.metrics.byKind.near.toFixed(2)}</td><td class="num">${r.metrics.byKind.other.toFixed(2)}</td><td class="num">${pct(r.metrics.top1)}</td><td class="num">${r.metrics.brier.toFixed(3)}</td><td class="num">${pct(r.metrics.precision)}</td><td class="num">${pct(r.metrics.recall)}</td><td class="num">${pct(r.metrics.unsure)}</td></tr>`;
+  const used = t.models.find((x) => x.used)!.metrics;
+  const limits = t.mode === 'semantic'
+    ? `<p class="lead small"><strong>Where it fails:</strong> it separates proof from unrelated lines well (AUC ${used.byKind.other.toFixed(2)}), but not from look-alikes that share the requirement’s words (${used.byKind.lookalike.toFixed(2)}) or near misses such as “read about it” or “assisted” (${used.byKind.near.toFixed(2)}): a sentence model hears the topic, not who did what. That is why the “met” cut-off sits high and most close calls come to you as “Your call” rather than being decided for you.</p>`
+    : '';
+  return `<details class="mcard"><summary>Model card: how well the matcher tells proof from look-alikes</summary>${limits}
+<div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC per pair [95%]</th><th scope="col">vs look-alikes</th><th scope="col">vs near misses</th><th scope="col">vs other lines</th><th scope="col">Proof ranked first</th><th scope="col">Brier</th><th scope="col">Met: precision</th><th scope="col">Met: recall</th><th scope="col">Unsure</th></tr></thead><tbody>${t.models.map(row).join('')}</tbody></table></div>
 <div class="mc-grid">${relPlot(m)}<div><p class="muted small">5-fold cross-validation grouped by requirement on ${t.items} hand-labelled fictional requirements (${t.pairs} pairs): each with a line that proves it, a look-alike that shares its words, often a near miss (read about it, assisted, did it by hand), and unrelated lines. One author wrote and labelled them, so treat this as a sanity check, not a benchmark. AUC intervals resample requirements.</p>
-<p class="muted small">Calls use conformal cut-offs (α = ${t.alpha}): a requirement counts as met when its best line scores above ${m.evidence.hi.toFixed(2)} and as unmet below ${m.evidence.lo.toFixed(2)}; in between it is <strong>unsure</strong> and left to you. The cut-offs are set on each labelled requirement's best line among its field's lines, so they answer the question the mission asks. Out of fold, ${pct(t.falseYes)} of requirements without proof were called met and ${pct(t.falseNo)} with proof were called unmet.</p>
+<p class="muted small">Calls use conformal cut-offs (α = ${t.alpha}): a requirement counts as met when its best line scores above ${m.evidence.hi.toFixed(2)} and as unmet below ${m.evidence.lo.toFixed(2)}; in between it is <strong>unsure</strong> and left to you. The cut-offs are set on each labelled requirement's best line among the lines labelled for it, so they answer the question the mission asks. Checked with cut-offs set without each requirement's fold: ${pct(t.falseYes)} of requirements without proof were called met and ${pct(t.falseNo)} with proof were called unmet. Precision, recall and the unsure share are measured the same way. The matcher in use was picked by this same cross-validation, so its numbers lean slightly optimistic.</p>
 <p class="muted small">Weights in use (non-negative, so more similarity never lowers a score): ${t.weights.map(([n, w]) => `${esc(n)} ${w.toFixed(2)}`).join(' · ')}. A zero means that signal added nothing on this set.</p></div></div>
 ${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). The SHA-256 of the model, its vocabulary and the ONNX Runtime files is built into this page and checked before anything runs. It runs in this tab; no text leaves the page.</p>` : '<p class="muted small">Turn on the on-device model to compare the neural matchers.</p>'}</details>`;
 }
@@ -405,22 +413,19 @@ function report(m: Mission, fast: boolean) {
   const v = m.verdict;
   const fixed = m.critic.rounds.filter((r) => r.accepted).length;
   const kpis: Array<[number, (n: number) => string, string]> = [
-    [m.optimum?.searched ?? 0, (n) => Math.round(n).toLocaleString('en-US'), m.optimum?.complete ? 'pages searched, all of them' : 'pages searched'],
-    [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`],
     m.critic.usable
       ? [m.critic.proven.after, (n) => `${Math.round(n)}/${m.critic.proven.total}`, `requirements proven on the page (default page ${m.critic.proven.before})`]
       : [0, () => '—', 'requirements proven (needs the model)'],
+    [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`],
     [fixed, (n) => `${Math.round(n)}`, fixed === 1 ? 'must-have proof restored by the critic' : 'must-have proofs restored by the critic'],
     [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds vs typical'],
     [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified word for word'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
   // One line of "so what": what changed against the default, and what is left for the person.
-  const delta = m.critic.final.screen.total - m.swarm.baseline.screen.total;
   const pv = m.critic.proven;
   const takeaway = [
     m.critic.usable ? `<strong class="${pv.after > pv.before ? 'up' : ''}">${pv.before} → ${pv.after} of ${pv.total} requirements proven on the page</strong>${pv.possible > pv.after ? ` (the resume can prove ${pv.possible})` : ''}` : '',
-    `<span class="${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta > 0 ? '+' : ''}${delta} screener points vs the default page</span>`,
     m.critic.usable ? `${m.critic.robust >= 0.5 ? 'holds' : 'depends on weights'}: best under ${pct(m.critic.robust)} of screener weightings` : '',
     m.critic.gaps.length ? `proof missing: ${m.critic.gaps.slice(0, 2).map((g) => esc(cut(g, 40))).join('; ')}` : '',
     m.unsure.length ? `${plural(m.unsure.length, 'pairing')} for you to judge` : '',

@@ -45,6 +45,10 @@ describe.skipIf(!has)('on-device model', () => {
     expect(used.aucLo).toBeLessThanOrEqual(used.auc);
     expect(used.aucHi).toBeGreaterThanOrEqual(used.auc);
     expect(m.informative).toBe(true);
+    // The known limit, stated on the page: topic is easy, look-alikes and near misses are not.
+    expect(used.byKind.other).toBeGreaterThan(used.byKind.lookalike);
+    expect(used.top1).toBeGreaterThan(0);
+    expect(used.top1).toBeLessThanOrEqual(1);
     // The conformal rule keeps its promise out of fold (alpha 0.1, with a little slack for the cross-fitting).
     // Requirement-level, and judged by cut-offs set without the requirement's fold.
     expect(m.falseYes).toBeLessThanOrEqual(0.15);

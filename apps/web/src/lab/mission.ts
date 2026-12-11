@@ -105,7 +105,7 @@ export interface Mission {
   verified: number;
   violations: Violation[];
   provenance: Array<{ where: string; text: string; source: string; ok: boolean }>;
-  letter: { text: string; tone: string[] };
+  letter: { text: string; body: string; tone: string[] };
   form: FormRow[];
 }
 
@@ -168,11 +168,16 @@ const REQ_WEIGHT = { required: 1, other: 0.6, preferred: 0.4 } as const;
 
 /** Lines about what the employer offers (pay, benefits, equal-opportunity notes), which no resume line answers. */
 const NOT_ASKED = /^\W*(salary|pay|compensation|base pay|wage|benefits?|perks|we offer|equal opportunity|eeo)\b|\$\s?\d[\d,]*(\.\d+)?\s*(k\b)?\s*(-|–|to)\s*\$/i;
+/** Asked of the person on the form or checked as a wall, not shown by a resume line: work authorization, visas, checks. */
+const FORM_ONLY = /\b(authori[sz]ed to work|work authori[sz]ation|right to work|sponsorship|visa|background check|drug (test|screen)|citizenship|u\.?s\.? citizen|security clearance|clearance required|willing(ness)? to relocate|reliable transportation)\b/i;
 
 /** The posting's lines that ask for something, strongest first (at most 30). */
 export function requirementsOf(lines: ReturnType<typeof classifyLines>): Requirement[] {
+  // Short loose lines outside a requirements section (the title, "We build pipelines.") are not asks; duties stay
+  // (bulleted or a full sentence). Without requirement sections, every line is kept.
+  const sectioned = lines.filter((l) => l.context === 'required' || l.context === 'preferred').length >= 2;
   return lines
-    .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && l.text.split(/\s+/).length >= 2 && !NOT_ASKED.test(l.text))
+    .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && (!sectioned || l.context !== 'other' || /^[-•*·]/.test(l.text) || l.text.split(/\s+/).length >= 6) && l.text.split(/\s+/).length >= 2 && !NOT_ASKED.test(l.text) && !FORM_ONLY.test(l.text))
     .map((l) => ({ text: l.text.replace(/^[-•*·]\s*/, ''), weight: REQ_WEIGHT[l.context], context: l.context }))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 30);
@@ -204,11 +209,16 @@ export interface MissionOptions {
   sem?: Similarity;
 }
 
+/** Common tools the site's skill dictionary doesn't list, used only in the lab. */
+export const LAB_TECH = ['React', 'Vue', 'Angular', 'Next.js', 'Django', 'Flask', 'FastAPI', 'C++', 'Rust', 'Scala', 'pandas', 'NumPy', 'PyTorch', 'TensorFlow', 'scikit-learn', 'Spark', 'Airflow', 'dbt', 'Kafka', 'Snowflake', 'BigQuery', 'Redshift', 'Databricks', 'Tableau', 'Power BI', 'Looker', 'Redis', 'Elasticsearch', 'Terraform', 'Ansible', 'Prometheus', 'Grafana', 'Figma', 'Salesforce', 'HubSpot', 'ACLS', 'BLS'];
+
 export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions): Mission {
   const rec = new Recorder();
   const t0 = now();
   const master = person.master;
-  const extra = resumeSkillDefs(master.skills.flatMap((s) => s.items));
+  // The site's built-in dictionary started with testing tools; postings in other fields name tools it lacks, so the
+  // lab adds common ones (a skill asked but missing from the resume should lower the fit, not vanish).
+  const extra = resumeSkillDefs([...master.skills.flatMap((s) => s.items), ...LAB_TECH]);
   const resumeText = [
     ...master.summaries.map((s) => s.text),
     ...master.skills.flatMap((s) => s.items),
@@ -354,8 +364,11 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     m.pairs = solveMatrix(m);
     // Years asked are checked by arithmetic on the role dates, so they count whichever matcher runs.
     const yearGaps = yearUnits.filter((y) => !y.ok && reqs[y.req]!.context === 'required').map((y) => reqs[y.req]!.text);
-    const yes = m.pairs.filter((p) => p.call === 'yes');
-    const unsure = m.pairs.filter((p) => p.call === 'unsure').map((p) => p.req);
+    // "Proven" means some line on the resume is above the "met" cut-off for that requirement: the same test the
+    // critic applies to a page, so the counts on the page agree. The one-to-one pairing is for showing the proof.
+    const provenReq = reqs.map((_, i) => m.sim[i]!.some((v) => v > m.hi));
+    const yes = m.pairs.filter((p) => provenReq[p.req]);
+    const unsure = m.pairs.filter((p) => p.call === 'unsure' && !provenReq[p.req]).map((p) => p.req);
     const best = matcher.models.find((x) => x.used)!;
     const lexOnly = matcher.models[0]!.metrics;
     const ci = (x: { auc: number; aucLo: number; aucHi: number }) => `AUC ${x.auc.toFixed(2)} [${x.aucLo.toFixed(2)}–${x.aucHi.toFixed(2)}]`;
@@ -363,6 +376,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     log('think', matcher.mode === 'semantic'
       ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; word overlap alone: ${ci(lexOnly)}.${matcher.note ? ` ${matcher.note}` : ''}`
       : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
+    if (matcher.mode === 'semantic') log('warn', `By kind of non-proof line: unrelated lines AUC ${best.metrics.byKind.other.toFixed(2)}, look-alikes sharing words ${best.metrics.byKind.lookalike.toFixed(2)}, near misses ${best.metrics.byKind.near.toFixed(2)}. It hears the topic, not who did what, so close calls are left to the person.`);
     if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(matcher.falseNo)} with proof were called not met.`);
     else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
     log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
@@ -382,7 +396,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     if (byList) log('think', `${byList} requirement${byList > 1 ? 's' : ''} proven by the skill-list rule: every skill named is listed word for word on a skills line.`);
     if (matcher.informative && unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
     if (!matcher.informative) return { value: { matrix: m, matcher, unsure: [] as number[], ground, coverage: null as Mission['coverage'], yearGaps }, headline: 'word overlap only · not used as evidence', status: 'warn' };
-    return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${yes.length}/${reqs.length} evidenced${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
+    return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${yes.length}/${reqs.length} proven${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
 
   const evidence = mapped.matrix;
@@ -500,8 +514,8 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     const gaps = !usable ? mapped.yearGaps : evidence.reqs.filter((r, i) => r.context === 'required' && Math.max(0, ...evidence.units.map((_, j) => evidence.sim[i]![j]!)) < evidence.lo).map((r) => r.text);
     const verdictOf = (c: typeof ci) => (c.lo > 0 ? ': a real gain' : c.hi < 0 ? ': worse, kept honest' : ': within noise');
     if (usable) log('tool', 'bootstrapLift(1,000 resamples of the requirement lines)');
-    if (usable) log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Independent check of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% interval ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
-    if (rounds.some((r) => r.accepted)) log(ci.lo > 0 ? 'ok' : 'think', `After the critic's fixes (it used this matrix, so this is not an independent check): ${sign(ci.mean)}, 95% interval ${sign(ci.lo)} to ${sign(ci.hi)}${verdictOf(ci)}.`);
+    if (usable) log(ciOptimizer.lo > 0 ? 'ok' : 'think', `Independent check of the optimizer's page vs production default: ${sign(ciOptimizer.mean)} evidence points, 95% bootstrap range over the requirement lines ${sign(ciOptimizer.lo)} to ${sign(ciOptimizer.hi)}${verdictOf(ciOptimizer)}.`);
+    if (rounds.some((r) => r.accepted)) log(ci.lo > 0 ? 'ok' : 'think', `After the critic's fixes (it used this matrix, so this is not an independent check): ${sign(ci.mean)}, 95% bootstrap range over the requirement lines ${sign(ci.lo)} to ${sign(ci.hi)}${verdictOf(ci)}.`);
     // Robustness: the screener weights (0.4 / 0.35 / 0.25) are a choice. Would another choice pick another page?
     const subject = (opt ?? champ).resume;
     const table = swarm.candidates.filter((c) => c.valid).map((c) => screenParts(c.resume, lex, budget));
@@ -533,7 +547,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     for (const l of loadBearing) log('think', `Without "${short(l.line, 46)}", "${short(l.req, 40)}" loses its proof (evidence −${l.drop}).`);
     for (const g of gaps.slice(0, 4)) log('gap', `No line on the resume answers "${short(g, 70)}". Nothing is invented; this is for you to address.`);
     const proven = { before: provenOn(unitsOn(swarm.baseline.resume)), after: provenOn(unitsOn(cur.resume)), possible: provenOn(new Set(evidence.units.map((_, j) => j))), total: evidence.reqs.length };
-    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing, usable, proven }, headline: usable ? `evidence ${sign(ci.mean)} (95% CI ${sign(ci.lo)}…${sign(ci.hi)})` : 'no evidence claims (matcher at chance)', status: usable ? 'ok' : 'warn' };
+    return { value: { rounds, final: cur, heldBaseline: held(swarm.baseline.resume), heldFinal: held(cur.resume), ci, ciOptimizer, gaps, robust, loadBearing, usable, proven }, headline: usable ? `${proven.before} → ${proven.after} of ${proven.total} proven on the page` : 'no evidence claims (matcher at chance)', status: usable ? 'ok' : 'warn' };
   });
 
   // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
@@ -571,7 +585,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
     log('think', 'Greeting, one sentence naming the job, your summary and up to three of the chosen lines. Nothing new is written.');
     for (const t of tone) log('warn', `Tone: ${t}`);
     if (!tone.length) log('ok', 'Tone check: no machine-sounding wording.');
-    return { value: { text: l.text, tone }, headline: tone.length ? `${tone.length} tone hint${tone.length > 1 ? 's' : ''}` : 'Ready, tone clean' };
+    return { value: { text: l.text, body: l.body, tone }, headline: tone.length ? `${tone.length} tone hint${tone.length > 1 ? 's' : ''}` : 'Ready, tone clean' };
   });
 
   // 11. Pilot: a dry run of a typical application form. Unknown answers go to the person; Submit is a wall.
@@ -585,7 +599,7 @@ export function runMission(job: LabJob, person: LabPerson, opts: MissionOptions)
         if (f.type === 'file') return { label: f.label, required: true, outcome: 'filled' as const, value: 'Tailored resume (PDF)', why: 'the validated resume below' };
         return { label: f.label, required: f.required, outcome: f.required ? ('asks-you' as const) : ('skipped' as const), value: '', why: 'only you can answer this' };
       }
-      return asRow(f, answerField(f, { config: person.config, resumePath: 'tailored-resume.pdf', source: 'greenhouse', jobTitle: job.title, coverLetter: { text: letter.text, body: letter.text, path: null } }));
+      return asRow(f, answerField(f, { config: person.config, resumePath: 'tailored-resume.pdf', source: 'greenhouse', jobTitle: job.title, coverLetter: { text: letter.text, body: letter.body, path: null } }));
     });
     const filled = rows.filter((r) => r.outcome === 'filled').length;
     const ask = rows.filter((r) => r.outcome === 'asks-you');

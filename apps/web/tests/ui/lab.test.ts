@@ -26,7 +26,7 @@ describe('mission control', () => {
     expect(await page.locator('.p-proof .pill').textContent()).toBe('validator passed');
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
-    expect(await page.locator('#lab-report .kv').count()).toBe(6);
+    expect(await page.locator('#lab-report .kv').count()).toBe(5); // "pages searched" moved to the optimizer panel
     // Without the model, evidence isn't claimed, so the call is "review" (the model run below gets "Ready for you").
     expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
     expect(await page.locator('.p-optimizer .pill').textContent()).toBe('exact optimum');

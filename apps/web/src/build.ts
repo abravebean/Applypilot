@@ -7,7 +7,7 @@
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { MINILM_INT8_SHA256, type ModelCard } from './lab/embed/card.ts';
+import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, type ModelCard } from './lab/embed/card.ts';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -429,6 +429,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
   for (const f of ['minilm-int8.onnx', 'vocab.txt']) put(join(modelDir, f), `models/minilm/${f}`);
   // The model file must be the one pinned in the repository (fetch-model.py is deterministic), or no model ships.
   if (sha256['models/minilm/minilm-int8.onnx'] !== MINILM_INT8_SHA256) throw new Error(`apps/web/.model/minilm-int8.onnx is not the pinned model (${sha256['models/minilm/minilm-int8.onnx']})`);
+  if (sha256['models/minilm/vocab.txt'] !== MINILM_VOCAB_SHA256) throw new Error(`apps/web/.model/vocab.txt is not the pinned vocabulary (${sha256['models/minilm/vocab.txt']})`);
   const ortDist = dirname(createRequire(import.meta.url).resolve('onnxruntime-web'));
   let runtimeBytes = 0;
   for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
