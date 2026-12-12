@@ -14,9 +14,9 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 **Name:** ApplyPilot
 
-**Summary** (132 characters at most; it is the manifest's `description`, 117 characters):
+**Summary** (132 characters at most; it is the manifest's `description`, 124 characters):
 
-> Jobs that fit your resume, a truthful one-page resume for each, and company forms filled for you to check and submit.
+> Scan any job posting against your resume: match score, keywords you have and are missing. Plus job matches and form filling.
 
 **Category:** Tools (alternative: Workflow & Planning)
 
@@ -25,6 +25,11 @@ Every claim below matches what the code does today; if behavior changes, change 
 **Description:**
 
 > ApplyPilot helps you find jobs that fit you and apply faster, without making anything up and without sending your data anywhere.
+>
+> SCAN ANY JOB IN ONE CLICK
+> • Upload your resume once (PDF). Open a job posting on any site and press Scan this job.
+> • See your resume match score, the posting's keywords your resume already has, and the ones it's missing.
+> • It reads the page only when you press Scan, on your computer. Nothing is sent anywhere.
 >
 > FIND JOBS THAT FIT
 > • Reads the ApplyPilot job list (public postings read every night from companies' own job boards), plus companies you name on Greenhouse, Lever, Ashby or Workday.
@@ -42,7 +47,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 > • On ApplyPilot's website, “Fill with extension” opens the company's form ready to fill.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
 > • It never presses Submit. You check every answer and submit it yourself.
-> • It stops at sign-in and create-account pages and never touches CAPTCHAs. It never applies to the same job twice, and it never reads LinkedIn or Indeed.
+> • It stops at sign-in and create-account pages and never touches CAPTCHAs. It never applies to the same job twice, and it never fills forms on LinkedIn or Indeed.
 >
 > YOUR DATA STAYS ON YOUR COMPUTER
 > • Your resume, answers, jobs and applications are kept in Chrome's storage on this computer. No account, no server, no analytics.
@@ -51,14 +56,14 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 **Icon:** `static/icons/128.png` (already in the package).
 
-**Screenshots** (1280×800, from the end-to-end test with a fictional nurse, Maria Lopez; regenerate with
+**Screenshots** (the store takes 5; 1280×800; `0-scan.png` comes from `tests/popup.test.ts` with the same SCREENSHOTS setting, the rest from the end-to-end test with a fictional nurse, Maria Lopez; regenerate with
 `SCREENSHOTS=/tmp/shots npx vitest run tests/e2e.test.ts` in `apps/extension`):
 
+0. `docs/store/0-scan.png`: “Scan any job posting against your resume”
 1. `docs/store/1-jobs.png`: “Your jobs, ranked for your resume”
 2. `docs/store/2-job.png`: “Why each job fits, and a one-page resume made only from your own lines”
 3. `docs/store/3-form-filled.png`: “The company's form filled for you to check. ApplyPilot never submits.”
 4. `docs/store/4-resume-read.png`: “Set up from your resume PDF, read in your browser”
-5. `docs/store/5-settings.png`: “Pick the companies and job titles to watch”
 
 **Small promo tile (440×280):** `docs/store/promo-small-440x280.png`
 **Marquee (1400×560, optional):** `docs/store/promo-marquee-1400x560.png`
@@ -71,7 +76,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 **Single purpose:**
 
-> Help a job seeker find jobs that fit their resume and apply to them: rank public job postings against their resume, build a truthful one-page resume for a job, and fill that company's application form for them to review and submit themselves.
+> Help a job seeker find jobs that fit their resume and apply to them: scan a job posting they have open against their resume, rank public job postings against their resume, build a truthful one-page resume for a job, and fill that company's application form for them to review and submit themselves.
 
 **Permission justifications:**
 
@@ -79,6 +84,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 |---|---|
 | `storage` | Keeps the person's resume, answers, found jobs, tailored resumes and recorded applications on their computer. |
 | `alarms` | One daily alarm (8:00 local) to refresh the job list for the optional morning alert. |
+| `activeTab`, `scripting` | When the person presses Scan this job in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device. Nothing runs on a page until they press it. |
 | `notifications` | The optional morning alert listing new strong matches. |
 | Host `boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com` | Reads the public job lists of companies the person adds (these boards' public job APIs). |
 | Host `applypilot.kevinvtran.dev` | Reads ApplyPilot's own public job list and job files; on its job pages, shows the “Fill with extension” button. |

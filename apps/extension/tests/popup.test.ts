@@ -1,0 +1,101 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { chromium, type BrowserContext } from 'playwright';
+
+/**
+ * The toolbar popup, in the built extension: upload a resume, open a job posting, press Scan, see the match.
+ * Chrome grants activeTab only on a real toolbar click, which Playwright can't make, so this copy of the build
+ * also lists the fake job site as a host (the shipped manifest does not). SCREENSHOTS=<folder> saves the
+ * store screenshot (1280x800: the posting with the popup open over it).
+ */
+const SHOTS = process.env['SCREENSHOTS'] ? resolve(process.env['SCREENSHOTS']) : null;
+const JOB_URL = 'https://jobs.example.com/acme/senior-qa-engineer';
+const JOB_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Senior QA Engineer, Acme</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;margin:0;background:#fff;color:#222}header{padding:18px 48px;border-bottom:1px solid #ddd;font-weight:700}
+main{max-width:720px;padding:32px 48px}h1{margin:0 0 4px}.meta{color:#666;margin-bottom:24px}</style></head>
+<body><header>Acme Careers</header><main><h1>Senior QA Engineer</h1><div class="meta">Acme Robotics · Austin, TX · Full time</div>
+<div class="job__description"><p>Acme builds warehouse robots. You will own test automation for our web and mobile apps.</p>
+<h3>What you'll do</h3><ul><li>Build test automation with Playwright and TypeScript for web apps and REST APIs.</li>
+<li>Run tests in CI/CD with GitHub Actions and Docker; keep deployment pipelines green.</li>
+<li>Write clear documentation for test plans and release checklists.</li><li>Work with engineers on API design and performance testing.</li></ul>
+<h3>What you bring</h3><ul><li>5+ years of QA with test automation (Playwright, Selenium or Cypress).</li><li>SQL and PostgreSQL for test data.</li>
+<li>Experience with AWS and Kubernetes is a plus.</li><li>Clear documentation and design reviews; you care about deployment quality.</li></ul></div></main></body></html>`;
+const RESUME = `Jordan Rivera
+QA Engineer
+Built test automation with Playwright and TypeScript for a web app; ran it in GitHub Actions on every pull request.
+Tested REST APIs and wrote SQL against PostgreSQL to set up test data.
+Wrote documentation for test plans and helped with Docker based deployment of the test suite.
+Skills: Playwright, Selenium, TypeScript, SQL, PostgreSQL, Docker, GitHub Actions, Jira`;
+
+describe('resume scan popup', () => {
+  let ctx: BrowserContext;
+  let extId: string;
+
+  beforeAll(async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'ap-dist-'));
+    cpSync(resolve('dist'), dist, { recursive: true });
+    const m = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
+    m.host_permissions.push('https://jobs.example.com/*');
+    writeFileSync(join(dist, 'manifest.json'), JSON.stringify(m));
+    ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ap-pop-')), {
+      ...(process.env['CHROME_PATH'] ? { executablePath: process.env['CHROME_PATH'] } : { channel: 'chromium' }),
+      headless: true,
+      viewport: { width: 1280, height: 800 },
+      args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--no-proxy-server'],
+    });
+    await ctx.route(/^https:\/\/(?!jobs\.example\.com)/, (r) => r.fulfill({ status: 404, body: '' }));
+    await ctx.route(`${JOB_URL}`, (r) => r.fulfill({ contentType: 'text/html', body: JOB_HTML }));
+    let [sw] = ctx.serviceWorkers();
+    sw ??= await ctx.waitForEvent('serviceworker');
+    extId = new URL(sw.url()).host;
+  }, 60_000);
+
+  afterAll(async () => {
+    await ctx?.close();
+  });
+
+  it('scores the open posting against the uploaded resume', async () => {
+    const job = await ctx.newPage();
+    await job.goto(JOB_URL);
+    const pop = await ctx.newPage();
+    await pop.setViewportSize({ width: 340, height: 600 });
+    const errors: string[] = [];
+    pop.on('pageerror', (e) => errors.push(e.message));
+    await pop.goto(`chrome-extension://${extId}/popup.html`);
+    expect(await pop.textContent('#resume-name')).toBe('No resume yet');
+    await pop.click('#analyze');
+    expect(await pop.textContent('#msg')).toBe('Upload your resume first.');
+
+    await pop.setInputFiles('#file', { name: 'Jordan_Rivera_Resume.txt', mimeType: 'text/plain', buffer: Buffer.from(RESUME) });
+    await pop.waitForFunction(() => document.getElementById('resume-name')?.textContent === 'Jordan_Rivera_Resume.txt');
+    // In a real popup "the active tab" is the posting; here the popup is a tab of its own, so point it there.
+    await pop.evaluate(async (url) => {
+      const [t] = await chrome.tabs.query({ url });
+      chrome.tabs.query = (async () => [t]) as unknown as typeof chrome.tabs.query;
+    }, JOB_URL);
+    await pop.click('#analyze');
+    await pop.waitForSelector('#result:not([hidden])');
+    const matched = await pop.$$eval('#matched li', (l) => l.map((e) => e.textContent));
+    const missing = await pop.$$eval('#missing li', (l) => l.map((e) => e.textContent));
+    expect(matched).toEqual(expect.arrayContaining(['playwright', 'typescript', 'docker', 'documentation']));
+    expect(missing).toEqual(expect.arrayContaining(['aws', 'kubernetes']));
+    const score = Number(await pop.textContent('#score'));
+    expect(score).toBe(Math.round((matched.length / (matched.length + missing.length)) * 100));
+    expect(errors).toEqual([]);
+
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      const png = await pop.locator('main').screenshot();
+      await job.bringToFront();
+      await job.evaluate((src) => {
+        const box = Object.assign(document.createElement('div'), { style: 'position:fixed;top:12px;right:16px;border-radius:10px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.25);border:1px solid #ddd;background:#fff' });
+        box.append(Object.assign(document.createElement('img'), { src, style: 'display:block;width:340px' }));
+        document.body.append(box);
+      }, `data:image/png;base64,${png.toString('base64')}`);
+      await job.waitForTimeout(200);
+      await job.screenshot({ path: join(SHOTS, '0-scan.png') });
+    }
+  });
+});

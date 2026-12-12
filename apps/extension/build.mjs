@@ -14,7 +14,7 @@ const dev = process.argv.includes('--watch');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-const entries = { background: 'src/background.ts', app: 'src/app/app.ts' };
+const entries = { background: 'src/background.ts', app: 'src/app/app.ts', popup: 'src/popup/popup.ts' };
 // The form filler's content scripts (src/content/*.ts) are classic scripts, so they build separately as IIFE.
 const contentDir = join(here, 'src', 'content');
 const content = existsSync(contentDir)

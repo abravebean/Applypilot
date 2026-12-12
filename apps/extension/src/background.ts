@@ -8,7 +8,7 @@ import { chromeKV } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
- * ApplyPilot's service worker: the toolbar button opens the app page, the first install opens setup, and
+ * ApplyPilot's service worker: the toolbar button shows the resume-scan popup, the first install opens setup, and
  * once a day (8:00 local) it refreshes the job feed and notifies the person about new strong matches.
  * It keeps no data of its own; everything is in chrome.storage.local.
  */
@@ -30,7 +30,7 @@ async function schedule(): Promise<void> {
   if (!(await chrome.alarms.get(ALARM))) await chrome.alarms.create(ALARM, { when: nextMorning(), periodInMinutes: 24 * 60 });
 }
 
-chrome.action.onClicked.addListener(() => void openApp());
+// The toolbar button opens the resume-scan popup (popup.html); the popup links to the full app.
 chrome.runtime.onInstalled.addListener(async (d) => {
   void schedule();
   if (d.reason === 'install') void openApp('#/setup');

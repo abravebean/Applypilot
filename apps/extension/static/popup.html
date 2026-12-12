@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ApplyPilot</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <main class="pop">
+    <header class="pop-head"><img src="icons/32.png" alt="" width="20" height="20"><strong>ApplyPilot</strong><span class="pop-sub">Resume scan</span></header>
+
+    <section id="intro">
+      <p class="pop-lead">Open a job posting on any site, then press the button.</p>
+      <button id="analyze" class="pop-btn" type="button">Scan this job</button>
+      <p id="msg" class="pop-msg" role="status" hidden></p>
+    </section>
+
+    <section id="result" hidden aria-live="polite">
+      <div class="pop-score"><span id="score">0</span><small>%</small><div>Resume match</div></div>
+      <div class="pop-bar"><span id="bar"></span></div>
+      <h2>Your resume has</h2><ul id="matched" class="chips good"></ul>
+      <h2>Not in your resume</h2><ul id="missing" class="chips bad"></ul>
+      <p class="pop-note">Add a missing word only if it's true for you.</p>
+      <button id="again" class="pop-link" type="button">Scan again</button>
+    </section>
+
+    <section class="pop-resume">
+      <span id="resume-name" class="pop-file">No resume yet</span>
+      <label class="pop-link">Upload resume<input id="file" type="file" accept="application/pdf,.pdf,.txt" hidden></label>
+    </section>
+
+    <footer class="pop-foot"><button id="open-app" class="pop-link" type="button">Open full ApplyPilot: jobs, tailored resumes, form filling</button></footer>
+  </main>
+</body>
+</html>
