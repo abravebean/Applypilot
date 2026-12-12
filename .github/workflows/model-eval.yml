@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['apps/web/scripts/model-eval/**', '.github/workflows/model-eval.yml']
+    paths: ['apps/web/scripts/model-eval/**', 'apps/web/scripts/fetch-nli.py', '.github/workflows/model-eval.yml']
 permissions:
   contents: read
 jobs:
@@ -23,4 +23,4 @@ jobs:
       - run: node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
       - run: python -I apps/web/scripts/model-eval/score.py /tmp/pairs.json /tmp/scores
       - run: node apps/web/scripts/model-eval/report.ts /tmp/scores
-      - run: python -I apps/web/scripts/model-eval/inspect.py
+      - run: python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --print
