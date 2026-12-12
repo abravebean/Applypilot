@@ -92,10 +92,18 @@ const modelChoice = (): Engine | null =>
 
 /** Skills the person clicked to say "I have this": added to the resume for the retry (and the rewrite), never saved. */
 let added: string[] = [];
+/** Requirement lines the person said they meet: each becomes its own "Added by you" line for the retry, never saved. */
+let addedReqs: string[] = [];
 let lastScore: number | null = null;
 let fromScore: number | null = null;
-const withAdded = (p: LabPerson): LabPerson =>
-  added.length ? { ...p, master: { ...p.master, skills: [...p.master.skills, { category: 'Added by you', items: added }] } } : p;
+const withAdded = (p: LabPerson): LabPerson => ({
+  ...p,
+  master: {
+    ...p.master,
+    skills: added.length ? [...p.master.skills, { category: 'Added by you', items: added }] : p.master.skills,
+    projects: addedReqs.length ? [...p.master.projects, { id: 'added-by-you', name: 'Added by you', bullets: addedReqs.map((text, i) => ({ id: `r${i}`, text })) }] : p.master.projects,
+  },
+});
 async function personFor(choice: string): Promise<LabPerson | null> {
   const p = await basePerson(choice);
   return p && withAdded(p);
@@ -560,26 +568,39 @@ function gapsCard(m: Mission): string {
   const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   return `<div class="gapcard">
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul><p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length ? `<p class="added small">Added by you: ${added.map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
-<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 3).map((r) => `<li>${esc(cut(r, 110))}</li>`).join('')}${reqs.length > 3 ? `<li class="muted">+${reqs.length - 3} more (Copy gets them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
+${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">I have all of these: add ${plural(kw.length + reqs.length, 'item')} and retry</button> <span class="muted small">Only what you really have. Added for this run, never saved.</span></p>` : ''}
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length || addedReqs.length ? `<p class="added small">Added by you: ${[...added, ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
+<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
 <div class="gc-col gc-meta"><h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
+<p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>
 </div>`;
 }
 /** Click a missing keyword to say "I have this", then retry: the skill goes on the resume for this run only. */
 function onAdd(e: Event) {
   const t = e.target as HTMLElement;
-  const chip = t.closest<HTMLButtonElement>('button[data-add]');
+  const chip = t.closest<HTMLButtonElement>('button[data-add], button[data-addreq]');
   if (chip) {
     chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
-    const n = document.querySelectorAll('#lab-report button[data-add][aria-pressed="true"]').length;
-    const row = document.querySelector<HTMLElement>('#lab-report .add-row')!;
-    row.hidden = !n;
-    row.querySelector('span')!.textContent = String(n);
+    const n = document.querySelectorAll('#lab-report button[data-add][aria-pressed="true"], #lab-report button[data-addreq][aria-pressed="true"]').length;
+    const row = document.querySelector<HTMLElement>('#lab-report .add-row');
+    if (row) {
+      row.hidden = !n;
+      row.querySelector('span')!.textContent = String(n);
+    }
     return;
   }
-  if (t.closest('#lab-retry') || t.closest('#lab-undo')) {
+  const all = t.closest<HTMLButtonElement>('#lab-add-all');
+  if (all || t.closest('#lab-retry') || t.closest('#lab-undo')) {
     fromScore = lastScore;
-    added = t.closest('#lab-undo') ? [] : [...new Set([...added, ...[...document.querySelectorAll<HTMLButtonElement>('#lab-report button[data-add][aria-pressed="true"]')].map((b) => b.dataset.add!)])];
+    const pressed = (attr: string) => [...document.querySelectorAll<HTMLButtonElement>(`#lab-report button[${attr}][aria-pressed="true"]`)].map((b) => b.getAttribute(attr)!);
+    if (t.closest('#lab-undo')) [added, addedReqs] = [[], []];
+    else if (all) {
+      added = [...new Set([...added, ...(JSON.parse(all.dataset.kw ?? '[]') as string[])])];
+      addedReqs = [...new Set([...addedReqs, ...(JSON.parse(all.dataset.reqs ?? '[]') as string[])])];
+    } else {
+      added = [...new Set([...added, ...pressed('data-add')])];
+      addedReqs = [...new Set([...addedReqs, ...pressed('data-addreq')])];
+    }
     void launch(false);
   }
 }
@@ -787,6 +808,7 @@ function init() {
     if (!b) return;
     $<HTMLSelectElement>('#lab-saved-job').value = b.dataset.run!;
     added = [];
+    addedReqs = [];
     fromScore = null;
     void launch(true);
   });
@@ -809,6 +831,7 @@ function init() {
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
     added = [];
+    addedReqs = [];
     fromScore = null;
     void launch(true);
   });
