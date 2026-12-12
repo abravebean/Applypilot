@@ -480,3 +480,20 @@ export function fillableByExtension(url: string): boolean {
 export const safeUrl = (u: string) => (/^https:\/\//i.test(u) ? u : '#');
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export interface Ats {
+  title: { text: string; found: 'exact' | 'role' | 'no'; role: string };
+  company: { text: string; found: boolean };
+}
+const hasPhrase = (hay: string, phrase: string) => {
+  const p = phrase.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return !!p && new RegExp(`(^|[^a-z0-9])${p}($|[^a-z0-9])`, 'i').test(hay);
+};
+/** Like an applicant tracking system's keyword scan: the exact job title, the core role, and the company name, as written. */
+export function atsScan(resumeText: string, title: string, company: string): Ats {
+  const role = roleOf(title);
+  return {
+    title: { text: title, role, found: hasPhrase(resumeText, title) ? 'exact' : role && hasPhrase(resumeText, role) ? 'role' : 'no' },
+    company: { text: company, found: hasPhrase(resumeText, company) },
+  };
+}

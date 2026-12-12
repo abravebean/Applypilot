@@ -571,7 +571,7 @@ function gapsCard(m: Mission): string {
 ${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">I have all of these: add ${plural(kw.length + reqs.length, 'item')} and retry</button> <span class="muted small">Only what you really have. Added for this run, never saved.</span></p>` : ''}
 <div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length || addedReqs.length ? `<p class="added small">Added by you: ${[...added, ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 <div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
-<div class="gc-col gc-meta"><h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
+<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
 <p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>
 </div>`;
 }
@@ -603,6 +603,14 @@ function onAdd(e: Event) {
     }
     void launch(false);
   }
+}
+/** Applicant-tracking scan: the exact role title and company name, as a recruiter's search would look for them. */
+function atsLines(m: Mission): string {
+  const { title, company } = m.ats;
+  const cp = (t: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(t)}" aria-label="Copy ${esc(t)}">Copy</button>`;
+  const t = title.found === 'exact' ? `<li class="ok">✓ Role title “${esc(title.text)}”</li>` : `<li class="${title.found === 'role' ? 'mid' : 'no'}">${title.found === 'role' ? `≈ Has “${esc(title.role)}”, not the exact title` : '✗ Role title missing'}: “${esc(title.text)}” ${cp(title.text)}</li>`;
+  const c = company.found ? `<li class="ok">✓ Company “${esc(company.text)}”</li>` : `<li class="no">✗ Company name missing: “${esc(company.text)}” ${cp(company.text)}</li>`;
+  return `<ul class="ats">${t}${c}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both words as written. Add them to your summary or cover letter, only where true.</p>'}`;
 }
 async function onCopy(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.copy');

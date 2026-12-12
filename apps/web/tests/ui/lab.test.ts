@@ -79,6 +79,8 @@ describe('mission control', () => {
     // What the person can act on sits under the verdict, not at the bottom of the page.
     // Metrics, then what's missing, then a button to the resume rewrite, which holds the download (First_Last_Resume.pdf).
     expect(await page.locator('#lab-report .kpis + .gapcard').count()).toBe(1);
+    // Recruiter scan: the exact role title and the company name, each found or missing.
+    expect(await page.locator('#lab-report .ats li').count()).toBe(2);
     // Choco, the sidekick, says one line about the result; Blade the ninja shows up only on a good one.
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Choco says: \S/);
     const fit = Number(await page.locator('#lab-report .blade b').textContent().catch(() => 'NaN'));
