@@ -300,7 +300,7 @@ function onHeatAll(e: Event) {
 function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Waddles says: </span>${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p></div>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
     return `<li><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="false">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
@@ -518,8 +518,11 @@ ${gapsCard(m)}
   $('#lab-jump').hidden = false;
 }
 
-/** Waddles: an original, derpy penguin sidekick with one line about the result. Decoration only: it repeats what the report says. */
+/** Choco: an original, derpy penguin sidekick with one line about the result. Decoration only: it repeats what the report says. */
 const WADDLES = `<img class="wd-svg" src="${base}waddles.svg" alt="" width="104" height="121">`;
+/** Blade: Choco's cyber-ninja penguin friend (original design). Shows up only on a good result: Ready for you, or fit 70+. */
+const BLADE = `<img class="bl-svg" src="${base}blade.svg" alt="" width="112" height="120">`;
+const isGood = (call: string, fit: number) => call === 'apply' || fit >= 70;
 function waddles(m: Mission, call: string): string {
   const miss = m.asked.filter((a) => !a.have).map((a) => a.skill);
   const was = fromScore;
@@ -536,7 +539,10 @@ function waddles(m: Mission, call: string): string {
         : call === 'apply'
           ? 'every skill is on there?? you\'re basically a penguin 🐧'
           : 'skills look good! the details below need a peek 👀';
-  return `<div class="waddles"><p class="wd-say"><span class="sr-only">Waddles says: </span>${line}</p>${WADDLES}</div>`;
+  const blade = isGood(call, m.fit.score)
+    ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>strong match, fit <b>${m.fit.score}</b>. sharpen it and send it ⚔️</p>${BLADE}</div>`
+    : '';
+  return `${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${line}</p>${WADDLES}</div>`;
 }
 
 /**
