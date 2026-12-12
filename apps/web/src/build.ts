@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { FileStore, liveJobs, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
@@ -52,7 +52,9 @@ const NAME = 'ApplyPilot';
 export function toJob(raw: IndexedJob, day: string): Job {
   // Classification is re-run at build time, so rule fixes reach every job tonight, not when its board is next read.
   const locations = raw.locations.map(cleanLocation).filter(Boolean);
-  const j = { ...raw, locations, field: fieldOf(raw.title), level: levelOf(raw.title) };
+  const country = countryOf(locations);
+  // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
+  const j = { ...raw, locations, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
   const place = hubOf(location, j.states);
@@ -85,8 +87,10 @@ const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
 const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
+// Board placeholders ("Default Job Template", "General Application") are not jobs.
+const PLACEHOLDER = /^\s*(default job template|job template|general application|general applications|open application|talent (pool|community))\b/i;
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
-const indexed = dedupeJobs(all);
+const indexed = dedupeJobs(all.filter((j) => !PLACEHOLDER.test(j.title)));
 const jobs = indexed.map((j) => toJob(j, today));
 const companies = new Map<string, number>();
 for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) + 1);
@@ -292,6 +296,8 @@ write(
     description: `How ${NAME} finds jobs and matches them to your resume without collecting your data.`,
     path: '/about/',
     body: `<article class="wrap narrow prose"><h1>How it works</h1>
+<figure class="demo"><img src="${BASE}demo.gif" width="800" height="509" alt="Mission control running: twelve agents check a sample job for a fictional candidate, then the report shows the call, missing keywords and a resume rewrite button." loading="lazy"><figcaption>Mission control on a sample job and a fictional candidate. Nothing is sent.</figcaption></figure>
+<ol class="flow" aria-label="How it works in five steps"><li><b>Crawl</b><span>Public job boards, every night</span></li><li><b>List</b><span>One static jobs site</span></li><li><b>Match</b><span>Your resume, in your browser only</span></li><li><b>Check</b><span>12 agents: fit, deal-breakers, proof</span></li><li><b>Apply</b><span>You, on the company’s site</span></li></ol>
 <h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable, Recruitee and Workday) and lists every open role, leaving out template or test postings, postings that link anywhere but the company's own job system, and postings with common scam signs (such as asking you to message on WhatsApp or pay for training). A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
 <h2>Finding jobs</h2><p>Filter by field, city, workplace, job type, level, internship term, posting date and pay; each group folds open and shut. Type any US city with its state (“Dallas, Texas” or “Dallas, TX”) to see jobs that list that city in any of their locations, and tick “Also show remote jobs” to add remote roles. Internship terms (summer, fall, winter, spring) come from the internship's title, so an internship that doesn't name its term shows only when no term is picked. “Help me search” asks a few short questions and sets these filters for you; your answers aren't saved.</p>
 <h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>

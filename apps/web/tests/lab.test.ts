@@ -390,3 +390,14 @@ describe('solvers', () => {
     expect(m.listed[0]![1]).toBe(false);
   });
 });
+
+describe('recruiter scan', () => {
+  it('finds the exact role title and company as written, and the core role as a near miss', async () => {
+    const { atsScan } = await import('../src/lab/mission.ts');
+    const r = 'Full Stack Engineer at Acme Robotics\nBuilt things';
+    expect(atsScan(r, 'Senior Full Stack Engineer', 'Acme Robotics')).toEqual({ title: { text: 'Senior Full Stack Engineer', role: 'Full Stack Engineer', found: 'role' }, company: { text: 'Acme Robotics', found: true } });
+    expect(atsScan('senior full  stack engineer', 'Senior Full Stack Engineer', 'Acme').title.found).toBe('exact');
+    expect(atsScan('Acmetron', 'Nurse', 'Acme').company.found).toBe(false);
+    expect(atsScan('C++ (Acme.io)', 'Nurse', 'Acme.io').company.found).toBe(true);
+  });
+});

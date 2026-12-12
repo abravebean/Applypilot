@@ -92,10 +92,18 @@ const modelChoice = (): Engine | null =>
 
 /** Skills the person clicked to say "I have this": added to the resume for the retry (and the rewrite), never saved. */
 let added: string[] = [];
+/** Requirement lines the person said they meet: each becomes its own "Added by you" line for the retry, never saved. */
+let addedReqs: string[] = [];
 let lastScore: number | null = null;
 let fromScore: number | null = null;
-const withAdded = (p: LabPerson): LabPerson =>
-  added.length ? { ...p, master: { ...p.master, skills: [...p.master.skills, { category: 'Added by you', items: added }] } } : p;
+const withAdded = (p: LabPerson): LabPerson => ({
+  ...p,
+  master: {
+    ...p.master,
+    skills: added.length ? [...p.master.skills, { category: 'Added by you', items: added }] : p.master.skills,
+    projects: addedReqs.length ? [...p.master.projects, { id: 'added-by-you', name: 'Added by you', bullets: addedReqs.map((text, i) => ({ id: `r${i}`, text })) }] : p.master.projects,
+  },
+});
 async function personFor(choice: string): Promise<LabPerson | null> {
   const p = await basePerson(choice);
   return p && withAdded(p);
@@ -300,7 +308,7 @@ function onHeatAll(e: Event) {
 function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Waddles says: </span>${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p></div>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
     return `<li><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="false">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
@@ -518,8 +526,11 @@ ${gapsCard(m)}
   $('#lab-jump').hidden = false;
 }
 
-/** Waddles: an original, derpy penguin sidekick with one line about the result. Decoration only: it repeats what the report says. */
+/** Choco: an original, derpy penguin sidekick with one line about the result. Decoration only: it repeats what the report says. */
 const WADDLES = `<img class="wd-svg" src="${base}waddles.svg" alt="" width="104" height="121">`;
+/** Blade: Choco's cyber-ninja penguin friend (original design). Shows up only on a good result: Ready for you, or fit 70+. */
+const BLADE = `<img class="bl-svg" src="${base}blade.svg" alt="" width="112" height="120">`;
+const isGood = (call: string, fit: number) => call === 'apply' || fit >= 70;
 function waddles(m: Mission, call: string): string {
   const miss = m.asked.filter((a) => !a.have).map((a) => a.skill);
   const was = fromScore;
@@ -536,7 +547,10 @@ function waddles(m: Mission, call: string): string {
         : call === 'apply'
           ? 'every skill is on there?? you\'re basically a penguin 🐧'
           : 'skills look good! the details below need a peek 👀';
-  return `<div class="waddles"><p class="wd-say"><span class="sr-only">Waddles says: </span>${line}</p>${WADDLES}</div>`;
+  const blade = isGood(call, m.fit.score)
+    ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>strong match, fit <b>${m.fit.score}</b>. sharpen it and send it ⚔️</p>${BLADE}</div>`
+    : '';
+  return `${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${line}</p>${WADDLES}</div>`;
 }
 
 /**
@@ -554,28 +568,49 @@ function gapsCard(m: Mission): string {
   const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   return `<div class="gapcard">
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul><p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length ? `<p class="added small">Added by you: ${added.map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
-<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 3).map((r) => `<li>${esc(cut(r, 110))}</li>`).join('')}${reqs.length > 3 ? `<li class="muted">+${reqs.length - 3} more (Copy gets them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
-<div class="gc-col gc-meta"><h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
+${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">I have all of these: add ${plural(kw.length + reqs.length, 'item')} and retry</button> <span class="muted small">Only what you really have. Added for this run, never saved.</span></p>` : ''}
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length || addedReqs.length ? `<p class="added small">Added by you: ${[...added, ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
+<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
+<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
+<p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>
 </div>`;
 }
 /** Click a missing keyword to say "I have this", then retry: the skill goes on the resume for this run only. */
 function onAdd(e: Event) {
   const t = e.target as HTMLElement;
-  const chip = t.closest<HTMLButtonElement>('button[data-add]');
+  const chip = t.closest<HTMLButtonElement>('button[data-add], button[data-addreq]');
   if (chip) {
     chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
-    const n = document.querySelectorAll('#lab-report button[data-add][aria-pressed="true"]').length;
-    const row = document.querySelector<HTMLElement>('#lab-report .add-row')!;
-    row.hidden = !n;
-    row.querySelector('span')!.textContent = String(n);
+    const n = document.querySelectorAll('#lab-report button[data-add][aria-pressed="true"], #lab-report button[data-addreq][aria-pressed="true"]').length;
+    const row = document.querySelector<HTMLElement>('#lab-report .add-row');
+    if (row) {
+      row.hidden = !n;
+      row.querySelector('span')!.textContent = String(n);
+    }
     return;
   }
-  if (t.closest('#lab-retry') || t.closest('#lab-undo')) {
+  const all = t.closest<HTMLButtonElement>('#lab-add-all');
+  if (all || t.closest('#lab-retry') || t.closest('#lab-undo')) {
     fromScore = lastScore;
-    added = t.closest('#lab-undo') ? [] : [...new Set([...added, ...[...document.querySelectorAll<HTMLButtonElement>('#lab-report button[data-add][aria-pressed="true"]')].map((b) => b.dataset.add!)])];
+    const pressed = (attr: string) => [...document.querySelectorAll<HTMLButtonElement>(`#lab-report button[${attr}][aria-pressed="true"]`)].map((b) => b.getAttribute(attr)!);
+    if (t.closest('#lab-undo')) [added, addedReqs] = [[], []];
+    else if (all) {
+      added = [...new Set([...added, ...(JSON.parse(all.dataset.kw ?? '[]') as string[])])];
+      addedReqs = [...new Set([...addedReqs, ...(JSON.parse(all.dataset.reqs ?? '[]') as string[])])];
+    } else {
+      added = [...new Set([...added, ...pressed('data-add')])];
+      addedReqs = [...new Set([...addedReqs, ...pressed('data-addreq')])];
+    }
     void launch(false);
   }
+}
+/** Applicant-tracking scan: the exact role title and company name, as a recruiter's search would look for them. */
+function atsLines(m: Mission): string {
+  const { title, company } = m.ats;
+  const cp = (t: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(t)}" aria-label="Copy ${esc(t)}">Copy</button>`;
+  const t = title.found === 'exact' ? `<li class="ok">✓ Role title “${esc(title.text)}”</li>` : `<li class="${title.found === 'role' ? 'mid' : 'no'}">${title.found === 'role' ? `≈ Has “${esc(title.role)}”, not the exact title` : '✗ Role title missing'}: “${esc(title.text)}” ${cp(title.text)}</li>`;
+  const c = company.found ? `<li class="ok">✓ Company “${esc(company.text)}”</li>` : `<li class="no">✗ Company name missing: “${esc(company.text)}” ${cp(company.text)}</li>`;
+  return `<ul class="ats">${t}${c}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both words as written. Add them to your summary or cover letter, only where true.</p>'}`;
 }
 async function onCopy(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.copy');
@@ -781,6 +816,7 @@ function init() {
     if (!b) return;
     $<HTMLSelectElement>('#lab-saved-job').value = b.dataset.run!;
     added = [];
+    addedReqs = [];
     fromScore = null;
     void launch(true);
   });
@@ -803,6 +839,7 @@ function init() {
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
     added = [];
+    addedReqs = [];
     fromScore = null;
     void launch(true);
   });

@@ -15,6 +15,7 @@ import { fromConfig, toScoring } from '@applypilot/core/odds/profile-file.ts';
 import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
+import { atsScan, type Ats } from '../shared.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { MIN_PRECISION, trainMatcher, type Matcher } from './calibrate.ts';
 import type { Similarity } from './embed/minilm.ts';
@@ -77,6 +78,8 @@ export interface Verdict { call: 'apply' | 'review' | 'skip'; text: string; why:
 
 export interface FormRow { label: string; required: boolean; outcome: 'filled' | 'asks-you' | 'skipped'; value: string; why: string }
 
+export { atsScan, type Ats } from '../shared.ts';
+
 export interface Mission {
   job: LabJob;
   person: { name: string; fictional: boolean };
@@ -85,6 +88,8 @@ export interface Mission {
   fit: { score: number; matched: string[]; missing: string[]; reasons: string[]; gaps: string[] };
   asked: Array<{ skill: string; weight: number; have: boolean; context: 'required' | 'preferred' | 'other' }>;
   checks: PostingCheck[];
+  /** Recruiter-style scan: does the resume literally name this role and this company? */
+  ats: Ats;
   odds: OddsScore | null;
   swarm: Swarm;
   evidence: Matrix;
@@ -678,6 +683,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     fit: { score: skills.match.score, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
     asked: skills.rows,
     checks,
+    ats: atsScan(resumeText, job.title, job.company),
     odds,
     swarm,
     evidence,

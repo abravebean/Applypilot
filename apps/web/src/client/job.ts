@@ -1,6 +1,6 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, quickMatch } from '../match.ts';
-import { esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
+import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, setTracked, type TrackState } from './local.ts';
@@ -187,6 +187,15 @@ function checksBox(d: Detail): string {
     .join('')}</ul><p class="muted small">Quoted from the posting. Read the full posting to be sure.</p></section>`;
 }
 
+/** Recruiter-style scan, in this browser only: does the resume name this exact role title and this company? */
+function atsBox(d: Detail): string {
+  const f = resumeFacts();
+  if (!f) return '';
+  const { title, company } = atsScan(f.text, d.title, d.company);
+  const li = (ok: boolean | 'mid', what: string) => `<li class="${ok === true ? 'ok' : ok ? 'mid' : 'no'}">${ok === true ? '✓' : ok ? '≈' : '✗'} ${what}</li>`;
+  return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${li(company.found, company.found ? `Company “${esc(company.text)}” is on your resume` : `Company name “${esc(company.text)}” isn’t on your resume`)}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both as written. Add them to your summary or cover letter, only where true.</p>'}</section>`;
+}
+
 /** The Save and "I applied" buttons' pressed state and wording. */
 function drawTrack(id: string) {
   const state = getTracked()[id]?.state;
@@ -242,6 +251,7 @@ ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-l
     : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Match my resume</a></section>`
 }
 ${checksBox(d)}
+${atsBox(d)}
 ${tailorBox()}
 ${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
@@ -269,7 +279,11 @@ async function load() {
     const res = await fetch(`${base}d/${id}.json`);
     if (res.status === 404) {
       const t = getTracked()[id];
-      root.innerHTML = `<h1>This job has closed</h1><p>${t ? `${esc(t.job.title)} at ${esc(t.job.company)} is no longer listed on the company’s board. ` : 'The company took this posting down. '}<a href="${base}">See open jobs</a></p>`;
+      // Only a job this visitor tracked is known to have existed; any other id may just be mistyped.
+      root.innerHTML = t
+        ? `<h1>This job has closed</h1><p>${esc(t.job.title)} at ${esc(t.job.company)} is no longer listed on the company’s board. <a href="${base}">See open jobs</a></p>`
+        : `<h1>Job not found</h1><p>This job may have closed, or the link may be wrong. <a href="${base}">See open jobs</a></p>`;
+      if (!t) document.title = 'Job not found · ApplyPilot';
       return;
     }
     if (!res.ok) throw new Error(String(res.status));

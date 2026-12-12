@@ -69,6 +69,15 @@ describe('every page', () => {
     });
   }
 
+  it('How it works opens with the demo GIF and a five-step diagram', async () => {
+    const { page, clean } = await open(browser, '/about/');
+    const img = page.locator('.demo img');
+    await img.scrollIntoViewIfNeeded();
+    expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(800);
+    expect(await page.locator('.flow li').count()).toBe(5);
+    await clean();
+  });
+
   it('the Help me search dialog has no serious accessibility problems', async () => {
     const { page } = await open(browser, '/');
     await listReady(page);
@@ -126,6 +135,20 @@ describe('every page', () => {
       return s.outlineStyle !== 'none' || s.boxShadow !== 'none';
     });
     expect(ring).toBe(true);
+    await clean();
+  });
+
+  it('on a phone, the main menu stays visible with Mission control first, in view at the top', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    const lab = page.locator('header.top nav a.nav-lab');
+    expect(await lab.isVisible()).toBe(true);
+    const box = (await lab.boundingBox())!;
+    expect(box.y).toBeLessThan(140);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(await page.locator('header.top nav a', { hasText: 'Companies' }).isVisible()).toBe(true);
+    await lab.click();
+    await page.waitForURL(/\/lab\//);
     await clean();
   });
 

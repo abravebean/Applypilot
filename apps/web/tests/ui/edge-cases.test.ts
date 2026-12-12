@@ -57,6 +57,18 @@ describe('edge cases', () => {
     await clean();
   });
 
+  it('with a resume, the job page shows a recruiter scan for the exact role title and company', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.ats-box .ats li').count()).toBe(2);
+    expect(await page.locator('.ats-box').textContent()).toMatch(/Role title|exact title/);
+    await clean();
+  });
+
   it('pressing Save while a resume is being tailored doesn\'t interrupt it', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);

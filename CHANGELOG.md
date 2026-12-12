@@ -6,6 +6,12 @@ What changed for people using ApplyPilot, newest first.
 
 - More jobs, and only real ones: companies' Recruitee boards are now read too (alongside Greenhouse, Lever, Ashby, Workable and Workday). Every listing links straight to the company's own posting on its job system, so your application goes into the company's own tracker. Template and test postings, links that point anywhere else, and postings with common scam signs (message us on WhatsApp, pay for training, buy equipment with our check) are left out, and the same job listed on two boards shows once.
 
+- How it works now opens with a short demo GIF of Mission control and a five-step diagram.
+
+- Recruiter scan: the job page and Mission control check whether your resume names the exact role title and the company, and flag what is missing (all in your browser).
+- Mission control: one button adds every missing keyword and requirement you have and retries, for the best score (and Blade). Requirements can also be tapped one by one. Added for that run only, never saved.
+- Mission control: the derpy penguin sidekick is now called Choco, and on a good result (Ready for you, or fit 70+) Choco's cyber-ninja friend Blade slashes in to cheer you on.
+- On phones, the main menu no longer disappears: it shows as a row under the logo with Mission control first.
 - Mission control: a one-line intro to the ninja agents; tap a missing keyword you really have and retry to see the new match (it goes under "Added by you" for that run and is never saved); Waddles now gives the tips that need you.
 
 - Mission control report: calmer card layout and Waddles, a derpy penguin sidekick who sums up what your resume is missing in one line.

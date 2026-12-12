@@ -79,8 +79,15 @@ describe('mission control', () => {
     // What the person can act on sits under the verdict, not at the bottom of the page.
     // Metrics, then what's missing, then a button to the resume rewrite, which holds the download (First_Last_Resume.pdf).
     expect(await page.locator('#lab-report .kpis + .gapcard').count()).toBe(1);
-    // Waddles, the sidekick, says one line about the result.
-    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Waddles says: \S/);
+    // Recruiter scan: the exact role title and the company name, each found or missing.
+    expect(await page.locator('#lab-report .ats li').count()).toBe(2);
+    // Choco, the sidekick, says one line about the result; Blade the ninja shows up only on a good one.
+    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Choco says: \S/);
+    const fit = Number(await page.locator('#lab-report .blade b').textContent().catch(() => 'NaN'));
+    const good = (await page.locator('#lab-report .vc').textContent()) === 'Ready for you';
+    const blades = await page.locator('#lab-report .blade').count();
+    if (blades) expect(await page.locator('#lab-report .blade .wd-say').textContent()).toMatch(/^Blade says: strong match/);
+    if (blades && !good) expect(fit).toBeGreaterThanOrEqual(70);
     // Tap a missing keyword, retry: it moves to "Added by you" and is no longer missing.
     const chip = page.locator('#lab-report button[data-add]').first();
     const skill = (await chip.getAttribute('data-add'))!;
@@ -90,7 +97,16 @@ describe('mission control', () => {
     await page.waitForFunction((s) => document.querySelector('#lab-report .added')?.textContent?.includes(s), skill, { timeout: 20_000 });
     await done(page);
     expect(await page.locator(`#lab-report button[data-add="${skill}"]`).count()).toBe(0);
-    expect(await page.locator('#lab-report .wd-say').textContent()).toMatch(/skills matched went \d+ → \d+ of \d+/);
+    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/skills matched went \d+ → \d+ of \d+/);
+    await page.click('#lab-undo');
+    await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
+    // "I have all of these" adds every missing keyword and requirement in one go and retries: nothing is left missing.
+    const missingReqs = await page.locator('#lab-report button[data-addreq]').count();
+    await page.click('#lab-add-all');
+    await page.waitForFunction(() => document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
+    expect(await page.locator('#lab-report button[data-add]').count()).toBe(0);
+    expect(await page.locator('#lab-report .gapcard').textContent()).toContain('Every skill the posting names is on the resume.');
+    if (missingReqs) expect(await page.locator('#lab-report button[data-addreq]').count()).toBeLessThan(missingReqs);
     await page.click('#lab-undo');
     await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
     await page.click('#lab-report a.rewrite');
@@ -163,7 +179,7 @@ describe('mission control', () => {
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
-    expect((await res.body()).length).toBeLessThan(62_000); // budget raised 60k→62k for click-to-add keywords; the engine still loads separately
+    expect((await res.body()).length).toBeLessThan(63_000); // budget raised 60k→62k for click-to-add keywords, 63k for add-all and requirements; the engine still loads separately
     await clean();
   });
 
