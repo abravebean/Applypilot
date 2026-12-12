@@ -343,6 +343,7 @@ write(
 <p id="lab-target" class="lab-target"></p>
 <nav id="lab-jump" class="lab-jump" aria-label="Mission sections" hidden></nav>
 <section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><div id="lab-act" class="lab-act" hidden></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
+<p class="arena-intro"><span class="jp" lang="ja">忍</span> Meet the twelve mighty ninja agents who gracefully protect the land. Each one checks one part of your application, and together they take down the Oni-Ninja of bad applications.</p>
 <section id="lab-arena" class="lab-arena" aria-label="Agents at work"><div class="rain" aria-hidden="true"></div>
 <ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol><div id="lab-radar" class="radar" aria-hidden="true"></div></section>
 <div class="lab-grid">
@@ -353,7 +354,7 @@ write(
 <section class="wrap lab-how"><h2>What is real here</h2><ul>
 <li><strong>The rules are the product’s own.</strong> The same TypeScript the site, the Chrome extension and the form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
 <li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. An evidence matrix the optimizer never sees then checks its page (an independent check with a bootstrap interval, reported even when the gain is zero or negative), and a critic uses that matrix to ask for proof of any must-have the page leaves out.</li>
-<li><strong>Nothing is written.</strong> Every candidate is a choice of the resume’s own lines, and the validator refuses any line that isn’t word for word.</li>
+<li><strong>Nothing is written.</strong> Every candidate is a choice of the resume’s own lines, and the validator refuses any line that isn’t word for word. The only exception is a skill you add yourself by tapping a missing keyword: it goes under “Added by you” for that run, is never saved, and should be one you really have.</li>
 <li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No AI service is called. The optional neural model only scores how well a resume line proves a requirement; it never writes a word, and its cross-validated accuracy on a labelled set is shown next to the word-overlap matcher’s, and since its calls aren’t reliable enough to decide on their own, its pairings are suggestions you confirm.</li>
 </ul></section>
 </div>

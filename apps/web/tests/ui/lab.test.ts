@@ -81,6 +81,18 @@ describe('mission control', () => {
     expect(await page.locator('#lab-report .kpis + .gapcard').count()).toBe(1);
     // Waddles, the sidekick, says one line about the result.
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Waddles says: \S/);
+    // Tap a missing keyword, retry: it moves to "Added by you" and is no longer missing.
+    const chip = page.locator('#lab-report button[data-add]').first();
+    const skill = (await chip.getAttribute('data-add'))!;
+    await chip.click();
+    expect(await chip.getAttribute('aria-pressed')).toBe('true');
+    await page.click('#lab-retry');
+    await page.waitForFunction((s) => document.querySelector('#lab-report .added')?.textContent?.includes(s), skill, { timeout: 20_000 });
+    await done(page);
+    expect(await page.locator(`#lab-report button[data-add="${skill}"]`).count()).toBe(0);
+    expect(await page.locator('#lab-report .wd-say').textContent()).toMatch(/skills matched went \d+ → \d+ of \d+/);
+    await page.click('#lab-undo');
+    await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
     await page.click('#lab-report a.rewrite');
     expect(await page.locator('#panel-proof.flash h3').textContent()).toContain('Resume rewrite');
     expect(await page.locator('#lab-pdf-note').textContent()).toMatch(/Saves as [A-Za-z]+_[A-Za-z]+_Resume\.pdf/);
@@ -151,7 +163,7 @@ describe('mission control', () => {
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
-    expect((await res.body()).length).toBeLessThan(60_000);
+    expect((await res.body()).length).toBeLessThan(62_000); // budget raised 60k→62k for click-to-add keywords; the engine still loads separately
     await clean();
   });
 

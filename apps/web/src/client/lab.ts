@@ -90,7 +90,17 @@ const modelChoice = (): Engine | null =>
 
 // ---------------------------------------------------------------- inputs
 
+/** Skills the person clicked to say "I have this": added to the resume for the retry (and the rewrite), never saved. */
+let added: string[] = [];
+let lastScore: number | null = null;
+let fromScore: number | null = null;
+const withAdded = (p: LabPerson): LabPerson =>
+  added.length ? { ...p, master: { ...p.master, skills: [...p.master.skills, { category: 'Added by you', items: added }] } } : p;
 async function personFor(choice: string): Promise<LabPerson | null> {
+  const p = await basePerson(choice);
+  return p && withAdded(p);
+}
+async function basePerson(choice: string): Promise<LabPerson | null> {
   if (choice === 'mine') {
     const r = getResume();
     const p = getProfile();
@@ -290,7 +300,7 @@ function onHeatAll(e: Event) {
 function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><p class="muted small">${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Waddles says: </span>${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
     return `<li><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="false">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
@@ -509,15 +519,20 @@ ${gapsCard(m)}
 }
 
 /** Waddles: an original, derpy penguin sidekick with one line about the result. Decoration only: it repeats what the report says. */
-const WADDLES = `<svg class="wd-svg" viewBox="0 0 120 140" aria-hidden="true"><path d="M60 10c30 0 46 26 46 58 0 36-16 66-46 66S14 104 14 68C14 36 30 10 60 10z" fill="#141418"/><path d="M60 52c22 0 34 18 34 40 0 24-14 38-34 38S26 116 26 92c0-22 12-40 34-40z" fill="#f8fafc"/><g class="wd-eyes"><circle cx="40" cy="44" r="9" fill="#fff"/><circle cx="40" cy="44" r="5.5" fill="#141418"/><circle cx="82" cy="46" r="9" fill="#fff"/><circle cx="82" cy="46" r="5.5" fill="#141418"/></g><path d="M52 56c4-4 14-4 18 0 0 6-4 10-9 10s-9-4-9-10z" fill="#fca5a5"/><path d="M16 78c-8 4-12 12-10 22 6-2 10-8 12-14z" fill="#141418"/><path d="M104 78c8 4 12 12 10 22-6-2-10-8-12-14z" fill="#141418"/><path d="M44 132h12l-2 5H42zM64 132h12l2 5H66z" fill="#fb923c"/><path d="M24 26c4-12 20-18 36-18" fill="none" stroke="#22d3ee" stroke-width="3"/><circle cx="22" cy="30" r="5" fill="#22d3ee"/></svg>`;
+const WADDLES = `<img class="wd-svg" src="${base}waddles.svg" alt="" width="104" height="121">`;
 function waddles(m: Mission, call: string): string {
   const miss = m.asked.filter((a) => !a.have).map((a) => a.skill);
-  const line = m.checks.length
+  const was = fromScore;
+  const have = m.asked.length - miss.length;
+  lastScore = have;
+  const line = was !== null && was !== have
+    ? `ooh! skills matched went <b>${was} → ${have} of ${m.asked.length}</b> (fit ${m.fit.score}). only keep what you really have, ok? 🐟`
+    : m.checks.length
     ? `uh oh. ${esc(m.checks[0]!.title.toLowerCase())}. can't waddle past that 🧊`
     : miss.length > 1
-      ? `uhh… you forgot <b>${esc(miss[0]!)}</b>. and ${esc(miss[1]!)}${miss.length > 2 ? '. and more' : ''}. it's ok, I forget my keys too 🐟`
+      ? `uhh… you forgot <b>${esc(miss[0]!)}</b>. and ${esc(miss[1]!)}. have one? tap it, then retry 🐟`
       : miss.length === 1
-        ? `just <b>${esc(miss[0]!)}</b> missing! so close 🐟`
+        ? `just <b>${esc(miss[0]!)}</b> missing! have it? tap it, then retry 🐟`
         : call === 'apply'
           ? 'every skill is on there?? you\'re basically a penguin 🐧'
           : 'skills look good! the details below need a peek 👀';
@@ -539,10 +554,28 @@ function gapsCard(m: Mission): string {
   const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   return `<div class="gapcard">
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 6).map((k) => `<li class="chip miss c-${k.context}">${esc(k.skill)}</li>`).join('')}${kw.length > 6 ? `<li class="muted small">+${kw.length - 6} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}</div>
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul><p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length ? `<p class="added small">Added by you: ${added.map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 <div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 3).map((r) => `<li>${esc(cut(r, 110))}</li>`).join('')}${reqs.length > 3 ? `<li class="muted">+${reqs.length - 3} more (Copy gets them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
 <div class="gc-col gc-meta"><h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
 </div>`;
+}
+/** Click a missing keyword to say "I have this", then retry: the skill goes on the resume for this run only. */
+function onAdd(e: Event) {
+  const t = e.target as HTMLElement;
+  const chip = t.closest<HTMLButtonElement>('button[data-add]');
+  if (chip) {
+    chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+    const n = document.querySelectorAll('#lab-report button[data-add][aria-pressed="true"]').length;
+    const row = document.querySelector<HTMLElement>('#lab-report .add-row')!;
+    row.hidden = !n;
+    row.querySelector('span')!.textContent = String(n);
+    return;
+  }
+  if (t.closest('#lab-retry') || t.closest('#lab-undo')) {
+    fromScore = lastScore;
+    added = t.closest('#lab-undo') ? [] : [...new Set([...added, ...[...document.querySelectorAll<HTMLButtonElement>('#lab-report button[data-add][aria-pressed="true"]')].map((b) => b.dataset.add!)])];
+    void launch(false);
+  }
 }
 async function onCopy(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.copy');
@@ -731,6 +764,7 @@ function init() {
   const sel = $<HTMLSelectElement>('#lab-person');
   // With a resume saved, it's already in the list, so the dare to add one goes away.
   if (getResume()) $('#lab-dare').hidden = true;
+  else $('#lab-dare').insertAdjacentHTML('afterbegin', `<img class="wd-mini" src="${base}waddles.svg" alt="" width="32" height="37">`);
   sel.innerHTML = PERSONAS.map((p) => `<option value="${p.id}">${esc(p.label)} (fictional)</option>`).join('') + (getResume() ? '<option value="mine">My resume (saved in this browser)</option>' : '');
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="src"]')) r.addEventListener('change', syncSource);
   const job = params.get('job');
@@ -746,10 +780,13 @@ function init() {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-run]');
     if (!b) return;
     $<HTMLSelectElement>('#lab-saved-job').value = b.dataset.run!;
+    added = [];
+    fromScore = null;
     void launch(true);
   });
   $('#lab-stage').addEventListener('click', onJudge);
   $('#lab-report').addEventListener('click', (e) => void onCopy(e));
+  $('#lab-report').addEventListener('click', onAdd);
   $('#lab-report').addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rewrite');
     const sec = document.getElementById('panel-proof');
@@ -765,6 +802,8 @@ function init() {
   pauseOffscreen($('#lab-arena'));
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    added = [];
+    fromScore = null;
     void launch(true);
   });
   document.body.dataset.ready = '1';

@@ -710,3 +710,12 @@ body[data-mission] .stg li { animation: none; }
 @keyframes wd-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 @media (max-width: 600px) { .wd-svg { width: 72px; } .wd-say { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .wd-svg, .wd-eyes { animation: none; } }
+.arena-intro { margin: 0 0 8px; font-size: 14px; color: #c7d2fe; }
+.arena-intro .jp { color: #22d3ee; font-weight: 700; margin-right: 4px; text-shadow: 0 0 8px rgba(34,211,238,.6); }
+.gapcard button.chip { font: inherit; font-size: 12px; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.gapcard button.chip:hover { transform: translateY(-1px); box-shadow: 0 0 10px rgba(232,121,249,.4); }
+.gapcard button.chip[aria-pressed="true"] { background: rgba(52,211,153,.18); color: #bbf7d0; border-color: #34d399; }
+.add-row { margin: 10px 0 0; } .added { margin: 8px 0 0; color: #bbf7d0; }
+.wd-tip { display: flex; gap: 10px; align-items: flex-start; }
+.wd-tip p { margin: 0; padding: 8px 12px; border-radius: 12px; background: #0b0820; border: 1px solid rgba(232,121,249,.5); }
+.wd-mini { flex: none; height: auto; vertical-align: middle; margin-right: 6px; }
