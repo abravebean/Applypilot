@@ -30,7 +30,7 @@ export function normalize(text: string): string {
   return text
     .trim()
     .normalize('NFKC')
-    .replace(/[\t\n\r\f\v\u0085  ]/g, ' ')
+    .replace(/[\t\n\r\f\v\u0085\u2028\u2029]/g, ' ')
     .replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f]/g, '');
 }
 
