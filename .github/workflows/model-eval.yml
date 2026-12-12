@@ -1,17 +1,17 @@
 name: Model eval (lab)
-# Scores candidate on-device models on Mission control's labelled set with the lab's own calibration.
-# Reads public model files from the Hugging Face hub; writes nothing to the site.
+# Scores candidate on-device models on Mission control's labelled set with the lab's own calibration, and checks the
+# site's tokenizer for the pinned NLI model against the Hugging Face one. Reads public model files; writes nothing.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['apps/web/scripts/model-eval/**', 'apps/web/scripts/fetch-nli.py', '.github/workflows/model-eval.yml']
+    paths: ['apps/web/scripts/model-eval/**', 'apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/embed/unigram.ts', '.github/workflows/model-eval.yml']
 permissions:
   contents: read
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +21,10 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy huggingface_hub
       - run: node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
-      - run: python -I apps/web/scripts/model-eval/score.py /tmp/pairs.json /tmp/scores
-      - run: node apps/web/scripts/model-eval/report.ts /tmp/scores
-      - run: python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --print
+      - run: python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out /tmp/nli
+      - run: node apps/web/scripts/model-eval/check-tokenizer.ts /tmp/nli
+      - name: Score candidates
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python -I apps/web/scripts/model-eval/score.py /tmp/pairs.json /tmp/scores
+          node apps/web/scripts/model-eval/report.ts /tmp/scores

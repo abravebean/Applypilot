@@ -14,9 +14,9 @@ import hashlib, json, shutil, sys, tempfile
 from pathlib import Path
 
 REPO = "Xenova/nli-deberta-v3-small"
-REVISION = ""  # pinned commit of REPO
-MODEL_SHA256 = ""  # onnx/model_quantized.onnx; must equal NLI_SHA256 in src/lab/embed/card.ts
-TOKENIZER_SHA256 = ""  # tokenizer.json
+REVISION = "6bc2a55c7c0f7e2bc68de60bb248e523e2612abb"  # pinned commit of REPO
+MODEL_SHA256 = "4edae6adf6ef735d3983a052113e8a235da2e9ac6a6cadf33f3fc088117e6051"  # onnx/model_quantized.onnx; must equal NLI_SHA256 in src/lab/embed/card.ts
+TOKENIZER_SHA256 = "a86f883318afa11c8c10466f1bf4efaeb6ded28a52cbe57217a8fa0d0a2a87df"  # tokenizer.json
 TOKEN_CHECK = [
     "Kubernetes, Terraform & CI/CD (AWS)", "Résumé naïve café — façade", "p95 latency 820ms→140ms", "C++/C# .NET; Node.js@18",
     "ICU RN, BLS/ACLS, CCRN", "don't won't can't", "日本語のテキスト", "e-mail: first.last@example.com", "\tTabs\nand  spaces ",
