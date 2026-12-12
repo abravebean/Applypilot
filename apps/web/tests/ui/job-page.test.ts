@@ -72,6 +72,10 @@ describe('job page', () => {
   it('a malformed id, a closed job, and a network failure each get a plain message', async () => {
     const { page, clean } = await open(browser, '/job/?id=<script>');
     await expect.poll(() => page.locator('h1').textContent()).toBe('Job not found');
+    // A well-formed id we never had is "not found", not blamed on the company.
+    await page.goto(`${base()}/job/?id=doesnotexist123`);
+    await expect.poll(() => page.locator('h1').textContent()).toBe('Job not found');
+    expect(await page.title()).toBe('Job not found · ApplyPilot');
     // A job saved earlier that has since closed (its file is gone) still shows what it was.
     await page.evaluate(() =>
       localStorage.setItem('ap.tracked.v1', JSON.stringify({ zzzzzzzz9: { state: 'saved', day: '2026-01-01', job: { id: 'zzzzzzzz9', title: 'Night Baker', company: 'Crumb Co', location: 'Austin, TX' } } })),
