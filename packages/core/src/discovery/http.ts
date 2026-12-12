@@ -39,6 +39,8 @@ export interface RateLimitGroup {
 export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   { hostSuffix: 'myworkdayjobs.com', minIntervalMs: 3000 },
   { hostSuffix: 'myworkdaysite.com', minIntervalMs: 3000 },
+  // Every company's board is its own subdomain of one Recruitee backend.
+  { hostSuffix: 'recruitee.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {

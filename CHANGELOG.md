@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- More jobs, and only real ones: companies' Recruitee boards are now read too (alongside Greenhouse, Lever, Ashby, Workable and Workday). Every listing links straight to the company's own posting on its job system, so your application goes into the company's own tracker. Template and test postings, links that point anywhere else, and postings with common scam signs (message us on WhatsApp, pay for training, buy equipment with our check) are left out, and the same job listed on two boards shows once.
+
 - How it works now opens with a short demo GIF of Mission control and a five-step diagram.
 
 - Recruiter scan: the job page and Mission control check whether your resume names the exact role title and the company, and flag what is missing (all in your browser).

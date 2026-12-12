@@ -23,7 +23,7 @@ describe('job page', () => {
     expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80k', Field: 'Finance & accounting' });
     expect(await page.locator('.desc').textContent()).toContain('QuickBooks');
     const apply = page.locator('.job-actions a.btn.solid');
-    expect(await apply.getAttribute('href')).toBe('https://jobs.example.com/acct');
+    expect(await apply.getAttribute('href')).toBe('https://apply.workable.com/ledger/j/acct');
     expect(await apply.getAttribute('target')).toBe('_blank');
     expect(await apply.getAttribute('rel')).toContain('noopener');
     // The breadcrumb goes back to the list; the company link lists only that company.

@@ -6,6 +6,7 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, statesIn, workplaceFrom } from './classify.ts';
 import type { Robots } from './robots.ts';
 import { hostOf, READERS } from './sources/index.ts';
+import { trustedUrl, untrustedReason } from './trust.ts';
 import { seedKey, type BoardRead, type BoardState, type Exclusions, type IndexedJob, type Seed } from './types.ts';
 
 export const MAX_DESCRIPTION = 8000;
@@ -43,6 +44,8 @@ export interface CrawlReport {
   boardsTruncated: number;
   boardsExcluded: number;
   jobsSeen: number;
+  /** Postings left out: off-board links, template postings, scam asks. */
+  jobsFiltered: number;
   newJobs: number;
   requests: number;
   rateLimited: string[];
@@ -75,16 +78,22 @@ export function cleanLocation(raw: string): string {
 }
 
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
-export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number } {
+export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number } {
   const key = seedKey(seed);
   const company = (read.company || seed.name || prev?.company || nameFromSlug(seed.slug.split('/')[0]!)).trim();
   const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
   const seen = new Set<string>();
   const jobs: IndexedJob[] = [];
   let newCount = 0;
+  let filtered = 0;
   for (const p of read.postings) {
     const title = p.title?.trim();
     if (!title || !p.url) continue;
+    // Off-board links, template postings and scam asks never reach the index.
+    if (untrustedReason(seed, p)) {
+      filtered++;
+      continue;
+    }
     const id = jobId(key, p.sourceJobId);
     if (seen.has(id)) continue;
     seen.add(id);
@@ -111,7 +120,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       yearsMin: extractYearsRequired(description),
       skills: [...findSkills(`${title}\n${description}`)].sort(),
       description,
-      url: p.url,
+      url: trustedUrl(seed, p)!,
       postedAt: p.postedAt ?? old?.postedAt ?? null,
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
@@ -121,7 +130,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
   // A capped read (Workday and SmartRecruiters stop after a set number of pages) didn't reach every job:
   // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them.
   if (read.truncated) for (const old of prev?.jobs ?? []) if (!seen.has(old.id)) jobs.push(old);
-  return { company, jobs, newCount };
+  return { company, jobs, newCount, filtered };
 }
 
 /** The first URL a reader requests, checked against robots.txt before reading. */
@@ -138,6 +147,8 @@ export function probeUrl(seed: Seed): string {
       return `https://api.smartrecruiters.com/v1/companies/${s}/postings?limit=100&offset=0`;
     case 'workable':
       return `https://apply.workable.com/api/v1/widget/accounts/${s}?details=true`;
+    case 'recruitee':
+      return `https://${s}.recruitee.com/api/offers/`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
@@ -163,6 +174,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     boardsTruncated: 0,
     boardsExcluded: 0,
     jobsSeen: 0,
+    jobsFiltered: 0,
     newJobs: 0,
     requests: 0,
     rateLimited: [],
@@ -234,6 +246,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       }
       report.boardsRead++;
       report.jobsSeen += indexed.jobs.length;
+      report.jobsFiltered += indexed.filtered;
       report.newJobs += indexed.newCount;
     } catch (err) {
       const status = err instanceof HttpError ? err.status : null;
@@ -275,7 +288,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   report.rateLimited = opts.http.rateLimitedGroups();
   report.elapsedMs = clock() - start;
   log(
-    `${today}: read ${report.boardsRead}/${report.boardsPlanned} boards, ${report.jobsSeen} jobs (${report.newJobs} new); ` +
+    `${today}: read ${report.boardsRead}/${report.boardsPlanned} boards, ${report.jobsSeen} jobs (${report.newJobs} new, ${report.jobsFiltered} left out as untrusted); ` +
       `${report.boardsFailed} failed, ${report.boardsGone} gone, ${report.boardsBlockedByRobots} blocked by robots.txt, ` +
       `${report.boardsNotReached} not reached (kept for next run), ${report.boardsBackedOff} backed off, ${report.boardsTruncated} capped; ${report.requests} requests in ${Math.round(report.elapsedMs / 1000)}s`,
   );
