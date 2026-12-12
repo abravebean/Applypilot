@@ -76,6 +76,10 @@ describe('filters', () => {
     const f = { ...DEFAULT_FILTERS };
     expect(matches(job({}), { ...f, q: 'nurse dallas' }, today)).toBe(true);
     expect(matches(job({}), { ...f, q: 'nurse austin' }, today)).toBe(false);
+    // Non-Latin or symbol-only searches are searched for, not ignored (they used to return every job).
+    expect(matches(job({}), { ...f, q: '日本語' }, today)).toBe(false);
+    expect(matches(job({}), { ...f, q: '🚀' }, today)).toBe(false);
+    expect(matches(job({}), { ...f, q: '!!!' }, today)).toBe(false);
     expect(matches(job({ country: 'intl' }), f, today)).toBe(false);
     expect(matches(job({ country: 'intl' }), { ...f, region: 'any' }, today)).toBe(true);
     expect(matches(job({ pay: { min: 30, max: 45, period: 'hour' } }), { ...f, payMin: 80000 }, today)).toBe(true);

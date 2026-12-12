@@ -59,6 +59,9 @@ describe('classify', () => {
     expect(countryOf(['New York, NY'])).toBe('us');
     expect(countryOf(['Remote, United States'])).toBe('us');
     expect(countryOf(['London, UK'])).toBe('intl');
+    // "Non USA" is not the US.
+    expect(countryOf(['Mexico City, NOAM (Non USA)'])).toBe('intl');
+    expect(countryOf(['Remote - Non-US'])).toBe('unknown');
     expect(countryOf(['San Francisco, CA', 'Toronto, Canada'])).toBe('mixed');
     expect(countryOf([])).toBe('unknown');
   });
