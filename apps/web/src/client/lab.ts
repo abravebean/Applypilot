@@ -5,7 +5,7 @@
  * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
  * or sent anywhere.
  */
-import { decodeIndex, esc, safeUrl, type IndexFile, type Job } from '../shared.ts';
+import { decodeIndex, esc, postedLabel, safeUrl, type IndexFile, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
@@ -202,7 +202,6 @@ function ring(score: number, label: string) {
   return `<svg viewBox="0 0 100 100" class="ring" role="img" aria-label="${esc(label)}: ${score} out of 100"><circle cx="50" cy="50" r="42" class="rt"/><circle cx="50" cy="50" r="42" class="rv" style="stroke-dasharray:${((score / 100) * c).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
 }
 
-const bar = (x: number, label: string) => `<span class="mbar" role="img" aria-label="${esc(label)} ${Math.round(x * 100)}%"><i style="width:${Math.round(x * 100)}%"></i></span>`;
 
 /** Every page the optimizer scored (binned), its Pareto front, the production default and the pick. */
 function pareto(m: Mission) {
@@ -335,10 +334,11 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
   swarm: (m) => {
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
-    return `<h3>Strategy swarm <span class="pill">simulated screeners</span></h3>
-<div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Strategy</th><th scope="col" class="m-hide">Keywords</th><th scope="col" class="m-hide">Manager</th><th scope="col" class="m-hide">Skim</th><th scope="col">Score</th><th scope="col">Wins</th></tr></thead><tbody>
-${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="row">${esc(c.name)}<span class="muted small">${esc(c.idea)}</span></th><td class="m-hide">${bar(c.screen.ats, 'Keywords')}</td><td class="m-hide">${bar(c.screen.manager, 'Manager')}</td><td class="m-hide">${bar(c.screen.skim, 'Skim')}</td><td class="num">${c.valid ? c.screen.total : '✕'}</td><td class="num">${c.wins}</td></tr>`).join('')}
-</tbody></table></div><p class="muted small">${s.votes} head-to-head votes from three deterministic screeners: a keyword screen, a hiring manager who wants on-topic results, and a six-second skim. They are not people and promise no outcome.</p>`;
+    const top = Math.max(1, ...rows.map((c) => c.screen.total));
+    return `<h3>Strategy swarm</h3><p class="muted small">5 ways to build the page, scored by 3 simulated screeners.</p>
+<table class="board-t swarm-t"><thead><tr><th scope="col">Strategy</th><th scope="col">Score</th><th scope="col">Wins</th></tr></thead><tbody>
+${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="row" title="${esc(c.idea)}">${esc(c.name)}${c.id === s.champion ? ' <span class="pill ok">winner</span>' : ''}</th><td>${c.valid ? `<span class="sbar"><i style="width:${Math.round((100 * c.screen.total) / top)}%"></i></span><span class="num">${c.screen.total}</span>` : '<span class="muted">didn’t fit</span>'}</td><td class="num">${c.wins}</td></tr>`).join('')}
+</tbody></table><details class="mc-more"><summary>How it’s scored</summary><p class="muted small">${s.votes} head-to-head votes from three deterministic screeners: a keyword screen, a hiring manager who wants on-topic results, and a six-second skim. They are not people and promise no outcome.</p></details>`;
   },
   optimizer: (m) => {
     const o = m.optimum;
@@ -472,6 +472,7 @@ function report(m: Mission, fast: boolean) {
     m.unsure.length && m.coverage?.byModel ? `${plural(m.unsure.length, 'pairing')} for you to judge` : '',
   ].filter(Boolean).join(' · ');
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
+${gapsCard(m)}
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
@@ -485,6 +486,44 @@ function report(m: Mission, fast: boolean) {
   const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
   $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
   $('#lab-jump').hidden = false;
+}
+
+/**
+ * What the person needs first, once the agents are done: the keywords and requirements the resume doesn't show
+ * (each list one click to copy), the risk line, the odds and when the job was posted.
+ */
+function gapsCard(m: Mission): string {
+  const kw = [...m.asked].filter((a) => !a.have).sort((a, b) => Number(a.context !== 'required') - Number(b.context !== 'required') || b.weight - a.weight);
+  const reqs = [...new Set([...m.critic.gaps, ...m.fit.gaps])];
+  const o = m.odds;
+  const risk = m.checks.length
+    ? `<p class="stopline"><strong>${plural(m.checks.length, 'deal-breaker')}:</strong> ${m.checks.map((c) => esc(c.title)).join('; ')}</p>`
+    : '<p class="okline">No deal-breakers: no clearance, citizenship, sponsorship, degree-only or spam wording.</p>';
+  const odds = !o ? 'Odds skipped (needs your work-authorization answers)' : o.kind === 'excluded' ? 'Excluded by a deal-breaker' : `${o.odds.toFixed(1)}× a typical application · ${esc(o.tier)}`;
+  const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
+  const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
+  return `<div class="gapcard">
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.map((k) => `<li class="chip miss c-${k.context}">${esc(k.skill)}</li>`).join('')}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}</div>
+<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.map((r) => `<li>${esc(cut(r, 140))}</li>`).join('')}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
+<div class="gc-col gc-meta"><h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
+</div>`;
+}
+async function onCopy(e: Event) {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.copy');
+  if (!b) return;
+  const text = b.dataset.copy ?? '';
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // No clipboard permission: select the text in a hidden box and copy that way.
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(t);
+    t.select();
+    document.execCommand('copy');
+    t.remove();
+  }
+  b.textContent = 'Copied';
+  setTimeout(() => (b.textContent = 'Copy'), 1500);
 }
 
 // ---------------------------------------------------------------- the run
@@ -622,6 +661,7 @@ function init() {
   }
   syncSource();
   $('#lab-stage').addEventListener('click', onJudge);
+  $('#lab-report').addEventListener('click', (e) => void onCopy(e));
   $('#lab-panels').addEventListener('click', onHeatAll);
   pauseOffscreen($('#lab-arena'));
   $('#lab-form').addEventListener('submit', (e) => {

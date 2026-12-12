@@ -37,6 +37,16 @@ describe('mission control', () => {
     expect(await page.locator('#lab-radar .beam').count()).toBe(12);
     expect(await page.locator('#lab-radar .boss-hp').getAttribute('aria-label')).toBe('Boss health 0%');
     expect(await page.locator('#lab-rail .agent .ar').first().textContent()).toBe('Posting reader');
+    // What's missing comes first: keywords and requirements, each one click to copy, then risk, odds and the posting date.
+    const gc = page.locator('#lab-report .gapcard');
+    expect(await gc.locator('h4').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('Missing keywords'), expect.stringContaining('Missing requirements'), 'Risk, odds and date']));
+    expect(await gc.textContent()).toContain('Posted:');
+    const copy = gc.locator('button.copy').first();
+    if (await copy.count()) {
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+      await copy.click();
+      await page.waitForFunction(() => document.querySelector('#lab-report button.copy')?.textContent === 'Copied');
+    }
     // What the person can act on sits under the verdict, not at the bottom of the page.
     expect(await page.locator('#lab-act #lab-pdf-top').isVisible()).toBe(true);
     // The evidence matrix shows its first five rows; the rest open on request.
