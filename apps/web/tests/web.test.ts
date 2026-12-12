@@ -108,6 +108,16 @@ describe('filters', () => {
     expect(filtersFromQuery(filtersToQuery({ ...f, roles: ['Registered Nurse', 'C++ Developer'] })).roles).toEqual(['Registered Nurse', 'C++ Developer']);
   });
 
+  it('"Best match" sorts by the resume match alone; without a resume it acts like relevance; in the URL', () => {
+    const a = job({ id: 'a', posted: '2026-12-09' });
+    const b = job({ id: 'b', posted: '2026-11-01' });
+    const c = job({ id: 'c', posted: '2026-12-05' });
+    const score: Record<string, number> = { a: 40, b: 90, c: 90 };
+    expect(sortJobs([a, b, c], { ...DEFAULT_FILTERS, sort: 'match' }, today, (j) => score[j.id]).map((j) => j.id)).toEqual(['c', 'b', 'a']);
+    expect(sortJobs([a, b, c], { ...DEFAULT_FILTERS, sort: 'match' }, today)[0]!.id).toBe('a');
+    expect(filtersFromQuery('?sort=match').sort).toBe('match');
+  });
+
   it('sorts newest, by pay, and by relevance (fresh first)', () => {
     const a = job({ id: 'a', posted: '2026-11-01' });
     const b = job({ id: 'b', posted: '2026-12-09', pay: { min: 50000, max: 60000, period: 'year' } });

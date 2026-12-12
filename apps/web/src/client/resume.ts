@@ -43,7 +43,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 function reviewView(p: MatchProfile, saved = false, master: MasterResume | null = getResume()?.master ?? null) {
   let skills = [...p.skills];
   root.innerHTML = `
-${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=rel">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
+${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
 <fieldset><legend>Skills on your resume</legend><div class="tags" id="skills"></div>
@@ -113,7 +113,7 @@ ${tailorFields(master, saved)}
       return;
     }
     // The button says "Save and see matches", so it goes straight to them (ranked for this resume).
-    location.assign(`${base}?sort=rel`);
+    location.assign(`${base}?sort=match`);
   });
 }
 

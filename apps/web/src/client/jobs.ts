@@ -45,6 +45,9 @@ let loaded = false;
 let f: Filters = filtersFromQuery(location.search);
 let shown = PAGE;
 const profile = getProfile();
+// "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
+if (profile) sortEl.add(new Option('Best match', 'match'), 0);
+else if (f.sort === 'match') f = { ...f, sort: 'rel' };
 const myFields = profile ? fieldsOf(profile) : undefined;
 const matchCache = new Map<string, Match>();
 
@@ -212,7 +215,7 @@ function apply(pushUrl: boolean) {
   shown = PAGE;
   const list = jobs.filter((j) => matches(j, f, day));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
-  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
+  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
   renderCounts();
   renderGroups(!pushUrl);

@@ -124,5 +124,5 @@ export async function addResume(page: Page, text = RESUME_TEXT) {
   await page.click('#use-text');
   await page.waitForSelector('#review');
   await page.click('text=Save and see matches');
-  await page.waitForURL(/\/\?sort=rel$/);
+  await page.waitForURL(/\/\?sort=match$/);
 }

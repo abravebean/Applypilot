@@ -123,7 +123,8 @@ export function hubOf(location: string, states: string[]): string {
 
 // ------------------------------------------------------------------ filters
 
-export type Sort = 'rel' | 'new' | 'pay';
+/** 'match' ranks by the resume match alone (only offered once a resume is saved; without one it acts like 'rel'). */
+export type Sort = 'rel' | 'new' | 'pay' | 'match';
 export type Posted = '' | '1' | '7' | '30';
 export type Kind = 'full' | 'part' | 'contract' | 'intern';
 export const KIND_LABELS: Record<Kind, string> = { full: 'Full-time', part: 'Part-time', contract: 'Contract', intern: 'Internship' };
@@ -177,7 +178,7 @@ export function filtersFromQuery(search: string): Filters {
     payMin: Math.max(0, Number(p.get('pay')) || 0),
     company: p.get('company') ?? '',
     region: p.get('region') === 'any' ? 'any' : 'us',
-    sort: sort === 'new' || sort === 'pay' ? sort : 'rel',
+    sort: sort === 'new' || sort === 'pay' || sort === 'match' ? sort : 'rel',
   };
 }
 
@@ -407,7 +408,11 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
   const out = [...jobs];
   if (f.sort === 'new') out.sort((a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title)); // '' (undated) sorts last
   else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || b.posted.localeCompare(a.posted));
-  else {
+  else if (f.sort === 'match' && matchOf) {
+    // Best match: the resume match score alone, newest first among equals.
+    const score = new Map(out.map((j) => [j.id, matchOf(j) ?? -1]));
+    out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || b.posted.localeCompare(a.posted));
+  } else {
     const score = new Map(out.map((j) => [j.id, relevance(j, f, today, matchOf?.(j))]));
     out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || b.posted.localeCompare(a.posted));
     // Spread companies out: each further job from the same company drops a little, so one company with

@@ -68,7 +68,7 @@ describe('resume', () => {
     await page.fill('input[name="states"]', 'tx, co, XX, texas');
     await page.locator('input[name="remote"]').uncheck();
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=rel$/);
+    await page.waitForURL(/\/\?sort=match$/);
     const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.profile.v1')!));
     expect(profile).toMatchObject({ years: 6, states: ['TX', 'CO'], remoteOk: false });
     expect(profile.skills).toContain('telemetry');
@@ -90,6 +90,21 @@ describe('resume', () => {
     const fit = await page.locator('#fit-h').textContent();
     expect(fit).toMatch(/\d+%/);
     expect((await page.locator('.ok-list').textContent())!.toLowerCase()).toContain('bls');
+    await clean();
+  });
+
+  it('offers a "Best match" sort once a resume is saved, and orders by the match score', async () => {
+    const { page, clean } = await open(browser, '');
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(await page.locator('#sort option[value="match"]').count()).toBe(0);
+    await addResume(page); // lands on ?sort=match
+    await listReady(page);
+    expect(await page.locator('#sort').inputValue()).toBe('match');
+    await expect.poll(() => page.locator('#count').textContent()).toContain('best matches for your resume first');
+    const scores = (await page.locator('.row-link .match').allTextContents()).map((t) => Number(t.replace(/\D/g, '')));
+    expect(scores.length).toBeGreaterThan(1);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
     await clean();
   });
 
@@ -164,7 +179,7 @@ describe('resume', () => {
     await page.fill('input[name="start-1"]', 'Jun 2015');
     await page.fill('input[name="end-1"]', '2018');
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=rel$/);
+    await page.waitForURL(/\/\?sort=match$/);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.experience[1])).toMatchObject({ start: '2015-06', end: '2018' });
     await clean();
   });

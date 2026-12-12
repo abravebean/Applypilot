@@ -145,7 +145,7 @@ describe('jobs site in a browser', () => {
     await page.fill('input[name="start-1"]', '2015-06');
     await page.fill('input[name="end-1"]', '2018-12');
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=rel$/);
+    await page.waitForURL(/\/\?sort=match$/);
     await page.goto(`${base}/?sort=rel`);
     await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('ranked'));
     await page.locator('.row-link').first().click();
