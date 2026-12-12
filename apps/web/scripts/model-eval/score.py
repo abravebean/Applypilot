@@ -14,7 +14,12 @@ CANDIDATES = [
     ("bge-small", "Xenova/bge-small-en-v1.5", "onnx/model_quantized.onnx", "bi-cls", "Represent this sentence for searching relevant passages: "),
     ("msmarco-ce", "Xenova/ms-marco-MiniLM-L-6-v2", "onnx/model_quantized.onnx", "ce", ""),
     ("nli-deberta-xsmall", "Xenova/nli-deberta-v3-xsmall", "onnx/model_quantized.onnx", "nli", ""),
-    ("nli-minilm", "Xenova/nli-MiniLM2-L6-H768", "onnx/model_quantized.onnx", "nli", ""),
+    ("all-minilm", "Xenova/all-MiniLM-L6-v2", "onnx/model_quantized.onnx", "bi", ""),
+    ("nli-deberta-small", "Xenova/nli-deberta-v3-small", "onnx/model_quantized.onnx", "nli", ""),
+    ("distilbert-mnli", "Xenova/distilbert-base-uncased-mnli", "onnx/model_quantized.onnx", "nli", ""),
+    ("mobilebert-mnli", "Xenova/mobilebert-uncased-mnli", "onnx/model_quantized.onnx", "nli", ""),
+    ("xtremedistil-zeroshot", "MoritzLaurer/xtremedistil-l6-h256-zeroshot-v1.1-all-33", "onnx/model_quantized.onnx", "nli", ""),
+    ("deberta-xsmall-zeroshot", "MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33", "onnx/model_quantized.onnx", "nli", ""),
 ]
 
 def feed(sess, enc):
