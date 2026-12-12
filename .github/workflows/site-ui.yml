@@ -52,7 +52,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: apps/web/.model-nli
-          key: nli-${{ hashFiles('apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/eval-set.ts') }}
+          key: nli-${{ hashFiles('apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/eval-set.ts', 'apps/web/scripts/model-eval/nli-eval-scores.ts', 'apps/web/src/lab/embed/nli.ts', 'apps/web/src/lab/embed/unigram.ts') }}
       - uses: actions/setup-python@v5
         if: steps.nli.outputs.cache-hit != 'true'
         with: { python-version: '3.12' }
@@ -63,6 +63,7 @@ jobs:
           python3 -m venv /tmp/nli-venv && /tmp/nli-venv/bin/pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy==2.2.1 huggingface_hub==0.27.1
           node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
           /tmp/nli-venv/bin/python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out apps/web/.model-nli
+          node apps/web/scripts/model-eval/nli-eval-scores.ts apps/web/.model-nli
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: UI tests in ${{ matrix.browser }}
         working-directory: apps/web

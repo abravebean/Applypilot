@@ -7,7 +7,8 @@ as the int8 ONNX export published at Xenova/nli-deberta-v3-small, pinned by revi
 It reads whether a resume line (premise) entails a requirement (hypothesis). Writes into --out, only after every
 check passes: model-int8.onnx, unigram.json (the tokenizer's pieces and scores), tokens.json (reference token ids
 from the Hugging Face tokenizer, to test the site's tokenizer against), eval-scores.json (entailment probability of
-each labelled pair, for the page's calibration) and nli.json (the card).
+each labelled pair from Python's runtime; scripts/model-eval/nli-eval-scores.ts then rewrites it with ONNX Runtime Web,
+the page's runtime) and nli.json (the card).
 Needs: pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy==2.2.1 huggingface_hub==0.27.1
 """
 import hashlib, json, shutil, sys, tempfile

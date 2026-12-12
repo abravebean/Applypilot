@@ -117,12 +117,12 @@ describe.skipIf(!hasNli)('on-device entailment model', () => {
     for (const [req, line, ids] of read('pairs-tokens.json') as Array<[string, string, number[]]>) expect(encodeUnigram(line, v, req)).toEqual(ids);
   });
 
-  it('scores pairs in ONNX Runtime Web like the build-time scores the page calibrates on', async () => {
+  it('scores pairs exactly like the build-time scores the page calibrates on (same runtime, one pair at a time)', async () => {
     const e = await load();
     const scores = read('eval-scores.json') as Record<string, number>;
     const some = Object.entries(scores).slice(0, 12).map(([k, s]) => [...k.split('\u0000'), s] as [string, string, number]);
     const got = await e.score(some.map(([r, l]) => [r, l]));
-    got.forEach((p, i) => expect(Math.abs(p - some[i]![2])).toBeLessThan(2e-3));
+    got.forEach((p, i) => expect(Math.abs(p - some[i]![2])).toBeLessThan(1e-5));
   }, 120_000);
 
   it('ranks proof above look-alikes and near misses far better than MiniLM; its calls count only if they clear the precision bar', () => {
@@ -156,8 +156,8 @@ describe.skipIf(!hasNli)('on-device entailment model', () => {
       const m = runMission(j, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', sem, engine: 'nli' });
       expect(m.engine).toBe('nli');
       expect(m.coverage!.byModel).toBe(m.matcher.informative);
-      // A proven requirement cites a line the entailment model actually read.
-      for (const pr of m.evidence.pairs.filter((x) => x.call === 'yes' && !x.listed)) {
+      // When its calls count, a proven requirement cites a line the entailment model actually read.
+      if (m.matcher.informative) for (const pr of m.evidence.pairs.filter((x) => x.call === 'yes' && !x.listed)) {
         expect(pairs.some(([r, u]) => r === m.evidence.reqs[pr.req]!.text && u === m.evidence.units[pr.unit!]!.text)).toBe(true);
       }
       expect(m.violations).toEqual([]);

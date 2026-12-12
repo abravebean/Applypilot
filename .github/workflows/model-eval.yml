@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['apps/web/scripts/model-eval/**', 'apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/embed/unigram.ts', '.github/workflows/model-eval.yml']
+    paths: ['apps/web/scripts/model-eval/**', 'apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/embed/unigram.ts', 'apps/web/src/lab/embed/nli.ts', '.github/workflows/model-eval.yml']
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,7 @@ jobs:
       - run: node apps/web/scripts/model-eval/check-tokenizer.ts /tmp/nli
       - name: The pinned model through the lab calibration
         run: |
+          node apps/web/scripts/model-eval/nli-eval-scores.ts /tmp/nli
           mkdir -p /tmp/one && python3 -c "import json;s=json.load(open('/tmp/nli/eval-scores.json'));json.dump({'name':'nli-deberta-small-pinned','bytes':0,'scores':s},open('/tmp/one/x.json','w'))"
           node apps/web/scripts/model-eval/report.ts /tmp/one
       - name: Score candidates
