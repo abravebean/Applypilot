@@ -131,7 +131,7 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
-<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a><a class="nav-lab" href="${BASE}lab/">Mission control</a></nav>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a><a class="nav-lab" href="${BASE}lab/"><span class="live" aria-hidden="true"></span><span class="t"><span class="en">Mission control</span><span class="jp" aria-hidden="true">ミッション管制</span></span><span class="tip" aria-hidden="true">12 agents ready</span></a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Match my resume</a></div>
 </div></header>
 <main id="main">${opts.body}</main>

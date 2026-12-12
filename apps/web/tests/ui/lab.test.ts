@@ -17,6 +17,8 @@ describe('mission control', () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
     await page.waitForSelector('body[data-ready="1"]');
     expect(await page.locator('#lab-person option').count()).toBe(3);
+    // The top-bar button keeps its plain name for screen readers (the katakana and the tip are decoration).
+    expect(await page.getByRole('link', { name: 'Mission control', exact: true }).first().isVisible()).toBe(true);
     await page.click('#lab-go');
     await done(page);
     expect(await page.locator('#lab-rail .agent.done').count()).toBe(12);
