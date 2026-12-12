@@ -157,8 +157,9 @@ export async function renderCoverLetterPdf(letter: { text: string }, name: strin
   return { pdf, pages: doc.getPageCount() };
 }
 
-/** A file name a recruiter would recognise: First-Last-Resume-Company.pdf */
-export function resumeFileName(name: string, company: string): string {
-  const clean = (s: string) => s.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
-  return `${clean(name) || 'My'}-Resume-${clean(company) || 'Job'}.pdf`;
+/** A file name a recruiter would recognise: First_Last_Resume.pdf (first and last name only; Resume.pdf without one). */
+export function resumeFileName(name: string): string {
+  const words = name.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).filter(Boolean);
+  const who = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return `${[...who, 'Resume'].join('_')}.pdf`;
 }

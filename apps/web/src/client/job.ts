@@ -67,7 +67,7 @@ async function tailor(d: Detail) {
       // Only a resume that passed every check gets a letter: the letter is built from its lines.
       const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company }, renderCoverLetterPdf) : null;
       const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone } : null;
-      tailored = { out: res, url, file: resumeFileName(stored.master.contact.name, d.company), letter };
+      tailored = { out: res, url, file: resumeFileName(stored.master.contact.name), letter };
     }
   } catch {
     tailorProblems = [];

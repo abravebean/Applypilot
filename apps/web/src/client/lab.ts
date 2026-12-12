@@ -360,9 +360,9 @@ ${rows.map((c) => `<tr class="${c.id === s.champion ? 'champ' : ''}"><th scope="
 ${c.loadBearing.length ? `<p class="small"><strong>Load-bearing lines</strong> (remove one and a requirement loses its proof):</p><ul class="gaps lb">${c.loadBearing.map((l) => `<li>“${esc(cut(l.line, 70))}” holds up “${esc(cut(l.req, 50))}” <span class="muted">(−${l.drop})</span></li>`).join('')}</ul>` : ''}
 ${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (nothing is invented; these are yours to address):</p><ul class="gaps">${c.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}</div></div>`;
   },
-  proof: (m) => `<h3>Every line is yours <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'refused' : 'validator passed'}</span></h3>
+  proof: (m) => `<h3>Resume rewrite <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'refused' : 'validator passed'}</span></h3><p class="muted small">${plural(m.provenance.length, 'line')} picked and ordered for this job from your own resume. Every line is yours, word for word; nothing is invented.</p>
 <ol class="prov">${m.provenance.map((p) => `<li class="${p.ok ? '' : 'bad'}"><span class="pw">${esc(p.where)}</span><span class="pt">${esc(p.text)}</span><span class="ps">${p.ok ? '✓' : '✕'} ${esc(p.source)}</span></li>`).join('')}</ol>
-<div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download tailored resume (PDF)</button><span class="muted small" id="lab-pdf-note" role="status"></span></div>`,
+<div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download resume (PDF)</button><span class="muted small" id="lab-pdf-note" role="status">Saves as ${esc(resumeName(m.final.contact.name))}</span></div>`,
   writer: (m) => `<h3>Cover letter</h3><pre class="lab-letter">${esc(m.letter.text)}</pre>${m.letter.tone.length ? `<p class="muted small">Tone hints: ${m.letter.tone.map(esc).join('; ')}</p>` : '<p class="okline small">Tone check: nothing machine-sounding.</p>'}`,
   pilot: (m) => `<h3>Form pilot <span class="pill">dry run · mock form</span></h3>
 <table class="form-t"><tbody>${m.form.map((r) => `<tr class="o-${r.outcome}"><th scope="row">${esc(r.label)}${r.required ? ' <span aria-label="required">*</span>' : ''}</th><td>${r.outcome === 'filled' ? esc(cut(r.value, 70)) : r.outcome === 'asks-you' ? '<span class="ask">Left for you</span>' : '<span class="muted">Skipped</span>'}<span class="muted small">${esc(r.why)}</span></td></tr>`).join('')}</tbody></table>
@@ -407,13 +407,18 @@ function panel(a: AgentRun, m: Mission) {
   if (a.id === 'proof') el.querySelector('#lab-pdf')?.addEventListener('click', () => void downloadPdf(m, $('#lab-pdf-note')));
 }
 
+/** First_Last_Resume.pdf, the same rule as resumeFileName in core (kept here so the label needs no PDF engine). */
+const resumeName = (name: string) => {
+  const w = name.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).filter(Boolean);
+  return `${[...(w.length > 1 ? [w[0], w[w.length - 1]] : w), 'Resume'].join('_')}.pdf`;
+};
 async function downloadPdf(m: Mission, note: HTMLElement) {
   note.textContent = 'Typesetting…';
   try {
     const { renderResumePdf, resumeFileName } = await import('@applypilot/core/tailoring/resume-pdf.ts');
     const { pdf, pages } = await renderResumePdf(m.final);
     const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
-    Object.assign(document.createElement('a'), { href: url, download: resumeFileName(m.final.contact.name, m.job.company) }).click();
+    Object.assign(document.createElement('a'), { href: url, download: resumeFileName(m.final.contact.name) }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     note.textContent = `${pages} page${pages === 1 ? '' : 's'}, made in your browser.`;
   } catch {
@@ -472,16 +477,15 @@ function report(m: Mission, fast: boolean) {
     m.unsure.length && m.coverage?.byModel ? `${plural(m.unsure.length, 'pairing')} for you to judge` : '',
   ].filter(Boolean).join(' · ');
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
+<div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
-<div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>`;
+${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
   // What the person can do now sits right under the verdict: judge the unsure pairings, take the resume.
   const act = $('#lab-act');
-  const pdf = !m.violations.length && document.getElementById('lab-pdf');
-  act.innerHTML = `${judge(m)}${pdf ? '<div class="dl"><button class="btn solid" type="button" id="lab-pdf-top">Download tailored resume (PDF)</button><span class="muted small" id="lab-pdf-top-note" role="status"></span></div>' : ''}`;
+  act.innerHTML = judge(m);
   act.hidden = !act.innerHTML;
-  act.querySelector('#lab-pdf-top')?.addEventListener('click', () => void downloadPdf(m, $('#lab-pdf-top-note')));
   // A jump bar to the panels, once the mission is done.
   const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
   $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
@@ -503,8 +507,8 @@ function gapsCard(m: Mission): string {
   const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   return `<div class="gapcard">
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.map((k) => `<li class="chip miss c-${k.context}">${esc(k.skill)}</li>`).join('')}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}</div>
-<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.map((r) => `<li>${esc(cut(r, 140))}</li>`).join('')}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 6).map((k) => `<li class="chip miss c-${k.context}">${esc(k.skill)}</li>`).join('')}${kw.length > 6 ? `<li class="muted small">+${kw.length - 6} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}</div>
+<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 3).map((r) => `<li>${esc(cut(r, 110))}</li>`).join('')}${reqs.length > 3 ? `<li class="muted">+${reqs.length - 3} more (Copy gets them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
 <div class="gc-col gc-meta"><h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
 </div>`;
 }
@@ -662,6 +666,17 @@ function init() {
   syncSource();
   $('#lab-stage').addEventListener('click', onJudge);
   $('#lab-report').addEventListener('click', (e) => void onCopy(e));
+  $('#lab-report').addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rewrite');
+    const sec = document.getElementById('panel-proof');
+    if (!a || !sec) return;
+    e.preventDefault();
+    sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    sec.classList.remove('flash');
+    void sec.offsetWidth;
+    sec.classList.add('flash');
+    sec.querySelector<HTMLButtonElement>('#lab-pdf')?.focus({ preventScroll: true });
+  });
   $('#lab-panels').addEventListener('click', onHeatAll);
   pauseOffscreen($('#lab-arena'));
   $('#lab-form').addEventListener('submit', (e) => {

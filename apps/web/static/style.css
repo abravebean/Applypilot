@@ -649,3 +649,15 @@ body[data-mission] .stg li { animation: none; }
 .lab-report .gapcard { margin: 14px 0; }
 .gapcard .chip { cursor: text; user-select: all; background: rgba(7,10,26,.7); color: #c7d2fe; border-color: rgba(167,139,250,.5); }
 .gapcard .chip.c-required { background: rgba(248,113,113,.14); color: #fecaca; border-color: rgba(248,113,113,.55); }
+/* Report call to action, the resume rewrite section first and full width, and picked judge buttons that are plain to see */
+.rw-cta { margin: 14px 0 4px; } .rw-cta .rewrite { padding: 12px 22px; font-size: 15px; background: linear-gradient(90deg, #38bdf8, #a855f7) !important; color: #fff !important; border: 0; }
+.lab-panels .p-proof { grid-column: 1 / -1; order: -1; scroll-margin-top: 120px; border-color: rgba(56,189,248,.55); }
+.lab-panels .p-proof.flash { animation: lab-flash 1.4s ease-out 1; }
+@keyframes lab-flash { 0% { box-shadow: 0 0 0 0 rgba(56,189,248,.8); } 100% { box-shadow: 0 0 0 18px rgba(56,189,248,0); } }
+.judge button[data-judge] { transition: background .15s, color .15s, border-color .15s; }
+.judge button[aria-pressed="true"][data-judge="yes"] { background: #10b981; border-color: #10b981; color: #04130d; font-weight: 700; }
+.judge button[aria-pressed="true"][data-judge="no"] { background: #f43f5e; border-color: #f43f5e; color: #fff; font-weight: 700; }
+.judge button[aria-pressed="true"][data-judge]::before { content: "✓ "; }
+.judge li:has(button[aria-pressed="true"][data-judge="yes"]) { box-shadow: inset 3px 0 0 #10b981; padding-left: 8px; }
+.judge li:has(button[aria-pressed="true"][data-judge="no"]) { box-shadow: inset 3px 0 0 #f43f5e; padding-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .lab-panels .p-proof.flash { animation: none; } }

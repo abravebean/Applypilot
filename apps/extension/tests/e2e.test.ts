@@ -125,7 +125,7 @@ describe('extension, end to end', () => {
     expect(await page.textContent('#view')).toMatch(/Why it fits[\s\S]*acls/i);
     await shot('job');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-resume]')]);
-    expect(download.suggestedFilename()).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect(download.suggestedFilename()).toBe('Maria_Lopez_Resume.pdf');
     const pdf = await PDFDocument.load(readFileSync((await download.path())!));
     expect(pdf.getPageCount()).toBe(1);
     await page.waitForSelector('text=One-page resume built');
@@ -146,7 +146,7 @@ describe('extension, end to end', () => {
     await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
     await form.getByText('Ready for your review').waitFor();
     expect(await form.inputValue('#first_name')).toBe('Maria');
-    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await form.close();
   });
@@ -245,7 +245,7 @@ describe('extension, end to end', () => {
     await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
     await form.getByText('Ready for your review').waitFor();
     expect(await form.inputValue('#first_name')).toBe('Maria');
-    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria-Lopez-Resume-UCHealth.pdf');
+    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
     if (SHOTS) await form.screenshot({ path: join(SHOTS, 'form-filled.png') });
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     // The page learned only that it worked; it was given nothing about her.

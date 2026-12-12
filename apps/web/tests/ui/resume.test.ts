@@ -117,7 +117,7 @@ describe('resume', () => {
     await page.click('#tailor');
     const link = page.locator('#resume-pdf');
     await link.waitFor();
-    expect(await link.getAttribute('download')).toBe('Maria-Lopez-Resume-Hope-Health.pdf');
+    expect(await link.getAttribute('download')).toBe('Maria_Lopez_Resume.pdf');
     expect(await page.locator('#tailor-out [role=status]').textContent()).toMatch(/one page, \d+ of your 14 bullet points/);
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
     const pdf = await PDFDocument.load(await readFile((await download.path())!));

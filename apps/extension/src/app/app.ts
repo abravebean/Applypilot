@@ -425,13 +425,12 @@ async function viewJob(id: string): Promise<string> {
 async function downloadResume(id: string) {
   const config = await getConfig(kv);
   if (!config) throw new Error('Set up your profile first');
-  const job = (await getJobs(kv))[id]!;
   const r = await tailorJob(kv, config, id);
   if (!r.ok || !r.pdf) throw new Error(`Couldn't build a one-page resume: ${r.violations.map((v) => v.detail).join('; ')}`);
   const url = URL.createObjectURL(new Blob([r.pdf as BlobPart], { type: 'application/pdf' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = resumeFileName(config.profile.display_name, job.company);
+  a.download = resumeFileName(config.profile.display_name);
   document.body.append(a);
   a.click();
   a.remove();

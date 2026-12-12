@@ -153,7 +153,7 @@ describe('jobs site in a browser', () => {
     await page.click('#tailor');
     const link = page.locator('#resume-pdf');
     await link.waitFor();
-    expect(await link.getAttribute('download')).toMatch(/^Maria-Lopez-Resume-.+\.pdf$/);
+    expect(await link.getAttribute('download')).toMatch(/^Maria_Lopez_Resume\.pdf$/);
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
     const pdf = await readFile((await download.path())!);
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');

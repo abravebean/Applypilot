@@ -48,7 +48,13 @@ describe('mission control', () => {
       await page.waitForFunction(() => document.querySelector('#lab-report button.copy')?.textContent === 'Copied');
     }
     // What the person can act on sits under the verdict, not at the bottom of the page.
-    expect(await page.locator('#lab-act #lab-pdf-top').isVisible()).toBe(true);
+    // Metrics, then what's missing, then a button to the resume rewrite, which holds the download (First_Last_Resume.pdf).
+    expect(await page.locator('#lab-report .kpis + .gapcard').count()).toBe(1);
+    await page.click('#lab-report a.rewrite');
+    expect(await page.locator('#panel-proof.flash h3').textContent()).toContain('Resume rewrite');
+    expect(await page.locator('#lab-pdf-note').textContent()).toMatch(/Saves as [A-Za-z]+_[A-Za-z]+_Resume\.pdf/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#lab-pdf')]);
+    expect(dl.suggestedFilename()).toMatch(/^[A-Za-z]+_[A-Za-z]+_Resume\.pdf$/);
     // The evidence matrix shows its first five rows; the rest open on request.
     const rows = page.locator('.p-evidence .heat tbody tr');
     const total = await rows.count();

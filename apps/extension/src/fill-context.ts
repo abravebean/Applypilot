@@ -53,7 +53,7 @@ export async function fillContextFor(kv: KV, pageUrl: string): Promise<FillConte
   if (job) {
     const r = await tailorJob(kv, config, job.id);
     if (r.ok && r.pdf) {
-      const name = resumeFileName(config.profile.display_name, job.company);
+      const name = resumeFileName(config.profile.display_name);
       resume = { name, file: new File([r.pdf as BlobPart], name, { type: 'application/pdf' }) };
     }
   }
@@ -121,7 +121,7 @@ export async function fillPayload(kv: KV, pageUrl: string): Promise<FillPayload>
     const r = await tailorJob(kv, config, job.id);
     if (r.ok && r.pdf) {
       const name = config.profile.display_name;
-      resume = { name: resumeFileName(name, job.company), base64: toBase64(r.pdf) };
+      resume = { name: resumeFileName(name), base64: toBase64(r.pdf) };
       const letter = writeCoverLetter(r.resume, job);
       const pdf = await renderCoverLetterPdf(letter, name);
       coverLetter = { ...letter, file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };

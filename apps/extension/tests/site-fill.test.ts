@@ -57,7 +57,7 @@ describe('"Fill with extension" on a website job page', () => {
     await pickFromSite(kv, http(fetcher()), 'pct77abc');
     const p = await fillPayload(kv, 'https://job-boards.greenhouse.io/uchealth/jobs/77');
     expect(p.ok && p.job).toMatchObject({ id: 'index:pct77abc', company: 'UCHealth' });
-    expect(p.ok && p.resume?.name).toBe('Maria-Lopez-Resume-UCHealth.pdf');
+    expect(p.ok && p.resume?.name).toBe('Maria_Lopez_Resume.pdf');
   });
 
   it('stays in her list on the next refresh, though it is not one of her titles', async () => {

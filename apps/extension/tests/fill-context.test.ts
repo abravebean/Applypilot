@@ -30,7 +30,7 @@ describe('fill context for a form filler', () => {
     expect(ctx.job?.title).toBe('Registered Nurse - Telemetry');
     expect(ctx.config.answers.work_authorization.authorized_to_work_in_us).toBe(true);
     expect(Object.values(ctx.config.answers.eeo).every((v) => v === 'decline')).toBe(true);
-    expect(ctx.resume?.name).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect(ctx.resume?.name).toBe('Maria_Lopez_Resume.pdf');
     expect((await PDFDocument.load(await ctx.resume!.file.arrayBuffer())).getPageCount()).toBe(1);
     // A form for a job she never saw still gets her answers, but no guessed resume.
     const other = (await fillContextFor(kv, 'https://jobs.lever.co/acme/xyz'))!;
@@ -58,7 +58,7 @@ describe('fill payload sent to the page', () => {
     expect(p.source).toBe('greenhouse');
     expect(p.job?.title).toBe('Registered Nurse - Telemetry');
     expect(p.appliedAt).toBeNull();
-    expect(p.resume?.name).toBe('Maria-Lopez-Resume-Denver-Health.pdf');
+    expect(p.resume?.name).toBe('Maria_Lopez_Resume.pdf');
     expect((await PDFDocument.load(fromBase64(p.resume!.base64))).getPageCount()).toBe(1);
     expect(p.coverLetter?.text).toContain('Dear Denver Health Hiring Team');
     expect(JSON.parse(JSON.stringify(p))).toEqual(p);
