@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { FileStore, liveJobs, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import {
@@ -51,7 +51,9 @@ const NAME = 'ApplyPilot';
 export function toJob(raw: IndexedJob, day: string): Job {
   // Classification is re-run at build time, so rule fixes reach every job tonight, not when its board is next read.
   const locations = raw.locations.map(cleanLocation).filter(Boolean);
-  const j = { ...raw, locations, field: fieldOf(raw.title), level: levelOf(raw.title) };
+  const country = countryOf(locations);
+  // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
+  const j = { ...raw, locations, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
   const place = hubOf(location, j.states);
@@ -86,7 +88,10 @@ const hiddenJobs = new Set(exclusions.jobs);
 const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
 // The same posting listed twice on one board (two locations, one requisition) shows once.
 const seen = new Set<string>();
+// Board placeholders ("Default Job Template", "General Application") are not jobs.
+const PLACEHOLDER = /^\s*(default job template|job template|general application|general applications|open application|talent (pool|community))\b/i;
 const indexed = all.filter((j) => {
+  if (PLACEHOLDER.test(j.title)) return false;
   const k = `${j.company}|${j.title}|${j.locations.join(';')}`.toLowerCase();
   if (seen.has(k)) return false;
   seen.add(k);

@@ -206,7 +206,8 @@ export const yearlyPay = (p: Job['pay']) => (p ? (p.period === 'hour' ? p.max * 
 export const daysAgo = (posted: string, today: string) => (posted ? Math.max(0, dayNum(today) - dayNum(posted)) : Infinity);
 
 /** Lower-case words of a query; a job matches when every word is in its title, company or location. */
-const words = (q: string) => q.toLowerCase().split(/[^a-z0-9+#.]+/).filter((w) => w.length > 0);
+// Letters and digits in any script, so "日本語" or "café" is searched for, not dropped.
+const words = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+|\.+$/g, '')).filter((w) => w.length > 0);
 /** Search text, lower-cased once per job and remembered (filtering runs on every keystroke). */
 const HAY = new WeakMap<Job, string>();
 const haystack = (j: Job) => {
@@ -320,8 +321,11 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
   if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
   if (f.q) {
+    const qw = words(f.q);
+    // A query with no letters or digits ("🚀", "!!!") matches nothing, rather than everything.
+    if (!qw.length) return false;
     const h = haystack(j);
-    for (const w of words(f.q)) if (!h.includes(w)) return false;
+    for (const w of qw) if (!h.includes(w)) return false;
   }
   return true;
 }
@@ -351,9 +355,9 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     if (f.region === 'us' && j.country === 'intl') continue;
     if (company && j.company !== company) continue;
     if (f.payMin && yearlyPay(j.pay) < f.payMin) continue;
-    if (qWords.length) {
+    if (f.q) {
       const h = haystack(j);
-      if (!qWords.every((w) => h.includes(w))) continue;
+      if (!qWords.length || !qWords.every((w) => h.includes(w))) continue;
     }
     const age = daysAgo(j.posted, today);
     const failField = f.fields.length > 0 && !f.fields.includes(j.field);
