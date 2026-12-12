@@ -10,8 +10,11 @@ import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
 import { cosine, loadEmbedder, similarity, type Ort } from '../src/lab/embed/minilm.ts';
 import { encode, parseVocab } from '../src/lab/embed/wordpiece.ts';
 import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
-import { runMission, textsToEmbed } from '../src/lab/mission.ts';
-import { trainMatcher } from '../src/lab/calibrate.ts';
+import { evidenceTexts, runMission, textsToEmbed } from '../src/lab/mission.ts';
+import { loadEntailer } from '../src/lab/embed/nli.ts';
+import { encodeUnigram, parseUnigram } from '../src/lab/embed/unigram.ts';
+import { entailmentSimilarity, shortlist, SHORTLIST } from '../src/lab/embed/shortlist.ts';
+import { MIN_PRECISION, trainMatcher } from '../src/lab/calibrate.ts';
 import { EVAL_TEXTS } from '../src/lab/eval-set.ts';
 
 const dir = join(import.meta.dirname, '../.model');
@@ -93,4 +96,73 @@ describe.skipIf(!has)('on-device model', () => {
       expect(m.agents.find((a) => a.id === 'pilot')!.lines.at(-1)).toMatchObject({ kind: 'stop', text: expect.stringContaining('Submit: not pressed') });
     }
   }, 60_000);
+});
+
+const nliDir = join(import.meta.dirname, '../.model-nli');
+const hasNli = has && existsSync(join(nliDir, 'nli.json'));
+
+describe.skipIf(!hasNli)('on-device entailment model', () => {
+  const read = (f: string) => JSON.parse(readFileSync(join(nliDir, f), 'utf8'));
+  const vocab = () => parseUnigram(read('unigram.json'));
+  const load = async () => {
+    (ort as unknown as { env: { wasm: { numThreads: number } } }).env.wasm.numThreads = 1;
+    return loadEntailer(ort as unknown as Ort, readFileSync(join(nliDir, 'model-int8.onnx')), vocab(), read('nli.json').entailment);
+  };
+
+  it('tokenizes exactly like the Hugging Face Unigram tokenizer, single texts and (line, requirement) pairs', () => {
+    const v = vocab();
+    const ref = read('tokens.json') as Record<string, number[]>;
+    expect(Object.keys(ref).length).toBeGreaterThan(100);
+    for (const [text, ids] of Object.entries(ref)) expect(encodeUnigram(text, v), text).toEqual(ids);
+    for (const [req, line, ids] of read('pairs-tokens.json') as Array<[string, string, number[]]>) expect(encodeUnigram(line, v, req)).toEqual(ids);
+  });
+
+  it('scores pairs in ONNX Runtime Web like the build-time scores the page calibrates on', async () => {
+    const e = await load();
+    const scores = read('eval-scores.json') as Record<string, number>;
+    const some = Object.entries(scores).slice(0, 12).map(([k, s]) => [...k.split('\u0000'), s] as [string, string, number]);
+    const got = await e.score(some.map(([r, l]) => [r, l]));
+    got.forEach((p, i) => expect(Math.abs(p - some[i]![2])).toBeLessThan(2e-3));
+  }, 120_000);
+
+  it('its "met" calls count: held out, at least half cite the right line, and it beats MiniLM on look-alikes and near misses', () => {
+    const scores = read('eval-scores.json') as Record<string, number>;
+    const m = trainMatcher((a, b) => scores[`${a}\u0000${b}`], undefined, 'entailment');
+    const used = m.models.find((x) => x.used)!.metrics;
+    expect(m.informative).toBe(true);
+    expect(used.precision).toBeGreaterThanOrEqual(MIN_PRECISION);
+    expect(used.byKind.lookalike).toBeGreaterThan(0.6);
+    expect(used.byKind.near).toBeGreaterThan(0.6);
+    expect(m.falseNo).toBeCloseTo(1 - used.recall, 9);
+  });
+
+  it('runs every persona mission with entailment on a MiniLM shortlist, with the same safety outcomes', async () => {
+    (ort as unknown as { env: { wasm: { numThreads: number } } }).env.wasm.numThreads = 1;
+    const emb = await loadEmbedder(ort as unknown as Ort, readFileSync(join(dir, 'minilm-int8.onnx')), parseVocab(readFileSync(join(dir, 'vocab.txt'), 'utf8')));
+    const e = await load();
+    const evalScores = read('eval-scores.json') as Record<string, number>;
+    for (const p of PERSONAS) {
+      const j = { ...SAMPLE_JOBS.find((x) => x.persona === p.id)!, posted: '2026-12-09', url: '' };
+      const cfg = configFromSetup(p.setup);
+      const texts = textsToEmbed(j, cfg.master);
+      const vs = await emb.embed(texts);
+      const base = similarity(new Map(texts.map((t, i) => [t, vs[i]!])));
+      const { reqs, units } = evidenceTexts(j, cfg.master);
+      const pairs = shortlist(base, reqs, units);
+      expect(pairs.length).toBe(reqs.length * Math.min(SHORTLIST, units.length));
+      const s = await e.score(pairs);
+      const sem = entailmentSimilarity(base, new Map(pairs.map(([r, u], i) => [`${r}\u0000${u}`, s[i]!])), evalScores, new Set(texts));
+      const m = runMission(j, { master: cfg.master, titles: p.setup.targets.titles, years: p.setup.experienceYears, config: cfg, fictional: true, states: [p.setup.location.state] }, { today: '2026-12-11', sem, engine: 'nli' });
+      expect(m.engine).toBe('nli');
+      expect(m.matcher.informative).toBe(true);
+      expect(m.coverage!.byModel).toBe(true);
+      // A proven requirement cites a line the entailment model actually read.
+      for (const pr of m.evidence.pairs.filter((x) => x.call === 'yes' && !x.listed)) {
+        expect(pairs.some(([r, u]) => r === m.evidence.reqs[pr.req]!.text && u === m.evidence.units[pr.unit!]!.text)).toBe(true);
+      }
+      expect(m.violations).toEqual([]);
+      expect(m.verified).toBe(m.provenance.length);
+      expect(m.agents.find((a) => a.id === 'pilot')!.lines.at(-1)).toMatchObject({ kind: 'stop', text: expect.stringContaining('Submit: not pressed') });
+    }
+  }, 300_000);
 });

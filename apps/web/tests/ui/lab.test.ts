@@ -68,6 +68,24 @@ describe('mission control', () => {
     await clean();
   }, 120_000);
 
+  it('runs the entailment model when this build has it: proof is called by the model, not just suggested', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=nli');
+    await page.waitForSelector('body[data-ready="1"]');
+    const has = await page.evaluate(async () => (await fetch('../models/nli/unigram.json')).ok);
+    if (!has) {
+      expect(await page.locator('#lab-nli-box').isHidden()).toBe(true);
+      await clean();
+      return;
+    }
+    expect(await page.locator('#lab-nli').isChecked()).toBe(true);
+    await page.click('#lab-go');
+    await page.waitForSelector('body[data-mission="done"]', { timeout: 240_000 });
+    expect(await page.locator('.p-evidence h3 .pill').textContent()).toBe('DeBERTa NLI on this device');
+    expect(await page.locator('#lab-status').textContent()).not.toContain('couldn’t start');
+    expect(await page.locator('.mcard').textContent()).toContain('pinned revision');
+    await clean();
+  }, 300_000);
+
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));

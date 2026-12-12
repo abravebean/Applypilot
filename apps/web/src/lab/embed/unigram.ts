@@ -25,13 +25,14 @@ export function parseUnigram(json: { unk: number; pieces: Array<[string, number]
   return { ids, scores, unk: json.unk, unkScore: min - 10, maxLen, cls: need('[CLS]'), sep: need('[SEP]') };
 }
 
-/** nmt_nfkc as the precompiled charsmap applies it: NFKC, whitespace controls to spaces, other controls dropped. */
+/** nmt_nfkc as the precompiled charsmap applies it: NFKC, whitespace controls to spaces, other controls dropped, runs of spaces made one. */
 export function normalize(text: string): string {
   return text
     .trim()
     .normalize('NFKC')
     .replace(/[\t\n\r\f\v\u0085\u2028\u2029]/g, ' ')
-    .replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f]/g, '');
+    .replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f]/g, '')
+    .replace(/ {2,}/g, ' ');
 }
 
 /** Metaspace: spaces become "▁", one is put in front, and each "▁" starts a new piece of text. */

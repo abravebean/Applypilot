@@ -7,7 +7,7 @@
  */
 import { decodeIndex, esc, safeUrl, type IndexFile, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
-import type { AgentRun, LabJob, LabPerson, Mission } from '../lab/mission.ts';
+import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume } from './local.ts';
 import type { ModelCard } from '../lab/embed/card.ts';
@@ -37,7 +37,7 @@ const missionWorker = () => (worker ??= new Worker(`${base}assets/lab-worker.js`
 let jobId = 0;
 
 /** Runs a mission in the worker (model loading and embedding included); status lines arrive as it goes. */
-function compute(job: LabJob, person: LabPerson, model: boolean, onStatus: (t: string, frac?: number) => void): Promise<{ mission: Mission; fellBack: boolean }> {
+function compute(job: LabJob, person: LabPerson, model: Engine | null, onStatus: (t: string, frac?: number) => void): Promise<{ mission: Mission; fellBack: boolean }> {
   const id = ++jobId;
   const w = missionWorker();
   return new Promise((resolve, reject) => {
@@ -74,8 +74,19 @@ function offerModel() {
   // very slow connection; ?model=0 or ?model=1 forces it.
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   const slow = !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '');
-  $<HTMLInputElement>('#lab-model').checked = params.get('model') === '1' || (params.get('model') !== '0' && !slow);
+  const q = params.get('model');
+  $<HTMLInputElement>('#lab-model').checked = q === '1' || q === 'minilm' || q === 'nli' || (q !== '0' && !slow);
+  if (card.nli) {
+    // The entailment model is 172 MB: on by default only on a wide screen with a fast connection.
+    $('#lab-nli-box').hidden = false;
+    $('#lab-nli-size').textContent = `${Math.round(card.nli.bytes / 1e6)} MB`;
+    const big = window.matchMedia('(min-width: 900px)').matches && (!conn?.effectiveType || conn.effectiveType === '4g');
+    $<HTMLInputElement>('#lab-nli').checked = q === 'nli' || (q === null && !slow && big);
+  }
 }
+/** The model the visitor chose: none, MiniLM, or the entailment model (which needs MiniLM for its shortlist). */
+const modelChoice = (): Engine | null =>
+  !card || !$<HTMLInputElement>('#lab-model').checked ? null : card.nli && $<HTMLInputElement>('#lab-nli').checked ? 'nli' : 'minilm';
 
 // ---------------------------------------------------------------- inputs
 
@@ -295,7 +306,7 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
 <p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it.</p>`;
   },
-  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${judge(m)}${modelCard(m)}`,
+  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.engine === 'nli' ? 'DeBERTa NLI on this device' : m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${judge(m)}${modelCard(m)}`,
   swarm: (m) => {
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
@@ -346,15 +357,17 @@ function modelCard(m: Mission): string {
   const t = m.matcher;
   const row = (r: (typeof t.models)[number]) => `<tr class="${r.used ? 'used' : ''}"><th scope="row">${esc(r.name)}${r.used ? ' <span class="pill ok">in use</span>' : ''}</th><td class="num">${r.metrics.auc.toFixed(2)} <span class="muted">[${r.metrics.aucLo.toFixed(2)}–${r.metrics.aucHi.toFixed(2)}]</span></td><td class="num">${r.metrics.byKind.lookalike.toFixed(2)}</td><td class="num">${r.metrics.byKind.near.toFixed(2)}</td><td class="num">${r.metrics.byKind.other.toFixed(2)}</td><td class="num">${pct(r.metrics.top1)}</td><td class="num">${r.metrics.brier.toFixed(3)}</td><td class="num">${pct(r.metrics.precision)}</td><td class="num">${pct(r.metrics.recall)}</td><td class="num">${pct(r.metrics.unsure)}</td></tr>`;
   const used = t.models.find((x) => x.used)!.metrics;
-  const limits = t.mode === 'semantic'
-    ? `<p class="lead small"><strong>Where it fails:</strong> it separates proof from unrelated lines well (AUC ${used.byKind.other.toFixed(2)}), but not from look-alikes that share the requirement’s words (${used.byKind.lookalike.toFixed(2)}) or near misses such as “read about it” or “assisted” (${used.byKind.near.toFixed(2)}): a sentence model hears the topic, not who did what. That is why the “met” cut-off sits high and most close calls come to you as “Your call” rather than being decided for you.</p>`
+  const limits = m.engine === 'nli'
+    ? `<p class="lead small"><strong>How sure it is:</strong> it reads each requirement with its line, so it tells proof from look-alikes (AUC ${used.byKind.lookalike.toFixed(2)}) and near misses (${used.byKind.near.toFixed(2)}) far better than a similarity model, and ranks the proof line first for ${pct(used.top1)} of requirements. Held out, ${pct(used.precision)} of its “met” calls cite the right line, so those count; the rest come to you. It was picked as the best of 19 model setups scored on this same set, so treat its numbers as optimistic.</p>`
+    : t.mode === 'semantic'
+    ? `<p class="lead small"><strong>Where it fails:</strong> it separates proof from unrelated lines well (AUC ${used.byKind.other.toFixed(2)}), but not from look-alikes that share the requirement’s words (${used.byKind.lookalike.toFixed(2)}) or near misses such as “read about it” or “assisted” (${used.byKind.near.toFixed(2)}): a sentence model hears the topic, not who did what. That is why its calls don’t count on their own and come to you as “Your call”.${card?.nli ? ' Turn on the entailment model for calls that do.' : ''}</p>`
     : '';
   return `<details class="mcard"><summary>Model card: how well the matcher tells proof from look-alikes</summary>${limits}
 <div class="tscroll"><table class="board-t"><thead><tr><th scope="col">Matcher</th><th scope="col">AUC per pair [95%]</th><th scope="col">vs look-alikes</th><th scope="col">vs near misses</th><th scope="col">vs other lines</th><th scope="col">Proof ranked first</th><th scope="col">Brier</th><th scope="col">Met: precision</th><th scope="col">Met: recall</th><th scope="col">Unsure</th></tr></thead><tbody>${t.models.map(row).join('')}</tbody></table></div>
 <div class="mc-grid">${relPlot(m)}<div><p class="muted small">5-fold cross-validation grouped by requirement on ${t.items} hand-labelled fictional requirements (${t.pairs} pairs): each with a line that proves it, a look-alike that shares its words, often a near miss (read about it, assisted, did it by hand), and unrelated lines. One author wrote and labelled them, so treat this as a sanity check, not a benchmark. AUC intervals resample requirements.</p>
 <p class="muted small">Calls use conformal cut-offs (α = ${t.alpha}): a requirement counts as met when its best line scores above ${m.evidence.hi.toFixed(2)} and as unmet below ${m.evidence.lo.toFixed(2)}; in between it is <strong>unsure</strong> and left to you. The cut-offs are set on each labelled requirement's best line among the lines labelled for it, so they answer the question the mission asks. Checked with cut-offs set without each requirement's fold: ${pct(t.falseYes)} of cited lines that weren’t the proof were called met. Of requirements that do have a proof line, ${pct(1 - t.falseNo)} were called met with that line, and ${pct(t.calledNo)} were called unmet; the rest were left unsure or pointed at the wrong line. Precision, recall and the unsure share are measured the same way. The matcher in use was picked by this same cross-validation, so its numbers lean slightly optimistic.</p>
 <p class="muted small">Weights in use, averaged over the five fold models that score live (non-negative, so more similarity never lowers a score): ${t.weights.map(([n, w]) => `${esc(n)} ${w.toFixed(2)}`).join(' · ')}. A zero means that signal added nothing on this set.</p></div></div>
-${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). The SHA-256 of the model, its vocabulary and the ONNX Runtime files is built into this page and checked before anything runs. It runs in this tab; no text leaves the page.</p>` : '<p class="muted small">Turn on the on-device model to compare the neural matchers.</p>'}</details>`;
+${m.engine === 'nli' && card?.nli ? `<p class="muted small">${esc(card.nli.name)}, ${esc(card.nli.license)}, ${(card.nli.bytes / 1e6).toFixed(0)} MB, the published int8 ONNX export at a pinned revision, served in parts; each part and the joined file are checked against SHA-256 values built into this page. The labelled set’s scores were computed once at build time with the same file; the posting’s pairs are read live in this tab, MiniLM’s 4 likeliest lines per requirement.</p>` : ''}${card ? `<p class="muted small">${esc(card.name)}, ${esc(card.license)}, ${(card.bytes / 1e6).toFixed(1)} MB, quantized from the published ONNX export (worst cosine vs full precision ${card.worstCosineVsFp32}). The SHA-256 of the model, its vocabulary and the ONNX Runtime files is built into this page and checked before anything runs. It runs in this tab; no text leaves the page.</p>` : '<p class="muted small">Turn on the on-device model to compare the neural matchers.</p>'}</details>`;
 }
 
 function panel(a: AgentRun, m: Mission) {
@@ -502,7 +515,7 @@ async function launch(scroll: boolean) {
         }
       };
       try {
-        ({ mission: m, fellBack } = await compute(job, person, !!card && $<HTMLInputElement>('#lab-model').checked, onStatus));
+        ({ mission: m, fellBack } = await compute(job, person, modelChoice(), onStatus));
       } finally {
         load.hidden = true;
       }
@@ -529,7 +542,7 @@ async function launch(scroll: boolean) {
   $('#lab-report-body').innerHTML = '<p class="verdict"><span class="vc">Running</span> Agents at work…</p>';
   $('#lab-target').innerHTML = `<span class="muted">Target</span> <strong>${esc(m.job.title)}</strong> · ${esc(m.job.company)}${m.job.url && m.job.url !== '#' ? ` · <a href="${esc(m.job.url)}" rel="noopener nofollow" target="_blank">posting ↗</a>` : ''} <span class="muted">· Candidate</span> <strong>${esc(m.person.name)}</strong>${m.person.fictional ? ' <span class="pill">fictional</span>' : ' <span class="pill ok">your resume</span>'}`;
   if (scroll) stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-  status.textContent = `${fellBack ? 'The on-device model couldn’t start in this browser, so the lexical matcher ran. ' : ''}Computed in ${ms(m.totalMs)}. Replaying the trace…`;
+  status.textContent = `${fellBack ? (m.engine ? 'The entailment model couldn’t start in this browser, so MiniLM ran. ' : 'The on-device model couldn’t start in this browser, so the lexical matcher ran. ') : ''}Computed in ${ms(m.totalMs)}. Replaying the trace…`;
   const fast = reduced || $<HTMLInputElement>('#lab-instant').checked;
   const pace = params.has('pace') && Number.isFinite(paceParam) ? Math.max(0, Math.min(500, paceParam)) : fast ? 0 : 24;
   const stages = [...document.querySelectorAll<HTMLElement>('.pipe .stg li')];

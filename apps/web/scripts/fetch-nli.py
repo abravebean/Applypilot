@@ -2,13 +2,13 @@
 Fetches the on-device entailment model for Mission control (/lab/): cross-encoder/nli-deberta-v3-small (Apache-2.0),
 as the int8 ONNX export published at Xenova/nli-deberta-v3-small, pinned by revision and SHA-256.
 
-  python3 apps/web/scripts/fetch-nli.py <pairs.json> [--out apps/web/.model/nli] [--print]
+  python3 apps/web/scripts/fetch-nli.py <pairs.json> [--out apps/web/.model-nli] [--print]
 
 It reads whether a resume line (premise) entails a requirement (hypothesis). Writes into --out, only after every
 check passes: model-int8.onnx, unigram.json (the tokenizer's pieces and scores), tokens.json (reference token ids
 from the Hugging Face tokenizer, to test the site's tokenizer against), eval-scores.json (entailment probability of
 each labelled pair, for the page's calibration) and nli.json (the card).
-Needs: pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy huggingface_hub
+Needs: pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy==2.2.1 huggingface_hub==0.27.1
 """
 import hashlib, json, shutil, sys, tempfile
 from pathlib import Path
@@ -29,7 +29,7 @@ def sha(p: Path) -> str:
 
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    out = Path(sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else Path(__file__).parent.parent / ".model" / "nli")
+    out = Path(sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else Path(__file__).parent.parent / ".model-nli")
     if "--out" in sys.argv: args.remove(str(out))
     if (out / "nli.json").exists():
         print(f"{out} already built"); return

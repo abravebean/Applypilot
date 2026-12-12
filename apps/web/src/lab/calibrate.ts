@@ -263,13 +263,14 @@ function measure(ps: number[], ys: number[], item: number[], cut: { hi: number; 
  * Without them (model not loaded) the trained lexical matcher is used.
  */
 let lexicalOnly: Matcher | null = null;
-export function trainMatcher(cos?: (a: string, b: string) => number | undefined, late?: (a: string, b: string) => number | undefined): Matcher {
+export function trainMatcher(cos?: (a: string, b: string) => number | undefined, late?: (a: string, b: string) => number | undefined, signal = 'cosine'): Matcher {
   // Without the model nothing depends on the visitor's input, so the lexical result is computed once per page.
+  // `signal` names the model score (sentence cosine, or entailment) in the candidates and weights shown.
   if (!cos) return (lexicalOnly ??= train());
-  return train(cos, late);
+  return train(cos, late, signal);
 }
 
-function train(cos?: (a: string, b: string) => number | undefined, late?: (a: string, b: string) => number | undefined): Matcher {
+function train(cos?: (a: string, b: string) => number | undefined, late?: (a: string, b: string) => number | undefined, signal = 'cosine'): Matcher {
   const reqs = [...new Set(EVAL_PAIRS.map(([a]) => a))];
   const lines = [...new Set(EVAL_PAIRS.map(([, b]) => b))];
   const ys = EVAL_PAIRS.map(([, , y]) => y as number);
@@ -321,11 +322,12 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
 
   const candidates: Candidate[] = [];
   if (semantic) {
-    candidates.push({ name: 'Sentence cosine only', names: ['bias', 'cosine'], f: (_l, s) => [1, 4 * s] });
+    const title = signal === 'cosine' ? 'Sentence cosine' : signal[0]!.toUpperCase() + signal.slice(1);
+    candidates.push({ name: `${title} only`, names: ['bias', signal], f: (_l, s) => [1, 4 * s] });
     candidates.push(
       hasLate
-        ? { name: 'Lexical + cosine + late interaction', names: ['bias', 'lexical', 'cosine', 'late interaction'], f: (l, s, t) => [1, 4 * l, 4 * s, 4 * t] }
-        : { name: 'Lexical + cosine', names: ['bias', 'lexical', 'cosine'], f: (l, s) => [1, 4 * l, 4 * s] },
+        ? { name: `Lexical + ${signal} + late interaction`, names: ['bias', 'lexical', signal, 'late interaction'], f: (l, s, t) => [1, 4 * l, 4 * s, 4 * t] }
+        : { name: `Lexical + ${signal}`, names: ['bias', 'lexical', signal], f: (l, s) => [1, 4 * l, 4 * s] },
     );
   }
 
@@ -355,8 +357,8 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   // A fusion that gives its extra signals no weight is the cosine matcher again: shown once, with a note.
   const same = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9);
   const learned = all.filter((r, k) => !all.slice(0, k).some((q) => same(q.raw, r.raw)));
-  const dropped = candidates.slice(1).flatMap((c) => c.names.filter((n) => n !== 'bias' && n !== 'cosine'));
-  const note = learned.length < all.length ? `Fusing ${dropped.join(' and ')} with the cosine gave ${dropped.length > 1 ? 'them' : 'it'} zero weight on this set (scores identical to cosine alone), so the simpler matcher is used.` : '';
+  const dropped = candidates.slice(1).flatMap((c) => c.names.filter((n) => n !== 'bias' && n !== signal));
+  const note = learned.length < all.length ? `Fusing ${dropped.join(' and ')} with the ${signal} gave ${dropped.length > 1 ? 'them' : 'it'} zero weight on this set (scores identical to ${signal} alone), so the simpler matcher is used.` : '';
   // The learned matcher with the best cross-validated AUC is used (the simpler one on a tie).
   const pickAt = learned.reduce((b, r, k) => (r.metrics.auc > learned[b]!.metrics.auc + 1e-9 ? k : b), 0);
   const use = learned.length ? candidates.find((c) => c.name === learned[pickAt]!.name) : undefined;

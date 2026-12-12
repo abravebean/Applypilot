@@ -10,3 +10,4 @@ playwright-report/
 apps/web/dist/
 apps/crawler/data/
 apps/web/.model/
+apps/web/.model-nli/

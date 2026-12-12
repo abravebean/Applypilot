@@ -90,6 +90,8 @@ export interface Mission {
   evidence: Matrix;
   /** The matcher's report (its predict function stays in the engine, so a mission is plain data). */
   matcher: Omit<Matcher, 'predict'>;
+  /** The on-device model behind the evidence calls (null: none, word overlap only). */
+  engine: Engine | null;
   /** Requirements the resume proves (one distinct line each, above the "met" cut-off), those left unsure, and the
    *  matcher's out-of-fold precision for a "met" call on the labelled set (null when the matcher is at chance). */
   coverage: { met: number; unsure: number; total: number; precision: number; byModel: boolean } | null;
@@ -212,18 +214,26 @@ export function linesOf(text: string): string {
 }
 
 /** Every text the sentence model needs for this mission, so the page can embed them before it runs. */
-export const textsToEmbed = (job: Pick<LabJob, 'description'>, master: MasterResume) => [
-  ...requirementsOf(classifyLines(linesOf(job.description))).map((r) => r.text),
-  ...unitsOf(master).map((u) => u.text),
-  ...EVAL_TEXTS,
-];
+export const evidenceTexts = (job: Pick<LabJob, 'description'>, master: MasterResume) => ({
+  reqs: requirementsOf(classifyLines(linesOf(job.description))).map((r) => r.text),
+  units: unitsOf(master).map((u) => u.text),
+});
+export const textsToEmbed = (job: Pick<LabJob, 'description'>, master: MasterResume) => {
+  const { reqs, units } = evidenceTexts(job, master);
+  return [...reqs, ...units, ...EVAL_TEXTS];
+};
 
 export interface MissionOptions {
   /** Today (yyyy-mm-dd), so a replay is the same every time. */
   today: string;
   /** The on-device sentence model's similarities (from embeddings made beforehand); absent = lexical only. */
   sem?: Similarity;
+  /** Which on-device model `sem` comes from: MiniLM's sentence cosine, or DeBERTa's entailment probability (on a
+   *  MiniLM shortlist of lines per requirement). */
+  engine?: Engine;
 }
+export type Engine = 'minilm' | 'nli';
+export const ENGINE_LABEL: Record<Engine, string> = { minilm: 'MiniLM', nli: 'DeBERTa NLI' };
 
 /** Common tools the site's skill dictionary doesn't list, used only in the lab. */
 export const LAB_TECH = ['React', 'Vue', 'Angular', 'Next.js', 'Django', 'Flask', 'FastAPI', 'C++', 'Rust', 'Scala', 'pandas', 'NumPy', 'PyTorch', 'TensorFlow', 'scikit-learn', 'Spark', 'Airflow', 'dbt', 'Kafka', 'Snowflake', 'BigQuery', 'Redshift', 'Databricks', 'Tableau', 'Power BI', 'Looker', 'Redis', 'Elasticsearch', 'Terraform', 'Ansible', 'Prometheus', 'Grafana', 'Figma', 'Salesforce', 'HubSpot', 'ACLS', 'BLS'];
@@ -369,7 +379,8 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
       yearUnits.push({ req: i, unit: units.length - 1, ok: have >= Number(asks[1]) });
     });
     const sim = opts.sem;
-    const matcher = trainMatcher(sim?.cosine, sim?.late);
+    const engine: Engine = opts.engine ?? 'minilm';
+    const matcher = trainMatcher(sim?.cosine, sim?.late, engine === 'nli' ? 'entailment' : 'cosine');
     const grid = (f: ((a: string, b: string) => number | undefined) | undefined) => (f && matcher.mode === 'semantic' ? reqs.map((r) => units.map((u) => f(r.text, u.text) ?? NaN)) : null);
     // Every posting and resume line was embedded beforehand; the derived "years from role dates" lines are not
     // (they are checked by arithmetic below), so those cells fall back to the lexical matcher.
@@ -393,9 +404,9 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     const ci = (x: { auc: number; aucLo: number; aucHi: number }) => `AUC ${x.auc.toFixed(2)} [${x.aucLo.toFixed(2)}–${x.aucHi.toFixed(2)}]`;
     log('tool', `trainMatcher(${matcher.items} labelled requirements, ${matcher.pairs} pairs) → 5-fold cross-validation grouped by requirement`);
     log('think', matcher.mode === 'semantic'
-      ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; word overlap alone: ${ci(lexOnly)}.${matcher.note ? ` ${matcher.note}` : ''}`
+      ? `${best.name} (${engine === 'nli' ? 'nli-deberta-v3-small int8, on a MiniLM shortlist of 4 lines per requirement' : 'MiniLM int8'}, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; word overlap alone: ${ci(lexOnly)}.${matcher.note ? ` ${matcher.note}` : ''}`
       : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
-    if (matcher.mode === 'semantic') log('warn', `By kind of non-proof line: unrelated lines AUC ${best.metrics.byKind.other.toFixed(2)}, look-alikes sharing words ${best.metrics.byKind.lookalike.toFixed(2)}, near misses ${best.metrics.byKind.near.toFixed(2)}. It hears the topic, not who did what, so close calls are left to the person.`);
+    if (matcher.mode === 'semantic') log('warn', `By kind of non-proof line: unrelated lines AUC ${best.metrics.byKind.other.toFixed(2)}, look-alikes sharing words ${best.metrics.byKind.lookalike.toFixed(2)}, near misses ${best.metrics.byKind.near.toFixed(2)}. ${engine === 'nli' ? 'Close calls are left to the person.' : 'It hears the topic, not who did what, so close calls are left to the person.'}`);
     if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(1 - matcher.falseNo)} with proof were called met with the right line.`);
     else if (matcher.ranks) log('warn', `Held out, only ${pct(best.metrics.precision)} of its "met" calls cited the right line (it needs ${pct(MIN_PRECISION)}), so it proves nothing on its own: its best line for each requirement is a suggestion for the person to confirm.`);
     else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
@@ -415,9 +426,9 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     const byList = m.pairs.filter((p) => p.listed).length;
     if (byList) log('think', `${byList} requirement${byList > 1 ? 's' : ''} proven by the skill-list rule: every skill named is listed word for word on a skills line.`);
     if (matcher.informative && unsure.length) log('warn', `${unsure.length} pairing${unsure.length > 1 ? 's' : ''} the matcher can't call either way: left for the person to judge, not counted.`);
-    if (matcher.ranks && !matcher.informative) return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${unsure.length} suggested proof${unsure.length === 1 ? '' : 's'} for you to confirm${yes.length ? ` · ${yes.length} listed in skills` : ''} · MiniLM`, status: 'warn' };
+    if (matcher.ranks && !matcher.informative) return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${unsure.length} suggested proof${unsure.length === 1 ? '' : 's'} for you to confirm${yes.length ? ` · ${yes.length} listed in skills` : ''} · ${ENGINE_LABEL[engine]}`, status: 'warn' };
     if (!matcher.informative) return { value: { matrix: m, matcher, unsure: [] as number[], ground, coverage: null as Mission['coverage'], yearGaps }, headline: 'word overlap only · not used as evidence', status: 'warn' };
-    return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${yes.length}/${reqs.length} proven${unsure.length ? ` · ${unsure.length} unsure` : ''} · MiniLM`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
+    return { value: { matrix: m, matcher, unsure, ground, coverage, yearGaps }, headline: `${yes.length}/${reqs.length} proven${unsure.length ? ` · ${unsure.length} unsure` : ''} · ${ENGINE_LABEL[engine]}`, status: yes.length >= reqs.length / 2 ? 'ok' : 'warn' };
   });
 
   const evidence = mapped.matrix;
@@ -673,6 +684,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     matcher: (({ predict: _predict, ...report }) => report)(mapped.matcher),
     unsure: mapped.unsure,
     coverage: mapped.coverage,
+    engine: opts.sem ? (opts.engine ?? 'minilm') : null,
     ground: mapped.ground,
     optimum: opt,
     critic,
