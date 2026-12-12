@@ -665,6 +665,8 @@ function syncSource() {
 
 function init() {
   const sel = $<HTMLSelectElement>('#lab-person');
+  // With a resume saved, it's already in the list, so the dare to add one goes away.
+  if (getResume()) $('#lab-dare').hidden = true;
   sel.innerHTML = PERSONAS.map((p) => `<option value="${p.id}">${esc(p.label)} (fictional)</option>`).join('') + (getResume() ? '<option value="mine">My resume (saved in this browser)</option>' : '');
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="src"]')) r.addEventListener('change', syncSource);
   const job = params.get('job');

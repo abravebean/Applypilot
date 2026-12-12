@@ -686,3 +686,4 @@ body[data-mission] .stg li { animation: none; }
 .judge .kspark { position: absolute; width: 30px; height: 30px; left: calc(50% - 15px); top: -2px; border-radius: 50%; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff, var(--c) 35%, transparent 70%); animation: k-spark .35s .26s ease-out forwards; }
 @keyframes k-spark { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.8); } }
 @media (prefers-reduced-motion: reduce) { .judge .kunai, .judge .kspark { display: none; } }
+.lab-dare { margin: 4px 0 0; font-size: 13px; color: #c7d2fe; } .lab-dare a { color: #67e8f9; font-weight: 600; text-shadow: 0 0 8px rgba(34,211,238,.5); }
