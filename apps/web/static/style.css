@@ -733,5 +733,6 @@ body[data-mission] .stg li { animation: none; }
 .wd-tip p { margin: 0; padding: 8px 12px; border-radius: 12px; background: #0b0820; border: 1px solid rgba(232,121,249,.5); }
 .wd-mini { flex: none; height: auto; vertical-align: middle; margin-right: 6px; }
 .ats { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
-.ats .ok { color: #86efac; } .ats .mid { color: #fde68a; } .ats .no { color: #fca5a5; }
+.ats .ok { color: var(--ok); } .ats .mid { color: #92400e; } .ats .no { color: #b91c1c; }
+.lab-report .ats .ok { color: #86efac; } .lab-report .ats .mid { color: #fde68a; } .lab-report .ats .no { color: #fca5a5; }
 .gc-meta h4 + .ats + p, .gc-meta h4:nth-of-type(2) { margin-top: 10px; }
