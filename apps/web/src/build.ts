@@ -19,6 +19,7 @@ import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/c
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
+import { landingQuery, landings, landingTitle } from './landing.ts';
 import {
   DEFAULT_FILTERS,
   encodeIndex,
@@ -48,6 +49,8 @@ const BUILD_ID = (process.env.GITHUB_SHA ?? 'local').slice(0, 40).replace(/[^a-z
 const CONTACT = process.env.CONTACT_EMAIL ?? '';
 const REPO = process.env.REPO_URL ?? '';
 const NAME = 'ApplyPilot';
+// The Chrome Web Store address of the extension, once it is listed.
+const EXTENSION_URL = /^https:\/\/chromewebstore\.google\.com\//.test(process.env.EXTENSION_URL ?? '') ? process.env.EXTENSION_URL! : '';
 
 export function toJob(raw: IndexedJob, day: string): Job {
   // Classification is re-run at build time, so rule fixes reach every job tonight, not when its board is next read.
@@ -97,6 +100,7 @@ for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) +
 // "New this week": posted (or first appeared on a board already being read) within the last 7 days.
 const newThisWeek = jobs.filter((j) => j.posted && (Date.parse(today) - Date.parse(j.posted)) / 86_400_000 < 7).length;
 const usJobs = jobs.filter((j) => j.country !== 'intl').length;
+const pages = landings(jobs);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'data'), { recursive: true });
@@ -221,6 +225,7 @@ ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select na
 <div><h3>By field</h3><p>${facetFields.map((x) => `<a href="${BASE}?field=${x}&amp;sort=rel">${esc(FIELD_LABELS[x])}</a>`).join('')}</p></div>
 <div><h3>By place</h3><p><a href="${BASE}?workplace=remote&amp;sort=rel">Remote</a>${topPlaces.map(([p]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=rel">${esc(p)}</a>`).join('')}</p></div>
 <div><h3>By level</h3><p>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => `<a href="${BASE}?level=${x}&amp;sort=rel">${esc(LEVEL_LABELS[x])}</a>`).join('')}</p></div>
+<div><h3>By role</h3><p>${pages.filter((l) => !l.place).slice(0, 15).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(l.role)}</a>`).join('')}</p></div>
 <div><h3>By pay</h3><p><a href="${BASE}?pay=100000&amp;sort=pay">$100k+</a><a href="${BASE}?pay=200000&amp;sort=pay">$200k+</a><a href="${BASE}?pay=300000&amp;sort=pay">$300k+</a></p></div>
 </div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, build: BUILD_ID }).replace(/</g, '\\u003c')}</script>`;
@@ -244,9 +249,33 @@ write(
     noindex: true,
     scripts: ['assets/job.js'],
     body: `<div class="wrap narrow" id="job"><p class="muted">Loading the job…</p><noscript><p>This page needs JavaScript to show the job. <a href="${BASE}">Back to all jobs</a></p></noscript></div>
-<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(EXTENSION_URL ? { ext: EXTENSION_URL } : {}) }).replace(/</g, '\\u003c')}</script>`,
   }),
 );
+
+// Landing pages per common role and per role in a city, for search engines: the newest 50 roles, rendered now.
+for (const l of pages) {
+  const title = landingTitle(l);
+  const rows = sortJobs(l.jobs, { ...f, sort: 'new' }, today).slice(0, 50);
+  const parent = l.place ? pages.find((x) => x.role === l.role && !x.place) : undefined;
+  const cities = l.place ? [] : pages.filter((x) => x.role === l.role && x.place).slice(0, 30);
+  const companiesHere = new Set(l.jobs.map((j) => j.company)).size;
+  write(
+    l.path.slice(1, -1),
+    page({
+      title: `${fmt(l.jobs.length)} ${title} · ${NAME}`,
+      description: `${fmt(l.jobs.length)} open ${title.replace(/ jobs/, ' roles')} at ${fmt(companiesHere)} companies, read today from company job boards. Match them to your resume privately in your browser.`,
+      path: l.path,
+      body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a>${parent ? ` › <a href="${BASE}${parent.path.slice(1)}">${esc(landingTitle(parent))}</a>` : ''}</nav>
+<h1>${esc(title)}</h1>
+<p class="lede"><strong>${fmt(l.jobs.length)}</strong> open roles at <strong>${fmt(companiesHere)}</strong> companies, updated ${esc(today)}. Every job links to the company's own posting.</p>
+<p class="hero-links"><a class="btn solid" href="${BASE}resume/">Match my resume to these jobs</a><a href="${BASE}${landingQuery(l).replace(/&/g, '&amp;')}">Filter all ${fmt(l.jobs.length)} →</a></p>
+${cities.length ? `<p class="browse-grid"><span>By city:</span> ${cities.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(c.place)}</a>`).join(' ')}</p>` : ''}
+<div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
+<ol class="rows">${rows.map((j) => rowHtml(j, today, BASE)).join('')}</ol></section>`,
+    }),
+  );
+}
 
 const companyRows = [...companies.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 write(
@@ -427,7 +456,7 @@ writeFileSync(
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`)];
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path)];
   writeFileSync(
     join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,

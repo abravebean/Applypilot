@@ -5,7 +5,7 @@ import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, setTracked, type TrackState } from './local.ts';
 
-const { base, day } = boot();
+const { base, day, ext } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -157,12 +157,16 @@ ${tone}`;
  * and learns nothing about the person, only a status line. Without the extension, a short note says what it does.
  */
 function extensionBox(d: Detail): string {
-  if (!fillableByExtension(d.url)) return '';
+  // Once the extension is in the Chrome Web Store, EXTENSION_URL at build time adds an "Add to Chrome" link.
+  const add = ext ? ` <a class="btn ghost sm" href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome, free</a>` : '';
+  if (!fillableByExtension(d.url))
+    return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
+<p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
 <div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}">Fill with extension</button>
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
-<div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a></p></div></section>`;
+<div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
 }
 
 function showExtension() {

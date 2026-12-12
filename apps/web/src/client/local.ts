@@ -67,7 +67,7 @@ export function deleteEverything() {
   }
 }
 
-export function boot(): { base: string; day: string } {
+export function boot(): { base: string; day: string; ext?: string } {
   try {
     return JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
   } catch {

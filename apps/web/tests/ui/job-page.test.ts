@@ -126,12 +126,15 @@ describe('job page', () => {
     await clean();
   });
 
-  it('a job whose form the extension can\'t fill has no "Fill with extension" box', async () => {
+  it('a job whose form the extension can\'t fill has no "Fill with extension" box, only the scan pitch', async () => {
     const { page, clean } = await open(browser, '/?q=accountant');
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('#ext-h').count()).toBe(0);
+    // It offers the extension's resume scan instead, which works on any posting.
+    expect(await page.locator('#scan-h').isVisible()).toBe(true);
+    expect(await page.locator('[data-ext=off] a', { hasText: 'Add to Chrome' }).count()).toBe(0);
     await clean();
   });
 });

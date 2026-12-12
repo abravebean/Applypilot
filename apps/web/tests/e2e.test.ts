@@ -77,6 +77,18 @@ describe('jobs site in a browser', () => {
     expect(errors).toEqual([]);
   }, 30_000);
 
+  it('role and city landing pages are static, listed in the home page and link back to the filters', async () => {
+    const res = await fetch(`${base}/jobs/registered-nurse/austin-tx/`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<h1>Registered Nurse jobs in Austin, TX</h1>');
+    expect(html).toContain('href="/?role=Registered+Nurse&amp;place=Austin%2C+TX&amp;sort=new"');
+    expect(html).not.toContain('__pwned=1"');
+    const role = await (await fetch(`${base}/jobs/registered-nurse/`)).text();
+    expect(role).toContain('href="/jobs/registered-nurse/austin-tx/"');
+    expect(await (await fetch(`${base}/`)).text()).toContain('href="/jobs/registered-nurse/"');
+  });
+
   it('saved jobs download as a CSV that opens in Excel', async () => {
     const page = await browser.newPage();
     await page.goto(`${base}/?q=icu`);
