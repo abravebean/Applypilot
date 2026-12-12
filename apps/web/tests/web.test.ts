@@ -16,6 +16,7 @@ import {
   kindOf,
   matches,
   placesFor,
+  roleOf,
   termsOf,
   postedLabel,
   safeUrl,
@@ -90,6 +91,21 @@ describe('filters', () => {
     expect(c.workplaces.get('remote')).toBe(1);
     expect(c.workplaces.get('onsite')).toBe(1);
     expect(c.posted.get('1')).toBe(2);
+  });
+
+  it('roles: titles lose seniority, level and specialty; a role matches titles that name it as whole words; in the URL', () => {
+    expect(roleOf('Senior Software Engineer II, Backend (Remote)')).toBe('Software Engineer');
+    expect(roleOf('Registered Nurse - ICU')).toBe('Registered Nurse');
+    expect(roleOf('Sr. Data Analyst')).toBe('Data Analyst');
+    expect(roleOf('Staff Engineer')).toBe('Staff Engineer');
+    expect(roleOf('RN')).toBe('');
+    const f = { ...DEFAULT_FILTERS, roles: ['Nurse'] };
+    expect(matches(job({}), f, today)).toBe(true);
+    expect(matches(job({ title: 'Nursery Teacher' }), f, today)).toBe(false);
+    expect(matches(job({ title: 'Software Engineering Manager' }), { ...f, roles: ['Software Engineer'] }, today)).toBe(false);
+    const c = facetCounts([job({ id: '1' }), job({ id: '2', title: 'Senior Registered Nurse, ER' }), job({ id: '3', title: 'Engineer II' })], f, today);
+    expect(c.roles.get('Registered Nurse')).toBe(2);
+    expect(filtersFromQuery(filtersToQuery({ ...f, roles: ['Registered Nurse', 'C++ Developer'] })).roles).toEqual(['Registered Nurse', 'C++ Developer']);
   });
 
   it('sorts newest, by pay, and by relevance (fresh first)', () => {

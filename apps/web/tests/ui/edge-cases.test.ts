@@ -74,6 +74,7 @@ describe('edge cases', () => {
   it('cancelling "Delete my data" keeps everything', async () => {
     const { page, clean } = await open(browser, '', 'desktop', { manualDialogs: true });
     await addResume(page);
+    await page.goto(`${base()}/resume/`);
     page.once('dialog', (d) => void d.dismiss());
     await page.click('#delete');
     expect(await page.evaluate(() => localStorage.getItem('ap.resume.v1'))).not.toBeNull();

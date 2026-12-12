@@ -68,7 +68,7 @@ describe('resume', () => {
     await page.fill('input[name="states"]', 'tx, co, XX, texas');
     await page.locator('input[name="remote"]').uncheck();
     await page.click('text=Save and see matches');
-    await page.waitForSelector('text=Saved in this browser');
+    await page.waitForURL(/\/\?sort=rel$/);
     const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.profile.v1')!));
     expect(profile).toMatchObject({ years: 6, states: ['TX', 'CO'], remoteOk: false });
     expect(profile.skills).toContain('telemetry');
@@ -164,7 +164,7 @@ describe('resume', () => {
     await page.fill('input[name="start-1"]', 'Jun 2015');
     await page.fill('input[name="end-1"]', '2018');
     await page.click('text=Save and see matches');
-    await page.waitForSelector('text=Saved in this browser');
+    await page.waitForURL(/\/\?sort=rel$/);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.experience[1])).toMatchObject({ start: '2015-06', end: '2018' });
     await clean();
   });

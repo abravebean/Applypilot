@@ -138,6 +138,8 @@ export interface Filters {
   workplaces: Workplace[];
   levels: Level[];
   places: string[];
+  /** Roles typed or picked ("Registered Nurse"); a job matches when its title names one, as whole words. */
+  roles: string[];
   /** With a city picked, remote jobs count too. */
   orRemote: boolean;
   kinds: Kind[];
@@ -152,7 +154,7 @@ export interface Filters {
   sort: Sort;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: '', fields: [], workplaces: [], levels: [], places: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
+export const DEFAULT_FILTERS: Filters = { q: '', fields: [], workplaces: [], levels: [], places: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
 
 const list = <T extends string>(v: string | null, allowed?: readonly T[], sep = ',') =>
   (v ? v.split(sep).map((x) => x.trim()).filter(Boolean) : []).filter((x) => !allowed || allowed.includes(x as T)) as T[];
@@ -167,6 +169,7 @@ export function filtersFromQuery(search: string): Filters {
     workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
     places: list(p.get('place'), undefined, '|'),
+    roles: list(p.get('role'), undefined, '|').map((r) => r.slice(0, 60)).slice(0, 10),
     orRemote: p.get('remote') === '1',
     kinds: list(p.get('type'), KINDS),
     terms: list(p.get('term'), TERMS),
@@ -185,6 +188,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.workplaces.length) p.set('workplace', f.workplaces.join(','));
   if (f.levels.length) p.set('level', f.levels.join(','));
   if (f.places.length) p.set('place', f.places.join('|'));
+  if (f.roles.length) p.set('role', f.roles.join('|'));
   if (f.orRemote) p.set('remote', '1');
   if (f.kinds.length) p.set('type', f.kinds.join(','));
   if (f.terms.length) p.set('term', f.terms.join(','));
@@ -214,7 +218,33 @@ const haystack = (j: Job) => {
   return h;
 };
 
-type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'posted' | 'kinds' | 'terms';
+type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'roles' | 'posted' | 'kinds' | 'terms';
+
+const SENIORITY = /^(?:(?:senior|sr\.?|staff|principal|lead|junior|jr\.?|associate|entry[- ]level|mid[- ]level|experienced|new grad(?:uate)?)\s+)+/i;
+const ROLE_OF = new Map<string, string>();
+/**
+ * The role a title names, without seniority, level numbers or specialty: "Senior Software Engineer II, Backend
+ * (Remote)" → "Software Engineer", "Registered Nurse - ICU" → "Registered Nurse". '' when nothing is left.
+ */
+export function roleOf(title: string): string {
+  let r = ROLE_OF.get(title);
+  if (r !== undefined) return r;
+  const head = title.split(/\s[-–—|/]\s|[,(|:;]/)[0]!.replace(/\s+(?:[ivx]{1,4}|\d)$/i, '').replace(/\s+/g, ' ').trim();
+  const bare = head.replace(SENIORITY, '');
+  // "Staff Engineer" stays whole: one word left is the seniority's own role.
+  r = bare.includes(' ') ? bare : head;
+  if (r.length < 3 || r.length > 48 || !/[a-z]/i.test(r)) r = '';
+  else r = r.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+  ROLE_OF.set(title, r);
+  return r;
+}
+const ROLE_RE = new Map<string, RegExp>();
+const roleRe = (r: string) => {
+  let re = ROLE_RE.get(r);
+  if (!re) ROLE_RE.set(r, (re = new RegExp(`(^|[^a-z0-9])${r.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`, 'i')));
+  return re;
+};
+const roleOk = (j: Job, f: Filters) => !f.roles.length || f.roles.some((r) => roleRe(r).test(j.title));
 
 /** Internship terms a title names: "Summer 2027", "Fall/Winter co-op", "Autumn". */
 export function termsOf(title: string): Term[] {
@@ -282,6 +312,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(j.workplace)) return false;
   if (skip !== 'levels' && f.levels.length && !f.levels.includes(j.level)) return false;
   if (skip !== 'places' && !placeOk(j, f)) return false;
+  if (skip !== 'roles' && !roleOk(j, f)) return false;
   if (skip !== 'kinds' && !kindOk(j, f)) return false;
   if (skip !== 'terms' && !termOk(j, f)) return false;
   // "Past 24h" means posted today or yesterday by date; "past week" within 7 days; "past month" within 30.
@@ -299,6 +330,8 @@ export interface Counts {
   workplaces: Map<string, number>;
   levels: Map<string, number>;
   places: Map<string, number>;
+  /** Roles (roleOf) of the jobs that pass every other filter. */
+  roles: Map<string, number>;
   posted: Map<string, number>;
   kinds: Map<string, number>;
   terms: Map<string, number>;
@@ -309,7 +342,7 @@ export interface Counts {
  * (A job failing two facets counts nowhere; failing one, only in that one.)
  */
 export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
-  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() };
+  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() };
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   const qWords = f.q ? words(f.q) : [];
   const company = f.company;
@@ -329,7 +362,8 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     const failPosted = f.posted !== '' && age > Number(f.posted);
     const failKind = !kindOk(j, f);
     const failTerm = !termOk(j, f);
-    const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted + +failKind + +failTerm;
+    const failRole = !roleOk(j, f);
+    const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted + +failKind + +failTerm + +failRole;
     if (fails > 1) continue;
     if (!fails || failField) bump(c.fields, j.field);
     if (!fails || failWp) bump(c.workplaces, j.workplace);
@@ -339,6 +373,10 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
       for (const x of j.otherPlaces) if (x !== j.place) bump(c.places, x);
     }
     if (!fails || failKind) bump(c.kinds, kindOf(j));
+    if (!fails || failRole) {
+      const r = roleOf(j.title);
+      if (r) bump(c.roles, r);
+    }
     if (!fails || failTerm) for (const x of jobTerms(j)) bump(c.terms, x);
     if (!fails || failPosted) {
       if (age <= 1) bump(c.posted, '1');

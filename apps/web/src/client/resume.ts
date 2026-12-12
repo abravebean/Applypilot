@@ -112,7 +112,8 @@ ${tailorFields(master, saved)}
       alert('This browser isn’t letting the site save anything (private window or storage turned off).');
       return;
     }
-    reviewView(next, true, nextMaster);
+    // The button says "Save and see matches", so it goes straight to them (ranked for this resume).
+    location.assign(`${base}?sort=rel`);
   });
 }
 

@@ -27,7 +27,7 @@ browser like a visitor would; none of them check internals.
 
 | Area | What is checked | File |
 |---|---|---|
-| Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden | `ui/jobs-list` |
+| Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden; filters in order Category, Role, City, Level, Posted, Workplace; Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; title, company, city; empty state | `ui/jobs-list` |
 | Filters | field, workplace, level, type, place, posted, pay: narrow, live counts match, chips remove, "Clear all" keeps sort | `ui/jobs-list` |
 | Sort | highest pay, newest, relevant spreads companies | `ui/jobs-list` |
@@ -35,7 +35,7 @@ browser like a visitor would; none of them check internals.
 | City box, region | any US city by typing, unknown city message, "also remote", "Everywhere" | `ui/jobs-list` |
 | Help me search | steps, live count, back keeps answers, skip, city add, close by × and Escape | `ui/guide` |
 | Job page | facts, excerpt, safe apply link, company link, save / applied toggle and persistence, bad id, closed job, network failure | `ui/job-page` |
-| Resume | PDF read in the browser; bad, scanned, huge PDF and short paste rejected with a reason; edit titles, skills, years, states, remote | `ui/resume` |
+| Resume | "Save and see matches" goes straight to the ranked list; PDF read in the browser; bad, scanned, huge PDF and short paste rejected with a reason; edit titles, skills, years, states, remote | `ui/resume` |
 | Matching | list ranked, fit % and reasons on the job page | `ui/resume` |
 | Tailored resume | one-page PDF download, file name, only the resume's own lines, missing summary/dates asked for (never made up), year-only dates kept | `ui/resume`, `tailor.test.ts` |
 | Cover letter | built after a tailored resume passes; greeting/name/contact from the resume, at most 3 bullets copied verbatim, one-page PDF + file name, edits go into the downloaded PDF | `ui/resume`, core `cover-letter.test.ts` |

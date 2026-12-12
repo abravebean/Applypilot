@@ -60,6 +60,7 @@ function syncControls() {
     if (input.name === 'workplace') input.checked = f.workplaces.includes(v as never);
     if (input.name === 'level') input.checked = f.levels.includes(v as never);
     if (input.name === 'place') input.checked = f.places.includes(v);
+    if (input.name === 'role') input.checked = f.roles.includes(v);
     if (input.name === 'posted') input.checked = f.posted === v;
     if (input.name === 'kind') input.checked = f.kinds.includes(v as never);
     if (input.name === 'term') input.checked = f.terms.includes(v as never);
@@ -81,6 +82,8 @@ function readControls(): Filters {
     levels: checked('level') as Filters['levels'],
     // Cities added by typing have no checkbox: keep them alongside the checked quick picks.
     places: [...new Set([...checked('place'), ...f.places.filter((p) => !placeBoxes().includes(p))])],
+    // Roles typed in, or no longer among the top boxes, stay picked too.
+    roles: [...new Set([...checked('role'), ...f.roles.filter((r) => !roleBoxes().includes(r))])],
     orRemote: checked('orRemote').length > 0,
     kinds: checked('kind') as Filters['kinds'],
     terms: checked('term') as Filters['terms'],
@@ -89,6 +92,7 @@ function readControls(): Filters {
   };
 }
 
+const roleBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=role]')].map((i) => i.value);
 const placeBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=place]')].map((i) => i.value);
 
 function chip(label: string, clear: () => void) {
@@ -111,6 +115,7 @@ function renderChips() {
   for (const x of f.fields) chipsEl.append(chip(FIELD_LABELS[x], () => (f.fields = f.fields.filter((y) => y !== x))));
   for (const x of f.workplaces) chipsEl.append(chip(WORKPLACE_LABELS[x], () => (f.workplaces = f.workplaces.filter((y) => y !== x))));
   for (const x of f.levels) chipsEl.append(chip(LEVEL_LABELS[x], () => (f.levels = f.levels.filter((y) => y !== x))));
+  for (const x of f.roles) chipsEl.append(chip(x, () => (f.roles = f.roles.filter((y) => y !== x))));
   for (const x of f.places) chipsEl.append(chip(x, () => (f.places = f.places.filter((y) => y !== x))));
   if (f.orRemote && f.places.length) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
@@ -130,12 +135,22 @@ function renderChips() {
   }
 }
 
+/** The role boxes: whatever is picked, then the most common roles among the jobs the other filters leave, 3 in all at least. */
+const ROLE_BOXES = 3;
+function renderRoleTop(c: ReturnType<typeof facetCounts>) {
+  const top = [...c.roles.entries()].filter(([r]) => !f.roles.includes(r)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, Math.max(0, ROLE_BOXES - f.roles.length));
+  roleTop.innerHTML = [...f.roles.map((r) => [r, roleCount(r, c)] as const), ...top].map(([r, n]) => `<label class="opt"><input type="checkbox" name="role" value="${esc(r)}"><span>${esc(r)}</span><span class="n">${fmt(n)}</span></label>`).join('');
+}
+/** A typed role ("Nurse") counts every job whose title names it, not only those whose role is exactly that. */
+const roleCount = (r: string, c: ReturnType<typeof facetCounts>) => c.roles.get(r) ?? jobs.filter((j) => matches(j, f, day, 'roles') && matches(j, { ...f, roles: [r] }, day)).length;
+
 function renderCounts() {
   const c = facetCounts(jobs, f, day);
+  renderRoleTop(c);
   for (const label of filtersEl.querySelectorAll<HTMLLabelElement>('label.opt')) {
     const input = label.querySelector('input');
     const n = label.querySelector('.n');
-    if (!input || !n) continue;
+    if (!input || !n || input.name === 'role') continue; // role boxes are counted by renderRoleTop
     const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, posted: c.posted, kind: c.kinds, term: c.terms }[input.name as 'field'];
     if (map && input.value) n.textContent = fmt(map.get(input.value) ?? 0);
   }
@@ -147,6 +162,7 @@ function renderGroups(openActive: boolean) {
   const picked: Record<string, number> = {
     field: f.fields.length,
     place: f.places.length,
+    role: f.roles.length,
     workplace: f.workplaces.length,
     kind: f.kinds.length,
     level: f.levels.length,
@@ -156,8 +172,8 @@ function renderGroups(openActive: boolean) {
   };
   for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
     const n = picked[d.dataset.group!] ?? 0;
-    d.querySelector('.picked')!.textContent = n ? String(n) : '';
-    d.querySelector('summary')!.setAttribute('aria-label', `${d.querySelector('summary')!.firstChild!.textContent}${n ? `, ${n} picked` : ''}`);
+    // The count is visible text with " picked" for screen readers, so the summary's name matches what it shows.
+    d.querySelector('.picked')!.innerHTML = n ? `${n}<span class="sr"> picked</span>` : '';
     if (openActive && n) d.open = true;
   }
 }
@@ -294,6 +310,37 @@ function addCity() {
   cityMsg.textContent = n ? `Added ${found.join(' and ')}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }
 $('#city-btn').addEventListener('click', addCity);
+
+// Type any role: "registered nurse" picks the listed "Registered Nurse"; anything else is matched in titles as typed.
+const roleTop = $<HTMLElement>('#role-top');
+const roleIn = $<HTMLInputElement>('#role-in');
+const knownRoles = () => [...document.querySelectorAll<HTMLOptionElement>('#role-list option')].map((o) => o.value);
+function addRole() {
+  const text = roleIn.value.trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!text) return;
+  const role = knownRoles().find((r) => r.toLowerCase() === text.toLowerCase()) ?? (text === text.toLowerCase() ? text.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : text);
+  f = { ...readControls(), roles: [...new Set([...f.roles, role])].slice(0, 10) };
+  apply(true);
+  roleIn.value = '';
+}
+$('#role-btn').addEventListener('click', addRole);
+roleIn.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addRole();
+  }
+});
+roleIn.addEventListener('change', (e) => e.stopPropagation());
+
+// Long groups show their first options; "Show all" opens the rest (and a picked hidden option shows anyway).
+filtersEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.more-btn');
+  if (!b) return;
+  const fs = b.closest('fieldset')!;
+  const open = fs.classList.toggle('all');
+  b.setAttribute('aria-expanded', String(open));
+  b.textContent = open ? 'Show fewer' : `Show all ${fs.querySelectorAll('label.opt .n').length}`;
+});
 cityIn.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();

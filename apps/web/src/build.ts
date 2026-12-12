@@ -29,6 +29,7 @@ import {
   KIND_LABELS,
   LEVEL_LABELS,
   TERM_LABELS,
+  roleOf,
   sortJobs,
   WORKPLACE_LABELS,
   type Job,
@@ -158,8 +159,18 @@ const topPlaces = [...counts.places.entries()].sort((a, b) => b[1] - a[1]).slice
 const opt = (name: string, value: string, label: string, n: number | undefined) =>
   `<label class="opt"><input type="checkbox" name="${name}" value="${esc(value)}"><span>${esc(label)}</span><span class="n">${fmt(n ?? 0)}</span></label>`;
 // Each filter group folds open and shut; the summary shows how many options in it are picked.
-const group = (key: string, label: string, open: boolean, inner: string) =>
-  `<details class="fgroup" data-group="${key}"${open ? ' open' : ''}><summary>${esc(label)}<span class="picked" aria-hidden="true"></span></summary><fieldset><legend class="sr">${esc(label)}</legend>${inner}</fieldset></details>`;
+// Groups with counts carry a "Roles" column head, so labels and numbers line up like a table.
+const group = (key: string, label: string, open: boolean, inner: string, col = true) =>
+  `<details class="fgroup" data-group="${key}"${open ? ' open' : ''}><summary>${esc(label)}<span class="picked"></span>${col ? '<span class="fcol">Roles</span>' : ''}</summary><fieldset><legend class="sr">${esc(label)}</legend>${inner}</fieldset></details>`;
+// Roles: the most common ones (seniority and specialty dropped) fill the search list; the top 3 show as boxes.
+const roleCounts = new Map<string, number>();
+for (const j of jobs) {
+  if (j.country === 'intl') continue;
+  const r = roleOf(j.title);
+  if (r) roleCounts.set(r, (roleCounts.get(r) ?? 0) + 1);
+}
+const topRoles = [...roleCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const FIELD_SHOWN = 5;
 const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((a, b) => (counts.fields.get(b) ?? 0) - (counts.fields.get(a) ?? 0));
 
 const jobsBody = `
@@ -186,14 +197,15 @@ const jobsBody = `
 <div class="chips" id="chips" aria-live="polite"></div>
 <div class="layout">
 <aside class="filters" id="filters" aria-label="Filters">
-${group('field', 'Field', true, facetFields.map((x) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x))).join(''))}
-${group('place', 'City', true, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas, Texas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p>${topPlaces.map(([p, n]) => opt('place', p, p, n)).join('')}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}
+${group('field', 'Category', true, facetFields.map((x, i) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x)).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt more"')).join('') + (facetFields.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" data-more="field" aria-expanded="false">Show all ${facetFields.length}</button>` : ''))}
+${group('role', 'Role', true, `<div class="city-add"><label class="sr" for="role-in">Any role</label><input id="role-in" type="text" list="role-list" placeholder="Any role, e.g. Nurse" autocomplete="off" enterkeyhint="done" maxlength="60"><button type="button" class="btn ghost sm" id="role-btn">Add</button></div><datalist id="role-list">${topRoles.slice(0, 200).map(([r]) => `<option value="${esc(r)}">`).join('')}</datalist><div id="role-top">${topRoles.slice(0, 3).map(([r, n]) => opt('role', r, r, n)).join('')}</div>`)}
+${group('place', 'City', true, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p>${topPlaces.map(([p, n], i) => opt('place', p, p, n).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt more"')).join('')}${topPlaces.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" aria-expanded="false">Show all ${topPlaces.length}</button>` : ''}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}
+${group('level', 'Level', true, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join(''))}
+${group('posted', 'Posted', true, [['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
 ${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join(''))}
 ${group('kind', 'Job type', false, (Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((x) => opt('kind', x, KIND_LABELS[x], counts.kinds.get(x))).join(''))}
-${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join(''))}
 ${group('term', 'Internship term', false, (Object.keys(TERM_LABELS) as Array<keyof typeof TERM_LABELS>).map((x) => opt('term', x, TERM_LABELS[x], counts.terms.get(x))).join('') + '<p class="muted small">Internships whose title names the term.</p>')}
-${group('posted', 'Posted', false, [['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
-${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p>`)}
+${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p>`, false)}
 </aside>
 <div class="results">
 <div class="results-head"><p id="count" aria-live="polite" tabindex="-1"><strong>${fmt(usJobs)}</strong> roles</p>

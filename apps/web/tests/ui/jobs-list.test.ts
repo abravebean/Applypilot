@@ -60,6 +60,8 @@ describe('jobs list', () => {
       const box = page.locator(`input[name="${name}"][value="${value}"]`);
       const group = page.locator(`details.fgroup:has(input[name="${name}"])`);
       if (!(await group.getAttribute('open') !== null)) await group.locator('summary').click();
+      // Long groups show their top 5; the rest are one "Show all" away.
+      if (!(await box.isVisible())) await group.locator('.more-btn').click();
       await box.check();
       const n = await listReady(page);
       expect(n, `${name}=${value}`).toBeGreaterThan(0);
@@ -73,6 +75,24 @@ describe('jobs list', () => {
       expect(await listReady(page)).toBe(total);
       expect(await box.isChecked()).toBe(false);
     }
+    await clean();
+  });
+
+  it('roles: type any role, the top 3 show as boxes, and long groups show 5 until "Show all"', async () => {
+    const { page, clean } = await open(browser, '/');
+    const total = await listReady(page);
+    expect(await page.locator('#role-top input[name="role"]').count()).toBe(3);
+    expect(await page.locator('details[data-group="field"] label.opt:visible').count()).toBeLessThanOrEqual(5);
+    await page.fill('#role-in', 'nurse');
+    await page.press('#role-in', 'Enter');
+    const n = await listReady(page);
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThan(total);
+    expect((await rows(page)).every((r) => /nurse/i.test(r))).toBe(true);
+    expect(page.url()).toContain('role=Nurse');
+    expect(await page.locator('#role-top input[value="Nurse"]').isChecked()).toBe(true);
+    await page.locator('#chips .chip').first().click();
+    expect(await listReady(page)).toBe(total);
     await clean();
   });
 

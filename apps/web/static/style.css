@@ -619,3 +619,17 @@ body[data-mission] .stg li { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lab-arena *, .lab-arena *::before, .lab-arena *::after { animation: none !important; transition: none !important; } .radar .beam.shot, .radar .beam.fire { stroke-dashoffset: 58; } .lab-arena.won .radar .beam { opacity: 0; } }
 @media (max-width: 720px) { .radar .boss-n { font-size: 9px; letter-spacing: .08em; } }
+/* ---- Jobs filters: a small table per group (label left, count right, numbers lined up) ---- */
+.fgroup summary { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); padding: 14px 4px 8px; }
+.fgroup[open] summary { border-bottom: 1px solid var(--line-2); border-radius: 0; margin-bottom: 6px; }
+.fgroup .fcol { margin-left: auto; font: 600 11px var(--sans); letter-spacing: .08em; color: var(--ink-3); }
+.fgroup .fcol + .picked, .fgroup summary:has(.fcol)::after { margin-left: 10px; }
+.filters .opt { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 15px; line-height: 1.3; color: var(--ink); }
+.filters .opt input[type=checkbox], .filters .opt input[type=radio] { width: 18px; height: 18px; }
+.filters .opt .n { font: 14px var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-3); background: none; padding: 0; text-align: right; min-width: 3.5ch; }
+.filters .opt:has(input:checked) span:first-of-type { font-weight: 600; }
+.filters .opt:hover span:first-of-type { color: var(--accent-ink); }
+.filters fieldset:not(.all) .opt.more:not(:has(input:checked)) { display: none; }
+.filters .more-btn { margin: 4px 0 2px 30px; font-size: 13px; }
+#role-top:empty { display: none; }
+.filters .more-btn { color: var(--accent-ink); }
