@@ -69,12 +69,14 @@ describe('every page', () => {
     });
   }
 
-  it('How it works opens with the demo GIF and a five-step diagram', async () => {
+  it('How it works opens with the demo GIF, a five-step diagram and the case study', async () => {
     const { page, clean } = await open(browser, '/about/');
     const img = page.locator('.demo img');
     await img.scrollIntoViewIfNeeded();
     expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(800);
     expect(await page.locator('.flow li').count()).toBe(5);
+    const caseStudy = page.locator('#case-study');
+    for (const part of ['Problem.', 'Architecture.', 'Results.']) expect(await caseStudy.textContent()).toContain(part);
     await clean();
   });
 
