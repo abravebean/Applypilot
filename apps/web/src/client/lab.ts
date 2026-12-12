@@ -9,7 +9,7 @@ import { decodeIndex, esc, postedLabel, safeUrl, type IndexFile, type Job } from
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
-import { boot, getProfile, getResume } from './local.ts';
+import { boot, getProfile, getResume, getTracked } from './local.ts';
 import type { ModelCard } from '../lab/embed/card.ts';
 import type { FromWorker, ToWorker } from './lab-worker.ts';
 import { BOTS, arenaHtml, botSvg, pauseOffscreen, updateArena } from './arena.ts';
@@ -21,8 +21,8 @@ const params = new URLSearchParams(location.search);
 const paceParam = Number(params.get('pace'));
 
 type Detail = Job & { description: string; url: string };
-type Source = 'sample' | 'live' | 'url' | 'paste';
-const SOURCES: readonly Source[] = ['sample', 'live', 'url', 'paste'];
+type Source = 'sample' | 'live' | 'url' | 'paste' | 'saved';
+const SOURCES: readonly Source[] = ['sample', 'live', 'url', 'paste', 'saved'];
 const isSource = (v: unknown): v is Source => SOURCES.includes(v as Source);
 
 const engine = () => import('@applypilot/core/onboard/setup.ts');
@@ -148,6 +148,12 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
     const pick = from[Math.floor(Math.random() * from.length)];
     const d = pick && (await jobFile(pick.id));
     return d ? fromDetail(d) : 'That job could not be opened. Press Launch again for another.';
+  }
+  if (mode === 'saved') {
+    const id = $<HTMLSelectElement>('#lab-saved-job').value;
+    if (!id) return 'No saved jobs yet. Save a few on the jobs list, then come back to compare them.';
+    const d = await jobFile(id);
+    return d ? fromDetail(d) : 'That saved job is no longer listed (it may have closed). Pick another one.';
   }
   if (mode === 'url') {
     const link = $<HTMLInputElement>('#lab-url').value.trim();
@@ -658,6 +664,48 @@ async function launch(scroll: boolean) {
 
 // ---------------------------------------------------------------- wiring
 
+/** Saved jobs (saved, applied or anything tracked on the jobs list), newest first. */
+const savedJobs = () => Object.entries(getTracked()).sort((a, b) => b[1].day.localeCompare(a[1].day)).map(([id, t]) => ({ ...t.job, id, state: t.state }));
+function fillSaved() {
+  const list = savedJobs();
+  $<HTMLSelectElement>('#lab-saved-job').innerHTML = list.map((j) => `<option value="${esc(j.id)}">${esc(j.title)} · ${esc(j.company)}</option>`).join('');
+  $<HTMLButtonElement>('#lab-compare').disabled = list.length < 2;
+  $('#lab-saved-note').innerHTML = list.length ? `${plural(list.length, 'saved job')}. Pick one, or compare them all at once.` : `No saved jobs yet. Tap ☆ on any job in the <a href="${base}">jobs list</a> to save it.`;
+}
+const COMPARE_MAX = 12;
+/** Runs a quick mission (no model) on every saved job for the chosen candidate and ranks them side by side. */
+async function compareSaved() {
+  const out = $('#lab-compare-out');
+  const btn = $<HTMLButtonElement>('#lab-compare');
+  const person = await personFor($<HTMLSelectElement>('#lab-person').value);
+  if (!person) {
+    out.innerHTML = '<p class="muted small">Pick a candidate first (or add your resume on “Match my resume”).</p>';
+    return;
+  }
+  btn.disabled = true;
+  const list = savedJobs().slice(0, COMPARE_MAX);
+  const rows: Array<{ id: string; title: string; company: string; m: Mission | null }> = [];
+  for (const [k, j] of list.entries()) {
+    out.innerHTML = `<p class="muted small">Comparing ${k + 1} of ${list.length}…</p>`;
+    const d = await jobFile(j.id);
+    let m: Mission | null = null;
+    if (d) {
+      try {
+        m = (await compute(fromDetail(d), person, null, () => undefined)).mission;
+      } catch {
+        m = null;
+      }
+    }
+    rows.push({ id: j.id, title: j.title, company: j.company, m });
+  }
+  rows.sort((a, b) => (b.m?.fit.score ?? -1) - (a.m?.fit.score ?? -1));
+  const odds = (m: Mission) => (m.odds?.kind === 'ranked' ? `${m.odds.odds.toFixed(1)}×` : '—');
+  out.innerHTML = `<table class="cmp"><caption class="sr">Saved jobs compared</caption><thead><tr><th scope="col">Job</th><th scope="col">Call</th><th scope="col">Skill match</th><th scope="col">Missing</th><th scope="col">Odds</th><th scope="col"><span class="sr">Run</span></th></tr></thead><tbody>${rows.map((r) => (r.m
+    ? `<tr><th scope="row">${esc(r.title)}<span class="muted small"> · ${esc(r.company)}</span></th><td><span class="call c-${r.m.verdict.call}">${CALL[r.m.verdict.call]}</span></td><td><span class="sbar"><i style="width:${r.m.fit.score}%"></i></span>${r.m.fit.score}</td><td>${r.m.asked.filter((x) => !x.have).length} keywords</td><td>${odds(r.m)}</td><td><button type="button" class="btn ghost small" data-run="${esc(r.id)}">Run</button></td></tr>`
+    : `<tr><th scope="row">${esc(r.title)}<span class="muted small"> · ${esc(r.company)}</span></th><td colspan="5" class="muted small">No longer listed</td></tr>`)).join('')}</tbody></table><p class="muted small">Best skill match first. Quick check without the AI model; press Run for the full mission.</p>`;
+  btn.disabled = false;
+}
+
 function syncSource() {
   const mode = $<HTMLInputElement>('input[name="src"]:checked')?.value;
   for (const el of document.querySelectorAll<HTMLElement>('[data-src]')) el.hidden = el.dataset.src !== mode;
@@ -675,7 +723,15 @@ function init() {
     $<HTMLInputElement>('#lab-url').value = `${location.origin}${base}job/?id=${job.replace(/[^a-z0-9]/gi, '')}`;
     if (getResume()) sel.value = 'mine';
   }
+  fillSaved();
   syncSource();
+  $('#lab-compare').addEventListener('click', () => void compareSaved());
+  $('#lab-compare-out').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-run]');
+    if (!b) return;
+    $<HTMLSelectElement>('#lab-saved-job').value = b.dataset.run!;
+    void launch(true);
+  });
   $('#lab-stage').addEventListener('click', onJudge);
   $('#lab-report').addEventListener('click', (e) => void onCopy(e));
   $('#lab-report').addEventListener('click', (e) => {

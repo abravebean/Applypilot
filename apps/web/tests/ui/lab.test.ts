@@ -2,7 +2,7 @@
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EVIL } from './fixture.ts';
-import { launch, open } from './browser.ts';
+import { launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -13,6 +13,30 @@ afterAll(() => browser?.close());
 const done = (page: import('playwright').Page) => page.waitForSelector('body[data-mission="done"]', { timeout: 20_000 });
 
 describe('mission control', () => {
+  it('saved jobs: pick one, or compare them all side by side and run one from the table', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    const ids = (await page.locator('.row-link').evaluateAll((as) => as.slice(0, 2).map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('id')!)));
+    await page.evaluate((ids) => {
+      const t: Record<string, unknown> = {};
+      ids.forEach((id, i) => (t[id] = { state: 'saved', day: `2026-12-0${i + 1}`, job: { id, title: `Saved ${i}`, company: 'Co', location: '' } }));
+      t.zz9closed0 = { state: 'saved', day: '2026-11-01', job: { id: 'zz9closed0', title: 'Closed job', company: 'Gone Co', location: '' } };
+      localStorage.setItem('ap.tracked.v1', JSON.stringify(t));
+    }, ids);
+    await page.goto(page.url().replace(/\/[^/]*$/, '/lab/?pace=0&model=0'));
+    await page.waitForSelector('body[data-ready="1"]');
+    await page.check('input[name="src"][value="saved"]');
+    expect(await page.locator('#lab-saved-job option').count()).toBe(3);
+    await page.click('#lab-compare');
+    await page.waitForSelector('#lab-compare-out table.cmp', { timeout: 30_000 });
+    expect(await page.locator('#lab-compare-out tbody tr').count()).toBe(3);
+    expect(await page.locator('#lab-compare-out').textContent()).toContain('No longer listed');
+    await page.locator('#lab-compare-out button[data-run]').first().click();
+    await done(page);
+    expect(await page.locator('#lab-rail .agent.done').count()).toBe(12);
+    await clean();
+  }, 60_000);
+
   it('runs all twelve agents on a sample job and shows the report, with Submit blocked', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
     await page.waitForSelector('body[data-ready="1"]');

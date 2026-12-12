@@ -687,3 +687,12 @@ body[data-mission] .stg li { animation: none; }
 @keyframes k-spark { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.8); } }
 @media (prefers-reduced-motion: reduce) { .judge .kunai, .judge .kspark { display: none; } }
 .lab-dare { margin: 4px 0 0; font-size: 13px; color: #c7d2fe; } .lab-dare a { color: #67e8f9; font-weight: 600; text-shadow: 0 0 8px rgba(34,211,238,.5); }
+/* Mission control: saved jobs and the side-by-side compare */
+.lab-saved-row { display: flex; gap: 8px; flex-wrap: wrap; } .lab-saved-row select { flex: 1 1 260px; width: auto !important; }
+.cmp { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+.cmp th, .cmp td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--ll); vertical-align: middle; }
+.cmp thead th { font: 600 11px var(--mono); color: var(--lt2); border-top: 0; }
+.cmp tbody th { font-weight: 600; }
+.cmp .call { font: 700 11px var(--mono); padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+.cmp .c-apply { background: rgba(52,211,153,.18); color: #a7f3d0; } .cmp .c-review { background: rgba(251,191,36,.18); color: #fde68a; } .cmp .c-skip { background: rgba(248,113,113,.18); color: #fecaca; }
+@media (max-width: 720px) { .cmp thead { display: none; } .cmp tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px 0; border-top: 1px solid var(--ll); } .cmp th, .cmp td { border: 0; padding: 2px 0; } .cmp tbody th { grid-column: 1 / -1; } }
