@@ -12,8 +12,10 @@
  * only, and a fusion of word overlap, cosine and token-level late interaction; the learned one with the best AUC is used.
  *
  * Decisions are not made at an arbitrary 0.5. A class-conditional (Mondrian) conformal rule on the out-of-fold
- * scores sets two cut-offs: above `hi`, a line that doesn't prove the requirement is called proof at most `alpha`
- * of the time; below `lo`, a line that proves it is missed at most `alpha` of the time. Between them the matcher
+ * scores of the line each requirement would cite sets two cut-offs: above `hi`, a cited line that isn't the proof
+ * is called proof at most `alpha` of the time; below `lo`, a cited line that is the proof is missed at most `alpha`
+ * of the time (that covers only requirements whose proof ranks first; the page reports the miss rate over all of
+ * them, 1 − recall, which is far higher). Between them the matcher
  * says "unsure" and the pairing goes to the person. The cut-offs come from cross-validation (the usual
  * cross-conformal approximation) and hold for data like this labelled set, not for every posting.
  */
@@ -52,6 +54,8 @@ export interface Matcher extends Scorer {
   /** Out-of-fold check at the requirement level (best line in the field's pool): share of requirements without their proof line called met, and with it called not met. */
   falseYes: number;
   falseNo: number;
+  /** Of requirements with a proof line, the share whose cited line falls below `lo` (called unmet). */
+  calledNo: number;
   /** True when its "met" calls count as proof: better than chance, and held out at least MIN_PRECISION of them cite the right line. */
   informative: boolean;
   /** True when it ranks lines better than chance (AUC interval above 0.5): good enough to suggest a line, not to prove. */
@@ -200,7 +204,11 @@ const KIND: Kind[] = EVAL_PAIRS.map(([, b, y, i]) => (y ? 'yes' : b === EVAL_ITE
 
 /** Conformal cut-offs for requirement i, set on the other folds' requirements only. */
 /** Requirement-level scores of cited lines: right citations (pos) and wrong ones (neg), with each one's fold. */
-interface Req { pos: number[]; neg: number[]; posF: number[]; negF: number[]; items: number }
+interface Req {
+  pos: number[]; neg: number[]; posF: number[]; negF: number[]; items: number;
+  /** Per requirement, with its proof line in the pool: the cited line's score, whether it is the proof, its fold. */
+  cited: Array<{ s: number; right: boolean; f: number }>;
+}
 function heldCut(req: Req, fold: number) {
   return conformal(req.neg.filter((_, j) => req.negF[j] !== fold), req.pos.filter((_, j) => req.posF[j] !== fold));
 }
@@ -290,7 +298,7 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   // wrong "met", and so does the best line of the pool with the proof taken out. Only labelled pairs are used.
   const pools = EVAL_ITEMS.map((_, i) => EVAL_PAIRS.filter(([, , , j]) => j === i).map(([, b]) => b));
   const reqLevel = (s: (k: number, r: number, l: number, a: string, b: string) => number) => {
-    const out: Req = { pos: [], neg: [], posF: [], negF: [], items: EVAL_ITEMS.length };
+    const out: Req = { pos: [], neg: [], posF: [], negF: [], items: EVAL_ITEMS.length, cited: [] };
     EVAL_ITEMS.forEach((it, i) => {
       const k = i % FOLDS;
       const r = reqs.indexOf(it.req);
@@ -301,12 +309,12 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
         if (b === it.yes) yes = v;
         else other = Math.max(other, v);
       }
-      // With the proof in the pool: right if the proof is cited (strictly best), wrong otherwise.
+      // With the proof in the pool: right if the proof is cited (strictly best). Without it, whatever is cited is wrong.
+      // Each distinct score enters the calibration once: when the proof isn't cited, both cases cite the same line.
       if (yes > other) (out.pos.push(yes), out.posF.push(k));
-      else (out.neg.push(other), out.negF.push(k));
-      // Without it: whatever is cited is wrong.
       out.neg.push(other);
       out.negF.push(k);
+      out.cited.push({ s: Math.max(yes, other), right: yes > other, f: k });
     });
     return out;
   };
@@ -347,7 +355,8 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   // A fusion that gives its extra signals no weight is the cosine matcher again: shown once, with a note.
   const same = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]!) < 1e-9);
   const learned = all.filter((r, k) => !all.slice(0, k).some((q) => same(q.raw, r.raw)));
-  const note = learned.length < all.length ? `Fusing word overlap and late interaction with the cosine gave them zero weight on this set (scores identical to cosine alone), so the simpler matcher is used.` : '';
+  const dropped = candidates.slice(1).flatMap((c) => c.names.filter((n) => n !== 'bias' && n !== 'cosine'));
+  const note = learned.length < all.length ? `Fusing ${dropped.join(' and ')} with the cosine gave ${dropped.length > 1 ? 'them' : 'it'} zero weight on this set (scores identical to cosine alone), so the simpler matcher is used.` : '';
   // The learned matcher with the best cross-validated AUC is used (the simpler one on a tie).
   const pickAt = learned.reduce((b, r, k) => (r.metrics.auc > learned[b]!.metrics.auc + 1e-9 ? k : b), 0);
   const use = learned.length ? candidates.find((c) => c.name === learned[pickAt]!.name) : undefined;
@@ -361,7 +370,10 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
   // The check of the cut-offs is itself held out: each requirement is judged by cut-offs set without its fold.
   const cutFor = (fold: number) => (use ? heldCut(req, fold) : cut);
   const falseYes = req.neg.filter((p, i) => p > cutFor(req.negF[i]!).hi).length / req.neg.length;
-  const falseNo = req.pos.length ? req.pos.filter((p, i) => p < cutFor(req.posF[i]!).lo).length / req.pos.length : 1;
+  // Of every requirement that has a proof line: the share not called "met" with that line (unmet, unsure, or met
+  // with the wrong line). This is 1 − recall, so the page can't report a miss rate over the easy cases only.
+  const falseNo = req.cited.filter((c) => !(c.right && callOf(c.s, cutFor(c.f)) === 'yes')).length / req.cited.length;
+  const calledNo = req.cited.filter((c) => callOf(c.s, cutFor(c.f)) === 'no').length / req.cited.length;
   return {
     mode: semantic ? 'semantic' : 'lexical',
     weights: use ? use.names.map((n, k) => [n, w[k]!]) : [['bias', w[0]!], ['word overlap', w[1]!]],
@@ -372,6 +384,7 @@ function train(cos?: (a: string, b: string) => number | undefined, late?: (a: st
     pairs: EVAL_PAIRS.length,
     falseYes,
     falseNo,
+    calledNo,
     // Its "met" calls count as proof only if, held out, at least half of them cite the right line.
     informative: chosen.metrics.aucLo > 0.5 && chosen.metrics.precision >= MIN_PRECISION,
     ranks: chosen.metrics.aucLo > 0.5,

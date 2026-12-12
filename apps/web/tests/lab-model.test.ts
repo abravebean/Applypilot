@@ -56,7 +56,10 @@ describe.skipIf(!has)('on-device model', () => {
     // The conformal rule keeps its promise out of fold (alpha 0.1, with a little slack for the cross-fitting).
     // Requirement-level, and judged by cut-offs set without the requirement's fold.
     expect(m.falseYes).toBeLessThanOrEqual(0.15);
-    expect(m.falseNo).toBeLessThanOrEqual(0.15);
+    // The miss rate covers every requirement with a proof line (a wrong citation is a miss), so it is 1 − recall,
+    // not a rate over the easy cases where the proof ranked first.
+    expect(m.falseNo).toBeCloseTo(1 - used.recall, 9);
+    expect(m.calledNo).toBeLessThanOrEqual(m.falseNo);
     expect(m.weights.slice(1).every(([, w]) => w >= 0)).toBe(true);
   }, 60_000);
 

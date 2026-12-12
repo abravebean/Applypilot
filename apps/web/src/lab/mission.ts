@@ -169,7 +169,7 @@ const REQ_WEIGHT = { required: 1, other: 0.6, preferred: 0.4 } as const;
 /** Lines about what the employer offers (pay, benefits, equal-opportunity notes), which no resume line answers. */
 const NOT_ASKED = /^\W*(salary|pay|compensation|base pay|wage|benefits?|perks|we offer|equal opportunity|eeo)\b|\$\s?\d[\d,]*(\.\d+)?\s*(k\b)?\s*(-|–|to)\s*\$/i;
 /** Asked of the person on the form or checked as a wall, not shown by a resume line: work authorization, visas, checks. */
-const FORM_ONLY = /\b(authori[sz]ed to work|work authori[sz]ation|right to work|sponsorship|visa|background check|drug (test|screen)|citizenship|u\.?s\.? citizen|security clearance|clearance required|willing(ness)? to relocate|reliable transportation)\b/i;
+const FORM_ONLY = /\b(authori[sz]ed to work|work authori[sz]ation|right to work|sponsorship|visa|background check|drug (test|screen)|citizenship|u\.?s\.? citizen|security clearance|clearance required|willing(ness)? to relocate|reliable transportation|hybrid\b.{0,20}\b(schedule|role|days?)|\d days a week)\b/i;
 
 /** The posting's lines that ask for something, strongest first (at most 30). */
 export function requirementsOf(lines: ReturnType<typeof classifyLines>): Requirement[] {
@@ -396,7 +396,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
       ? `${best.name} (MiniLM int8, on this device): ${ci(best.metrics)}, Brier ${best.metrics.brier.toFixed(3)}; word overlap alone: ${ci(lexOnly)}.${matcher.note ? ` ${matcher.note}` : ''}`
       : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
     if (matcher.mode === 'semantic') log('warn', `By kind of non-proof line: unrelated lines AUC ${best.metrics.byKind.other.toFixed(2)}, look-alikes sharing words ${best.metrics.byKind.lookalike.toFixed(2)}, near misses ${best.metrics.byKind.near.toFixed(2)}. It hears the topic, not who did what, so close calls are left to the person.`);
-    if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(matcher.falseNo)} with proof were called not met.`);
+    if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(1 - matcher.falseNo)} with proof were called met with the right line.`);
     else if (matcher.ranks) log('warn', `Held out, only ${pct(best.metrics.precision)} of its "met" calls cited the right line (it needs ${pct(MIN_PRECISION)}), so it proves nothing on its own: its best line for each requirement is a suggestion for the person to confirm.`);
     else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
     log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
