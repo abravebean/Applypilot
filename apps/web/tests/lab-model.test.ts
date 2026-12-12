@@ -16,6 +16,9 @@ import { encodeUnigram, parseUnigram } from '../src/lab/embed/unigram.ts';
 import { entailmentSimilarity, shortlist, SHORTLIST } from '../src/lab/embed/shortlist.ts';
 import { MIN_PRECISION, trainMatcher } from '../src/lab/calibrate.ts';
 import { EVAL_TEXTS } from '../src/lab/eval-set.ts';
+import { OWNER_LABELS } from '../src/lab/owner-labels.ts';
+import { auc } from '../src/lab/calibrate.ts';
+import { lexicalMatrix } from '../src/lab/matrix.ts';
 
 const dir = join(import.meta.dirname, '../.model');
 const has = existsSync(join(dir, 'model.json'));
@@ -31,6 +34,24 @@ describe.skipIf(!has)('on-device model', () => {
     const ref = JSON.parse(readFileSync(join(dir, 'tokens.json'), 'utf8')) as Record<string, number[]>;
     expect(Object.keys(ref).length).toBeGreaterThan(10);
     for (const [text, ids] of Object.entries(ref)) expect(encode(text, vocab), text).toEqual(ids);
+  });
+
+  it('on the owner\'s held-out labels (look-alike negatives), the matcher is near chance, so it only suggests', async () => {
+    const e = await load();
+    const texts = [...new Set([...EVAL_TEXTS, ...OWNER_LABELS.flatMap(([a, b]) => [a, b])])];
+    const vs = await e.embed(texts);
+    const sim = similarity(new Map(texts.map((t, i) => [t, vs[i]!])));
+    const m = trainMatcher(sim.cosine, sim.late);
+    const reqs = [...new Set(OWNER_LABELS.map(([a]) => a))];
+    const lines = [...new Set(OWNER_LABELS.map(([, b]) => b))];
+    const lex = lexicalMatrix(reqs, lines, [], texts);
+    const ps = OWNER_LABELS.map(([a, b]) => m.predict(lex[reqs.indexOf(a)]![lines.indexOf(b)]!, sim.cosine(a, b) ?? 0, sim.late?.(a, b) ?? null));
+    const score = auc(ps, OWNER_LABELS.map(([, , y]) => y));
+    console.log(`owner held-out AUC ${score.toFixed(3)} on ${OWNER_LABELS.length} pairs`);
+    // Measured 0.504 (Dec 2026): on look-alike negatives the matcher is at chance, which is why the page only lets it
+    // suggest a line and leaves the call to the person. If this rises well above 0.5, revisit that claim.
+    expect(score).toBeGreaterThan(0.35);
+    expect(m.informative).toBe(false);
   });
 
   it('ranks meaning over shared words, and the matcher in use is better than chance out of fold', async () => {
