@@ -279,7 +279,11 @@ async function load() {
     const res = await fetch(`${base}d/${id}.json`);
     if (res.status === 404) {
       const t = getTracked()[id];
-      root.innerHTML = `<h1>This job has closed</h1><p>${t ? `${esc(t.job.title)} at ${esc(t.job.company)} is no longer listed on the company’s board. ` : 'The company took this posting down. '}<a href="${base}">See open jobs</a></p>`;
+      // Only a job this visitor tracked is known to have existed; any other id may just be mistyped.
+      root.innerHTML = t
+        ? `<h1>This job has closed</h1><p>${esc(t.job.title)} at ${esc(t.job.company)} is no longer listed on the company’s board. <a href="${base}">See open jobs</a></p>`
+        : `<h1>Job not found</h1><p>This job may have closed, or the link may be wrong. <a href="${base}">See open jobs</a></p>`;
+      if (!t) document.title = 'Job not found · ApplyPilot';
       return;
     }
     if (!res.ok) throw new Error(String(res.status));

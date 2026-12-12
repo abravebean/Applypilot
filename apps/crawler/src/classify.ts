@@ -86,6 +86,7 @@ export function levelOf(title: string): Level {
 const ABBRS = Object.keys(STATE_NAMES);
 const US_WORDS = /\b(united states|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
 const US_CODE = /\bUS\b/;
+const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united states)(?![\w])/gi;
 const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe)\b/i;
 
 /** US states a location string names: "Austin, TX", "Texas", "Remote - US" (none). */
@@ -105,7 +106,9 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   if (locations.length === 0) return 'unknown';
   let us = 0;
   let intl = 0;
-  for (const l of locations) {
+  for (const raw of locations) {
+    // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
+    const l = raw.replace(NOT_US, ' ');
     const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l);
     const isIntl = INTL_WORDS.test(l) && !isUs;
     if (isUs) us++;
