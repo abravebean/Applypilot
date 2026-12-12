@@ -129,6 +129,20 @@ describe('every page', () => {
     await clean();
   });
 
+  it('on a phone, the main menu stays visible with Mission control first, in view at the top', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    const lab = page.locator('header.top nav a.nav-lab');
+    expect(await lab.isVisible()).toBe(true);
+    const box = (await lab.boundingBox())!;
+    expect(box.y).toBeLessThan(140);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(await page.locator('header.top nav a', { hasText: 'Companies' }).isVisible()).toBe(true);
+    await lab.click();
+    await page.waitForURL(/\/lab\//);
+    await clean();
+  });
+
   it('on a phone, filters fold behind a button that opens and closes them', async () => {
     const { page, clean } = await open(browser, '/', 'phone');
     await listReady(page);
