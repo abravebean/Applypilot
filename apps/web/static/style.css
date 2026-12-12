@@ -736,3 +736,11 @@ body[data-mission] .stg li { animation: none; }
 .ats .ok { color: var(--ok); } .ats .mid { color: #92400e; } .ats .no { color: #b91c1c; }
 .lab-report .ats .ok { color: #86efac; } .lab-report .ats .mid { color: #fde68a; } .lab-report .ats .no { color: #fca5a5; }
 .gc-meta h4 + .ats + p, .gc-meta h4:nth-of-type(2) { margin-top: 10px; }
+.demo { margin: 16px 0 20px; } .demo img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.demo figcaption { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.flow { list-style: none; padding: 0; margin: 0 0 24px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; counter-reset: f; }
+.flow li { position: relative; padding: 10px; border-radius: 10px; background: var(--accent-soft); counter-increment: f; }
+.flow li b { display: block; color: var(--accent-ink); } .flow li b::before { content: counter(f) ". "; }
+.flow li span { font-size: 13px; color: var(--ink-2); }
+.flow li:not(:last-child)::after { content: "→"; position: absolute; right: -8px; top: 50%; transform: translate(50%, -50%); color: var(--accent); font-weight: 700; z-index: 1; }
+@media (max-width: 700px) { .flow { grid-template-columns: minmax(0, 1fr); } .flow li:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -14px; transform: translateX(50%); } }

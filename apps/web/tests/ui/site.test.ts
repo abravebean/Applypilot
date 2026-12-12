@@ -69,6 +69,15 @@ describe('every page', () => {
     });
   }
 
+  it('How it works opens with the demo GIF and a five-step diagram', async () => {
+    const { page, clean } = await open(browser, '/about/');
+    const img = page.locator('.demo img');
+    await img.scrollIntoViewIfNeeded();
+    expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(800);
+    expect(await page.locator('.flow li').count()).toBe(5);
+    await clean();
+  });
+
   it('the Help me search dialog has no serious accessibility problems', async () => {
     const { page } = await open(browser, '/');
     await listReady(page);

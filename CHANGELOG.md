@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- How it works now opens with a short demo GIF of Mission control and a five-step diagram.
+
 - Recruiter scan: the job page and Mission control check whether your resume names the exact role title and the company, and flag what is missing (all in your browser).
 - Mission control: one button adds every missing keyword and requirement you have and retries, for the best score (and Blade). Requirements can also be tapped one by one. Added for that run only, never saved.
 - Mission control: the derpy penguin sidekick is now called Choco, and on a good result (Ready for you, or fit 70+) Choco's cyber-ninja friend Blade slashes in to cheer you on.

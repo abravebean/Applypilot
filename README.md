@@ -3,6 +3,13 @@
 Find jobs in any field, see how well each one fits your resume, get a truthful one-page resume for it, and fill
 the company's application form for you to review and submit. It runs in your browser, and your data stays there.
 
+![Mission control: twelve agents check a sample job for a fictional candidate, then show the report](apps/web/static/demo.gif)
+
+```mermaid
+flowchart LR
+  A[Crawl public job boards nightly] --> B[Static jobs site] --> C[Match your resume in your browser] --> D[12 agents check fit, deal-breakers, proof] --> E[You apply on the company site]
+```
+
 Two parts share one job index:
 
 - **The jobs site** (`apps/web`): every open role from ~4,000 company job boards, searchable and filterable, with
