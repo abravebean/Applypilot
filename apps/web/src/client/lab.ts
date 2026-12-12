@@ -77,11 +77,10 @@ function offerModel() {
   const q = params.get('model');
   $<HTMLInputElement>('#lab-model').checked = q === '1' || q === 'minilm' || q === 'nli' || (q !== '0' && !slow);
   if (card.nli) {
-    // The entailment model is 172 MB: on by default only on a wide screen with a fast connection.
     $('#lab-nli-box').hidden = false;
     $('#lab-nli-size').textContent = `${Math.round(card.nli.bytes / 1e6)} MB`;
-    const big = window.matchMedia('(min-width: 900px)').matches && (!conn?.effectiveType || conn.effectiveType === '4g');
-    $<HTMLInputElement>('#lab-nli').checked = q === 'nli' || (q === null && !slow && big);
+    // 172 MB for better suggestions: off unless the visitor turns it on (or ?model=nli).
+    $<HTMLInputElement>('#lab-nli').checked = q === 'nli';
   }
 }
 /** The model the visitor chose: none, MiniLM, or the entailment model (which needs MiniLM for its shortlist). */
@@ -358,7 +357,7 @@ function modelCard(m: Mission): string {
   const row = (r: (typeof t.models)[number]) => `<tr class="${r.used ? 'used' : ''}"><th scope="row">${esc(r.name)}${r.used ? ' <span class="pill ok">in use</span>' : ''}</th><td class="num">${r.metrics.auc.toFixed(2)} <span class="muted">[${r.metrics.aucLo.toFixed(2)}–${r.metrics.aucHi.toFixed(2)}]</span></td><td class="num">${r.metrics.byKind.lookalike.toFixed(2)}</td><td class="num">${r.metrics.byKind.near.toFixed(2)}</td><td class="num">${r.metrics.byKind.other.toFixed(2)}</td><td class="num">${pct(r.metrics.top1)}</td><td class="num">${r.metrics.brier.toFixed(3)}</td><td class="num">${pct(r.metrics.precision)}</td><td class="num">${pct(r.metrics.recall)}</td><td class="num">${pct(r.metrics.unsure)}</td></tr>`;
   const used = t.models.find((x) => x.used)!.metrics;
   const limits = m.engine === 'nli'
-    ? `<p class="lead small"><strong>How sure it is:</strong> it reads each requirement with its line, so it tells proof from look-alikes (AUC ${used.byKind.lookalike.toFixed(2)}) and near misses (${used.byKind.near.toFixed(2)}) far better than a similarity model, and ranks the proof line first for ${pct(used.top1)} of requirements. Held out, ${pct(used.precision)} of its “met” calls cite the right line, so those count; the rest come to you. It was picked as the best of 19 model setups scored on this same set, so treat its numbers as optimistic.</p>`
+    ? `<p class="lead small"><strong>How sure it is:</strong> it reads each requirement with its line, so it tells proof from look-alikes (AUC ${used.byKind.lookalike.toFixed(2)}) and near misses (${used.byKind.near.toFixed(2)}) better than a similarity model, and ranks the proof line first for ${pct(used.top1)} of requirements, so its suggestions are better. ${t.informative ? `Held out, ${pct(used.precision)} of its “met” calls cite the right line, so those count; the rest come to you.` : `But held out, only ${pct(used.precision)} of its “met” calls cite the right line, under the ${pct(0.5)} bar, so it still only suggests and you decide.`} It was chosen from 19 model setups scored on this same set, so treat its numbers as optimistic.</p>`
     : t.mode === 'semantic'
     ? `<p class="lead small"><strong>Where it fails:</strong> it separates proof from unrelated lines well (AUC ${used.byKind.other.toFixed(2)}), but not from look-alikes that share the requirement’s words (${used.byKind.lookalike.toFixed(2)}) or near misses such as “read about it” or “assisted” (${used.byKind.near.toFixed(2)}): a sentence model hears the topic, not who did what. That is why its calls don’t count on their own and come to you as “Your call”.${card?.nli ? ' Turn on the entailment model for calls that do.' : ''}</p>`
     : '';

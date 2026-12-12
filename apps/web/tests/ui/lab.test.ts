@@ -68,7 +68,7 @@ describe('mission control', () => {
     await clean();
   }, 120_000);
 
-  it('runs the entailment model when this build has it: proof is called by the model, not just suggested', async () => {
+  it('runs the entailment model when this build has it (opt-in) and says so in the evidence panel', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=nli');
     await page.waitForSelector('body[data-ready="1"]');
     const has = await page.evaluate(async () => (await fetch('../models/nli/unigram.json')).ok);
