@@ -299,11 +299,21 @@ function onJudge(e: Event) {
   const on = b.getAttribute('aria-pressed') !== 'true';
   for (const x of li.querySelectorAll('button[data-judge]')) x.setAttribute('aria-pressed', 'false');
   b.setAttribute('aria-pressed', String(on));
+  if (on) kunai(b);
   const box = b.closest<HTMLElement>('.judge')!;
   const all = [...box.querySelectorAll('li')];
   const yes = all.filter((x) => x.querySelector('[data-judge="yes"][aria-pressed="true"]')).length;
   const left = all.filter((x) => !x.querySelector('[aria-pressed="true"]')).length;
   box.querySelector('.judged')!.innerHTML = judgedText(Number(box.dataset.met), yes, left, Number(box.dataset.total));
+}
+
+/** A kunai flies in and sticks into the picked button (green for Proof, red for Not proof), with a spark. Once per click. */
+function kunai(b: HTMLButtonElement) {
+  if (reduced) return;
+  const c = b.dataset.judge === 'yes' ? '#34d399' : '#fb7185';
+  b.insertAdjacentHTML('beforeend', `<svg class="kunai" viewBox="0 0 44 14" aria-hidden="true"><path d="M0 7l14-6v12z" fill="${c}"/><rect x="14" y="5.5" width="20" height="3" fill="#cbd5e1"/><circle cx="38" cy="7" r="4" fill="none" stroke="#cbd5e1" stroke-width="2"/></svg><i class="kspark" aria-hidden="true" style="--c:${c}"></i>`);
+  const added = [...b.querySelectorAll('.kunai, .kspark')];
+  setTimeout(() => added.forEach((x) => x.remove()), 1300);
 }
 
 function interval(ci: { mean: number; lo: number; hi: number }) {
