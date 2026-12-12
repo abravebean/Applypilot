@@ -203,7 +203,7 @@ function rail(m: Mission, active: number) {
     .map((a, i) => {
       const b = BOTS[a.id];
       const hp = i < active ? HP[a.status] : 100;
-      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}><span class="dot" aria-hidden="true"></span>${botSvg(b.hue, 'abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
+      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}${i < active ? ` tabindex="0" role="button" title="Show what ${esc(a.name)} found"` : ''}><span class="dot" aria-hidden="true"></span>${botSvg(b.hue, 'abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
     })
     .join('');
   const radar = document.getElementById('lab-radar');
@@ -279,10 +279,10 @@ ${order.map((i) => {
     const p = ev.pairs[i]!;
     return `<tr class="ctx-${r.context}${more(i)}"><th scope="row">${esc(cut(r.text, 70))}</th>${cols.map((j) => {
       const s = ev.sim[i]![j]!;
-      return `<td class="hcell${p.unit === j ? (p.call === 'unsure' ? ' pick unsure' : ' pick') : ''}" style="--s:${s.toFixed(2)}" title="${s.toFixed(2)}"><span class="sr">${s.toFixed(2)}</span></td>`;
+      return `<td class="hcell${p.unit === j ? (p.call === 'unsure' ? ' pick unsure' : ' pick') : ''}" style="--s:${s.toFixed(2)}" title="${s.toFixed(2)}" data-r="${i}" data-c="${j}" tabindex="0"><span class="sr">${s.toFixed(2)}</span></td>`;
     }).join('')}<td class="be">${p.unit !== null ? `${esc(cut(ev.units[p.unit]!.text, 64))} <span class="muted">${p.listed ? 'listed in skills' : p.sim.toFixed(2)}</span>${p.call === 'unsure' ? ' <span class="pill warn">unsure: yours to judge</span>' : ''}${grounding(m, i)}` : '<span class="ask">no evidence</span>'}</td></tr>`;
   }).join('')}
-</tbody></table></div>
+</tbody></table><p class="heat-pick muted small" aria-live="polite">Click any square to see which requirement and resume line it compares.</p></div>
 <ol class="pairs" aria-label="Each requirement and its best evidence">${order.map((i) => {
     const r = ev.reqs[i]!;
     const p = ev.pairs[i]!;
@@ -292,6 +292,56 @@ ${extra > 0 ? `<button type="button" class="btn ghost small heat-all" aria-expan
 <details class="heat-keyd"><summary>What columns 1–${cols.length} are</summary><ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol></details>`;
 }
 const HEAT_ROWS = 5;
+/** The finished mission, for clicks on its panels. */
+let lastMission: Mission | null = null;
+/** Scroll to a section and mark it (and its jump link and bot) as the one picked. */
+function focusSection(id: string, agent?: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  for (const x of document.querySelectorAll('.lab-p.picked, #lab-report.picked')) x.classList.remove('picked');
+  void el.offsetWidth;
+  el.classList.add('picked');
+  for (const a of document.querySelectorAll<HTMLElement>('#lab-jump a')) a.classList.toggle('on', a.dataset.to === id);
+  for (const li of document.querySelectorAll<HTMLElement>('#lab-rail .agent')) li.classList.toggle('sel', li.dataset.agent === agent);
+  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+}
+function onRailPick(e: Event) {
+  if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+  const li = (e.target as HTMLElement).closest<HTMLElement>('#lab-rail .agent.done');
+  if (!li) return;
+  e.preventDefault();
+  const id = li.dataset.agent!;
+  focusSection(document.getElementById(`panel-${id}`) ? `panel-${id}` : 'lab-report', id);
+}
+/** Click (or Enter on) a heatmap square: highlight its row and column and say in words what it compares. */
+function onHeatPick(e: Event, m: Mission | null) {
+  if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+  const td = (e.target as HTMLElement).closest<HTMLElement>('td.hcell');
+  if (!td || !m) return;
+  if (e instanceof KeyboardEvent) e.preventDefault();
+  const table = td.closest('table')!;
+  const r = Number(td.dataset.r);
+  const c = Number(td.dataset.c);
+  for (const el of table.querySelectorAll('.sel, .sel-row, .sel-col')) el.classList.remove('sel', 'sel-row', 'sel-col');
+  td.classList.add('sel');
+  td.closest('tr')!.classList.add('sel-row');
+  for (const el of table.querySelectorAll<HTMLElement>(`td.hcell[data-c="${c}"]`)) el.classList.add('sel-col');
+  const ev = m.evidence;
+  const s = ev.sim[r]![c]!;
+  const pair = ev.pairs[r]!;
+  const chosen = pair.unit === c;
+  const strength = s >= 0.75 ? 'close match' : s >= 0.5 ? 'partial match' : s >= 0.3 ? 'weak match' : 'unrelated';
+  const kind = !chosen
+    ? 'Not the line picked for this requirement.'
+    : pair.call === 'unsure'
+      ? 'Picked as the best line, but unsure: yours to judge.'
+      : m.matcher.informative
+        ? 'Picked as the proof for this requirement.'
+        : 'Picked as the best line, as a suggestion only (not proof).';
+  const out = table.parentElement!.querySelector<HTMLElement>('.heat-pick')!;
+  out.classList.remove('muted');
+  out.innerHTML = `<b>Selected:</b> “${esc(cut(ev.reqs[r]!.text, 90))}” vs resume line ${[...new Set(ev.pairs.flatMap((p) => (p.unit === null ? [] : [p.unit])))].slice(0, 10).indexOf(c) + 1}: “${esc(cut(ev.units[c]!.text, 90))}”. Similarity <b>${s.toFixed(2)}</b> (${strength}). ${kind}`;
+}
 function onHeatAll(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.heat-all');
   if (!b) return;
@@ -349,6 +399,46 @@ function interval(ci: { mean: number; lo: number; hi: number }) {
 <text x="150" y="49" text-anchor="middle" class="lbl">0</text><text x="${X(ci.lo)}" y="12" text-anchor="middle" class="lbl">${signed(ci.lo)}</text><text x="${X(ci.hi)}" y="12" text-anchor="middle" class="lbl">${signed(ci.hi)}</text></svg>`;
 }
 
+/** 1.31 → "About 31% more likely than a typical application to get an interview." */
+function oddsSentence(odds: number): string {
+  const pctDiff = Math.round(Math.abs(odds - 1) * 100);
+  const how = pctDiff < 5 ? 'About as likely as a typical application' : odds > 1 ? `About <b>${pctDiff}% more likely</b> than a typical application` : `About <b>${pctDiff}% less likely</b> than a typical application`;
+  return `${how} to get an interview. 1.00× is typical; 1.50× and up is strong, under 0.80× is weak.`;
+}
+/** A 0.25×–4× scale (log), with the weak / okay / strong bands and this job's marker. */
+function oddsGauge(odds: number): string {
+  const X = (v: number) => 10 + ((Math.log(Math.min(4, Math.max(0.25, v))) - Math.log(0.25)) / (Math.log(4) - Math.log(0.25))) * 280;
+  const f = (n: number) => X(n).toFixed(1);
+  return `<svg viewBox="0 0 300 46" class="odds-gauge" role="img" overflow="visible" aria-label="${odds.toFixed(2)} times a typical application, on a scale from 0.25 to 4">
+<rect x="${f(0.25)}" y="14" width="${(X(0.8) - X(0.25)).toFixed(1)}" height="10" class="og-weak"/><rect x="${f(0.8)}" y="14" width="${(X(1.5) - X(0.8)).toFixed(1)}" height="10" class="og-okay"/><rect x="${f(1.5)}" y="14" width="${(X(4) - X(1.5)).toFixed(1)}" height="10" class="og-strong"/>
+<line x1="${f(1)}" y1="10" x2="${f(1)}" y2="28" class="og-typ"/><text x="${f(1)}" y="40" text-anchor="middle" class="og-l">typical</text>
+<text x="${f(0.4)}" y="40" text-anchor="middle" class="og-l">weak</text><text x="${f(2.6)}" y="40" text-anchor="middle" class="og-l">strong</text>
+<path d="M${f(odds)},14 l-4,-5 h8z" class="og-me"/><text x="${f(odds)}" y="7" text-anchor="middle" class="og-v">${odds.toFixed(2)}×</text></svg>`;
+}
+/** What the person could change, from the factors that pull the odds down (and must-haves the resume doesn't show). */
+function oddsChanges(m: Mission): string[] {
+  const o = m.odds;
+  if (!o || o.kind !== 'ranked') return [];
+  const miss = m.asked.filter((a) => !a.have && a.context === 'required').map((a) => a.skill);
+  const out: string[] = [];
+  if (miss.length) out.push(`Show the must-have${miss.length === 1 ? '' : 's'} you really have: <b>${miss.slice(0, 4).map(esc).join(', ')}</b>. Tap a skill under Skill keywords to add it, then run again. Never add one you haven't used.`);
+  for (const r of [...o.reasons].filter((x) => x.multiplier < 1).sort((a, b) => a.multiplier - b.multiplier)) {
+    const lose = `<span class="fx">×${r.multiplier.toFixed(2)}</span>`;
+    const tip: Partial<Record<typeof r.factor, string>> = {
+      mustHaves: miss.length ? '' : 'The resume misses some must-haves. Add the ones you really have, word for word as the posting says them.',
+      seniority: /intern|senior_title/.test(r.level) ? 'The title is a different level from your experience. A role one level closer to yours will rank higher.' : 'It asks for more years than your resume shows. Check every relevant role and its dates are on the resume, or aim one level down.',
+      freshness: 'The posting is getting old. Apply today, or favour postings from the last few days.',
+      repeats: 'The company lists this role many times. A referral or a note to the hiring manager helps more than one more application.',
+      workplace: 'Remote roles draw far more applicants. Apply early, or look at hybrid and on-site roles you could do too.',
+      wording: 'The posting is vague. Check the company’s own careers page before you spend time on it.',
+      warmPath: 'You have no contact there. A referral is the single biggest lift: ask someone who works there.',
+    };
+    const t = tip[r.factor];
+    if (t) out.push(`${lose} ${esc(r.text)}. ${t}`);
+  }
+  return out;
+}
+
 const PANELS: Partial<Record<AgentRun['id'], (m: Mission) => string>> = {
   skills: (m) => `<h3>Skill keywords</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.score, 'Skill keywords')}<span>${m.fit.score}</span></div><div><p class="big">${m.fit.score}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
 <ul class="chips">${m.asked.map((s) => `<li class="chip ${s.have ? 'have' : 'miss'} c-${s.context}" title="${s.context}, weight ${s.weight}">${s.have ? '✓' : '·'} ${esc(s.skill)}</li>`).join('')}</ul>
@@ -360,9 +450,13 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
       : '<p class="okline small">No deal-breakers: no clearance, citizenship, sponsorship, degree-only or spam wording.</p>';
     if (!o) return `<h3>Risk and odds</h3>${walls}<p class="muted">Interview odds need your work-authorization answers, which a resume doesn’t state, so they are skipped rather than guessed.</p>`;
     if (o.kind === 'excluded') return `<h3>Risk and odds</h3>${walls}<p class="stopline">Excluded: ${o.walls.map((w) => esc(w.text || w.id)).join('; ')}</p>`;
+    const changes = oddsChanges(m);
     return `<h3>Risk and odds</h3>${walls}<p class="big">${o.odds.toFixed(2)}×<small> a typical application · ${esc(o.tier)}</small></p>
+<p class="odds-say">${oddsSentence(o.odds)}</p>${oddsGauge(o.odds)}
+<h4 class="odds-h">What would raise it</h4>${changes.length ? `<ol class="odds-fix">${changes.map((c) => `<li>${c}</li>`).join('')}</ol>` : '<p class="okline small">Nothing to change: every factor is typical or better. Apply while it’s fresh.</p>'}
+<details class="mc-more"><summary>How ${o.odds.toFixed(2)}× is worked out</summary><p class="muted small">Start at 1.00× (a typical application), then multiply by each factor below.</p>
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
-<p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it.</p>`;
+<p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it. It is a comparison, not a promise of an interview.</p></details>`;
   },
   evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.engine === 'nli' ? 'DeBERTa NLI on this device' : m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${m.unsure.length ? '<p class="muted small"><a href="#lab-act">Your call</a> on the unsure pairings is at the top, under the report.</p>' : ''}<details class="mc-more"><summary>Model card: how the matcher was tested</summary>${modelCard(m)}</details>`,
   swarm: (m) => {
@@ -521,8 +615,16 @@ ${gapsCard(m)}
   act.innerHTML = judge(m);
   act.hidden = !act.innerHTML;
   // A jump bar to the panels, once the mission is done.
-  const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
-  $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
+  // Once the resume is done, the numbers come first: risk and odds, the skill metrics, then the optimizer's graph.
+  const panels = $('#lab-panels');
+  for (const id of ['panel-odds', 'panel-skills', 'panel-optimizer']) {
+    const el = document.getElementById(id);
+    if (el) panels.append(el);
+  }
+  for (const el of [...panels.children].filter((c) => !['panel-odds', 'panel-skills', 'panel-optimizer'].includes(c.id))) panels.append(el);
+  const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-odds', 'Risk & odds'], ['panel-skills', 'Skills'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
+  $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}" data-to="${id}">${label}</a>`).join('');
+  lastMission = m;
   $('#lab-jump').hidden = false;
 }
 
@@ -835,6 +937,16 @@ function init() {
     sec.querySelector<HTMLButtonElement>('#lab-pdf')?.focus({ preventScroll: true });
   });
   $('#lab-panels').addEventListener('click', onHeatAll);
+  $('#lab-panels').addEventListener('click', (e) => onHeatPick(e, lastMission));
+  $('#lab-panels').addEventListener('keydown', (e) => onHeatPick(e, lastMission));
+  $('#lab-rail').addEventListener('click', onRailPick);
+  $('#lab-rail').addEventListener('keydown', onRailPick);
+  $('#lab-jump').addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-to]');
+    if (!a) return;
+    e.preventDefault();
+    focusSection(a.dataset.to!);
+  });
   pauseOffscreen($('#lab-arena'));
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();

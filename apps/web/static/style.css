@@ -744,3 +744,27 @@ body[data-mission] .stg li { animation: none; }
 .flow li span { font-size: 13px; color: var(--ink-2); }
 .flow li:not(:last-child)::after { content: "→"; position: absolute; right: -8px; top: 50%; transform: translate(50%, -50%); color: var(--accent); font-weight: 700; z-index: 1; }
 @media (max-width: 700px) { .flow { grid-template-columns: minmax(0, 1fr); } .flow li:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -14px; transform: translateX(50%); } }
+
+/* Lab: what you picked is always highlighted (bots, jump links, sections, heatmap squares). */
+.lab-jump a.on { background: var(--lv); border-color: var(--lv); color: #0b0b1e; }
+#lab-rail .agent.done { cursor: pointer; }
+#lab-rail .agent.done:hover, #lab-rail .agent.done:focus-visible { outline: 1px solid var(--lv); outline-offset: 2px; border-radius: 10px; }
+#lab-rail .agent.sel { outline: 2px solid var(--lv); outline-offset: 2px; border-radius: 10px; background: rgba(167,139,250,.12); }
+.lab-p.picked, #lab-report.picked { box-shadow: 0 0 0 2px var(--lv), 0 0 32px -6px var(--lv); scroll-margin-top: 120px; animation: lab-pick 1.2s ease-out; }
+.lab-p, #lab-report { scroll-margin-top: 120px; }
+@keyframes lab-pick { 0% { box-shadow: 0 0 0 6px var(--lv), 0 0 60px var(--lv); } }
+.hcell { cursor: pointer; }
+.hcell.sel-col, .heat tr.sel-row .hcell { box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.hcell.sel { outline: 3px solid var(--ly); outline-offset: 1px; background: rgba(251,191,36,.55); transform: scale(1.15); }
+.heat tr.sel-row th { color: #fff; }
+.heat-pick { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.25); }
+/* Odds in words */
+.odds-say { margin: 4px 0 6px; font-size: 14px; }
+.odds-gauge { width: 100%; max-width: 420px; height: auto; display: block; margin: 4px 0 10px; }
+.odds-gauge .og-weak { fill: rgba(248,113,113,.35); } .odds-gauge .og-okay { fill: rgba(250,204,21,.3); } .odds-gauge .og-strong { fill: rgba(74,222,128,.35); }
+.odds-gauge .og-typ { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 2 2; }
+.odds-gauge .og-l { font: 9px var(--mono); fill: var(--lt, #aab); } .odds-gauge .og-v { font: 700 10px var(--mono); fill: #fff; } .odds-gauge .og-me { fill: #fff; }
+.odds-h { margin: 12px 0 6px; font-size: 14px; }
+.odds-fix { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; }
+.odds-fix .fx { font: 600 12px var(--mono); color: #f87171; margin-right: 4px; }
+@media (prefers-reduced-motion: reduce) { .lab-p.picked, #lab-report.picked { animation: none; } .hcell.sel { transform: none; } }

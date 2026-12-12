@@ -37,6 +37,36 @@ describe('mission control', () => {
     await clean();
   }, 60_000);
 
+  it('puts risk and odds first in words with what to change, and highlights what you pick', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
+    await page.waitForSelector('body[data-ready="1"]');
+    await page.click('#lab-go');
+    await done(page);
+    // The numbers come first once the resume is done: risk and odds, then the skill metrics.
+    const order = await page.locator('#lab-panels > section').evaluateAll((els) => els.map((e) => e.id));
+    expect(order.slice(0, 2)).toEqual(['panel-odds', 'panel-skills']);
+    const odds = page.locator('#panel-odds');
+    if (await odds.locator('.odds-say').count()) {
+      expect(await odds.locator('.odds-say').textContent()).toMatch(/typical application to get an interview/);
+      expect(await odds.locator('.odds-gauge').count()).toBe(1);
+      expect(await odds.locator('.odds-h').textContent()).toBe('What would raise it');
+    }
+    // A finished bot is a button: it jumps to its own panel and both stay highlighted.
+    await page.locator('#lab-rail .agent.done[data-agent="skills"]').click();
+    expect(await page.locator('#panel-skills').getAttribute('class')).toContain('picked');
+    expect(await page.locator('#lab-rail .agent.sel').getAttribute('data-agent')).toBe('skills');
+    await page.locator('#lab-jump a[data-to="panel-evidence"]').click();
+    expect(await page.locator('#lab-jump a.on').textContent()).toBe('Evidence');
+    // A heatmap square says what it compares and stays outlined.
+    const cell = page.locator('#panel-evidence td.hcell').first();
+    if (await cell.count()) {
+      await cell.click();
+      expect(await page.locator('#panel-evidence td.hcell.sel').count()).toBe(1);
+      expect(await page.locator('#panel-evidence .heat-pick').textContent()).toMatch(/^Selected: .* Similarity \d\.\d\d/);
+    }
+    await clean();
+  });
+
   it('runs all twelve agents on a sample job and shows the report, with Submit blocked', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
     await page.waitForSelector('body[data-ready="1"]');
@@ -179,7 +209,7 @@ describe('mission control', () => {
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
-    expect((await res.body()).length).toBeLessThan(63_000); // budget raised 60k→62k for click-to-add keywords, 63k for add-all and requirements; the engine still loads separately
+    expect((await res.body()).length).toBeLessThan(70_000); // budget raised 60k→62k for click-to-add keywords, 63k for add-all and requirements, 70k for odds in words + what to change and click-to-highlight; the engine still loads separately
     await clean();
   });
 

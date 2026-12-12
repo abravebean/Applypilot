@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Mission control: risk and odds now come first after the resume, in plain words ("about 31% more likely than a typical application to get an interview") with a weak / typical / strong scale and a list of what would raise them. Every finished bot is clickable and jumps to what it found; the section, jump link, bot or heatmap square you pick stays highlighted, and a heatmap square says in words what it compares.
 - More jobs, and only real ones: companies' Recruitee boards are now read too (alongside Greenhouse, Lever, Ashby, Workable and Workday). Every listing links straight to the company's own posting on its job system, so your application goes into the company's own tracker. Template and test postings, links that point anywhere else, and postings with common scam signs (message us on WhatsApp, pay for training, buy equipment with our check) are left out, and the same job listed on two boards shows once.
 
 - How it works now opens with a short demo GIF of Mission control and a five-step diagram.
