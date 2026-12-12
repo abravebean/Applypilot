@@ -23,3 +23,4 @@ jobs:
       - run: node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
       - run: python -I apps/web/scripts/model-eval/score.py /tmp/pairs.json /tmp/scores
       - run: node apps/web/scripts/model-eval/report.ts /tmp/scores
+      - run: python -I apps/web/scripts/model-eval/inspect.py
