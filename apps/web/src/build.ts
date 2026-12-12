@@ -328,9 +328,10 @@ write(
 <section id="lab-stage" class="lab-stage wrap" hidden aria-label="Mission">
 <p id="lab-target" class="lab-target"></p>
 <nav id="lab-jump" class="lab-jump" aria-label="Mission sections" hidden></nav>
-<section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
+<section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><div id="lab-act" class="lab-act" hidden></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
+<section id="lab-arena" class="lab-arena" aria-label="Agents at work"><div class="rain" aria-hidden="true"></div>
+<ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol><div id="lab-radar" class="radar" aria-hidden="true"></div></section>
 <div class="lab-grid">
-<ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol>
 <div class="lab-term"><div class="term-bar"><span></span><span></span><span></span><strong>agent trace</strong><em>deterministic · computed live</em></div><ol id="lab-log" class="lab-log" aria-label="Agent trace"></ol></div>
 </div>
 <div id="lab-panels" class="lab-panels"></div>

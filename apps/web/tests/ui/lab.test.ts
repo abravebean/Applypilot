@@ -32,6 +32,21 @@ describe('mission control', () => {
     expect(await page.locator('.p-optimizer .pill').textContent()).toBe('exact optimum');
     expect(await page.locator('.p-evidence .hcell.pick').count()).toBeGreaterThan(3);
     expect(await page.locator('.pareto .star').count()).toBe(1);
+    // The arena: twelve bots fire at the boss; once the mission is done he's down and his visor turns blue.
+    expect(await page.locator('#lab-arena.won').count()).toBe(1);
+    expect(await page.locator('#lab-radar .beam').count()).toBe(12);
+    expect(await page.locator('#lab-radar .boss-hp').getAttribute('aria-label')).toBe('Boss health 0%');
+    expect(await page.locator('#lab-rail .agent .ar').first().textContent()).toBe('Posting reader');
+    // What the person can act on sits under the verdict, not at the bottom of the page.
+    expect(await page.locator('#lab-act #lab-pdf-top').isVisible()).toBe(true);
+    // The evidence matrix shows its first five rows; the rest open on request.
+    const rows = page.locator('.p-evidence .heat tbody tr');
+    const total = await rows.count();
+    if (total > 5) {
+      expect(await page.locator('.p-evidence .heat tbody tr:visible').count()).toBe(5);
+      await page.click('.p-evidence .heat-all');
+      expect(await page.locator('.p-evidence .heat tbody tr:visible').count()).toBe(total);
+    }
     await clean();
   });
 

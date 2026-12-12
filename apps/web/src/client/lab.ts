@@ -12,6 +12,7 @@ import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume } from './local.ts';
 import type { ModelCard } from '../lab/embed/card.ts';
 import type { FromWorker, ToWorker } from './lab-worker.ts';
+import { BOTS, arenaHtml, botSvg, pauseOffscreen, updateArena } from './arena.ts';
 
 const { base, day } = boot();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -175,9 +176,17 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` 
 
 function rail(m: Mission, active: number) {
   $('#lab-rail').innerHTML = m.agents
-    .map((a, i) => `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}><span class="dot" aria-hidden="true"></span><span class="an">${esc(a.name)}</span><span class="ar">${esc(a.role)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span>${i < active ? `<span class="ah">${esc(a.headline)}</span>` : ''}</li>`)
+    .map((a, i) => {
+      const b = BOTS[a.id];
+      const hp = i < active ? HP[a.status] : 100;
+      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}><span class="dot" aria-hidden="true"></span>${botSvg(b.hue, 'abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
+    })
     .join('');
+  const radar = document.getElementById('lab-radar');
+  if (radar?.firstElementChild) updateArena(radar, active, m.agents.length);
 }
+/** A bot's bar once its agent is done: full when it finished clean, lower when it raised a warning or stopped at a wall. */
+const HP: Record<AgentRun['status'], number> = { ok: 100, warn: 66, stop: 40 };
 
 function line(kind: string, text: string, agent: string) {
   const li = document.createElement('li');
@@ -234,22 +243,39 @@ function heatmap(m: Mission) {
   const ev = m.evidence;
   const cols = [...new Set(ev.pairs.flatMap((p) => (p.unit === null ? [] : [p.unit])))].slice(0, 10);
   if (!ev.reqs.length || !cols.length) return '<p class="muted">The posting names no requirement lines to map.</p>';
+  // Only the first few rows show (required lines first); the rest open with one button, so the panel stays short.
+  const order = ev.reqs.map((_, i) => i).sort((a, b) => Number(ev.reqs[a]!.context !== 'required') - Number(ev.reqs[b]!.context !== 'required'));
+  const shown = new Set(order.slice(0, HEAT_ROWS));
+  const more = (i: number) => (shown.has(i) ? '' : ' more');
+  const extra = ev.reqs.length - shown.size;
   // When the matcher's calls don't count (chance, or suggestions only), the colours are muted so they don't read as proof.
   return `<div class="heat-wrap${m.matcher.informative ? '' : m.matcher.ranks ? ' sugg' : ' off'}">${m.matcher.informative ? '' : `<p class="muted small">${m.matcher.ranks ? 'Shaded by topic similarity: suggestions, not proof.' : 'Word-overlap scores, shown for reference: no better than chance here, so not evidence.'}</p>`}<table class="heat"><caption class="sr">Similarity of each requirement (rows) to resume lines (numbered columns, listed below); outlined cells are the pairing.</caption>
 <thead><tr><th scope="col">Posting asks</th>${cols.map((j, i) => `<th scope="col" class="hc" title="${esc(ev.units[j]!.text)}">${i + 1}</th>`).join('')}<th scope="col">Best evidence</th></tr></thead><tbody>
-${ev.reqs.map((r, i) => {
+${order.map((i) => {
+    const r = ev.reqs[i]!;
     const p = ev.pairs[i]!;
-    return `<tr class="ctx-${r.context}"><th scope="row">${esc(cut(r.text, 70))}</th>${cols.map((j) => {
+    return `<tr class="ctx-${r.context}${more(i)}"><th scope="row">${esc(cut(r.text, 70))}</th>${cols.map((j) => {
       const s = ev.sim[i]![j]!;
       return `<td class="hcell${p.unit === j ? (p.call === 'unsure' ? ' pick unsure' : ' pick') : ''}" style="--s:${s.toFixed(2)}" title="${s.toFixed(2)}"><span class="sr">${s.toFixed(2)}</span></td>`;
     }).join('')}<td class="be">${p.unit !== null ? `${esc(cut(ev.units[p.unit]!.text, 64))} <span class="muted">${p.listed ? 'listed in skills' : p.sim.toFixed(2)}</span>${p.call === 'unsure' ? ' <span class="pill warn">unsure: yours to judge</span>' : ''}${grounding(m, i)}` : '<span class="ask">no evidence</span>'}</td></tr>`;
   }).join('')}
 </tbody></table></div>
-<ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol>
-<ol class="pairs" aria-label="Each requirement and its best evidence">${ev.reqs.map((r, i) => {
+<ol class="pairs" aria-label="Each requirement and its best evidence">${order.map((i) => {
+    const r = ev.reqs[i]!;
     const p = ev.pairs[i]!;
-    return `<li class="ctx-${r.context}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b class="${p.call}" style="--s:${p.sim.toFixed(2)}">${p.listed ? 'list' : p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}${p.call === 'unsure' ? ' <span class="pill warn">unsure</span>' : ''}${grounding(m, i)}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
-  }).join('')}</ol>`;
+    return `<li class="ctx-${r.context}${more(i)}"><span class="pq">${esc(cut(r.text, 90))}</span>${p.unit !== null ? `<span class="pa"><b class="${p.call}" style="--s:${p.sim.toFixed(2)}">${p.listed ? 'list' : p.sim.toFixed(2)}</b> ${esc(cut(ev.units[p.unit]!.text, 90))}${p.call === 'unsure' ? ' <span class="pill warn">unsure</span>' : ''}${grounding(m, i)}</span>` : '<span class="pa ask">no evidence</span>'}</li>`;
+  }).join('')}</ol>
+${extra > 0 ? `<button type="button" class="btn ghost small heat-all" aria-expanded="false" data-more="${extra}">Show all ${ev.reqs.length} requirements</button>` : ''}
+<details class="heat-keyd"><summary>What columns 1–${cols.length} are</summary><ol class="heat-key">${cols.map((j) => `<li><span class="muted">${esc(ev.units[j]!.where)}:</span> ${esc(cut(ev.units[j]!.text, 90))}</li>`).join('')}</ol></details>`;
+}
+const HEAT_ROWS = 5;
+function onHeatAll(e: Event) {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.heat-all');
+  if (!b) return;
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  b.closest('.lab-p')!.classList.toggle('all', open);
+  b.setAttribute('aria-expanded', String(open));
+  b.textContent = open ? 'Show fewer' : `Show all ${b.closest('.lab-p')!.querySelectorAll('.heat tbody tr').length} requirements`;
 }
 
 /**
@@ -305,7 +331,7 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
 <p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it.</p>`;
   },
-  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.engine === 'nli' ? 'DeBERTa NLI on this device' : m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${judge(m)}${modelCard(m)}`,
+  evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.engine === 'nli' ? 'DeBERTa NLI on this device' : m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${m.unsure.length ? '<p class="muted small"><a href="#lab-act">Your call</a> on the unsure pairings is at the top, under the report.</p>' : ''}<details class="mc-more"><summary>Model card: how the matcher was tested</summary>${modelCard(m)}</details>`,
   swarm: (m) => {
     const s = m.swarm;
     const rows = [...s.candidates].sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total);
@@ -378,11 +404,10 @@ function panel(a: AgentRun, m: Mission) {
   el.setAttribute('aria-label', a.name);
   el.innerHTML = html;
   $('#lab-panels').append(el);
-  if (a.id === 'proof') el.querySelector('#lab-pdf')?.addEventListener('click', () => void downloadPdf(m));
+  if (a.id === 'proof') el.querySelector('#lab-pdf')?.addEventListener('click', () => void downloadPdf(m, $('#lab-pdf-note')));
 }
 
-async function downloadPdf(m: Mission) {
-  const note = $('#lab-pdf-note');
+async function downloadPdf(m: Mission, note: HTMLElement) {
   note.textContent = 'Typesetting…';
   try {
     const { renderResumePdf, resumeFileName } = await import('@applypilot/core/tailoring/resume-pdf.ts');
@@ -450,6 +475,12 @@ function report(m: Mission, fast: boolean) {
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
+  // What the person can do now sits right under the verdict: judge the unsure pairings, take the resume.
+  const act = $('#lab-act');
+  const pdf = !m.violations.length && document.getElementById('lab-pdf');
+  act.innerHTML = `${judge(m)}${pdf ? '<div class="dl"><button class="btn solid" type="button" id="lab-pdf-top">Download tailored resume (PDF)</button><span class="muted small" id="lab-pdf-top-note" role="status"></span></div>' : ''}`;
+  act.hidden = !act.innerHTML;
+  act.querySelector('#lab-pdf-top')?.addEventListener('click', () => void downloadPdf(m, $('#lab-pdf-top-note')));
   // A jump bar to the panels, once the mission is done.
   const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
   $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
@@ -537,6 +568,9 @@ async function launch(scroll: boolean) {
   $('#lab-log').innerHTML = '';
   $('#lab-panels').innerHTML = '';
   $('#lab-trace').hidden = true;
+  $('#lab-act').hidden = true;
+  $('#lab-act').innerHTML = '';
+  $('#lab-radar').innerHTML = arenaHtml(m.agents.map((a) => a.id));
   $('#lab-report').className = 'card lab-report running';
   $('#lab-report-body').innerHTML = '<p class="verdict"><span class="vc">Running</span> Agents at work…</p>';
   $('#lab-target').innerHTML = `<span class="muted">Target</span> <strong>${esc(m.job.title)}</strong> · ${esc(m.job.company)}${m.job.url && m.job.url !== '#' ? ` · <a href="${esc(m.job.url)}" rel="noopener nofollow" target="_blank">posting ↗</a>` : ''} <span class="muted">· Candidate</span> <strong>${esc(m.person.name)}</strong>${m.person.fictional ? ' <span class="pill">fictional</span>' : ' <span class="pill ok">your resume</span>'}`;
@@ -587,7 +621,9 @@ function init() {
     if (getResume()) sel.value = 'mine';
   }
   syncSource();
-  $('#lab-panels').addEventListener('click', onJudge);
+  $('#lab-stage').addEventListener('click', onJudge);
+  $('#lab-panels').addEventListener('click', onHeatAll);
+  pauseOffscreen($('#lab-arena'));
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
     void launch(true);
