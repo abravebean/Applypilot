@@ -495,7 +495,7 @@ function report(m: Mission, fast: boolean) {
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
-${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}`;
+<div class="rw-row">${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}${waddles(m, v.call)}</div>`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
   // What the person can do now sits right under the verdict: judge the unsure pairings, take the resume.
@@ -506,6 +506,22 @@ ${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn soli
   const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-critic', 'Critic'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
   $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join('');
   $('#lab-jump').hidden = false;
+}
+
+/** Waddles: an original, derpy penguin sidekick with one line about the result. Decoration only: it repeats what the report says. */
+const WADDLES = `<svg class="wd-svg" viewBox="0 0 120 140" aria-hidden="true"><path d="M60 10c30 0 46 26 46 58 0 36-16 66-46 66S14 104 14 68C14 36 30 10 60 10z" fill="#141418"/><path d="M60 52c22 0 34 18 34 40 0 24-14 38-34 38S26 116 26 92c0-22 12-40 34-40z" fill="#f8fafc"/><g class="wd-eyes"><circle cx="40" cy="44" r="9" fill="#fff"/><circle cx="40" cy="44" r="5.5" fill="#141418"/><circle cx="82" cy="46" r="9" fill="#fff"/><circle cx="82" cy="46" r="5.5" fill="#141418"/></g><path d="M52 56c4-4 14-4 18 0 0 6-4 10-9 10s-9-4-9-10z" fill="#fca5a5"/><path d="M16 78c-8 4-12 12-10 22 6-2 10-8 12-14z" fill="#141418"/><path d="M104 78c8 4 12 12 10 22-6-2-10-8-12-14z" fill="#141418"/><path d="M44 132h12l-2 5H42zM64 132h12l2 5H66z" fill="#fb923c"/><path d="M24 26c4-12 20-18 36-18" fill="none" stroke="#22d3ee" stroke-width="3"/><circle cx="22" cy="30" r="5" fill="#22d3ee"/></svg>`;
+function waddles(m: Mission, call: string): string {
+  const miss = m.asked.filter((a) => !a.have).map((a) => a.skill);
+  const line = m.checks.length
+    ? `uh oh. ${esc(m.checks[0]!.title.toLowerCase())}. can't waddle past that 🧊`
+    : miss.length > 1
+      ? `uhh… you forgot <b>${esc(miss[0]!)}</b>. and ${esc(miss[1]!)}${miss.length > 2 ? '. and more' : ''}. it's ok, I forget my keys too 🐟`
+      : miss.length === 1
+        ? `just <b>${esc(miss[0]!)}</b> missing! so close 🐟`
+        : call === 'apply'
+          ? 'every skill is on there?? you\'re basically a penguin 🐧'
+          : 'skills look good! the details below need a peek 👀';
+  return `<div class="waddles"><p class="wd-say"><span class="sr-only">Waddles says: </span>${line}</p>${WADDLES}</div>`;
 }
 
 /**

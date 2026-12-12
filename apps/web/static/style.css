@@ -696,3 +696,17 @@ body[data-mission] .stg li { animation: none; }
 .cmp .call { font: 700 11px var(--mono); padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
 .cmp .c-apply { background: rgba(52,211,153,.18); color: #a7f3d0; } .cmp .c-review { background: rgba(251,191,36,.18); color: #fde68a; } .cmp .c-skip { background: rgba(248,113,113,.18); color: #fecaca; }
 @media (max-width: 720px) { .cmp thead { display: none; } .cmp tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px 0; border-top: 1px solid var(--ll); } .cmp th, .cmp td { border: 0; padding: 2px 0; } .cmp tbody th { grid-column: 1 / -1; } }
+
+/* Report: calm cards + Waddles, a derpy penguin sidekick (original design; decoration only) */
+.lab-report .kpis > div, .lab-report .gc-col { border-radius: 14px; background: rgba(5,3,15,.55); border: 1px solid rgba(167,139,250,.25); padding: 12px; }
+.lab-report .gc-col { border-color: rgba(232,121,249,.25); }
+.rw-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.waddles { display: flex; align-items: flex-end; gap: 6px; margin-left: auto; max-width: 420px; }
+.wd-say { position: relative; margin: 0 0 34px; padding: 10px 14px; border-radius: 14px; background: #0b0820; border: 1.5px solid #e879f9; box-shadow: 0 0 18px rgba(232,121,249,.3); font-size: 14px; }
+.wd-say::after { content: ""; position: absolute; right: -10px; bottom: 14px; border: 8px solid transparent; border-left-color: #e879f9; border-right: 0; }
+.wd-svg { width: 104px; height: auto; flex: none; transform: rotate(6deg); transform-origin: 50% 100%; animation: wd-bob 3.2s ease-in-out infinite; }
+.wd-eyes { animation: wd-blink 5s infinite; transform-origin: 60px 45px; }
+@keyframes wd-bob { 50% { transform: rotate(2deg) translateY(-3px); } }
+@keyframes wd-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@media (max-width: 600px) { .wd-svg { width: 72px; } .wd-say { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .wd-svg, .wd-eyes { animation: none; } }
