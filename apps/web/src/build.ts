@@ -17,6 +17,7 @@ import { FileStore, liveJobs, postedDay, readExclusions } from '@applypilot/craw
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import {
   DEFAULT_FILTERS,
@@ -84,14 +85,8 @@ const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
 const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
-// The same posting listed twice on one board (two locations, one requisition) shows once.
-const seen = new Set<string>();
-const indexed = all.filter((j) => {
-  const k = `${j.company}|${j.title}|${j.locations.join(';')}`.toLowerCase();
-  if (seen.has(k)) return false;
-  seen.add(k);
-  return true;
-});
+// One listing per job across all boards (same company, title and places), keeping the fullest copy.
+const indexed = dedupeJobs(all);
 const jobs = indexed.map((j) => toJob(j, today));
 const companies = new Map<string, number>();
 for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) + 1);
@@ -297,7 +292,7 @@ write(
     description: `How ${NAME} finds jobs and matches them to your resume without collecting your data.`,
     path: '/about/',
     body: `<article class="wrap narrow prose"><h1>How it works</h1>
-<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable and Workday) and lists every open role. A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
+<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable, Recruitee and Workday) and lists every open role, leaving out template or test postings, postings that link anywhere but the company's own job system, and postings with common scam signs (such as asking you to message on WhatsApp or pay for training). A job disappears from ${NAME} once the company takes it down. Each listing links to the company's own posting, and you always apply on the company's site.</p>
 <h2>Finding jobs</h2><p>Filter by field, city, workplace, job type, level, internship term, posting date and pay; each group folds open and shut. Type any US city with its state (“Dallas, Texas” or “Dallas, TX”) to see jobs that list that city in any of their locations, and tick “Also show remote jobs” to add remote roles. Internship terms (summer, fall, winter, spring) come from the internship's title, so an internship that doesn't name its term shows only when no term is picked. “Help me search” asks a few short questions and sets these filters for you; your answers aren't saved.</p>
 <h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
 <h2>Fit reasons and things to check</h2><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p>
@@ -404,14 +399,14 @@ write(
     path: '/bot/',
     body: `<article class="wrap narrow prose"><h1>ApplyPilotBot</h1>
 <p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
-<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby and Workable provide for listing jobs, and companies' public Workday career sites.</li>
+<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs, and companies' public Workday career sites.</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
 <li>It reads each company at most once a day, with pauses between requests: at most two requests in flight per job-board provider, and one request every 3 seconds across all Workday sites. It backs off when a server is busy or rate-limits it.</li>
 <li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>
 <li>A person using the ${NAME} Chrome extension can add a company's Workday career site to it. The extension then reads that site's public job list from their own browser (a search by their job titles, a few pages of results, and at most 15 new postings each time it looks), checks <code>robots.txt</code> first with the same rules as this crawler, and waits 3 seconds between requests.</li>
 <li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li></ul>
 <h2 id="removal">Corrections and removal requests</h2><p>If you represent an employer and want a listing corrected or removed, or want your company left out entirely, contact ${mailto} with the company name and a job link. Removals are added to ${NAME}'s exclusion list, usually within 3 business days: excluded companies are no longer read and their jobs come off the site at the next nightly update.</p>
-<p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby or Workable, whose robots.txt the provider controls, please use the contact above.</p>
+<p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby, Workable or Recruitee, whose robots.txt the provider controls, please use the contact above.</p>
 <p>To report a problem with a listing (a scam, a closed job, wrong details), use the same contact.</p></article>`,
   }),
 );

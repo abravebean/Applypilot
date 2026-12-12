@@ -14,7 +14,7 @@ Two parts share one job index:
 packages/core    @applypilot/core: the rules. Ranking, tailoring + the no-invention validator and the one-page fit,
                  discovery (Greenhouse/Lever/Ashby parsers, normalizing, company-board lookup), the HTTP client,
                  form-question matching, the resume parser, setup -> config. No files, database or env.
-apps/crawler     Nightly crawler: reads public job boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable,
+apps/crawler     Nightly crawler: reads public job boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee,
                  Workday) politely into per-board state. Public job data only. robots.txt honored.
 apps/web         The jobs site: static pages + a compact index; search, filters, resume matching in the browser.
 apps/extension   Chrome extension (Manifest V3) on core.

@@ -33,6 +33,8 @@ beforeAll(async () => {
     ...Array.from({ length: 120 }, (_, i) => ({ sourceJobId: `n${i}`, title: i % 2 ? `Registered Nurse - ICU ${i}` : `Software Engineer ${i}`, locations: ['Austin, TX'], description: 'Requirements: BLS, Epic', url: `https://example.com/${i}`, postedAt: `${today}T00:00:00Z` })),
   ];
   const { company, jobs } = indexPostings(seed, { postings }, null, today);
+  // The crawler now replaces off-board links; state written before that (or edited by hand) can still hold one, and the site must neutralize it.
+  jobs[0]!.url = 'javascript:window.__pwned=1';
   await store.writeBoard({ key: 'greenhouse:evil', seed, company, lastRead: today, since: today, lastError: null, jobs });
   await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../src/build.ts'), '--state', state, '--out', out, '--today', today]);
   server = createServer(async (req, res) => {

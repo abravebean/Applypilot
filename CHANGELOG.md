@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- More jobs, and only real ones: companies' Recruitee boards are now read too (alongside Greenhouse, Lever, Ashby, Workable and Workday). Every listing links straight to the company's own posting on its job system, so your application goes into the company's own tracker. Template and test postings, links that point anywhere else, and postings with common scam signs (message us on WhatsApp, pay for training, buy equipment with our check) are left out, and the same job listed on two boards shows once.
+
 - Mission control: a one-line intro to the ninja agents; tap a missing keyword you really have and retry to see the new match (it goes under "Added by you" for that run and is never saved); Waddles now gives the tips that need you.
 
 - Mission control report: calmer card layout and Waddles, a derpy penguin sidekick who sums up what your resume is missing in one line.

@@ -147,6 +147,51 @@ async function workable(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
   return parseWorkable(data, seed.slug);
 }
 
+interface RecruiteeOffers {
+  offers: Array<{
+    id: number | string;
+    slug: string;
+    title: string;
+    status?: string;
+    company_name?: string;
+    description?: string;
+    requirements?: string;
+    city?: string;
+    state_name?: string;
+    country?: string;
+    remote?: boolean;
+    published_at?: string;
+    created_at?: string;
+    locations?: Array<{ city?: string; state?: string; country?: string }>;
+  }>;
+}
+
+/** Recruitee's public offers list. The link is built on the company's own Recruitee host, which forwards to its custom careers domain. */
+export function parseRecruitee(data: RecruiteeOffers, slug: string): BoardRead {
+  const offers = data.offers.filter((o) => !o.status || o.status === 'published');
+  return {
+    company: offers[0]?.company_name,
+    postings: offers.map((o) => {
+      const places = o.locations?.length ? o.locations.map((l) => [l.city, l.state, l.country].filter(Boolean).join(', ')) : [[o.city, o.state_name, o.country].filter(Boolean).join(', ')];
+      const locations = [...new Set(places.filter(Boolean))];
+      if (o.remote) locations.push(`Remote (${o.country || 'unspecified'})`);
+      return {
+        sourceJobId: String(o.id),
+        title: o.title,
+        locations,
+        description: htmlToText(`${o.description ?? ''}\n${o.requirements ?? ''}`).trim(),
+        url: `https://${slug}.recruitee.com/o/${encodeURIComponent(o.slug)}`,
+        postedAt: o.published_at ?? o.created_at ?? null,
+        ...(o.remote ? { remote: true } : {}),
+      };
+    }),
+  };
+}
+
+async function recruitee(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  return parseRecruitee(await http.json<RecruiteeOffers>(`https://${seed.slug}.recruitee.com/api/offers/`), seed.slug);
+}
+
 interface WorkdayList {
   total: number;
   jobPostings: Array<{ title: string; externalPath: string; locationsText?: string; postedOn?: string; remoteType?: string }>;
@@ -192,6 +237,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   ashby,
   smartrecruiters,
   workable,
+  recruitee,
   workday,
 };
 
@@ -208,6 +254,8 @@ export function hostOf(seed: Seed): string {
       return 'api.smartrecruiters.com';
     case 'workable':
       return 'apply.workable.com';
+    case 'recruitee':
+      return 'recruitee.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }
