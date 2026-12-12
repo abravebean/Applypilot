@@ -23,6 +23,10 @@ jobs:
       - run: node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
       - run: python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out /tmp/nli
       - run: node apps/web/scripts/model-eval/check-tokenizer.ts /tmp/nli
+      - name: The pinned model through the lab calibration
+        run: |
+          mkdir -p /tmp/one && python3 -c "import json;s=json.load(open('/tmp/nli/eval-scores.json'));json.dump({'name':'nli-deberta-small-pinned','bytes':0,'scores':s},open('/tmp/one/x.json','w'))"
+          node apps/web/scripts/model-eval/report.ts /tmp/one
       - name: Score candidates
         if: github.event_name == 'workflow_dispatch'
         run: |

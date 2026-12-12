@@ -58,8 +58,9 @@ def main() -> None:
         e = np.exp(lo - lo.max(1, keepdims=True)); return (e / e.sum(1, keepdims=True))[:, ent]
     pairs = json.loads(Path(args[0]).read_text())
     scores = {}
-    for i in range(0, len(pairs), 16):
-        for (a, b), p in zip(pairs[i:i + 16], entail(pairs[i:i + 16])): scores[a + "\u0000" + b] = float(p)
+    # One pair at a time: the int8 model quantizes activations dynamically over the whole batch, so padding and batch
+    # mates would change a pair's score. The page scores one pair at a time too.
+    for a, b in pairs: scores[a + "\u0000" + b] = float(entail([(a, b)])[0])
     texts = sorted({t for p in pairs for t in p}) + TOKEN_CHECK
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "out"; stage.mkdir()

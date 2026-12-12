@@ -50,8 +50,8 @@ for name, repo, onnx, kind, prefix in CANDIDATES:
         else:
             id2 = {int(k): v.lower() for k, v in cfg.get("id2label", {}).items()}
             ent = next((k for k, v in id2.items() if "entail" in v), None)
-            for i in range(0, len(pairs), 32):
-                chunk = pairs[i:i + 32]
+            for i in range(0, len(pairs), 1):
+                chunk = pairs[i:i + 1]  # one pair at a time: dynamic int8 quantization depends on batch mates
                 # Cross-encoder: (query = requirement, passage = line). NLI: premise = line, hypothesis = requirement.
                 enc = tok.encode_batch([(a, b) if kind == "ce" else (b, a) for a, b in chunk]); f, _ = feed(sess, enc)
                 logits = sess.run(None, f)[0]
