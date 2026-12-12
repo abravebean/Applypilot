@@ -98,6 +98,15 @@ describe('mission control', () => {
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/skills matched went \d+ → \d+ of \d+/);
     await page.click('#lab-undo');
     await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
+    // "I have all of these" adds every missing keyword and requirement in one go and retries: nothing is left missing.
+    const missingReqs = await page.locator('#lab-report button[data-addreq]').count();
+    await page.click('#lab-add-all');
+    await page.waitForFunction(() => document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
+    expect(await page.locator('#lab-report button[data-add]').count()).toBe(0);
+    expect(await page.locator('#lab-report .gapcard').textContent()).toContain('Every skill the posting names is on the resume.');
+    if (missingReqs) expect(await page.locator('#lab-report button[data-addreq]').count()).toBeLessThan(missingReqs);
+    await page.click('#lab-undo');
+    await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
     await page.click('#lab-report a.rewrite');
     expect(await page.locator('#panel-proof.flash h3').textContent()).toContain('Resume rewrite');
     expect(await page.locator('#lab-pdf-note').textContent()).toMatch(/Saves as [A-Za-z]+_[A-Za-z]+_Resume\.pdf/);
@@ -168,7 +177,7 @@ describe('mission control', () => {
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
-    expect((await res.body()).length).toBeLessThan(62_000); // budget raised 60k→62k for click-to-add keywords; the engine still loads separately
+    expect((await res.body()).length).toBeLessThan(63_000); // budget raised 60k→62k for click-to-add keywords, 63k for add-all and requirements; the engine still loads separately
     await clean();
   });
 

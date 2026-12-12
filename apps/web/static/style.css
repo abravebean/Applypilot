@@ -645,7 +645,9 @@ body[data-mission] .stg li { animation: none; }
 .gc-col h4 .n { font: 600 12px var(--mono); color: var(--lt2); }
 .gc-col h4 .copy { margin-left: auto; padding: 3px 10px; font-size: 12px; }
 .gc-col .chips { margin: 0; }
-.gc-reqs { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.gc-reqs { margin: 0; padding-left: 0; list-style: none; font-size: 13px; display: grid; gap: 6px; }
+.gapcard button.chip.req { text-align: left; border-radius: 10px; }
+.add-all { grid-column: 1 / -1; margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .gc-meta p { margin: 0 0 6px; font-size: 13px; }
 .swarm-t td { white-space: nowrap; } .swarm-t th[scope=row] { font-weight: 600; }
 .sbar { display: inline-block; width: 90px; height: 6px; border-radius: 4px; background: var(--lb); vertical-align: middle; margin-right: 8px; overflow: hidden; }
@@ -726,7 +728,7 @@ body[data-mission] .stg li { animation: none; }
 .gapcard button.chip { font: inherit; font-size: 12px; cursor: pointer; transition: transform .15s, box-shadow .15s; }
 .gapcard button.chip:hover { transform: translateY(-1px); box-shadow: 0 0 10px rgba(232,121,249,.4); }
 .gapcard button.chip[aria-pressed="true"] { background: rgba(52,211,153,.18); color: #bbf7d0; border-color: #34d399; }
-.add-row { margin: 10px 0 0; } .added { margin: 8px 0 0; color: #bbf7d0; }
+.add-row { margin: 0; grid-column: 1 / -1; } .added { margin: 8px 0 0; color: #bbf7d0; }
 .wd-tip { display: flex; gap: 10px; align-items: flex-start; }
 .wd-tip p { margin: 0; padding: 8px 12px; border-radius: 12px; background: #0b0820; border: 1px solid rgba(232,121,249,.5); }
 .wd-mini { flex: none; height: auto; vertical-align: middle; margin-right: 6px; }

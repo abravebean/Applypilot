@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Mission control: one button adds every missing keyword and requirement you have and retries, for the best score (and Blade). Requirements can also be tapped one by one. Added for that run only, never saved.
 - Mission control: the derpy penguin sidekick is now called Choco, and on a good result (Ready for you, or fit 70+) Choco's cyber-ninja friend Blade slashes in to cheer you on.
 - On phones, the main menu no longer disappears: it shows as a row under the logo with Mission control first.
 - Mission control: a one-line intro to the ninja agents; tap a missing keyword you really have and retry to see the new match (it goes under "Added by you" for that run and is never saved); Waddles now gives the tips that need you.
