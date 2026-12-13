@@ -3,6 +3,7 @@
  * errors and every request, so each test can end with `clean()`: no script error, nothing fetched from any
  * host but the site itself, and no job-board text ever ran as code.
  */
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium, devices, firefox, webkit, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 import { afterEach, expect, inject } from 'vitest';
@@ -77,11 +78,13 @@ export async function listReady(page: Page): Promise<number> {
 }
 
 const require = createRequire(import.meta.url);
-const AXE = require.resolve('axe-core/axe.min.js');
+// Read axe's source and run it with page.evaluate (below) rather than addScriptTag: the site's
+// Content-Security-Policy forbids inline scripts, which would block an injected <script> tag.
+const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 /** Serious and critical accessibility problems on the page (WCAG 2.1 A/AA rules), as short strings. */
 export async function a11y(page: Page): Promise<string[]> {
-  await page.addScriptTag({ path: AXE });
+  await page.evaluate(`(()=>{${AXE}})()`);
   const result = await page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (ctx: unknown, opts: unknown) => Promise<{ violations: Array<{ id: string; impact: string; help: string; nodes: Array<{ target: string[] }> }> }> } }).axe;
     return axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });

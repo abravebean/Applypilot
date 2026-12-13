@@ -130,6 +130,8 @@ function page(opts: { title: string; description: string; path: string; body: st
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css">
@@ -289,8 +291,8 @@ write(
     path: '/companies/',
     body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
 <label class="sr" for="cq">Filter companies</label><input id="cq" class="filter-box" type="search" placeholder="Filter companies">
-<ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${BASE}?company=${encodeURIComponent(c)}&amp;sort=new"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>
-<script>const q=document.getElementById('cq');q.addEventListener('input',()=>{const v=q.value.toLowerCase();for(const li of document.querySelectorAll('#company-list li'))li.hidden=!li.textContent.toLowerCase().includes(v);});</script>`,
+<ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${BASE}?company=${encodeURIComponent(c)}&amp;sort=new"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>`,
+    scripts: ['assets/companies.js'],
   }),
 );
 
@@ -491,6 +493,14 @@ writeFileSync(
   page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
+// security.txt (RFC 9116): where to report a security issue. Uses the feedback form unless a contact is configured,
+// so no personal address is published. Expires a year out; the nightly build keeps it fresh.
+const secContact = CONTACT ? `mailto:${CONTACT}` : REPO ? `${REPO}/security/advisories/new` : SITE_URL ? `${SITE_URL}${BASE}feedback/` : '';
+mkdirSync(join(out, '.well-known'), { recursive: true });
+writeFileSync(
+  join(out, '.well-known', 'security.txt'),
+  [secContact && `Contact: ${secContact}`, `Expires: ${Number(today.slice(0, 4)) + 1}${today.slice(4)}T00:00:00.000Z`, SITE_URL && `Canonical: ${SITE_URL}/.well-known/security.txt`, 'Preferred-Languages: en'].filter(Boolean).join('\n') + '\n',
+);
 if (SITE_URL) {
   const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path)];
   writeFileSync(
@@ -548,7 +558,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
 }
 
 await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), lab: join(here, 'client/lab.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), lab: join(here, 'client/lab.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
