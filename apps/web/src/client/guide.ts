@@ -46,7 +46,7 @@ const picked = (el: HTMLElement, name: string) => [...el.querySelectorAll<HTMLIn
 const PAY = [0, 40, 60, 80, 100, 150, 200];
 
 export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
-  let f: Filters = { ...host.start, fields: [], levels: [], terms: [], places: [], orRemote: false, workplaces: [], kinds: [], payMin: 0, q: '', company: '', region: 'us' };
+  let f: Filters = { ...host.start, fields: [], levels: [], terms: [], places: [], orRemote: false, workplaces: [], kinds: [], payMin: 0, q: '', exact: false, company: '', region: 'us' };
   let cities: string[] = [];
 
   const steps: Step[] = [

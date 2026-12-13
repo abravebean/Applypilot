@@ -112,6 +112,19 @@ describe('filters', () => {
     expect(filtersFromQuery(filtersToQuery({ ...f, roles: ['Registered Nurse', 'C++ Developer'] })).roles).toEqual(['Registered Nurse', 'C++ Developer']);
   });
 
+  it('exact title: whole phrase in the title only, closest titles first, in the URL', () => {
+    const f = { ...DEFAULT_FILTERS, q: 'software engineer', exact: true };
+    const same = job({ id: 's', title: 'Software Engineer', posted: '2026-11-01' });
+    const starts = job({ id: 'b', title: 'Software Engineer II', posted: '2026-12-09' });
+    const holds = job({ id: 'h', title: 'Senior Software Engineer, Payments', posted: '2026-12-09' });
+    const loose = job({ id: 'l', title: 'Software Test Engineer', posted: '2026-12-09' });
+    expect(matches(loose, f, today)).toBe(false);
+    expect(matches(loose, { ...f, exact: false }, today)).toBe(true);
+    expect(matches(job({ title: 'Engineer' }), f, today)).toBe(false);
+    expect(sortJobs([holds, starts, same], f, today).map((j) => j.id)).toEqual(['s', 'b', 'h']);
+    expect(filtersFromQuery(filtersToQuery(f))).toMatchObject({ exact: true });
+  });
+
   it('"Best match" sorts by the resume match alone; without a resume it acts like relevance; in the URL', () => {
     const a = job({ id: 'a', posted: '2026-12-09' });
     const b = job({ id: 'b', posted: '2026-11-01' });
