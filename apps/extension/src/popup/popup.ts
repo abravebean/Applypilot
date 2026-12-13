@@ -1,7 +1,7 @@
 import { pdfLines } from '@applypilot/core/onboard/parse-resume.ts';
 import { readPostingText, scan } from '../scan.ts';
 
-/** Toolbar popup: upload a resume once, open any job posting, press Scan. Everything runs on this computer. */
+/** Toolbar popup: upload a resume once, open any job posting, press Analyze. Everything runs on this computer. */
 const KEY = 'scanResume';
 interface ScanResume { name: string; text: string }
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -47,7 +47,7 @@ async function analyze() {
     const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPostingText });
     const job = String(res?.result ?? '');
     if (job.trim().length < 200) throw new Error("Couldn't find a job description here. Select its text and try again.");
-    const r = scan(resume.text, job);
+    const r = scan(resume.text, job, tab.title ?? '');
     if (!r.matched.length && !r.missing.length) throw new Error("Couldn't find keywords on this page.");
     $('score').textContent = String(r.score);
     $('bar').style.width = `${r.score}%`;

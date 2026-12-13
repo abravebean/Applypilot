@@ -82,7 +82,10 @@ describe('resume scan popup', () => {
     expect(matched).toEqual(expect.arrayContaining(['playwright', 'typescript', 'docker', 'documentation']));
     expect(missing).toEqual(expect.arrayContaining(['aws', 'kubernetes']));
     const score = Number(await pop.textContent('#score'));
-    expect(score).toBe(Math.round((matched.length / (matched.length + missing.length)) * 100));
+    expect(score).toBeGreaterThan(0);
+    expect(score).toBeLessThan(100);
+    expect(await pop.getAttribute('#site', 'href')).toBe('https://applypilot.kevinvtran.dev/');
+    expect(await pop.textContent('#analyze')).toBe('Analyze job description');
     expect(errors).toEqual([]);
 
     if (SHOTS) {

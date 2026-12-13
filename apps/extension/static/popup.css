@@ -1,9 +1,8 @@
 body { margin: 0; width: 340px; background: var(--surface); color: var(--text); font: 14px/1.45 var(--font); }
 .pop { padding: 14px 16px; display: grid; gap: 12px; }
-.pop-head { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.pop-sub { margin-left: auto; color: var(--text-3); font-size: 12px; }
-.pop-lead { margin: 0 0 10px; color: var(--text-2); }
-.pop-btn { width: 100%; padding: 11px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: 600 15px var(--font); cursor: pointer; }
+.pop-head { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; letter-spacing: -.01em; padding: 6px 0 2px; }
+.pop-lead { margin: 0 0 14px; color: var(--text-2); text-align: center; }
+.pop-btn { width: 100%; padding: 12px; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font: 600 15px var(--font); cursor: pointer; }
 .pop-btn:hover { background: var(--accent-strong); }
 .pop-btn:disabled { opacity: .6; cursor: progress; }
 .pop-msg { margin: 8px 0 0; color: var(--bad); font-size: 13px; }
@@ -23,5 +22,9 @@ h2 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .pop-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .pop-link { background: none; border: 0; padding: 0; color: var(--accent); font: 600 13px var(--font); cursor: pointer; text-align: left; }
 .pop-link:hover { text-decoration: underline; }
-.pop-foot { border-top: 1px solid var(--border); padding-top: 10px; }
-.pop-fb { display: block; margin-top: 8px; font-weight: 500; text-decoration: none; }
+.pop-foot { border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 6px; justify-items: center; text-align: center; }
+.pop-foot p { margin: 0; color: var(--text-2); font-size: 13px; }
+.pop-foot .pop-link { text-align: center; text-decoration: underline; }
+.pop-fb { font-weight: 500; color: var(--text-3); font-size: 12px; }
+.pop-msg { text-align: center; }
+.pop-resume { justify-content: center; flex-direction: column; gap: 2px; text-align: center; }
