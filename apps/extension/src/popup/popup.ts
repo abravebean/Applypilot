@@ -6,11 +6,27 @@ import { getConfig } from '../profile.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
 import { readPostingText, scan } from '../scan.ts';
 import { chromeKV } from '../store.ts';
+import { addedText, applyAdds, placesFor, suggestLine, type ResumeAdd } from '../resume-adds.ts';
 
 /** Toolbar popup: upload a resume once, open any job posting, press Analyze. Everything runs on this computer. */
 const KEY = 'scanResume';
 interface ScanResume { name: string; text: string; master?: MasterResume }
 let lastJob: { title: string; text: string } | null = null;
+let lastPdf: { pdf: Uint8Array; name: string } | null = null;
+const ADDS = 'scanAdds';
+const getAdds = async () => ((await chrome.storage.local.get(ADDS))[ADDS] as ResumeAdd[] | undefined) ?? [];
+
+/** The resume the tailoring uses: the full extension's confirmed profile, else the popup's upload. */
+async function baseConfig(resume: ScanResume): Promise<TailorConfig> {
+  const full = await getConfig(chromeKV);
+  if (full) return full;
+  const master = resume.master ?? parseResume(textLines(resume.text)).master;
+  try {
+    return tailorConfig(master, master.experience.map((e) => e.title));
+  } catch {
+    throw new Error("Couldn't read your resume's sections. Set it up once in the full extension.");
+  }
+}
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 async function loadResume(): Promise<ScanResume | undefined> {
@@ -34,7 +50,7 @@ async function onFile(file: File) {
     const lines = isPdf ? await pdfLines(bytes) : textLines(new TextDecoder().decode(bytes));
     const text = lines.map((l) => l.text).join('\n');
     if (text.trim().length < 100) throw new Error("Couldn't read text from that file. Try another PDF.");
-    await chrome.storage.local.set({ [KEY]: { name: file.name, text, master: parseResume(lines).master } satisfies ScanResume });
+    await chrome.storage.local.set({ [KEY]: { name: file.name, text, master: parseResume(lines).master } satisfies ScanResume, [ADDS]: [] });
     await loadResume();
   } catch (e) {
     say(e instanceof Error ? e.message : String(e));
@@ -55,12 +71,18 @@ async function analyze() {
     const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPostingText });
     const job = String(res?.result ?? '');
     if (job.trim().length < 200) throw new Error("Couldn't find a job description here. Select its text and try again.");
-    const r = scan(resume.text, job, tab.title ?? '');
+    const r = scan(`${resume.text}\n${addedText(await getAdds())}`, job, tab.title ?? '');
     if (!r.matched.length && !r.missing.length) throw new Error("Couldn't find keywords on this page.");
     $('score').textContent = String(r.score);
     $('bar').style.width = `${r.score}%`;
     list('matched', r.matched);
-    list('missing', r.missing);
+    $('missing').replaceChildren(...r.missing.map(() => Object.assign(document.createElement('li'), { innerHTML: '<button type="button"></button>' })));
+    $('missing').querySelectorAll('button').forEach((b, i) => {
+      b.textContent = `+ ${r.missing[i]}`;
+      b.title = 'I have this';
+      b.addEventListener('click', () => void openAdd(r.missing[i]!));
+    });
+    $('add').hidden = true;
     lastJob = { title: tab.title ?? '', text: job };
     $('intro').hidden = true;
     $('result').hidden = false;
@@ -85,37 +107,69 @@ async function tailor() {
   btn.disabled = true;
   btn.textContent = 'Building…';
   try {
-    let config: TailorConfig;
-    const full = await getConfig(chromeKV);
-    if (full) config = full;
-    else {
-      const master = resume.master ?? parseResume(textLines(resume.text)).master;
-      try {
-        config = tailorConfig(master, master.experience.map((e) => e.title));
-      } catch {
-        throw new Error("Couldn't read your resume's sections. Set it up once in the full extension.");
-      }
-    }
+    const base = await baseConfig(resume);
+    const config = { ...base, master: applyAdds(base.master, await getAdds()) };
     const fit = await tailorForJob(config, { title: lastJob.title, descriptionText: lastJob.text }, renderResumePdf);
     if (!fit.ok || !fit.pdf) throw new Error(`Couldn't build a one-page resume: ${fit.violations.map((v) => v.detail).join('; ')}`);
-    const url = URL.createObjectURL(new Blob([fit.pdf as BlobPart], { type: 'application/pdf' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: resumeFileName(config.master.contact.name || 'Tailored') });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    say('Downloaded. Every line is from your resume.');
+    lastPdf = { pdf: fit.pdf, name: resumeFileName(config.master.contact.name || 'Tailored') };
+    download();
+    $('done').hidden = false;
+    say('');
   } catch (e) {
     say(e instanceof Error ? e.message : String(e));
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Get tailored resume';
+    btn.textContent = lastPdf ? 'Rebuild resume' : 'Get tailored resume';
   }
+}
+
+function download() {
+  if (!lastPdf) return;
+  const url = URL.createObjectURL(new Blob([lastPdf.pdf as BlobPart], { type: 'application/pdf' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: lastPdf.name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** "I have this": ask where the keyword belongs, in the person's own words, then rescan. */
+async function openAdd(kw: string) {
+  say('');
+  const resume = await loadResume();
+  if (!resume) return;
+  let master;
+  try {
+    master = (await baseConfig(resume)).master;
+  } catch (e) {
+    return say(e instanceof Error ? e.message : String(e));
+  }
+  const where = $<HTMLSelectElement>('add-where');
+  const line = $<HTMLInputElement>('add-line');
+  $('add-kw').textContent = kw;
+  where.replaceChildren(...placesFor(master).map((p) => Object.assign(document.createElement('option'), { value: p.value, textContent: p.label })));
+  const sync = () => {
+    line.value = suggestLine(kw, where.value as ResumeAdd['where']);
+    line.hidden = where.value === 'skills';
+  };
+  where.onchange = sync;
+  sync();
+  $('add').hidden = false;
+  $<HTMLButtonElement>('add-save').onclick = async () => {
+    const w = where.value as ResumeAdd['where'];
+    const text = line.value.trim();
+    if (w !== 'skills' && (text.length < 8 || text.endsWith(' to'))) return say('Finish the line so it says what you did.');
+    await chrome.storage.local.set({ [ADDS]: [...(await getAdds()), { kw, where: w, ...(w === 'skills' ? {} : { line: text }) }] });
+    $('add').hidden = true;
+    await analyze();
+  };
 }
 
 $('analyze').addEventListener('click', () => void analyze());
 $('tailor').addEventListener('click', () => void tailor());
-$('again').addEventListener('click', () => { $('result').hidden = true; $('intro').hidden = false; });
+$('download').addEventListener('click', download);
+$('add-cancel').addEventListener('click', () => { $('add').hidden = true; });
+$('again').addEventListener('click', () => { $('result').hidden = true; $('intro').hidden = false; $('done').hidden = true; lastPdf = null; $('tailor').textContent = 'Get tailored resume'; });
 $<HTMLInputElement>('file').addEventListener('change', (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (f) void onFile(f);

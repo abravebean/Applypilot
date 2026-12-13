@@ -80,15 +80,24 @@ describe('resume scan popup', () => {
     const matched = await pop.$$eval('#matched li', (l) => l.map((e) => e.textContent));
     const missing = await pop.$$eval('#missing li', (l) => l.map((e) => e.textContent));
     expect(matched).toEqual(expect.arrayContaining(['playwright', 'typescript', 'docker', 'documentation']));
-    expect(missing).toEqual(expect.arrayContaining(['aws', 'kubernetes']));
+    expect(missing).toEqual(expect.arrayContaining(['+ aws', '+ kubernetes']));
     const score = Number(await pop.textContent('#score'));
     expect(score).toBeGreaterThan(0);
     expect(score).toBeLessThan(100);
     expect(await pop.getAttribute('#site', 'href')).toBe('https://applypilot.kevinvtran.dev/');
     expect(await pop.textContent('#analyze')).toBe('Analyze job description');
 
+    await pop.click('#missing button:text("+ aws")');
+    expect(await pop.textContent('#add-kw')).toBe('aws');
+    await pop.selectOption('#add-where', 'skills');
+    await pop.click('#add-save');
+    await pop.waitForFunction(() => [...document.querySelectorAll('#matched li')].some((l) => l.textContent === 'aws'));
+
     const [dl] = await Promise.all([pop.waitForEvent('download', { timeout: 20_000 }).catch(() => null), pop.click('#tailor')]);
-    expect(await pop.textContent('#msg')).toBe('Downloaded. Every line is from your resume.');
+    await pop.waitForSelector('#done:not([hidden])');
+    expect(await pop.textContent('#tailor')).toBe('Rebuild resume');
+    const [again] = await Promise.all([pop.waitForEvent('download'), pop.click('#download')]);
+    expect(again.suggestedFilename()).toBe('Jordan_Rivera_Resume.pdf');
     expect(dl?.suggestedFilename()).toBe('Jordan_Rivera_Resume.pdf');
     expect(errors).toEqual([]);
 

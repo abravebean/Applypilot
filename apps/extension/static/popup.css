@@ -28,3 +28,10 @@ h2 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .pop-fb { font-weight: 500; color: var(--text-3); font-size: 12px; }
 .pop-msg { text-align: center; }
 .pop-resume { justify-content: center; flex-direction: column; gap: 2px; text-align: center; }
+
+.chips.bad button { all: unset; cursor: pointer; }
+.chips.bad li:hover { outline: 1px solid var(--bad); }
+.pop-add { display: grid; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+.pop-add select, .pop-add input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; font: inherit; border: 1px solid var(--border); border-radius: 6px; }
+.pop-row { display: flex; gap: 12px; justify-content: center; align-items: center; margin: 8px 0 0; font-size: 13px; }
+#tailor { margin-top: 12px; }

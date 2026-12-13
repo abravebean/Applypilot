@@ -21,8 +21,14 @@
       <div class="pop-bar"><span id="bar"></span></div>
       <h2>Your resume has</h2><ul id="matched" class="chips good"></ul>
       <h2>Not in your resume</h2><ul id="missing" class="chips bad"></ul>
+      <p class="pop-note">Have one? Click it to add it.</p>
+      <div id="add" class="pop-add" hidden>
+        <label>Where did you use <b id="add-kw"></b>?<select id="add-where"></select></label>
+        <input id="add-line" type="text" aria-label="Line to add">
+        <div class="pop-row"><button id="add-save" class="pop-link" type="button">Add to my resume</button><button id="add-cancel" class="pop-link" type="button">Cancel</button></div>
+      </div>
       <button id="tailor" class="pop-btn" type="button">Get tailored resume</button>
-      <p class="pop-note">Picks your resume lines that best match this job. Add a missing word only if it's true for you.</p>
+      <p id="done" class="pop-row" hidden><span>Resume downloaded.</span><button id="download" class="pop-link" type="button">Download again</button></p>
       <button id="again" class="pop-link" type="button">Analyze another job</button>
     </section>
 
@@ -36,7 +42,7 @@
     <footer class="pop-foot">
       <p>Want jobs that fit your resume?</p>
       <a id="site" class="pop-link" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Browse jobs on the ApplyPilot website</a>
-      <button id="open-app" class="pop-link" type="button">Open the full extension: tailored resumes, form filling</button>
+      <button id="open-app" class="pop-link" type="button">Open the full extension: job list, tailored resumes, Greenhouse/Lever/Ashby form fill</button>
       <a class="pop-link pop-fb" href="https://applypilot.kevinvtran.dev/feedback/" target="_blank" rel="noopener">What can we improve? Send feedback</a>
     </footer>
   </main>

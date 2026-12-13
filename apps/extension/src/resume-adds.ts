@@ -1,0 +1,54 @@
+import type { MasterResume } from '@applypilot/core/config/schema.ts';
+
+/**
+ * Keywords the person said they really have, and where on their resume they belong. Only the person's own words
+ * go in: a skill name, or a line they confirmed (and could edit) for their summary, a role or a project.
+ * Nothing here is guessed; the popup asks.
+ */
+export interface ResumeAdd {
+  kw: string;
+  where: 'skills' | 'summary' | `exp:${string}` | `proj:${string}`;
+  line?: string;
+}
+
+export interface Place { value: ResumeAdd['where']; label: string }
+
+export function placesFor(m: MasterResume): Place[] {
+  return [
+    { value: 'skills', label: 'Skills list' },
+    ...(m.summaries.length ? [{ value: 'summary' as const, label: 'Summary' }] : []),
+    ...m.experience.map((e) => ({ value: `exp:${e.id}` as const, label: [e.title, e.company].filter(Boolean).join(', ') })),
+    ...m.projects.map((p) => ({ value: `proj:${p.id}` as const, label: `Project: ${p.name}` })),
+  ];
+}
+
+/** The suggested line, which the person edits until it's true. */
+export function suggestLine(kw: string, where: ResumeAdd['where']): string {
+  if (where === 'skills') return '';
+  return where === 'summary' ? `Experienced with ${kw}.` : `Used ${kw} to `;
+}
+
+export function applyAdds(master: MasterResume, adds: readonly ResumeAdd[]): MasterResume {
+  const m: MasterResume = structuredClone(master);
+  adds.forEach((a, i) => {
+    const line = a.line?.trim();
+    if (a.where === 'skills') {
+      if (m.skills.some((s) => s.items.some((x) => x.toLowerCase() === a.kw.toLowerCase()))) return;
+      if (m.skills[0]) m.skills[0].items.push(a.kw);
+      else m.skills.push({ category: 'Skills', items: [a.kw] });
+      return;
+    }
+    if (!line) return;
+    if (a.where === 'summary') {
+      for (const s of m.summaries) s.text = `${s.text.trim()} ${line}`.trim();
+      return;
+    }
+    const [kind, id] = a.where.split(/:(.*)/s) as ['exp' | 'proj', string];
+    const item = kind === 'exp' ? m.experience.find((e) => e.id === id) : m.projects.find((p) => p.id === id);
+    item?.bullets.push({ id: `added-${i}`, text: line });
+  });
+  return m;
+}
+
+/** What the scan should count as on the resume, besides its text. */
+export const addedText = (adds: readonly ResumeAdd[]) => adds.map((a) => `${a.kw} ${a.line ?? ''}`).join('\n');
