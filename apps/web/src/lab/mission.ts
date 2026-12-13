@@ -85,7 +85,7 @@ export interface Mission {
   person: { name: string; fictional: boolean };
   agents: AgentRun[];
   totalMs: number;
-  fit: { score: number; matched: string[]; missing: string[]; reasons: string[]; gaps: string[] };
+  fit: { score: number; skillScore: number; matched: string[]; missing: string[]; reasons: string[]; gaps: string[] };
   asked: Array<{ skill: string; weight: number; have: boolean; context: 'required' | 'preferred' | 'other' }>;
   checks: PostingCheck[];
   /** Recruiter-style scan: does the resume literally name this role and this company? */
@@ -680,7 +680,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     person: { name: master.contact.name, fictional: person.fictional },
     agents: rec.runs,
     totalMs: now() - t0,
-    fit: { score: skills.match.score, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
+    fit: { score: skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
     asked: skills.rows,
     checks,
     ats: atsScan(resumeText, job.title, job.company),

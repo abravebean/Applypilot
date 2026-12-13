@@ -440,7 +440,7 @@ function oddsChanges(m: Mission): string[] {
 }
 
 const PANELS: Partial<Record<AgentRun['id'], (m: Mission) => string>> = {
-  skills: (m) => `<h3>Skill keywords</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.score, 'Skill keywords')}<span>${m.fit.score}</span></div><div><p class="big">${m.fit.score}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
+  skills: (m) => `<h3>Skill keywords</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.skillScore, 'Skill keywords')}<span>${m.fit.skillScore}</span></div><div><p class="big">${m.fit.skillScore}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
 <ul class="chips">${m.asked.map((s) => `<li class="chip ${s.have ? 'have' : 'miss'} c-${s.context}" title="${s.context}, weight ${s.weight}">${s.have ? '✓' : '·'} ${esc(s.skill)}</li>`).join('')}</ul>
 ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}`,
   odds: (m) => {

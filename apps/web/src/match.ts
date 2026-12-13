@@ -86,6 +86,9 @@ function locationFit(job: Pick<Job, 'workplace' | 'states' | 'country'>, p: Matc
 
 export interface Match {
   score: number;
+  /** The skill-keyword match on its own, 0..100 (the weighted share of asked skills the resume has),
+   *  before title, seniority and location fold into `score`. Shown in the lab's "Skill keywords" panel. */
+  skillScore: number;
   matched: string[];
   missing: string[];
   /** True once the full posting text was used; false for the quick, title-and-tags estimate. */
@@ -101,6 +104,13 @@ const MIN_EVIDENCE = 3;
  * the field matches anything the person has done, the score is cut to 40% of the sum.
  */
 export const OFF_FIELD = 0.4;
+
+/** The skill-keyword match alone, 0..100. Never a perfect 100 while an asked skill is unmatched, so it
+ *  can't read "100" next to, say, "11 of 13 skills". */
+const skillScoreOf = (part: number, missingCount: number) => {
+  const s = Math.round(part * 100);
+  return missingCount > 0 ? Math.min(99, s) : s;
+};
 
 function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
   const title = titleFit(job.title, p.titles, myFields, job.field);
@@ -119,7 +129,7 @@ export function quickMatch(job: Job, p: MatchProfile, myFields = fieldsOf(p)): M
   const matched = job.skills.filter((s) => mine.has(s));
   const missing = job.skills.filter((s) => !mine.has(s));
   const part = job.skills.length === 0 ? 0.4 : (matched.length / job.skills.length) * Math.min(1, job.skills.length / MIN_EVIDENCE);
-  return { score: combine(part, job, p, myFields), matched, missing, full: false };
+  return { score: combine(part, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched, missing, full: false };
 }
 
 /**
@@ -145,5 +155,5 @@ export function fullMatch(job: Job, description: string, p: MatchProfile, myFiel
   }
   const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
   const by = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0]);
-  return { score: combine(part, job, p, myFields), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
+  return { score: combine(part, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
 }
