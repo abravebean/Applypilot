@@ -196,6 +196,7 @@ const jobsBody = `
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
 <input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off">
+<label class="exact small" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1"> Exact title</label>
 <select id="region" name="region" aria-label="Where"><option value="us">United States + remote</option><option value="any">Everywhere</option></select>
 <button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">All filters</button>
 <button class="btn solid" type="submit">Search</button>

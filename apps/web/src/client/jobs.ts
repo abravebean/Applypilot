@@ -38,6 +38,7 @@ const chipsEl = $<HTMLElement>('#chips');
 const sortEl = $<HTMLSelectElement>('#sort');
 const regionEl = $<HTMLSelectElement>('#region');
 const qEl = $<HTMLInputElement>('#q');
+const exactEl = $<HTMLInputElement>('#exact');
 
 let jobs: Job[] = [];
 /** False until the full index is in: until then the page shows the rows built ahead of time, and changes wait. */
@@ -55,6 +56,7 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 
 function syncControls() {
   qEl.value = f.q;
+  exactEl.checked = f.exact;
   sortEl.value = f.sort;
   regionEl.value = f.region;
   for (const input of filtersEl.querySelectorAll<HTMLInputElement>('input')) {
@@ -78,6 +80,7 @@ function readControls(): Filters {
   return {
     ...f,
     q: qEl.value.trim(),
+    exact: exactEl.checked,
     sort: sortEl.value as Filters['sort'],
     region: regionEl.value === 'any' ? 'any' : 'us',
     fields: checked('field') as Filters['fields'],
@@ -113,7 +116,7 @@ function chip(label: string, clear: () => void) {
 
 function renderChips() {
   chipsEl.replaceChildren();
-  if (f.q) chipsEl.append(chip(`“${f.q}”`, () => (f.q = '')));
+  if (f.q) chipsEl.append(chip(f.exact ? `Title: “${f.q}”` : `“${f.q}”`, () => (f.q = '')));
   if (f.company) chipsEl.append(chip(f.company, () => (f.company = '')));
   for (const x of f.fields) chipsEl.append(chip(FIELD_LABELS[x], () => (f.fields = f.fields.filter((y) => y !== x))));
   for (const x of f.workplaces) chipsEl.append(chip(WORKPLACE_LABELS[x], () => (f.workplaces = f.workplaces.filter((y) => y !== x))));
@@ -279,6 +282,10 @@ filtersEl.addEventListener('change', () => {
   apply(true);
 });
 sortEl.addEventListener('change', () => {
+  f = readControls();
+  apply(true);
+});
+exactEl.addEventListener('change', () => {
   f = readControls();
   apply(true);
 });

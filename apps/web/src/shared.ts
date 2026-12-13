@@ -135,6 +135,8 @@ const TERMS = Object.keys(TERM_LABELS) as Term[];
 
 export interface Filters {
   q: string;
+  /** Exact title: only jobs whose title holds the search as a whole phrase, closest titles first. */
+  exact: boolean;
   fields: Field[];
   workplaces: Workplace[];
   levels: Level[];
@@ -155,7 +157,7 @@ export interface Filters {
   sort: Sort;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: '', fields: [], workplaces: [], levels: [], places: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
+export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
 
 const list = <T extends string>(v: string | null, allowed?: readonly T[], sep = ',') =>
   (v ? v.split(sep).map((x) => x.trim()).filter(Boolean) : []).filter((x) => !allowed || allowed.includes(x as T)) as T[];
@@ -166,6 +168,7 @@ export function filtersFromQuery(search: string): Filters {
   const posted = p.get('posted');
   return {
     q: (p.get('q') ?? '').slice(0, 200),
+    exact: p.get('exact') === '1',
     fields: list(p.get('field'), FIELDS),
     workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
@@ -185,6 +188,7 @@ export function filtersFromQuery(search: string): Filters {
 export function filtersToQuery(f: Filters): string {
   const p = new URLSearchParams();
   if (f.q) p.set('q', f.q);
+  if (f.exact) p.set('exact', '1');
   if (f.fields.length) p.set('field', f.fields.join(','));
   if (f.workplaces.length) p.set('workplace', f.workplaces.join(','));
   if (f.levels.length) p.set('level', f.levels.join(','));
@@ -245,6 +249,24 @@ const roleRe = (r: string) => {
   let re = ROLE_RE.get(r);
   if (!re) ROLE_RE.set(r, (re = new RegExp(`(^|[^a-z0-9])${r.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`, 'i')));
   return re;
+};
+const norm = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim()} `;
+/** How closely a title matches the search as a phrase: 0 same title, 1 starts with it, 2 holds it, -1 not at all. */
+export function titleRank(title: string, q: string): number {
+  const t = norm(title);
+  const n = norm(q);
+  if (n === '  ') return -1;
+  if (t === n) return 0;
+  if (t.startsWith(n)) return 1;
+  return t.includes(n) ? 2 : -1;
+}
+const queryOk = (j: Job, f: Filters, qw: string[]) => {
+  if (!f.q) return true;
+  // A query with no letters or digits ("🚀", "!!!") matches nothing, rather than everything.
+  if (!qw.length) return false;
+  if (f.exact) return titleRank(j.title, f.q) >= 0;
+  const h = haystack(j);
+  return qw.every((w) => h.includes(w));
 };
 const roleOk = (j: Job, f: Filters) => !f.roles.length || f.roles.some((r) => roleRe(r).test(j.title));
 
@@ -320,14 +342,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   // "Past 24h" means posted today or yesterday by date; "past week" within 7 days; "past month" within 30.
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
   if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
-  if (f.q) {
-    const qw = words(f.q);
-    // A query with no letters or digits ("🚀", "!!!") matches nothing, rather than everything.
-    if (!qw.length) return false;
-    const h = haystack(j);
-    for (const w of qw) if (!h.includes(w)) return false;
-  }
-  return true;
+  return queryOk(j, f, f.q ? words(f.q) : []);
 }
 
 export interface Counts {
@@ -355,10 +370,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     if (f.region === 'us' && j.country === 'intl') continue;
     if (company && j.company !== company) continue;
     if (f.payMin && yearlyPay(j.pay) < f.payMin) continue;
-    if (f.q) {
-      const h = haystack(j);
-      if (!qWords.length || !qWords.every((w) => h.includes(w))) continue;
-    }
+    if (!queryOk(j, f, qWords)) continue;
     const age = daysAgo(j.posted, today);
     const failField = f.fields.length > 0 && !f.fields.includes(j.field);
     const failWp = f.workplaces.length > 0 && !f.workplaces.includes(j.workplace);
@@ -429,6 +441,12 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
       adjusted.set(j.id, score.get(j.id)! - COMPANY_REPEAT_PENALTY * n);
     }
     out.sort((a, b) => adjusted.get(b.id)! - adjusted.get(a.id)! || b.posted.localeCompare(a.posted));
+  }
+  // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
+  // the chosen sort orders jobs within each step. Stable sort keeps that order.
+  if (f.exact && f.q && f.sort !== 'new' && f.sort !== 'pay') {
+    const key = new Map(out.map((j) => [j.id, titleRank(j.title, f.q) * 1000 + Math.min(999, norm(j.title).length - norm(f.q).length)]));
+    out.sort((a, b) => key.get(a.id)! - key.get(b.id)!);
   }
   return out;
 }

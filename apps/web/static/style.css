@@ -51,6 +51,7 @@ a:hover { color: var(--accent-ink); }
 .search input[type=search] { flex: 1; min-width: 0; border: 0; background: transparent; font: 16px var(--sans); padding: 8px 10px; color: var(--ink); }
 .search input:focus { outline: none; }
 .search:focus-within { border-color: var(--ink); }
+.search .exact { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--ink-2, inherit); padding: 0 6px; cursor: pointer; }
 .search select, .sort select, .filters select { font: 14px var(--sans); padding: 7px 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; min-height: 4px; }
 .chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); font: 13px var(--sans); cursor: pointer; }
