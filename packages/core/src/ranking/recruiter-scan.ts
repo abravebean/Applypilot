@@ -1,0 +1,383 @@
+import { classifyLines, type LineContext } from './sections.ts';
+import { SKILLS, type SkillDef } from './skills.ts';
+
+/**
+ * The recruiter keyword scan: what a recruiter's search box or a browser extension (Jobalytics, Jobscan) does.
+ * It reads the posting's own words, then checks whether those exact words (or the same words with a plural "s")
+ * are on the resume. No synonyms, no skill dictionary credit: "UI automation scripts" does not match "test
+ * automation", and "QA Analyst" does not match "QA Engineer", because a keyword search wouldn't match them either.
+ *
+ * Be honest about what this is: Greenhouse, Lever and Workday mostly let recruiters search and filter on keywords;
+ * they do not publish a match score. This is an approximation of that search, kept apart from the bot's fit score
+ * (which credits related skills) on purpose. It never changes what is sent.
+ *
+ * It only reports. A missing phrase is never added to a resume: the resume holds the person's own lines.
+ */
+export type TermKind = 'title' | 'hard' | 'soft';
+
+export interface LiteralTerm {
+  /** Lower-case phrase as the posting words it. */
+  term: string;
+  kind: TermKind;
+  /** Strongest section it appears in (1 required, 0.75 responsibilities, 0.4 nice-to-have), times kind weight. */
+  weight: number;
+  /** How many posting lines mention it. */
+  count: number;
+}
+
+export interface MissingTerm {
+  term: string;
+  kind: TermKind;
+  /** The same words are on the master resume: a different pick of lines would bring them back. */
+  onMaster: boolean;
+  /** A line of this resume that shares a word with the phrase but not the phrase, when there is one. */
+  nearLine: string | null;
+}
+
+export interface RecruiterScan {
+  /** Weighted share of the posting's phrases found word for word, 0-100. */
+  score: number;
+  hardScore: number | null;
+  softScore: number | null;
+  title: { posting: string; found: boolean };
+  matched: string[];
+  missing: MissingTerm[];
+}
+
+/** Soft skills recruiters search for. Matched as written in the posting. */
+const SOFT: RegExp[] = [
+  /\bcommunication( skills)?\b/i,
+  /\b(written|verbal|oral) communication\b/i,
+  /\bdecision[- ]making\b/i,
+  /\bproblem[- ]solving\b/i,
+  /\bcritical thinking\b/i,
+  /\bcollaborat(ion|ive|e)\b/i,
+  /\bteamwork\b/i,
+  /\bleadership\b/i,
+  /\btime management\b/i,
+  /\battention to detail\b/i,
+  /\badaptab(le|ility)\b/i,
+  /\bcreativ(e|ity)\b/i,
+  /\bself[- ]motivated\b/i,
+  /\bwork independently\b/i,
+  /\bstakeholders?\b/i,
+  /\bcross[- ]functional\b/i,
+  /\banalytical (skills|thinking|mindset)\b/i,
+  /\binterpersonal skills\b/i,
+  /\borganizational skills\b/i,
+  /\bmentor(ing|ship)?\b/i,
+];
+
+/** Hard-skill vocabulary beyond the dictionary: phrases a posting writes that recruiters search verbatim. */
+const HARD_EXTRA: RegExp[] = [
+  /\bartificial intelligence\b/i,
+  /\bmachine learning\b/i,
+  /\bgenerative ai\b/i,
+  /\bcontinuous (integration|delivery|deployment)\b/i,
+  /\bagile\b/i,
+  /\bscrum\b/i,
+  /\bsoftware development life ?cycle\b/i,
+  /\bdata analysis\b/i,
+  /\bapi testing\b/i,
+  /\bperformance testing\b/i,
+  /\bsecurity testing\b/i,
+  /\bbug tracking\b/i,
+  /\bdefect (tracking|management)\b/i,
+];
+
+/**
+ * Broader single- and multi-word vocabulary that Jobalytics-style scanners flag: domains, methods, cloud/tools,
+ * quality words. Matched as the posting wrote them; each is only reported, never added to a resume.
+ */
+const HARD_BROAD: RegExp[] = [
+  /\buser acceptance testing\b/i,
+  /\buat\b/i,
+  /\busability( testing)?\b/i,
+  /\buser experience\b/i,
+  /\bvalidation\b/i,
+  /\btransactions?\b/i,
+  /\bsix sigma\b/i,
+  /\blean\b/i,
+  /\broot cause( analysis)?\b/i,
+  /\breliability\b/i,
+  /\brelational databases?\b/i,
+  /\bprocess improvement\b/i,
+  /\bcontinuous improvement\b/i,
+  /\bperformance\b/i,
+  /\bmetrics\b/i,
+  /\bkpis?\b/i,
+  /\bllms?\b/i,
+  /\bintegration\b/i,
+  /\bdocumentation\b/i,
+  /\bdevelopment\b/i,
+  /\bdesign\b/i,
+  /\bcomputer science\b/i,
+  /\bcloud\b/i,
+  /\bbusiness (processes|models|requirements|rules|analysis)\b/i,
+  /\bbest practices\b/i,
+  /\bazure\b/i,
+  /\baws\b/i,
+  /\bgcp\b/i,
+  /\bautomation tools\b/i,
+  /\bautomation\b/i,
+  /\barchitecture\b/i,
+  /\banalytics\b/i,
+  /\baml\b/i,
+  /\bkyc\b/i,
+  /\bfraud( detection| prevention)?\b/i,
+  /\bpayments?\b/i,
+  /\brisk( management| assessment)?\b/i,
+  /\bcompliance\b/i,
+  /\bregulatory\b/i,
+  /\bdata (quality|integrity|analytics|governance|modeling|migration|warehouse)\b/i,
+  /\breporting\b/i,
+  /\bdashboards?\b/i,
+  /\bworkflows?\b/i,
+  /\bscalab(le|ility)\b/i,
+  /\bmicroservices\b/i,
+  /\bregression\b/i,
+  /\bend[- ]to[- ]end\b/i,
+  /\btest (planning|plans?)\b/i,
+  /\btest strategy\b/i,
+  /\btest (cases?|scripts?|data|management|coverage)\b/i,
+  /\bstrategy\b/i,
+  /\bweb\b/i,
+  /\bmobile\b/i,
+  /\bwaterfall\b/i,
+  /\bkanban\b/i,
+  /\bdevops\b/i,
+  /\bmonitoring\b/i,
+  /\btroubleshooting\b/i,
+  /\bdebugging\b/i,
+  /\bincident (management|response)\b/i,
+  /\bcustomer (service|support|experience)\b/i,
+];
+/** Quality/attitude words recruiters search for; weighted as soft skills. */
+const SOFT_BROAD: RegExp[] = [
+  /\binnovati(on|ve)\b/i,
+  /\bexecution\b/i,
+  /\bfast[- ]paced\b/i,
+  /\banalytical\b/i,
+  /\bcollaborate\b/i,
+  /\bproactive\b/i,
+  /\bdetail[- ]oriented\b/i,
+  /\bownership\b/i,
+  /\bcuriosity\b/i,
+  /\bresourceful\b/i,
+  /\bprioritiz(e|ation)\b/i,
+  /\bmulti[- ]?task(ing)?\b/i,
+];
+
+const CONTEXT_WEIGHT: Record<Exclude<LineContext, 'ignore'>, number> = { required: 1, other: 0.75, preferred: 0.4 };
+const KIND_WEIGHT: Record<TermKind, number> = { title: 2, hard: 1, soft: 0.5 };
+const MAX_TERMS = 70;
+
+/** Work-authorization, pay and posting boilerplate: never a skill, never something to add to a resume. */
+const BOILERPLATE =
+  /\b(citizen|citizenship|green card|opt|ead|cpt|h-?1b|visa|sponsor\w*|w-?2|c2c|corp to corp|authorized|authorization|clearance|equal opportunity|eeo|salary|compensation|discussed|later|apply|resume|email|phone|contact)\b/;
+/** Words that start a verb phrase ("validate data"), not a keyword. */
+const VERB_START = new Set(
+  `validate validates validating verify verifying review reviewing execute executing write writing analyze analyzing document documenting
+  maintain maintaining manage managing lead leading drive driving own owning deliver delivering coordinate coordinating discuss discussed
+  participate participating attend attending communicate communicating assist assisting`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+/**
+ * A phrase the posting merely repeats ("business value", "improve delivery outcomes", "onsite working model") is
+ * kept only when it ends in a noun that names a skill, tool or practice. Named tools come from the dictionary.
+ */
+const HEAD = new Set(
+  `testing test tests automation framework frameworks pipeline pipelines tool tools api apis service services lifecycle integration
+  validation analysis architecture database databases platform platforms language languages methodology methodologies workflow
+  workflows deployment monitoring security performance scripting scripts coverage engineering development design cloud domain
+  standards compliance management benefits claims enrollment eligibility billing applications`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+const GLUE = new Set(['and', 'or', 'but', 'as', 'the', 'a', 'an', 'to', 'of', 'in', 'for', 'with', 'on', 'at', 'by']);
+
+const STOP = new Set(
+  `a an and are as at be been being but by can could do does for from has have how if in into is it its may more most must
+  not of on or our out over per should so such than that the their them then there these they this those through to under
+  up upon us via was we were what when where which while who will with within would you your yours ability able across also
+  any based both each etc every experience experienced including like new one other own plus preferred proven related relevant
+  required requirements responsibilities role strong team teams well work working years year excellent good great highly
+  knowledge understanding skills skill familiarity familiar demonstrated solid using use used help ensure make making build
+  building support supporting provide providing key level high time day days company candidate candidates position job
+  opportunity environment people ideal minimum least bachelor bachelors degree equivalent field nice bonus join looking
+  seeking want need needs ensuring including develop developing create creating perform performing identify participate
+  collaborate part full paid off`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+/** Lower-case words only: hyphens, slashes and punctuation become spaces, so "problem-solving" = "problem solving". */
+export function normalizeText(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[‐-―]/g, '-')
+    .replace(/[^a-z0-9+#. ]+/g, ' ')
+    .replace(/\.(?=\s|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The phrase as whole words, the last word allowed one plural "s"/"es". Nothing else is tolerated. */
+export function literalRegex(term: string): RegExp {
+  const words = normalizeText(term).split(' ').map(esc);
+  const last = words.pop()!;
+  words.push(`${last}(?:e?s)?`);
+  return new RegExp(`(?<![a-z0-9+#])${words.join(' ')}(?![a-z0-9+#])`);
+}
+
+export function hasLiteral(normalizedText: string, term: string): boolean {
+  return literalRegex(term).test(normalizedText);
+}
+
+/** The employer's title with level, location and team noise removed: "QA Engineer II (Remote) - Payments" -> "qa engineer". */
+export function coreTitle(title: string): string {
+  const t = title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s|,|\s@\s/)[0]!;
+  return normalizeText(t)
+    .replace(/\b(i{1,3}|iv|v|[1-5]|senior|sr|junior|jr|entry level|mid level|lead|principal|staff)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+interface Found {
+  count: number;
+  context: Exclude<LineContext, 'ignore'>;
+  kind: TermKind;
+}
+
+/** The phrases a keyword search would pull out of the posting, strongest first. */
+export function extractTerms(title: string, description: string, extra: readonly SkillDef[] = []): LiteralTerm[] {
+  const found = new Map<string, Found>();
+  const bump = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
+    const term = normalizeText(raw);
+    if (!term) return;
+    const f = found.get(term);
+    if (!f) found.set(term, { count: 1, context, kind });
+    else {
+      f.count++;
+      if (CONTEXT_WEIGHT[context] > CONTEXT_WEIGHT[f.context]) f.context = context;
+    }
+  };
+
+  const lines = classifyLines(description).filter((l) => l.context !== 'ignore') as Array<{ text: string; context: Exclude<LineContext, 'ignore'> }>;
+  const dictionary: RegExp[] = [...SKILLS, ...extra].map((s) => s.pattern);
+  for (const { text, context } of lines) {
+    // Known vocabulary, taken as the posting wrote it (not the dictionary's canonical name).
+    for (const re of dictionary) {
+      const m = re.exec(text);
+      if (m) bump(m[0], 'hard', context);
+    }
+    for (const re of [...HARD_EXTRA, ...HARD_BROAD]) {
+      const m = re.exec(text);
+      if (m) bump(m[0], 'hard', context);
+    }
+    for (const re of [...SOFT, ...SOFT_BROAD]) {
+      const m = re.exec(text);
+      if (m) bump(m[0], 'soft', context);
+    }
+    // The posting's own two- and three-word phrases, when it repeats them.
+    // A phrase never runs across a comma, bracket, colon or sentence end: "Functional, Integration, Regression" is
+    // a list of three, not the phrases "functional integration" and "integration regression".
+    for (const segment of text.split(/[,;:()[\]|•–—]|\.(?:\s|$)|\s-\s/)) {
+      const words = normalizeText(segment).split(' ');
+      for (const n of [3, 2]) {
+        for (let i = 0; i + n <= words.length; i++) {
+          const gram = words.slice(i, i + n);
+          const first = gram[0]!;
+          const last = gram.at(-1)!;
+          if (gram.some((w) => w.length < 2 || /^\d/.test(w))) continue;
+          if (STOP.has(first) || STOP.has(last) || VERB_START.has(first)) continue;
+          if (gram.some((w) => STOP.has(w)) && n === 2) continue;
+          if (gram.slice(1, -1).some((w) => GLUE.has(w))) continue;
+          if (BOILERPLATE.test(gram.join(' ')) || !HEAD.has(last)) continue;
+          bump(gram.join(' '), 'hard', context);
+        }
+      }
+    }
+  }
+  // Repeated n-grams only; vocabulary hits keep a single mention. Mark which entries are vocabulary.
+  const vocab = new Set<string>();
+  for (const { text } of lines) {
+    for (const re of [...dictionary, ...HARD_EXTRA, ...HARD_BROAD, ...SOFT, ...SOFT_BROAD]) {
+      const m = re.exec(text);
+      if (m) vocab.add(normalizeText(m[0]));
+    }
+  }
+  const kept: LiteralTerm[] = [];
+  for (const [term, f] of found) {
+    if (!vocab.has(term) && f.count < 2) continue;
+    const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
+    kept.push({ term, kind, weight: CONTEXT_WEIGHT[f.context] * KIND_WEIGHT[kind], count: f.count });
+  }
+  // A shorter phrase inside a longer kept one with the same count is the same finding ("test automation" in
+  // "test automation frameworks"): keep the longer, unless the short one is vocabulary.
+  const pruned = kept.filter(
+    (a) =>
+      vocab.has(a.term) ||
+      !kept.some((b) => b !== a && b.term.length > a.term.length && b.count >= a.count && new RegExp(`(^| )${esc(a.term)}( |$)`).test(b.term)),
+  );
+  pruned.sort((a, b) => b.weight * b.count - a.weight * a.count || a.term.localeCompare(b.term));
+  const terms = pruned.slice(0, MAX_TERMS);
+
+  const core = coreTitle(title);
+  if (core && !terms.some((t) => t.term === core)) terms.unshift({ term: core, kind: 'title', weight: KIND_WEIGHT.title, count: 1 });
+  else if (core) {
+    const t = terms.find((x) => x.term === core)!;
+    t.kind = 'title';
+    t.weight = KIND_WEIGHT.title;
+  }
+  return terms;
+}
+
+function nearLineFor(term: string, resumeLines: string[]): string | null {
+  const words = normalizeText(term)
+    .split(' ')
+    .filter((w) => w.length >= 4 && !STOP.has(w));
+  if (!words.length) return null;
+  let best: { line: string; hits: number } | null = null;
+  for (const line of resumeLines) {
+    const norm = normalizeText(line);
+    const hits = words.filter((w) => hasLiteral(norm, w)).length;
+    if (hits && (!best || hits > best.hits)) best = { line, hits };
+  }
+  return best ? best.line.trim().slice(0, 140) : null;
+}
+
+/** Scans `resumeText` for the posting's phrases word for word. `masterText` only tells which misses are recoverable. */
+export function recruiterScan(title: string, description: string, resumeText: string, masterText: string, extra: readonly SkillDef[] = []): RecruiterScan {
+  const terms = extractTerms(title, description, extra);
+  const resumeNorm = normalizeText(resumeText);
+  const masterNorm = normalizeText(masterText);
+  const resumeLines = resumeText.split('\n');
+  const matched: string[] = [];
+  const missing: MissingTerm[] = [];
+  const sums = { all: [0, 0], hard: [0, 0], soft: [0, 0] };
+  for (const t of terms) {
+    const weight = t.weight;
+    const ok = hasLiteral(resumeNorm, t.term);
+    const bucket = t.kind === 'soft' ? sums.soft : sums.hard;
+    for (const b of [sums.all, bucket]) {
+      b[1]! += weight;
+      if (ok) b[0]! += weight;
+    }
+    if (ok) matched.push(t.term);
+    else missing.push({ term: t.term, kind: t.kind, onMaster: hasLiteral(masterNorm, t.term), nearLine: nearLineFor(t.term, resumeLines) });
+  }
+  const pct = (b: number[]) => (b[1] ? Math.round((b[0]! / b[1]!) * 100) : null);
+  const core = coreTitle(title);
+  return {
+    score: pct(sums.all) ?? 100,
+    hardScore: pct(sums.hard),
+    softScore: pct(sums.soft),
+    title: { posting: core, found: core ? hasLiteral(resumeNorm, core) : true },
+    matched,
+    missing,
+  };
+}
