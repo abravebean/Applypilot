@@ -14,7 +14,6 @@
     <section id="intro">
       <p class="pop-lead">Open a job posting on any site,<br>then click the button below.</p>
       <button id="analyze" class="pop-btn" type="button">Analyze job description</button>
-      <p id="msg" class="pop-msg" role="status" hidden></p>
     </section>
 
     <section id="result" hidden aria-live="polite">
@@ -22,9 +21,12 @@
       <div class="pop-bar"><span id="bar"></span></div>
       <h2>Your resume has</h2><ul id="matched" class="chips good"></ul>
       <h2>Not in your resume</h2><ul id="missing" class="chips bad"></ul>
-      <p class="pop-note">Add a missing word only if it's true for you.</p>
+      <button id="tailor" class="pop-btn" type="button">Get tailored resume</button>
+      <p class="pop-note">Picks your resume lines that best match this job. Add a missing word only if it's true for you.</p>
       <button id="again" class="pop-link" type="button">Analyze another job</button>
     </section>
+
+    <p id="msg" class="pop-msg" role="status" hidden></p>
 
     <section class="pop-resume">
       <span id="resume-name" class="pop-file">No resume yet</span>

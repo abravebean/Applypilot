@@ -86,6 +86,10 @@ describe('resume scan popup', () => {
     expect(score).toBeLessThan(100);
     expect(await pop.getAttribute('#site', 'href')).toBe('https://applypilot.kevinvtran.dev/');
     expect(await pop.textContent('#analyze')).toBe('Analyze job description');
+
+    const [dl] = await Promise.all([pop.waitForEvent('download', { timeout: 20_000 }).catch(() => null), pop.click('#tailor')]);
+    expect(await pop.textContent('#msg')).toBe('Downloaded. Every line is from your resume.');
+    expect(dl?.suggestedFilename()).toBe('Jordan_Rivera_Resume.pdf');
     expect(errors).toEqual([]);
 
     if (SHOTS) {
