@@ -49,6 +49,9 @@ const BUILD_ID = (process.env.GITHUB_SHA ?? 'local').slice(0, 40).replace(/[^a-z
 const CONTACT = process.env.CONTACT_EMAIL ?? '';
 const REPO = process.env.REPO_URL ?? '';
 const NAME = 'ApplyPilot';
+// Feedback goes by email through FormSubmit (a plain form post, no script). After the first message
+// activates it, FormSubmit gives a random alias; set FEEDBACK_ID to it so the address leaves the page.
+const FEEDBACK_ACTION = `https://formsubmit.co/${process.env.FEEDBACK_ID || 'kodytran854@gmail.com'}`;
 // The Chrome Web Store address of the extension, once it is listed.
 const EXTENSION_URL = /^https:\/\/chromewebstore\.google\.com\//.test(process.env.EXTENSION_URL ?? '') ? process.env.EXTENSION_URL! : '';
 
@@ -134,13 +137,13 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
-<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a><a class="nav-lab" href="${BASE}lab/"><span class="live" aria-hidden="true"></span><span class="t"><span class="en">Mission control</span><span class="jp" aria-hidden="true">ミッション管制</span></span><span class="tip" aria-hidden="true">12 agents ready</span></a></nav>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">Saved</a><a href="${BASE}feedback/">Feedback</a><a class="nav-lab" href="${BASE}lab/"><span class="live" aria-hidden="true"></span><span class="t"><span class="en">Mission control</span><span class="jp" aria-hidden="true">ミッション管制</span></span><span class="tip" aria-hidden="true">12 agents ready</span></a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Match my resume</a></div>
 </div></header>
 <main id="main">${opts.body}</main>
 <footer class="foot"><div class="wrap foot-in">
 <div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
-<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Match my resume</a><a href="${BASE}saved/">Saved jobs</a><a href="${BASE}lab/">Mission control</a><a href="${BASE}about/">How it works</a></nav>
+<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Match my resume</a><a href="${BASE}saved/">Saved jobs</a><a href="${BASE}lab/">Mission control</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a></nav>
 <nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
 </div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
 ${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}"></script>`).join('')}
@@ -337,7 +340,7 @@ write(
 <h2>Fit reasons and things to check</h2><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p>
 <h2>Tailored resumes</h2><p>On any job page, “Tailor my resume” builds a one-page PDF from your own resume: it picks the bullet points that fit the job best, keeps every role with its real title and dates, and drops the least relevant lines until it fits on one page. Every line is copied word for word from your resume; nothing is added, reworded or invented, and a check refuses any line it can't trace back. The PDF is made in your browser and downloaded to your device; read it over before you send it.</p>
 <h2>Cover letters</h2><p>Next to the tailored resume you get a short cover letter: a greeting to the company's hiring team, one sentence naming the job, your resume's summary, up to three of the tailored resume's bullet points (each with the role it came from), a closing line, and your name, email and phone from your resume. Those lines are copied word for word; nothing is added about you. If your resume's wording reads as stock or machine-written, the page says so and leaves it as you wrote it. You can edit the letter on the page; the text and PDF are made in your browser, are not stored, and are not sent anywhere.</p>
-<h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts.</li><li>Use ad trackers, analytics cookies or third-party scripts.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>
+<h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts. (The only thing we receive is feedback you choose to send.)</li><li>Use ad trackers, analytics cookies or third-party scripts.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>
 <h2 id="extension">The Chrome extension</h2><p>The ${NAME} Chrome extension's toolbar button scans the job posting you have open, on any site, against your resume: a match score and the posting's keywords your resume has and doesn't. It also builds the same tailored resume and fills company application forms on Greenhouse, Lever and Ashby for you to review. It never submits for you: you check every answer and press Submit yourself, and a required question it has no answer for is left for you. With it installed, job pages here show “Fill with extension”, which opens the company's form with your answers ready to fill. It can also watch companies' Workday career sites that you add, reading their public job lists from your own browser (applying on Workday still needs your own Workday account; the extension never signs in or creates accounts).</p></article>`,
   }),
 );
@@ -396,6 +399,38 @@ write(
   }),
 );
 
+const feedbackForm = `<form class="feedback" method="POST" action="${esc(FEEDBACK_ACTION)}">
+<label for="fb-about">What is it about?</label><select id="fb-about" name="about"><option>The website</option><option>The Chrome extension</option><option>Both</option></select>
+<label for="fb-msg">What can we improve?</label><textarea id="fb-msg" name="message" rows="6" maxlength="4000" required placeholder="Something broken, missing or confusing? Tell us."></textarea>
+<label for="fb-email">Your email <span class="muted">(optional, only if you want a reply)</span></label><input id="fb-email" type="email" name="email" autocomplete="email">
+<input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
+<input type="hidden" name="_subject" value="${NAME} feedback"><input type="hidden" name="_captcha" value="false"><input type="hidden" name="_template" value="table">
+${SITE_URL ? `<input type="hidden" name="_next" value="${esc(SITE_URL)}${BASE}feedback/thanks/">` : ''}
+<button class="btn solid" type="submit">Send feedback</button>
+<p class="muted small">Please don't include your resume or other private details. <a href="${BASE}privacy/#feedback">How feedback is handled</a>.</p>
+</form>`;
+
+write(
+  'feedback',
+  page({
+    title: `Feedback · ${NAME}`,
+    description: `Tell us what to improve in ${NAME} and its Chrome extension.`,
+    path: '/feedback/',
+    body: `<article class="wrap narrow prose"><h1>What can we improve?</h1><p>Ideas, bugs or anything that annoyed you, on the site or the Chrome extension. Every message is read.</p>${feedbackForm}</article>`,
+  }),
+);
+
+write(
+  'feedback/thanks',
+  page({
+    title: `Thanks · ${NAME}`,
+    description: `Feedback sent.`,
+    path: '/feedback/thanks/',
+    noindex: true,
+    body: `<article class="wrap narrow prose"><h1>Thanks!</h1><p>Your feedback was sent.</p><p><a class="btn solid" href="${BASE}">Back to jobs</a></p></article>`,
+  }),
+);
+
 write(
   'privacy',
   page({
@@ -403,12 +438,13 @@ write(
     description: `${NAME} privacy policy.`,
     path: '/privacy/',
     body: `<article class="wrap narrow prose"><h1>Privacy</h1><p class="muted">Effective ${esc(today)}</p>
-<p><strong>Short version:</strong> ${NAME} does not collect personal information. Your resume and everything you save stay in your own browser.</p>
+<p><strong>Short version:</strong> ${NAME} does not collect personal information, except feedback you choose to send. Your resume and everything you save stay in your own browser.</p>
 <h2>What stays on your device</h2><p>If you use “Match my resume”, your browser reads the PDF (the file itself is not kept) and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, preferred states) and the text read from your resume, with the corrections you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications), which is used to build tailored resumes. A tailored resume and cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. Jobs you save or mark as applied are stored in local storage too. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste, or a saved job you pick or compare there, is only looked up in this site's own files, never fetched from the employer. Unless you turn it off (or your browser asks to save data), it uses an on-device AI model: your browser downloads the model (all-MiniLM-L6-v2) and the ONNX Runtime engine from this site, checks each file against a fingerprint built into the page, and runs them in the page; the text it reads never leaves your device. If you turn it on, it also downloads a larger entailment model (nli-deberta-v3-small, about 172 MB) the same way, checked the same way, and runs it in the page too. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 <h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the companies that host it receive standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse: Cloudflare, which serves this address, and GitHub Pages, which stores the files. See Cloudflare's and GitHub's privacy statements. Cloudflare may set a security cookie of its own to tell visitors from automated traffic. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job. The ${NAME} Chrome extension downloads the same job list and, for jobs that fit the titles and area you set in it, those jobs' files (so these requests can show which jobs those are); your resume and answers stay in the extension. ${NAME} itself runs no analytics, sets no cookies of its own, and loads no third-party scripts or ads.</p>
 <h2 id="extension">The Chrome extension</h2><p>The ${NAME} extension keeps your resume, your answers, the jobs it found, tailored resumes and the applications you record in Chrome's storage for the extension, on your computer only; it has no account and no server of its own, and it is not synced. It sends nothing about you to ${NAME} or anyone else. It makes these requests from your browser: the ${NAME} job list and the files of jobs that fit your titles and area, or of a job you pressed “Fill with extension” on (Cloudflare and GitHub Pages see these, as above); the public job lists of companies you add, from Greenhouse, Lever and Ashby; and the public job lists of Workday career sites you add, only after you allow that site in Chrome, following each site's robots.txt (that company's Workday site sees these requests, like any visit). On ${NAME}'s job pages it tells the page it is installed, so the page can show “Fill with extension”; when you press it, the page gets back only a status message. Your details reach an employer only when the extension fills that employer's form at your request and you submit it yourself. Its resume scan keeps the text of the resume you upload to it in that same storage; when you press Scan, it reads the text of the job posting in your current tab, on your computer, and keeps none of it. It never reads a page you haven't asked it to scan. Removing the extension, or “Delete all my data” in its settings, deletes what it stored.</p>
+<h2 id="feedback">Feedback</h2><p>If you use the <a href="${BASE}feedback/">feedback form</a>, what you type (your message, the topic you pick and your email if you give one) is sent through FormSubmit (formsubmit.co), a form-to-email service, and arrives as an email to ${NAME}'s owner. It is used only to improve ${NAME} and to reply if you asked, and is never sold or shared. The form loads no scripts. FormSubmit sees the message and your request information; see its privacy policy. To have a message deleted, ask at ${mailto}.</p>
 <h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
-<h2>Your rights</h2><p>Because ${NAME} holds no personal information about you, there is nothing for us to access, correct, delete or sell. Residents of California, Colorado, Virginia, Texas and other states with privacy laws: we do not sell or share personal information and do not use it for targeted advertising or profiling. Questions: ${mailto}.</p>
+<h2>Your rights</h2><p>Apart from feedback you choose to send, ${NAME} holds no personal information about you, so there is nothing for us to access, correct, delete or sell. Residents of California, Colorado, Virginia, Texas and other states with privacy laws: we do not sell or share personal information and do not use it for targeted advertising or profiling. Questions: ${mailto}.</p>
 <h2>Children</h2><p>${NAME} is meant for job seekers aged 16 and over and does not knowingly collect information from anyone.</p>
 <h2>Changes</h2><p>If this policy changes, the new version will be posted here with a new effective date.</p></article>`,
   }),
@@ -456,7 +492,7 @@ writeFileSync(
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path)];
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path)];
   writeFileSync(
     join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,

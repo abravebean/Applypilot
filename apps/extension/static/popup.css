@@ -24,3 +24,4 @@ h2 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .pop-link { background: none; border: 0; padding: 0; color: var(--accent); font: 600 13px var(--font); cursor: pointer; text-align: left; }
 .pop-link:hover { text-decoration: underline; }
 .pop-foot { border-top: 1px solid var(--border); padding-top: 10px; }
+.pop-fb { display: block; margin-top: 8px; font-weight: 500; text-decoration: none; }

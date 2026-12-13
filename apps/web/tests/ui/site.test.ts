@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const PAGES = ['/', '/job/?id=JOB', '/companies/', '/resume/', '/saved/', '/lab/', '/about/', '/privacy/', '/terms/', '/bot/', '/no-such-page/'];
+const PAGES = ['/', '/job/?id=JOB', '/companies/', '/resume/', '/saved/', '/lab/', '/about/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/no-such-page/'];
 const SCREENS = process.env.UI_SCREENS;
 
 async function firstJobId(): Promise<string> {
@@ -228,6 +228,20 @@ describe('site icon', () => {
     for (const words of ['on your computer only', 'Greenhouse, Lever and Ashby', 'Workday career sites you add', 'robots.txt', 'tells the page it is installed', 'only a status message', 'Delete all my data']) {
       expect(text).toContain(words);
     }
+    await clean();
+  });
+
+  it('the feedback form is linked from the header and posts by email, with no script, and the privacy page says so', async () => {
+    const { page, clean } = await open(browser, '/');
+    await page.locator('header nav a', { hasText: 'Feedback' }).click();
+    await page.waitForURL(/\/feedback\/$/);
+    const form = page.locator('form.feedback');
+    expect(await form.getAttribute('action')).toMatch(/^https:\/\/formsubmit\.co\//);
+    expect(await form.getAttribute('method')).toBe('POST');
+    expect(await page.locator('#fb-msg').getAttribute('required')).not.toBeNull();
+    expect(await page.locator('script[src*="formsubmit"]').count()).toBe(0);
+    await page.goto(`${base()}/privacy/`);
+    expect((await page.locator('#feedback + p').textContent()) ?? '').toContain('FormSubmit');
     await clean();
   });
 });

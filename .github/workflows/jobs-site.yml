@@ -142,6 +142,7 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.base_url }}
           BASE_PATH: ${{ vars.SITE_URL && '/' || format('{0}/', steps.pages.outputs.base_path) }}
           CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          FEEDBACK_ID: ${{ vars.FEEDBACK_ID }}
           EXTENSION_URL: ${{ vars.EXTENSION_URL }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: node apps/web/src/build.ts --state "$STATE" --out apps/web/dist

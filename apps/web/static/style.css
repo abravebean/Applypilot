@@ -768,3 +768,8 @@ body[data-mission] .stg li { animation: none; }
 .odds-fix { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; }
 .odds-fix .fx { font: 600 12px var(--mono); color: #f87171; margin-right: 4px; }
 @media (prefers-reduced-motion: reduce) { .lab-p.picked, #lab-report.picked { animation: none; } .hcell.sel { transform: none; } }
+.feedback { display: grid; gap: 8px; margin-top: 20px; }
+.feedback label { font-weight: 600; margin-top: 8px; }
+.feedback select, .feedback textarea, .feedback input { font: 15px var(--sans); padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+.feedback button { justify-self: start; margin-top: 8px; }
+.feedback .hp { position: absolute; left: -9999px; width: 1px; height: 1px; }

@@ -30,3 +30,4 @@ body.setup-mode .sidebar nav { display: none; }
 .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pay { color: var(--text); }
 .search-summary { margin-bottom: 12px; font-size: 14px; }
+.feedback-link { display: block; margin-bottom: 8px; font-weight: 600; color: var(--accent); text-decoration: none; } .feedback-link:hover { text-decoration: underline; }
