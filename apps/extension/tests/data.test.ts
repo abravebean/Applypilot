@@ -7,7 +7,7 @@ import { refreshFeed, setJobStatus, sortedJobs } from '../src/feed.ts';
 import { tailorJob } from '../src/tailor.ts';
 import { renderResumePdf } from '../src/resume-pdf.ts';
 import { listApplications, markApplied, setApplicationStatus } from '../src/applications.ts';
-import { getJobs, memoryKV } from '../src/store.ts';
+import { deleteAllData, getJobs, memoryKV, SCAN_KEYS } from '../src/store.ts';
 import { boardFetch, NURSE_JOBS, nurseSetup } from './helpers.ts';
 
 const http = (f: typeof fetch) => new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, fetchImpl: f, sleep: async () => {} });
@@ -131,6 +131,15 @@ describe('job feed: the person\'s own actions always win', () => {
     for (const k of Object.keys(kv.data)) await kv.remove(k);
     g.open();
     await running;
+    expect(kv.data).toEqual({});
+  });
+
+  it('"Delete all my data" also deletes the popup scan\'s resume and added keywords', async () => {
+    const kv = memoryKV();
+    await saveSetup(kv, await nurseSetup());
+    await kv.set(SCAN_KEYS.resume, { name: 'resume.pdf', text: 'Maria Lopez, RN' });
+    await kv.set(SCAN_KEYS.adds, [{ kw: 'Epic', where: 'skills' }]);
+    await deleteAllData(kv);
     expect(kv.data).toEqual({});
   });
 

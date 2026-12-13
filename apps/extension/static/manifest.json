@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ApplyPilot",
   "short_name": "ApplyPilot",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnph7/DFbvyNi9hho8xMTdpRrGg7Jz2LNVPlWT1n3Mjwy+QcWwGcpVszBdSPhvWusdXym7JhEHr8RQMoNXIXmwBTjKrfpPWljpRzI+YqvFWh0SLwqV4AlrlOS6VYwUFL7Z/N+cspvlZvsxewRG4eAvDGd9HeQyhteUiENa1xqFqzLEU/rKHpaWYKP9HrqEEbYjEocNCs3e+UsEYnjJ58z4COEtgJjnbDqTVSp8nHPVqTR3WlJgjpF8Os0HYIbTW5YRRoN/tFh52KlCug3OAnHjNm3a9pnx16T4AL4vrPsomZ0lyn39mtoykie4JeLxgJDH5fUn5w+HZKU+auwQCY8QQIDAQAB",
   "description": "Scan any job posting against your resume: match score, keywords you have and are missing. Plus job matches and form filling.",
   "action": {

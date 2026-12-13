@@ -95,6 +95,13 @@ export interface Application {
 }
 
 export const KEYS = { setup: 'setup', jobs: 'jobs', resumes: 'resumes', applications: 'applications', feed: 'feedMeta', prefs: 'prefs' } as const;
+/** The toolbar popup's resume scan keeps its own resume and added keywords. */
+export const SCAN_KEYS = { resume: 'scanResume', adds: 'scanAdds' } as const;
+
+/** "Delete all my data": every key the extension stores about the person, the popup's scan included. */
+export async function deleteAllData(kv: KV): Promise<void> {
+  for (const k of [...Object.values(KEYS), ...Object.values(SCAN_KEYS)]) await kv.remove(k);
+}
 
 export async function getPrefs(kv: KV): Promise<Prefs> {
   return { ...DEFAULT_PREFS, ...((await kv.get<Partial<Prefs>>(KEYS.prefs)) ?? {}) };

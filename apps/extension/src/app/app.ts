@@ -8,7 +8,7 @@ import { parseResume, pdfLines, textLines, type ResumeDraft } from '@applypilot/
 import { listApplications, markApplied, setApplicationStatus } from '../applications.ts';
 import { browseJobs, DEFAULT_FILTERS, isFresh, refreshFeed, setJobStatus, type FeedResult, type JobFilters } from '../feed.ts';
 import { addCatalogCompanies, addWorkdaySite, getConfig, getSetup, saveSetup, setEmployers } from '../profile.ts';
-import { APPLICATION_STATUSES, chromeKV, getJobs, getPrefs, getResumes, KEYS, postedOf, setPrefs, type ApplicationStatus, type KV, type StoredJob } from '../store.ts';
+import { APPLICATION_STATUSES, chromeKV, deleteAllData, getJobs, getPrefs, getResumes, KEYS, postedOf, setPrefs, type ApplicationStatus, type KV, type StoredJob } from '../store.ts';
 import { resumeFileName, tailorJob } from '../tailor.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
@@ -631,7 +631,9 @@ document.addEventListener('click', async (e) => {
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {
       if (!confirm('Delete your resume, answers, jobs and applications from this browser? This cannot be undone.')) return;
-      for (const k of Object.values(KEYS)) await kv.remove(k);
+      await deleteAllData(kv);
+      const origins = (await chrome.permissions.getAll()).origins?.filter((o) => /myworkday(jobs|site)\.com\//.test(o)) ?? [];
+      if (origins.length) await chrome.permissions.remove({ origins }).catch(() => false);
       Object.assign(wiz, { step: 1, draft: null, v: {}, lookups: [] });
       pick.industries.clear();
       pick.off.clear();

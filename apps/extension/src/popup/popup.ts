@@ -5,15 +5,15 @@ import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.
 import { getConfig } from '../profile.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
 import { readPostingText, scan } from '../scan.ts';
-import { chromeKV } from '../store.ts';
+import { chromeKV, SCAN_KEYS } from '../store.ts';
 import { addedText, applyAdds, placesFor, suggestLine, type ResumeAdd } from '../resume-adds.ts';
 
 /** Toolbar popup: upload a resume once, open any job posting, press Analyze. Everything runs on this computer. */
-const KEY = 'scanResume';
+const KEY = SCAN_KEYS.resume;
 interface ScanResume { name: string; text: string; master?: MasterResume }
 let lastJob: { title: string; text: string } | null = null;
 let lastPdf: { pdf: Uint8Array; name: string } | null = null;
-const ADDS = 'scanAdds';
+const ADDS = SCAN_KEYS.adds;
 const getAdds = async () => ((await chrome.storage.local.get(ADDS))[ADDS] as ResumeAdd[] | undefined) ?? [];
 
 /** The resume the tailoring uses: the full extension's confirmed profile, else the popup's upload. */
