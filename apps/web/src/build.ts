@@ -126,10 +126,32 @@ for (const j of indexed) {
 const fmt = (n: number) => n.toLocaleString('en-US');
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
+/**
+ * Content-Security-Policy for every page, set as a meta tag (GitHub Pages can't send headers).
+ * Inline <script> blocks are allowed only by their SHA-256 hash, computed from the exact text the page emits.
+ * The lab loads ONNX Runtime from a blob: URL and runs WebAssembly, hence blob: and wasm-unsafe-eval.
+ * `frame-ancestors` is ignored in a meta tag, so clickjacking protection has to come from a response header (set it at Cloudflare).
+ */
+function csp(body: string): string {
+  const hashes = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1] ?? '').digest('base64')}'`);
+  return [
+    "default-src 'self'",
+    `script-src 'self' blob: 'wasm-unsafe-eval' ${hashes.join(' ')}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    `form-action 'self' https://formsubmit.co`,
+    "base-uri 'self'",
+    "object-src 'none'",
+  ].join('; ');
+}
+
 function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean }): string {
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp(opts.body)}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css">
