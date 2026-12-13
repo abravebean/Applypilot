@@ -40,7 +40,8 @@ export interface Watched {
 
 /** Opens a page in a fresh context (empty storage). `manualDialogs` leaves confirm/alert for the test to answer. */
 export async function open(browser: Browser, path = '/', size: keyof typeof VIEWPORTS = 'desktop', opts: { manualDialogs?: boolean } = {}): Promise<Watched> {
-  const context = await browser.newContext({ ...VIEWPORTS[size], acceptDownloads: true });
+  // bypassCSP: the test harness injects axe-core as an inline script (page.addScriptTag), which the site's CSP blocks.
+  const context = await browser.newContext({ ...VIEWPORTS[size], acceptDownloads: true, bypassCSP: true });
   contexts.add(context);
   const page = await context.newPage();
   const errors: string[] = [];
