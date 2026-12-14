@@ -15,7 +15,7 @@ import { fromConfig, toScoring } from '@applypilot/core/odds/profile-file.ts';
 import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
-import { recruiterScan } from '@applypilot/core/ranking/recruiter-scan.ts';
+import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { atsScan, type Ats } from '../shared.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { MIN_PRECISION, trainMatcher, type Matcher } from './calibrate.ts';
@@ -88,8 +88,8 @@ export interface Mission {
   totalMs: number;
   fit: { score: number; skillScore: number; matched: string[]; missing: string[]; reasons: string[]; gaps: string[] };
   asked: Array<{ skill: string; weight: number; have: boolean; context: 'required' | 'preferred' | 'other' }>;
-  /** The posting's own phrases missing from the resume (the extension's recruiter scan), beyond the skill list. */
-  scanMissing: string[];
+  /** The extension's job-analytics keyword scan: the posting's words the resume has and lacks. */
+  keywords: { matched: string[]; missing: string[] };
   checks: PostingCheck[];
   /** Recruiter-style scan: does the resume literally name this role and this company? */
   ats: Ats;
@@ -189,6 +189,7 @@ export function requirementsOf(lines: ReturnType<typeof classifyLines>): Require
   const sectioned = lines.filter((l) => l.context === 'required' || l.context === 'preferred').length >= 2;
   return lines
     .filter((l): l is typeof l & { context: Requirement['context'] } => l.context !== 'ignore' && (!sectioned || l.context !== 'other' || ((/^[-•*·]/.test(l.text) || l.text.split(/\s+/).length >= 6) && !/^\W*(we|we're|our|join|about|at [A-Z]\w*,)\b/i.test(l.text))) && l.text.split(/\s+/).length >= 2 && !NOT_ASKED.test(l.text) && !FORM_ONLY.test(l.text))
+    .filter((l) => !(sectioned && l.context === 'other') && !/\?\s*$/.test(l.text) && !/\b(please apply|apply (even|anyway)|don.t meet|not a problem)\b/i.test(l.text))
     .map((l) => ({ text: l.text.replace(/^[-•*·]\s*/, ''), weight: REQ_WEIGHT[l.context], context: l.context }))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 30);
@@ -688,10 +689,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     totalMs: now() - t0,
     fit: { score: skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
     asked: skills.rows,
-    scanMissing: (() => {
-      const known = new Set(skills.rows.map((r) => r.skill.toLowerCase()));
-      return recruiterScan(job.title, job.description, resumeText, resumeText, extra).missing.map((t) => t.term).filter((t) => !known.has(t.toLowerCase()));
-    })(),
+    keywords: (({ matched, missing }) => ({ matched, missing }))(keywordScan(resumeText, job.description, job.title)),
     checks,
     ats: atsScan(resumeText, job.title, job.company),
     odds,
