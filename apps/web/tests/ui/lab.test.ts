@@ -164,7 +164,7 @@ describe('mission control', () => {
     if (missingReqs) expect(await page.locator('#lab-report button[data-addreq]').count()).toBeLessThan(missingReqs);
     await page.click('#lab-undo');
     await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
-    // A line marked Proof in "Your call" is in the rewrite: pressing Rewrite runs again with it first.
+    // A line marked Yes in "Does your resume show it?" is in the rewrite: pressing Rewrite runs again with it first.
     const judged = page.locator('.judge li').first();
     const proofLine = (await judged.count()) ? await judged.getAttribute('data-line') : null;
     if (proofLine) await judged.locator('button[data-judge="yes"]').click();
@@ -215,7 +215,7 @@ describe('mission control', () => {
       await box.locator('button[data-judge="yes"]').first().click();
       expect(await box.locator('button[data-judge="yes"]').first().getAttribute('aria-pressed')).toBe('true');
       expect(await box.locator('.judged strong').textContent()).not.toBe(before);
-      expect(await box.locator('.judged').textContent()).toContain('on your word');
+      expect(await box.locator('.judged').textContent()).toContain('you confirmed');
     }
     await clean();
   }, 120_000);

@@ -374,14 +374,14 @@ function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
   const yesN = m.unsure.filter((r) => proven.has(ev.units[ev.pairs[r]!.unit!]!.text)).length;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>Is each line proof of the requirement? Only your answers count.</p></div>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Does your resume show it?</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>I matched each thing the job asks for to a line on your resume. Tap <b>Yes</b> if that line shows you can do it. Yes lines go into your new resume.</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
-    return `<li data-line="${esc(ev.units[p.unit!]!.text)}"><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="${proven.has(ev.units[p.unit!]!.text)}">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
+    return `<li data-line="${esc(ev.units[p.unit!]!.text)}"><span class="pq"><small>The job asks</small>${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa"><small>Your line</small>${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Does this line show it?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="${proven.has(ev.units[p.unit!]!.text)}">✓ Yes</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">✗ No</button></span></li>`;
   }).join('')}</ul><p class="judged" aria-live="polite">${judgedText(m.coverage.met, yesN, m.unsure.length - yesN, m.coverage.total)}</p></div>`;
 }
 const judgedText = (met: number, yes: number, left: number, total: number) =>
-  `Proven: <strong>${met + yes}/${total}</strong> requirements${yes ? ` (${yes} on your word)` : ''}${left ? ` · ${left} still yours to judge` : ''}.`;
+  `<strong>${met + yes} of ${total}</strong> job requirements shown on your resume${yes ? ` (${yes} you confirmed)` : ''}${left ? ` · ${left} left to answer` : ''}.`;
 function onJudge(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-judge]');
   if (!b) return;
@@ -657,7 +657,7 @@ function waddles(m: Mission, call: string): string {
   const blade = isGood(call, m.fit.score)
     ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>${bladeLine(m.fit.score, miss)}</p>${BLADE}</div>`
     : '';
-  return `${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${line}</p>${WADDLES}</div>`;
+  return `<div class="pals">${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${line}</p>${WADDLES}</div></div>`;
 }
 
 /**
@@ -682,13 +682,13 @@ function gapsCard(m: Mission): string {
   const step4 = `<h3 class="rs"><span class="sn">4</span> Add what you really have</h3><p class="lab-tip"><img src="${base}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>${kw.length || reqs.length ? 'Tap a keyword only if you <b>really</b> have it. I’ll ask where you used it, then press Retry.' : 'Nothing missing. Nice! Go to step 5.'}</span></p>`;
   return `<div class="gapcard">${step4}
 ${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">What if I had all ${kw.length + reqs.length}? See my score</button> <span class="muted small">A what-if, never saved. Rewrite your resume with them only if they’re true.</span></p>` : ''}
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
+<div class="gc-cols"><div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
 <label class="sr" for="mc-kw-where">Where</label><select id="mc-kw-where"></select>
 <label class="sr" for="mc-kw-line">Line for your resume</label><input id="mc-kw-line" type="text" autocomplete="off"><div id="mc-kw-ex" class="kw-ex"></div>
 <p><button class="btn solid small" type="submit">Add</button> <button class="btn ghost small" type="button" id="mc-kw-cancel">Cancel</button> <span class="muted small" id="mc-kw-note" role="status" aria-live="polite"></span></p></form>
 ${adds.length || addedReqs.length ? `<p class="added small">Added by you: ${[...adds.map((a) => a.kw), ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 ${reqs.length ? `<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>` : ''}
-<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
+<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div></div>
 <p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">See my score with <span>0</span> added</button> <span class="muted small">A what-if: it shows your score <b>if</b> these are true.</span></p>
 </div>`;
 }
