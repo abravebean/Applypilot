@@ -42,9 +42,9 @@ describe('mission control', () => {
     await page.waitForSelector('body[data-ready="1"]');
     await page.click('#lab-go');
     await done(page);
-    // The numbers come first once the resume is done: risk and odds, then the skill metrics.
+    // What the person takes away comes first (resume, letter, form), then risk and odds, then the skill metrics.
     const order = await page.locator('#lab-panels > section').evaluateAll((els) => els.map((e) => e.id));
-    expect(order.slice(0, 2)).toEqual(['panel-odds', 'panel-skills']);
+    expect(order.slice(0, 5)).toEqual(['panel-proof', 'panel-writer', 'panel-pilot', 'panel-odds', 'panel-skills']);
     const odds = page.locator('#panel-odds');
     if (await odds.locator('.odds-say').count()) {
       expect(await odds.locator('.odds-say').textContent()).toMatch(/typical application to get an interview/);
@@ -80,14 +80,19 @@ describe('mission control', () => {
     await done(page);
     expect(await page.locator('#lab-rail .agent.done').count()).toBe(12);
     expect(await page.locator('#lab-log li').count()).toBeGreaterThan(30);
-    for (const p of ['skills', 'odds', 'evidence', 'swarm', 'optimizer', 'critic', 'proof', 'writer', 'pilot']) expect(await page.locator(`.p-${p}`).count()).toBe(1);
-    expect(await page.locator('.p-swarm tbody tr').count()).toBe(5);
+    for (const p of ['skills', 'odds', 'evidence', 'optimizer', 'proof', 'writer', 'pilot']) expect(await page.locator(`.p-${p}`).count()).toBe(1);
+    // Too technical for most people: the strategy swarm and critic panels are gone.
+    for (const p of ['swarm', 'critic']) expect(await page.locator(`.p-${p}`).count()).toBe(0);
     expect(await page.locator('.p-proof .pill').textContent()).toBe('validator passed');
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
-    expect(await page.locator('#lab-report .kv').count()).toBe(5); // "pages searched" moved to the optimizer panel
-    // Without the model, evidence isn't claimed, so the call is "review".
-    expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
+    // Three plain numbers: match score, keywords on the resume, interview chances.
+    expect(await page.locator('#lab-report .kv').count()).toBe(3);
+    expect(await page.locator('#lab-report .kl').allTextContents()).toEqual(['match score', 'job keywords on your resume', expect.stringMatching(/^interview chances/)]);
+    // Without the model, evidence isn't claimed, so the call is "Almost there", in plain words; the reasons fold under "Why?".
+    expect(await page.locator('#lab-report .vc').textContent()).toBe('Almost there');
+    expect(await page.locator('#lab-report .verdict').textContent()).toContain('Fix the few things below, then apply');
+    expect(await page.locator('#lab-report details.why li').count()).toBeGreaterThan(1);
     expect(await page.locator('.p-optimizer .pill').textContent()).toBe('exact optimum');
     expect(await page.locator('.p-evidence .hcell.pick').count()).toBeGreaterThan(3);
     expect(await page.locator('.pareto .star').count()).toBe(1);
@@ -98,7 +103,10 @@ describe('mission control', () => {
     expect(await page.locator('#lab-rail .agent .ar').first().textContent()).toBe('Posting reader');
     // What's missing comes first: keywords and requirements, each one click to copy, then risk, odds and the posting date.
     const gc = page.locator('#lab-report .gapcard');
-    expect(await gc.locator('h4').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('Missing keywords'), expect.stringContaining('Missing requirements'), 'Risk, odds and date']));
+    expect(await gc.locator('h4').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('Missing keywords'), 'Risk, odds and date']));
+    // An empty "Missing requirements" box isn't shown; the results follow steps 4 and 5.
+    expect(await gc.locator('h4', { hasText: 'Missing requirements 0' }).count()).toBe(0);
+    expect(await page.locator('#lab-report h3.rs').allTextContents()).toEqual(['4 Add what you really have', '5 Get your new resume']);
     expect(await gc.textContent()).toContain('Posted:');
     const copy = gc.locator('button.copy').first();
     if (await copy.count()) {
@@ -114,7 +122,7 @@ describe('mission control', () => {
     // Choco, the sidekick, says one line about the result; Blade the ninja shows up only on a good one.
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Choco says: \S/);
     const fit = Number(await page.locator('#lab-report .blade b').first().textContent().catch(() => 'NaN'));
-    const good = (await page.locator('#lab-report .vc').textContent()) === 'Ready for you';
+    const good = (await page.locator('#lab-report .vc').textContent()) === 'Good match';
     const blades = await page.locator('#lab-report .blade').count();
     // Blade only calls it a strong match when no keyword is missing; with some missing, fit is under 100 and Blade says what's missing.
     const missingNow = await page.locator('#lab-report button[data-add]').count();

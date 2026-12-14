@@ -27,7 +27,7 @@ browser like a visitor would; none of them check internals.
 
 | Area | What is checked | File |
 |---|---|---|
-| Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden; filters in order Category, Role, City, Level, Posted, Workplace; Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
+| Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; title, company, city; empty state | `ui/jobs-list` |
 | Filters | field, workplace, level, type, place, posted, pay: narrow, live counts match, chips remove, "Clear all" keeps sort | `ui/jobs-list` |
 | Sort | highest pay, newest, relevant spreads companies | `ui/jobs-list` |

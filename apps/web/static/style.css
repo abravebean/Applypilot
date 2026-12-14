@@ -777,3 +777,40 @@ body[data-mission] .stg li { animation: none; }
 
 .kw-add select, .kw-add input { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0; text-overflow: ellipsis; }
 .kw-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } .kw-ex .chip { text-align: left; white-space: normal; }
+
+/* Mission control, made simple: three numbered steps, each with a tip from Choco. */
+.lab-steps { display: grid; gap: 14px; }
+.lab-step { border: 1px solid var(--ll); border-radius: 14px; padding: 14px 16px; background: rgba(7,10,26,.35); }
+.lab-step h2 { font-size: 18px; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+.lab-step .sn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--lv); color: #10132b; font: 700 14px var(--mono); }
+.lab-tip { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; font-size: 14px; color: var(--lt); }
+.lab-tip img { flex: none; }
+.lab-tip > span { background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 12px; }
+.lab-steps .lab-src label { font-size: 15px; padding: 9px 14px; }
+.lab-steps .lab-run { display: block; }
+.lab-steps .launch { font-size: 17px; padding: 12px 26px; }
+.lab-more { margin-top: 10px; font-size: 13px; color: var(--lt2); }
+.lab-more summary { cursor: pointer; }
+.lab-pipe-box { margin: 0 0 18px; }
+.lab-pipe-box > summary { cursor: pointer; color: var(--lt2); font-size: 14px; margin-bottom: 10px; }
+.lab-report .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lab-report details.why { font-size: 13px; color: var(--lt2); margin: 4px 0 0; }
+.lab-report details.why summary { cursor: pointer; }
+/* The technical panels stay, smaller. */
+.p-evidence, .p-optimizer { font-size: 13px; max-width: 760px; }
+.p-evidence h3, .p-optimizer h3 { font-size: 15px; }
+.p-optimizer svg { max-width: 420px; height: auto; }
+.p-evidence .heat { font-size: 12px; }
+.lab-report h3.rs { font-size: 17px; margin: 18px 0 8px; display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; }
+.lab-report .rs .sn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--lv); color: #10132b; font: 700 13px var(--mono); }
+.gapcard > .lab-tip { grid-column: 1 / -1; }
+.lab-report .gapcard { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.lab-report .kw-add select, .lab-report .kw-add input { width: 100%; box-sizing: border-box; background: var(--lb); color: var(--lt); border: 1px solid var(--ll); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 14px; margin: 4px 0 8px; }
+.lab-report .kw-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.lab-report .kw-ex .chip { text-align: left; border-radius: 10px; }
+
+/* Filters sit quieter than the job titles (16px): smaller text, tighter rows. */
+.filters .opt { font-size: 13px; padding: 2px 0; }
+.filters legend { font-size: 11px; }
+.filters fieldset { padding: 9px 0; }
+.filters input[type=text], .filters select { font-size: 13px; }
