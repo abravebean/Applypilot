@@ -15,6 +15,7 @@ import { fromConfig, toScoring } from '@applypilot/core/odds/profile-file.ts';
 import type { OddsScore } from '@applypilot/core/odds/types.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
+import { recruiterScan } from '@applypilot/core/ranking/recruiter-scan.ts';
 import { atsScan, type Ats } from '../shared.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { MIN_PRECISION, trainMatcher, type Matcher } from './calibrate.ts';
@@ -87,6 +88,8 @@ export interface Mission {
   totalMs: number;
   fit: { score: number; skillScore: number; matched: string[]; missing: string[]; reasons: string[]; gaps: string[] };
   asked: Array<{ skill: string; weight: number; have: boolean; context: 'required' | 'preferred' | 'other' }>;
+  /** The posting's own phrases missing from the resume (the extension's recruiter scan), beyond the skill list. */
+  scanMissing: string[];
   checks: PostingCheck[];
   /** Recruiter-style scan: does the resume literally name this role and this company? */
   ats: Ats;
@@ -295,6 +298,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     const ctxOf = (w: number): 'required' | 'preferred' | 'other' => (w >= 1 ? 'required' : w >= 0.75 ? 'other' : 'preferred');
     const rows = [...asked].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([skill, weight]) => ({ skill, weight, have: mine.has(skill), context: ctxOf(weight) }));
     log('tool', `askedSkills(title, posting) → ${rows.length} skills; resume names ${mySkills.size}`);
+    if (!rows.length) log('warn', 'No known skills found in the posting: skill fit is a neutral placeholder, and the screener scores below cannot tell pages apart.');
     const match = fullMatch(siteJob, job.description, profile);
     const report = fitReport(siteJob, job.description, profile);
     for (const r of rows.slice(0, 8)) log(r.have ? 'ok' : r.context === 'required' ? 'gap' : 'think', `${r.skill} · ${r.context} (weight ${r.weight}) · ${r.have ? 'on your resume' : 'not on your resume'}`);
@@ -413,7 +417,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
       : `Word overlap (trigram TF-IDF, stems, skills): ${ci(lexOnly)}, no better than chance on this set of paraphrases and look-alikes.`);
     if (matcher.mode === 'semantic') log('warn', `By kind of non-proof line: unrelated lines AUC ${best.metrics.byKind.other.toFixed(2)}, look-alikes sharing words ${best.metrics.byKind.lookalike.toFixed(2)}, near misses ${best.metrics.byKind.near.toFixed(2)}. ${engine === 'nli' ? 'Close calls are left to the person.' : 'It hears the topic, not who did what, so close calls are left to the person.'}`);
     if (matcher.informative) log('think', `${matcher.cutoffs === 'conformal' ? `Conformal cut-offs (α = ${matcher.alpha})` : 'Hand-set cut-offs'}: evidence above ${m.hi.toFixed(2)}, none below ${m.lo.toFixed(2)}, unsure between. Set per requirement on its best line: out of fold, ${pct(matcher.falseYes)} of requirements without proof were called met, ${pct(1 - matcher.falseNo)} with proof were called met with the right line.`);
-    else if (matcher.ranks) log('warn', `Held out, only ${pct(best.metrics.precision)} of its "met" calls cited the right line (it needs ${pct(MIN_PRECISION)}), so it proves nothing on its own: its best line for each requirement is a suggestion for the person to confirm.`);
+    else if (matcher.ranks) log('warn', `Held out, ${best.metrics.precision ? `only ${pct(best.metrics.precision)} of its "met" calls cited` : 'none of its "met" calls cited'} the right line (it needs ${pct(MIN_PRECISION)}), so it proves nothing on its own: its best line for each requirement is a suggestion for the person to confirm.`);
     else log('warn', 'So its pairings below are shown for reference only: they are not counted as evidence, and no step after this one relies on them. Turn on the on-device model for real evidence calls.');
     log('tool', `buildMatrix(${reqs.length} requirements × ${units.length} resume lines) → hungarian → one distinct piece of evidence per requirement`);
     const ground: Array<Array<{ from: string; to: string; sim: number }>> = m.pairs.map((p) => (p.unit !== null && sim ? sim.ground(m.reqs[p.req]!.text, m.units[p.unit]!.text) : []));
@@ -452,6 +456,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     const cands: Candidate[] = strategies.map(([id, name, idea, resume]) => ({ id, name, idea, resume, screen: screen(resume, lex, budget), valid: validateResume(resume, master, rules).length === 0, wins: 0, heldOut: 0 }));
     log('tool', `selectResume × ${cands.length} strategies, page budget ${budget} characters`);
     let votes = 0;
+    let ties = 0;
     const keys = ['ats', 'manager', 'skim'] as const;
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) {
       const a = cands[i]!, b = cands[j]!;
@@ -460,11 +465,12 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
         votes++;
         if (a.screen[k] > b.screen[k]) a.wins++;
         else if (b.screen[k] > a.screen[k]) b.wins++;
+        else ties++;
       }
     }
     for (const c of cands) log(c.valid ? 'think' : 'stop', `${c.name}: keywords ${pct(c.screen.ats)} · manager ${pct(c.screen.manager)} · skim ${pct(c.screen.skim)} → ${c.screen.total}, ${c.wins} wins${c.valid ? '' : ' · refused by the validator'}`);
     const champ = cands.filter((c) => c.valid).sort((a, b) => b.wins - a.wins || b.screen.total - a.screen.total)[0] ?? cands[0]!;
-    log('ok', `${votes} head-to-head screener votes. Champion: ${champ.name}.`);
+    log(ties > votes / 2 ? 'warn' : 'ok', `${votes} head-to-head screener votes, ${votes - ties} decisive, ${ties} tied. Champion: ${champ.name}${ties > votes / 2 ? ' (mostly ties, so the pick barely matters)' : ''}.`);
     return { value: { candidates: cands, champion: champ.id, votes, baseline: cands[0]! }, headline: `Champion: ${champ.name} (${champ.screen.total})` };
   });
 
@@ -662,7 +668,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
       if (critic.gaps.length >= REVIEW_AT_GAPS) { call = 'review'; why.push(`Critic: ${critic.gaps.length} required lines nothing on the resume answers ("${short(critic.gaps[0]!, 50)}"…)`); }
       if (odds?.kind === 'ranked' && odds.tier === 'weak') { call = 'review'; why.push(`Odds model: ${odds.odds.toFixed(1)}× a typical application (weak)`); }
       if (!located) { call = 'review'; why.push('Odds model: no location given, so the location wall was not checked'); }
-      if (mapped.coverage && !mapped.coverage.byModel) { call = 'review'; why.push(`Evidence mapper: ${mapped.coverage.unsure} suggested proofs for you to confirm (held out, the model's "met" calls cited the right line ${pct(mapped.coverage.precision)} of the time, too rarely to decide for you)`); }
+      if (mapped.coverage && !mapped.coverage.byModel) { call = 'review'; why.push(`Evidence mapper: ${mapped.coverage.unsure} suggested proofs for you to confirm (held out, the model's "met" calls cited the right line ${mapped.coverage.precision ? '' : 'in none of the test cases, i.e. '}${pct(mapped.coverage.precision)} of the time, too rarely to decide for you)`); }
       if (!mapped.coverage) { call = 'review'; why.push('Evidence mapper: not checked, because word overlap alone is no better than chance (turn on the on-device model)'); }
       if (proof.violations.length) { call = 'review'; why.push(`Validator: refused ${proof.violations.length} line${proof.violations.length > 1 ? 's' : ''}`); }
     }
@@ -682,6 +688,10 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     totalMs: now() - t0,
     fit: { score: skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
     asked: skills.rows,
+    scanMissing: (() => {
+      const known = new Set(skills.rows.map((r) => r.skill.toLowerCase()));
+      return recruiterScan(job.title, job.description, resumeText, resumeText, extra).missing.map((t) => t.term).filter((t) => !known.has(t.toLowerCase()));
+    })(),
     checks,
     ats: atsScan(resumeText, job.title, job.company),
     odds,

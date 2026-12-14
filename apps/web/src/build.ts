@@ -356,8 +356,8 @@ write(
     path: '/lab/',
     scripts: ['assets/lab.js'],
     body: `<div class="lab">
-<section class="lab-hero wrap"><p class="eyebrow">ApplyPilot lab · runs in your browser · no AI service · nothing sent</p><h1>Mission control</h1>
-<p class="lede">Twelve agents take one job from posting to a ready application. The work takes well under a second in your browser once the model is loaded; the trace is then replayed slowly so you can follow it. Nothing is invented, guessed or submitted.</p>
+<section class="lab-hero wrap"><p class="eyebrow">Runs in your browser · nothing sent</p><h1>Mission control</h1>
+<p class="lede">Pick a job and a resume, then launch. You get a verdict, a tailored resume, a cover letter and a form dry-run. Nothing is invented or submitted.</p>
 
 <form id="lab-form" class="lab-console" aria-label="Mission setup">
 <fieldset class="lab-src"><legend>Job</legend>
@@ -372,7 +372,7 @@ write(
 <div data-src="paste" hidden class="lab-paste"><label for="lab-title">Job title</label><input id="lab-title" autocomplete="off"><label for="lab-company">Company</label><input id="lab-company" autocomplete="off"><label for="lab-location">Location <span class="muted">(optional, e.g. Austin, TX or Remote)</span></label><input id="lab-location" autocomplete="off" maxlength="120"><label for="lab-text">Posting text</label><textarea id="lab-text" rows="7" maxlength="20000"></textarea></div>
 <div class="lab-run"><div class="lab-cand"><label for="lab-person">Candidate</label><select id="lab-person"></select><p class="lab-dare" id="lab-dare">Brave enough to see how yours does? Click <a href="${BASE}resume/">Match my resume</a>.</p></div>
 <fieldset class="lab-opts"><legend>Options</legend>
-<label class="opt" id="lab-model-box" hidden><input type="checkbox" id="lab-model" aria-describedby="lab-model-hint"> <span><strong>On-device AI model</strong> <span class="muted small" id="lab-model-hint">Finds the resume line that best proves each requirement; you confirm. <span id="lab-model-size">23 MB model + 15 MB engine, once</span>, runs in this tab.</span></span></label><label class="opt" id="lab-nli-box" hidden><input type="checkbox" id="lab-nli" aria-describedby="lab-nli-hint"> <span><strong>Entailment model (DeBERTa)</strong> <span class="muted small" id="lab-nli-hint">Better suggestions (right line about twice as often). <span id="lab-nli-size">172 MB</span>, once.</span></span></label>
+<label class="opt" id="lab-model-box" hidden><input type="checkbox" id="lab-model" aria-describedby="lab-model-hint"> <span><strong>On-device AI model</strong> <span class="muted small" id="lab-model-hint">Suggests the resume line that proves each requirement. <span id="lab-model-size">23 MB model + 15 MB engine, once</span>.</span></span></label><label class="opt" id="lab-nli-box" hidden><input type="checkbox" id="lab-nli" aria-describedby="lab-nli-hint"> <span><strong>Entailment model (DeBERTa)</strong> <span class="muted small" id="lab-nli-hint">Better suggestions (right line about twice as often). <span id="lab-nli-size">172 MB</span>, once.</span></span></label>
 <label class="opt"><input type="checkbox" id="lab-instant" aria-describedby="lab-instant-hint"> <span><strong>Instant replay</strong> <span class="muted small" id="lab-instant-hint">Skip the animation.</span></span></label>
 </fieldset>
 <button class="btn solid launch" id="lab-go" type="submit">Launch mission</button></div>
@@ -383,20 +383,19 @@ write(
 <p id="lab-target" class="lab-target"></p>
 <nav id="lab-jump" class="lab-jump" aria-label="Mission sections" hidden></nav>
 <section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><div id="lab-act" class="lab-act" hidden></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
-<p class="arena-intro"><span class="jp" lang="ja">忍</span> Meet the twelve mighty ninja agents who gracefully protect the land. Each one checks one part of your application, and together they take down the Oni-Ninja of bad applications.</p>
 <section id="lab-arena" class="lab-arena" aria-label="Agents at work"><div class="rain" aria-hidden="true"></div>
 <ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol><div id="lab-radar" class="radar" aria-hidden="true"></div></section>
-<div class="lab-grid">
+<details class="lab-trace-box"><summary>Agent trace</summary><div class="lab-grid">
 <div class="lab-term"><div class="term-bar"><span></span><span></span><span></span><strong>agent trace</strong><em>deterministic · computed live</em></div><ol id="lab-log" class="lab-log" aria-label="Agent trace"></ol></div>
-</div>
+</div></details>
 <div id="lab-panels" class="lab-panels"></div>
 </section>
-<section class="wrap lab-how"><h2>What is real here</h2><ul>
+<details class="wrap lab-how"><summary>What is real here</summary><ul>
 <li><strong>The rules are the product’s own.</strong> The same TypeScript the site, the Chrome extension and the form runner use: posting reader, skill weights, deal-breaker scan, odds model, line selection, validator, cover letter, form answers.</li>
 <li><strong>Search, not vibes.</strong> The optimizer scores every page that can be made from the resume’s own lines and returns the best one for three simulated screeners, with the Pareto front between them. An evidence matrix the optimizer never sees then checks its page (an independent check with a bootstrap interval, reported even when the gain is zero or negative), and a critic uses that matrix to ask for proof of any must-have the page leaves out.</li>
 <li><strong>Nothing is written.</strong> Every candidate is a choice of the resume’s own lines, and the validator refuses any line that isn’t word for word. The only exception is a skill you add yourself by tapping a missing keyword: it goes under “Added by you” for that run, is never saved, and should be one you really have.</li>
 <li><strong>Walls stay walls.</strong> Questions without an answer go to the person, Submit is never pressed, and the sample people are fictional. No AI service is called. The optional neural model only scores how well a resume line proves a requirement; it never writes a word, and its cross-validated accuracy on a labelled set is shown next to the word-overlap matcher’s, and since its calls aren’t reliable enough to decide on their own, its pairings are suggestions you confirm.</li>
-</ul></section>
+</ul></details>
 </div>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
   }),
