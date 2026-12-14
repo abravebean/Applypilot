@@ -401,3 +401,31 @@ describe('recruiter scan', () => {
     expect(atsScan('C++ (Acme.io)', 'Nurse', 'Acme.io').company.found).toBe(true);
   });
 });
+
+describe('what the person confirms reaches the rewrite', () => {
+  const p0 = PERSONAS[0]!.id;
+  it('a line marked Proof, a keyword line added under a role, and an added skill are all in the rewrite, still validated', async () => {
+    const { applyAdds } = await import('@applypilot/core/tailoring/resume-adds.ts');
+    const base = personOf(p0);
+    const first = runMission(jobOf(p0), base, { today: TODAY });
+    const onPage = new Set(first.provenance.map((x) => x.text));
+    // A line of theirs the optimizer left off the page.
+    const left = [...base.master.experience.flatMap((e) => e.bullets), ...base.master.projects.flatMap((x) => x.bullets)].find((b) => !onPage.has(b.text));
+    const role = base.master.experience[0]!;
+    const line = `Used Snowflake for weekly reporting as ${role.title}.`;
+    const master = applyAdds(base.master, [{ kw: 'Snowflake', where: `exp:${role.id}`, line }, { kw: 'BigQuery', where: 'skills' }], 'mc');
+    const m = runMission(jobOf(p0), { ...base, master, keep: [line, ...(left ? [left.text] : [])], keepSkills: ['BigQuery'] }, { today: TODAY });
+    const texts = m.provenance.map((x) => x.text);
+    expect(texts).toContain(line);
+    if (left) expect(texts).toContain(left.text);
+    expect(m.final.skills.flatMap((g) => g.items)).toContain('BigQuery');
+    expect(m.violations).toEqual([]);
+    expect(m.verified).toBe(m.provenance.length);
+  });
+
+  it('fit counts the posting keywords: with any missing it is under 100', () => {
+    const m = runMission(jobOf(p0), personOf(p0), { today: TODAY });
+    if (m.keywords.missing.length) expect(m.fit.score).toBeLessThan(100);
+    expect(m.fit.score).toBeLessThanOrEqual(100);
+  });
+});

@@ -10,6 +10,9 @@ import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume, getTracked } from './local.ts';
+import type { ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
+/** Keyword placement helpers, loaded when first needed so the page script stays small. */
+const adder = () => import('@applypilot/core/tailoring/resume-adds.ts');
 import type { ModelCard } from '../lab/embed/card.ts';
 import type { FromWorker, ToWorker } from './lab-worker.ts';
 import { BOTS, arenaHtml, botSvg, pauseOffscreen, updateArena } from './arena.ts';
@@ -90,23 +93,35 @@ const modelChoice = (): Engine | null =>
 
 // ---------------------------------------------------------------- inputs
 
-/** Skills the person clicked to say "I have this": added to the resume for the retry (and the rewrite), never saved. */
-let added: string[] = [];
+/**
+ * Keywords the person said they have, each placed where they used it (a line under a role or project, or the
+ * skills list): added to the resume for the retry and always carried into the rewrite. Never saved.
+ */
+let adds: ResumeAdd[] = [];
+/** Resume lines the person marked as Proof in "Your call": the rewrite always keeps them. */
+const proven = new Set<string>();
+/** What the last run included, so the rewrite button knows when to run again first. */
+let ranWith = '';
+const wants = () => JSON.stringify([adds, addedReqs, [...proven].sort()]);
+let curMaster: LabPerson['master'] | null = null;
 /** Requirement lines the person said they meet: each becomes its own "Added by you" line for the retry, never saved. */
 let addedReqs: string[] = [];
 let lastScore: number | null = null;
 let fromScore: number | null = null;
-const withAdded = (p: LabPerson): LabPerson => ({
-  ...p,
-  master: {
-    ...p.master,
-    skills: added.length ? [...p.master.skills, { category: 'Added by you', items: added }] : p.master.skills,
-    projects: addedReqs.length ? [...p.master.projects, { id: 'added-by-you', name: 'Added by you', bullets: addedReqs.map((text, i) => ({ id: `r${i}`, text })) }] : p.master.projects,
-  },
-});
+const withAdded = async (p: LabPerson): Promise<LabPerson> => {
+  const m = (await adder()).applyAdds(p.master, adds, 'mc');
+  if (addedReqs.length) m.projects = [...m.projects, { id: 'added-by-you', name: 'Added by you', bullets: addedReqs.map((text, i) => ({ id: `r${i}`, text })) }];
+  return { ...p, master: m };
+};
 async function personFor(choice: string): Promise<LabPerson | null> {
   const p = await basePerson(choice);
-  return p && withAdded(p);
+  if (!p) return null;
+  const out = await withAdded(p);
+  out.keep = [...adds.flatMap((a) => (a.where !== 'skills' && a.line?.trim() ? [a.line.trim()] : [])), ...proven];
+  out.keepSkills = adds.filter((a) => a.where === 'skills').map((a) => a.kw);
+  curMaster = out.master;
+  ranWith = wants();
+  return out;
 }
 async function basePerson(choice: string): Promise<LabPerson | null> {
   if (choice === 'mine') {
@@ -358,11 +373,12 @@ function onHeatAll(e: Event) {
 function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
+  const yesN = m.unsure.filter((r) => proven.has(ev.units[ev.pairs[r]!.unit!]!.text)).length;
   return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>Is each line proof of the requirement? Only your answers count.</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
-    return `<li><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="false">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
-  }).join('')}</ul><p class="judged" aria-live="polite">${judgedText(m.coverage.met, 0, m.unsure.length, m.coverage.total)}</p></div>`;
+    return `<li data-line="${esc(ev.units[p.unit!]!.text)}"><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="${proven.has(ev.units[p.unit!]!.text)}">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
+  }).join('')}</ul><p class="judged" aria-live="polite">${judgedText(m.coverage.met, yesN, m.unsure.length - yesN, m.coverage.total)}</p></div>`;
 }
 const judgedText = (met: number, yes: number, left: number, total: number) =>
   `Proven: <strong>${met + yes}/${total}</strong> requirements${yes ? ` (${yes} on your word)` : ''}${left ? ` · ${left} still yours to judge` : ''}.`;
@@ -374,6 +390,12 @@ function onJudge(e: Event) {
   for (const x of li.querySelectorAll('button[data-judge]')) x.setAttribute('aria-pressed', 'false');
   b.setAttribute('aria-pressed', String(on));
   if (on) kunai(b);
+  // Proof means this line answers the requirement: the rewrite keeps it.
+  const line = (li as HTMLElement).dataset.line;
+  if (line) {
+    if (on && b.dataset.judge === 'yes') proven.add(line);
+    else proven.delete(line);
+  }
   const box = b.closest<HTMLElement>('.judge')!;
   const all = [...box.querySelectorAll('li')];
   const yes = all.filter((x) => x.querySelector('[data-judge="yes"][aria-pressed="true"]')).length;
@@ -489,6 +511,7 @@ ${c.loadBearing.length ? `<p class="small"><strong>Load-bearing lines</strong> (
 ${c.gaps.length ? `<p class="small"><strong>Not on the resume at all</strong> (nothing is invented; these are yours to address):</p><ul class="gaps">${c.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}</div></div>`;
   },
   proof: (m) => `<h3>Resume rewrite <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'refused' : 'validator passed'}</span></h3><p class="muted small">${plural(m.provenance.length, 'line')} picked and ordered for this job from your own resume. Every line is yours, word for word; nothing is invented.</p>
+${m.final.skills.length ? `<p class="small rw-skills"><strong>Skills:</strong> ${m.final.skills.flatMap((g) => g.items).map(esc).join(', ')}</p>` : ''}
 <ol class="prov">${m.provenance.map((p) => `<li class="${p.ok ? '' : 'bad'}"><span class="pw">${esc(p.where)}</span><span class="pt">${esc(p.text)}</span><span class="ps">${p.ok ? '✓' : '✕'} ${esc(p.source)}</span></li>`).join('')}</ol>
 <div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download resume (PDF)</button><span class="muted small" id="lab-pdf-note" role="status">Saves as ${esc(resumeName(m.final.contact.name))}</span></div>`,
   writer: (m) => `<h3>Cover letter</h3><pre class="lab-letter">${esc(m.letter.text)}</pre>${m.letter.tone.length ? `<p class="muted small">Tone hints: ${m.letter.tone.map(esc).join('; ')}</p>` : '<p class="okline small">Tone check: nothing machine-sounding.</p>'}`,
@@ -637,13 +660,29 @@ const WADDLES = `<img class="wd-svg" src="${base}waddles.svg" alt="" width="104"
 /** Blade: Choco's cyber-ninja penguin friend (original design). Shows up only on a good result: Ready for you, or fit 70+. */
 const BLADE = `<img class="bl-svg" src="${base}blade.svg" alt="" width="112" height="120">`;
 const isGood = (call: string, fit: number) => call === 'apply' || fit >= 70;
+/** Everything the resume is missing for this posting: the keyword scan's words, then dictionary skills. */
+function missingAll(m: Mission): string[] {
+  const out = [...m.keywords.missing];
+  const seen = new Set(out.map((k) => k.toLowerCase()));
+  for (const a of m.asked) if (!a.have && !seen.has(a.skill.toLowerCase())) out.push(a.skill);
+  return out;
+}
+/** Blade's line: a strong match only when nothing is missing; otherwise a ninja's honest jab. */
+function bladeLine(fit: number, miss: readonly string[]): string {
+  const b = (x: string) => `<b>${esc(x)}</b>`;
+  if (!miss.length) return `strong match, fit ${b(String(fit))}. sharpen it and send it ⚔️`;
+  if (miss.length === 1) return `fit ${b(String(fit))}. one blade short: ${b(miss[0]!)}. if it's true, add it. a ninja never ships dull ⚔️`;
+  if (miss.length <= 3) return `fit ${b(String(fit))}? close. ${b(miss[0]!)} and ${b(miss[1]!)}${miss.length === 3 ? ' (+1)' : ''} are still in their sheath. add the true ones, then strike ⚔️`;
+  return `fit ${b(String(fit))}. ${miss.length} keywords missing… even a ninja can't sneak past that many. start with ${b(miss[0]!)} ⚔️`;
+}
 function waddles(m: Mission, call: string): string {
-  const miss = m.asked.filter((a) => !a.have).map((a) => a.skill);
+  const miss = missingAll(m);
   const was = fromScore;
-  const have = m.asked.length - miss.length;
+  const total = m.keywords.matched.length + m.keywords.missing.length || m.asked.length;
+  const have = total - (m.keywords.matched.length + m.keywords.missing.length ? m.keywords.missing.length : miss.length);
   lastScore = have;
   const line = was !== null && was !== have
-    ? `ooh! skills matched went <b>${was} → ${have} of ${m.asked.length}</b> (fit ${m.fit.score}). only keep what you really have, ok? 🐟`
+    ? `ooh! keywords matched went <b>${was} → ${have} of ${total}</b> (fit ${m.fit.score}). only keep what you really have, ok? 🐟`
     : m.checks.length
     ? `uh oh. ${esc(m.checks[0]!.title.toLowerCase())}. can't waddle past that 🧊`
     : miss.length > 1
@@ -654,7 +693,7 @@ function waddles(m: Mission, call: string): string {
           ? 'every skill is on there?? you\'re basically a penguin 🐧'
           : 'skills look good! the details below need a peek 👀';
   const blade = isGood(call, m.fit.score)
-    ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>strong match, fit <b>${m.fit.score}</b>. sharpen it and send it ⚔️</p>${BLADE}</div>`
+    ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>${bladeLine(m.fit.score, miss)}</p>${BLADE}</div>`
     : '';
   return `${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${line}</p>${WADDLES}</div>`;
 }
@@ -680,36 +719,95 @@ function gapsCard(m: Mission): string {
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   return `<div class="gapcard">
 ${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">I have all of these: add ${plural(kw.length + reqs.length, 'item')} and retry</button> <span class="muted small">Only what you really have. Added for this run, never saved.</span></p>` : ''}
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}${added.length || addedReqs.length ? `<p class="added small">Added by you: ${[...added, ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
+<label class="sr" for="mc-kw-where">Where</label><select id="mc-kw-where"></select>
+<label class="sr" for="mc-kw-line">Line for your resume</label><input id="mc-kw-line" type="text" autocomplete="off"><div id="mc-kw-ex" class="kw-ex"></div>
+<p><button class="btn solid small" type="submit">Add</button> <button class="btn ghost small" type="button" id="mc-kw-cancel">Cancel</button> <span class="muted small" id="mc-kw-note" role="status" aria-live="polite"></span></p></form>
+${adds.length || addedReqs.length ? `<p class="added small">Added by you: ${[...adds.map((a) => a.kw), ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 <div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
 <div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
 <p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>
 </div>`;
 }
-/** Click a missing keyword to say "I have this", then retry: the skill goes on the resume for this run only. */
+/** Shows "Retry with N added" when there are keywords or requirements added since the last run. */
+function syncRetry() {
+  const reqs = document.querySelectorAll('#lab-report button[data-addreq][aria-pressed="true"]').length;
+  const n = reqs + (wants() === ranWith ? 0 : adds.length);
+  const row = document.querySelector<HTMLElement>('#lab-report .add-row');
+  if (row) {
+    row.hidden = !n;
+    row.querySelector('span')!.textContent = String(n);
+  }
+}
+let kwOpen = '';
+/** The "where did you use it?" picker for one keyword, with example lines built from the person's own roles. */
+async function openKeyword(kw: string) {
+  const { placesFor, bestPlace } = await adder();
+  const m = curMaster;
+  const form = document.querySelector<HTMLFormElement>('#mc-kw-form');
+  if (!m || !form) return;
+  kwOpen = kw;
+  const where = $<HTMLSelectElement>('#mc-kw-where');
+  where.innerHTML = placesFor(m).map((p) => `<option value="${esc(p.value)}" title="${esc(p.label)}">${esc(cut(p.label, 42))}</option>`).join('');
+  where.value = bestPlace(m, kw, lastMission?.job.description ?? '');
+  $('#mc-kw-name').textContent = kw;
+  $('#mc-kw-note').textContent = '';
+  await syncLine();
+  form.hidden = false;
+  (where.value === 'skills' ? where : $<HTMLInputElement>('#mc-kw-line')).focus();
+}
+async function syncLine() {
+  const { exampleLines } = await adder();
+  if (!curMaster) return;
+  const where = $<HTMLSelectElement>('#mc-kw-where').value as ResumeAdd['where'];
+  const line = $<HTMLInputElement>('#mc-kw-line');
+  const lines = exampleLines(curMaster, kwOpen, where);
+  line.value = lines[0] ?? '';
+  line.hidden = where === 'skills';
+  $('#mc-kw-ex').innerHTML = lines.length ? `<span class="muted small">Tap an example, then edit it so it's true:</span>${lines.map((l) => `<button type="button" class="chip" data-ex>${esc(l)}</button>`).join('')}` : '';
+}
+function onKeywordSubmit(e: Event) {
+  const form = (e.target as HTMLElement).closest<HTMLFormElement>('#mc-kw-form');
+  if (!form) return;
+  e.preventDefault();
+  const where = $<HTMLSelectElement>('#mc-kw-where').value as ResumeAdd['where'];
+  const text = $<HTMLInputElement>('#mc-kw-line').value.trim();
+  if (where !== 'skills' && (text.length < 12 || /\b(to|with|for|and)$/i.test(text))) return void ($('#mc-kw-note').textContent = 'Finish the line so it says what you did.');
+  adds = [...adds.filter((a) => a.kw.toLowerCase() !== kwOpen.toLowerCase()), { kw: kwOpen, where, ...(where === 'skills' ? {} : { line: text }) }];
+  const chip = [...document.querySelectorAll<HTMLButtonElement>('#lab-report button[data-add]')].find((b) => b.dataset.add === kwOpen);
+  chip?.setAttribute('aria-pressed', 'true');
+  form.hidden = true;
+  syncRetry();
+}
+/** Click a missing keyword to say "I have this" and where; then retry: it goes on the resume and into the rewrite. */
 function onAdd(e: Event) {
   const t = e.target as HTMLElement;
-  const chip = t.closest<HTMLButtonElement>('button[data-add], button[data-addreq]');
+  if (t.closest('#mc-kw-cancel')) return void ($<HTMLFormElement>('#mc-kw-form').hidden = true);
+  const ex = t.closest<HTMLButtonElement>('#mc-kw-ex button[data-ex]');
+  if (ex) {
+    const line = $<HTMLInputElement>('#mc-kw-line');
+    line.value = ex.textContent ?? '';
+    return void line.focus();
+  }
+  const kw = t.closest<HTMLButtonElement>('button[data-add]');
+  if (kw) return void openKeyword(kw.dataset.add!);
+  const chip = t.closest<HTMLButtonElement>('button[data-addreq]');
   if (chip) {
     chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
-    const n = document.querySelectorAll('#lab-report button[data-add][aria-pressed="true"], #lab-report button[data-addreq][aria-pressed="true"]').length;
-    const row = document.querySelector<HTMLElement>('#lab-report .add-row');
-    if (row) {
-      row.hidden = !n;
-      row.querySelector('span')!.textContent = String(n);
-    }
-    return;
+    return syncRetry();
   }
   const all = t.closest<HTMLButtonElement>('#lab-add-all');
   if (all || t.closest('#lab-retry') || t.closest('#lab-undo')) {
     fromScore = lastScore;
     const pressed = (attr: string) => [...document.querySelectorAll<HTMLButtonElement>(`#lab-report button[${attr}][aria-pressed="true"]`)].map((b) => b.getAttribute(attr)!);
-    if (t.closest('#lab-undo')) [added, addedReqs] = [[], []];
-    else if (all) {
-      added = [...new Set([...added, ...(JSON.parse(all.dataset.kw ?? '[]') as string[])])];
+    if (t.closest('#lab-undo')) {
+      [adds, addedReqs] = [[], []];
+      proven.clear();
+    } else if (all) {
+      const have = new Set(adds.map((a) => a.kw.toLowerCase()));
+      adds = [...adds, ...(JSON.parse(all.dataset.kw ?? '[]') as string[]).filter((k) => !have.has(k.toLowerCase())).map((kw) => ({ kw, where: 'skills' as const }))];
       addedReqs = [...new Set([...addedReqs, ...(JSON.parse(all.dataset.reqs ?? '[]') as string[])])];
     } else {
-      added = [...new Set([...added, ...pressed('data-add')])];
       addedReqs = [...new Set([...addedReqs, ...pressed('data-addreq')])];
     }
     void launch(false);
@@ -926,24 +1024,36 @@ function init() {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-run]');
     if (!b) return;
     $<HTMLSelectElement>('#lab-saved-job').value = b.dataset.run!;
-    added = [];
+    adds = [];
     addedReqs = [];
+    proven.clear();
     fromScore = null;
     void launch(true);
   });
   $('#lab-stage').addEventListener('click', onJudge);
   $('#lab-report').addEventListener('click', (e) => void onCopy(e));
   $('#lab-report').addEventListener('click', onAdd);
+  $('#lab-report').addEventListener('submit', onKeywordSubmit);
+  $('#lab-report').addEventListener('change', (e) => (e.target as HTMLElement).id === 'mc-kw-where' && void syncLine());
   $('#lab-report').addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rewrite');
-    const sec = document.getElementById('panel-proof');
-    if (!a || !sec) return;
+    if (!a || !document.getElementById('panel-proof')) return;
     e.preventDefault();
-    sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    void (async () => {
+      // Keywords added or lines marked Proof since the last run: run again so the rewrite carries them.
+      if (wants() !== ranWith) {
+        a.textContent = 'Rewriting with your additions…';
+        fromScore = lastScore;
+        await launch(false);
+      }
+      const sec = document.getElementById('panel-proof');
+      if (!sec) return;
+      sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
     sec.classList.remove('flash');
     void sec.offsetWidth;
     sec.classList.add('flash');
     sec.querySelector<HTMLButtonElement>('#lab-pdf')?.focus({ preventScroll: true });
+    })();
   });
   $('#lab-panels').addEventListener('click', onHeatAll);
   $('#lab-panels').addEventListener('click', (e) => onHeatPick(e, lastMission));
@@ -959,8 +1069,9 @@ function init() {
   pauseOffscreen($('#lab-arena'));
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    added = [];
+    adds = [];
     addedReqs = [];
+    proven.clear();
     fromScore = null;
     void launch(true);
   });
