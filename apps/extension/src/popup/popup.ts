@@ -4,7 +4,7 @@ import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.ts';
 import { getConfig } from '../profile.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
-import { readPostingText, scan } from '../scan.ts';
+import { highlightTerms, readPostingText, scan } from '../scan.ts';
 import { chromeKV, SCAN_KEYS } from '../store.ts';
 import { addedText, applyAdds, exampleLines, placesFor, type ResumeAdd } from '../resume-adds.ts';
 
@@ -82,6 +82,8 @@ async function analyze() {
       b.title = 'I have this';
       b.addEventListener('click', () => void openAdd(r.missing[i]!));
     });
+    // Underline the keywords in the posting itself: green on the resume, red not yet.
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: highlightTerms, args: [r.matched, r.missing] }).catch(() => undefined);
     $('add').hidden = true;
     lastJob = { title: tab.title ?? '', text: job };
     $('intro').hidden = true;

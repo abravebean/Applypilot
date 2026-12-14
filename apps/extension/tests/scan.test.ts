@@ -23,4 +23,21 @@ describe('resume scan', () => {
   it('scores 0 for an empty posting', () => {
     expect(scan('anything', '').score).toBe(0);
   });
+  it('a plural keyword matches the singular on the resume, but "news" is not "new"', () => {
+    const r = scan('Owned the SLA and KPI dashboards; built payment APIs.', 'You will own SLAs for payments, KPIs and APIs. Read the news.', 'Engineer');
+    expect(r.matched).toEqual(expect.arrayContaining(['slas', 'kpis', 'payments', 'apis']));
+    expect(scan('Built a new tool.', 'We follow the news daily. News matters. Python.', 'Engineer').matched).not.toContain('news');
+  });
+
+  it("reads the role from a Greenhouse tab title, not the whole title", () => {
+    const r = scan('Quality Assurance Analyst with Selenium.', 'Selenium and Selenium tests. '.repeat(10), 'Job Application for Quality Assurance Analyst at North America');
+    expect(r.matched).toContain('quality assurance analyst');
+    expect([...r.matched, ...r.missing].join(' ')).not.toMatch(/job application/);
+  });
+
+  it('finds single-mention terms ATS tools look for, and "js" is not read inside Node.js', () => {
+    const r = scan('', 'We are a fintech. Own uptime and SLAs for real-time payments in BigQuery. Node.js helps.', 'Engineer');
+    expect(r.missing).toEqual(expect.arrayContaining(['fintech', 'uptime', 'slas', 'real time', 'bigquery', 'node.js']));
+    expect(r.missing).not.toContain('js');
+  });
 });

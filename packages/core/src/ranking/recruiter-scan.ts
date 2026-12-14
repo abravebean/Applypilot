@@ -179,7 +179,8 @@ const BOILERPLATE =
 const VERB_START = new Set(
   `validate validates validating verify verifying review reviewing execute executing write writing analyze analyzing document documenting
   maintain maintaining manage managing lead leading drive driving own owning deliver delivering coordinate coordinating discuss discussed
-  participate participating attend attending communicate communicating assist assisting`
+  participate participating attend attending communicate communicating assist assisting conduct conducting perform performing
+  identify identifying implement implementing develop developing support supporting ensure ensuring`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -225,11 +226,16 @@ export function normalizeText(s: string): string {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The phrase as whole words, the last word allowed one plural "s"/"es". Nothing else is tolerated. */
+/**
+ * The phrase as whole words, the last word allowed one plural "s"/"es"; a plural term ("SLAs", "payments")
+ * also matches its singular. Nothing else is tolerated.
+ */
 export function literalRegex(term: string): RegExp {
-  const words = normalizeText(term).split(' ').map(esc);
-  const last = words.pop()!;
-  words.push(`${last}(?:e?s)?`);
+  const words = normalizeText(term).split(' ');
+  let last = words.pop()!;
+  if (last.length >= 4 && /[^suw]s$/.test(last)) last = last.slice(0, -1);
+  words.push(`${esc(last)}(?:e?s)?`);
+  for (let i = 0; i < words.length - 1; i++) words[i] = esc(words[i]!);
   return new RegExp(`(?<![a-z0-9+#])${words.join(' ')}(?![a-z0-9+#])`);
 }
 
@@ -239,7 +245,9 @@ export function hasLiteral(normalizedText: string, term: string): boolean {
 
 /** The employer's title with level, location and team noise removed: "QA Engineer II (Remote) - Payments" -> "qa engineer". */
 export function coreTitle(title: string): string {
-  const t = title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s|,|\s@\s/)[0]!;
+  // A browser tab's title on Greenhouse reads "Job Application for QA Analyst at Xebia": keep the role.
+  const role = title.replace(/^\s*job application for\s+(.+?)\s+at\s+.+$/i, '$1');
+  const t = role.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s|,|\s@\s/)[0]!;
   return normalizeText(t)
     .replace(/\b(i{1,3}|iv|v|[1-5]|senior|sr|junior|jr|entry level|mid level|lead|principal|staff)\b/g, ' ')
     .replace(/\s+/g, ' ')

@@ -13,11 +13,27 @@ export interface ScanResult {
   missing: string[];
 }
 
-/** Common tools a posting may name only once; the core dictionary is QA-focused. */
-const EXTRA = `react angular vue node.js next.js python go golang rust c++ c# .net ruby rails php swift kotlin scala
-graphql rest kafka spark airflow dbt snowflake terraform ansible linux gitlab figma tableau excel salesforce
-kubernetes mongodb elasticsearch redis`.split(/\s+/);
-const extraDefs: SkillDef[] = EXTRA.map((name) => ({ name, pattern: new RegExp(`(?<![a-z0-9])${esc(name)}(?![a-z0-9+#])`, 'i'), kind: 'tool' }));
+/**
+ * Words a posting may use only once that are still worth matching: common tools, plus the business and
+ * engineering terms ATS keyword tools also look for. Plain filler ("basic", "problem", "issues") is left out.
+ */
+const EXTRA = `react, angular, vue, node.js, next.js, python, go, golang, rust, c++, c#, .net, ruby, rails, php, swift, kotlin, scala,
+graphql, rest, kafka, spark, airflow, dbt, snowflake, terraform, ansible, linux, gitlab, figma, tableau, excel, salesforce,
+kubernetes, mongodb, elasticsearch, redis, bigquery, redshift, databricks, looker, power bi, javascript, typescript, js, html, css,
+sql, nosql, postgresql, mysql, aws, gcp, azure, docker, jenkins, git, jira, confluence, api, microservices, etl,
+ai, machine learning, ml, llm, data analysis, analysis, analytics, dataset, data, data pipelines, research,
+programming, scripting, automation, optimization, performance, infrastructure, uptime, sla, kpi, okr, ops,
+real time, standard operating procedure, sop, authorization, authentication,
+security, fintech, finance, payments, risk, audit, compliance, regulatory, operations, logistics, supply chain,
+computer science, mathematics, statistics, engineering, product management, project management, agile, scrum,
+cross functional, stakeholders, customer success, social media, linkedin, instagram, tiktok, seo, marketing,
+communication, leadership, mentoring, troubleshooting, root cause analysis, problem solving, fast paced, startup`
+  .split(',').map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+const extraDefs: SkillDef[] = EXTRA.map((name) => ({
+  name,
+  pattern: new RegExp(`(?<![a-z0-9.])${name.split(' ').map(esc).join('[\\s-]+')}(?:e?s)?(?![a-z0-9+#])`, 'i'),
+  kind: 'tool',
+}));
 
 export function scan(resume: string, job: string, title = ''): ScanResult {
   const r = recruiterScan(title, job, resume, resume, extraDefs);
