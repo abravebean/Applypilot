@@ -1,4 +1,5 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { dailyCheck, nextMorning } from './alerts.ts';
 import { markApplied } from './applications.ts';
 import { fillPayload } from './fill-context.ts';
@@ -70,7 +71,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
     const http = new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500, retries: 1, timeoutMs: 15_000 });
     pickFromSite(chromeKV, http, msg.id)
       .then(async (r) => {
-        if (r.ok) await chrome.tabs.create({ url: r.url, ...(sender.tab?.index !== undefined ? { index: sender.tab.index + 1 } : {}) });
+        if (r.ok) await chrome.tabs.create({ url: formUrl(r.url), ...(sender.tab?.index !== undefined ? { index: sender.tab.index + 1 } : {}) });
         else if (r.reason === 'setup') await openApp('#/setup');
         return r;
       })

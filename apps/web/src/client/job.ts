@@ -296,7 +296,7 @@ ${extensionBox(d)}
     const where = root.querySelector<HTMLSelectElement>('#kw-where')!;
     const line = root.querySelector<HTMLInputElement>('#kw-line')!;
     let kw = '';
-    where.innerHTML = placesFor(stored.master).map((p) => `<option value="${esc(p.value)}">${esc(p.label)}</option>`).join('');
+    where.innerHTML = placesFor(stored.master).map((p) => `<option value="${esc(p.value)}" title="${esc(p.label)}">${esc(p.label.length > 42 ? `${p.label.slice(0, 41).trimEnd()}…` : p.label)}</option>`).join('');
     const sync = () => {
       line.value = suggestLine(kw, where.value as ResumeAdd['where']);
       line.hidden = where.value === 'skills';

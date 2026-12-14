@@ -268,6 +268,20 @@ export function extractTerms(title: string, description: string, extra: readonly
 
   const lines = classifyLines(description).filter((l) => l.context !== 'ignore') as Array<{ text: string; context: Exclude<LineContext, 'ignore'> }>;
   const dictionary: RegExp[] = [...SKILLS, ...extra].map((s) => s.pattern);
+  // Items of a short tool list ("Java, SAP ABAP, Python, VB Script") count even when named once: a posting lists
+  // tools exactly so a reader (or a keyword search) picks them up.
+  const listed = new Set<string>();
+  for (const { text, context } of lines) {
+    const items = text.replace(/^[^,:]{0,40}?(:|\s[-–]\s)/, '').split(/\s*[,/]\s*/);
+    if (items.length < 3) continue;
+    for (const item of items) {
+      const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
+      const words = t.split(/\s+/);
+      if (!/^[A-Z0-9]/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase())) || VERB_START.has(words[0]!.toLowerCase())) continue;
+      bump(t, 'hard', context);
+      listed.add(normalizeText(t));
+    }
+  }
   for (const { text, context } of lines) {
     // Known vocabulary, taken as the posting wrote it (not the dictionary's canonical name).
     for (const re of dictionary) {
@@ -312,7 +326,7 @@ export function extractTerms(title: string, description: string, extra: readonly
   }
   const kept: LiteralTerm[] = [];
   for (const [term, f] of found) {
-    if (!vocab.has(term) && f.count < 2) continue;
+    if (!vocab.has(term) && !listed.has(term) && f.count < 2) continue;
     const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
     kept.push({ term, kind, weight: CONTEXT_WEIGHT[f.context] * KIND_WEIGHT[kind], count: f.count });
   }

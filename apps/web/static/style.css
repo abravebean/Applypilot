@@ -774,3 +774,5 @@ body[data-mission] .stg li { animation: none; }
 .feedback .hp { position: absolute; left: -9999px; width: 1px; height: 1px; }
 
 .logo.img { background: #fff; padding: 0; overflow: hidden; } .logo.img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+.kw-add select, .kw-add input { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0; text-overflow: ellipsis; }

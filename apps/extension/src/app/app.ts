@@ -1,4 +1,5 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { findEmployerBoard, type EmployerLookup } from '@applypilot/core/discovery/employer-lookup.ts';
 import { asEmployer, CATALOG, CATALOG_CHECKED, catalogFor, INDUSTRIES, verifyCatalogEntry } from '@applypilot/core/discovery/catalog.ts';
 import { formatPay } from '@applypilot/core/discovery/pay.ts';
@@ -389,7 +390,8 @@ async function viewJob(id: string): Promise<string> {
   const resume = (await getResumes(kv))[id];
   const setup = await getSetup(kv);
   const max = { skills: 40, seniority: 20, domain: 15, location: 15, title: 10 } as Record<string, number>;
-  const apply = safeUrl(j.applyUrl) ?? safeUrl(j.listingUrl);
+  const link = safeUrl(j.applyUrl) ?? safeUrl(j.listingUrl);
+  const apply = link ? formUrl(link) : link;
   title(j.title, [j.company, j.locations.join('; '), j.workplace[0]!.toUpperCase() + j.workplace.slice(1), j.pay ? formatPay(j.pay) : null, `posted ${ago(postedOf(j))}`].filter(Boolean).join(' · '));
   const bd = (['skills', 'seniority', 'domain', 'location', 'title'] as const)
     .map((k) => [k, r.breakdown[k]] as const)
