@@ -53,21 +53,50 @@ export function bestPlace(m: MasterResume, kw: string, posting: string): ResumeA
   return best.where;
 }
 
+/** What kind of keyword it is, so the example lines lead with verbs that fit it. */
+type Kind = 'test' | 'data' | 'people' | 'build';
+export function keywordKind(kw: string): Kind {
+  const k = kw.toLowerCase();
+  if (/test|qa\b|quality|debug|bug|defect|monitor|incident|security|reliab|uptime|sla|regression|selenium|playwright|cypress|postman/.test(k)) return 'test';
+  if (/data|sql|analy|bigquery|snowflake|excel|tableau|power bi|looker|statistic|research|metric|kpi|report|dataset|pandas|forecast/.test(k)) return 'data';
+  if (/stakeholder|negotiat|sales|client|customer|vendor|partner|leader|mentor|communicat|agile|scrum|budget|hiring|cross.functional|presentation|training/.test(k)) return 'people';
+  return 'build';
+}
+
 /**
- * Ready-made lines for a keyword at the chosen place, to tap and then edit. They name only the keyword and the
- * person's own role or project (nothing about results is made up); the person keeps only what is true.
+ * Ready-made lines for a keyword at the chosen place, to tap and then edit. Each leads with a strong action verb
+ * that fits the keyword (Architected, Automated, Debugged, Quantified, Drove…) and names only the keyword and the
+ * person's own role or project: no results or numbers are made up, and the person keeps only what is true.
  */
 export function exampleLines(m: MasterResume, kw: string, where: ResumeAdd['where']): string[] {
   if (where === 'skills') return [];
-  if (where === 'summary') return [`Experienced with ${kw}.`, `Hands-on experience with ${kw}.`, `Comfortable working with ${kw}.`];
-  const [kind, id] = where.split(/:(.*)/s) as ['exp' | 'proj', string];
-  if (kind === 'proj') {
-    const name = m.projects.find((p) => p.id === id)?.name ?? 'this project';
-    return [`Used ${kw} to build ${name}.`, `Applied ${kw} throughout ${name}.`, `Worked with ${kw} on ${name}.`];
+  const kind = keywordKind(kw);
+  if (where === 'summary')
+    return {
+      build: [`Architects and automates solutions with ${kw}.`, `Builds and scales products with ${kw}.`, `Delivers reliable work with ${kw}.`],
+      test: [`Uncovers and resolves defects with ${kw}.`, `Automates quality checks with ${kw}.`, `Eliminates bugs early with ${kw}.`],
+      data: [`Quantifies results with ${kw}.`, `Synthesizes insights from ${kw}.`, `Uncovers trends with ${kw}.`],
+      people: [`Drives results with ${kw}.`, `Secures buy-in with ${kw}.`, `Negotiates priorities with ${kw}.`],
+    }[kind];
+  const [place, id] = where.split(/:(.*)/s) as ['exp' | 'proj', string];
+  if (place === 'proj') {
+    const n = m.projects.find((p) => p.id === id)?.name ?? 'this project';
+    return {
+      build: [`Architected ${n} with ${kw}.`, `Automated ${n} workflows using ${kw}.`, `Scaled ${n} with ${kw}.`],
+      test: [`Automated ${kw} checks for ${n}.`, `Debugged and resolved ${n} issues using ${kw}.`, `Eliminated defects in ${n} with ${kw}.`],
+      data: [`Quantified ${n} results with ${kw}.`, `Synthesized ${n} data using ${kw}.`, `Uncovered insights in ${n} with ${kw}.`],
+      people: [`Drove ${n} results with ${kw}.`, `Secured buy-in for ${n} with ${kw}.`, `Negotiated ${n} priorities with ${kw}.`],
+    }[kind];
   }
   const e = m.experience.find((x) => x.id === id);
-  const title = e?.title || 'my role';
-  return [`Used ${kw} in day-to-day work as ${title}.`, `Applied ${kw} on team projects${e?.company ? ` at ${e.company}` : ''}.`, `Worked hands-on with ${kw} as ${title}.`];
+  const t = e?.title || 'my role';
+  const at = e?.company ? ` at ${e.company}` : '';
+  return {
+    build: [`Architected ${kw} solutions as ${t}.`, `Automated team workflows with ${kw}${at}.`, `Overhauled and scaled ${kw} systems as ${t}.`],
+    test: [`Automated ${kw} checks as ${t}.`, `Uncovered and resolved defects using ${kw}${at}.`, `Debugged and eliminated issues with ${kw} as ${t}.`],
+    data: [`Quantified results with ${kw} as ${t}.`, `Synthesized insights from ${kw}${at}.`, `Uncovered trends using ${kw} as ${t}.`],
+    people: [`Drove results with ${kw} as ${t}.`, `Secured buy-in with ${kw}${at}.`, `Negotiated priorities with ${kw} as ${t}.`],
+  }[kind];
 }
 
 export function applyAdds(master: MasterResume, adds: readonly ResumeAdd[], idPrefix = 'added'): MasterResume {
