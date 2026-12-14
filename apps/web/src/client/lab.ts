@@ -608,7 +608,7 @@ function report(m: Mission, fast: boolean) {
     m.critic.gaps.length ? `proof missing: ${m.critic.gaps.slice(0, 2).map((g) => esc(cut(g, 40))).join('; ')}` : '',
     m.unsure.length && m.coverage?.byModel ? `${plural(m.unsure.length, 'pairing')} for you to judge` : '',
   ].filter(Boolean).join(' · ');
-  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${plural(v.left, 'question')} left for you · nothing submitted</p>
+  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for you</p>
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
 <div class="rw-row">${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}${waddles(m, v.call)}</div>`;
