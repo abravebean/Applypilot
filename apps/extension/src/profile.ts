@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
-import { MasterResumeSchema, type Employer } from '@applypilot/core/config/schema.ts';
+import { MasterResumeSchema } from '@applypilot/core/config/schema.ts';
 import type { BotConfig } from '@applypilot/core/config/types.ts';
-import { asEmployer, verifyCatalogEntry, type CatalogEntry } from '@applypilot/core/discovery/catalog.ts';
-import type { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { isWorkdaySite, parseWorkdayUrl, type WorkdaySite } from '@applypilot/core/discovery/sources/workday.ts';
+import { isWorkdaySite, type WorkdaySite } from '@applypilot/core/discovery/sources/workday.ts';
 import { KEYS, type KV, type Setup } from './store.ts';
 
 /**
@@ -79,44 +77,5 @@ export async function getConfig(kv: KV): Promise<BotConfig | null> {
   return s ? toConfig(s) : null;
 }
 
-export async function setEmployers(kv: KV, employers: Employer[]): Promise<Setup> {
-  const s = await getSetup(kv);
-  if (!s) throw new Error('Set up your profile first');
-  const list = z.array(EmployerInput).max(50).parse(employers);
-  const next = { ...s, targets: { ...s.targets, employers: list } };
-  await kv.set(KEYS.setup, next);
-  return next;
-}
 
-/** Adds a company's Workday career site from a link to it (any page of the site); the same site twice is kept once. */
-export async function addWorkdaySite(kv: KV, name: string, link: string): Promise<Setup> {
-  const s = await getSetup(kv);
-  if (!s) throw new Error('Set up your profile first');
-  const workday = parseWorkdayUrl(link);
-  if (!workday) throw new Error('That link isn’t a Workday career site (it looks like https://company.wd5.myworkdayjobs.com/Careers)');
-  const clean = companyName.safeParse(name);
-  if (!clean.success) throw new Error('Type the company name');
-  if (s.targets.employers.some((e) => e.ats === 'workday' && e.workday?.host === workday.host && e.workday.site.toLowerCase() === workday.site.toLowerCase())) return s;
-  return setEmployers(kv, [...s.targets.employers, { name: clean.data, ats: 'workday', workday }]);
-}
 
-/**
- * Adds companies picked from the built-in list after re-checking each one's board live; entries whose board
- * moved, closed or now belongs to someone else are skipped and reported, never guessed.
- */
-export async function addCatalogCompanies(kv: KV, entries: readonly CatalogEntry[], http: PoliteHttp): Promise<{ added: string[]; skipped: string[]; unsure: string[] }> {
-  const s = await getSetup(kv);
-  if (!s) throw new Error('Set up your profile first');
-  const out = { added: [] as string[], skipped: [] as string[], unsure: [] as string[] };
-  const have = [...s.targets.employers];
-  for (const c of entries) {
-    if (have.some((e) => e.ats === c.ats && e.board === c.board)) continue;
-    const ok = await verifyCatalogEntry(c, http);
-    if (ok) {
-      have.push(asEmployer(c));
-      out.added.push(c.name);
-    } else (ok === false ? out.skipped : out.unsure).push(c.name);
-  }
-  await setEmployers(kv, have);
-  return out;
-}

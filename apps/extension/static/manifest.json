@@ -31,14 +31,7 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://boards-api.greenhouse.io/*",
-    "https://api.lever.co/*",
-    "https://api.ashbyhq.com/*",
     "https://applypilot.kevinvtran.dev/*"
-  ],
-  "optional_host_permissions": [
-    "https://*.myworkdayjobs.com/*",
-    "https://*.myworkdaysite.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"

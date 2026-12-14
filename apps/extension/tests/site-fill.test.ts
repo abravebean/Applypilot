@@ -17,12 +17,12 @@ const SITE_JOBS: SiteJob[] = [
   // Not one of her titles: she picked it on the website herself.
   { job: { id: 'pct77abc', title: 'Patient Care Technician', company: 'UCHealth', location: 'Aurora, CO', states: ['CO'] }, description: `${RN} Patient care technician on a busy unit.`, url: 'https://job-boards.greenhouse.io/uchealth/jobs/77' },
   { job: { id: 'wday12ab', title: 'Registered Nurse', company: 'Big Hospital', location: 'Denver, CO', states: ['CO'] }, description: RN, url: 'https://bighospital.wd1.myworkdayjobs.com/Careers/job/RN_R1', ats: 'workday' },
-  // The same posting her named company's board already gave.
+  // The same posting the feed already gave her.
   { job: { id: 'dh101abc', title: 'Registered Nurse - Telemetry', company: 'Denver Health', location: 'Denver, CO', states: ['CO'] }, description: RN, url: 'https://job-boards.greenhouse.io/denverhealth/jobs/101' },
 ];
 // Its file only: not in the site's list, so the feed never brings it in by itself.
 const fetcher = () => {
-  const f = boardFetch(undefined, []);
+  const f = boardFetch([]);
   const files = new Map(SITE_JOBS.map((s) => [`${SITE}/d/${s.job.id}.json`, s]));
   const wrapped = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -64,16 +64,16 @@ describe('"Fill with extension" on a website job page', () => {
     const kv = await setUp();
     await pickFromSite(kv, http(fetcher()), 'pct77abc');
     // Next day the site lists it (so it is not "gone"), but it doesn't match her titles.
-    const listed = boardFetch(undefined, [SITE_JOBS[0]!]);
+    const listed = boardFetch([SITE_JOBS[0]!]);
     await refreshFeed(kv, (await getConfig(kv))!, http(listed));
     expect((await getJobs(kv))['index:pct77abc']?.status).toBe('new');
   });
 
-  it('the same posting she already has from the company board is not stored twice', async () => {
+  it('the same posting she already has in her list is not stored twice', async () => {
     const kv = await setUp();
     await refreshFeed(kv, (await getConfig(kv))!, http(boardFetch()));
     const r = await pickFromSite(kv, http(fetcher()), 'dh101abc');
-    expect(r).toMatchObject({ ok: true, jobId: 'greenhouse:101' });
+    expect(r).toMatchObject({ ok: true, jobId: 'index:dh-101' });
     expect((await getJobs(kv))['index:dh101abc']).toBeUndefined();
     const p = await fillPayload(kv, 'https://job-boards.greenhouse.io/denverhealth/jobs/101');
     expect(p.ok && p.resume).toBeTruthy(); // exactly one match, so the resume is attached

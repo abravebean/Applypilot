@@ -225,7 +225,7 @@ describe('site icon', () => {
   it('the privacy page says what the extension stores, every place it sends requests, and what a job page learns', async () => {
     const { page, clean } = await open(browser, '/privacy/');
     const text = (await page.locator('#extension + p').textContent()) ?? '';
-    for (const words of ['on your computer only', 'Greenhouse, Lever and Ashby', 'Workday career sites you add', 'robots.txt', 'tells the page it is installed', 'only a status message', 'Delete all my data']) {
+    for (const words of ['on your computer only', 'reads no company', 'tells the page it is installed', 'only a status message', 'Delete all my data']) {
       expect(text).toContain(words);
     }
     await clean();
