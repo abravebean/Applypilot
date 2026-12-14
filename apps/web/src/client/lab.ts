@@ -14,7 +14,7 @@ import type { ModelCard } from '../lab/embed/card.ts';
 import type { FromWorker, ToWorker } from './lab-worker.ts';
 import { BOTS, arenaHtml, botSvg, pauseOffscreen, updateArena } from './arena.ts';
 
-const { base, day } = boot();
+const { base, day, ext } = boot();
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
@@ -589,10 +589,14 @@ function report(m: Mission, fast: boolean) {
       : m.coverage
         ? [m.coverage.unsure, (n) => `${Math.round(n)}`, `suggested proofs for you to confirm${m.coverage.met ? ` (${m.coverage.met} listed in skills)` : ''}`]
         : [0, () => '—', 'requirements proven (needs the model)'],
-    [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`],
-    [fixed, (n) => `${Math.round(n)}`, fixed === 1 ? 'must-have proof restored by the critic' : 'must-have proofs restored by the critic'],
-    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), 'interview odds vs typical'],
-    [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines verified word for word'],
+    m.asked.length
+      ? [m.critic.final.screen.total, (n) => `${Math.round(n)}`, `screener score (default ${m.swarm.baseline.screen.total})`]
+      : [0, () => '—', 'screener score (no skills found in the posting)'],
+    m.critic.usable
+      ? [fixed, (n) => `${Math.round(n)}`, fixed === 1 ? 'must-have proof restored by the critic' : 'must-have proofs restored by the critic']
+      : [0, () => '—', 'must-have proofs restored (critic off: matcher not reliable)'],
+    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview odds vs typical' : m.odds ? 'interview odds (a deal-breaker applies)' : 'interview odds (needs your work-authorization answers)'],
+    [m.verified, (n) => `${Math.round(n)}/${m.provenance.length}`, 'lines kept word for word from your resume'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
   // One line of "so what": what changed against the default, and what is left for the person.
@@ -660,7 +664,8 @@ function waddles(m: Mission, call: string): string {
  * (each list one click to copy), the risk line, the odds and when the job was posted.
  */
 function gapsCard(m: Mission): string {
-  const kw = [...m.asked].filter((a) => !a.have).sort((a, b) => Number(a.context !== 'required') - Number(b.context !== 'required') || b.weight - a.weight);
+  const kw = [...[...m.asked].filter((a) => !a.have).sort((a, b) => Number(a.context !== 'required') - Number(b.context !== 'required') || b.weight - a.weight), ...m.scanMissing.map((skill) => ({ skill, context: 'other' as const }))];
+  const extTip = `<p class="muted small">For the fullest keyword scan, open the job on the company’s site with the free ApplyPilot Chrome extension. ${ext ? `<a href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome</a>` : `<a href="${base}about/#extension">About the extension</a>`}</p>`;
   const reqs = [...new Set([...m.critic.gaps, ...m.fit.gaps])];
   const o = m.odds;
   const risk = m.checks.length
@@ -671,7 +676,7 @@ function gapsCard(m: Mission): string {
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   return `<div class="gapcard">
 ${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">I have all of these: add ${plural(kw.length + reqs.length, 'item')} and retry</button> <span class="muted small">Only what you really have. Added for this run, never saved.</span></p>` : ''}
-<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${added.length || addedReqs.length ? `<p class="added small">Added by you: ${[...added, ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
+<div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${extTip}${added.length || addedReqs.length ? `<p class="added small">Added by you: ${[...added, ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 <div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>
 <div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
 <p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>
