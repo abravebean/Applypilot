@@ -13,7 +13,7 @@ export interface CoverLetter {
   body: string;
 }
 
-const MAX_HIGHLIGHTS = 3;
+const MAX_HIGHLIGHTS = 2;
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** Up to three bullets, most relevant role first, one per role before a second from any role. */
@@ -23,7 +23,7 @@ function highlights(resume: TailoredResume): string[] {
   for (let depth = 0; out.length < MAX_HIGHLIGHTS && roles.some((r) => r.bullets.length > depth); depth++) {
     for (const role of roles) {
       const b = role.bullets[depth];
-      if (b && out.length < MAX_HIGHLIGHTS) out.push(`${squash(b.text)} (${[role.title, role.company].map(squash).filter(Boolean).join(', ')})`);
+      if (b && out.length < MAX_HIGHLIGHTS) out.push(`${squash(b.text)} (${squash(role.company) || squash(role.title)})`);
     }
   }
   return out;
@@ -33,11 +33,11 @@ export function writeCoverLetter(resume: TailoredResume, job: { company: string;
   const company = squash(job.company);
   const title = squash(job.title);
   const points = highlights(resume);
+  // Short on purpose: one line on the job, the two strongest lines of the resume, one line to close.
   const body = [
-    `I am applying for the ${title} position at ${company}.`,
-    squash(resume.summary.text),
-    points.length ? `Highlights from my experience:\n${points.map((p) => `- ${p}`).join('\n')}` : '',
-    'My resume is attached. Thank you for your time and consideration.',
+    `I am applying for the ${title} role at ${company}.${points.length ? ' From my resume:' : ''}`,
+    points.map((p) => `- ${p}`).join('\n'),
+    'My resume is attached. Thank you for your time.',
   ]
     .filter(Boolean)
     .join('\n\n');

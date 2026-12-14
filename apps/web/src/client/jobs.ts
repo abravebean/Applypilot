@@ -47,7 +47,11 @@ let f: Filters = filtersFromQuery(location.search);
 let shown = PAGE;
 const profile = getProfile();
 // "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
-if (profile) sortEl.add(new Option('Best match', 'match'), 0);
+if (profile) {
+  sortEl.add(new Option('Best match', 'match'), 0);
+  // With a resume, the list starts at the best match (highest first) unless the link names a sort.
+  if (!new URLSearchParams(location.search).has('sort')) f = { ...f, sort: 'match' };
+}
 else if (f.sort === 'match') f = { ...f, sort: 'rel' };
 const myFields = profile ? fieldsOf(profile) : undefined;
 const matchCache = new Map<string, Match>();

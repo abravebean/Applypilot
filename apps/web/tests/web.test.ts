@@ -132,6 +132,11 @@ describe('filters', () => {
     const score: Record<string, number> = { a: 40, b: 90, c: 90 };
     expect(sortJobs([a, b, c], { ...DEFAULT_FILTERS, sort: 'match' }, today, (j) => score[j.id]).map((j) => j.id)).toEqual(['c', 'b', 'a']);
     expect(sortJobs([a, b, c], { ...DEFAULT_FILTERS, sort: 'match' }, today)[0]!.id).toBe('a');
+    // With "exact title" on, Best match still goes strictly from the highest score down.
+    const x = job({ id: 'x', title: 'QA Engineer' });
+    const y = job({ id: 'y', title: 'Senior QA Engineer II' });
+    const exact = { ...DEFAULT_FILTERS, sort: 'match' as const, q: 'QA Engineer', exact: true };
+    expect(sortJobs([x, y], exact, today, (j) => ({ x: 40, y: 90 })[j.id]).map((j) => j.id)).toEqual(['y', 'x']);
     expect(filtersFromQuery('?sort=match').sort).toBe('match');
   });
 

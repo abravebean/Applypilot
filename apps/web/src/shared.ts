@@ -450,7 +450,8 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
   }
   // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
   // the chosen sort orders jobs within each step. Stable sort keeps that order.
-  if (f.exact && f.q && f.sort !== 'new' && f.sort !== 'pay') {
+  // Not for Best match: there the resume score alone decides, highest first (the exact filter already narrowed the list).
+  if (f.exact && f.q && f.sort !== 'new' && f.sort !== 'pay' && f.sort !== 'match') {
     const key = new Map(out.map((j) => [j.id, titleRank(j.title, f.q) * 1000 + Math.min(999, norm(j.title).length - norm(f.q).length)]));
     out.sort((a, b) => key.get(a.id)! - key.get(b.id)!);
   }

@@ -34,9 +34,8 @@ describe('cover letter', () => {
     const allowed = resumeText(resume);
     const framing = [
       /^Dear Hope Health Hiring Team,$/,
-      /^I am applying for the ICU Nurse position at Hope Health\.$/,
-      /^Highlights from my experience:$/,
-      /^My resume is attached\. Thank you for your time and consideration\.$/,
+      /^I am applying for the ICU Nurse role at Hope Health\. From my resume:$/,
+      /^My resume is attached\. Thank you for your time\.$/,
       /^Sincerely,$/,
     ];
     for (const line of letter.text.split('\n').filter(Boolean)) {
@@ -46,13 +45,13 @@ describe('cover letter', () => {
     }
   });
 
-  it('at most three highlights, one per role before a second from any role, each naming its role', () => {
+  it('short: at most two highlights, one per role first, each naming where it was done', () => {
     const points = letter.body.split('\n').filter((l) => l.startsWith('- '));
     expect(points).toEqual([
-      '- Cared for 4 ICU patients a shift on telemetry (Registered Nurse, ICU, Hope Hospital)',
-      '- Served 200 customers a day (Barista)', // no employer on file: none is made up
-      '- Charted in Epic for every patient and trained 5 new nurses on BLS (Registered Nurse, ICU, Hope Hospital)',
+      '- Cared for 4 ICU patients a shift on telemetry (Hope Hospital)',
+      '- Served 200 customers a day (Barista)', // no employer on file: the role names it, nothing is made up
     ]);
+    expect(letter.text.split(/\s+/).length).toBeLessThan(70);
   });
 
   it('signs with the resume’s own name and contact details; the body has no greeting or sign-off', () => {

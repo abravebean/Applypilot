@@ -323,7 +323,7 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   }
   const skills: MasterResume['skills'] = [];
   for (const { category, text } of rawSkills) {
-    const items = splitOutsideParens(text).filter((x) => x.length <= 60);
+    const items = splitOutsideParens(text).filter((x) => x.length <= 100);
     if (!items.length) continue;
     const existing = skills.find((x) => x.category === category);
     if (existing) existing.items.push(...items);
