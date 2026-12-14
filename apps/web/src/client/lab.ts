@@ -629,6 +629,8 @@ function missingAll(m: Mission): string[] {
   for (const a of m.asked) if (!a.have && !seen.has(a.skill.toLowerCase())) out.push(a.skill);
   return out;
 }
+/** Capital letter at the start of each sentence of a penguin's line (keywords keep their own spelling). */
+const caps = (t: string) => t.replace(/(^|[.!?…]\s+)([a-z])/g, (_, a: string, c: string) => a + c.toUpperCase());
 /** Blade's line: a strong match only when nothing is missing; otherwise a ninja's honest jab. */
 function bladeLine(fit: number, miss: readonly string[]): string {
   const b = (x: string) => `<b>${esc(x)}</b>`;
@@ -644,7 +646,7 @@ function waddles(m: Mission, call: string): string {
   const have = total - (m.keywords.matched.length + m.keywords.missing.length ? m.keywords.missing.length : miss.length);
   lastScore = have;
   const line = was !== null && was !== have
-    ? `ooh! keywords matched went <b>${was} → ${have} of ${total}</b> (fit ${m.fit.score}). only keep what you really have, ok? 🐟`
+    ? `ooh! keywords matched went <b>${was} → ${have} of ${total}</b> (fit ${m.fit.score}). only keep what you really have, OK? 🐟`
     : m.checks.length
     ? `uh oh. ${esc(m.checks[0]!.title.toLowerCase())}. can't waddle past that 🧊`
     : miss.length > 1
@@ -655,9 +657,9 @@ function waddles(m: Mission, call: string): string {
           ? 'every skill is on there?? you\'re basically a penguin 🐧'
           : 'skills look good! the details below need a peek 👀';
   const blade = isGood(call, m.fit.score)
-    ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>${bladeLine(m.fit.score, miss)}</p>${BLADE}</div>`
+    ? `<div class="blade"><p class="wd-say bl-say"><span class="sr-only">Blade says: </span>${caps(bladeLine(m.fit.score, miss))}</p>${BLADE}</div>`
     : '';
-  return `<div class="pals">${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${line}</p>${WADDLES}</div></div>`;
+  return `<div class="pals">${blade}<div class="waddles"><p class="wd-say"><span class="sr-only">Choco says: </span>${caps(line)}</p>${WADDLES}</div></div>`;
 }
 
 /**

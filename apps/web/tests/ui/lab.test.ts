@@ -124,13 +124,13 @@ describe('mission control', () => {
     // Recruiter scan: the exact role title and the company name, each found or missing.
     expect(await page.locator('#lab-report .ats li').count()).toBe(2);
     // Choco, the sidekick, says one line about the result; Blade the ninja shows up only on a good one.
-    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Choco says: \S/);
+    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Choco says: [A-Z0-9]/);
     const fit = Number(await page.locator('#lab-report .blade b').first().textContent().catch(() => 'NaN'));
     const good = (await page.locator('#lab-report .vc').textContent()) === 'Good match';
     const blades = await page.locator('#lab-report .blade').count();
     // Blade only calls it a strong match when no keyword is missing; with some missing, fit is under 100 and Blade says what's missing.
     const missingNow = await page.locator('#lab-report button[data-add]').count();
-    if (blades) expect(await page.locator('#lab-report .blade .wd-say').textContent()).toMatch(missingNow ? /^Blade says: fit \d+/ : /^Blade says: strong match/);
+    if (blades) expect(await page.locator('#lab-report .blade .wd-say').textContent()).toMatch(missingNow ? /^Blade says: Fit \d+/ : /^Blade says: Strong match/);
     if (blades && !good) expect(fit).toBeGreaterThanOrEqual(70);
     // Tap a missing keyword: say where you used it (an example line is filled in), add, retry. It's no longer
     // missing, and the rewrite carries it.
@@ -150,7 +150,7 @@ describe('mission control', () => {
     // The retry is a what-if: it says so, and points to the rewrite for when it's all true.
     expect(await page.locator('#lab-report .whatif').textContent()).toMatch(/score would go \d+ → \d+.*If it’s all true/);
     expect(await page.locator(`#lab-report button[data-add="${skill}"]`).count()).toBe(0);
-    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/keywords matched went \d+ → \d+ of \d+/);
+    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/Keywords matched went \d+ → \d+ of \d+/);
     const rewrite = (await page.locator('#panel-proof').textContent()) ?? '';
     expect(rewrite).toContain(line || skill);
     await page.click('#lab-undo');
