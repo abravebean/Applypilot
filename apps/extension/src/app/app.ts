@@ -1,14 +1,11 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { formUrl } from '@applypilot/core/apply/form-url.ts';
-import { findEmployerBoard, type EmployerLookup } from '@applypilot/core/discovery/employer-lookup.ts';
-import { asEmployer, CATALOG, CATALOG_CHECKED, catalogFor, INDUSTRIES, verifyCatalogEntry } from '@applypilot/core/discovery/catalog.ts';
 import { formatPay } from '@applypilot/core/discovery/pay.ts';
-import { parseWorkdayUrl } from '@applypilot/core/discovery/sources/workday.ts';
 import type { Employer } from '@applypilot/core/config/schema.ts';
 import { parseResume, pdfLines, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { listApplications, markApplied, setApplicationStatus } from '../applications.ts';
 import { browseJobs, DEFAULT_FILTERS, isFresh, refreshFeed, setJobStatus, type FeedResult, type JobFilters } from '../feed.ts';
-import { addCatalogCompanies, addWorkdaySite, getConfig, getSetup, saveSetup, setEmployers } from '../profile.ts';
+import { getConfig, getSetup, saveSetup } from '../profile.ts';
 import { APPLICATION_STATUSES, chromeKV, deleteAllData, getJobs, getPrefs, getResumes, KEYS, postedOf, setPrefs, type ApplicationStatus, type KV, type StoredJob } from '../store.ts';
 import { resumeFileName, tailorJob } from '../tailor.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
@@ -63,7 +60,7 @@ const ago = (iso: string) => {
   const h = (Date.now() - Date.parse(iso)) / 3_600_000;
   return h < 1 ? 'just now' : h < 24 ? `${Math.round(h)}h ago` : `${Math.round(h / 24)}d ago`;
 };
-const STEPS = ['Your resume', 'Check it', 'Your answers', 'Where to look'];
+const STEPS = ['Your resume', 'Check it', 'Your answers'];
 const field = (name: string, label: string, value: unknown = '', attrs = '') =>
   `<label class="field"><span>${esc(label)}</span><input name="${name}" value="${esc(value)}" ${attrs}></label>`;
 const yesNo = (name: string, label: string, value: unknown) =>
@@ -71,21 +68,9 @@ const yesNo = (name: string, label: string, value: unknown) =>
     <label><input type="radio" name="${name}" value="yes" required${value === true ? ' checked' : ''}> Yes</label>
     <label><input type="radio" name="${name}" value="no"${value === false ? ' checked' : ''}> No</label></fieldset>`;
 
-function lookupList() {
-  if (!wiz.lookups.length) return '';
-  return `<ul class="lookups">${wiz.lookups
-    .map(
-      (l, i) => `<li>${
-        l.employer
-          ? `<label class="check"><input type="checkbox" data-pick="${i}"${l.picked === false ? '' : ' checked'}> <b>${esc(l.name)}</b> <span class="chip chip-good">${esc(l.employer.ats)}</span></label>`
-          : `<b>${esc(l.name)}</b> <span class="chip chip-neutral">not found</span>`
-      }<div class="subtle">${esc(l.note)}</div></li>`,
-    )
-    .join('')}</ul>`;
-}
 
 function viewSetup(): string {
-  title('Welcome to ApplyPilot', 'Four short steps. Everything comes from your resume and your own answers, and nothing is guessed.');
+  title('Welcome to ApplyPilot', 'Three short steps. Everything comes from your resume and your own answers, and nothing is guessed.');
   const d = wiz.draft;
   const v = wiz.v;
   const stepper = `<ol class="stepper">${STEPS.map((s, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'now' : ''}"><span>${i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
@@ -158,28 +143,6 @@ function viewSetup(): string {
       </div>
       <label class="check"><input type="checkbox" name="consent"${v['consent'] ? ' checked' : ''}> ApplyPilot may tick required "I agree to the privacy policy" boxes on application forms</label>
       <p class="subtle">Demographic questions (gender, race, veteran, disability) are always answered "decline to self-identify".</p>
-      <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Next</button></div>
-    </form>`;
-  } else {
-    const picks = catalogFor([...pick.industries]);
-    body = `<form class="card card-pad wiz" data-wiz="4">
-      <h2>Where should ApplyPilot look?</h2>
-      <p class="subtle">ApplyPilot already searches every company on the ApplyPilot jobs site for your titles. Companies you pick here are also read straight from their own job boards.</p>
-      <h3 class="wiz-h">Pick your fields</h3>
-      <div class="chips-row">${INDUSTRIES.map((i) => `<label class="pill"><input type="checkbox" data-industry="${esc(i)}"${pick.industries.has(i) ? ' checked' : ''}> ${esc(i)}</label>`).join('')}</div>
-      ${
-        picks.length
-          ? `<ul class="lookups catalog">${picks.map((c) => `<li><label class="check"><input type="checkbox" data-catalog="${esc(c.board)}"${pick.off.has(c.board) ? '' : ' checked'}> <b>${esc(c.name)}</b> <span class="subtle">${esc(c.industries.join(' · '))}</span></label></li>`).join('')}</ul>`
-          : pick.industries.size
-            ? '<p class="subtle">No companies in the built-in list for that field yet. Add your own below.</p>'
-            : ''
-      }
-      <p class="subtle">The built-in list covers companies with open job boards (checked ${esc(CATALOG_CHECKED)}); it's strongest for tech and startups. Hospitals, schools and big retailers often use systems ApplyPilot can't read, so add any company you want below.</p>
-      <h3 class="wiz-h">Any other companies</h3>
-      <p class="subtle">One per line. ApplyPilot finds their public Greenhouse, Lever or Ashby job boards.</p>
-      <label class="field"><span>Companies</span><textarea name="companies" rows="4" placeholder="Denver Health&#10;UCHealth">${esc(v['companies'] ?? '')}</textarea></label>
-      <div class="wiz-actions" style="justify-content:flex-start"><button class="btn" type="button" data-lookup>Find their job boards</button></div>
-      ${lookupList()}
       <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Finish setup</button></div>
     </form>`;
   }
@@ -201,32 +164,15 @@ async function readResume(form: HTMLFormElement) {
   const [city = '', state = ''] = draft.location.split(/,\s*/);
   const titles = [...new Set(draft.master.experience.map((e) => e.title).filter(Boolean))].slice(0, 3);
   wiz.draft = { ...draft, suggest: { firstName, lastName: rest.join(' '), city, state, titles } };
-  wiz.v = { companies: wiz.v['companies'] }; // a new resume keeps the companies already chosen
+  wiz.v = {};
 }
 
-async function lookup(text: string) {
-  const names = [...new Set(text.split(/\n|,/).map((x) => x.trim()).filter(Boolean))].slice(0, 20);
-  if (!names.length) throw new Error('Type at least one company name');
-  const known = new Set(wiz.lookups.map((l) => l.name.toLowerCase()));
-  const h = http();
-  for (const n of names.filter((x) => !known.has(x.toLowerCase()))) wiz.lookups.push(await findEmployerBoard(n, h));
-}
 
 async function finishSetup() {
   const v = wiz.v;
   const d = wiz.draft!;
-  // Names typed after the last "Find their job boards" are looked up too (known ones are skipped).
-  if (String(v['companies'] ?? '').trim()) await lookup(String(v['companies']));
-  const employers = wiz.lookups.filter((l) => l.employer && l.picked !== false).map((l) => l.employer!);
-  // Built-in companies are re-checked live before they're used; a board that moved is skipped.
-  const h = http();
-  const skipped: string[] = [];
-  for (const c of catalogFor([...pick.industries]).filter((c) => !pick.off.has(c.board))) {
-    if (employers.some((e) => e.ats === c.ats && e.board === c.board)) continue;
-    if (await verifyCatalogEntry(c, h)) employers.push(asEmployer(c));
-    else skipped.push(c.name);
-  }
-  if (skipped.length) toast(`Skipped ${skipped.join(', ')}: their job board couldn't be checked right now`, true);
+  // Jobs come from the ApplyPilot jobs site's list; the extension doesn't read companies' boards itself.
+  const employers: never[] = [];
   const name = `${v['firstName']} ${v['lastName']}`;
   const master = structuredClone(d.master);
   master.contact = { ...master.contact, name, email: v['email'], phone: v['phone'], location: `${v['city']}, ${v['state']}`, ...(v['linkedin'] ? { linkedin: v['linkedin'] } : {}) };
@@ -278,8 +224,6 @@ async function wizardSubmit(form: HTMLFormElement) {
       authorized: yn('authorized'), sponsorship: yn('sponsorship'), over18: yn('over18'), background: yn('background'), relocate: yn('relocate'),
       arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), consent: f.get('consent') === 'on',
     });
-  } else {
-    wiz.v['companies'] = f.get('companies');
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
@@ -309,7 +253,7 @@ async function runFeed() {
       const sub = $('#page-sub');
       if (sub && location.hash.startsWith('#/jobs')) sub.textContent = progress;
     });
-    toast(`${r.newJobs} new job${r.newJobs === 1 ? '' : 's'} from ${r.stats.companies} compan${r.stats.companies === 1 ? 'y' : 'ies'}`, r.errors.length > 0);
+    toast(`${r.newJobs} new job${r.newJobs === 1 ? '' : 's'} from the ApplyPilot job list`, r.errors.length > 0);
   } catch (err) {
     toast(`Couldn't finish the search: ${(err as Error).message}`, true);
   } finally {
@@ -328,9 +272,9 @@ function searchSummary(r: FeedResult | undefined, open: number, titles: string[]
     : '';
   if (open > 0 && !r.errors.length) return '';
   return `<div class="card card-pad search-summary">
-    <b>Last search:</b> ${companies} compan${companies === 1 ? 'y' : 'ies'} read · ${postings.toLocaleString()} open jobs.
+    <b>Last search:</b> ${postings.toLocaleString()} open jobs on the ApplyPilot job list.
     ${postings ? `${otherTitles.toLocaleString()} weren't for your titles (${esc(titles.join(', '))})${otherPlaces ? ` and ${otherPlaces.toLocaleString()} were outside ${esc(where)}` : ''}.` : ''}
-    ${open === 0 && postings > 0 ? `<div class="subtle" style="margin-top:6px">To see more: add more job titles or turn on remote jobs, or add companies that hire for your role.</div><div class="detail-actions"><a class="btn btn-sm" href="#/settings">Change titles or area</a></div>` : ''}
+    ${open === 0 && postings > 0 ? `<div class="subtle" style="margin-top:6px">To see more: add more job titles or turn on remote jobs.</div><div class="detail-actions"><a class="btn btn-sm" href="#/settings">Change titles or area</a></div>` : ''}
     ${errs}
   </div>`;
 }
@@ -374,7 +318,7 @@ async function viewJobs(): Promise<string> {
     ${select('sort', 'Sort', [['match', 'Best match'], ['newest', 'Newest'], ['pay', 'Highest pay']])}
   </div>`;
   if (!Object.keys(all).length) {
-    return `${summary}<div class="card empty"><strong>${feedBusy ? 'Looking for jobs…' : 'No matching jobs yet'}</strong>${feedBusy ? esc(progress) : 'Press Find new jobs, or add companies in Settings.'}</div>`;
+    return `${summary}<div class="card empty"><strong>${feedBusy ? 'Looking for jobs…' : 'No matching jobs yet'}</strong>${feedBusy ? esc(progress) : 'Press Find new jobs, or add more job titles in Settings.'}</div>`;
   }
   return `${summary}${bar}${
     jobs.length
@@ -456,21 +400,8 @@ async function viewApplications(): Promise<string> {
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
   const prefs = await getPrefs(kv);
-  title('Settings', 'Where ApplyPilot looks for jobs, alerts, and your data.');
+  title('Settings', 'What you\'re looking for, alerts, and your data.');
   return `<div class="grid two-col">
-    <div class="card card-pad">
-      <div class="card-head"><h2>Companies</h2><span class="subtle">${s.targets.employers.length}</span></div>
-      ${s.targets.employers.length ? `<ul class="lookups">${s.targets.employers.map((e, i) => `<li><b>${esc(e.name)}</b> <span class="chip chip-good">${esc(e.ats)}</span> <button class="btn btn-sm btn-ghost" type="button" data-remove-employer="${i}">Remove</button></li>`).join('')}</ul>` : '<div class="empty-sm">No companies yet.</div>'}
-      <label class="field"><span>Add companies, one per line</span><textarea id="add-companies" rows="3"></textarea></label>
-      <button class="btn" type="button" data-add-companies>Find and add</button>
-      <div id="add-result"></div>
-      <details class="table-toggle" id="workday-box"><summary>Add a Workday career site</summary>
-        <p class="subtle">Hospitals, schools and big employers often list jobs on Workday. Paste a link to the company's Workday jobs page (it looks like https://company.wd5.myworkdayjobs.com/Careers). ApplyPilot reads its public job list from this browser, slowly, and follows its robots.txt. Chrome asks you once to let it read that site. Applying there still needs your own Workday account; ApplyPilot never signs in for you.</p>
-        <label class="field"><span>Company name</span><input id="workday-name" maxlength="120" autocomplete="off"></label>
-        <label class="field"><span>Workday jobs link</span><input id="workday-link" type="url" placeholder="https://company.wd5.myworkdayjobs.com/Careers" autocomplete="off"></label>
-        <button class="btn" type="button" data-add-workday>Add Workday site</button>
-      </details>
-    </div>
     <form class="card card-pad" data-search-form>
       <div class="card-head"><h2>What you're looking for</h2></div>
       ${field('titles', 'Job titles, comma separated', s.targets.titles.join(', '), 'required')}
@@ -485,16 +416,8 @@ async function viewSettings(): Promise<string> {
       <p class="subtle">Applying in the first days after a job is posted gives you the best chance of an interview.</p>
     </div>
     <div class="card card-pad">
-      <div class="card-head"><h2>Companies by field</h2><span class="subtle">checked ${esc(CATALOG_CHECKED)}</span></div>
-      ${INDUSTRIES.map((i) => {
-        const cs = catalogFor([i]);
-        return `<details class="table-toggle"${prefs.industries.includes(i) ? ' open' : ''}><summary>${esc(i)} <span class="subtle">${cs.length}</span></summary>
-          <ul class="lookups">${cs.map((c) => `<li><b>${esc(c.name)}</b> ${s.targets.employers.some((e) => e.ats === c.ats && e.board === c.board) ? '<span class="chip chip-good">Added</span>' : `<button class="btn btn-sm" type="button" data-add-catalog="${esc(c.board)}">Add</button>`}</li>`).join('')}</ul></details>`;
-      }).join('')}
-    </div>
-    <div class="card card-pad">
       <div class="card-head"><h2>Your data</h2></div>
-      <p class="subtle">Your resume, answers, jobs and applications are kept only in this browser's storage on this computer. ApplyPilot reads public job boards and the ApplyPilot jobs site's job list, and sends nothing about you anywhere (the site's host sees which job files were downloaded, never your resume or answers). Your details reach an employer only when you submit their form yourself.</p>
+      <p class="subtle">Your resume, answers, jobs and applications are kept only in this browser's storage on this computer. ApplyPilot reads only the ApplyPilot jobs site's job list (it never reads companies' job boards itself), and sends nothing about you anywhere (the site's host sees which job files were downloaded, never your resume or answers). Your details reach an employer only when you submit their form yourself.</p>
       <p class="subtle">Looking for: ${esc(s.targets.titles.join(', '))} · ${esc(s.location.city)}, ${esc(s.location.state)}${s.targets.remoteUs ? ' or remote' : ''}</p>
       <button class="btn btn-ghost" type="button" data-redo-setup>Redo setup</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
@@ -539,23 +462,7 @@ document.addEventListener('click', async (e) => {
   const d = t.dataset;
   try {
     if (d['job']) location.hash = `#/job/${encodeURIComponent(d['job'])}`;
-    else if (d['industry']) {
-      const on = (t as HTMLInputElement).checked;
-      if (on) pick.industries.add(d['industry']);
-      else pick.industries.delete(d['industry']);
-      wiz.v['companies'] = $<HTMLTextAreaElement>('[name=companies]')?.value ?? wiz.v['companies'];
-      await render();
-    } else if (d['catalog']) {
-      if ((t as HTMLInputElement).checked) pick.off.delete(d['catalog']);
-      else pick.off.add(d['catalog']);
-    } else if (d['addCatalog']) {
-      const c = CATALOG.find((x) => x.board === d['addCatalog'])!;
-      t.setAttribute('disabled', '');
-      t.textContent = 'Checking…';
-      const r = await addCatalogCompanies(kv, [c], http());
-      toast(r.added.length ? `Added ${c.name}` : `Couldn't confirm ${c.name}'s job board right now`, !r.added.length);
-      await render();
-    } else if (d['alert'] !== undefined) {
+    else if (d['alert'] !== undefined) {
       await setPrefs(kv, { dailyAlert: (t as HTMLInputElement).checked });
       toast((t as HTMLInputElement).checked ? 'Daily alert on' : 'Daily alert off');
     }
@@ -579,57 +486,7 @@ document.addEventListener('click', async (e) => {
     } else if (d['wizBack'] !== undefined) {
       wiz.step = Math.max(1, wiz.step - 1);
       await render();
-    } else if (d['lookup'] !== undefined) {
-      wiz.v['companies'] = $<HTMLTextAreaElement>('[name=companies]')!.value;
-      t.setAttribute('disabled', '');
-      t.textContent = 'Looking…';
-      try {
-        await lookup(String(wiz.v['companies']));
-      } finally {
-        await render();
-      }
-    } else if (d['pick'] !== undefined) {
-      wiz.lookups[Number(d['pick'])]!.picked = (t as HTMLInputElement).checked;
-    } else if (d['addCompanies'] !== undefined) {
-      const names = $<HTMLTextAreaElement>('#add-companies')!.value.split(/\n|,/).map((x) => x.trim()).filter(Boolean).slice(0, 20);
-      if (!names.length) throw new Error('Type at least one company name');
-      t.setAttribute('disabled', '');
-      t.textContent = 'Looking…';
-      const h = http();
-      const found: EmployerLookup[] = [];
-      for (const n of names) found.push(await findEmployerBoard(n, h));
-      const s = (await getSetup(kv))!;
-      const have = s.targets.employers;
-      const add = found.flatMap((f) => (f.employer && !have.some((x) => x.ats === f.employer!.ats && x.board === f.employer!.board) ? [f.employer] : []));
-      if (add.length) await setEmployers(kv, [...have, ...add]);
-      await render();
-      $('#add-result')!.innerHTML = `<ul class="lookups">${found.map((f) => `<li><b>${esc(f.name)}</b> <span class="subtle">${esc(f.note)}</span></li>`).join('')}</ul>`;
-    } else if (d['addWorkday'] !== undefined) {
-      const name = $<HTMLInputElement>('#workday-name')!.value;
-      const site = parseWorkdayUrl($<HTMLInputElement>('#workday-link')!.value);
-      if (!site) throw new Error('That link isn’t a Workday career site (it looks like https://company.wd5.myworkdayjobs.com/Careers)');
-      if (!name.trim()) throw new Error('Type the company name');
-      // Asked first, while the click still counts as the person's: Chrome allows the request only then.
-      // Only this one company's site, never every Workday site.
-      const granted = await chrome.permissions.request({ origins: [`https://${site.host}/*`] });
-      if (!granted) throw new Error('ApplyPilot can’t read that site without your permission');
-      await addWorkdaySite(kv, name, $<HTMLInputElement>('#workday-link')!.value);
-      toast(`Added ${name.trim()}. Press Find new jobs to read it.`);
-      await render();
-    } else if (d['removeEmployer'] !== undefined) {
-      const s = (await getSetup(kv))!;
-      const gone = s.targets.employers[Number(d['removeEmployer'])];
-      const rest = s.targets.employers.filter((_, i) => i !== Number(d['removeEmployer']));
-      await setEmployers(kv, rest);
-      // A Workday site's read permission goes with it, unless another company in the list uses the same site.
-      const host = gone?.ats === 'workday' ? gone.workday?.host : undefined;
-      if (host && !rest.some((e) => e.workday?.host === host)) await chrome.permissions.remove({ origins: [`https://${host}/*`] }).catch(() => false);
-      await render();
     } else if (d['redoSetup'] !== undefined) {
-      // Keep the companies they already have; the last step shows them ticked.
-      const s = await getSetup(kv);
-      wiz.lookups = (s?.targets.employers ?? []).map((e) => ({ name: e.name, employer: e, note: 'Already in your list' }));
-      wiz.v = { companies: (s?.targets.employers ?? []).map((e) => e.name).join('\n') };
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {
       if (!confirm('Delete your resume, answers, jobs and applications from this browser? This cannot be undone.')) return;

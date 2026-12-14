@@ -9,7 +9,7 @@ import { boardFetch } from './helpers.ts';
 /**
  * The built extension, loaded unpacked into Chrome, used the way a new person would: a registered nurse sets
  * up from her PDF resume, finds jobs, opens one, downloads her tailored resume, and records that she applied.
- * Job-board API calls are answered by a local fake; nothing leaves this computer.
+ * The ApplyPilot site's shared job list is answered by a local fake; nothing leaves this computer, and no company job board is ever contacted.
  *
  * Needs a Chrome that can load unpacked extensions (Chromium or Chrome for Testing): set CHROME_PATH, or
  * Playwright's own Chromium is used. SCREENSHOTS=<folder> saves a screenshot of each step.
@@ -29,6 +29,8 @@ describe('extension, end to end', () => {
   };
   const boards = boardFetch();
   const errors: string[] = [];
+  // Any request to a company job board would be a bug: record it instead of answering.
+  const boardHits: string[] = [];
 
   beforeAll(async () => {
     if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -40,10 +42,14 @@ describe('extension, end to end', () => {
       acceptDownloads: true,
       args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--no-proxy-server'],
     });
-    // The only network the extension uses: the public job-board APIs. Answer them locally.
-    await ctx.route(/^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com|applypilot\.kevinvtran\.dev)\//, async (route) => {
+    // The only network the extension uses: the ApplyPilot site's shared job list. Answer it locally.
+    await ctx.route(/^https:\/\/applypilot\.kevinvtran\.dev\//, async (route) => {
       const res = await boards(route.request().url());
       await route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() });
+    });
+    await ctx.route(/boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com|myworkday/, async (route) => {
+      boardHits.push(route.request().url());
+      await route.abort();
     });
     let [sw] = ctx.serviceWorkers();
     sw ??= await ctx.waitForEvent('serviceworker');
@@ -81,6 +87,7 @@ describe('extension, end to end', () => {
 
   it('asks only what she can answer', async () => {
     await page.waitForSelector('form[data-wiz="3"]');
+    expect(await page.textContent('form[data-wiz="3"] button[type=submit]')).toBe('Finish setup');
     for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
     await page.check('[name=arr][value=onsite]');
     await page.check('[name=consent]');
@@ -88,27 +95,13 @@ describe('extension, end to end', () => {
     await page.click('form[data-wiz="3"] button[type=submit]');
   });
 
-  it('finds the company board and finishes setup, then pulls her jobs', async () => {
-    await page.waitForSelector('form[data-wiz="4"]');
-    // Pick a field: the built-in list offers its companies, all ticked.
-    await page.click('[data-industry="Healthcare"]');
-    await page.waitForSelector('[data-catalog="oscar"]');
-    expect(await page.isChecked('[data-catalog="zocdoc"]')).toBe(true);
-    await page.click('[data-catalog="zocdoc"]'); // she unticks one
-    await page.fill('[name=companies]', 'Denver Health\nNowhere Clinic Group');
-    await page.click('[data-lookup]');
-    await page.waitForSelector('.lookups:not(.catalog)');
-    expect(await page.textContent('.lookups:not(.catalog)')).toMatch(/Denver Health.*greenhouse.*Nowhere Clinic Group.*not found/s);
-    await shot('companies');
-    await page.click('form[data-wiz="4"] button[type=submit]');
+  it('finishes setup in three steps, then pulls her jobs from the shared list', async () => {
     await page.waitForSelector('.feed-row');
     await page.waitForFunction(() => document.querySelectorAll('.feed-row').length === 2);
     const rows = await page.$$eval('.feed-row .row-title', (els) => els.map((e) => e.textContent));
     expect(rows).toEqual(['Registered Nurse - Telemetry', 'Registered Nurse - Medical Surgical']);
     expect(await page.textContent('.feed-row')).toMatch(/\$38\.50–\$52\/hr/); // pay the posting states
-    // Oscar Health was checked live and added; Zocdoc was unticked, so never contacted.
-    expect(boards.calls).toContain('https://boards-api.greenhouse.io/v1/boards/oscar');
-    expect(boards.calls.some((u) => u.includes('/zocdoc'))).toBe(false);
+    expect(boards.calls).toContain('https://applypilot.kevinvtran.dev/data/index.json');
     await shot('jobs');
     // Filters: nothing in the last 24 hours here (the postings are older), then back to any time.
     await page.selectOption('[data-filter="postedWithinDays"]', '1');
@@ -161,25 +154,19 @@ describe('extension, end to end', () => {
     await shot('applications');
     const stored = await page.evaluate(() => chrome.storage.local.get(null));
     expect(Object.keys(stored).sort()).toEqual(['applications', 'feedMeta', 'jobs', 'prefs', 'resumes', 'setup']);
-    expect((stored['applications'] as Record<string, { status: string }>)['greenhouse:101']!.status).toBe('interview');
+    expect((stored['applications'] as Record<string, { status: string }>)['index:dh-101']!.status).toBe('interview');
   });
 
-  it('settings: companies by field, and the daily alert switch', async () => {
+  it('settings: the daily alert switch', async () => {
     await page.goto(`chrome-extension://${extId}/app.html#/settings`);
     await page.waitForSelector('[data-alert]');
     expect(await page.isChecked('[data-alert]')).toBe(true);
     await page.click('[data-alert]');
     await page.waitForSelector('text=Daily alert off');
-    expect(await page.textContent('#view')).toMatch(/Oscar Health\s*Added/);
-    // A Workday site is added from its link; anything else is refused before Chrome is asked for anything.
-    await page.click('#workday-box summary');
-    await page.fill('#workday-name', 'Somewhere Else');
-    await page.fill('#workday-link', 'https://www.linkedin.com/jobs/view/123');
-    await page.click('[data-add-workday]');
-    await page.waitForSelector('text=That link isn’t a Workday career site');
+    expect(await page.textContent('#view')).not.toMatch(/Workday|Companies by field/);
     await shot('settings');
     const prefs = (await page.evaluate(() => chrome.storage.local.get('prefs')))['prefs'] as { dailyAlert: boolean; industries: string[] };
-    expect(prefs).toEqual({ industries: ['Healthcare'], dailyAlert: false });
+    expect(prefs).toEqual({ industries: [], dailyAlert: false });
     const alarms = await page.evaluate(() => chrome.alarms.getAll());
     expect(alarms.map((a) => a.name)).toEqual(['daily-feed']);
   });
@@ -187,12 +174,12 @@ describe('extension, end to end', () => {
   it('Find new jobs: shows progress, and when nothing matches says why and how to fix it', async () => {
     await page.goto(`chrome-extension://${extId}/app.html#/settings`);
     await page.waitForSelector('[data-search-form]');
-    // Titles nobody on this board is hiring for: the search must say so, not look like nothing happened.
+    // Titles nobody on the shared list is hiring for: the search must say so, not look like nothing happened.
     await page.fill('[data-search-form] [name=titles]', 'Pharmacist');
     await page.click('[data-search-form] button[type=submit]');
     await page.waitForSelector('.search-summary', { timeout: 30_000 });
     const text = await page.textContent('.search-summary');
-    expect(text).toMatch(/2 companies read · 4 open jobs/);
+    expect(text).toMatch(/4 open jobs/);
     expect(text).toMatch(/weren't for your titles \(Pharmacist\)/);
     await shot('nothing-matched');
     // Back to her titles; the button itself finds them again.
@@ -203,7 +190,7 @@ describe('extension, end to end', () => {
     await page.waitForSelector('[data-refresh]:not([disabled])', { timeout: 30_000 });
     await page.click('[data-refresh]');
     await page.waitForSelector('[data-refresh]:not([disabled])', { timeout: 30_000 });
-    await page.waitForSelector('text=/new jobs? from 2 companies/');
+    await page.waitForSelector('text=/new jobs? from/');
     expect(await page.$$eval('.feed-row', (r) => r.length)).toBeGreaterThan(0);
   });
 
@@ -262,9 +249,10 @@ describe('extension, end to end', () => {
     await form.close();
   });
 
-  it('only ever called the public job-board APIs, and threw no page errors', () => {
+  it('only ever called the ApplyPilot site, never a company job board, and threw no page errors', () => {
     expect(boards.calls.length).toBeGreaterThan(0);
-    expect(boards.calls.every((u) => /^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com|applypilot\.kevinvtran\.dev)\//.test(u))).toBe(true);
+    expect(boards.calls.every((u) => u.startsWith('https://applypilot.kevinvtran.dev/'))).toBe(true);
+    expect(boardHits).toEqual([]);
     expect(errors).toEqual([]);
   });
 });

@@ -84,11 +84,27 @@ export function siteFiles(jobs: SiteJob[], day = '2026-12-08'): Map<string, unkn
   return files;
 }
 
+const unescape = (html: string) => html.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const plain = (html: string) =>
+  unescape(html)
+    .replace(/<li>/g, '- ')
+    .replace(/<\/(p|li|h3|ul)>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .trim();
+
+/** The nurse jobs as the site lists them: ids "dh-101", and so on (stored in the extension as "index:dh-101"). */
+export const NURSE_SITE_JOBS: SiteJob[] = NURSE_JOBS.map((j) => ({
+  job: { id: `dh-${j.id}`, title: j.title, company: 'Denver Health', location: j.location.name, posted: j.first_published.slice(0, 10) },
+  description: plain(j.content),
+  url: j.absolute_url,
+  ats: 'greenhouse',
+}));
+
 /**
- * Answers the public job-board APIs for a fictional "Denver Health", and the ApplyPilot site's shared index
- * (empty unless `site` names jobs); everything else is a 404.
+ * Answers the ApplyPilot site's shared index and job files (the nurse jobs unless `site` names others); everything
+ * else, including every company job board, is a 404. `calls` lists every URL asked for.
  */
-export function boardFetch(jobs = NURSE_JOBS, site: SiteJob[] = []): typeof fetch & { calls: string[] } {
+export function boardFetch(site: SiteJob[] = NURSE_SITE_JOBS): typeof fetch & { calls: string[] } {
   const files = siteFiles(site);
   const calls: string[] = [];
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -96,13 +112,6 @@ export function boardFetch(jobs = NURSE_JOBS, site: SiteJob[] = []): typeof fetc
     const url = String(input instanceof Request ? input.url : input);
     calls.push(url);
     if (files.has(url)) return json(files.get(url));
-    if (url === 'https://boards-api.greenhouse.io/v1/boards/denverhealth') return json({ name: 'Denver Health' });
-    if (url.startsWith('https://boards-api.greenhouse.io/v1/boards/denverhealth/jobs')) return json({ jobs });
-    if (url.startsWith('https://api.lever.co/v0/postings/frontrangeclinics')) return json([{ id: 'x' }]);
-    // Built-in list: Oscar Health is still its own board; SpaceX's board now reports another name.
-    if (url === 'https://boards-api.greenhouse.io/v1/boards/oscar') return json({ name: 'Oscar Health' });
-    if (url.startsWith('https://boards-api.greenhouse.io/v1/boards/oscar/jobs')) return json({ jobs: [] });
-    if (url === 'https://boards-api.greenhouse.io/v1/boards/spacex') return json({ name: 'Someone Else Inc' });
     return json({ status: 404 }, 404);
   }) as typeof fetch & { calls: string[] };
   f.calls = calls;
