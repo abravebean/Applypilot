@@ -83,7 +83,11 @@ describe('mission control', () => {
     for (const p of ['skills', 'odds', 'evidence', 'optimizer', 'proof', 'writer', 'pilot']) expect(await page.locator(`.p-${p}`).count()).toBe(1);
     // Too technical for most people: the strategy swarm and critic panels are gone.
     for (const p of ['swarm', 'critic']) expect(await page.locator(`.p-${p}`).count()).toBe(0);
-    expect(await page.locator('.p-proof .pill').textContent()).toBe('validator passed');
+    expect(await page.locator('.p-proof .pill').textContent()).toBe('✓ all your own words');
+    // Each result reads at a glance: a heading and one line; the details fold away.
+    expect(await page.locator('.p-pilot .glance').textContent()).toMatch(/^\d+ filled for you · \d+ for you to answer$/);
+    expect(await page.locator('.p-evidence details.tech').getAttribute('open')).toBeNull();
+    expect(await page.locator('.arena-say').textContent()).toContain('review your resume against this job');
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
     // Three plain numbers: match score, keywords on the resume, interview chances.
@@ -143,6 +147,8 @@ describe('mission control', () => {
     await page.click('#lab-retry');
     await page.waitForFunction((s) => document.querySelector('#lab-report .added')?.textContent?.includes(s), skill, { timeout: 20_000 });
     await done(page);
+    // The retry is a what-if: it says so, and points to the rewrite for when it's all true.
+    expect(await page.locator('#lab-report .whatif').textContent()).toMatch(/score would go \d+ → \d+.*If it’s all true/);
     expect(await page.locator(`#lab-report button[data-add="${skill}"]`).count()).toBe(0);
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/keywords matched went \d+ → \d+ of \d+/);
     const rewrite = (await page.locator('#panel-proof').textContent()) ?? '';
@@ -164,7 +170,7 @@ describe('mission control', () => {
     if (proofLine) await judged.locator('button[data-judge="yes"]').click();
     await page.click('#lab-report a.rewrite');
     await page.waitForSelector('#panel-proof.flash', { timeout: 30_000 });
-    expect(await page.locator('#panel-proof.flash h3').textContent()).toContain('Resume rewrite');
+    expect(await page.locator('#panel-proof.flash h3').textContent()).toContain('Your new resume');
     if (proofLine) expect(await page.locator('#panel-proof').textContent()).toContain(proofLine);
     expect(await page.locator('#lab-pdf-note').textContent()).toMatch(/Saves as [A-Za-z]+_[A-Za-z]+_Resume\.pdf/);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#lab-pdf')]);
@@ -172,6 +178,7 @@ describe('mission control', () => {
     // The evidence matrix shows its first five rows; the rest open on request.
     const rows = page.locator('.p-evidence .heat tbody tr');
     const total = await rows.count();
+    await page.click('.p-evidence details.tech > summary'); // folded away as technical
     if (total > 5) {
       expect(await page.locator('.p-evidence .heat tbody tr:visible').count()).toBe(5);
       await page.click('.p-evidence .heat-all');
