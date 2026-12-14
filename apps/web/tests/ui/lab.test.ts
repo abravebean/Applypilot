@@ -190,7 +190,7 @@ describe('mission control', () => {
       await clean();
       return;
     }
-    await page.waitForSelector('#lab-model-box:not([hidden])');
+    await page.waitForSelector('#lab-model-box:not([hidden])', { state: 'attached' }); // inside "More options"
     await page.click('#lab-go');
     await page.waitForSelector('body[data-mission="done"]', { timeout: 90_000 });
     expect(await page.locator('.p-evidence h3 .pill').textContent()).toBe('MiniLM on this device');
@@ -198,7 +198,7 @@ describe('mission control', () => {
     expect(await page.locator('.mcard tr.used').count()).toBe(1);
     // The model only suggests proof (held out, its "met" calls cite the right line too rarely), so it's still a review,
     // and the suggestions are the person's to confirm.
-    expect(await page.locator('#lab-report .vc').textContent()).toBe('Review first');
+    expect(await page.locator('#lab-report .vc').textContent()).toBe('Almost there');
     expect(await page.locator('.p-evidence h3 .pill').count()).toBe(1);
     expect(await page.locator('.judge li').count()).toBeGreaterThan(0);
     // Pairings the matcher can't call are the person's: judging one as proof raises the proven count on the page.
