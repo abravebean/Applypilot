@@ -6,7 +6,7 @@ import type { MatchProfile } from '../match.ts';
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -67,7 +67,11 @@ export function deleteEverything() {
   }
 }
 
-export function boot(): { base: string; day: string; ext?: string } {
+/** Name and email from "Continue with Google", kept only in this browser to fill the profile. */
+export const getGoogle = () => read<{ name: string; email: string }>(KEYS.google);
+export const saveGoogle = (g: { name: string; email: string }) => write(KEYS.google, g);
+
+export function boot(): { base: string; day: string; ext?: string; google?: string } {
   try {
     return JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
   } catch {

@@ -4,20 +4,47 @@ import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/
 import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { esc } from '../shared.ts';
 import { DATE, resumeProblems } from '../resume-checks.ts';
-import { boot, deleteEverything, getProfile, getResume, saveProfile, saveResume } from './local.ts';
+import { boot, deleteEverything, getGoogle, getProfile, getResume, saveGoogle, saveProfile, saveResume } from './local.ts';
+import { showGoogleButton } from './google.ts';
 
-const { base } = boot();
+const { base, google } = boot();
 const root = document.getElementById('resume-root')!;
 const MAX_BYTES = 10 * 1024 * 1024;
 
+/** Optional: fill name and email from Google first. Google's script loads only after this button is pressed. */
+function googleBox(): string {
+  if (!google) return '';
+  const g = getGoogle();
+  return `<div class="card g-setup">${g ? `<p class="ok small" role="status">Using ${esc(g.name || g.email)}${g.name && g.email ? ` (${esc(g.email)})` : ''} from Google. Now choose your resume.</p>` : `<p class="small"><strong>Set up faster with Google</strong> <span class="muted">(optional)</span>: fills your name and email. Only those two are kept, in this browser.</p><div id="g-slot"><button type="button" class="btn ghost" id="g-start">Continue with Google</button></div>`}</div>`;
+}
+function wireGoogle() {
+  const start = root.querySelector<HTMLButtonElement>('#g-start');
+  if (!start || !google) return;
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    start.textContent = 'Loading Google…';
+    try {
+      await showGoogleButton(google, root.querySelector<HTMLElement>('#g-slot')!, (p) => {
+        saveGoogle(p);
+        pickView();
+      });
+    } catch (e) {
+      start.disabled = false;
+      start.textContent = 'Continue with Google';
+      root.querySelector('#g-slot')!.insertAdjacentHTML('beforeend', `<p class="error" role="alert">${esc((e as Error).message)}</p>`);
+    }
+  });
+}
+
 function pickView(error = '') {
-  root.innerHTML = `
+  root.innerHTML = `${googleBox()}
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf"><span class="btn solid">Choose resume PDF</span></label>
 <p class="muted small">Read in this browser; the file itself isn’t kept. What you confirm next (your resume’s text, used for matching and tailored resumes) is saved only in this browser.</p>
 <details><summary>No PDF? Paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 </div>`;
+  wireGoogle();
   root.querySelector<HTMLInputElement>('#pdf')!.addEventListener('change', async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -150,7 +177,9 @@ function tailorFields(m: MasterResume | null, saved: boolean): string {
   if (!m) {
     return `<fieldset><legend>Tailored resumes</legend><p class="small">To build a one-page resume for a job from your own resume, <button class="linkish" type="button" data-replace>add your resume again</button>. Your current matching profile stays as it is until you save.</p></fieldset>`;
   }
-  const c = m.contact;
+  // Google's name and email fill what the resume leaves blank; the resume's own wins.
+  const g = getGoogle();
+  const c = { ...m.contact, name: m.contact.name || g?.name || '', email: m.contact.email || g?.email || '' };
   const roles = m.experience.length;
   const lines = [...m.experience, ...m.projects].reduce((n, x) => n + x.bullets.length, 0);
   const problems = resumeProblems(m);
