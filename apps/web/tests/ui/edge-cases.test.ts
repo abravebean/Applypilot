@@ -69,6 +69,24 @@ describe('edge cases', () => {
     await clean();
   });
 
+  it('the job page lists missing keywords and adds only the ones the person picks or pastes to their resume', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const add = page.locator('#kw-add');
+    expect(await add.isDisabled()).toBe(true);
+    await page.fill('#kw-paste', 'Zyxcorp Toolkit, Qwerty Studio');
+    expect(await add.isDisabled()).toBe(false);
+    await add.click();
+    await page.waitForSelector('#kw-note:has-text("Added 2")');
+    const skills = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.skills.find((g: { category: string }) => g.category === 'Added by you').items);
+    expect(skills).toEqual(['Zyxcorp Toolkit', 'Qwerty Studio']);
+    await clean();
+  });
+
   it('pressing Save while a resume is being tailored doesn\'t interrupt it', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);
