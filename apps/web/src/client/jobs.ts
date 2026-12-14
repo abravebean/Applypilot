@@ -246,6 +246,13 @@ async function load() {
     const n = new Map<string, number>();
     for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
     knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
+    // The most common job titles: the search box suggests from these as you type ("soft" → Software Engineer…).
+    const t = new Map<string, number>();
+    for (const j of jobs) {
+      const title = j.title.replace(/\s*([(\[,]|\s[–—|-]\s).*$/, '').trim();
+      if (title.length >= 3 && title.length <= 60) t.set(title, (t.get(title) ?? 0) + 1);
+    }
+    document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
     const dl = document.getElementById('city-list')!;
     dl.innerHTML = knownPlaces.map((p) => `<option value="${esc(p)}"></option>`).join('');
     fieldOrder = FIELDS.filter((x) => jobs.some((j) => j.field === x)).sort((a, b) => count(b) - count(a));

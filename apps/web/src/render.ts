@@ -6,11 +6,20 @@ export function initials(company: string): string {
   return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
 }
 
-/** A stable soft colour per company for its initials badge (no logos are copied from anyone). */
+/** A stable soft colour per company for its initials badge (shown when no logo is known). */
 export function hue(company: string): number {
   let h = 0;
   for (const c of company) h = (h * 31 + c.charCodeAt(0)) % 360;
   return h;
+}
+
+/**
+ * The company badge: its own logo (saved from its job board, served from this site) or its initials. Rows ranked by
+ * the visitor's resume never load logos: which images a page asks for would tell the host how the resume matched.
+ */
+export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowImage = true): string {
+  if (allowImage && j.logo) return `<span class="logo img" aria-hidden="true"><img src="${base}logos/${esc(j.logo)}" alt="" width="28" height="28" loading="lazy" decoding="async"></span>`;
+  return `<span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
 }
 
 export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean }, state?: 'saved' | 'applied'): string {
@@ -20,7 +29,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
     : '';
   const mark = state ? `<span class="mark ${state}">${state === 'applied' ? 'Applied' : 'Saved'}</span>` : '';
   return `<li class="row"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
-<span class="c-role"><span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span><span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}</span></span></span>
+<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}</span></span></span>
 <span class="c-company">${esc(j.company)}</span>
 <span class="c-loc">${esc(locationLabel(j))}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
 <span class="c-type">${jobType(j)}</span>

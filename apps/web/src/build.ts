@@ -98,6 +98,22 @@ const PLACEHOLDER = /^\s*(default job template|job template|general application|
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
 const indexed = dedupeJobs(all.filter((j) => !PLACEHOLDER.test(j.title)));
 const jobs = indexed.map((j) => toJob(j, today));
+const usedLogos = new Set<string>();
+// Company logos saved by scripts/fetch-logos.ts from each company's own job board, served from this site.
+{
+  const logoDir = join(stateDir, 'logos');
+  const logoIndex = join(logoDir, 'logos.json');
+  const known: Record<string, { file: string | null }> = existsSync(logoIndex) ? JSON.parse(readFileSync(logoIndex, 'utf8')) : {};
+  const used = usedLogos;
+  for (const j of jobs) {
+    const file = known[j.company]?.file;
+    if (file && /^[0-9a-f]{16}\.(png|jpg|webp|gif)$/.test(file) && existsSync(join(logoDir, file))) {
+      j.logo = file;
+      used.add(file);
+    }
+  }
+  console.log(`logos: ${used.size} companies`);
+}
 const companies = new Map<string, number>();
 for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) + 1);
 // "New this week": posted (or first appeared on a board already being read) within the last 7 days.
@@ -195,7 +211,7 @@ const jobsBody = `
 <section class="wrap board">
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
-<input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off">
+<input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
 <label class="exact small" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1"> Exact title</label>
 <select id="region" name="region" aria-label="Where"><option value="us">United States + remote</option><option value="any">Everywhere</option></select>
 <button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">All filters</button>
@@ -476,7 +492,7 @@ write(
     path: '/bot/',
     body: `<article class="wrap narrow prose"><h1>ApplyPilotBot</h1>
 <p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
-<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs, and companies' public Workday career sites.</li>
+<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs, and companies' public Workday career sites. Once per company it also reads the company's public Greenhouse, Lever or Ashby job board page to save the logo shown there; the jobs list serves that copy from this site, so visitors' browsers never ask anyone else for it.</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
 <li>It reads each company at most once a day, with pauses between requests: at most two requests in flight per job-board provider, and one request every 3 seconds across all Workday sites. It backs off when a server is busy or rate-limits it.</li>
 <li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>
@@ -510,6 +526,10 @@ if (SITE_URL) {
 }
 writeFileSync(join(out, '.nojekyll'), '');
 cpSync(join(here, '../static'), out, { recursive: true });
+if (usedLogos.size) {
+  mkdirSync(join(out, 'logos'), { recursive: true });
+  for (const f of usedLogos) cpSync(join(stateDir, 'logos', f), join(out, 'logos', f));
+}
 
 // On-device sentence model for Mission control: copied only when scripts/fetch-model.py has produced it (CI does).
 // Its card and the SHA-256 of every file it needs are written into lab.js, which checks each file before use.

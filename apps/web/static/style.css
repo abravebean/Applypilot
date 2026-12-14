@@ -772,3 +772,5 @@ body[data-mission] .stg li { animation: none; }
 .feedback select, .feedback textarea, .feedback input { font: 15px var(--sans); padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
 .feedback button { justify-self: start; margin-top: 8px; }
 .feedback .hp { position: absolute; left: -9999px; width: 1px; height: 1px; }
+
+.logo.img { background: #fff; padding: 0; overflow: hidden; } .logo.img img { width: 100%; height: 100%; object-fit: contain; display: block; }

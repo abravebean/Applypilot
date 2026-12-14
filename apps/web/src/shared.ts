@@ -19,6 +19,8 @@ export interface Job {
   location: string;
   /** Number of other locations. */
   moreLocations: number;
+  /** The company's logo file under logos/, saved from its own job board, when there is one. */
+  logo?: string;
   states: string[];
   country: 'us' | 'intl' | 'mixed' | 'unknown';
   workplace: Workplace;
@@ -46,6 +48,8 @@ export interface IndexFile {
   /** Day the index was built (yyyy-mm-dd). */
   day: string;
   companies: string[];
+  /** Logo file per company, same order as companies ('' for none); absent in older indexes. */
+  logos?: string[];
   places: string[];
   jobs: Row[];
 }
@@ -89,7 +93,8 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     // Most jobs have one location: the column is left off rather than shipping 80k empty lists.
     ...(j.otherPlaces.length ? [j.otherPlaces.map((x) => idx(placeIdx, places, x))] : []),
   ] as Row);
-  return { v: 1, day, companies, places, jobs: rows };
+  const logoOf = new Map(jobs.filter((j) => j.logo).map((j) => [j.company, j.logo!]));
+  return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, jobs: rows };
 }
 
 export function decodeIndex(file: IndexFile): Job[] {
@@ -97,6 +102,7 @@ export function decodeIndex(file: IndexFile): Job[] {
     id: r[0],
     title: r[1],
     company: file.companies[r[2]] ?? '',
+    ...(file.logos?.[r[2]] ? { logo: file.logos[r[2]] } : {}),
     location: r[3],
     moreLocations: r[4],
     states: r[5] ? r[5].split(' ') : [],

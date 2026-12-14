@@ -126,6 +126,17 @@ jobs:
           case "$ONLY" in '') ;; greenhouse|lever|ashby|workable|workday) only=(--only "$ONLY");; *) echo "unknown board system: $ONLY"; exit 1;; esac
           node apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget" "${only[@]}"
 
+      - name: Save company logos
+        # Once per company, from its own Greenhouse/Lever/Ashby board page; kept in the crawl state and shrunk to
+        # 64 px thumbnails. A failure here never blocks the site: companies without a logo show their initials.
+        if: steps.crawl.outcome == 'success'
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick >/dev/null)
+          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 10
+
       - name: Save crawl state
         # Saved even if a later step fails, but only when this run crawled (pushes change nothing).
         if: always() && steps.crawl.outcome != 'skipped' && steps.crawl.outcome != ''
