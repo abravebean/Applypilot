@@ -17,6 +17,16 @@ const rows = (page: Page) => page.locator('.row-link').allTextContents();
 const query = (page: Page) => new URL(page.url()).searchParams;
 
 describe('jobs list', () => {
+  it('filters: Workplace, Posted and Level first, in smaller text than the job titles', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    const legends = (await page.locator('#filters legend').allTextContents()).map((t) => t.trim().split(/\s/)[0]);
+    expect(legends.slice(0, 6)).toEqual(['Workplace', 'Posted', 'Level', 'Category', 'Role', 'City']);
+    const px = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(await px('#filters .opt')).toBeLessThan(await px('.row-link .title'));
+    await clean();
+  });
+
   it('loads every US + remote job, 50 at a time, and pages with "Show more"', async () => {
     const { page, clean } = await open(browser, '/');
     const total = await listReady(page);

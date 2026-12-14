@@ -719,7 +719,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     }
     if (call === 'apply') why.push(`Evidence mapper: ${mapped.coverage!.met} of ${mapped.coverage!.total} requirements proven${mapped.coverage!.unsure ? `, ${mapped.coverage!.unsure} for you to judge` : ''}`, `Validator: all ${proof.provenance.length} lines verified`);
     const left = form.filter((r) => r.outcome === 'asks-you').length;
-    const text = { apply: 'Strong match. The application is ready for your review', review: 'Worth a look, but read the flags first', skip: 'Skip this one' }[call];
+    const text = { apply: 'You can apply. Look over your new resume first', review: 'Fix the few things below, then apply', skip: 'This job asks for things your resume doesn’t show' }[call];
     log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
     log('think', `${left} question${left === 1 ? '' : 's'} wait for the person. Nothing was submitted, and nothing can be from here.`);
     return { value: { call, text, why, left }, headline: text, status: call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok' };
