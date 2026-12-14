@@ -2,6 +2,7 @@
  * Resume matching, run only in the visitor's browser. The profile it uses is built from their resume on
  * their device and saved only in that browser's storage; the site never receives it.
  */
+import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
@@ -44,6 +45,27 @@ export function profileFromDraft(d: ResumeDraft): MatchProfile {
     states: [],
     remoteOk: true,
   };
+}
+
+export type SkillSource = 'skills' | 'experience' | 'projects';
+
+/**
+ * Where on the resume each skill shows up: its Skills list, the work experience, or the projects. A skill can
+ * be in several. Same detection as `profileFromDraft`, just run on each section's own text.
+ */
+export function skillSources(m: MasterResume): Map<string, Set<SkillSource>> {
+  const items = m.skills.flatMap((s) => s.items).filter(Boolean);
+  const defs = resumeSkillDefs(items);
+  const parts: Array<[SkillSource, string]> = [
+    ['skills', items.join('\n')],
+    ['experience', m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]).join('\n')],
+    ['projects', m.projects.flatMap((p) => [p.name, ...p.bullets.map((b) => b.text)]).join('\n')],
+  ];
+  const out = new Map<string, Set<SkillSource>>();
+  for (const [source, text] of parts) {
+    for (const name of findSkills(text, defs)) out.set(name, (out.get(name) ?? new Set()).add(source));
+  }
+  return out;
 }
 
 const LEVEL_WORDS = /\b(senior|sr|junior|jr|lead|principal|staff|intern|associate|assistant|i{1,3}|iv|\d)\b/gi;
