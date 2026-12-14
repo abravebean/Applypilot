@@ -435,7 +435,7 @@ body:has(.lab) .top .btn.ghost { background: transparent; color: #e6e9ff; border
 .wall .btn[disabled] { background: #3b1d2a; color: #fecaca; border: 1px dashed #f87171; cursor: not-allowed; }
 .lab .btn:not(.solid):not(.launch) { background: transparent; border-color: var(--ll); color: var(--lt); }
 .lab .btn.solid { background: #fff; color: #1e1b4b; }
-.lab-how { margin-top: 40px; color: var(--lt2); } .lab-how h2 { color: var(--lt); font-size: 20px; } .lab-how li { margin: 8px 0; } .lab-how strong { color: var(--lt); }
+.lab-how { margin-top: 40px; color: var(--lt2); } .lab-how summary, .lab-trace-box > summary { color: var(--lt); font-size: 16px; font-weight: 600; cursor: pointer; } .lab-trace-box { margin: 12px 0; } .lab-how li { margin: 8px 0; } .lab-how strong { color: var(--lt); }
 @media (max-width: 980px) { .pipe { grid-template-columns: 1fr 1fr; } .stg::after { content: none !important; } .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lab-panels { grid-template-columns: minmax(0, 1fr); } .opt, .crit { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
   .lab { padding-top: 24px; } .lab-hero h1 { font-size: 36px; } .lab .lede { font-size: 16px; }
@@ -724,8 +724,6 @@ body[data-mission] .stg li { animation: none; }
 @keyframes bl-in { 0% { opacity: 0; transform: translateX(40px) skewX(-12deg); } 100% { opacity: 1; transform: none; } }
 @media (max-width: 600px) { .bl-svg { width: 78px; } }
 @media (prefers-reduced-motion: reduce) { .wd-svg, .wd-eyes, .blade { animation: none; } }
-.arena-intro { margin: 0 0 8px; font-size: 14px; color: #c7d2fe; }
-.arena-intro .jp { color: #22d3ee; font-weight: 700; margin-right: 4px; text-shadow: 0 0 8px rgba(34,211,238,.6); }
 .gapcard button.chip { font: inherit; font-size: 12px; cursor: pointer; transition: transform .15s, box-shadow .15s; }
 .gapcard button.chip:hover { transform: translateY(-1px); box-shadow: 0 0 10px rgba(232,121,249,.4); }
 .gapcard button.chip[aria-pressed="true"] { background: rgba(52,211,153,.18); color: #bbf7d0; border-color: #34d399; }

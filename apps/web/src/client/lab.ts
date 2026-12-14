@@ -358,7 +358,7 @@ function onHeatAll(e: Event) {
 function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>${m.coverage.byModel ? 'The matcher can’t tell whether these lines prove what is asked, so it leaves them to you instead of guessing.' : `The model picked the likeliest line for each requirement, but held out its “met” calls cited the right line only ${pct(m.coverage.precision)} of the time, so it decides none of them. Your answers count; its guesses don’t.`}</p></div>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Your call</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>Is each line proof of the requirement? Only your answers count.</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
     return `<li><span class="pq">${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa">${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Is this proof?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="false">Proof</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">Not proof</button></span></li>`;
@@ -598,13 +598,13 @@ function report(m: Mission, fast: boolean) {
   // One line of "so what": what changed against the default, and what is left for the person.
   const pv = m.critic.proven;
   const takeaway = [
-    !m.critic.usable && m.coverage ? `<strong>${m.coverage.unsure} suggested proofs to confirm below</strong>: the model finds the likely line, you decide if it proves the requirement` : '',
+    !m.critic.usable && m.coverage ? `<strong>${m.coverage.unsure} to confirm below</strong>` : '',
     m.critic.usable ? `<strong class="${pv.after > pv.before ? 'up' : ''}">${pv.before} → ${pv.after} of ${pv.total} requirements proven on the page</strong>${pv.possible > pv.after ? ` (the resume can prove ${pv.possible})` : ''}` : '',
     m.critic.usable ? `${m.critic.robust >= 0.5 ? 'holds' : 'depends on weights'}: best under ${pct(m.critic.robust)} of screener weightings` : '',
     m.critic.gaps.length ? `proof missing: ${m.critic.gaps.slice(0, 2).map((g) => esc(cut(g, 40))).join('; ')}` : '',
     m.unsure.length && m.coverage?.byModel ? `${plural(m.unsure.length, 'pairing')} for you to judge` : '',
   ].filter(Boolean).join(' · ');
-  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${esc(v.why.join(' · '))} · ${plural(v.left, 'question')} left for the person · Submit never pressed</p>
+  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><p class="takeaway">${takeaway}</p><p class="muted small">${plural(v.left, 'question')} left for you · nothing submitted</p>
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
 <div class="rw-row">${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}${waddles(m, v.call)}</div>`;

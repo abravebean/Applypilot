@@ -13,11 +13,19 @@ export interface DescriptionLine {
 const HEADER_PREFERRED =
   /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better if|would be (great|nice)|ideally|extra credit)\b/i;
 const HEADER_IGNORE =
-  /^(about (?!(the |this )?(role|job|team|position|you|opportunity)\b)|company (overview|description|profile|information)|who we are|our (company|mission|culture|values|story)|benefits|perks|what we offer|compensation|pay (range|transparency)|salary|base pay|equal (opportunity|employment)|eeo\b|why (join|work)|life at|diversity|accommodations?)/i;
+  /^(about (?!(the |this )?(role|job|team|position|you|opportunity)\b)|company (overview|description|profile|information)|who we are|our (company|mission|culture|values|story)|benefits|perks|what we offer|compensation|pay (range|transparency)|salary|base (hourly )?pay|.*\bterms of service\b|privacy|create a job alert|equal (opportunity|employment)|eeo\b|why (join|work)|life at|diversity|accommodations?)/i;
 const HEADER_REQUIRED =
-  /^(requirements?|required|(basic|minimum|required|key|job) qualifications|qualifications|must[- ]haves?|(what )?you('|’)ll need|you need|you must have|what you bring|what we('|’)re looking for|who you are|you have|you bring|skills|experience|education|essential)/i;
+  /^(requirements?|required|(basic|minimum|required|key|job) qualifications|qualifications|must[- ]haves?|(what )?you('|’)ll need|you need|you must have|what you bring|what we('|’)re looking for|who you are|you have|you bring|(skills|experience|education)( (and|&) (skills|experience|education|qualifications))?(\s+requirements?)?$|essential)/i;
 const HEADER_OTHER =
   /^(responsibilities|key responsibilities|what you('|’)ll (do|be doing)|you('|’)ll be|about the (role|job|team|position)|the role|duties|day[- ]to[- ]day|overview|job (summary|description)|position summary|in this role)/i;
+
+/** Where the job ad ends and the apply form, alerts or legal footer begin: nothing after it is a requirement. */
+const END_OF_POSTING =
+  /^(apply for this (job|position|role)|submit (your )?application|create a job alert|voluntary self[- ]identification|\*?\s*indicates a required field|autofill (with|imports))/i;
+/** Encouragement, not a requirement ("Don't meet them all? Apply anyway"). */
+const LINE_NOT_ASK = /\b(apply even if|don('|’)t meet (them )?all|not a problem, please apply|we encourage you to apply)\b/i;
+/** A pay line ("The base pay for this position is $29.00 per hour") is never a skill, wherever it sits. */
+const LINE_PAY = /^\$[\d,.]+|\b(pay|salary|compensation|wage)\b[^.]*\$\s?\d/i;
 
 const LINE_PREFERRED = /\b(preferred|nice to have|a plus|is a bonus|bonus points|desired|desirable)\b/i;
 
@@ -41,9 +49,18 @@ export function classifyLines(description: string): DescriptionLine[] {
   for (const raw of description.split('\n')) {
     const text = raw.trim();
     if (!text) continue;
+    if (END_OF_POSTING.test(text)) break;
     const header = headerContext(text);
     if (header) {
       current = header;
+      continue;
+    }
+    if (LINE_PAY.test(text)) {
+      out.push({ text, context: 'ignore' });
+      continue;
+    }
+    if (LINE_NOT_ASK.test(text)) {
+      out.push({ text, context: current === 'ignore' ? 'ignore' : 'other' });
       continue;
     }
     const context = current !== 'ignore' && LINE_PREFERRED.test(text) ? 'preferred' : current;
