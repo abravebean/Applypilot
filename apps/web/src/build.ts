@@ -150,7 +150,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css">
+<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
@@ -164,7 +164,7 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Match my resume</a><a href="${BASE}saved/">Saved jobs</a><a href="${BASE}lab/">Mission control</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a></nav>
 <nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
 </div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
-${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}"></script>`).join('')}
+${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}?v=${BUILD_ID}"></script>`).join('')}
 </body></html>`;
 }
 

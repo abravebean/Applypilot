@@ -69,21 +69,28 @@ describe('edge cases', () => {
     await clean();
   });
 
-  it('the job page lists missing keywords and adds only the ones the person picks or pastes to their resume', async () => {
+  it('the job page lists missing keywords; tapping one asks where it was used and adds only what the person saves', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);
-    await page.goto(`${base()}/`);
+    await page.goto(`${base()}/?q=accountant`);
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
-    const add = page.locator('#kw-add');
-    expect(await add.isDisabled()).toBe(true);
-    await page.fill('#kw-paste', 'Zyxcorp Toolkit, Qwerty Studio');
-    expect(await add.isDisabled()).toBe(false);
-    await add.click();
-    await page.waitForSelector('#kw-note:has-text("Added 2")');
-    const skills = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.skills.find((g: { category: string }) => g.category === 'Added by you').items);
-    expect(skills).toEqual(['Zyxcorp Toolkit', 'Qwerty Studio']);
+    const chip = page.locator('.kw-box [data-kw]').first();
+    const kw = (await chip.getAttribute('data-kw'))!;
+    await chip.click();
+    expect(await page.locator('#kw-form').isHidden()).toBe(false);
+    expect(await page.locator('#kw-where option').count()).toBeGreaterThan(1); // skills, roles, projects
+    await page.selectOption('#kw-where', { index: 2 }); // a role
+    await page.fill('#kw-line', 'to');
+    await page.click('#kw-form [type=submit]');
+    expect(await page.locator('#kw-note').textContent()).toContain('Finish the line');
+    await page.fill('#kw-line', `Used ${kw} to ship a tested release.`);
+    await page.click('#kw-form [type=submit]');
+    await page.waitForSelector(`#kw-note:has-text("Added")`);
+    const lines = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.experience.flatMap((e: { bullets: { text: string }[] }) => e.bullets.map((b) => b.text)));
+    expect(lines).toContain(`Used ${kw} to ship a tested release.`);
+    expect(await page.locator(`.kw-box [data-kw="${kw}"]`).count()).toBe(0); // rescanned: no longer missing
     await clean();
   });
 
