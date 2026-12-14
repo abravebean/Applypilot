@@ -84,7 +84,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 |---|---|
 | `storage` | Keeps the person's resume, answers, found jobs, tailored resumes and recorded applications on their computer. |
 | `alarms` | One daily alarm (8:00 local) to refresh the job list for the optional morning alert. |
-| `activeTab`, `scripting` | When the person presses Scan this job in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device. Nothing runs on a page until they press it. |
+| `activeTab`, `scripting` | When the person presses Scan this job in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). Nothing runs on a page until they press it. |
 | `notifications` | The optional morning alert listing new strong matches. |
 | Host `applypilot.kevinvtran.dev` | Reads ApplyPilot's own public job list and job files; on its job pages, shows the “Fill with extension” button. |
 | Content script on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com` | Adds the “Fill with ApplyPilot” button to application forms. Nothing is filled until the person presses it, and it never submits. |
