@@ -135,3 +135,77 @@ describe('order of title and employer', () => {
     expect(roles(`Crew Member | Tech Corp | Austin, TX | 2019 - 2021\n- Opened the store`)).toEqual([['Crew Member', 'Tech Corp', 'Austin, TX', '2019', '2021']]);
   });
 });
+
+const body = (loc: string) => `${loc}
+SUMMARY
+Tester.
+WORK EXPERIENCE
+QA Analyst | Acme Corp | Vancouver, BC | 2020 - 2022
+- Wrote tests
+`;
+const parse = (t: string) => parseResume(textLines(t));
+
+describe('header location', () => {
+  it('uses the header line, never a job location', () => {
+    expect(parse(body('Maria Lopez\nDallas, TX | maria@example.com')).location).toBe('Dallas, TX');
+  });
+  it('keeps a Canadian province as given', () => {
+    expect(parse(body('Maria Lopez\nToronto, ON | maria@example.com | 416-555-0100')).location).toBe('Toronto, ON');
+    expect(parse(body('Maria Lopez\nVancouver, British Columbia | maria@example.com')).location).toBe('Vancouver, British Columbia');
+    expect(parse(body('Maria Lopez\nmaria@example.com | Toronto, Ontario, Canada')).location).toBe('Toronto, Ontario, Canada');
+  });
+  it('is empty (with a warning) when the header has none, even though a job lists a city', () => {
+    const d = parse(body('Maria Lopez\nmaria@example.com | 416-555-0100'));
+    expect(d.location).toBe('');
+    expect(d.master.experience[0]!.location).toBe('Vancouver, BC');
+    expect(d.warnings.join(' ')).toMatch(/location/);
+  });
+});
+
+describe('CV-style resumes', () => {
+  const cv = `CURRICULUM VITAE
+Dr. Priya Nair
+Montreal, Quebec | priya@example.com | 514-555-0101
+PROFILE:
+Researcher in software testing.
+Professional Experience:
+Research Engineer | Uni Labs | Boston, MA | 2019 - 2023
+- Built a test harness
+Academic Projects
+Flaky Test Finder
+- Wrote a detector in Python
+Core Competencies
+Languages: Python, Java
+Education and Training
+University of Montreal, PhD Computer Science
+2015 - 2019
+GPA: 3.9
+McGill University, BSc Computer Science
+Awards
+Best paper 2020`;
+  it('does not take the title line as the name, and reads the variant headers', () => {
+    const d = parse(cv);
+    expect(d.name).toBe('Dr. Priya Nair');
+    expect(d.location).toBe('Montreal, Quebec');
+    expect(d.master.experience.map((e) => e.company)).toEqual(['Uni Labs']);
+    expect(d.master.projects.map((p) => p.name)).toEqual(['Flaky Test Finder']);
+    expect(d.master.skills).toEqual([{ category: 'Languages', items: ['Python', 'Java'] }]);
+    expect(d.master.summaries[0]!.text).toBe('Researcher in software testing.');
+  });
+  it('keeps education lines word for word, with dates and GPA attached to their school', () => {
+    expect(parse(cv).master.education).toEqual([
+      { line: 'University of Montreal, PhD Computer Science', detail: '2015 - 2019 | GPA: 3.9' },
+      { line: 'McGill University, BSc Computer Science' },
+    ]);
+  });
+  it.each(['Employment History', 'Work History', 'Experience', 'WORK EXPERIENCE:', '2. Professional Experience'])('"%s" is the experience heading', (h) => {
+    const d = parse(`Sam Lee\nsam@example.com\n${h}\nQA Analyst | Acme Corp | 2020 - 2022\n- Wrote tests`);
+    expect(d.master.experience).toHaveLength(1);
+  });
+  it.each(['Technical Skills', 'Core Competencies', 'SKILLS:'])('"%s" is the skills heading', (h) => {
+    expect(parse(`Sam Lee\nsam@example.com\n${h}\nTesting: Selenium, Postman`).master.skills[0]!.items).toEqual(['Selenium', 'Postman']);
+  });
+  it.each(['Education', 'Education and Training', 'Academic Background', 'EDUCATION:'])('"%s" is the education heading', (h) => {
+    expect(parse(`Sam Lee\nsam@example.com\n${h}\nState University, BS Biology, 2019`).master.education).toEqual([{ line: 'State University, BS Biology, 2019' }]);
+  });
+});

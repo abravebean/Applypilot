@@ -65,14 +65,57 @@ describe('resume', () => {
     await page.press('#add-skill', 'Enter');
     expect(await page.locator('#skills [data-s="telemetry"]').count()).toBe(1);
     await page.fill('input[name="years"]', '6');
-    await page.fill('input[name="states"]', 'tx, co, XX, texas');
+    // States are a grid of checkboxes with full names; the stored value stays two-letter codes.
+    await page.getByLabel('Texas', { exact: true }).check();
+    await page.getByLabel('Colorado', { exact: true }).check();
+    await page.getByLabel('Ohio', { exact: true }).check();
+    await page.getByLabel('Ohio', { exact: true }).uncheck();
+    expect(await page.locator('#states-count').textContent()).toBe('2 selected.');
     await page.locator('input[name="remote"]').uncheck();
     await page.click('text=Save and see matches');
     await page.waitForURL(/\/\?sort=match$/);
     const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.profile.v1')!));
-    expect(profile).toMatchObject({ years: 6, states: ['TX', 'CO'], remoteOk: false });
+    expect(profile).toMatchObject({ years: 6, states: ['CO', 'TX'], remoteOk: false });
     expect(profile.skills).toContain('telemetry');
     expect(profile.skills).not.toContain('epic');
+    await clean();
+  });
+
+  it('shows the header location and an editable Education section, and saves both', async () => {
+    const { page, clean } = await open(browser, '/resume/');
+    await page.click('summary:has-text("Paste")');
+    await page.fill(
+      '#paste',
+      `CURRICULUM VITAE
+Priya Nair
+Toronto, ON | priya@example.com | 416-555-0100
+SUMMARY
+QA analyst who tests lending software.
+PROFESSIONAL EXPERIENCE
+QA Analyst | Acme Corp | Vancouver, BC | 2020 - 2022
+- Wrote Playwright tests for login flows
+ACADEMIC PROJECTS
+Flaky Test Finder
+- Built a detector in Python
+TECHNICAL SKILLS
+Testing: Selenium, Postman
+EDUCATION AND TRAINING
+State University, B.S. Biology
+2012 - 2016`,
+    );
+    await page.click('#use-text');
+    await page.waitForSelector('#review');
+    expect(await page.locator('input[name="c-name"]').inputValue()).toBe('Priya Nair');
+    expect(await page.locator('input[name="c-location"]').inputValue()).toBe('Toronto, ON');
+    expect(await page.locator('textarea[name="education"]').inputValue()).toBe('State University, B.S. Biology | 2012 - 2016');
+    // Skills are grouped by where they appear on the resume.
+    expect(await page.locator('#skills .skill-group h3').allTextContents()).toEqual(expect.arrayContaining(['In your Skills section', 'Used in your projects']));
+    await page.fill('textarea[name="education"]', 'State University, B.S. Biology | 2012 - 2016\nColumbia College, A.A.');
+    await page.click('text=Save and see matches');
+    await page.waitForURL(/\/\?sort=match$/);
+    const master = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master);
+    expect(master.contact.location).toBe('Toronto, ON');
+    expect(master.education).toEqual([{ line: 'State University, B.S. Biology', detail: '2012 - 2016' }, { line: 'Columbia College, A.A.' }]);
     await clean();
   });
 

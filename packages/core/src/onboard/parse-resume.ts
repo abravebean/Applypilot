@@ -94,7 +94,16 @@ const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
 const GITHUB = /(https?:\/\/)?(www\.)?github\.com\/[\w-]+\/?/i;
-const CITY_STATE = /\b([A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*),\s*([A-Z]{2})\b/;
+// "Dallas, TX", "Toronto, ON", "Vancouver, British Columbia", "Toronto, Ontario, Canada". The region is kept as
+// the resume gives it: a Canadian province is never turned into a US state.
+const REGION_NAMES =
+  'Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Qu[eé]bec|Saskatchewan|Yukon|Northwest Territories|Nunavut|' +
+  'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
+const CITY_NAME = "[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*(?: (?:[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*|de|du|la|st\\.?))*";
+const CITY_REGION = new RegExp(
+  `(?<![\\w\\u00C0-\\u024F])(${CITY_NAME}),\\s*([A-Z]{2}|${REGION_NAMES})(?:,\\s*(Canada|USA|U\\.S\\.A?\\.?|United States(?: of America)?))?(?![\\w\\u00C0-\\u024F])`,
+  'g',
+);
 const BULLET = /^[•●▪◦‣∙·*\-–—■□➢►✓]\s*/;
 
 const MONTHS: Record<string, string> = {
@@ -106,20 +115,32 @@ const RANGE = new RegExp(`(${DATE})\\s*(?:–|—|-|to)\\s*(${DATE}|present|curr
 
 type Section = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications' | 'other';
 const HEADINGS: Array<[RegExp, Section]> = [
-  [/^(professional )?(summary|profile|objective|about( me)?)$/i, 'summary'],
-  [/^(technical |core |key )?(skills|competencies|technologies|tools)( (and|&) (tools|technologies|certifications))?$/i, 'skills'],
-  [/^(work |professional |relevant )?(experience|employment( history)?|work history)$/i, 'experience'],
-  [/^(personal |selected |academic )?projects$/i, 'projects'],
-  [/^certifications?( (and|&) education)?$/i, 'certifications'],
-  [/^education( (and|&) (certifications?|training))?$/i, 'education'],
+  [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement)( of qualifications| statement)?$|^(about( me)?|career objective|summary of qualifications|qualifications summary|research interests?)$/, 'summary'],
+  [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests))?$|^(areas of expertise|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
+  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|professional background|work experience (and|&) projects|professional experience (and|&) projects)$/, 'experience'],
+  [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?)$/, 'projects'],
+  [/^((licenses?|certificates?|certifications?)( (and|&|,) (licenses?|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
+  [/^((formal |higher |academic |educational )?education(al background)?|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
+  [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other)$/, 'other'],
 ];
 
+/** Case, trailing colons, numbering ("1."), surrounding punctuation and "&" vs "and" never decide whether a line is a heading. */
 function headingOf(line: ResumeLine): Section | null {
-  const t = line.text.replace(/[:\s]+$/, '');
-  if (t.length > 40) return null;
-  for (const [re, section] of HEADINGS) if (re.test(t)) return section;
+  const t = line.text
+    .replace(/^[\s\d.)#*•\-–—_=]+(?=[A-Za-z])/, '')
+    .replace(/[\s:.\-–—_=*]+$/, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  if (t.length > 48 || t.length < 4) return null;
+  for (const [re, section] of HEADINGS) {
+    // "Languages:" on its own line is usually a skills category, not a new section.
+    if (re.test(t)) return section === 'other' && /:\s*$/.test(line.text) ? null : section;
+  }
   return null;
 }
+
+// A document title at the top of a CV: never a person's name.
+const DOC_TITLE = /^(curriculum vitae|curriculum vit[aä]e|c\.?v\.?|r[eé]sum[eé]|academic cv|professional (cv|r[eé]sum[eé]))(\s+(of|for)\s+(.+))?$/i;
 
 /**
  * "Jun 2024" → "2024-06"; "03/2021" → "2021-03"; "Present" → "present". A year with no month stays a year
@@ -274,6 +295,17 @@ function roleHeader(header: string): { title: string; company: string; location:
   return { title, company, location, ...(runTogether ? { runTogether } : {}) };
 }
 
+/** The first "City, ST" / "City, Province[, Country]" in the header text that isn't a job title or employer. */
+export function headerLocation(text: string): string {
+  for (const m of text.matchAll(CITY_REGION)) {
+    const city = m[1]!;
+    if (looksLikeTitle(city) || EMPLOYER_WORD.test(city)) continue;
+    // Keep the resume's own wording, minus a trailing country only when it is the United States.
+    return m[0]!.replace(/,\s*(USA|U\.S\.A?\.?|United States(?: of America)?)$/, '');
+  }
+  return '';
+}
+
 export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const warnings: string[] = [];
   const all = lines.map((l) => l.text).join('\n');
@@ -297,15 +329,20 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     else head.push(line);
   }
 
-  const biggest = head.length ? head.reduce((a, b) => (b.size > a.size ? b : a), head[0]!) : null;
-  const nameLine = biggest && biggest.size > 0 ? biggest : head[0];
-  const name = nameLine && !EMAIL.test(nameLine.text) ? nameLine.text.replace(/\s*\|.*$/, '') : '';
+  // The name is the biggest line of the header that isn't a document title ("Curriculum Vitae"), contact line or link.
+  const candidates = head.filter((l) => !DOC_TITLE.test(l.text.trim()) && !EMAIL.test(l.text) && !/^(https?:\/\/|www\.)/i.test(l.text));
+  const biggest = candidates.length ? candidates.reduce((a, b) => (b.size > a.size ? b : a), candidates[0]!) : null;
+  const nameLine = biggest && biggest.size > 0 ? biggest : candidates[0];
+  const titled = head.map((l) => l.text.trim().match(DOC_TITLE)?.[4]?.trim()).find(Boolean);
+  const name = nameLine ? nameLine.text.replace(/\s*\|.*$/, '') : (titled ?? '');
   if (!name) warnings.push('Could not find the name at the top of the resume.');
-  const contactText = head.filter((l) => l !== nameLine).map((l) => l.text).join(' | ');
-  const location = contactText.match(CITY_STATE)?.[0] ?? (/\bremote\b/i.test(contactText) ? 'Remote' : '');
+  // The location comes only from the header block at the very top (the name and contact lines), never from a job below.
+  const headerLines = head.filter((l) => l !== nameLine).slice(0, 6);
+  const headerText = [nameLine?.text.replace(/^[^|]*\|/, '') ?? '', ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
+  const location = headerLocation(headerText) || (/\bremote\b/i.test(headerText) ? 'Remote' : '');
   if (!email) warnings.push('No email address found.');
   if (!phone) warnings.push('No phone number found.');
-  if (!location) warnings.push('No "City, ST" location found in the header.');
+  if (!location) warnings.push('No "City, State" or "City, Province" location found in the header.');
 
   // Summary: the section's text as one paragraph.
   const summaryText = (sections.get('summary') ?? []).map((l) => l.text).join(' ').trim();
@@ -378,11 +415,19 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   // Education and certifications: one line each, kept verbatim.
   const certifications: string[] = [];
   const education: MasterResume['education'] = [];
+  // A line that only carries dates, a GPA or an honor belongs to the school or degree line above it.
+  const EDU_DETAIL = new RegExp(`^(?:\\(?(?:expected|anticipated|class of|graduat\\w*)?[:\\s]*(?:${DATE})(?:\\s*(?:–|—|-|to)\\s*(?:${DATE}|present|current))?\\)?|gpa[:\\s].*|(?:cum laude|magna cum laude|summa cum laude|dean.s list.*|honors.*))$`, 'i');
   for (const section of ['education', 'certifications'] as const) {
     for (const line of sections.get(section) ?? []) {
-      const text = line.text.replace(BULLET, '').trim();
+      // Columns ("State University | 2019") stay apart, as in the resume's own layout.
+      const text = (line.cells && !BULLET.test(line.text) ? line.cells.join(' | ') : line.text.replace(BULLET, '')).trim();
+      if (section === 'education' && education.length && EDU_DETAIL.test(text)) {
+        const last = education[education.length - 1]!;
+        last.detail = last.detail ? `${last.detail} | ${text}` : text;
+        continue;
+      }
       // A line naming a school is education even when it says "certificate" (a college certificate program).
-      const isSchool = /\b(college|university|institute|academy|school|bootcamp|polytechnic)\b/i.test(text);
+      const isSchool = /\b(college|university|institute|academy|school|bootcamp|polytechnic|universit[eéy]|bachelor|master'?s|ph\.?d|doctorate|diploma|mba)\b/i.test(text);
       const isCert = !isSchool && /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text);
       if (isCert) certifications.push(text);
       else education.push({ line: text });

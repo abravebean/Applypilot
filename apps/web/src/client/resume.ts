@@ -1,7 +1,7 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/onboard/parse-resume.ts';
-import { profileFromDraft, type MatchProfile } from '../match.ts';
+import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { esc } from '../shared.ts';
 import { DATE, resumeProblems } from '../resume-checks.ts';
 import { boot, deleteEverything, getProfile, getResume, saveProfile, saveResume } from './local.ts';
@@ -46,22 +46,52 @@ function reviewView(p: MatchProfile, saved = false, master: MasterResume | null 
 ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
-<fieldset><legend>Skills on your resume</legend><div class="tags" id="skills"></div>
+<fieldset><legend>Skills on your resume</legend><p class="muted small">Grouped by where they appear on your resume. Tap a skill to remove it.</p><div class="tags" id="skills"></div>
 <div class="add"><label class="sr" for="add-skill">Add a skill</label><input id="add-skill" placeholder="Add a skill you have"><button class="btn ghost" type="button" id="add">Add</button></div></fieldset>
 <label>Years of experience<input type="number" name="years" min="0" max="60" step="0.5" value="${p.years}"></label>
-<label>States you’d work in <span class="muted small">(two-letter codes, comma-separated; leave empty for anywhere)</span><input name="states" value="${esc(p.states.join(', '))}" placeholder="TX, CO"></label>
+<fieldset class="states"><legend>Where would you work? <span class="muted small">(US states)</span></legend>
+<p class="muted small" id="states-hint">Tick the states you’d take a job in. Leave all unticked if anywhere is fine. <span id="states-count" role="status"></span> <button class="linkish" type="button" id="states-clear">Clear all</button></p>
+<div class="state-grid" aria-describedby="states-hint">${Object.entries(STATE_NAMES)
+    .map(([code, name]) => `<label class="state"><input type="checkbox" name="state" value="${code}"${p.states.includes(code) ? ' checked' : ''}><span>${esc(name)}</span></label>`)
+    .join('')}</div></fieldset>
 <label class="check"><input type="checkbox" name="remote" ${p.remoteOk ? 'checked' : ''}> Remote jobs are fine</label>
 ${tailorFields(master, saved)}
 <div class="row-actions"><button class="btn solid" type="submit">Save and see matches</button><button class="btn ghost" type="button" id="replace">Use a different resume</button></div>
 </form>
 <section class="card danger"><h2>Your data</h2><p class="small">Everything above, including your resume’s text, is stored only in this browser. Deleting it also clears your saved and applied jobs.</p><button class="btn ghost" type="button" id="delete">Delete my data</button></section>`;
   const tags = root.querySelector('#skills')!;
+  const sources = master ? skillSources(master) : new Map<string, Set<SkillSource>>();
+  const GROUPS: Array<[SkillSource | 'other', string]> = [
+    ['skills', 'In your Skills section'],
+    ['experience', 'Used in your work experience'],
+    ['projects', 'Used in your projects'],
+    ['other', 'Added by you'],
+  ];
   const drawSkills = () => {
-    tags.innerHTML = skills.length
-      ? skills.map((s) => `<button type="button" class="tag removable" data-s="${esc(s)}" aria-label="Remove ${esc(s)}">${esc(s)} ×</button>`).join(' ')
-      : '<p class="muted small">No skills found. Add the ones you have.</p>';
+    if (!skills.length) {
+      tags.innerHTML = '<p class="muted small">No skills found. Add the ones you have.</p>';
+      return;
+    }
+    // Each skill sits under the first place it appears (Skills list, then experience, then projects).
+    const placed = (s: string): SkillSource | 'other' => (['skills', 'experience', 'projects'] as const).find((k) => sources.get(s)?.has(k)) ?? 'other';
+    const chip = (s: string) => `<button type="button" class="tag removable" data-s="${esc(s)}" aria-label="Remove ${esc(s)}">${esc(s)} ×</button>`;
+    tags.innerHTML = GROUPS.map(([key, label]) => ({ label, items: skills.filter((s) => placed(s) === key) }))
+      .filter((g) => g.items.length)
+      .map((g) => `<div class="skill-group"><h3 class="small">${g.label}</h3>${g.items.map(chip).join(' ')}</div>`)
+      .join('');
   };
   drawSkills();
+  const stateBoxes = [...root.querySelectorAll<HTMLInputElement>('input[name="state"]')];
+  const countStates = () => {
+    const n = stateBoxes.filter((b) => b.checked).length;
+    root.querySelector('#states-count')!.textContent = n ? `${n} selected.` : 'Anywhere.';
+  };
+  for (const b of stateBoxes) b.addEventListener('change', countStates);
+  root.querySelector('#states-clear')!.addEventListener('click', () => {
+    for (const b of stateBoxes) b.checked = false;
+    countStates();
+  });
+  countStates();
   tags.addEventListener('click', (e) => {
     const s = (e.target as HTMLElement).closest<HTMLElement>('[data-s]')?.dataset.s;
     if (s) {
@@ -93,10 +123,7 @@ ${tailorFields(master, saved)}
   root.querySelector<HTMLFormElement>('#review')!.addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(e.target as HTMLFormElement);
-    const states = String(fd.get('states') ?? '')
-      .toUpperCase()
-      .split(/[^A-Z]+/)
-      .filter((s) => s in STATE_NAMES);
+    const states = fd.getAll('state').map(String).filter((s) => s in STATE_NAMES);
     const next: MatchProfile = {
       v: 1,
       titles: String(fd.get('titles') ?? '').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 10),
@@ -142,12 +169,15 @@ function tailorFields(m: MasterResume | null, saved: boolean): string {
 <label>Name<input name="c-name" value="${esc(c.name)}" autocomplete="name"></label>
 <label>Email<input name="c-email" value="${esc(c.email)}" autocomplete="email"></label>
 <label>Phone<input name="c-phone" value="${esc(c.phone)}" autocomplete="tel"></label>
-<label>City, state<input name="c-location" value="${esc(c.location)}" placeholder="Dallas, TX"></label>
+<label>City and state or province <span class="muted small">(from the top of your resume)</span><input name="c-location" value="${esc(c.location)}" placeholder="Dallas, TX or Toronto, ON" autocomplete="address-level2"></label>
 <label>Summary <span class="muted small">(the top of every tailored resume; your own words)</span><textarea name="summary" rows="3">${esc(m.summaries.find((x) => x.approved)?.text ?? m.summaries[0]?.text ?? '')}</textarea></label>
 ${dates}
+<label>Education <span class="muted small">(one per line: school, degree, dates; shown as written on your resume)</span><textarea name="education" rows="${Math.max(3, m.education.length + 1)}" placeholder="State University, B.S. Biology, 2019">${esc(m.education.map(eduText).join('\n'))}</textarea></label>
 ${problems.length ? `<div class="${saved ? 'error' : 'note'} small" role="${saved ? 'alert' : 'note'}"><p>Before you can tailor:</p><ul>${problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
 </fieldset>`;
 }
+
+const eduText = (e: MasterResume['education'][number]) => (e.detail ? `${e.line} | ${e.detail}` : e.line);
 
 /** The resume with what the person typed in the review form. Bullets, titles and companies are never edited here. */
 function withEdits(m: MasterResume, fd: FormData): MasterResume {
@@ -159,6 +189,11 @@ function withEdits(m: MasterResume, fd: FormData): MasterResume {
     ...m,
     contact: { ...m.contact, name: v('c-name'), email: v('c-email'), phone: v('c-phone'), location: v('c-location') },
     summaries: [{ id: m.summaries[0]?.id ?? 'sum-resume', approved: true, text: summary }],
+    education: String(fd.get('education') ?? '')
+      .split('\n')
+      .map((l) => l.replace(/\s+/g, ' ').trim().slice(0, 300))
+      .filter(Boolean)
+      .map((l) => m.education.find((e) => eduText(e) === l) ?? { line: l }),
     experience: m.experience.map((e, i) =>
       fd.has(`start-${i}`) ? { ...e, start: month(v(`start-${i}`)), end: fd.get(`now-${i}`) === 'on' ? 'present' : month(v(`end-${i}`)) } : e,
     ),

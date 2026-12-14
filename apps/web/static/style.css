@@ -175,6 +175,11 @@ a:hover { color: var(--accent-ink); }
 .linkish { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .note { background: var(--line); padding: 8px 12px; border-radius: 8px; }
 .note ul, .error ul { margin: 4px 0; padding-left: 18px; }
+.review .state-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 4px 12px; }
+.review label.state { display: flex; align-items: center; gap: 8px; font-weight: 400; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.review label.state:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.review label.state input { width: 18px; height: 18px; flex: none; }
+.review .skill-group { margin: 0 0 10px; } .review .skill-group h3 { margin: 0 0 4px; font-weight: 600; color: var(--ink-3); }
 .review .dates { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
 .review .dates > span { flex-basis: 100%; }
 .cl-h { font-size: 15px; margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
