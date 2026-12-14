@@ -53,6 +53,23 @@ export function bestPlace(m: MasterResume, kw: string, posting: string): ResumeA
   return best.where;
 }
 
+/**
+ * Ready-made lines for a keyword at the chosen place, to tap and then edit. They name only the keyword and the
+ * person's own role or project (nothing about results is made up); the person keeps only what is true.
+ */
+export function exampleLines(m: MasterResume, kw: string, where: ResumeAdd['where']): string[] {
+  if (where === 'skills') return [];
+  if (where === 'summary') return [`Experienced with ${kw}.`, `Hands-on experience with ${kw}.`, `Comfortable working with ${kw}.`];
+  const [kind, id] = where.split(/:(.*)/s) as ['exp' | 'proj', string];
+  if (kind === 'proj') {
+    const name = m.projects.find((p) => p.id === id)?.name ?? 'this project';
+    return [`Used ${kw} to build ${name}.`, `Applied ${kw} throughout ${name}.`, `Worked with ${kw} on ${name}.`];
+  }
+  const e = m.experience.find((x) => x.id === id);
+  const title = e?.title || 'my role';
+  return [`Used ${kw} in day-to-day work as ${title}.`, `Applied ${kw} on team projects${e?.company ? ` at ${e.company}` : ''}.`, `Worked hands-on with ${kw} as ${title}.`];
+}
+
 export function applyAdds(master: MasterResume, adds: readonly ResumeAdd[], idPrefix = 'added'): MasterResume {
   const m: MasterResume = structuredClone(master);
   adds.forEach((a, i) => {

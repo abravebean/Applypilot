@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
-import { applyAdds, placesFor, suggestLine } from '../src/resume-adds.ts';
+import { applyAdds, exampleLines, placesFor, suggestLine } from '../src/resume-adds.ts';
 
 const master = {
   contact: { name: 'Jordan Rivera', location: 'Austin, TX', phone: '', email: '' },
@@ -13,6 +13,14 @@ const master = {
 } as MasterResume;
 
 describe('resume adds', () => {
+  it('offers example lines with the keyword and the chosen role or project, none for the skills list', () => {
+    expect(exampleLines(master, 'Docker', 'skills')).toEqual([]);
+    const role = exampleLines(master, 'Docker', 'exp:e1');
+    expect(role.length).toBe(3);
+    expect(role.every((l) => l.includes('Docker'))).toBe(true);
+    expect(role.join(' ')).toContain('QA Engineer');
+    expect(exampleLines(master, 'Docker', 'proj:p1')[0]).toBe('Used Docker to build Robot lab.');
+  });
   it('lists every place the person can pick', () => {
     expect(placesFor(master).map((p) => p.value)).toEqual(['skills', 'summary', 'exp:e1', 'proj:p1']);
   });

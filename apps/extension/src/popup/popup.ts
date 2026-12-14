@@ -6,7 +6,7 @@ import { getConfig } from '../profile.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
 import { readPostingText, scan } from '../scan.ts';
 import { chromeKV, SCAN_KEYS } from '../store.ts';
-import { addedText, applyAdds, placesFor, suggestLine, type ResumeAdd } from '../resume-adds.ts';
+import { addedText, applyAdds, exampleLines, placesFor, type ResumeAdd } from '../resume-adds.ts';
 
 /** Toolbar popup: upload a resume once, open any job posting, press Analyze. Everything runs on this computer. */
 const KEY = SCAN_KEYS.resume;
@@ -148,9 +148,16 @@ async function openAdd(kw: string) {
   const line = $<HTMLInputElement>('add-line');
   $('add-kw').textContent = kw;
   where.replaceChildren(...placesFor(master).map((p) => Object.assign(document.createElement('option'), { value: p.value, textContent: p.label })));
+  const ex = $('add-ex');
   const sync = () => {
-    line.value = suggestLine(kw, where.value as ResumeAdd['where']);
+    const lines = exampleLines(master, kw, where.value as ResumeAdd['where']);
+    line.value = lines[0] ?? '';
     line.hidden = where.value === 'skills';
+    ex.replaceChildren(...lines.map((l) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: l, title: 'Use this line, then edit it so it is true' });
+      b.addEventListener('click', () => { line.value = l; line.focus(); });
+      return b;
+    }));
   };
   where.onchange = sync;
   sync();

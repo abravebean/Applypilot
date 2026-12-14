@@ -5,7 +5,7 @@ import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState } from './local.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
-import { applyAdds, bestPlace, placesFor, suggestLine, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
+import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
 const { base, day, ext } = boot();
 const root = document.getElementById('job')!;
@@ -213,7 +213,7 @@ function keywordsBox(d: Detail): string {
 ${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.map((w) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}">+ ${esc(w)}</button></li>`).join('')}</ul>` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
 <form class="kw-add" id="kw-form" hidden><p class="small"><strong>Where did you use <span id="kw-name"></span>?</strong></p>
 <label class="sr" for="kw-where">Where</label><select id="kw-where"></select>
-<label class="sr" for="kw-line">Line for your resume</label><input id="kw-line" type="text" autocomplete="off">
+<label class="sr" for="kw-line">Line for your resume</label><input id="kw-line" type="text" autocomplete="off"><div id="kw-ex" class="kw-ex"></div>
 <p><button class="btn solid small" type="submit">Add to my resume</button> <button class="btn ghost small" type="button" id="kw-cancel">Cancel</button></p></form>
 <p class="muted small" id="kw-note" role="status" aria-live="polite">${k.matched.length ? `On your resume: ${k.matched.map(esc).join(', ')}` : ''}</p></section>`;
 }
@@ -297,9 +297,13 @@ ${extensionBox(d)}
     const line = root.querySelector<HTMLInputElement>('#kw-line')!;
     let kw = '';
     where.innerHTML = placesFor(stored.master).map((p) => `<option value="${esc(p.value)}" title="${esc(p.label)}">${esc(p.label.length > 42 ? `${p.label.slice(0, 41).trimEnd()}…` : p.label)}</option>`).join('');
+    const ex = root.querySelector<HTMLElement>('#kw-ex')!;
     const sync = () => {
-      line.value = suggestLine(kw, where.value as ResumeAdd['where']);
+      const lines = exampleLines(stored.master, kw, where.value as ResumeAdd['where']);
+      line.value = lines[0] ?? '';
       line.hidden = where.value === 'skills';
+      ex.innerHTML = lines.length ? `<span class="muted small">Tap an example, then edit it so it's true:</span>${lines.map((l) => `<button type="button" class="chip">${esc(l)}</button>`).join('')}` : '';
+      for (const b of ex.querySelectorAll('button')) b.addEventListener('click', () => (line.value = b.textContent ?? '', line.focus()));
     };
     where.addEventListener('change', sync);
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-kw]'))
