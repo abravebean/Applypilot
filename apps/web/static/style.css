@@ -819,3 +819,12 @@ body[data-mission] .stg li { animation: none; }
 .filters legend { font-size: 11px; }
 .filters fieldset { padding: 9px 0; }
 .filters input[type=text], .filters select { font-size: 13px; }
+
+/* Results at a glance: a heading, one line, the action; details fold away. */
+.lab-p .glance { font-size: 16px; margin: 4px 0 10px; }
+.lab-p .glance b { font-size: 18px; }
+.lab-p h3 { font-size: 18px; }
+.lab-p details.mc-more > summary, .lab-p details.tech > summary { cursor: pointer; color: var(--lt2); font-size: 13px; }
+.lab-p details.tech > summary { font-size: 14px; }
+.arena-say { margin: 0 0 8px; font-size: 15px; color: var(--lt); text-align: center; }
+.lab-report .whatif { background: rgba(250,204,21,.12); border: 1px solid rgba(250,204,21,.4); border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; }

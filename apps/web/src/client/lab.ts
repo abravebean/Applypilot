@@ -107,6 +107,9 @@ let curMaster: LabPerson['master'] | null = null;
 /** Requirement lines the person said they meet: each becomes its own "Added by you" line for the retry, never saved. */
 let addedReqs: string[] = [];
 let lastScore: number | null = null;
+/** The match score before the person's additions, for the what-if line. */
+let lastFit: number | null = null;
+let fromFit: number | null = null;
 let fromScore: number | null = null;
 const withAdded = async (p: LabPerson): Promise<LabPerson> => {
   const m = (await adder()).applyAdds(p.master, adds, 'mc');
@@ -235,10 +238,6 @@ function line(kind: string, text: string, agent: string) {
   log.scrollTop = log.scrollHeight;
 }
 
-function ring(score: number, label: string) {
-  const c = 2 * Math.PI * 42;
-  return `<svg viewBox="0 0 100 100" class="ring" role="img" aria-label="${esc(label)}: ${score} out of 100"><circle cx="50" cy="50" r="42" class="rt"/><circle cx="50" cy="50" r="42" class="rv" style="stroke-dasharray:${((score / 100) * c).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
-}
 
 
 /** Every page the optimizer scored (binned), its Pareto front, the production default and the pick. */
@@ -315,6 +314,8 @@ function focusSection(id: string, agent?: string) {
   for (const x of document.querySelectorAll('.lab-p.picked, #lab-report.picked')) x.classList.remove('picked');
   void el.offsetWidth;
   el.classList.add('picked');
+  // Jumping to a folded technical panel opens it.
+  el.querySelector<HTMLDetailsElement>('details.tech')?.setAttribute('open', '');
   for (const a of document.querySelectorAll<HTMLElement>('#lab-jump a')) a.classList.toggle('on', a.dataset.to === id);
   for (const li of document.querySelectorAll<HTMLElement>('#lab-rail .agent')) li.classList.toggle('sel', li.dataset.agent === agent);
   el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -415,7 +416,7 @@ function kunai(b: HTMLButtonElement) {
 function oddsSentence(odds: number): string {
   const pctDiff = Math.round(Math.abs(odds - 1) * 100);
   const how = pctDiff < 5 ? 'About as likely as a typical application' : odds > 1 ? `About <b>${pctDiff}% more likely</b> than a typical application` : `About <b>${pctDiff}% less likely</b> than a typical application`;
-  return `${how} to get an interview. 1.00× is typical; 1.50× and up is strong, under 0.80× is weak.`;
+  return `${how} to get an interview.`;
 }
 /** A 0.25×–4× scale (log), with the weak / okay / strong bands and this job's marker. */
 function oddsGauge(odds: number): string {
@@ -452,23 +453,23 @@ function oddsChanges(m: Mission): string[] {
 }
 
 const PANELS: Partial<Record<AgentRun['id'], (m: Mission) => string>> = {
-  skills: (m) => `<h3>Skill keywords</h3><div class="fitrow"><div class="ringbox">${ring(m.fit.skillScore, 'Skill keywords')}<span>${m.fit.skillScore}</span></div><div><p class="big">${m.fit.skillScore}<small>/100</small></p><p class="muted small">${m.fit.matched.length} of ${m.asked.length} asked skills on the resume</p></div></div>
-<ul class="chips">${m.asked.map((s) => `<li class="chip ${s.have ? 'have' : 'miss'} c-${s.context}" title="${s.context}, weight ${s.weight}">${s.have ? '✓' : '·'} ${esc(s.skill)}</li>`).join('')}</ul>
-${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}`,
+  skills: (m) => `<h3>Skills the job asks for</h3><p class="glance"><b>${m.fit.matched.length} of ${m.asked.length}</b> are on your resume</p>
+<ul class="chips">${m.asked.map((s) => `<li class="chip ${s.have ? 'have' : 'miss'} c-${s.context}" title="${s.context}">${s.have ? '✓' : '·'} ${esc(s.skill)}</li>`).join('')}</ul>
+${m.fit.gaps.length ? `<details class="mc-more"><summary>What's short</summary><ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}`,
   odds: (m) => {
     const o = m.odds;
     const walls = m.checks.length
       ? `<ul class="gaps">${m.checks.map((c) => `<li><strong>${esc(c.title)}</strong><q>${esc(c.evidence)}</q>${c.you ? `<span class="muted"> ${esc(c.you)}</span>` : ''}</li>`).join('')}</ul>`
-      : '<p class="okline small">No deal-breakers: no clearance, citizenship, sponsorship, degree-only or spam wording.</p>';
-    if (!o) return `<h3>Risk and odds</h3>${walls}<p class="muted">Interview odds need your work-authorization answers, which a resume doesn’t state, so they are skipped rather than guessed.</p>`;
-    if (o.kind === 'excluded') return `<h3>Risk and odds</h3>${walls}<p class="stopline">Excluded: ${o.walls.map((w) => esc(w.text || w.id)).join('; ')}</p>`;
+      : '<p class="glance okline">✓ No deal-breakers</p>';
+    if (!o) return `<h3>Deal-breakers and odds</h3>${walls}<p class="muted small">Odds: add your work answers on Match my resume to see them.</p>`;
+    if (o.kind === 'excluded') return `<h3>Deal-breakers and odds</h3>${walls}<p class="stopline">Excluded: ${o.walls.map((w) => esc(w.text || w.id)).join('; ')}</p>`;
     const changes = oddsChanges(m);
-    return `<h3>Risk and odds</h3>${walls}<p class="big">${o.odds.toFixed(2)}×<small> a typical application · ${esc(o.tier)}</small></p>
-<p class="odds-say">${oddsSentence(o.odds)}</p>${oddsGauge(o.odds)}
+    return `<h3>Deal-breakers and odds</h3>${walls}<p class="glance odds-say">${oddsSentence(o.odds)}</p>
+<details class="mc-more"><summary>See the odds</summary><p class="muted small">${o.odds.toFixed(2)}× a typical application. 1.00× is typical; 1.50× and up is strong, under 0.80× is weak.</p>${oddsGauge(o.odds)}
 <h4 class="odds-h">What would raise it</h4>${changes.length ? `<ol class="odds-fix">${changes.map((c) => `<li>${c}</li>`).join('')}</ol>` : '<p class="okline small">Nothing to change: every factor is typical or better. Apply while it’s fresh.</p>'}
 <details class="mc-more"><summary>How ${o.odds.toFixed(2)}× is worked out</summary><p class="muted small">Start at 1.00× (a typical application), then multiply by each factor below.</p>
 <ul class="factors">${o.reasons.map((r) => `<li class="e-${r.effect}"><span class="fx">×${r.multiplier.toFixed(2)}</span><span>${esc(r.text)}</span><span class="basis b-${r.basis}">${r.basis}</span></li>`).join('')}</ul>
-<p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it. It is a comparison, not a promise of an interview.</p></details>`;
+<p class="muted small">Each multiplier is a labelled prior (“guess”, or “observed” in public data) until a person’s own outcomes tune it. It is a comparison, not a promise of an interview.</p></details></details>`;
   },
   evidence: (m) => `<h3>Evidence matrix <span class="pill">${m.engine === 'nli' ? 'DeBERTa NLI on this device' : m.matcher.mode === 'semantic' ? 'MiniLM on this device' : 'lexical'}</span></h3><p class="muted small">Each requirement line against each resume line${m.matcher.mode === 'semantic' ? ' (a neural sentence model running in this tab: whole-sentence and word-by-word similarity, turned into a probability by a model trained and cross-validated on a labelled set; the words it matched are shown under each pairing)' : ' (character-trigram TF-IDF, word overlap, skill links)'}, then paired one-to-one by the Hungarian algorithm so one line can’t claim everything. Years are checked against the role dates. The optimizer never sees this score.</p>${heatmap(m)}${m.unsure.length ? '<p class="muted small"><a href="#lab-act">Your call</a> on the unsure pairings is at the top, under the report.</p>' : ''}<details class="mc-more"><summary>Model card: how the matcher was tested</summary>${modelCard(m)}</details>`,
 
@@ -480,14 +481,18 @@ ${m.fit.gaps.length ? `<ul class="gaps">${m.fit.gaps.map((g) => `<li>${esc(g)}</
 <p><span class="big">${o.screen.total}</span><small class="muted"> vs production default ${m.swarm.baseline.screen.total}${m.critic.final.screen.total !== o.screen.total ? ` · ${m.critic.final.screen.total} after the critic restored must-have proof` : ''}</small></p><p class="muted small"><span class="key-star">★</span> the pick · <span class="key-base">●</span> the production default · line: the Pareto front (${plural(o.front.length, 'page')})</p></div></div>`;
   },
 
-  proof: (m) => `<h3>Resume rewrite <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'refused' : 'validator passed'}</span></h3><p class="muted small">${plural(m.provenance.length, 'line')} picked and ordered for this job from your own resume. Every line is yours, word for word; nothing is invented.</p>
-${m.final.skills.length ? `<p class="small rw-skills"><strong>Skills:</strong> ${m.final.skills.flatMap((g) => g.items).map(esc).join(', ')}</p>` : ''}
-<ol class="prov">${m.provenance.map((p) => `<li class="${p.ok ? '' : 'bad'}"><span class="pw">${esc(p.where)}</span><span class="pt">${esc(p.text)}</span><span class="ps">${p.ok ? '✓' : '✕'} ${esc(p.source)}</span></li>`).join('')}</ol>
-<div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download resume (PDF)</button><span class="muted small" id="lab-pdf-note" role="status">Saves as ${esc(resumeName(m.final.contact.name))}</span></div>`,
-  writer: (m) => `<h3>Cover letter</h3><pre class="lab-letter">${esc(m.letter.text)}</pre>${m.letter.tone.length ? `<p class="muted small">Tone hints: ${m.letter.tone.map(esc).join('; ')}</p>` : '<p class="okline small">Tone check: nothing machine-sounding.</p>'}`,
-  pilot: (m) => `<h3>Form pilot <span class="pill">dry run · mock form</span></h3>
-<table class="form-t"><tbody>${m.form.map((r) => `<tr class="o-${r.outcome}"><th scope="row">${esc(r.label)}${r.required ? ' <span aria-label="required">*</span>' : ''}</th><td>${r.outcome === 'filled' ? esc(cut(r.value, 70)) : r.outcome === 'asks-you' ? '<span class="ask">Left for you</span>' : '<span class="muted">Skipped</span>'}<span class="muted small">${esc(r.why)}</span></td></tr>`).join('')}</tbody></table>
-<p class="wall"><button class="btn" type="button" disabled aria-describedby="wall-why">Submit</button><span id="wall-why">Blocked. Nothing is ever sent from this page; a real submission needs the person.</span></p>`,
+  proof: (m) => `<h3>Your new resume</h3><p class="glance">${plural(m.provenance.length, 'line')} from your resume, picked for this job. <span class="pill ${m.violations.length ? 'bad' : 'ok'}">${m.violations.length ? 'couldn’t check every line' : '✓ all your own words'}</span></p>
+<div class="dl"><button class="btn solid" type="button" id="lab-pdf">Download resume (PDF)</button><span class="muted small" id="lab-pdf-note" role="status">Saves as ${esc(resumeName(m.final.contact.name))}</span></div>
+<details class="mc-more"><summary>See what's on it</summary>${m.final.skills.length ? `<p class="small rw-skills"><strong>Skills:</strong> ${m.final.skills.flatMap((g) => g.items).map(esc).join(', ')}</p>` : ''}
+<ol class="prov">${m.provenance.map((p) => `<li class="${p.ok ? '' : 'bad'}"><span class="pw">${esc(p.where)}</span><span class="pt">${esc(p.text)}</span><span class="ps">${p.ok ? '✓' : '✕'} ${esc(p.source)}</span></li>`).join('')}</ol></details>`,
+  writer: (m) => `<h3>Your cover letter</h3><p class="glance">Short, made from your own lines. <button type="button" class="btn ghost small copy" data-copy="${esc(m.letter.text)}" aria-label="Copy cover letter">Copy</button></p><details class="mc-more"><summary>Read it</summary><pre class="lab-letter">${esc(m.letter.text)}</pre></details>`,
+  pilot: (m) => {
+    const ask = m.form.filter((r) => r.outcome === 'asks-you');
+    const filled = m.form.filter((r) => r.outcome === 'filled').length;
+    return `<h3>Application form</h3><p class="glance"><b>${filled}</b> filled for you · <b>${ask.length}</b> for you to answer</p>${ask.length ? `<p class="small muted">You answer: ${ask.map((r) => esc(cut(r.label, 40))).join(' · ')}</p>` : ''}
+<details class="mc-more"><summary>See the form</summary><table class="form-t"><tbody>${m.form.map((r) => `<tr class="o-${r.outcome}"><th scope="row">${esc(r.label)}${r.required ? ' <span aria-label="required">*</span>' : ''}</th><td>${r.outcome === 'filled' ? esc(cut(r.value, 70)) : r.outcome === 'asks-you' ? '<span class="ask">Left for you</span>' : '<span class="muted">Skipped</span>'}</td></tr>`).join('')}</tbody></table>
+<p class="wall"><button class="btn" type="button" disabled aria-describedby="wall-why">Submit</button><span id="wall-why">Blocked. Nothing is ever sent from this page; you submit the real application yourself.</span></p></details>`;
+  },
 };
 
 /** Reliability diagram: predicted probability (x) against how often it was right (y), out of fold. */
@@ -523,7 +528,9 @@ function panel(a: AgentRun, m: Mission) {
   el.className = `card lab-p p-${a.id}`;
   el.id = `panel-${a.id}`;
   el.setAttribute('aria-label', a.name);
-  el.innerHTML = html;
+  // The technical panels fold away: one line says what they are.
+  const tech: Partial<Record<AgentRun['id'], string>> = { evidence: 'How each requirement was matched to your lines', optimizer: 'How your best lines were picked' };
+  el.innerHTML = tech[a.id] ? `<details class="tech"><summary>${tech[a.id]} <span class="muted small">(technical)</span></summary>${html}</details>` : html;
   $('#lab-panels').append(el);
   if (a.id === 'proof') el.querySelector('#lab-pdf')?.addEventListener('click', () => void downloadPdf(m, $('#lab-pdf-note')));
 }
@@ -587,6 +594,7 @@ function report(m: Mission, fast: boolean) {
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
 <h3 class="rs"><span class="sn">5</span> Get your new resume</h3>
+${(adds.length || addedReqs.length) && fromFit !== null ? `<p class="whatif">With what you added, your score would go <b>${fromFit} → ${m.fit.score}</b>. That’s a what-if. <b>If it’s all true</b>, rewrite your resume with it below.</p>` : ''}
 <div class="rw-row">${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}${waddles(m, v.call)}</div>`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
@@ -605,6 +613,7 @@ ${gapsCard(m)}
   const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-odds', 'Risk & odds'], ['panel-skills', 'Skills'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
   $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}" data-to="${id}">${label}</a>`).join('');
   lastMission = m;
+  if (!adds.length && !addedReqs.length) [lastFit, fromFit] = [m.fit.score, null];
   $('#lab-jump').hidden = false;
 }
 
@@ -672,7 +681,7 @@ function gapsCard(m: Mission): string {
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   const step4 = `<h3 class="rs"><span class="sn">4</span> Add what you really have</h3><p class="lab-tip"><img src="${base}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>${kw.length || reqs.length ? 'Tap a keyword only if you <b>really</b> have it. I’ll ask where you used it, then press Retry.' : 'Nothing missing. Nice! Go to step 5.'}</span></p>`;
   return `<div class="gapcard">${step4}
-${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">I have all of these: add ${plural(kw.length + reqs.length, 'item')} and retry</button> <span class="muted small">Only what you really have. Added for this run, never saved.</span></p>` : ''}
+${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">What if I had all ${kw.length + reqs.length}? See my score</button> <span class="muted small">A what-if, never saved. Rewrite your resume with them only if they’re true.</span></p>` : ''}
 <div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
 <label class="sr" for="mc-kw-where">Where</label><select id="mc-kw-where"></select>
 <label class="sr" for="mc-kw-line">Line for your resume</label><input id="mc-kw-line" type="text" autocomplete="off"><div id="mc-kw-ex" class="kw-ex"></div>
@@ -680,7 +689,7 @@ ${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="bt
 ${adds.length || addedReqs.length ? `<p class="added small">Added by you: ${[...adds.map((a) => a.kw), ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 ${reqs.length ? `<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>` : ''}
 <div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div>
-<p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">Retry with <span>0</span> added</button></p>
+<p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">See my score with <span>0</span> added</button> <span class="muted small">A what-if: it shows your score <b>if</b> these are true.</span></p>
 </div>`;
 }
 /** Shows "Retry with N added" when there are keywords or requirements added since the last run. */
@@ -753,6 +762,7 @@ function onAdd(e: Event) {
   const all = t.closest<HTMLButtonElement>('#lab-add-all');
   if (all || t.closest('#lab-retry') || t.closest('#lab-undo')) {
     fromScore = lastScore;
+    if (fromFit === null) fromFit = lastFit;
     const pressed = (attr: string) => [...document.querySelectorAll<HTMLButtonElement>(`#lab-report button[${attr}][aria-pressed="true"]`)].map((b) => b.getAttribute(attr)!);
     if (t.closest('#lab-undo')) {
       [adds, addedReqs] = [[], []];
@@ -981,10 +991,12 @@ function init() {
     addedReqs = [];
     proven.clear();
     fromScore = null;
+    fromFit = null;
     void launch(true);
   });
   $('#lab-stage').addEventListener('click', onJudge);
   $('#lab-report').addEventListener('click', (e) => void onCopy(e));
+  $('#lab-panels').addEventListener('click', (e) => void onCopy(e));
   $('#lab-report').addEventListener('click', onAdd);
   $('#lab-report').addEventListener('submit', onKeywordSubmit);
   $('#lab-report').addEventListener('change', (e) => (e.target as HTMLElement).id === 'mc-kw-where' && void syncLine());
@@ -1026,6 +1038,7 @@ function init() {
     addedReqs = [];
     proven.clear();
     fromScore = null;
+    fromFit = null;
     void launch(true);
   });
   document.body.dataset.ready = '1';
