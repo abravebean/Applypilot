@@ -55,6 +55,47 @@ export interface LabPerson {
   config: BotConfig | null;
   fictional: boolean;
   states: string[];
+  /** Resume lines the person confirmed (Proof, or a keyword line they added): the rewrite always carries them. */
+  keep?: string[];
+  /** Skills the person added: the rewrite's skills list always carries them. */
+  keepSkills?: string[];
+}
+
+/**
+ * The rewrite with every line the person confirmed: each goes back under its own role or project, word for word
+ * from the resume (the validator still checks). A role or project left off the page comes back with just that line.
+ */
+export function withKept(r: TailoredResume, master: MasterResume, keep: readonly string[] = [], keepSkills: readonly string[] = []): TailoredResume {
+  const out: TailoredResume = structuredClone(r);
+  for (const text of keep) {
+    const role = master.experience.find((e) => e.bullets.some((b) => b.text === text));
+    if (role) {
+      const b = role.bullets.find((x) => x.text === text)!;
+      let at = out.experience.find((e) => e.id === role.id);
+      if (!at) {
+        at = { id: role.id, title: role.title, company: role.company, location: role.location ?? null, start: role.start, end: role.end, bullets: [] };
+        const order = master.experience.map((e) => e.id);
+        out.experience.push(at);
+        out.experience.sort((a, c) => order.indexOf(a.id) - order.indexOf(c.id));
+      }
+      if (!at.bullets.some((x) => x.text === text)) at.bullets.push({ ...b });
+      continue;
+    }
+    const proj = master.projects.find((p) => p.bullets.some((b) => b.text === text));
+    if (proj) {
+      const b = proj.bullets.find((x) => x.text === text)!;
+      let at = out.projects.find((p) => p.id === proj.id);
+      if (!at) out.projects.push((at = { id: proj.id, name: proj.name, ...(proj.url ? { url: proj.url } : {}), bullets: [] }));
+      if (!at.bullets.some((x) => x.text === text)) at.bullets.push({ ...b });
+    }
+  }
+  const has = (k: string) => out.skills.some((g) => g.items.some((x) => x.toLowerCase() === k.toLowerCase()));
+  for (const k of keepSkills) {
+    if (has(k)) continue;
+    if (out.skills[0]) out.skills[0].items.push(k);
+    else out.skills.push({ category: 'Skills', items: [k] });
+  }
+  return out;
 }
 
 export type LineKind = 'think' | 'tool' | 'ok' | 'warn' | 'gap' | 'stop';
@@ -600,11 +641,12 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
 
   // 9. Proof: the validator re-checks the winner, and every line is traced to where it came from.
   const proof = rec.agent('proof', 'Validator', 'Proves every line is yours', (log) => {
-    let final = critic.final.resume;
+    let final = withKept(critic.final.resume, master, person.keep, person.keepSkills);
+    if (person.keep?.length || person.keepSkills?.length) log('ok', `Kept ${person.keep?.length ?? 0} line${person.keep?.length === 1 ? '' : 's'} and ${person.keepSkills?.length ?? 0} skill${person.keepSkills?.length === 1 ? '' : 's'} you confirmed.`);
     let violations = validateResume(final, master, rules);
     if (violations.length) {
       log('stop', `Refused the optimized page (${violations.map((v) => v.rule).join(', ')}); falling back to the production default.`);
-      final = swarm.baseline.resume;
+      final = withKept(swarm.baseline.resume, master, person.keep, person.keepSkills);
       violations = validateResume(final, master, rules);
     }
     const provenance: Mission['provenance'] = [{ where: 'Summary', text: final.summary.text, source: `your summary "${final.summary.id}", verbatim`, ok: true }];
@@ -657,6 +699,8 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     return { value: rows, headline: `${filled} filled · ${ask.length} left for you · stopped before Submit`, status: ask.length ? 'warn' : 'ok' };
   });
 
+  const kwScan = keywordScan(resumeText, job.description, job.title);
+
   // 12. Director: one decision from everything above. It recommends; the person decides and submits.
   const verdict = rec.agent('director', 'Director', 'Makes the call', (log) => {
     const why: string[] = [];
@@ -687,9 +731,10 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     person: { name: master.contact.name, fictional: person.fictional },
     agents: rec.runs,
     totalMs: now() - t0,
-    fit: { score: skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
+    // Fit counts the posting's keywords too: a resume missing some of them can't score 100.
+    fit: { score: kwScan.matched.length + kwScan.missing.length ? Math.round((skills.match.score + kwScan.score) / 2) : skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
     asked: skills.rows,
-    keywords: (({ matched, missing }) => ({ matched, missing }))(keywordScan(resumeText, job.description, job.title)),
+    keywords: { matched: kwScan.matched, missing: kwScan.missing },
     checks,
     ats: atsScan(resumeText, job.title, job.company),
     odds,

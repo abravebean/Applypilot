@@ -113,21 +113,32 @@ describe('mission control', () => {
     expect(await page.locator('#lab-report .ats li').count()).toBe(2);
     // Choco, the sidekick, says one line about the result; Blade the ninja shows up only on a good one.
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/^Choco says: \S/);
-    const fit = Number(await page.locator('#lab-report .blade b').textContent().catch(() => 'NaN'));
+    const fit = Number(await page.locator('#lab-report .blade b').first().textContent().catch(() => 'NaN'));
     const good = (await page.locator('#lab-report .vc').textContent()) === 'Ready for you';
     const blades = await page.locator('#lab-report .blade').count();
-    if (blades) expect(await page.locator('#lab-report .blade .wd-say').textContent()).toMatch(/^Blade says: strong match/);
+    // Blade only calls it a strong match when no keyword is missing; with some missing, fit is under 100 and Blade says what's missing.
+    const missingNow = await page.locator('#lab-report button[data-add]').count();
+    if (blades) expect(await page.locator('#lab-report .blade .wd-say').textContent()).toMatch(missingNow ? /^Blade says: fit \d+/ : /^Blade says: strong match/);
     if (blades && !good) expect(fit).toBeGreaterThanOrEqual(70);
-    // Tap a missing keyword, retry: it moves to "Added by you" and is no longer missing.
+    // Tap a missing keyword: say where you used it (an example line is filled in), add, retry. It's no longer
+    // missing, and the rewrite carries it.
     const chip = page.locator('#lab-report button[data-add]').first();
     const skill = (await chip.getAttribute('data-add'))!;
     await chip.click();
+    await page.locator('#mc-kw-form').waitFor({ state: 'visible' });
+    const where = await page.locator('#mc-kw-where').inputValue();
+    if (where === 'skills') expect(await page.locator('#mc-kw-line').isHidden()).toBe(true);
+    else expect((await page.locator('#mc-kw-line').inputValue()).toLowerCase()).toContain(skill.toLowerCase());
+    const line = where === 'skills' ? '' : await page.locator('#mc-kw-line').inputValue();
+    await page.click('#mc-kw-form button[type=submit]');
     expect(await chip.getAttribute('aria-pressed')).toBe('true');
     await page.click('#lab-retry');
     await page.waitForFunction((s) => document.querySelector('#lab-report .added')?.textContent?.includes(s), skill, { timeout: 20_000 });
     await done(page);
     expect(await page.locator(`#lab-report button[data-add="${skill}"]`).count()).toBe(0);
-    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/skills matched went \d+ → \d+ of \d+/);
+    expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/keywords matched went \d+ → \d+ of \d+/);
+    const rewrite = (await page.locator('#panel-proof').textContent()) ?? '';
+    expect(rewrite).toContain(line || skill);
     await page.click('#lab-undo');
     await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
     // "I have all of these" adds every missing keyword and requirement in one go and retries: nothing is left missing.
@@ -139,8 +150,14 @@ describe('mission control', () => {
     if (missingReqs) expect(await page.locator('#lab-report button[data-addreq]').count()).toBeLessThan(missingReqs);
     await page.click('#lab-undo');
     await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
+    // A line marked Proof in "Your call" is in the rewrite: pressing Rewrite runs again with it first.
+    const judged = page.locator('.judge li').first();
+    const proofLine = (await judged.count()) ? await judged.getAttribute('data-line') : null;
+    if (proofLine) await judged.locator('button[data-judge="yes"]').click();
     await page.click('#lab-report a.rewrite');
+    await page.waitForSelector('#panel-proof.flash', { timeout: 30_000 });
     expect(await page.locator('#panel-proof.flash h3').textContent()).toContain('Resume rewrite');
+    if (proofLine) expect(await page.locator('#panel-proof').textContent()).toContain(proofLine);
     expect(await page.locator('#lab-pdf-note').textContent()).toMatch(/Saves as [A-Za-z]+_[A-Za-z]+_Resume\.pdf/);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#lab-pdf')]);
     expect(dl.suggestedFilename()).toMatch(/^[A-Za-z]+_[A-Za-z]+_Resume\.pdf$/);
@@ -209,7 +226,7 @@ describe('mission control', () => {
   it('keeps the page script small: the engine loads on its own after the page paints', async () => {
     const { page, clean } = await open(browser, '/lab/');
     const res = await page.request.get(page.url().replace(/\/lab\/.*$/, '/assets/lab.js'));
-    expect((await res.body()).length).toBeLessThan(70_000); // budget raised 60k→62k for click-to-add keywords, 63k for add-all and requirements, 70k for odds in words + what to change and click-to-highlight; the engine still loads separately
+    expect((await res.body()).length).toBeLessThan(76_000); // budget raised 60k→62k for click-to-add keywords, 63k for add-all and requirements, 70k for odds in words + what to change and click-to-highlight; the engine still loads separately, 76k for the where-did-you-use-it picker and keeping Proof lines in the rewrite
     await clean();
   });
 
