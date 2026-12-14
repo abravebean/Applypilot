@@ -776,3 +776,4 @@ body[data-mission] .stg li { animation: none; }
 .logo.img { background: #fff; padding: 0; overflow: hidden; } .logo.img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 .kw-add select, .kw-add input { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0; text-overflow: ellipsis; }
+.kw-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } .kw-ex .chip { text-align: left; white-space: normal; }
