@@ -155,6 +155,7 @@ jobs:
           CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
           FEEDBACK_ID: ${{ vars.FEEDBACK_ID }}
           EXTENSION_URL: ${{ vars.EXTENSION_URL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: node apps/web/src/build.ts --state "$STATE" --out apps/web/dist
 

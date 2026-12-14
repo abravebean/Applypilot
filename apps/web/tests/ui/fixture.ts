@@ -71,7 +71,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
   ];
 }
 
-export async function buildFixtureSite(today = new Date().toISOString().slice(0, 10)): Promise<string> {
+export async function buildFixtureSite(today = new Date().toISOString().slice(0, 10), env: Record<string, string> = {}): Promise<string> {
   const state = await mkdtemp(join(tmpdir(), 'ui-state-'));
   const out = await mkdtemp(join(tmpdir(), 'ui-site-'));
   const store = new FileStore(state);
@@ -80,7 +80,7 @@ export async function buildFixtureSite(today = new Date().toISOString().slice(0,
     const { company, jobs } = indexPostings(seed, { postings }, null, today);
     await store.writeBoard({ key: `${seed.ats}:${seed.slug}`, seed, company, lastRead: today, since: daysAgo(today, 60).slice(0, 10), lastError: null, jobs });
   }
-  await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../../src/build.ts'), '--state', state, '--out', out, '--today', today]);
+  await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../../src/build.ts'), '--state', state, '--out', out, '--today', today], { env: { ...process.env, ...env } });
   return out;
 }
 
