@@ -63,40 +63,69 @@ export function keywordKind(kw: string): Kind {
   return 'build';
 }
 
+/** One way to say it: a strong verb, worded for a role (title, " at Company"), a project name, or the summary. */
+type Say = { exp: (k: string, t: string, at: string) => string; proj: (k: string, n: string) => string; sum: (k: string) => string };
+const SAY: Record<Kind, Say[]> = {
+  build: [
+    { exp: (k, t) => `Architected ${k} solutions as ${t}.`, proj: (k, n) => `Architected ${n} with ${k}.`, sum: (k) => `Architects reliable systems with ${k}.` },
+    { exp: (k, _t, at) => `Automated team workflows with ${k}${at}.`, proj: (k, n) => `Automated ${n} workflows using ${k}.`, sum: (k) => `Automates manual work with ${k}.` },
+    { exp: (k, t) => `Scaled ${k} services as ${t}.`, proj: (k, n) => `Scaled ${n} with ${k}.`, sum: (k) => `Scales products with ${k}.` },
+    { exp: (k, _t, at) => `Overhauled legacy systems with ${k}${at}.`, proj: (k, n) => `Overhauled ${n} using ${k}.`, sum: (k) => `Overhauls legacy systems with ${k}.` },
+    { exp: (k, t) => `Engineered ${k} features end to end as ${t}.`, proj: (k, n) => `Engineered ${n} features with ${k}.`, sum: (k) => `Engineers features end to end with ${k}.` },
+    { exp: (k, _t, at) => `Spearheaded the move to ${k}${at}.`, proj: (k, n) => `Spearheaded ${n} using ${k}.`, sum: (k) => `Spearheads new work with ${k}.` },
+  ],
+  test: [
+    { exp: (k, t) => `Automated ${k} checks as ${t}.`, proj: (k, n) => `Automated ${k} checks for ${n}.`, sum: (k) => `Automates quality checks with ${k}.` },
+    { exp: (k, _t, at) => `Uncovered critical defects using ${k}${at}.`, proj: (k, n) => `Uncovered ${n} defects using ${k}.`, sum: (k) => `Uncovers defects early with ${k}.` },
+    { exp: (k, t) => `Debugged production issues with ${k} as ${t}.`, proj: (k, n) => `Debugged ${n} issues with ${k}.`, sum: (k) => `Debugs hard issues with ${k}.` },
+    { exp: (k, _t, at) => `Eliminated recurring bugs with ${k}${at}.`, proj: (k, n) => `Eliminated ${n} bugs with ${k}.`, sum: (k) => `Eliminates recurring bugs with ${k}.` },
+    { exp: (k, t) => `Resolved release blockers using ${k} as ${t}.`, proj: (k, n) => `Resolved ${n} blockers using ${k}.`, sum: (k) => `Resolves release blockers with ${k}.` },
+    { exp: (k, _t, at) => `Expedited releases with ${k}${at}.`, proj: (k, n) => `Expedited ${n} releases with ${k}.`, sum: (k) => `Expedites releases with ${k}.` },
+  ],
+  data: [
+    { exp: (k, t) => `Quantified results with ${k} as ${t}.`, proj: (k, n) => `Quantified ${n} results with ${k}.`, sum: (k) => `Quantifies results with ${k}.` },
+    { exp: (k, _t, at) => `Synthesized insights from ${k}${at}.`, proj: (k, n) => `Synthesized ${n} data using ${k}.`, sum: (k) => `Synthesizes insights from ${k}.` },
+    { exp: (k, t) => `Uncovered trends using ${k} as ${t}.`, proj: (k, n) => `Uncovered trends in ${n} with ${k}.`, sum: (k) => `Uncovers trends with ${k}.` },
+    { exp: (k, _t, at) => `Transformed raw data into reports with ${k}${at}.`, proj: (k, n) => `Transformed ${n} data with ${k}.`, sum: (k) => `Transforms raw data into decisions with ${k}.` },
+    { exp: (k, t) => `Modeled key metrics in ${k} as ${t}.`, proj: (k, n) => `Modeled ${n} metrics in ${k}.`, sum: (k) => `Models key metrics in ${k}.` },
+    { exp: (k, _t, at) => `Streamlined reporting with ${k}${at}.`, proj: (k, n) => `Streamlined ${n} reporting with ${k}.`, sum: (k) => `Streamlines reporting with ${k}.` },
+  ],
+  people: [
+    { exp: (k, t) => `Drove results with ${k} as ${t}.`, proj: (k, n) => `Drove ${n} results with ${k}.`, sum: (k) => `Drives results with ${k}.` },
+    { exp: (k, _t, at) => `Secured buy-in with ${k}${at}.`, proj: (k, n) => `Secured buy-in for ${n} with ${k}.`, sum: (k) => `Secures buy-in with ${k}.` },
+    { exp: (k, t) => `Negotiated priorities with ${k} as ${t}.`, proj: (k, n) => `Negotiated ${n} priorities with ${k}.`, sum: (k) => `Negotiates priorities with ${k}.` },
+    { exp: (k, _t, at) => `Championed ${k} across teams${at}.`, proj: (k, n) => `Championed ${k} on ${n}.`, sum: (k) => `Champions ${k} across teams.` },
+    { exp: (k, t) => `Aligned teams through ${k} as ${t}.`, proj: (k, n) => `Aligned the ${n} team through ${k}.`, sum: (k) => `Aligns teams through ${k}.` },
+    { exp: (k, _t, at) => `Mobilized partners through ${k}${at}.`, proj: (k, n) => `Mobilized ${n} partners through ${k}.`, sum: (k) => `Mobilizes partners through ${k}.` },
+  ],
+};
+/** A small stable number from the keyword, so different keywords start on different verbs. */
+const spin = (kw: string) => [...kw.toLowerCase()].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) % 997;
+
 /**
- * Ready-made lines for a keyword at the chosen place, to tap and then edit. Each leads with a strong action verb
- * that fits the keyword (Architected, Automated, Debugged, Quantified, Drove…) and names only the keyword and the
- * person's own role or project: no results or numbers are made up, and the person keeps only what is true.
+ * Ready-made lines for a keyword at the chosen place, to tap and then edit. Three lines, each with a different strong
+ * action verb that fits the keyword, and different keywords start on different verbs so a resume doesn't repeat one.
+ * They name only the keyword and the person's own role or project: no results or numbers are made up, and they are
+ * only suggestions the person changes until they are true.
  */
 export function exampleLines(m: MasterResume, kw: string, where: ResumeAdd['where']): string[] {
   if (where === 'skills') return [];
-  const kind = keywordKind(kw);
-  if (where === 'summary')
-    return {
-      build: [`Architects and automates solutions with ${kw}.`, `Builds and scales products with ${kw}.`, `Delivers reliable work with ${kw}.`],
-      test: [`Uncovers and resolves defects with ${kw}.`, `Automates quality checks with ${kw}.`, `Eliminates bugs early with ${kw}.`],
-      data: [`Quantifies results with ${kw}.`, `Synthesizes insights from ${kw}.`, `Uncovers trends with ${kw}.`],
-      people: [`Drives results with ${kw}.`, `Secures buy-in with ${kw}.`, `Negotiates priorities with ${kw}.`],
-    }[kind];
+  // Verbs that already open a line on the resume (or a line added earlier) go last, so suggestions don't repeat them.
+  const used = new Set([...m.experience.flatMap((e) => e.bullets), ...m.projects.flatMap((p) => p.bullets)].map((b) => b.text.split(' ')[0]!.toLowerCase()));
+  const all = SAY[keywordKind(kw)];
+  const turn = all.map((_, i) => all[(spin(kw) + i) % all.length]!);
+  const first = (x: Say) => x.proj('k', 'n').split(' ')[0]!.toLowerCase();
+  const pick = [...turn.filter((x) => !used.has(first(x))), ...turn.filter((x) => used.has(first(x)))].slice(0, 3);
+  if (where === 'summary') return pick.map((x) => x.sum(kw));
   const [place, id] = where.split(/:(.*)/s) as ['exp' | 'proj', string];
   if (place === 'proj') {
     const n = m.projects.find((p) => p.id === id)?.name ?? 'this project';
-    return {
-      build: [`Architected ${n} with ${kw}.`, `Automated ${n} workflows using ${kw}.`, `Scaled ${n} with ${kw}.`],
-      test: [`Automated ${kw} checks for ${n}.`, `Debugged and resolved ${n} issues using ${kw}.`, `Eliminated defects in ${n} with ${kw}.`],
-      data: [`Quantified ${n} results with ${kw}.`, `Synthesized ${n} data using ${kw}.`, `Uncovered insights in ${n} with ${kw}.`],
-      people: [`Drove ${n} results with ${kw}.`, `Secured buy-in for ${n} with ${kw}.`, `Negotiated ${n} priorities with ${kw}.`],
-    }[kind];
+    return pick.map((x) => x.proj(kw, n));
   }
   const e = m.experience.find((x) => x.id === id);
   const t = e?.title || 'my role';
   const at = e?.company ? ` at ${e.company}` : '';
-  return {
-    build: [`Architected ${kw} solutions as ${t}.`, `Automated team workflows with ${kw}${at}.`, `Overhauled and scaled ${kw} systems as ${t}.`],
-    test: [`Automated ${kw} checks as ${t}.`, `Uncovered and resolved defects using ${kw}${at}.`, `Debugged and eliminated issues with ${kw} as ${t}.`],
-    data: [`Quantified results with ${kw} as ${t}.`, `Synthesized insights from ${kw}${at}.`, `Uncovered trends using ${kw} as ${t}.`],
-    people: [`Drove results with ${kw} as ${t}.`, `Secured buy-in with ${kw}${at}.`, `Negotiated priorities with ${kw} as ${t}.`],
-  }[kind];
+  return pick.map((x) => x.exp(kw, t, at));
 }
 
 export function applyAdds(master: MasterResume, adds: readonly ResumeAdd[], idPrefix = 'added'): MasterResume {

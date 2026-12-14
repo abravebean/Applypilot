@@ -302,7 +302,7 @@ ${extensionBox(d)}
       const lines = exampleLines(stored.master, kw, where.value as ResumeAdd['where']);
       line.value = lines[0] ?? '';
       line.hidden = where.value === 'skills';
-      ex.innerHTML = lines.length ? `<span class="muted small">Tap an example, then edit it so it's true:</span>${lines.map((l) => `<button type="button" class="chip">${esc(l)}</button>`).join('')}` : '';
+      ex.innerHTML = lines.length ? `<span class="muted small ex-note"><b>These are only suggestions.</b> Tap one, then change it so it’s exactly true for you:</span>${lines.map((l) => `<button type="button" class="chip">${esc(l)}</button>`).join('')}` : '';
       for (const b of ex.querySelectorAll('button')) b.addEventListener('click', () => (line.value = b.textContent ?? '', line.focus()));
     };
     where.addEventListener('change', sync);

@@ -151,8 +151,8 @@ async function openAdd(kw: string) {
   $('add-kw').textContent = kw;
   where.replaceChildren(...placesFor(master).map((p) => Object.assign(document.createElement('option'), { value: p.value, textContent: p.label })));
   const ex = $('add-ex');
-  const sync = () => {
-    const lines = exampleLines(master, kw, where.value as ResumeAdd['where']);
+  const sync = async () => {
+    const lines = exampleLines(applyAdds(master, await getAdds()), kw, where.value as ResumeAdd['where']);
     line.value = lines[0] ?? '';
     line.hidden = where.value === 'skills';
     ex.replaceChildren(...lines.map((l) => {
@@ -162,7 +162,7 @@ async function openAdd(kw: string) {
     }));
   };
   where.onchange = sync;
-  sync();
+  void sync();
   $('add').hidden = false;
   $<HTMLButtonElement>('add-save').onclick = async () => {
     const w = where.value as ResumeAdd['where'];

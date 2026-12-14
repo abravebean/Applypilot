@@ -720,14 +720,14 @@ async function openKeyword(kw: string) {
   (where.value === 'skills' ? where : $<HTMLInputElement>('#mc-kw-line')).focus();
 }
 async function syncLine() {
-  const { exampleLines } = await adder();
+  const { exampleLines, applyAdds } = await adder();
   if (!curMaster) return;
   const where = $<HTMLSelectElement>('#mc-kw-where').value as ResumeAdd['where'];
   const line = $<HTMLInputElement>('#mc-kw-line');
-  const lines = exampleLines(curMaster, kwOpen, where);
+  const lines = exampleLines(applyAdds(curMaster, adds), kwOpen, where);
   line.value = lines[0] ?? '';
   line.hidden = where === 'skills';
-  $('#mc-kw-ex').innerHTML = lines.length ? `<span class="muted small">Tap an example, then edit it so it's true:</span>${lines.map((l) => `<button type="button" class="chip" data-ex>${esc(l)}</button>`).join('')}` : '';
+  $('#mc-kw-ex').innerHTML = lines.length ? `<span class="muted small ex-note"><b>These are only suggestions.</b> Tap one, then change it so it’s exactly true for you:</span>${lines.map((l) => `<button type="button" class="chip" data-ex>${esc(l)}</button>`).join('')}` : '';
 }
 function onKeywordSubmit(e: Event) {
   const form = (e.target as HTMLElement).closest<HTMLFormElement>('#mc-kw-form');
