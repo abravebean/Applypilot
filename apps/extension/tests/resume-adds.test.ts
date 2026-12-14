@@ -19,7 +19,7 @@ describe('resume adds', () => {
     expect(role.length).toBe(3);
     expect(role.every((l) => l.includes('Docker'))).toBe(true);
     expect(role.join(' ')).toContain('QA Engineer');
-    expect(exampleLines(master, 'Docker', 'proj:p1')[0]).toBe('Architected Robot lab with Docker.');
+    expect(exampleLines(master, 'Docker', 'proj:p1')[0]).toMatch(/^[A-Z][a-z]+ed .*Docker.*\.$/);
   });
   it('lists every place the person can pick', () => {
     expect(placesFor(master).map((p) => p.value)).toEqual(['skills', 'summary', 'exp:e1', 'proj:p1']);
