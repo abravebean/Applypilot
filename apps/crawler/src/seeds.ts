@@ -7,6 +7,7 @@ import { seedKey, type Seed } from './types.ts';
  */
 export const SEED_LISTS = [
   'SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json',
+  'SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json',
   'SimplifyJobs/Summer2026-Internships/dev/.github/scripts/listings.json',
   'SimplifyJobs/Summer2025-Internships/dev/.github/scripts/listings.json',
   'vanshb03/Summer2026-Internships/dev/.github/scripts/listings.json',
@@ -15,6 +16,7 @@ export const SEED_LISTS = [
   'zapplyjobs/New-Grad-Jobs-2027/main/README.md',
   'zapplyjobs/underclassmen-internships/main/README.md',
   'speedyapply/2026-SWE-College-Jobs/main/README.md',
+  'speedyapply/2026-AI-College-Jobs/main/README.md',
   'negarprh/Canadian-Tech-Internships-2027/main/README.md',
   'zshah101/Automated-List-Of-Summer-2027-and-Fall-2026-Tech-Internships/main/README.md',
   'workopia/US-New-Grad-Internship-Jobs/main/README.md',

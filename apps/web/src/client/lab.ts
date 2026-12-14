@@ -34,7 +34,7 @@ const card: ModelCard | null = typeof __LAB_MODEL__ === 'undefined' ? null : __L
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 let worker: Worker | null = null;
-const missionWorker = () => (worker ??= new Worker(`${base}assets/lab-worker.js`, { type: 'module' }));
+const missionWorker = () => (worker ??= new Worker(`${base}assets/lab-worker.js${new URL(import.meta.url).search}`, { type: 'module' }));
 let jobId = 0;
 
 /** Runs a mission in the worker (model loading and embedding included); status lines arrive as it goes. */

@@ -5,6 +5,7 @@ import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState } from './local.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
+import { applyAdds, bestPlace, placesFor, suggestLine, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
 const { base, day, ext } = boot();
 const root = document.getElementById('job')!;
@@ -200,35 +201,21 @@ function resumeText(): string {
 }
 
 /**
- * The same keyword scan as the extension's job analytics, run here on the posting: what the resume has, what it
- * lacks. The person ticks only keywords they really have (or pastes the extension's list) and adds them to the
- * Skills section of the resume saved in this browser. Nothing is added without their click.
+ * Missing keywords, the same scan as the extension's job analytics. Each one opens "where did you use it?": the
+ * person's own roles and projects, the likeliest one picked (word overlap with the posting, on this computer), and
+ * a line they finish in their own words. Only what they save goes on the resume saved in this browser.
  */
-function keywordsHtml(d: Detail): string {
+function keywordsBox(d: Detail): string {
   const text = resumeText();
   if (!text || !d.description) return '';
   const k = keywordScan(text, d.description, d.title);
-  const chips = k.missing.map((w) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}" aria-pressed="false">+ ${esc(w)}</button></li>`).join('');
-  return `<h3 class="kw-h">Keywords <span class="muted small">${k.score}% match</span></h3>
-${k.matched.length ? `<p class="small"><strong>On your resume:</strong> ${k.matched.map(esc).join(', ')}</p>` : ''}
-${k.missing.length ? `<p class="small"><strong>Missing:</strong> tap the ones you really have.</p><ul class="chips">${chips}</ul>` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
-<label class="small" for="kw-paste">Keywords from the ApplyPilot extension (optional)</label>
-<input id="kw-paste" type="text" placeholder="Paste, separated by commas" autocomplete="off">
-<p><button type="button" class="btn solid small" id="kw-add" disabled>Add to my resume</button> <span class="muted small" id="kw-note" role="status" aria-live="polite">Only skills you really have. They go in your resume's Skills section, saved in this browser.</span></p>`;
-}
-
-/** Adds the chosen keywords to the saved resume's Skills, once each, under "Added by you". Returns how many were new. */
-function addKeywords(words: string[]): number {
-  const stored = getResume();
-  if (!stored) return 0;
-  const have = new Set(stored.master.skills.flatMap((g) => g.items.map((x) => x.toLowerCase())));
-  const fresh = [...new Set(words.map((w) => w.trim()).filter((w) => w && w.length <= 60 && !have.has(w.toLowerCase())))];
-  if (!fresh.length) return 0;
-  let group = stored.master.skills.find((g) => g.category === 'Added by you');
-  if (!group) stored.master.skills.push((group = { category: 'Added by you', items: [] }));
-  group.items.push(...fresh);
-  saveResume(stored);
-  return fresh.length;
+  return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords <span class="muted small">${k.score}% match</span></h2>
+${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.map((w) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}">+ ${esc(w)}</button></li>`).join('')}</ul>` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
+<form class="kw-add" id="kw-form" hidden><p class="small"><strong>Where did you use <span id="kw-name"></span>?</strong></p>
+<label class="sr" for="kw-where">Where</label><select id="kw-where"></select>
+<label class="sr" for="kw-line">Line for your resume</label><input id="kw-line" type="text" autocomplete="off">
+<p><button class="btn solid small" type="submit">Add to my resume</button> <button class="btn ghost small" type="button" id="kw-cancel">Cancel</button></p></form>
+<p class="muted small" id="kw-note" role="status" aria-live="polite">${k.matched.length ? `On your resume: ${k.matched.map(esc).join(', ')}` : ''}</p></section>`;
 }
 
 /** Recruiter-style scan, in this browser only: does the resume name this exact role title and this company? */
@@ -237,7 +224,7 @@ function atsBox(d: Detail): string {
   if (!f) return '';
   const { title, company } = atsScan(f.text, d.title, d.company);
   const li = (ok: boolean | 'mid', what: string) => `<li class="${ok === true ? 'ok' : ok ? 'mid' : 'no'}">${ok === true ? '✓' : ok ? '≈' : '✗'} ${what}</li>`;
-  return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${li(company.found, company.found ? `Company “${esc(company.text)}” is on your resume` : `Company name “${esc(company.text)}” isn’t on your resume`)}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both as written. Add them to your summary or cover letter, only where true.</p>'}${keywordsHtml(d)}</section>`;
+  return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${li(company.found, company.found ? `Company “${esc(company.text)}” is on your resume` : `Company name “${esc(company.text)}” isn’t on your resume`)}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both as written. Add them to your summary or cover letter, only where true.</p>'}</section>`;
 }
 
 /** The Save and "I applied" buttons' pressed state and wording. */
@@ -296,31 +283,46 @@ ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-l
 }
 ${checksBox(d)}
 ${atsBox(d)}
+${keywordsBox(d)}
 ${tailorBox()}
 ${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;
   showExtension();
   root.querySelector('#tailor')?.addEventListener('click', () => void tailor(d));
-  const kwAdd = root.querySelector<HTMLButtonElement>('#kw-add');
-  const kwPaste = root.querySelector<HTMLInputElement>('#kw-paste');
-  const kwChosen = () => [
-    ...[...root.querySelectorAll<HTMLButtonElement>('[data-kw][aria-pressed="true"]')].map((b) => b.dataset.kw!),
-    ...(kwPaste?.value ?? '').split(/[,\n;]/),
-  ].map((w) => w.trim()).filter(Boolean);
-  const kwSync = () => kwAdd && (kwAdd.disabled = !kwChosen().length);
-  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-kw]'))
-    b.addEventListener('click', () => {
-      b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
-      kwSync();
+  const kwForm = root.querySelector<HTMLFormElement>('#kw-form');
+  const stored = getResume();
+  if (kwForm && stored) {
+    const where = root.querySelector<HTMLSelectElement>('#kw-where')!;
+    const line = root.querySelector<HTMLInputElement>('#kw-line')!;
+    let kw = '';
+    where.innerHTML = placesFor(stored.master).map((p) => `<option value="${esc(p.value)}">${esc(p.label)}</option>`).join('');
+    const sync = () => {
+      line.value = suggestLine(kw, where.value as ResumeAdd['where']);
+      line.hidden = where.value === 'skills';
+    };
+    where.addEventListener('change', sync);
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-kw]'))
+      b.addEventListener('click', () => {
+        kw = b.dataset.kw!;
+        root.querySelector('#kw-name')!.textContent = kw;
+        where.value = bestPlace(stored.master, kw, d.description ?? '');
+        sync();
+        kwForm.hidden = false;
+        (where.value === 'skills' ? where : line).focus();
+      });
+    root.querySelector('#kw-cancel')!.addEventListener('click', () => (kwForm.hidden = true));
+    kwForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const w = where.value as ResumeAdd['where'];
+      const text = line.value.trim();
+      const note = root.querySelector('#kw-note')!;
+      if (w !== 'skills' && (text.length < 12 || /\b(to|with|for|and)$/.test(text))) return void (note.textContent = 'Finish the line so it says what you did.');
+      saveResume({ ...stored, master: applyAdds(stored.master, [{ kw, where: w, ...(w === 'skills' ? {} : { line: text }) }], `added-${Date.now().toString(36)}`) });
+      render(d);
+      root.querySelector('#kw-note')!.textContent = `Added “${kw}” to your resume. Rescanned.`;
     });
-  kwPaste?.addEventListener('input', kwSync);
-  kwAdd?.addEventListener('click', () => {
-    const n = addKeywords(kwChosen());
-    render(d);
-    const note = root.querySelector('#kw-note');
-    if (note) note.textContent = n ? `Added ${n} to your resume's Skills. Rescanned.` : 'Already on your resume.';
-  });
+  }
   void drawTailored();
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
     b.addEventListener('click', () => {
