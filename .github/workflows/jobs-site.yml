@@ -100,11 +100,14 @@ jobs:
           key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: crawl-state-
 
-      - name: Refresh the company list (Mondays, or when there is none yet)
+      - name: Refresh the company list (Mondays, or when there is none yet; other nights only adds newly committed companies)
         run: |
+          mkdir -p "$STATE"
           if [ "$(date -u +%u)" = "1" ] || [ ! -f "$STATE/seeds.json" ]; then
-            mkdir -p "$STATE"
             node apps/crawler/scripts/update-seeds.ts --out "$STATE/seeds.json"
+          else
+            # No downloads: merges seeds/companies.json and the catalog into the saved list.
+            node apps/crawler/scripts/update-seeds.ts --from-dir "$(mktemp -d)" --out "$STATE/seeds.json"
           fi
 
       - name: Note a missing crawl state

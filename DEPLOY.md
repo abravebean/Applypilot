@@ -50,7 +50,7 @@ request to another host.
 ## What runs each night
 
 1. Tests for the crawler and the site (a failure stops the run; yesterday's site stays up).
-2. On Mondays, refresh the company list from the public job lists named in `apps/crawler/src/seeds.ts`.
+2. On Mondays, refresh the company list from the public job lists named in `apps/crawler/src/seeds.ts`; on other nights, only add companies newly committed to `apps/crawler/seeds/companies.json` (no downloads).
 3. Read boards, oldest first, for up to 150 minutes. Boards not reached are read the next night;
    their jobs stay listed for up to 10 days, and boards that keep failing are retried less often.
 4. Build the site. If fewer than 100 jobs come out, nothing is published and yesterday's site stays up.
