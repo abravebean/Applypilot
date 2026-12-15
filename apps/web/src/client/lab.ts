@@ -637,7 +637,7 @@ function bladeLine(fit: number, miss: readonly string[]): string {
   if (!miss.length) return `strong match, fit ${b(String(fit))}. sharpen it and send it ⚔️`;
   if (miss.length === 1) return `fit ${b(String(fit))}. one blade short: ${b(miss[0]!)}. if it's true, add it. a ninja never ships dull ⚔️`;
   if (miss.length <= 3) return `fit ${b(String(fit))}? close. ${b(miss[0]!)} and ${b(miss[1]!)}${miss.length === 3 ? ' (+1)' : ''} are still in their sheath. add the true ones, then strike ⚔️`;
-  return `fit ${b(String(fit))}. ${miss.length} keywords missing… even a ninja can't sneak past that many. start with ${b(miss[0]!)} ⚔️`;
+  return `fit ${b(String(fit))}, with ${b(String(miss.length))} keywords missing… even a ninja can't sneak past that many. start with ${b(miss[0]!)} ⚔️`;
 }
 function waddles(m: Mission, call: string): string {
   const miss = missingAll(m);
@@ -646,7 +646,7 @@ function waddles(m: Mission, call: string): string {
   const have = total - (m.keywords.matched.length + m.keywords.missing.length ? m.keywords.missing.length : miss.length);
   lastScore = have;
   const line = was !== null && was !== have
-    ? `ooh! keywords matched went <b>${was} → ${have} of ${total}</b> (fit ${m.fit.score}). only keep what you really have, OK? 🐟`
+    ? `ooh! keywords matched went <b>${was} → ${have} of ${total}</b> <b>(fit ${m.fit.score})</b>. only keep what you really have, OK? 🐟`
     : m.checks.length
     ? `uh oh. ${esc(m.checks[0]!.title.toLowerCase())}. can't waddle past that 🧊`
     : miss.length > 1
