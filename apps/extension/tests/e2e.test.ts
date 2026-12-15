@@ -144,6 +144,19 @@ describe('extension, end to end', () => {
     await form.close();
   });
 
+  it('the Fill button comes back when the page redraws itself after load (Greenhouse\'s React pages do)', async () => {
+    const redraw = `<script>setTimeout(() => { document.documentElement.innerHTML = document.documentElement.innerHTML; document.body.dataset.redrawn = '1'; }, 1500)</script>`;
+    const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', redraw);
+    await ctx.route('https://job-boards.greenhouse.io/denverhealth/jobs/102', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const form = await ctx.newPage();
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/102');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).waitFor();
+    await form.waitForSelector('body[data-redrawn="1"]');
+    await form.waitForTimeout(300);
+    expect(await form.getByRole('button', { name: 'Fill with ApplyPilot' }).isVisible()).toBe(true);
+    await form.close();
+  });
+
   it('records "I applied" once and tracks it', async () => {
     await page.click('[data-applied]');
     await page.waitForSelector('[data-applied]', { state: 'detached' });
