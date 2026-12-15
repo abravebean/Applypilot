@@ -640,7 +640,7 @@ body[data-mission] .stg li { animation: none; }
 .filters .opt .n { font: 14px var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-3); background: none; padding: 0; text-align: right; min-width: 3.5ch; }
 .filters .opt:has(input:checked) span:first-of-type { font-weight: 600; }
 .filters .opt:hover span:first-of-type { color: var(--accent-ink); }
-.filters fieldset:not(.all) .opt.more:not(:has(input:checked)) { display: none; }
+.filters fieldset:not(.all) .opt.extra:not(:has(input:checked)) { display: none; }
 .filters .more-btn { margin: 4px 0 2px 30px; font-size: 13px; }
 #role-top:empty { display: none; }
 .filters .more-btn { color: var(--accent-ink); }
