@@ -1,3 +1,4 @@
+import { looksLikeScam } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StateStore } from './crawl.ts';
@@ -67,9 +68,18 @@ export class FileStore implements StateStore {
 
 /** Jobs shown on the site: still listed by a board read in the last STALE_DAYS days. */
 export const STALE_DAYS = 10;
+/** And not old: posted (or, with no posted date, seen listed) within the last MAX_AGE_DAYS days. */
+export const MAX_AGE_DAYS = 60;
+
+const daysSince = (day: string, today: string) => (Date.parse(today) - Date.parse(day)) / 86_400_000;
 
 export function isLive(job: IndexedJob, today: string): boolean {
-  return (Date.parse(today) - Date.parse(job.lastSeen)) / 86_400_000 <= STALE_DAYS;
+  if (daysSince(job.lastSeen, today) > STALE_DAYS) return false;
+  // Evergreen postings a company leaves open for months are old listings: hide them.
+  const posted = postedDay(job, today) ?? job.firstSeen;
+  if (daysSince(posted, today) > MAX_AGE_DAYS) return false;
+  // Scam rules added later still clear jobs saved before them.
+  return !looksLikeScam(job.title, job.description);
 }
 
 /**
