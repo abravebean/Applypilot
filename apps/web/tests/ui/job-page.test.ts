@@ -26,6 +26,8 @@ describe('job page', () => {
     expect(await apply.getAttribute('href')).toBe('https://apply.workable.com/ledger/j/acct');
     expect(await apply.getAttribute('target')).toBe('_blank');
     expect(await apply.getAttribute('rel')).toContain('noopener');
+    // Next to Apply: it's the company's own posting, and what a real employer never asks.
+    expect(await page.locator('.job-actions + .trust-line').textContent()).toMatch(/own job posting.*never ask you to pay a fee/);
     // The breadcrumb goes back to the list; the company link lists only that company.
     await page.click('.lede a');
     expect(await listReady(page)).toBe(4);

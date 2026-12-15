@@ -839,3 +839,9 @@ body[data-mission] .stg li { animation: none; }
 .lab-report .pals .wd-svg, .lab-report .pals .bl-svg { width: 70px; }
 .lab-report .pals .wd-say { font-size: 13px; }
 .judge .pq small, .judge .pa small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--lt2); }
+/* Scam reassurance: the jobs list and each job page. */
+.trust-line { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink-2); font-size: 14px; max-width: 70ch; }
+.trust-line a { color: var(--accent-ink); }
+.job-actions + .trust-line { margin: 10px 0 14px; }
+.hero .trust-line { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25); }
+.hero .trust-line a { color: #fff; text-decoration: underline; }
