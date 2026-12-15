@@ -26,14 +26,16 @@ const CSS = `
 .warn{color:#92400e}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 details summary{cursor:pointer;color:#4f46e5}
+.ap.top{position:absolute;top:8px;bottom:auto}
 `;
 
-function ui(): { root: ShadowRoot; box: HTMLDivElement } {
+function ui(): { root: ShadowRoot; box: HTMLDivElement; host: HTMLElement } {
   const host = document.createElement('applypilot-filler');
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${CSS}</style><div class="ap"></div>`;
+  // In a company page's embedded form (an iframe as tall as the form), the bottom corner is far below the fold: sit at the form's top.
+  root.innerHTML = `<style>${CSS}</style><div class="ap${window.top !== window ? ' top' : ''}"></div>`;
   document.documentElement.appendChild(host);
-  return { root, box: root.querySelector('.ap')! };
+  return { root, box: root.querySelector('.ap')!, host };
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] => {
@@ -151,8 +153,13 @@ function start(): void {
     }
     shown = true;
     observer.disconnect();
-    const { box } = ui();
+    const { box, host } = ui();
     box.append(fillButton(box));
+    // Greenhouse's new pages (React) can redraw the whole document after load, which drops our box.
+    // Put the same box back (with whatever it was showing) whenever the page removes it.
+    new MutationObserver(() => {
+      if (!host.isConnected) document.documentElement.appendChild(host);
+    }).observe(document, { childList: true, subtree: true });
   };
   // Lever and Ashby draw the form after load (and Ashby on a tab switch), so watch for it.
   const observer = new MutationObserver(() => {
