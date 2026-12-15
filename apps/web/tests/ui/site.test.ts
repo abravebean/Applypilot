@@ -77,6 +77,18 @@ describe('every page', () => {
     expect(await page.locator('.flow li').count()).toBe(5);
     const caseStudy = page.locator('#case-study');
     for (const part of ['Problem.', 'Architecture.', 'Results.']) expect(await caseStudy.textContent()).toContain(part);
+    // How we keep scams out: honest (no filter is perfect) and says how to report.
+    expect(await page.locator('#scams').textContent()).toBe('How we keep scams out');
+    expect(await page.locator('#scams ~ p').first().textContent()).toContain('We work hard to keep fake jobs off');
+    expect(await page.locator('article').textContent()).toContain('No filter is perfect');
+    await clean();
+  });
+
+  it('the jobs list says jobs are checked for scams and links to how', async () => {
+    const { page, clean } = await open(browser, '/');
+    const line = page.locator('.hero .trust-line');
+    expect(await line.textContent()).toMatch(/Checked for scams\..*posted in the last \d+ days.*report it/);
+    expect(await line.locator('a[href$="about/#scams"]').count()).toBe(1);
     await clean();
   });
 

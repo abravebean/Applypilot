@@ -265,6 +265,7 @@ function render(d: Detail) {
 <button class="btn ghost" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied'}">${tracked?.state === 'applied' ? 'Applied ✓' : 'I applied'}</button>
 <a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Run in Mission control</a>
 </div>
+<p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
