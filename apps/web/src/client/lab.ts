@@ -77,7 +77,8 @@ function offerModel() {
   // On by default (the page's evidence steps need it), except when the visitor asked to save data or is on a
   // very slow connection; ?model=0 or ?model=1 forces it.
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  const slow = !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '');
+  // Phones and tablets too (Safari reports no connection type): the download is large for a mobile plan.
+  const slow = !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '') || matchMedia('(pointer: coarse)').matches;
   const q = params.get('model');
   $<HTMLInputElement>('#lab-model').checked = q === '1' || q === 'minilm' || q === 'nli' || (q !== '0' && !slow);
   if (card.nli) {
@@ -416,7 +417,7 @@ function kunai(b: HTMLButtonElement) {
 function oddsSentence(odds: number): string {
   const pctDiff = Math.round(Math.abs(odds - 1) * 100);
   const how = pctDiff < 5 ? 'About as likely as a typical application' : odds > 1 ? `About <b>${pctDiff}% more likely</b> than a typical application` : `About <b>${pctDiff}% less likely</b> than a typical application`;
-  return `${how} to get an interview.`;
+  return `${how} to get an interview <span class="muted">(a rough estimate, not a promise)</span>.`;
 }
 /** A 0.25×–4× scale (log), with the weak / okay / strong bands and this job's marker. */
 function oddsGauge(odds: number): string {
@@ -929,7 +930,7 @@ function fillSaved() {
   const list = savedJobs();
   $<HTMLSelectElement>('#lab-saved-job').innerHTML = list.map((j) => `<option value="${esc(j.id)}">${esc(j.title)} · ${esc(j.company)}</option>`).join('');
   $<HTMLButtonElement>('#lab-compare').disabled = list.length < 2;
-  $('#lab-saved-note').innerHTML = list.length ? `${plural(list.length, 'saved job')}. Pick one, or compare them all at once.` : `No saved jobs yet. Tap ☆ on any job in the <a href="${base}">jobs list</a> to save it.`;
+  $('#lab-saved-note').innerHTML = list.length ? `${plural(list.length, 'saved job')}. Pick one, or compare them all at once.` : `No saved jobs yet. Open any job in the <a href="${base}">jobs list</a> and press “Save for later”.`;
 }
 const COMPARE_MAX = 12;
 /** Runs a quick mission (no model) on every saved job for the chosen candidate and ranks them side by side. */

@@ -69,7 +69,7 @@ describe('jobs list', () => {
     const cases: Array<[string, string, (row: string) => boolean]> = [
       ['field', 'education', (r) => r.includes('Teacher')],
       ['workplace', 'remote', (r) => /remote/i.test(r)],
-      ['level', 'senior', (r) => /senior|director|charge/i.test(r)],
+      ['level', 'senior', (r) => /senior|director|charge|staff|principal|architect/i.test(r)],
       ['kind', 'intern', (r) => /intern/i.test(r)],
       ['kind', 'part', (r) => /part-time/i.test(r)],
     ];

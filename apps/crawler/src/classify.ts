@@ -77,8 +77,11 @@ export const FIELD_LABELS: Record<Field, string> = {
 
 export function levelOf(title: string): Level {
   if (/\b(intern(ship)?|co-?op|apprentice|summer analyst|summer associate)\b/i.test(title)) return 'intern';
-  if (/\b(chief|vp|vice president|head of|director|principal|staff|lead|manager|architect|distinguished|fellow)\b/i.test(title) && !/\b(assistant|associate) manager\b/i.test(title)) return 'lead';
-  if (/\b(senior|sr\.?|iii|iv|level 3|l3|expert)\b|\b[345]$/i.test(title)) return 'senior';
+  // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
+  const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
+  if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate) manager\b/i.test(title)) return 'lead';
+  // Staff, principal and architect are senior individual roles.
+  if (/\b(senior|sr\.?|iii|iv|level 3|l3|expert|staff|principal|architect|distinguished|fellow)\b|\b[345]$/i.test(title)) return 'senior';
   if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant manager|trainee|i|level 1|l1|apprentice)\b|\b1$/i.test(title)) return 'entry';
   return 'mid';
 }

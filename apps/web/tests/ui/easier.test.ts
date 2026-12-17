@@ -78,7 +78,8 @@ describe('easier to use', () => {
     expect((await page.locator('.job-summary span').allTextContents()).join(' | ')).toMatch(/📍.*\|.*🗓️ Posted/);
     expect(await page.locator('.job-actions a.btn.solid').textContent()).toMatch(/^Apply on /);
     expect(await page.locator('#to-lab').textContent()).toBe('Check my resume for this job');
-    expect(await page.locator('[data-ext-hint]').isVisible()).toBe(true);
+    // No Chrome Web Store link in this build: no pitch for an extension nobody can install yet.
+    expect(await page.locator('[data-ext-hint]').count()).toBe(0);
     await clean();
   });
 

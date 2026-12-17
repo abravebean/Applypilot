@@ -69,7 +69,8 @@ export function cleanLocation(raw: string): string {
   const out: string[] = [];
   for (const p of parts) {
     const prev = out[out.length - 1];
-    if (p.toLowerCase() === prev?.toLowerCase()) continue;
+    // A part said again anywhere ("San Mateo, California, United States, California, United States").
+    if (out.some((o) => o.toLowerCase() === p.toLowerCase())) continue;
     // "CA, California": a state code followed by its own name says it twice.
     if (prev && STATE_NAMES[prev.toUpperCase()]?.toLowerCase() === p.toLowerCase()) continue;
     out.push(p);

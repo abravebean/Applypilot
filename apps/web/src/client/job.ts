@@ -282,7 +282,7 @@ ${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">G
 <button class="linkish" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied' || tracked?.state === 'interview'}">${tracked?.state === 'applied' || tracked?.state === 'interview' ? '✓ Applied' : 'Mark as applied'}</button>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
 <details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
-<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${fillableByExtension(d.url) ? ' and fill this form for you' : ''}.</span></p>
+${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${fillableByExtension(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>

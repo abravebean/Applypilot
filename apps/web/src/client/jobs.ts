@@ -398,7 +398,8 @@ async function load() {
     }
     document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
     const dl = document.getElementById('city-list')!;
-    dl.innerHTML = knownPlaces.map((p) => `<option value="${esc(p)}"></option>`).join('');
+    // The 300 busiest cities are suggested; any other city still works when typed.
+    dl.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
     fieldOrder = FIELDS.filter((x) => jobs.some((j) => j.field === x)).sort((a, b) => count(b) - count(a));
     guideBtn.hidden = false;
     $('#guide-hint').hidden = false;
