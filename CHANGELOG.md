@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **No resume yet? Start one here.** On Add my resume, a few short questions (your jobs, including volunteer, school or family work, what you did, school and skills) make a resume from your own words, so matching, tailored resumes and the job fit report work for you too. Stays in your browser.
+- **Prepare for the interview** on every job page: practice questions based on what the posting asks for, and for each skill it asks about, the line from your resume to talk about (or a note that nothing on it mentions that skill yet). It opens by itself once you mark the job as an interview.
+- **Follow up** on My jobs: a week after you mark a job applied, a button writes a short, polite follow-up note for that job that you can edit and copy.
+
 - Mission control: risk and odds now come first after the resume, in plain words ("about 31% more likely than a typical application to get an interview") with a weak / typical / strong scale and a list of what would raise them. Every finished bot is clickable and jumps to what it found; the section, jump link, bot or heatmap square you pick stays highlighted, and a heatmap square says in words what it compares.
 - More jobs, and only real ones: companies' Recruitee boards are now read too (alongside Greenhouse, Lever, Ashby, Workable and Workday). Every listing links straight to the company's own posting on its job system, so your application goes into the company's own tracker. Template and test postings, links that point anywhere else, and postings with common scam signs (message us on WhatsApp, pay for training, buy equipment with our check) are left out, and the same job listed on two boards shows once.
 

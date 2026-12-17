@@ -917,3 +917,19 @@ details.report summary::-webkit-details-marker { display: none; }
   body.filters-open .sheet-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--surface); padding: 12px 0; z-index: 1; border-bottom: 1px solid var(--line); }
   .filters .opt { min-height: 40px; }
 }
+
+/* Interview prep (job page), start a resume (resume page), follow-up note (My jobs) */
+.prep { margin-top: 24px; border: 1px solid var(--line-2); border-radius: 12px; padding: 14px 16px; }
+.prep > summary { cursor: pointer; list-style-position: outside; }
+.prep-h { display: inline; font-size: 18px; margin: 0; }
+.prep-list { padding-left: 20px; margin: 10px 0 0; }
+.prep-list li { margin-bottom: 12px; }
+.prep-q { font-weight: 600; margin: 0 0 2px; }
+.prep-list p { margin: 2px 0; }
+.prep-line q { font-style: italic; }
+.prep-gap { color: var(--ink-2); }
+.start-cta { margin: 12px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.start-job { border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.start-job > summary { cursor: pointer; font-weight: 600; }
+.follow-box { flex-basis: 100%; margin-top: 6px; }
+.follow-box textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }

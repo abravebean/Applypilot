@@ -1,6 +1,7 @@
 import { trackedCsv } from '../export.ts';
 import { decodeIndex, esc, type IndexFile } from '../shared.ts';
-import { backupData, boot, getBackupDay, getProfile, getTracked, restoreBackup, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
+import { followUpNote, needsFollowUp } from '../follow-up.ts';
+import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const root = document.getElementById('saved-root')!;
@@ -13,6 +14,7 @@ function item(id: string, t: Tracked): string {
   const next = NEXT[t.state];
   return `<li data-li="${esc(id)}"><a href="${base}job/?id=${encodeURIComponent(id)}"><strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(t.job.location)}</span>` : ''}</a>
 <span class="muted small">${LABEL[t.state]} ${esc(t.day)}</span>
+${needsFollowUp(t, day) ? `<button class="btn solid sm" data-follow="${esc(id)}" type="button" aria-label="Follow up on ${esc(t.job.title)}">Follow up</button>` : ''}
 ${next ? `<button class="btn ghost sm" data-move="${next[0]}" data-id="${esc(id)}" type="button">${next[1]}</button>` : ''}
 <button class="btn ghost sm" data-remove="${esc(id)}" type="button" aria-label="Remove ${esc(t.job.title)}">Remove</button>
 <details class="notes"${t.notes || t.next ? ' open' : ''}><summary>Notes and next step</summary>
@@ -101,6 +103,22 @@ root.addEventListener('click', (e) => {
     save(`applypilot-backup-${day}.json`, JSON.stringify(backupData()), 'application/json');
     setBackupDay(day);
     render();
+  }
+  const follow = el.dataset.follow;
+  if (follow && t[follow]) {
+    const li = el.closest('li')!;
+    const open = li.querySelector<HTMLTextAreaElement>('.follow-box textarea');
+    // Pressed again: keep their edits.
+    if (open) return void open.focus();
+    const note = followUpNote(t[follow]!.job, t[follow]!.day, getResume()?.master.contact.name || getGoogle()?.name || '');
+    li.insertAdjacentHTML('beforeend', `<div class="follow-box"><p class="small">A short note can move you up the pile. Edit, then copy.</p><label class="sr" for="f-${esc(follow)}">Follow-up note</label><textarea id="f-${esc(follow)}" rows="9">${esc(note)}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
+    li.querySelector<HTMLTextAreaElement>('.follow-box textarea')!.focus();
+  }
+  if (el.dataset.copyFollow !== undefined) {
+    const box = el.closest('.follow-box')!;
+    const status = box.querySelector('[role="status"]')!;
+    navigator.clipboard?.writeText(box.querySelector('textarea')!.value).then(() => (status.textContent = 'Copied.'), () => (status.textContent = 'Press Ctrl+C (or ⌘C) to copy.'));
+    if (!navigator.clipboard) status.textContent = 'Press Ctrl+C (or ⌘C) to copy.';
   }
   if (icsId && t[icsId]?.next) save(`applypilot-${icsId}.ics`, ics(icsId, t[icsId]!), 'text/calendar');
   if (remove) setTracked(remove, null);

@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import { interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
+import { daysSince, followUpNote, needsFollowUp } from '../src/follow-up.ts';
+
+const master: MasterResume = {
+  contact: { name: 'Sam Rivera', location: 'Austin, TX', phone: '', email: '' },
+  summaries: [{ id: 's', approved: true, text: 'Analyst.' }],
+  skills: [{ category: 'Skills', items: ['SQL', 'Excel'] }],
+  experience: [
+    { id: 'acme', title: 'Data Analyst', company: 'Acme Corp', location: null, start: '2021-01', end: 'present', bullets: [
+      { id: 'a1', text: 'Built weekly sales reports in Excel for 12 stores' },
+      { id: 'a2', text: 'Wrote SQL queries that cut report time by half' },
+    ] },
+  ],
+  projects: [],
+  certifications: [],
+  education: [],
+};
+const posting = `About us: we sell shoes.
+Requirements:
+- 2+ years writing SQL
+- Advanced Excel
+- Experience with Python
+- Strong communication skills with stakeholders
+- Comfortable in a fast-paced environment
+Benefits: health and dental`;
+
+describe('interview prep', () => {
+  it('asks about each skill and offers the person’s own line naming it, word for word', () => {
+    const items = interviewPrep(posting, master);
+    const bySkill = Object.fromEntries(items.filter((i) => i.skill).map((i) => [i.skill, i]));
+    expect(bySkill.SQL!.question).toMatch(/^Tell me about a time you used SQL\./);
+    expect(bySkill.SQL!.line).toEqual({ text: 'Wrote SQL queries that cut report time by half', where: 'Data Analyst, Acme Corp' });
+    expect(bySkill.Excel!.line!.text).toBe('Built weekly sales reports in Excel for 12 stores');
+    // Nothing on the resume names Python: no line, never a made-up one.
+    expect(bySkill.Python!.line).toBeUndefined();
+    const all = master.experience.flatMap((e) => e.bullets.map((b) => b.text));
+    for (const i of items) if (i.line) expect(all).toContain(i.line.text);
+  });
+
+  it('turns skill-free asks into a theme question once, and skips benefits and the company pitch', () => {
+    const items = interviewPrep(posting, master);
+    const qs = items.map((i) => i.question);
+    expect(qs.some((q) => /explaining something complicated/.test(q))).toBe(true);
+    expect(qs.some((q) => /too much to do/.test(q))).toBe(true);
+    expect(new Set(qs).size).toBe(qs.length);
+    expect(items.map((i) => i.ask).join(' ')).not.toMatch(/Benefits|shoes/);
+    expect(items.length).toBeLessThanOrEqual(MAX_QUESTIONS);
+  });
+
+  it('works without a resume, and the same input gives the same list', () => {
+    const items = interviewPrep(posting, null);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => !i.line)).toBe(true);
+    expect(interviewPrep(posting, master)).toEqual(interviewPrep(posting, master));
+    expect(interviewPrep('', master)).toEqual([]);
+    expect(standardQuestions('Acme')[1]).toBe('Why do you want to work at Acme?');
+  });
+});
+
+describe('interview prep, skills listed but not shown in use', () => {
+  it('says the skill is on the resume when only the Skills list names it, spelled as the posting writes it', () => {
+    const m = { ...master, skills: [{ category: 'Skills', items: ['SQL', 'Excel', 'Python'] }] };
+    const py = interviewPrep(posting, m).find((i) => i.skill === 'Python')!;
+    expect(py.line).toBeUndefined();
+    expect(py.listedOnly).toBe(true);
+    expect(interviewPrep(posting, master).find((i) => i.skill === 'Python')!.listedOnly).toBeUndefined();
+  });
+});
+
+describe('follow-up nudge', () => {
+  it('shows only for applied jobs 7 or more days old', () => {
+    expect(daysSince('2026-12-10', '2026-12-17')).toBe(7);
+    expect(needsFollowUp({ state: 'applied', day: '2026-12-10' }, '2026-12-17')).toBe(true);
+    expect(needsFollowUp({ state: 'applied', day: '2026-12-11' }, '2026-12-17')).toBe(false);
+    expect(needsFollowUp({ state: 'saved', day: '2026-11-01' }, '2026-12-17')).toBe(false);
+    expect(needsFollowUp({ state: 'interview', day: '2026-11-01' }, '2026-12-17')).toBe(false);
+  });
+
+  it('uses only the saved job, the applied day and the name', () => {
+    const note = followUpNote({ title: 'Barista', company: 'Bean Cafe' }, '2026-12-03', 'Sam Rivera');
+    expect(note).toContain('Subject: Following up on my application for Barista');
+    expect(note).toContain('the Barista position at Bean Cafe on December 3');
+    expect(note.endsWith('Sam Rivera')).toBe(true);
+    expect(followUpNote({ title: 'A', company: 'B' }, '2026-12-03', ' ')).toMatch(/\[Your name\]$/);
+  });
+});

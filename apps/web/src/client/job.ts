@@ -4,6 +4,7 @@ import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LE
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
+import { interviewPrep, standardQuestions } from '../interview.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
@@ -228,6 +229,27 @@ function atsBox(d: Detail): string {
   return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${li(company.found, company.found ? `Company “${esc(company.text)}” is on your resume` : `Company name “${esc(company.text)}” isn’t on your resume`)}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both as written. Add them to your summary or cover letter, only where true.</p>'}</section>`;
 }
 
+/** Interview practice: open when the job is marked Interview, folded otherwise. Built here; nothing is stored. */
+function prepBox(d: Detail, interview: boolean): string {
+  const items = d.description ? interviewPrep(d.description, getResume()?.master ?? null) : [];
+  const hasResume = !!getResume();
+  const item = (q: string, extra = '') => `<li><p class="prep-q">${esc(q)}</p>${extra}</li>`;
+  return `<details class="prep" id="prep"${interview ? ' open' : ''}><summary><h2 class="prep-h">Prepare for the interview</h2></summary>
+<p class="small">Practice questions from this posting. Answer each with a real story: <b>situation</b>, <b>what you did</b>, <b>result</b>.</p>
+<ol class="prep-list">${standardQuestions(d.company).map((q) => item(q)).join('')}${items
+    .map((i) =>
+      item(
+        i.question,
+        `<p class="muted small">Asks: “${esc(i.ask)}”</p>${
+          i.line ? `<p class="small prep-line">Talk about: <q>${esc(i.line.text)}</q> <span class="muted">(${esc(i.line.where)})</span></p>` : i.skill && i.listedOnly ? `<p class="small prep-gap">${esc(i.skill)} is on your resume. Think of a time you used it.</p>` : i.skill && hasResume ? `<p class="small prep-gap">Not on your resume. Have an example, or say how you’d learn it.</p>` : ''
+        }`,
+      ),
+    )
+    .join('')}</ol>
+${hasResume ? '' : `<p class="muted small"><a href="${base}resume/">Add your resume</a> to see what to talk about.</p>`}
+</details>`;
+}
+
 /** The Save and "I applied" buttons' pressed state and wording. */
 function drawTrack(id: string) {
   const state = getTracked()[id]?.state;
@@ -288,6 +310,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <h2 id="about-h">About the role</h2>
 ${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : '<p class="muted">This company’s job board lists the details on the posting itself.</p>'}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
+${prepBox(d, tracked?.state === 'interview')}
 </section>
 <aside class="job-side">
 <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v!)}</dd></div>`).join('')}</dl>

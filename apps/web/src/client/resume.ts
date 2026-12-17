@@ -6,6 +6,7 @@ import { esc } from '../shared.ts';
 import { DATE, resumeProblems } from '../resume-checks.ts';
 import { boot, deleteEverything, getGoogle, getProfile, getResume, saveGoogle, saveProfile, saveResume } from './local.ts';
 import { showGoogleButton } from './google.ts';
+import { draftFromForm, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
 
 const { base, google } = boot();
 const root = document.getElementById('resume-root')!;
@@ -41,6 +42,7 @@ function pickView(error = '') {
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="btn solid">Choose your resume (PDF or Word)</span></label>
 <p class="muted small">Read in this browser; the file itself isn’t kept. What you confirm next (your resume’s text, used for matching and tailored resumes) is saved only in this browser.</p>
+<p class="start-cta"><strong>No resume yet?</strong> <button class="btn ghost" type="button" id="start">Start one here</button> <span class="muted small">2 minutes.</span></p>
 <details><summary>Or paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 </div>`;
@@ -62,10 +64,57 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
       pickView('That file couldn’t be read. Save it as PDF or Word (.docx), or paste the text.');
     }
   });
+  root.querySelector('#start')!.addEventListener('click', () => startView());
   root.querySelector('#use-text')!.addEventListener('click', () => {
     const text = root.querySelector<HTMLTextAreaElement>('#paste')!.value;
     if (text.trim().length < 40) return pickView('Paste the whole resume: job titles, dates and skills.');
     const draft = parseResume(textLines(text));
+    reviewView(profileFromDraft(draft), false, draft.master);
+  });
+}
+
+/** One job on the start form; the first is open, the others are folded until needed. */
+function jobFields(i: number): string {
+  const f = (name: string, label: string, attrs = '') => `<label>${label}<input name="${name}-${i}" ${attrs}></label>`;
+  return `<details class="start-job"${i === 0 ? ' open' : ''}><summary>${i === 0 ? 'Your most recent job' : `Another job (${i + 1})`}</summary>
+<p class="muted small">Volunteer, school and family work count too.</p>
+${f('title', 'Job title', 'placeholder="Cashier" autocomplete="organization-title"')}${f('company', 'Where', 'placeholder="Corner Mart"')}${f('location', 'City <span class="muted small">(optional)</span>', 'placeholder="Tulsa, OK"')}
+<div class="dates">${f('start', 'Started', 'type="month" placeholder="Jun 2021"')}${f('end', 'Ended', 'type="month" placeholder="Jun 2023"')}<label class="check"><input type="checkbox" name="now-${i}"> I still work here</label></div>
+<label>What you did <span class="muted small">(one per line, e.g. “Served 200 customers a day”)</span><textarea name="did-${i}" rows="4"></textarea></label></details>`;
+}
+
+/** "No resume yet?": a short form in the person's own words, read into the same draft a resume file gives. */
+function startView() {
+  const g = getGoogle();
+  root.innerHTML = `<form class="card review" id="start-form">
+<p class="lede">Fill in what you can. You can fix it next.</p>
+<fieldset><legend>About you</legend>
+<label>Name<input name="name" required autocomplete="name" value="${esc(g?.name ?? '')}"></label>
+<label>Email<input name="email" type="email" autocomplete="email" value="${esc(g?.email ?? '')}"></label>
+<label>Phone<input name="phone" autocomplete="tel"></label>
+<label>City and state<input name="location" placeholder="Tulsa, OK" autocomplete="address-level2"></label>
+<label>A sentence about you <span class="muted small">(optional; the top of your resume)</span><textarea name="summary" rows="2" placeholder="Dependable team member with two years in retail."></textarea></label></fieldset>
+<fieldset><legend>Work</legend>${Array.from({ length: MAX_JOBS }, (_, i) => jobFields(i)).join('')}</fieldset>
+<fieldset><legend>School and skills</legend>
+<label>School, training or certificates <span class="muted small">(one per line)</span><textarea name="education" rows="2" placeholder="Central High School, diploma, 2021"></textarea></label>
+<label>Skills <span class="muted small">(separate with commas)</span><input name="skills" placeholder="Cash handling, customer service, Spanish"></label></fieldset>
+<p class="error" role="alert" id="start-err" hidden></p>
+<div class="row-actions"><button class="btn solid" type="submit">Next: check it</button><button class="btn ghost" type="button" id="back">Back</button></div></form>`;
+  root.querySelector('#back')!.addEventListener('click', () => pickView());
+  root.querySelector<HTMLFormElement>('#start-form')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target as HTMLFormElement);
+    const v = (k: string) => String(fd.get(k) ?? '');
+    const jobs: StartJob[] = Array.from({ length: MAX_JOBS }, (_, i) => ({ title: v(`title-${i}`), company: v(`company-${i}`), location: v(`location-${i}`), start: v(`start-${i}`), end: v(`end-${i}`), now: fd.get(`now-${i}`) === 'on', did: v(`did-${i}`) }));
+    const draft = draftFromForm({ name: v('name'), email: v('email'), phone: v('phone'), location: v('location'), summary: v('summary'), jobs, education: v('education'), skills: v('skills') });
+    // Nothing typed is dropped quietly: a half-filled job or a missing name is shown here, with the form kept as typed.
+    if (draft.warnings.length) {
+      const err = root.querySelector<HTMLElement>('#start-err')!;
+      err.textContent = draft.warnings.join(' ');
+      err.hidden = false;
+      err.scrollIntoView({ block: 'center' });
+      return;
+    }
     reviewView(profileFromDraft(draft), false, draft.master);
   });
 }
