@@ -847,3 +847,38 @@ body[data-mission] .stg li { animation: none; }
 .job-actions + .trust-line { margin: 10px 0 14px; }
 .hero .trust-line { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25); }
 .hero .trust-line a { color: #fff; text-decoration: underline; }
+/* Quick filters under the search box */
+.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; min-height: 34px; }
+.qchip { font: 600 13px var(--sans); padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
+.qchip:hover { border-color: var(--accent); }
+.qchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.qchip.new { border-style: dashed; }
+.quick .resumed { margin-left: 4px; }
+/* Job page: summary line, one main action, quieter secondary actions */
+.job-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; padding: 0; }
+.job-summary span { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; color: var(--ink); }
+.btn.big { padding: 12px 20px; font-size: 16px; }
+.job-actions-2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 4px 0 14px; font-size: 14px; }
+.job-actions-2 .linkish { font-size: 14px; }
+.job-actions-2 .linkish[aria-pressed="true"] { color: var(--ok); font-weight: 600; }
+.ext-hint { color: var(--ink-2); font-size: 13px; }
+/* Check my resume: sample button and the step bar */
+.lab-try { margin: 14px 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lab-progress { position: sticky; top: 64px; z-index: 5; margin: 14px 0 0; padding: 10px 14px; border: 1px solid var(--ll); border-radius: 14px; background: rgba(10,13,32,.92); backdrop-filter: blur(6px); }
+.lab-progress-now { margin: 0 0 6px; font-weight: 700; color: var(--lt); font-size: 14px; }
+.lab-progress ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; counter-reset: st; }
+.lab-progress li { counter-increment: st; }
+.lab-progress a { display: block; padding: 6px 4px 0; border-top: 4px solid var(--ll); color: #c7cbe6; font-size: 12px; text-decoration: none; }
+.lab-progress a::before { content: counter(st) ". "; }
+.lab-progress a.done { border-top-color: #34d399; }
+.lab-progress a[aria-current] { border-top-color: var(--lv); color: #fff; font-weight: 700; }
+.lab-progress a[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+@media (max-width: 640px) { .lab-progress a { font-size: 0; } .lab-progress a::before { font-size: 12px; } }
+/* Long titles and company names wrap instead of running off a phone screen */
+.job-head h1, .job-head .lede, .job-summary span { overflow-wrap: anywhere; min-width: 0; }
+.job-head > div { min-width: 0; }
+.job-actions .btn { white-space: normal; text-align: center; max-width: 100%; }
+@media (max-width: 640px) { .job-actions .btn.big { flex: 1 1 100%; } }
+/* Focus rings stay visible on the purple banners */
+.hero-band :focus-visible, .job-head :focus-visible, .promo :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.qchip:focus-visible, .pager .btn:focus-visible { outline-width: 3px; }

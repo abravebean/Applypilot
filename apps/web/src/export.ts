@@ -14,13 +14,13 @@ function cell(v: string): string {
 }
 
 export function trackedCsv(tracked: Record<string, Tracked>, siteUrl: string): string {
-  const order = (t: Tracked) => (t.state === 'applied' ? 0 : 1);
+  const order = (t: Tracked) => ({ interview: 0, applied: 1, saved: 2 })[t.state];
   const rows = Object.entries(tracked)
     .sort(([, a], [, b]) => order(a) - order(b) || b.day.localeCompare(a.day))
     .map(([id, t]) => {
       const url = t.job.url ? safeUrl(t.job.url) : '';
       return [
-        t.state === 'applied' ? 'Applied' : 'Saved',
+        { interview: 'Interview', applied: 'Applied', saved: 'Saved' }[t.state],
         t.day,
         t.job.title,
         t.job.company,

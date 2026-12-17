@@ -1,0 +1,95 @@
+/**
+ * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, "new since your
+ * last visit", folded filter groups; the job page's summary line and main actions; the resume check's sample
+ * button and step bar.
+ */
+import type { Browser } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { base, launch, listReady, open } from './browser.ts';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await launch();
+});
+afterAll(() => browser?.close());
+
+describe('easier to use', () => {
+  it('quick filters, folded groups, and the last search comes back with a way to start over', async () => {
+    const { page, clean } = await open(browser, '/', 'desktop', { openFilters: false });
+    const total = await listReady(page);
+    // Only Workplace and Posted start open; the rest are one click away.
+    const open_ = await page.locator('details.fgroup[open]').evaluateAll((ds) => ds.map((d) => (d as HTMLElement).dataset.group));
+    expect(open_).toEqual(['workplace', 'posted']);
+    const remote = page.locator('[data-quick=remote]');
+    await remote.click();
+    await expect.poll(() => remote.getAttribute('aria-pressed')).toBe('true');
+    expect(new URL(page.url()).searchParams.get('workplace')).toBe('remote');
+    const remoteCount = Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
+    expect(remoteCount).toBeLessThan(total);
+    // A plain visit to the home page later starts from that search.
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(await page.locator('[data-quick=remote]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.locator('.resumed').textContent()).toContain('Showing your last search');
+    await page.click('[data-quick=reset]');
+    await expect.poll(() => page.locator('[data-quick=remote]').getAttribute('aria-pressed')).toBe('false');
+    expect(await page.locator('#count strong').textContent()).toBe(String(total));
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(await page.locator('.resumed').count()).toBe(0);
+    await clean();
+  });
+
+  it('the page number is in the link, so a reload or Back keeps the page', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.click('#next');
+    expect(new URL(page.url()).searchParams.get('page')).toBe('2');
+    await page.reload();
+    await listReady(page);
+    await expect.poll(() => page.locator('#showing').textContent()).toBe('Showing 51 to 100 of 110');
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    await page.click('[data-back]');
+    await listReady(page);
+    await expect.poll(() => page.locator('#page-no').textContent()).toBe('Page 2 of 3');
+    await clean();
+  });
+
+  it('"new since your last visit" counts jobs posted after the previous visit, and filters to them', async () => {
+    const { page, clean } = await open(browser, '/');
+    // A previous visit long ago (and quiet for hours since), so this visit starts a new one.
+    await page.evaluate(() => localStorage.setItem('ap.visit.v1', JSON.stringify({ prev: null, cur: Date.parse('2000-01-01'), seen: Date.parse('2000-01-01') })));
+    await page.reload();
+    const total = await listReady(page);
+    const chip = page.locator('[data-quick=new]');
+    expect(await chip.textContent()).toMatch(/new since your last visit/);
+    await chip.click();
+    await expect.poll(() => chip.getAttribute('aria-pressed')).toBe('true');
+    expect(Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''))).toBeLessThanOrEqual(total);
+    await clean();
+  });
+
+  it('job page: a summary line, Apply as the main button, resume check next to it', async () => {
+    const { page, clean } = await open(browser, '/?q=warehouse');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-summary');
+    expect((await page.locator('.job-summary span').allTextContents()).join(' | ')).toMatch(/📍.*\|.*🗓️ Posted/);
+    expect(await page.locator('.job-actions a.btn.solid').textContent()).toMatch(/^Apply on /);
+    expect(await page.locator('#to-lab').textContent()).toBe('Check my resume for this job');
+    expect(await page.locator('[data-ext-hint]').isVisible()).toBe(true);
+    await clean();
+  });
+
+  it('resume check: "Try it with a sample" runs a check, and the step bar follows along', async () => {
+    const { page, clean } = await open(browser, '/lab/');
+    await page.waitForSelector('body[data-ready="1"]', { state: 'attached' });
+    expect(await page.locator('#lab-progress-now').textContent()).toBe('Step 1 of 5 · Whose resume?');
+    expect(await page.locator('#lab-progress a[data-step="4"]').getAttribute('aria-disabled')).toBe('true');
+    await page.click('#lab-sample');
+    await page.waitForSelector('#lab-report h3.rs', { timeout: 60_000 });
+    await expect.poll(() => page.locator('#lab-progress a[data-step="4"]').getAttribute('aria-disabled'), { timeout: 30_000 }).toBe('false');
+    await clean();
+  });
+});

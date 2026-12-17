@@ -20,7 +20,7 @@ import {
   type Job,
 } from '../shared.ts';
 import { openGuide } from './guide.ts';
-import { boot, getProfile, getTracked } from './local.ts';
+import { boot, getLastSearch, getProfile, getTracked, lastVisit, saveLastSearch } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -46,8 +46,18 @@ const exactEl = $<HTMLInputElement>('#exact');
 let jobs: Job[] = [];
 /** False until the full index is in: until then the page shows the rows built ahead of time, and changes wait. */
 let loaded = false;
-let f: Filters = filtersFromQuery(location.search);
+// No search in the link: start where the visitor left off last time (with a way back to everything).
+const resumed = !location.search && getLastSearch();
+let f: Filters = filtersFromQuery(resumed || location.search);
 let pageNo = 0;
+const startPage = Math.max(0, (Number(new URLSearchParams(location.search).get('page')) || 1) - 1);
+/** Jobs posted after the visitor's previous visit (yyyy-mm-dd), and whether the list shows only those. */
+const since = (() => {
+  const t = lastVisit();
+  return t === null ? null : new Date(t).toISOString().slice(0, 10);
+})();
+let onlyNew = false;
+const isNew = (j: Job) => since !== null && j.posted > since;
 const profile = getProfile();
 // "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
 if (profile) {
@@ -229,7 +239,7 @@ function apply(pushUrl: boolean) {
     return;
   }
   pageNo = 0;
-  const list = jobs.filter((j) => matches(j, f, day));
+  const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
@@ -237,8 +247,50 @@ function apply(pushUrl: boolean) {
   renderGroups(!pushUrl);
   syncControls();
   renderRows();
-  if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
+  renderQuick();
+  if (pushUrl) {
+    history.replaceState(null, '', filtersToQuery(f));
+    const q = filtersToQuery({ ...f, sort: filtersFromQuery('').sort });
+    saveLastSearch(q === filtersToQuery(filtersFromQuery('')) ? null : filtersToQuery(f));
+  }
 }
+
+/** The page number goes in the link, so Back from a job returns to the same page. */
+function pageToUrl() {
+  const p = new URLSearchParams(location.search);
+  if (pageNo) p.set('page', String(pageNo + 1));
+  else p.delete('page');
+  history.replaceState(null, '', `?${p.toString()}`);
+}
+
+// Quick filters under the search box: one tap for the most-used choices.
+const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () => void }> = [
+  { id: 'remote', label: 'Remote', on: () => f.workplaces.includes('remote'), toggle: () => (f.workplaces = f.workplaces.includes('remote') ? f.workplaces.filter((x) => x !== 'remote') : [...f.workplaces, 'remote']) },
+  { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
+  { id: 'intern', label: 'Internships', on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
+  { id: 'week', label: 'Posted this week', on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
+  { id: 'pay', label: '$80k+', on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
+];
+const quickEl = $<HTMLElement>('#quick');
+function renderQuick() {
+  const fresh = since === null ? 0 : jobs.filter((j) => isNew(j) && matches(j, f, day)).length;
+  quickEl.innerHTML =
+    QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
+    (fresh || onlyNew ? `<button type="button" class="qchip new" data-quick="new" aria-pressed="${onlyNew}">✦ ${fmt(fresh)} new since your last visit</button>` : '') +
+    (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
+}
+quickEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-quick]');
+  if (!b || !loaded) return;
+  const id = b.dataset.quick!;
+  if (id === 'new') onlyNew = !onlyNew;
+  else if (id === 'reset') {
+    f = { ...filtersFromQuery(''), sort: f.sort };
+    onlyNew = false;
+    (quickEl.querySelector('.resumed') as HTMLElement | null)?.remove();
+  } else QUICK.find((q) => q.id === id)!.toggle();
+  apply(true);
+});
 
 function personalBanner() {
   const hero = document.querySelector('.promo');
@@ -280,7 +332,12 @@ async function load() {
   }
   loaded = true;
   f = readControls(); // anything changed while the list was loading (already in the URL)
-  apply(false);
+  apply(Boolean(resumed));
+  if (startPage) {
+    pageNo = startPage;
+    renderRows();
+    pageToUrl();
+  }
   document.body.dataset.ready = '1';
 }
 
@@ -316,6 +373,7 @@ regionEl.addEventListener('change', () => {
 function turnPage(by: number) {
   pageNo += by;
   renderRows();
+  pageToUrl();
   // Back to the top of the list, with keyboard focus on its first role.
   countEl.scrollIntoView({ block: 'start' });
   rowsEl.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });

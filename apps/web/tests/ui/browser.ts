@@ -40,7 +40,7 @@ export interface Watched {
 }
 
 /** Opens a page in a fresh context (empty storage). `manualDialogs` leaves confirm/alert for the test to answer. */
-export async function open(browser: Browser, path = '/', size: keyof typeof VIEWPORTS = 'desktop', opts: { manualDialogs?: boolean } = {}): Promise<Watched> {
+export async function open(browser: Browser, path = '/', size: keyof typeof VIEWPORTS = 'desktop', opts: { manualDialogs?: boolean; openFilters?: boolean } = {}): Promise<Watched> {
   const context = await browser.newContext({ ...VIEWPORTS[size], acceptDownloads: true });
   contexts.add(context);
   const page = await context.newPage();
@@ -53,6 +53,8 @@ export async function open(browser: Browser, path = '/', size: keyof typeof VIEW
   });
   page.on('request', (r) => requests.push(r.url()));
   if (!opts.manualDialogs) page.on('dialog', (d) => void d.accept());
+  // Most filter groups start folded; tests that use them open them all first, as a person would one by one.
+  if (opts.openFilters !== false) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { for (const d of document.querySelectorAll('details.fgroup')) (d as HTMLDetailsElement).open = true; }));
   if (path) await page.goto(base() + path);
   return {
     page,

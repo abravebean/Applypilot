@@ -22,12 +22,12 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
   return `<span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
 }
 
-export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean }, state?: 'saved' | 'applied'): string {
+export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean }, state?: 'saved' | 'applied' | 'interview'): string {
   const pay = formatPay(j.pay);
   const badge = match
     ? `<span class="match ${match.score >= 70 ? 'hi' : match.score >= 50 ? 'mid' : 'lo'}" title="${match.full ? 'Match from the full posting' : 'Quick estimate from the title and listed skills'}">${match.score}%</span>`
     : '';
-  const mark = state ? `<span class="mark ${state}">${state === 'applied' ? 'Applied' : 'Saved'}</span>` : '';
+  const mark = state ? `<span class="mark ${state}">${{ applied: 'Applied', interview: 'Interview', saved: 'Saved' }[state]}</span>` : '';
   return `<li class="row"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
 <span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}</span></span></span>
 <span class="c-company">${esc(j.company)}</span>

@@ -970,6 +970,48 @@ function syncSource() {
   for (const el of document.querySelectorAll<HTMLElement>('[data-src]')) el.hidden = el.dataset.src !== mode;
 }
 
+/** The step bar: which of the five steps is on screen ("Step 2 of 5"), and a link to each. */
+const STEP_NAMES = ['Whose resume?', 'Which job?', 'Check it', 'Add what you really have', 'Get your new resume'];
+function watchProgress() {
+  const bar = $('#lab-progress');
+  const now = $('#lab-progress-now');
+  const targets = () => [
+    document.getElementById('lab-s1'),
+    document.getElementById('lab-s2'),
+    document.getElementById('lab-s3'),
+    ...[...document.querySelectorAll<HTMLElement>('#lab-report h3.rs')].sort((a, b) => Number(a.querySelector('.sn')?.textContent) - Number(b.querySelector('.sn')?.textContent)),
+  ].filter(Boolean) as HTMLElement[];
+  const draw = () => {
+    const list = targets();
+    let cur = 0;
+    list.forEach((el, i) => {
+      if (el.getBoundingClientRect().top < window.innerHeight * 0.4) cur = i;
+    });
+    now.textContent = `Step ${cur + 1} of 5 · ${STEP_NAMES[cur]}`;
+    bar.querySelectorAll<HTMLAnchorElement>('a[data-step]').forEach((a, i) => {
+      a.toggleAttribute('aria-current', i === cur);
+      a.setAttribute('aria-disabled', String(i >= list.length));
+      if (i >= list.length) a.setAttribute('tabindex', '-1');
+      else a.removeAttribute('tabindex');
+      a.classList.toggle('done', i < cur);
+    });
+  };
+  bar.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-step]');
+    if (!a) return;
+    e.preventDefault();
+    const el = targets()[Number(a.dataset.step) - 1];
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  let raf = 0;
+  window.addEventListener('scroll', () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(draw);
+  }, { passive: true });
+  new MutationObserver(draw).observe($('#lab-report'), { childList: true, subtree: true });
+  draw();
+}
+
 function init() {
   const sel = $<HTMLSelectElement>('#lab-person');
   // With a resume saved, it's already in the list, so the dare to add one goes away.
@@ -1034,6 +1076,14 @@ function init() {
     focusSection(a.dataset.to!);
   });
   pauseOffscreen($('#lab-arena'));
+  // "Try it with a sample": a fictional person and a sample job, checked right away.
+  $('#lab-sample').addEventListener('click', () => {
+    sel.value = PERSONAS[0]!.id;
+    $<HTMLInputElement>('input[name="src"][value="sample"]').checked = true;
+    syncSource();
+    $<HTMLFormElement>('#lab-form').requestSubmit();
+  });
+  watchProgress();
   $('#lab-form').addEventListener('submit', (e) => {
     e.preventDefault();
     adds = [];
