@@ -81,8 +81,8 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
   if (payload.job) {
     const done = el('button', 'I submitted it', 'btn');
     done.onclick = async () => {
-      const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId: payload.job!.id }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Record it from the job in ApplyPilot.' }));
-      panel(box, res.ok ? 'Recorded as applied' : 'Not recorded', el('p', res.ok ? 'You’ll find it under Applications in ApplyPilot.' : (res.error ?? 'Try again from ApplyPilot.')), closeButton(box));
+      const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId: payload.job!.id }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Reload this page and try again.' }));
+      panel(box, res.ok ? 'Recorded as applied' : 'Not recorded', el('p', res.ok ? 'ApplyPilot won’t fill this form again.' : (res.error ?? 'Try again.')), closeButton(box));
     };
     row.append(done);
   }

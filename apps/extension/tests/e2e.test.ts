@@ -3,12 +3,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type BrowserContext, type Page } from 'playwright';
-import { PDFDocument } from 'pdf-lib';
 import { boardFetch } from './helpers.ts';
 
 /**
  * The built extension, loaded unpacked into Chrome, used the way a new person would: a registered nurse sets
- * up from her PDF resume, finds jobs, opens one, downloads her tailored resume, and records that she applied.
+ * up the Fill button from her PDF resume, then fills company forms. The extension looks for no jobs itself.
  * The ApplyPilot site's shared job list is answered by a local fake; nothing leaves this computer, and no company job board is ever contacted.
  *
  * Needs a Chrome that can load unpacked extensions (Chromium or Chrome for Testing): set CHROME_PATH, or
@@ -54,7 +53,6 @@ describe('extension, end to end', () => {
     let [sw] = ctx.serviceWorkers();
     sw ??= await ctx.waitForEvent('serviceworker');
     extId = new URL(sw.url()).host;
-    // On install the extension opens setup by itself.
     page = ctx.pages().find((p) => p.url().startsWith(`chrome-extension://${extId}/app.html`)) ?? (await ctx.waitForEvent('page', { predicate: (p) => p.url().includes('app.html'), timeout: 10_000 }).catch(() => null)) ?? (await ctx.newPage());
     if (!page.url().includes('app.html')) await page.goto(`chrome-extension://${extId}/app.html`);
     page.on('pageerror', (e) => errors.push(e.message));
@@ -64,9 +62,10 @@ describe('extension, end to end', () => {
     await ctx?.close();
   });
 
-  it('opens setup on install', async () => {
+  it('opens setup when she has none', async () => {
     await page.waitForSelector('form[data-wiz="1"]');
-    expect(await page.textContent('#page-title')).toBe('Welcome to ApplyPilot');
+    expect(await page.textContent('#page-title')).toBe('Set up the Fill button');
+    expect(await page.textContent('nav')).not.toMatch(/Jobs\b|Applications/);
     await shot('welcome');
   });
 
@@ -77,10 +76,7 @@ describe('extension, end to end', () => {
     expect(await page.inputValue('[name=firstName]')).toBe('Maria');
     expect(await page.inputValue('[name=email]')).toBe('maria.lopez@example.com');
     expect(await page.textContent('.resume-preview')).toMatch(/Epic EHR/);
-    await page.fill('[name=titles]', 'Registered Nurse, RN');
-    await page.fill('[name=nearby]', 'Aurora, Lakewood');
-    await page.fill('[name=industries]', 'healthcare, hospital');
-    await page.uncheck('[name=remote]');
+    expect(await page.$('[name=titles]')).toBeNull(); // the extension doesn't look for jobs
     await shot('resume-read');
     await page.click('form[data-wiz="2"] button[type=submit]');
   });
@@ -95,41 +91,17 @@ describe('extension, end to end', () => {
     await page.click('form[data-wiz="3"] button[type=submit]');
   });
 
-  it('finishes setup in three steps, then pulls her jobs from the shared list', async () => {
-    await page.waitForSelector('.feed-row');
-    await page.waitForFunction(() => document.querySelectorAll('.feed-row').length === 2);
-    const rows = await page.$$eval('.feed-row .row-title', (els) => els.map((e) => e.textContent));
-    expect(rows).toEqual(['Registered Nurse - Telemetry', 'Registered Nurse - Medical Surgical']);
-    expect(await page.textContent('.feed-row')).toMatch(/\$38\.50–\$52\/hr/); // pay the posting states
-    expect(boards.calls).toContain('https://applypilot.kevinvtran.dev/data/index.json');
-    await shot('jobs');
-    // Filters: nothing in the last 24 hours here (the postings are older), then back to any time.
-    await page.selectOption('[data-filter="postedWithinDays"]', '1');
-    await page.waitForSelector('text=Nothing matches these filters');
-    await page.selectOption('[data-filter="postedWithinDays"]', '0');
-    await page.selectOption('[data-filter="sort"]', 'pay');
-    await page.waitForFunction(() => document.querySelectorAll('.feed-row').length === 2);
-    expect(await page.textContent('.feed-row .row-title')).toBe('Registered Nurse - Telemetry');
+  it('finishes setup in three steps and shows the Fill page, without looking for jobs', async () => {
+    await page.waitForSelector('text=Ready to fill');
+    expect(await page.textContent('#view')).toMatch(/Filling as Maria Lopez/);
+    expect(await page.getAttribute('a:has-text("Find jobs on the ApplyPilot website")', 'href')).toBe('https://applypilot.kevinvtran.dev/');
+    await shot('fill-ready');
+    expect(boards.calls).toEqual([]);
+    const stored = await page.evaluate(() => chrome.storage.local.get(null));
+    expect(Object.keys(stored).sort()).toEqual(['setup']);
   });
 
-  it('a job shows its score, reasons and blockers, and builds a one-page resume in the browser', async () => {
-    await page.click('.feed-row');
-    await page.waitForSelector('[data-resume]');
-    expect(await page.textContent('#view')).toMatch(/Why it fits[\s\S]*acls/i);
-    await shot('job');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-resume]')]);
-    expect(download.suggestedFilename()).toBe('Maria_Lopez_Resume.pdf');
-    const pdf = await PDFDocument.load(readFileSync((await download.path())!));
-    expect(pdf.getPageCount()).toBe(1);
-    await page.waitForSelector('text=One-page resume built');
-  });
-
-  it('"Open the application" links to the company form; ApplyPilot never submits', async () => {
-    const href = await page.getAttribute('a:has-text("Open the application")', 'href');
-    expect(href).toBe('https://job-boards.greenhouse.io/denverhealth/jobs/101');
-  });
-
-  it('on the company form, "Fill with ApplyPilot" fills her answers and tailored resume, and never submits', async () => {
+  it('on the company form, "Fill with ApplyPilot" fills her answers, and never submits', async () => {
     // The company's form is the runner's local mock, served at the real form address; nothing reaches Greenhouse.
     const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
     await ctx.route('https://job-boards.greenhouse.io/denverhealth/jobs/101', (r) => r.fulfill({ contentType: 'text/html', body: html }));
@@ -139,7 +111,6 @@ describe('extension, end to end', () => {
     await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
     await form.getByText('Ready for your review').waitFor();
     expect(await form.inputValue('#first_name')).toBe('Maria');
-    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await form.close();
   });
@@ -155,56 +126,6 @@ describe('extension, end to end', () => {
     await form.waitForTimeout(300);
     expect(await form.getByRole('button', { name: 'Fill with ApplyPilot' }).isVisible()).toBe(true);
     await form.close();
-  });
-
-  it('records "I applied" once and tracks it', async () => {
-    await page.click('[data-applied]');
-    await page.waitForSelector('[data-applied]', { state: 'detached' });
-    await page.goto(`chrome-extension://${extId}/app.html#/applications`);
-    await page.waitForSelector('[data-status-for]');
-    await page.selectOption('[data-status-for]', 'interview');
-    await page.waitForSelector('text=Moved to Interview');
-    await shot('applications');
-    const stored = await page.evaluate(() => chrome.storage.local.get(null));
-    expect(Object.keys(stored).sort()).toEqual(['applications', 'feedMeta', 'jobs', 'prefs', 'resumes', 'setup']);
-    expect((stored['applications'] as Record<string, { status: string }>)['index:dh-101']!.status).toBe('interview');
-  });
-
-  it('settings: the daily alert switch', async () => {
-    await page.goto(`chrome-extension://${extId}/app.html#/settings`);
-    await page.waitForSelector('[data-alert]');
-    expect(await page.isChecked('[data-alert]')).toBe(true);
-    await page.click('[data-alert]');
-    await page.waitForSelector('text=Daily alert off');
-    expect(await page.textContent('#view')).not.toMatch(/Workday|Companies by field/);
-    await shot('settings');
-    const prefs = (await page.evaluate(() => chrome.storage.local.get('prefs')))['prefs'] as { dailyAlert: boolean; industries: string[] };
-    expect(prefs).toEqual({ industries: [], dailyAlert: false });
-    const alarms = await page.evaluate(() => chrome.alarms.getAll());
-    expect(alarms.map((a) => a.name)).toEqual(['daily-feed']);
-  });
-
-  it('Find new jobs: shows progress, and when nothing matches says why and how to fix it', async () => {
-    await page.goto(`chrome-extension://${extId}/app.html#/settings`);
-    await page.waitForSelector('[data-search-form]');
-    // Titles nobody on the shared list is hiring for: the search must say so, not look like nothing happened.
-    await page.fill('[data-search-form] [name=titles]', 'Pharmacist');
-    await page.click('[data-search-form] button[type=submit]');
-    await page.waitForSelector('.search-summary', { timeout: 30_000 });
-    const text = await page.textContent('.search-summary');
-    expect(text).toMatch(/4 open jobs/);
-    expect(text).toMatch(/weren't for your titles \(Pharmacist\)/);
-    await shot('nothing-matched');
-    // Back to her titles; the button itself finds them again.
-    await page.goto(`chrome-extension://${extId}/app.html#/settings`);
-    await page.waitForSelector('[data-search-form]');
-    await page.fill('[data-search-form] [name=titles]', 'Registered Nurse, RN');
-    await page.click('[data-search-form] button[type=submit]');
-    await page.waitForSelector('[data-refresh]:not([disabled])', { timeout: 30_000 });
-    await page.click('[data-refresh]');
-    await page.waitForSelector('[data-refresh]:not([disabled])', { timeout: 30_000 });
-    await page.waitForSelector('text=/new jobs? from/');
-    expect(await page.$$eval('.feed-row', (r) => r.length)).toBeGreaterThan(0);
   });
 
   it('"Fill with extension" on a website job page opens the company form with her answers ready to fill', async () => {
@@ -250,12 +171,14 @@ describe('extension, end to end', () => {
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     // The page learned only that it worked; it was given nothing about her.
     expect(await site.evaluate(() => document.body.innerText)).not.toMatch(/Maria|example\.com|303-555/);
+    await form.getByRole('button', { name: 'I submitted it' }).click();
+    await form.getByText('Recorded as applied').waitFor();
     await Promise.all([form.close(), site.close()]);
   });
 
   it('once she applied, the filler on that form fills nothing (never apply twice)', async () => {
     const form = await ctx.newPage();
-    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/101');
+    await form.goto('https://job-boards.greenhouse.io/uchealth/jobs/77');
     await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
     await form.getByText('Already applied').waitFor();
     expect(await form.inputValue('#first_name')).toBe('');
@@ -263,7 +186,6 @@ describe('extension, end to end', () => {
   });
 
   it('only ever called the ApplyPilot site, never a company job board, and threw no page errors', () => {
-    expect(boards.calls.length).toBeGreaterThan(0);
     expect(boards.calls.every((u) => u.startsWith('https://applypilot.kevinvtran.dev/'))).toBe(true);
     expect(boardHits).toEqual([]);
     expect(errors).toEqual([]);

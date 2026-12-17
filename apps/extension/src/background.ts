@@ -1,6 +1,5 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { formUrl } from '@applypilot/core/apply/form-url.ts';
-import { dailyCheck, nextMorning } from './alerts.ts';
 import { markApplied } from './applications.ts';
 import { fillPayload } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
@@ -9,12 +8,11 @@ import { chromeKV } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
- * ApplyPilot's service worker: the toolbar button shows the resume-scan popup, the first install opens setup, and
- * once a day (8:00 local) it refreshes the job feed and notifies the person about new strong matches.
- * It keeps no data of its own; everything is in chrome.storage.local.
+ * ApplyPilot's service worker: the toolbar button shows the resume-scan popup, and the form filler asks here for the
+ * person's answers. It doesn't look for jobs (the website does). It keeps no data of its own; everything is in
+ * chrome.storage.local.
  */
 const APP = 'app.html';
-const ALARM = 'daily-feed';
 
 async function openApp(hash = ''): Promise<void> {
   const url = chrome.runtime.getURL(APP);
@@ -27,14 +25,10 @@ async function openApp(hash = ''): Promise<void> {
   }
 }
 
-async function schedule(): Promise<void> {
-  if (!(await chrome.alarms.get(ALARM))) await chrome.alarms.create(ALARM, { when: nextMorning(), periodInMinutes: 24 * 60 });
-}
-
-// The toolbar button opens the resume-scan popup (popup.html); the popup links to the full app.
+// The toolbar button opens the resume-scan popup (popup.html); the popup links to the website and to Fill setup.
 chrome.runtime.onInstalled.addListener(async (d) => {
-  void schedule();
-  if (d.reason === 'install') void openApp('#/setup');
+  // Earlier versions kept a daily job check; clear it.
+  void chrome.alarms?.clearAll();
   // Development: after a self-reload, bring the app page back where it was.
   if (DEV && d.reason === 'update') {
     const { devReopen } = await chrome.storage.local.get('devReopen');
@@ -44,23 +38,6 @@ chrome.runtime.onInstalled.addListener(async (d) => {
 
 // Development: the worker sleeps when idle, so the open app page also watches (see app.ts).
 if (DEV) watchForNewBuild();
-chrome.runtime.onStartup.addListener(() => void schedule());
-
-chrome.alarms.onAlarm.addListener(async (a) => {
-  if (a.name !== ALARM) return;
-  try {
-    const alert = await dailyCheck(chromeKV, new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500 }));
-    if (alert) {
-      await chrome.notifications.create('new-matches', { type: 'basic', iconUrl: 'icons/128.png', title: alert.title, message: alert.message, priority: 1 });
-    }
-  } catch {
-    // A failed morning check just waits for tomorrow; the person can always press Find new jobs.
-  }
-});
-chrome.notifications.onClicked.addListener((id) => {
-  if (id === 'new-matches') void openApp('#/jobs?fresh=1');
-  void chrome.notifications.clear(id);
-});
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
 chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string }, sender, reply) => {
