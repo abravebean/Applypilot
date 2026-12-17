@@ -12,6 +12,8 @@ import {
   LEVEL_LABELS,
   matches,
   placesFor,
+  stateNamed,
+  STATEWIDE,
   TERM_LABELS,
   sortJobs,
   WORKPLACE_LABELS,
@@ -480,15 +482,18 @@ function addCity() {
     cityMsg.textContent = 'Still loading the job list. Try again in a moment.';
     return;
   }
-  const found = placesFor(text, knownPlaces);
+  let found = placesFor(text, knownPlaces);
+  // A state on its own ("Texas", "tx"): every job there. (A city that shares the name, like New York, wins above.)
+  const state = !found.length ? stateNamed(text) : '';
+  if (state) found = [STATEWIDE(state)];
   if (!found.length) {
-    cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”.`;
+    cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”, or type just a state, like “Texas”, for every job there.`;
     return;
   }
   f = { ...readControls(), places: [...new Set([...f.places, ...found])] };
   apply(true);
   cityIn.value = '';
-  const n = found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
+  const n = state ? current.length : found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
   cityMsg.textContent = n ? `Added ${found.join(' and ')}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }
 $('#city-btn').addEventListener('click', addCity);

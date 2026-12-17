@@ -339,7 +339,16 @@ export const kindOf = (j: Pick<Job, 'title' | 'level'> & { flags?: number }): Ki
   return k ?? ((j.flags ?? 0) & FLAG.contract ? 'contract' : 'full');
 };
 const placeOk = (j: Job, f: Filters) =>
-  !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || (f.orRemote && j.workplace === 'remote');
+  !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
+/** "All of Texas": every job in that state, not only the cities with their own hub. */
+export const STATEWIDE = (name: string) => `All of ${name}`;
+const stateWide = (p: string, j: Job) => p.startsWith('All of ') && j.states.includes(STATE_BY_NAME.get(p.slice(7).toLowerCase()) ?? '');
+/** The state a text names on its own ("texas", "TX"), as its full name; '' when it names something else. */
+export function stateNamed(text: string): string {
+  const t = text.trim().replace(/[.,]+$/, '');
+  const code = /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : STATE_BY_NAME.get(t.toLowerCase());
+  return code && STATE_NAMES[code] ? STATE_NAMES[code]! : '';
+}
 const kindOk = (j: Job, f: Filters) => !f.kinds.length || f.kinds.includes(kindOf(j));
 const termOk = (j: Job, f: Filters) => !f.terms.length || jobTerms(j).some((x) => f.terms.includes(x));
 

@@ -2,7 +2,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { docxLines, docxXmlLines } from '../src/docx.ts';
-import { decodeIndex, DEFAULT_FILTERS, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
+import { decodeIndex, DEFAULT_FILTERS, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
 
 const today = '2026-12-16';
 const job = (over: Partial<Job>): Job => ({
@@ -93,5 +93,16 @@ describe('Word resumes', () => {
   it('reads the text out of a real zip', async () => {
     expect(await docxLines(docx(xml))).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
     await expect(docxLines(new TextEncoder().encode('%PDF-1.7'))).rejects.toThrow(/not a \.docx/);
+  });
+});
+
+describe('any city: a whole state', () => {
+  it('a state on its own names the state; "All of Texas" keeps every Texas job', () => {
+    expect(stateNamed('texas')).toBe('Texas');
+    expect(stateNamed('TX')).toBe('Texas');
+    expect(stateNamed('Frisco')).toBe('');
+    const f = { ...DEFAULT_FILTERS, places: [STATEWIDE('Texas')] };
+    expect(matches(job({ place: '', location: 'Frisco, TX', states: ['TX'] }), f, today)).toBe(true);
+    expect(matches(job({ place: 'Denver, CO', location: 'Denver, CO', states: ['CO'] }), f, today)).toBe(false);
   });
 });
