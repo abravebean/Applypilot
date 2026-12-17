@@ -40,8 +40,14 @@ describe('classify', () => {
     ['New Grad Software Engineer', 'entry'],
     ['Software Engineer I', 'entry'],
     ['Senior Software Engineer', 'senior'],
-    ['Staff Engineer', 'lead'],
+    ['Staff Engineer', 'senior'],
+    ['Principal Product Designer', 'senior'],
     ['Engineering Manager', 'lead'],
+    ['Store Manager', 'lead'],
+    ['Director of Nursing', 'lead'],
+    ['Product Manager', 'mid'],
+    ['Senior Account Manager', 'senior'],
+    ['Case Manager - RN', 'mid'],
     ['Assistant Manager', 'entry'],
     ['Registered Nurse', 'mid'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
@@ -352,6 +358,7 @@ describe('real-data fixes', () => {
     const { cleanLocation } = await import('../src/crawl.ts');
     expect(cleanLocation('San Carlos, California, California, United States')).toBe('San Carlos, California, United States');
     expect(cleanLocation('San Francisco , California')).toBe('San Francisco, California');
+    expect(cleanLocation('San Mateo, California, United States, California, United States')).toBe('San Mateo, California, United States');
     expect(cleanLocation('San Carlos, CA, California, United States')).toBe('San Carlos, CA, United States');
   });
 });

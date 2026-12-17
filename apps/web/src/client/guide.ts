@@ -99,7 +99,7 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
       key: 'workplace',
       question: 'How do you want to work?',
       show: (g) => g.places.length === 0,
-      render: (g) => choices('g-wp', (['remote', 'hybrid', 'onsite'] as Workplace[]).map((x) => ({ value: x, label: WORKPLACE_LABELS[x] })), g.workplaces),
+      render: (g) => choices('g-wp', (['remote', 'hybrid', 'onsite'] as const).map((x) => ({ value: x, label: WORKPLACE_LABELS[x] })), g.workplaces),
       read: (el, g) => ({ ...g, workplaces: picked(el, 'g-wp') as Workplace[] }),
     },
     {

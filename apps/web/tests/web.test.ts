@@ -22,6 +22,7 @@ import {
   safeUrl,
   sortJobs,
   type Job,
+  wpOf,
 } from '../src/shared.ts';
 
 const today = '2026-12-09';
@@ -93,7 +94,7 @@ describe('filters', () => {
     const c = facetCounts(jobs, { ...DEFAULT_FILTERS, fields: ['healthcare'] }, today);
     expect(c.fields.get('software')).toBe(1);
     expect(c.workplaces.get('remote')).toBe(1);
-    expect(c.workplaces.get('onsite')).toBe(1);
+    expect(c.workplaces.get('unstated')).toBe(1);
     expect(c.posted.get('1')).toBe(2);
   });
 
@@ -286,7 +287,7 @@ describe('review fixes', () => {
         return m;
       };
       expect(fast.fields).toEqual(slow('fields', (j) => j.field));
-      expect(fast.workplaces).toEqual(slow('workplaces', (j) => j.workplace));
+      expect(fast.workplaces).toEqual(slow('workplaces', (j) => wpOf(j)));
       expect(fast.levels).toEqual(slow('levels', (j) => j.level));
       expect(fast.places).toEqual(slow('places', (j) => j.place));
       expect(fast.kinds).toEqual(slow('kinds' as never, (j) => kindOf(j)));

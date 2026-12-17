@@ -75,7 +75,7 @@ describe('mission control', () => {
     expect(await page.locator('#lab-dare a').getAttribute('href')).toMatch(/resume\/$/);
     expect(await page.locator('#lab-dare').isVisible()).toBe(true);
     // The top-bar button keeps its plain name for screen readers (the katakana and the tip are decoration).
-    expect(await page.getByRole('link', { name: 'Check my resume', exact: true }).first().isVisible()).toBe(true);
+    expect(await page.getByRole('link', { name: 'Job fit report', exact: true }).first().isVisible()).toBe(true);
     await page.click('#lab-go');
     await done(page);
     expect(await page.locator('#lab-rail .agent.done').count()).toBe(12);

@@ -3,7 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { fillContextFor, fillPayload, fromBase64, samePosting } from '../src/fill-context.ts';
 import { markApplied } from '../src/applications.ts';
-import { refreshFeed } from '../src/feed.ts';
+import { refreshFeed } from './seed-feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
 import { memoryKV } from '../src/store.ts';
 import { boardFetch, nurseSetup } from './helpers.ts';

@@ -9,7 +9,10 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 export { FIELD_LABELS };
 export const FIELDS = Object.keys(FIELD_LABELS) as Field[];
 export const LEVEL_LABELS: Record<Level, string> = { intern: 'Internship', entry: 'Entry level', mid: 'Mid level', senior: 'Senior', lead: 'Lead & manager' };
-export const WORKPLACE_LABELS: Record<Workplace, string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'Onsite' };
+/** "unstated": the board gives a place but neither it nor the posting says on-site, remote or hybrid. */
+export type WorkplaceShown = Workplace | 'unstated';
+export const WORKPLACE_LABELS: Record<WorkplaceShown, string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site', unstated: 'Not stated' };
+export const wpOf = (j: { workplace: Workplace; flags?: number }): WorkplaceShown => (j.workplace === 'onsite' && !((j.flags ?? 0) & FLAG.onsite) ? 'unstated' : j.workplace);
 
 export interface Job {
   id: string;
@@ -35,10 +38,27 @@ export interface Job {
   place: string;
   /** City hubs the job's other locations name (a job posted in Austin and Dallas is found under both). */
   otherPlaces: string[];
+  /** yyyy-mm-dd this site first listed it ('' unknown). */
+  firstSeen?: string;
+  /** What the posting says (see postingFlags): 1 mentions sponsoring visas, 2 says no sponsorship, 4 no degree required. */
+  flags?: number;
+}
+
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16 } as const;
+/** Read from the posting's own words; a flag means "the posting says so", never a guess. */
+export function postingFlags(text: string): number {
+  let f = 0;
+  const t = text.replace(/\s+/g, ' ');
+  if (/\b(no|not|unable to|cannot|can['’]t|won['’]t|will not|does not|do not|without)\b[^.]{0,60}\bsponsor/i.test(t) || /\bsponsorship (is )?not (available|provided|offered)/i.test(t)) f |= FLAG.noSponsor;
+  else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bwill sponsor\b|\bsponsorship available\b|\bwe sponsor\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
+  if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
+  if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
+  if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t)) f |= FLAG.onsite;
+  return f;
 }
 
 /** Column order of one job row in index.json; keep in step with encodeJob/decodeJob. */
-type Row = [string, string, number, string, number, string, number, string, string, string, number, number, number, number, string, number, number, number[]?];
+type Row = [string, string, number, string, number, string, number, string, string, string, number, number, number, number, string, number, number, number[]?, number?, number?];
 const COUNTRIES = ['us', 'intl', 'mixed', 'unknown'] as const;
 const WP: Record<Workplace, string> = { remote: 'r', hybrid: 'h', onsite: 'o' };
 const WP_BACK: Record<string, Workplace> = { r: 'remote', h: 'hybrid', o: 'onsite' };
@@ -91,7 +111,9 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     j.yearsMin ?? -1,
     j.place ? idx(placeIdx, places, j.place) : -1,
     // Most jobs have one location: the column is left off rather than shipping 80k empty lists.
-    ...(j.otherPlaces.length ? [j.otherPlaces.map((x) => idx(placeIdx, places, x))] : []),
+    ...(j.otherPlaces.length || j.firstSeen || j.flags ? [j.otherPlaces.length ? j.otherPlaces.map((x) => idx(placeIdx, places, x)) : 0] : []),
+    ...(j.firstSeen || j.flags ? [dayNum(j.firstSeen ?? '')] : []),
+    ...(j.flags ? [j.flags] : []),
   ] as Row);
   const logoOf = new Map(jobs.filter((j) => j.logo).map((j) => [j.company, j.logo!]));
   return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, jobs: rows };
@@ -115,7 +137,9 @@ export function decodeIndex(file: IndexFile): Job[] {
     skills: r[14] ? r[14].split('|') : [],
     yearsMin: r[15] < 0 ? null : r[15],
     place: r[16] >= 0 ? (file.places[r[16]] ?? '') : '',
-    otherPlaces: (r[17] ?? []).map((i) => file.places[i] ?? '').filter(Boolean),
+    otherPlaces: (Array.isArray(r[17]) ? r[17] : []).map((i) => file.places[i] ?? '').filter(Boolean),
+    ...(r[18] !== undefined && r[18] >= 0 ? { firstSeen: numDay(r[18]) } : {}),
+    ...(r[19] ? { flags: r[19] } : {}),
   }));
 }
 
@@ -133,7 +157,7 @@ export function hubOf(location: string, states: string[]): string {
 export type Sort = 'rel' | 'new' | 'pay' | 'match';
 export type Posted = '' | '1' | '7' | '30';
 export type Kind = 'full' | 'part' | 'contract' | 'intern';
-export const KIND_LABELS: Record<Kind, string> = { full: 'Full-time', part: 'Part-time', contract: 'Contract', intern: 'Internship' };
+export const KIND_LABELS: Record<Kind, string> = { full: 'Full-time', part: 'Part-time', contract: 'Contract / temp', intern: 'Internship' };
 export type Term = 'summer' | 'fall' | 'winter' | 'spring';
 export const TERM_LABELS: Record<Term, string> = { summer: 'Summer', fall: 'Fall', winter: 'Winter', spring: 'Spring' };
 const KINDS = Object.keys(KIND_LABELS) as Kind[];
@@ -144,7 +168,7 @@ export interface Filters {
   /** Exact title: only jobs whose title holds the search as a whole phrase, closest titles first. */
   exact: boolean;
   fields: Field[];
-  workplaces: Workplace[];
+  workplaces: WorkplaceShown[];
   levels: Level[];
   places: string[];
   /** Roles typed or picked ("Registered Nurse"); a job matches when its title names one, as whole words. */
@@ -161,6 +185,10 @@ export interface Filters {
   /** 'us' hides jobs only outside the US. */
   region: 'us' | 'any';
   sort: Sort;
+  /** Visa sponsorship: 'ok' hides postings that say they won't sponsor; 'yes' keeps only those that mention sponsoring. */
+  visa?: '' | 'ok' | 'yes';
+  /** Only postings that say no degree is required. */
+  noDegree?: boolean;
 }
 
 export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
@@ -176,7 +204,7 @@ export function filtersFromQuery(search: string): Filters {
     q: (p.get('q') ?? '').slice(0, 200),
     exact: p.get('exact') === '1',
     fields: list(p.get('field'), FIELDS),
-    workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite'] as const),
+    workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite', 'unstated'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
     places: list(p.get('place'), undefined, '|'),
     roles: list(p.get('role'), undefined, '|').map((r) => r.slice(0, 60)).slice(0, 10),
@@ -188,6 +216,8 @@ export function filtersFromQuery(search: string): Filters {
     company: p.get('company') ?? '',
     region: p.get('region') === 'any' ? 'any' : 'us',
     sort: sort === 'new' || sort === 'pay' || sort === 'match' ? sort : 'rel',
+    visa: p.get('visa') === 'ok' || p.get('visa') === 'yes' ? (p.get('visa') as 'ok' | 'yes') : '',
+    noDegree: p.get('nodegree') === '1',
   };
 }
 
@@ -207,6 +237,8 @@ export function filtersToQuery(f: Filters): string {
   if (f.payMin) p.set('pay', String(f.payMin));
   if (f.company) p.set('company', f.company);
   if (f.region !== 'us') p.set('region', f.region);
+  if (f.visa) p.set('visa', f.visa);
+  if (f.noDegree) p.set('nodegree', '1');
   p.set('sort', f.sort);
   return `?${p.toString()}`;
 }
@@ -272,7 +304,25 @@ const queryOk = (j: Job, f: Filters, qw: string[]) => {
   if (!qw.length) return false;
   if (f.exact) return titleRank(j.title, f.q) >= 0;
   const h = haystack(j);
-  return qw.every((w) => h.includes(w));
+  return qw.every((w) => h.includes(w) || (SYNONYMS[w]?.some((s) => h.includes(s)) ?? false));
+};
+/** Short forms people search by, and what titles write out ("rn" finds "Registered Nurse"). */
+export const SYNONYMS: Record<string, string[]> = {
+  rn: ['registered nurse'], lpn: ['licensed practical nurse'], lvn: ['licensed vocational nurse'], cna: ['nursing assistant', 'nurse aide'],
+  np: ['nurse practitioner'], pa: ['physician assistant'], ma: ['medical assistant'], cnc: ['machinist'],
+  swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer'],
+  pm: ['product manager', 'project manager', 'program manager'], qa: ['quality assurance', 'test', 'quality'], sdet: ['test', 'quality'],
+  ux: ['user experience', 'product design'], ui: ['user interface'], hr: ['human resources', 'people'], it: ['information technology'],
+  ml: ['machine learning'], ai: ['artificial intelligence', 'machine learning'], sre: ['site reliability'], devops: ['site reliability', 'platform engineer'],
+  dba: ['database administrator'], bi: ['business intelligence'], cpa: ['accountant'], csr: ['customer service'], cdl: ['truck driver', 'cdl'],
+  sales: ['account executive', 'business development'], ae: ['account executive'], bdr: ['business development'], sdr: ['sales development'],
+};
+const postingOk = (j: Job, f: Filters) => {
+  const fl = j.flags ?? 0;
+  if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;
+  if (f.visa === 'yes' && !(fl & FLAG.sponsors)) return false;
+  if (f.noDegree && !(fl & FLAG.noDegree)) return false;
+  return true;
 };
 const roleOk = (j: Job, f: Filters) => !f.roles.length || f.roles.some((r) => roleRe(r).test(j.title));
 
@@ -287,9 +337,22 @@ const jobTerms = (j: Job) => {
   if (!t) TERMS_OF.set(j, (t = j.level === 'intern' ? termsOf(j.title) : []));
   return t;
 };
-export const kindOf = (j: Pick<Job, 'title' | 'level'>): Kind => ({ Internship: 'intern', Contract: 'contract', 'Part-time': 'part' } as Record<string, Kind>)[jobType(j)] ?? 'full';
+export const kindOf = (j: Pick<Job, 'title' | 'level'> & { flags?: number }): Kind => {
+  const k = ({ Internship: 'intern', Contract: 'contract', 'Part-time': 'part' } as Record<string, Kind>)[jobType(j)];
+  // A title that says nothing, on a posting that calls itself a contract or temporary role.
+  return k ?? ((j.flags ?? 0) & FLAG.contract ? 'contract' : 'full');
+};
 const placeOk = (j: Job, f: Filters) =>
-  !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || (f.orRemote && j.workplace === 'remote');
+  !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
+/** "All of Texas": every job in that state, not only the cities with their own hub. */
+export const STATEWIDE = (name: string) => `All of ${name}`;
+const stateWide = (p: string, j: Job) => p.startsWith('All of ') && j.states.includes(STATE_BY_NAME.get(p.slice(7).toLowerCase()) ?? '');
+/** The state a text names on its own ("texas", "TX"), as its full name; '' when it names something else. */
+export function stateNamed(text: string): string {
+  const t = text.trim().replace(/[.,]+$/, '');
+  const code = /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : STATE_BY_NAME.get(t.toLowerCase());
+  return code && STATE_NAMES[code] ? STATE_NAMES[code]! : '';
+}
 const kindOk = (j: Job, f: Filters) => !f.kinds.length || f.kinds.includes(kindOf(j));
 const termOk = (j: Job, f: Filters) => !f.terms.length || jobTerms(j).some((x) => f.terms.includes(x));
 
@@ -339,7 +402,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (f.region === 'us' && j.country === 'intl') return false;
   if (f.company && j.company !== f.company) return false;
   if (skip !== 'fields' && f.fields.length && !f.fields.includes(j.field)) return false;
-  if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(j.workplace)) return false;
+  if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(wpOf(j))) return false;
   if (skip !== 'levels' && f.levels.length && !f.levels.includes(j.level)) return false;
   if (skip !== 'places' && !placeOk(j, f)) return false;
   if (skip !== 'roles' && !roleOk(j, f)) return false;
@@ -348,6 +411,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   // "Past 24h" means posted today or yesterday by date; "past week" within 7 days; "past month" within 30.
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
   if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
+  if (!postingOk(j, f)) return false;
   return queryOk(j, f, f.q ? words(f.q) : []);
 }
 
@@ -376,10 +440,11 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     if (f.region === 'us' && j.country === 'intl') continue;
     if (company && j.company !== company) continue;
     if (f.payMin && yearlyPay(j.pay) < f.payMin) continue;
+    if (!postingOk(j, f)) continue;
     if (!queryOk(j, f, qWords)) continue;
     const age = daysAgo(j.posted, today);
     const failField = f.fields.length > 0 && !f.fields.includes(j.field);
-    const failWp = f.workplaces.length > 0 && !f.workplaces.includes(j.workplace);
+    const failWp = f.workplaces.length > 0 && !f.workplaces.includes(wpOf(j));
     const failLevel = f.levels.length > 0 && !f.levels.includes(j.level);
     const failPlace = !placeOk(j, f);
     const failPosted = f.posted !== '' && age > Number(f.posted);
@@ -389,7 +454,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted + +failKind + +failTerm + +failRole;
     if (fails > 1) continue;
     if (!fails || failField) bump(c.fields, j.field);
-    if (!fails || failWp) bump(c.workplaces, j.workplace);
+    if (!fails || failWp) bump(c.workplaces, wpOf(j));
     if (!fails || failLevel) bump(c.levels, j.level);
     if (!fails || failPlace) {
       if (j.place) bump(c.places, j.place);

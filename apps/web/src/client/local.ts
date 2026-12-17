@@ -6,7 +6,7 @@ import type { MatchProfile } from '../match.ts';
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -48,6 +48,9 @@ export interface Tracked {
   job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & { url?: string };
   /** yyyy-mm-dd the state was set. */
   day: string;
+  /** The person's own notes, and the date of their next step (yyyy-mm-dd). */
+  notes?: string;
+  next?: string;
 }
 
 export const getTracked = (): Record<string, Tracked> => read<Record<string, Tracked>>(KEYS.tracked) ?? {};
@@ -71,6 +74,58 @@ export function lastVisit(now = Date.now()): number | null {
   const next = !v ? { prev: null, cur: now, seen: now } : now - v.seen > 3 * 3600_000 ? { prev: v.cur, cur: now, seen: now } : { ...v, seen: now };
   write(KEYS.visit, next);
   return next.prev;
+}
+
+/** Jobs the visitor opened (newest last, capped), so the list can mark or hide them. */
+export const getSeen = (): string[] => read<string[]>(KEYS.seen) ?? [];
+export function markSeen(id: string) {
+  const s = getSeen().filter((x) => x !== id);
+  s.push(id);
+  write(KEYS.seen, s.slice(-3000));
+}
+/** Companies the visitor chose to hide from the list. */
+export const getHiddenCompanies = (): string[] => read<string[]>(KEYS.hidden) ?? [];
+export const setHiddenCompanies = (c: string[]) => write(KEYS.hidden, [...new Set(c)].slice(0, 500));
+
+/** Saved searches: a name, the list's URL query, and the day it was last opened (for "N new"). */
+export interface SavedSearch {
+  name: string;
+  query: string;
+  seen: string;
+}
+export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
+export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
+
+/** Day of the last backup download, for the "back up your list" reminder. */
+export const getBackupDay = () => read<string>(KEYS.backup);
+export const setBackupDay = (d: string) => write(KEYS.backup, d);
+
+/** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
+export function backupData() {
+  const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
+  for (const [k, key] of Object.entries(KEYS)) if (k !== 'backup' && k !== 'visit') out[k] = read(key);
+  return out;
+}
+export function restoreBackup(data: unknown): number {
+  if (!data || typeof data !== 'object' || (data as { app?: unknown }).app !== 'applypilot') throw new Error('This isn’t an ApplyPilot backup file.');
+  let n = 0;
+  const d = data as Record<string, unknown>;
+  const tracked = d['tracked'];
+  if (tracked && typeof tracked === 'object') {
+    const ok: Record<string, Tracked> = {};
+    for (const [id, t] of Object.entries(tracked as Record<string, Tracked>)) {
+      if (/^[0-9a-z]{6,20}$/.test(id) && t && ['saved', 'applied', 'interview'].includes(t.state) && typeof t.day === 'string' && t.job && typeof t.job.title === 'string' && typeof t.job.company === 'string') {
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: typeof t.next === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.next) ? t.next : undefined };
+        n++;
+      }
+    }
+    write(KEYS.tracked, { ...getTracked(), ...ok });
+  }
+  if (isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
+  if (d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
+  if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
+  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
+  return n;
 }
 
 /** "Delete my data": everything this site stored in this browser. */

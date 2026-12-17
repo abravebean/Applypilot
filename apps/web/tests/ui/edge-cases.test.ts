@@ -50,7 +50,7 @@ describe('edge cases', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('#tailor').count()).toBe(0);
-    expect(await page.locator('a', { hasText: 'Add my resume' }).count()).toBe(1);
+    expect(await page.locator('.match-box a', { hasText: 'Add my resume' }).count()).toBe(1);
     await page.goto(`${base()}/resume/`);
     await page.click('[data-replace]');
     await page.waitForSelector('#pdf', { state: 'attached' });

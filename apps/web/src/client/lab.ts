@@ -77,7 +77,8 @@ function offerModel() {
   // On by default (the page's evidence steps need it), except when the visitor asked to save data or is on a
   // very slow connection; ?model=0 or ?model=1 forces it.
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  const slow = !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '');
+  // Phones and tablets too (Safari reports no connection type): the download is large for a mobile plan.
+  const slow = !!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '') || matchMedia('(pointer: coarse)').matches;
   const q = params.get('model');
   $<HTMLInputElement>('#lab-model').checked = q === '1' || q === 'minilm' || q === 'nli' || (q !== '0' && !slow);
   if (card.nli) {
@@ -412,11 +413,10 @@ function kunai(b: HTMLButtonElement) {
   setTimeout(() => added.forEach((x) => x.remove()), 1300);
 }
 
-/** 1.31 → "About 31% more likely than a typical application to get an interview." */
+/** No percentage: the numbers behind it are guesses until real outcomes are recorded, so only the direction is shown. */
 function oddsSentence(odds: number): string {
-  const pctDiff = Math.round(Math.abs(odds - 1) * 100);
-  const how = pctDiff < 5 ? 'About as likely as a typical application' : odds > 1 ? `About <b>${pctDiff}% more likely</b> than a typical application` : `About <b>${pctDiff}% less likely</b> than a typical application`;
-  return `${how} to get an interview.`;
+  const how = Math.abs(odds - 1) < 0.05 ? 'About as likely as a typical application' : odds > 1 ? '<b>Better</b> than a typical application' : '<b>Lower</b> than a typical application';
+  return `${how} to get an interview <span class="muted">(a rough guess from general hiring patterns, not from real results)</span>.`;
 }
 /** A 0.25×–4× scale (log), with the weak / okay / strong bands and this job's marker. */
 function oddsGauge(odds: number): string {
@@ -461,7 +461,7 @@ ${m.fit.gaps.length ? `<details class="mc-more"><summary>What's short</summary><
     const walls = m.checks.length
       ? `<ul class="gaps">${m.checks.map((c) => `<li><strong>${esc(c.title)}</strong><q>${esc(c.evidence)}</q>${c.you ? `<span class="muted"> ${esc(c.you)}</span>` : ''}</li>`).join('')}</ul>`
       : '<p class="glance okline">✓ No deal-breakers</p>';
-    if (!o) return `<h3>Deal-breakers and odds</h3>${walls}<p class="muted small">Odds: add your work answers on Match my resume to see them.</p>`;
+    if (!o) return `<h3>Deal-breakers and odds</h3>${walls}<p class="muted small">Odds: add your work answers on Add my resume to see them.</p>`;
     if (o.kind === 'excluded') return `<h3>Deal-breakers and odds</h3>${walls}<p class="stopline">Excluded: ${o.walls.map((w) => esc(w.text || w.id)).join('; ')}</p>`;
     const changes = oddsChanges(m);
     return `<h3>Deal-breakers and odds</h3>${walls}<p class="glance odds-say">${oddsSentence(o.odds)}</p>
@@ -587,7 +587,7 @@ function report(m: Mission, fast: boolean) {
   const kpis: Array<[number, (n: number) => string, string]> = [
     [m.fit.score, (n) => `${Math.round(n)}/100`, 'match score'],
     kwTotal ? [m.keywords.matched.length, (n) => `${Math.round(n)} of ${kwTotal}`, 'job keywords on your resume'] : [0, () => '—', 'job keywords on your resume'],
-    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. a typical applicant' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (add your work answers on Match my resume)'],
+    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. a typical applicant' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (add your work answers on Add my resume)'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><details class="why"><summary>Why?</summary><ul>${v.why.map((w) => `<li>${esc(w)}</li>`).join('')}<li>${plural(v.left, 'question')} on the form left for you</li></ul></details>
@@ -827,7 +827,7 @@ async function launch(scroll: boolean) {
   try {
     const person = await personFor(choice);
     if (!person) {
-      failWith('No resume saved in this browser yet. Add one on “Match my resume”, or pick a sample person.');
+      failWith('No resume saved in this browser yet. Add one on “Add my resume”, or pick a sample person.');
       return;
     }
     status.textContent = 'Loading the job…';
@@ -929,7 +929,7 @@ function fillSaved() {
   const list = savedJobs();
   $<HTMLSelectElement>('#lab-saved-job').innerHTML = list.map((j) => `<option value="${esc(j.id)}">${esc(j.title)} · ${esc(j.company)}</option>`).join('');
   $<HTMLButtonElement>('#lab-compare').disabled = list.length < 2;
-  $('#lab-saved-note').innerHTML = list.length ? `${plural(list.length, 'saved job')}. Pick one, or compare them all at once.` : `No saved jobs yet. Tap ☆ on any job in the <a href="${base}">jobs list</a> to save it.`;
+  $('#lab-saved-note').innerHTML = list.length ? `${plural(list.length, 'saved job')}. Pick one, or compare them all at once.` : `No saved jobs yet. Open any job in the <a href="${base}">jobs list</a> and press “Save for later”.`;
 }
 const COMPARE_MAX = 12;
 /** Runs a quick mission (no model) on every saved job for the chosen candidate and ranks them side by side. */
@@ -938,7 +938,7 @@ async function compareSaved() {
   const btn = $<HTMLButtonElement>('#lab-compare');
   const person = await personFor($<HTMLSelectElement>('#lab-person').value);
   if (!person) {
-    out.innerHTML = '<p class="muted small">Pick a candidate first (or add your resume on “Match my resume”).</p>';
+    out.innerHTML = '<p class="muted small">Pick a candidate first (or add your resume on “Add my resume”).</p>';
     return;
   }
   btn.disabled = true;

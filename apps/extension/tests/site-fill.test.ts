@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { FILLABLE_HOSTS, SITE_JOB_ID } from '@applypilot/web/src/shared.ts';
-import { refreshFeed } from '../src/feed.ts';
+import { refreshFeed } from './seed-feed.ts';
 import { fillPayload } from '../src/fill-context.ts';
 import { SITE } from '../src/index-feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';

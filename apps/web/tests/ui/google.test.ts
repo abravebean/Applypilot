@@ -1,5 +1,5 @@
 /**
- * Optional "Continue with Google" on Match my resume. Google is faked here (the test never reaches Google): the
+ * Optional "Continue with Google" on Add my resume. Google is faked here (the test never reaches Google): the
  * page must load Google's script only after the press, read the name and email from the token in the browser,
  * and fill only what the resume leaves blank. Without a client ID there is no Google anywhere.
  */
@@ -51,7 +51,7 @@ describe('Continue with Google', () => {
       return r.fulfill({ contentType: 'text/javascript', body: FAKE_GSI });
     });
     await page.goto(`${site}/resume/`);
-    // Only Match my resume may load Google's sign-in, and only its sign-in paths.
+    // Only Add my resume may load Google's sign-in, and only its sign-in paths.
     expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain('script-src \'self\' https://accounts.google.com/gsi/client');
     await page.waitForSelector('#g-start');
     expect(google).toEqual([]);

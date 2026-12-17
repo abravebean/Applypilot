@@ -5,7 +5,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
 import { fillPayload, type FillPayload } from '../src/fill-context.ts';
-import { refreshFeed } from '../src/feed.ts';
+import { refreshFeed } from './seed-feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
 import { memoryKV } from '../src/store.ts';
 import { boardFetch, nurseSetup } from './helpers.ts';

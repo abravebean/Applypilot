@@ -39,9 +39,9 @@ function wireGoogle() {
 function pickView(error = '') {
   root.innerHTML = `${googleBox()}
 <div class="card drop">
-<label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf"><span class="btn solid">Choose resume PDF</span></label>
+<label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="btn solid">Choose your resume (PDF or Word)</span></label>
 <p class="muted small">Read in this browser; the file itself isn’t kept. What you confirm next (your resume’s text, used for matching and tailored resumes) is saved only in this browser.</p>
-<details><summary>No PDF? Paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
+<details><summary>Or paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 </div>`;
   wireGoogle();
@@ -51,12 +51,15 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
     if (file.size > MAX_BYTES) return pickView('That file is over 10 MB. A resume PDF is usually well under 1 MB.');
     root.innerHTML = '<p class="muted" role="status">Reading your resume…</p>';
     try {
-      const lines = await pdfLines(new Uint8Array(await file.arrayBuffer()));
-      if (lines.length < 3) return pickView('No text found in that PDF (it may be a scanned image). Paste your resume as text instead.');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // Word files are zips ("PK"); everything else is read as a PDF.
+      const word = bytes[0] === 0x50 && bytes[1] === 0x4b;
+      const lines = word ? textLines((await (await import('../docx.ts')).docxLines(bytes)).join('\n')) : await pdfLines(bytes);
+      if (lines.length < 3) return pickView(word ? 'No text found in that Word file. Paste your resume as text instead.' : 'No text found in that PDF (it may be a scanned image). Paste your resume as text instead.');
       const draft = parseResume(lines);
       reviewView(profileFromDraft(draft), false, draft.master);
     } catch {
-      pickView('That PDF couldn’t be read. Try another file or paste the text.');
+      pickView('That file couldn’t be read. Save it as PDF or Word (.docx), or paste the text.');
     }
   });
   root.querySelector('#use-text')!.addEventListener('click', () => {

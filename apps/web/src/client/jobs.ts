@@ -12,6 +12,8 @@ import {
   LEVEL_LABELS,
   matches,
   placesFor,
+  stateNamed,
+  STATEWIDE,
   TERM_LABELS,
   sortJobs,
   WORKPLACE_LABELS,
@@ -20,7 +22,7 @@ import {
   type Job,
 } from '../shared.ts';
 import { openGuide } from './guide.ts';
-import { boot, getLastSearch, getProfile, getTracked, lastVisit, saveLastSearch } from './local.ts';
+import { boot, getHiddenCompanies, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setSearches } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -57,6 +59,10 @@ const since = (() => {
   return t === null ? null : new Date(t).toISOString().slice(0, 10);
 })();
 let onlyNew = false;
+/** Companies the visitor hid, and jobs they already opened (marked, and hidden with "Hide viewed"). */
+let hiddenCos = new Set(getHiddenCompanies());
+const seen = new Set(getSeen());
+let hideSeen = false;
 const isNew = (j: Job) => since !== null && j.posted > since;
 const profile = getProfile();
 // "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
@@ -87,6 +93,8 @@ function syncControls() {
     if (input.name === 'kind') input.checked = f.kinds.includes(v as never);
     if (input.name === 'term') input.checked = f.terms.includes(v as never);
     if (input.name === 'orRemote') input.checked = f.orRemote;
+    if (input.name === 'visa') input.checked = (f.visa ?? '') === v;
+    if (input.name === 'nodegree') input.checked = Boolean(f.noDegree);
   }
   const pay = filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!;
   pay.value = [...pay.options].some((o) => o.value === String(f.payMin)) ? String(f.payMin) : '0';
@@ -112,6 +120,8 @@ function readControls(): Filters {
     terms: checked('term') as Filters['terms'],
     posted: (checked('posted')[0] ?? '') as Filters['posted'],
     payMin: Number(filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!.value) || 0,
+    visa: (checked('visa')[0] ?? '') as Filters['visa'],
+    noDegree: checked('nodegree').length > 0,
   };
 }
 
@@ -145,6 +155,8 @@ function renderChips() {
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
   if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
+  if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
+  if (f.noDegree) chipsEl.append(chip('No degree required', () => (f.noDegree = false)));
   if (chipsEl.childElementCount > 1) {
     const clearAll = document.createElement('button');
     clearAll.type = 'button';
@@ -192,6 +204,7 @@ function renderGroups(openActive: boolean) {
     term: f.terms.length,
     posted: f.posted ? 1 : 0,
     pay: f.payMin ? 1 : 0,
+    extra: (f.visa ? 1 : 0) + (f.noDegree ? 1 : 0),
   };
   for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
     const n = picked[d.dataset.group!] ?? 0;
@@ -230,6 +243,7 @@ function renderRows() {
   nextBtn.disabled = pageNo >= pages - 1;
   nextBtn.textContent = `Next ${Math.min(PAGE, current.length - from - slice.length) || PAGE} →`;
   pageNoEl.textContent = `Page ${fmt(pageNo + 1)} of ${fmt(pages)}`;
+  markViewed();
 }
 
 function apply(pushUrl: boolean) {
@@ -239,7 +253,7 @@ function apply(pushUrl: boolean) {
     return;
   }
   pageNo = 0;
-  const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)));
+  const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && (!hideSeen || !seen.has(j.id)));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
@@ -252,6 +266,56 @@ function apply(pushUrl: boolean) {
     history.replaceState(null, '', filtersToQuery(f));
     const q = filtersToQuery({ ...f, sort: filtersFromQuery('').sort });
     saveLastSearch(q === filtersToQuery(filtersFromQuery('')) ? null : filtersToQuery(f));
+  }
+}
+
+const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
+/** A short name for a saved search, from what it filters on. */
+function searchName() {
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), ...f.places, f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  return parts.join(' · ').slice(0, 60) || 'My search';
+}
+/** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
+const searchesEl = $<HTMLElement>('#searches');
+function renderSearches() {
+  const list = getSearches();
+  if (!list.length || !loaded) {
+    searchesEl.hidden = true;
+    return;
+  }
+  searchesEl.hidden = false;
+  searchesEl.innerHTML =
+    `<span class="muted small">Your searches:</span>` +
+    list
+      .map((s, i) => {
+        const g = filtersFromQuery(s.query);
+        const n = jobs.filter((j) => (j.firstSeen || j.posted) > s.seen && matches(j, g, day)).length;
+        return `<span class="saved-search"><button type="button" class="qchip" data-search="${i}">${esc(s.name)}${n ? ` <b class="new-n">${fmt(n)} new</b>` : ''}</button><button type="button" class="linkish x" data-unsave="${i}" aria-label="Delete saved search ${esc(s.name)}">×</button></span>`;
+      })
+      .join('');
+}
+searchesEl.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const open_ = t.closest<HTMLElement>('[data-search]');
+  const del = t.closest<HTMLElement>('[data-unsave]');
+  const list = getSearches();
+  if (open_) {
+    const s = list[Number(open_.dataset.search)]!;
+    f = filtersFromQuery(s.query);
+    setSearches(list.map((x) => (x === s ? { ...x, seen: day } : x)));
+    apply(true);
+    renderSearches();
+  } else if (del) {
+    setSearches(list.filter((_, i) => i !== Number(del.dataset.unsave)));
+    renderSearches();
+  }
+});
+
+/** Jobs already opened get a "Viewed" mark. */
+function markViewed() {
+  for (const a of rowsEl.querySelectorAll<HTMLAnchorElement>('a.row-link')) {
+    const id = new URL(a.href).searchParams.get('id');
+    if (id && seen.has(id)) a.classList.add('viewed');
   }
 }
 
@@ -268,6 +332,7 @@ const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () =>
   { id: 'remote', label: 'Remote', on: () => f.workplaces.includes('remote'), toggle: () => (f.workplaces = f.workplaces.includes('remote') ? f.workplaces.filter((x) => x !== 'remote') : [...f.workplaces, 'remote']) },
   { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
   { id: 'intern', label: 'Internships', on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
+  { id: 'contract', label: 'Contract / temp', on: () => f.kinds.includes('contract'), toggle: () => (f.kinds = f.kinds.includes('contract') ? f.kinds.filter((x) => x !== 'contract') : [...f.kinds, 'contract']) },
   { id: 'week', label: 'Posted this week', on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
   { id: 'pay', label: '$80k+', on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
 ];
@@ -277,6 +342,9 @@ function renderQuick() {
   quickEl.innerHTML =
     QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
     (fresh || onlyNew ? `<button type="button" class="qchip new" data-quick="new" aria-pressed="${onlyNew}">✦ ${fmt(fresh)} new since your last visit</button>` : '') +
+    (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
+    (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
+    (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
     (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
 }
 quickEl.addEventListener('click', (e) => {
@@ -284,6 +352,16 @@ quickEl.addEventListener('click', (e) => {
   if (!b || !loaded) return;
   const id = b.dataset.quick!;
   if (id === 'new') onlyNew = !onlyNew;
+  else if (id === 'seen') hideSeen = !hideSeen;
+  else if (id === 'unhide') {
+    setHiddenCompanies([]);
+    hiddenCos = new Set();
+  } else if (id === 'save') {
+    const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
+    setSearches([{ name: searchName(), query: filtersToQuery(f), seen: day }, ...all]);
+    renderSearches();
+    return;
+  }
   else if (id === 'reset') {
     f = { ...filtersFromQuery(''), sort: f.sort };
     onlyNew = false;
@@ -307,6 +385,7 @@ async function load() {
     const res = await fetch(`${base}data/index.json`);
     if (!res.ok) throw new Error(String(res.status));
     jobs = decodeIndex((await res.json()) as IndexFile);
+    if (f.region === 'any') await loadIntl();
     // Every US city any job lists, most jobs first: the city box suggests from these.
     const n = new Map<string, number>();
     for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
@@ -319,7 +398,8 @@ async function load() {
     }
     document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
     const dl = document.getElementById('city-list')!;
-    dl.innerHTML = knownPlaces.map((p) => `<option value="${esc(p)}"></option>`).join('');
+    // The 300 busiest cities are suggested; any other city still works when typed.
+    dl.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
     fieldOrder = FIELDS.filter((x) => jobs.some((j) => j.field === x)).sort((a, b) => count(b) - count(a));
     guideBtn.hidden = false;
     $('#guide-hint').hidden = false;
@@ -333,6 +413,7 @@ async function load() {
   loaded = true;
   f = readControls(); // anything changed while the list was loading (already in the URL)
   apply(Boolean(resumed));
+  renderSearches();
   if (startPage) {
     pageNo = startPage;
     renderRows();
@@ -366,10 +447,22 @@ exactEl.addEventListener('change', () => {
   f = readControls();
   apply(true);
 });
-regionEl.addEventListener('change', () => {
+regionEl.addEventListener('change', async () => {
   f = readControls();
+  if (f.region === 'any') await loadIntl();
   apply(true);
 });
+/** Jobs only outside the US: a separate file, fetched the first time "Everywhere" is picked. */
+let intl: Promise<void> | null = null;
+function loadIntl(): Promise<void> {
+  intl ??= fetch(`${base}data/index-intl.json`)
+    .then((r) => (r.ok ? (r.json() as Promise<IndexFile>) : null))
+    .then((file) => {
+      if (file) jobs = [...jobs, ...decodeIndex(file)];
+    })
+    .catch(() => undefined);
+  return intl;
+}
 function turnPage(by: number) {
   pageNo += by;
   renderRows();
@@ -390,15 +483,18 @@ function addCity() {
     cityMsg.textContent = 'Still loading the job list. Try again in a moment.';
     return;
   }
-  const found = placesFor(text, knownPlaces);
+  let found = placesFor(text, knownPlaces);
+  // A state on its own ("Texas", "tx"): every job there. (A city that shares the name, like New York, wins above.)
+  const state = !found.length ? stateNamed(text) : '';
+  if (state) found = [STATEWIDE(state)];
   if (!found.length) {
-    cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”.`;
+    cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”, or type just a state, like “Texas”, for every job there.`;
     return;
   }
   f = { ...readControls(), places: [...new Set([...f.places, ...found])] };
   apply(true);
   cityIn.value = '';
-  const n = found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
+  const n = state ? current.length : found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
   cityMsg.textContent = n ? `Added ${found.join(' and ')}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }
 $('#city-btn').addEventListener('click', addCity);
@@ -466,6 +562,12 @@ const toggle = $<HTMLButtonElement>('#toggle-filters');
 toggle.addEventListener('click', () => {
   const open = document.body.classList.toggle('filters-open');
   toggle.setAttribute('aria-expanded', String(open));
+});
+// On a phone the filters open as a sheet over the list; "Show roles" closes it.
+$('#filters-done').addEventListener('click', () => {
+  document.body.classList.remove('filters-open');
+  toggle.setAttribute('aria-expanded', 'false');
+  countEl.scrollIntoView({ block: 'start' });
 });
 
 void load();
