@@ -174,6 +174,7 @@ function extensionBox(d: Detail): string {
 function showExtension() {
   const on = document.documentElement.dataset['applypilotExtension'] === '1';
   for (const el of root.querySelectorAll<HTMLElement>('[data-ext]')) el.hidden = (el.dataset['ext'] === 'on') !== on;
+  for (const el of root.querySelectorAll<HTMLElement>('[data-ext-hint]')) el.hidden = on;
 }
 document.addEventListener('applypilot-extension', showExtension);
 
@@ -231,9 +232,9 @@ function atsBox(d: Detail): string {
 function drawTrack(id: string) {
   const state = getTracked()[id]?.state;
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
-    const on = b.dataset.track === state;
+    const on = b.dataset.track === state || (b.dataset.track === 'applied' && state === 'interview');
     b.setAttribute('aria-pressed', String(on));
-    b.textContent = b.dataset.track === 'saved' ? (on ? 'Saved ✓' : 'Save') : on ? 'Applied ✓' : 'I applied';
+    b.textContent = b.dataset.track === 'saved' ? (on ? '★ Saved' : '☆ Save for later') : on ? '✓ Applied' : 'Mark as applied';
   }
 }
 
@@ -253,19 +254,29 @@ function render(d: Detail) {
     ['Pay', pay || 'Not listed'],
     ['Posted', postedLabel(d.posted, day)],
   ];
+  // The few things people check first, in one line under the title.
+  const summary = [
+    pay ? `💰 ${pay}` : null,
+    `📍 ${d.workplace === 'remote' ? 'Remote' : `${WORKPLACE_LABELS[d.workplace]}${d.locations[0] ? ` · ${d.locations[0]}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
+    d.yearsMin !== null && d.yearsMin !== undefined ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
+    `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,
+  ].filter(Boolean) as string[];
   root.innerHTML = `
-<p class="crumbs"><a href="${base}">← All jobs</a></p>
+<p class="crumbs"><a href="${base}" data-back>← Back to jobs</a></p>
 <header class="job-head">
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${base}?company=${encodeURIComponent(d.company)}&sort=new">${esc(d.company)}</a></p></div>
 </header>
+<p class="job-summary">${summary.map((x) => `<span>${esc(x)}</span>`).join('')}</p>
 <div class="job-actions">
-<a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
-<button class="btn ghost" type="button" data-track="saved" aria-pressed="${tracked?.state === 'saved'}">${tracked?.state === 'saved' ? 'Saved ✓' : 'Save'}</button>
-<button class="btn ghost" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied'}">${tracked?.state === 'applied' ? 'Applied ✓' : 'I applied'}</button>
-<a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Run in Mission control</a>
+<a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
+<a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Check my resume for this job</a>
 </div>
+
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
+<p class="job-actions-2"><button class="linkish" type="button" data-track="saved" aria-pressed="${tracked?.state === 'saved'}">${tracked?.state === 'saved' ? '★ Saved' : '☆ Save for later'}</button>
+<button class="linkish" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied' || tracked?.state === 'interview'}">${tracked?.state === 'applied' || tracked?.state === 'interview' ? '✓ Applied' : 'Mark as applied'}</button>
+<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${fillableByExtension(d.url) ? ' and fill this form for you' : ''}.</span></p>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
@@ -290,6 +301,13 @@ ${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;
   showExtension();
+  // Back to the list goes back in history when we came from it, so its page and filters are kept.
+  root.querySelector('[data-back]')?.addEventListener('click', (e) => {
+    if (document.referrer.startsWith(location.origin + base) && !document.referrer.includes('/job/') && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  });
   root.querySelector('#tailor')?.addEventListener('click', () => void tailor(d));
   const kwForm = root.querySelector<HTMLFormElement>('#kw-form');
   const stored = getResume();

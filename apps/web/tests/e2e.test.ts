@@ -111,6 +111,7 @@ describe('jobs site in a browser', () => {
     await page.goto(`${base}/`);
     await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('roles'));
     await page.getByLabel('Search jobs').fill('icu');
+    await page.locator('details[data-group=field] summary').click();
     await page.locator('#filters input[name=field][value=healthcare]').check();
     await page.selectOption('#sort', 'new');
     await page.waitForFunction(() => location.search.includes('sort=new'));

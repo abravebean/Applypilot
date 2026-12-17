@@ -27,17 +27,24 @@ describe('jobs list', () => {
     await clean();
   });
 
-  it('loads every US + remote job, 50 at a time, and pages with "Show more"', async () => {
+  it('loads every US + remote job, 50 a page, with Previous and Next', async () => {
     const { page, clean } = await open(browser, '/');
     const total = await listReady(page);
     expect(total).toBe(110); // 111 fixture jobs, one in London
     expect(await page.locator('.row-link').count()).toBe(50);
     await expect.poll(() => page.locator('#showing').textContent()).toBe('Showing 1 to 50 of 110');
-    await page.click('#more');
-    expect(await page.locator('.row-link').count()).toBe(100);
-    await page.click('#more');
-    expect(await page.locator('.row-link').count()).toBe(110);
-    expect(await page.locator('#more').isHidden()).toBe(true);
+    expect(await page.textContent('#page-no')).toBe('Page 1 of 3');
+    expect(await page.locator('#prev').isDisabled()).toBe(true);
+    await page.click('#next');
+    expect(await page.locator('.row-link').count()).toBe(50);
+    expect(await page.textContent('#showing')).toBe('Showing 51 to 100 of 110');
+    expect(await page.textContent('#next')).toBe('Next 10 →');
+    await page.click('#next');
+    expect(await page.locator('.row-link').count()).toBe(10);
+    expect(await page.textContent('#page-no')).toBe('Page 3 of 3');
+    expect(await page.locator('#next').isDisabled()).toBe(true);
+    await page.click('#prev');
+    expect(await page.textContent('#showing')).toBe('Showing 51 to 100 of 110');
     await clean();
   });
 
