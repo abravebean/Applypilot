@@ -8,10 +8,16 @@
  * (a wrong match shows up here as a skill that is far too common), and the words postings in that field use most
  * that the dictionary does not know yet, counted by how many different companies use them, so one employer's own
  * jargon doesn't rank.
+ *
+ * Then, to judge whether what it finds is right: for the most common skills, two postings' own words around
+ * each (read these: a skill found in the wrong sense shows at once), and the keyword-scan terms that are not
+ * dictionary skills (pay, places and other junk would surface here).
  */
 import { gzipSync } from 'node:zlib';
-import { classifyLines } from '@applypilot/core/ranking/sections.ts';
-import { findSkills } from '@applypilot/core/ranking/skills.ts';
+import { extractTerms } from '@applypilot/core/ranking/recruiter-scan.ts';
+import { postingSkills } from '@applypilot/core/ranking/score.ts';
+import { askLines } from '@applypilot/core/ranking/sections.ts';
+import { currentSkillNames, findSkills, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 import { countryOf, FIELD_LABELS, fieldOf } from '../src/classify.ts';
 import { cleanLocation } from '../src/crawl.ts';
 import { FileStore, liveJobs } from '../src/store.ts';
@@ -60,7 +66,7 @@ for (const j of jobs) {
   let s = stats.get(field);
   if (!s) stats.set(field, (s = { jobs: 0, withText: 0, one: 0, three: 0, skills: 0, bySkill: new Map(), sample: [], perBoard: new Map() }));
   const t0 = performance.now();
-  const found = [...findSkills(`${j.title}\n${j.description}`)].sort();
+  const found = postingSkills(j.title, j.description, j.company);
   ms += performance.now() - t0;
   column.push(found.join('|'));
   s.jobs++;
@@ -83,7 +89,18 @@ const all = [...stats.values()].reduce((a, s) => ({ jobs: a.jobs + s.jobs, withT
 console.log(`Skills coverage, ${today}: ${all.jobs} US + remote jobs, ${all.withText} with posting text.`);
 console.log(`Names 1+ skills: ${pct(all.one, all.withText)} · 3+ skills: ${pct(all.three, all.withText)} · ${(all.skills / Math.max(1, all.withText)).toFixed(1)} skills per posting.`);
 const raw = column.join('\n');
-console.log(`Reading skills took ${(ms / jobs.length).toFixed(2)} ms a posting (${Math.round(ms / 1000)} s in all). Skills column of the index: ${raw.length} bytes, ${gzipSync(raw).length} gzipped.`);
+// The same column as numbers into a table of names, most common first: what the index would ship instead.
+const uses = new Map<string, number>();
+for (const row of column) for (const name of row ? row.split('|') : []) uses.set(name, (uses.get(name) ?? 0) + 1);
+const table = [...uses].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+const idOf = new Map(table.map((name, i) => [name, i.toString(36)]));
+const ids = `${table.join('|')}\n${column.map((row) => (row ? row.split('|').map((name) => idOf.get(name)).join(' ') : '')).join('\n')}`;
+const kinds = { tool: 0, practice: 0, credential: 0 };
+for (const [name, n] of uses) kinds[SKILL_KIND.get(name) ?? 'tool'] += n;
+console.log(`Reading skills took ${(ms / jobs.length).toFixed(2)} ms a posting (${Math.round(ms / 1000)} s in all). ${table.length} different skills; mentions: ${kinds.tool} tools, ${kinds.practice} practices, ${kinds.credential} licenses and certifications.`);
+console.log(`Skills column of the index: as names ${raw.length} bytes, ${gzipSync(raw).length} gzipped; as numbers into a table ${ids.length} bytes, ${gzipSync(ids).length} gzipped.`);
+const sizes = column.map((row) => (row ? row.split('|').length : 0)).sort((a, b) => a - b);
+console.log(`Skills on one posting: median ${sizes[sizes.length >> 1]}, 90% have at most ${sizes[Math.floor(sizes.length * 0.9)]}, most ${sizes[sizes.length - 1]}.`);
 
 console.log('\nfield\tjobs\twith text\t1+ skills\t3+ skills\tper posting');
 for (const [field, s] of [...stats].sort((a, b) => b[1].jobs - a[1].jobs)) {
@@ -117,7 +134,8 @@ const CAP_STOP = new Set(
 const known = new Map<string, boolean>();
 const isKnown = (term: string) => {
   let k = known.get(term);
-  if (k === undefined) known.set(term, (k = findSkills(term).size > 0));
+  // A scan term is lower-cased: read it also as a skill's own name ("react" for React).
+  if (k === undefined) known.set(term, (k = findSkills(term).size > 0 || [...currentSkillNames([term])].some((name) => SKILL_KIND.has(name))));
   return k;
 };
 
@@ -152,8 +170,7 @@ for (const [field, s] of [...stats].sort((a, b) => b[1].jobs - a[1].jobs)) {
   const grams = new Map<string, Count>();
   for (const j of sample) {
     const company = new Set(j.company.toLowerCase().split(/\W+/));
-    for (const { text, context } of classifyLines(j.description)) {
-      if (context === 'ignore') continue;
+    for (const { text } of askLines(j.description, j.company)) {
       // Names and acronyms: runs of capitalised words, not counting the word that only starts a sentence or bullet.
       const words = [...text.matchAll(/[A-Za-z0-9][A-Za-z0-9+#&.'’/-]*/g)].map((m) => ({ w: m[0].replace(/[.'’/-]+$/, ''), at: m.index, end: m.index + m[0].length }));
       for (let i = 0; i < words.length; i++) {
@@ -190,3 +207,45 @@ for (const [field, s] of [...stats].sort((a, b) => b[1].jobs - a[1].jobs)) {
   console.log(`unknown names (companies): ${top(caps) || 'none'}`);
   console.log(`unknown phrases (companies): ${top(grams) || 'none'}`);
 }
+
+// ---------------------------------------------------------------- is what it finds right?
+
+interface Seen {
+  n: number;
+  boards: Set<string>;
+  quotes: string[];
+}
+const seenSkill = new Map<string, Seen>();
+const scanTerms = new Map<string, Count>();
+const audit = [...stats.values()].flatMap((s) => s.sample.filter((_, i) => i % Math.max(1, Math.ceil(s.sample.length / 400)) === 0));
+for (const j of audit) {
+  const whole = `${j.title}\n${j.description}`;
+  for (const { text } of askLines(j.description, j.company)) {
+    for (const m of skillMentions(text, [], whole)) {
+      let e = seenSkill.get(m.name);
+      if (!e) seenSkill.set(m.name, (e = { n: 0, boards: new Set(), quotes: [] }));
+      e.n++;
+      if (e.quotes.length < 2 && !e.boards.has(j.board)) {
+        const at = text.indexOf(m.text);
+        e.quotes.push(`${at > 45 ? '…' : ''}${text.slice(Math.max(0, at - 45), at)}[${m.text}]${text.slice(at + m.text.length, at + m.text.length + 45)}`.replace(/\s+/g, ' '));
+      }
+      e.boards.add(j.board);
+    }
+  }
+  for (const t of extractTerms(j.title, j.description)) if (t.kind === 'hard' && !isKnown(t.term)) bump(scanTerms, t.term, t.term, j.board);
+}
+console.log(`\n## In the posting's own words: the ${seenSkill.size} skills found in ${audit.length} sampled postings (skill, companies: two quotes)`);
+for (const [name, e] of [...seenSkill].sort((a, b) => b[1].boards.size - a[1].boards.size)) {
+  console.log(`${name} (${SKILL_KIND.get(name)?.[0] ?? '?'}), ${e.boards.size}: ${e.quotes.join('  ||  ')}`);
+}
+console.log(`\n## Keyword-scan terms that are not dictionary skills, most common first (companies)`);
+console.log(top(scanTerms) || 'none');
+console.log(
+  [...scanTerms.values()]
+    .filter((c) => /\d/.test(c.shown) || /^(?:[a-z]{2}|remote|hybrid)$/.test(c.shown))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 60)
+    .map((c) => `${c.shown} ${c.n}`)
+    .join(' · ') || 'no terms with digits or two letters',
+);
+

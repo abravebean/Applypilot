@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PhraseIndex } from '../src/ranking/phrases.ts';
 import { askedSkills, KIND_WEIGHT, postingSkills } from '../src/ranking/score.ts';
-import { employerSkills, findSkills, IMPLIED_SKILLS, resumeSkillDefs, SKILL_KIND, skillMentions, SKILLS, withImplied } from '../src/ranking/skills.ts';
+import { currentSkillNames, employerSkills, findSkills, IMPLIED_SKILLS, resumeSkillDefs, SKILL_KIND, skillMentions, SKILLS, withImplied } from '../src/ranking/skills.ts';
 import { VOCAB } from '../src/ranking/vocab.ts';
 
 const found = (text: string) => [...findSkills(text)].sort();
@@ -162,6 +162,21 @@ describe('a resume\'s own skills', () => {
     expect(withImplied(new Set(['cdl class a'])).has('cdl')).toBe(true);
     expect(withImplied(new Set(['excel'])).has('microsoft office')).toBe(true);
     expect(withImplied(new Set(['acls'])).has('bls')).toBe(true);
+  });
+});
+
+describe('a saved list of skill names, read with today\'s dictionary', () => {
+  it('a skill that used to be only the person\'s own takes the dictionary\'s name', () => {
+    expect([...currentSkillNames(['epic ehr', 'registered nurse', 'bls'])].sort()).toEqual(['bls', 'epic', 'rn']);
+  });
+
+  it('dictionary names and skills still only theirs are kept as they are', () => {
+    expect([...currentSkillNames(['sql', 'go', 'r', 'zendesk guide pro', 'acme ledger'])].sort()).toEqual(['acme ledger', 'go', 'r', 'sql', 'zendesk guide pro']);
+  });
+
+  it('never adds a skill the list does not name', () => {
+    expect(currentSkillNames([]).size).toBe(0);
+    expect([...currentSkillNames(['epic'])]).toEqual(['epic']);
   });
 });
 

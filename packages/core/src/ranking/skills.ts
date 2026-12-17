@@ -406,6 +406,26 @@ function coveredByBuiltIns(item: string): boolean {
 const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
 /**
+ * A saved list of skill names, read with today's dictionary. A skill that used to be only the person's own
+ * ("epic ehr", "registered nurse") and that the dictionary has since learned takes the dictionary's name, so a
+ * profile saved before the list grew still matches. A dictionary name, and a skill that is still only theirs,
+ * stay as they are.
+ */
+export function currentSkillNames(names: Iterable<string>): Set<string> {
+  const out = new Set<string>();
+  for (const name of names) {
+    if (SKILL_KIND.has(name)) {
+      out.add(name);
+      continue;
+    }
+    const defs = resumeSkillDefs([name]);
+    if (defs.some((d) => d.name === name)) out.add(name);
+    else for (const known of [...findSkills(name), ...defs.map((d) => d.name)]) out.add(known);
+  }
+  return out;
+}
+
+/**
  * A resume's own skills as dictionary entries, so a posting asking for one is matched.
  *
  * A skill the dictionary doesn't know ("Procore estimating", "Raiser's Edge") becomes an entry under its own

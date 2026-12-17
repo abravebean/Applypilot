@@ -3,7 +3,7 @@ import { metroLabel } from '../config/states.ts';
 import { normalizeTitle, titleMatcher } from '../discovery/normalize.ts';
 import type { LocationFit } from '../discovery/types.ts';
 import { findBlockers, type Blocker, type BlockerKind } from './blockers.ts';
-import { classifyLines, isBoilerplateLine, isCompanyBlurb, type LineContext } from './sections.ts';
+import { askLines, classifyLines, type LineContext } from './sections.ts';
 import { employerSkills, findSkills, resumeSkillDefs, SKILL_KIND, withImplied, type SkillDef, type SkillKind } from './skills.ts';
 
 /** Bump when scoring logic changes so stored rankings are recomputed. */
@@ -80,8 +80,7 @@ export function askedSkills(title: string, descriptionText: string, extra: reado
   const bump = (skill: string, weight: number) => asked.set(skill, Math.max(asked.get(skill) ?? 0, weight));
   const context = `${title}\n${descriptionText}`;
   for (const skill of findSkills(title, extra, context)) bump(skill, CONTEXT_WEIGHT.required);
-  for (const line of classifyLines(descriptionText)) {
-    if (line.context === 'ignore' || isBoilerplateLine(line.text) || isCompanyBlurb(line.text, company)) continue;
+  for (const line of askLines(descriptionText, company)) {
     for (const skill of findSkills(line.text, extra, context)) bump(skill, CONTEXT_WEIGHT[line.context]);
   }
   for (const own of employerSkills(company)) asked.delete(own);
@@ -94,7 +93,7 @@ export function askedSkills(title: string, descriptionText: string, extra: reado
  */
 export function postingSkills(title: string, descriptionText: string, company = ''): string[] {
   const kept = [title];
-  for (const line of classifyLines(descriptionText)) if (line.context !== 'ignore' && !isBoilerplateLine(line.text) && !isCompanyBlurb(line.text, company)) kept.push(line.text);
+  for (const line of askLines(descriptionText, company)) kept.push(line.text);
   const found = findSkills(kept.join('\n'), [], `${title}\n${descriptionText}`);
   for (const own of employerSkills(company)) found.delete(own);
   return [...found].sort();

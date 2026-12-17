@@ -92,6 +92,7 @@ a:hover { color: var(--accent-ink); }
 .match.hi { background: var(--ok-soft); color: var(--ok); } .match.mid { background: var(--accent-soft); color: var(--accent-ink); } .match.lo { background: var(--line); color: var(--ink-2); }
 .mark { font: 600 10px var(--mono); text-transform: uppercase; padding: 1px 5px; border-radius: 4px; background: var(--line); color: var(--ink-2); }
 .mark.applied { background: var(--ok-soft); color: var(--ok); }
+.asks { color: var(--accent-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 40px 12px; text-align: center; }
 .showing { font: 13px var(--mono); margin: 14px 12px 6px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 12px 22px; }

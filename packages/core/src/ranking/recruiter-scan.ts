@@ -1,5 +1,5 @@
 import { STATE_NAMES } from '../config/states.ts';
-import { classifyLines, isBoilerplateLine, type LineContext } from './sections.ts';
+import { askLines, type LineContext } from './sections.ts';
 import { findSkills, skillMentions, type SkillDef } from './skills.ts';
 
 /**
@@ -308,7 +308,8 @@ export function extractTerms(title: string, description: string, extra: readonly
     }
   };
 
-  const lines = classifyLines(description).filter((l) => l.context !== 'ignore' && !isBoilerplateLine(l.text)) as Array<{ text: string; context: Exclude<LineContext, 'ignore'> }>;
+  // Notices, benefits and pay are never keywords; the employer's own description can be (its industry).
+  const lines = askLines(description, '', { aboutEmployer: true });
   const whole = `${title}\n${description}`;
   // Items of a short tool list ("Java, SAP ABAP, Python, VB Script") count even when named once: a posting lists
   // tools exactly so a reader (or a keyword search) picks them up.

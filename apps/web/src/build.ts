@@ -17,6 +17,7 @@ import { FileStore, liveJobs, MAX_AGE_DAYS, postedDay, readExclusions } from '@a
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle } from './landing.ts';
@@ -60,8 +61,17 @@ const FEEDBACK_ACTION = `https://formsubmit.co/${process.env.FEEDBACK_ID || 'kod
 const GOOGLE_CLIENT_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID ?? '') ? process.env.GOOGLE_CLIENT_ID! : '';
 const EXTENSION_URL = /^https:\/\/chromewebstore\.google\.com\//.test(process.env.EXTENSION_URL ?? '') ? process.env.EXTENSION_URL! : '';
 
+/** A job's skills are read once per build (the index and the job's own file both carry them). */
+const SKILLS_OF = new Map<string, string[]>();
+function skillsOf(raw: IndexedJob): string[] {
+  let found = SKILLS_OF.get(raw.id);
+  if (!found) SKILLS_OF.set(raw.id, (found = postingSkills(raw.title, raw.description, raw.company)));
+  return found;
+}
+
 export function toJob(raw: IndexedJob, day: string): Job {
-  // Classification is re-run at build time, so rule fixes reach every job tonight, not when its board is next read.
+  // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
+  // not when its board is next read.
   const locations = raw.locations.map(cleanLocation).filter(Boolean);
   const country = countryOf(locations);
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
@@ -82,7 +92,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     level: j.level,
     pay: j.pay,
     posted: postedDay(j, day) ?? '',
-    skills: j.skills,
+    skills: skillsOf(raw),
     yearsMin: j.yearsMin,
     place,
     otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
@@ -415,7 +425,7 @@ write(
 <li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li></ul>
 <p>No filter is perfect. If a job asks for money or feels off, stop and <a href="${BASE}feedback/">let us know</a>. We'll remove it.</p>
 <h2>Finding jobs</h2><p>Filter by field, city, workplace, job type, level, internship term, posting date and pay; each group folds open and shut. Type any US city with its state (“Dallas, Texas” or “Dallas, TX”) to see jobs that list that city in any of their locations, and tick “Also show remote jobs” to add remote roles. Internship terms (summer, fall, winter, spring) come from the internship's title, so an internship that doesn't name its term shows only when no term is picked. “Help me search” asks a few short questions and sets these filters for you; your answers aren't saved.</p>
-<h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
+<h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. Skills are the tools, kinds of work, and licenses or certifications a posting names; a tool or a license counts fully and a general kind of work counts half. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL; a Class A CDL is a CDL); those are used for scoring only and never added to your resume. When this site learns to recognise more skills, your browser reads your saved resume again for them. Searching by a skill finds jobs whose posting asks for it.</p>
 <h2>Fit reasons and things to check</h2><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p>
 <h2>Tailored resumes</h2><p>On any job page, “Tailor my resume” builds a one-page PDF from your own resume: it picks the bullet points that fit the job best, keeps every role with its real title and dates, and drops the least relevant lines until it fits on one page. Every line is copied word for word from your resume; nothing is added, reworded or invented, and a check refuses any line it can't trace back. The PDF is made in your browser and downloaded to your device; read it over before you send it.</p>
 <h2>Cover letters</h2><p>Next to the tailored resume you get a short cover letter: a greeting to the company's hiring team, one sentence naming the job, your resume's summary, up to three of the tailored resume's bullet points (each with the role it came from), a closing line, and your name, email and phone from your resume. Those lines are copied word for word; nothing is added about you. If your resume's wording reads as stock or machine-written, the page says so and leaves it as you wrote it. You can edit the letter on the page; the text and PDF are made in your browser, are not stored, and are not sent anywhere.</p>

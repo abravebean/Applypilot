@@ -885,7 +885,6 @@ law enforcement = police | corrections officer | correctional
 bilingual = multilingual | bi-lingual
 asl: ASL | american sign language | sign language
 translation = translator | translating | medical interpreter | language interpreter | interpreting services | interpretation services
-driver's license = drivers license | driver license | driving license
 `;
 
 const CREDENTIALS = `
@@ -926,6 +925,7 @@ board certification = board certified | board eligible
 medical license = state medical license | licensed physician
 
 # ---- driving, trades and safety
+driver's license = drivers license | driver license | driving license
 cdl = commercial driver's license | commercial drivers license | commercial driver license
 cdl class a = class a cdl | cdl-a | class a license | class a driver
 cdl class b = class b cdl | cdl-b | class b license | class b driver

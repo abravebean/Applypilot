@@ -73,6 +73,51 @@ export function isBoilerplateLine(text: string): boolean {
   return LINE_BENEFIT.test(text) && !LINE_RUNS_BENEFITS.test(text);
 }
 
+export type AskLine = { text: string; context: Exclude<LineContext, 'ignore'> };
+
+/** After a sentence about the employer or what it offers, the sentence that turns back to the job. */
+const BACK_TO_THE_JOB = new RegExp(`${BLURB_HIRING.source}|\\b(requirements?|qualifications?|required|must (have|be|hold)|experience (with|in|using))\\b`, 'i');
+
+/**
+ * The lines of a posting that can ask for something: what `classifyLines` keeps, a sentence at a time, without
+ * the notices, the benefits and the sentences about the employer. Skills and keywords are read from these only.
+ *
+ * A paragraph is read in order. A notice, a benefits sentence or a sentence about the employer is dropped, and
+ * so is what follows it in that paragraph, until a sentence turns back to the job ("We are looking for ...",
+ * "Requirements: ..."): a paragraph about the company stays out whole, while a one-paragraph posting keeps the
+ * requirement written before its pay and benefits.
+ *
+ * `keep.aboutEmployer` leaves the sentences about the employer in: the keyword scan wants them, since the
+ * industry a company names ("We are a fintech") is a word recruiters search resumes for. A skill is not asked
+ * for by being named there, so skills are read without them.
+ */
+export function askLines(description: string, company = '', keep: { aboutEmployer?: boolean } = {}): AskLine[] {
+  const out: AskLine[] = [];
+  for (const line of classifyLines(description)) {
+    if (line.context === 'ignore') continue;
+    const blurbs = !keep.aboutEmployer && !/^[-•*·]/.test(line.text);
+    let aside = false;
+    for (const text of sentences(line.text)) {
+      if (isBoilerplateLine(text) || (blurbs && isCompanyBlurb(text, company))) {
+        aside = true;
+        continue;
+      }
+      if (aside && !BACK_TO_THE_JOB.test(text)) continue;
+      aside = false;
+      out.push({ text, context: line.context });
+    }
+  }
+  return out;
+}
+
+/** What a heading line says after its label ("Required: CDL" → "CDL"); '' when the line is only a heading. */
+function afterLabel(line: string, header: LineContext): string {
+  const colon = line.search(/[:：]/);
+  if (colon < 0 || colon === line.length - 1) return '';
+  // The words before the colon must be the heading by themselves ("Bonus points for: Go"), not part of a sentence.
+  return headerContext(`${line.slice(0, colon)}:`) === header ? line.slice(colon + 1).trim() : '';
+}
+
 function headerContext(line: string): LineContext | null {
   if (/^[-•*·]/.test(line)) return null; // bullets are never headers
   const ending = /(\.{3}|…|[:：])\s*$/; // "You’ll need to have:" / "What you’ll be doing..."
@@ -87,28 +132,50 @@ function headerContext(line: string): LineContext | null {
   return null;
 }
 
+/**
+ * The sentences of a paragraph. A posting can be one long paragraph, where a pay or benefits sentence sits next
+ * to a requirement: rules that drop a line are applied a sentence at a time, so they take only that sentence.
+ * Cuts only after a word, a number or an acronym ("SQL.", but not "U.S.", "St." or an initial) and before a
+ * capital, a quote or "$".
+ */
+export function sentences(text: string): string[] {
+  return text
+    .split(/(?<=(?:[a-z0-9)\]”"’'%]{2}|[A-Z]{2})[.!?])\s+(?=[“"(]?[A-Z$])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export function classifyLines(description: string): DescriptionLine[] {
   const out: DescriptionLine[] = [];
   let current: LineContext = 'other';
+  const push = (text: string) => {
+    if (LINE_PAY.test(text)) out.push({ text, context: 'ignore' });
+    else if (LINE_NOT_ASK.test(text)) out.push({ text, context: current === 'ignore' ? 'ignore' : 'other' });
+    else out.push({ text, context: current !== 'ignore' && LINE_PREFERRED.test(text) ? 'preferred' : current });
+  };
+  // The pay sentence of a paragraph is ignored; a requirement written in the same paragraph is not.
+  const read = (text: string) => {
+    if (LINE_PAY.test(text)) for (const sentence of sentences(text)) push(sentence);
+    else push(text);
+  };
   for (const raw of description.split('\n')) {
     const text = raw.trim();
     if (!text) continue;
     if (END_OF_POSTING.test(text)) break;
     const header = headerContext(text);
     if (header) {
+      const said = afterLabel(text, header);
+      // "Salary: $50,000" is one fact, not the start of a section: only that line is ignored.
+      if (header === 'ignore' && said) {
+        out.push({ text, context: 'ignore' });
+        continue;
+      }
       current = header;
+      // A short "Nice to have: AWS" is a heading and its first line in one: what follows the colon is kept.
+      if (said) read(said);
       continue;
     }
-    if (LINE_PAY.test(text)) {
-      out.push({ text, context: 'ignore' });
-      continue;
-    }
-    if (LINE_NOT_ASK.test(text)) {
-      out.push({ text, context: current === 'ignore' ? 'ignore' : 'other' });
-      continue;
-    }
-    const context = current !== 'ignore' && LINE_PREFERRED.test(text) ? 'preferred' : current;
-    out.push({ text, context });
+    read(text);
   }
   return out;
 }
