@@ -4,14 +4,14 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
-- **Edit your resume any time.** On Add my resume, press Edit to change any job, line, skill or school in one simple form. Your words are saved exactly as you type them.
+- **Edit your resume any time.** On Add my resume, press Edit to change any job, line, skill or school in one simple form, or to remove a job. Your words are saved exactly as you type them.
 - **Quick fixes for your resume.** The resume page lists the few things most worth fixing, like a missing email, a job with no dates, or a line that starts with "Responsible for". Tap one to jump to that box.
 - **Download your resume as a PDF** from the resume page, any time. It is made in your browser.
 - **Your matches keep up with your resume.** Edit your resume, or add a keyword on a job page, and your match scores update right away.
-- **My jobs now goes all the way to the offer.** Mark a job as an offer or as "Not selected". After an interview, a button writes a thank-you note you can edit and copy. Jobs that didn't work out fold away, with a link to similar open jobs. Every move, and Remove, has Undo.
+- **My jobs now goes all the way to the offer.** Mark a job as an offer or as "Not selected". After an interview, a button writes a thank-you note you can edit and copy. Jobs that didn't work out fold away, with a link to similar open jobs and a way back. On My jobs, every move, and Remove, has Undo.
 - **Ask for a referral.** Every job page has a short note you can send to someone you know at the company.
 - The Excel (CSV) download has a new "Applied on" column that stays filled in after a job moves on.
-- Fixed: marking a saved job as applied on its job page no longer clears your notes. When starting a resume, a long summary or a long list of skills or lines now gets a clear message instead of being cut short.
+- Fixed: marking a saved job as applied on its job page no longer clears your notes. Restoring a backup keeps jobs that have moved on since, and asks before replacing your resume. When starting a resume, a long summary or a long list of skills or lines now gets a clear message instead of being cut short.
 - **No resume yet? Start one here.** On Add my resume, a few short questions (your jobs, including volunteer, school or family work, what you did, school and skills) make a resume from your own words, so matching, tailored resumes and the job fit report work for you too. Stays in your browser.
 - **Prepare for the interview** on every job page: practice questions based on what the posting asks for, and for each skill it asks about, the line from your resume to talk about (or a note that nothing on it mentions that skill yet). It opens by itself once you mark the job as an interview.
 - **Follow up** on My jobs: a week after you mark a job applied, a button writes a short, polite follow-up note for that job that you can edit and copy.

@@ -57,9 +57,11 @@ describe('resume checkup', () => {
     const tips = resumeTips(resume({ jobs: [job({ did })] }));
     expect(tips.map((t) => [t.rule, t.line, t.more])).toEqual([
       ['short', 'Stocking', undefined],
-      ['opener', 'Responsible for the register', 3],
+      ['opener', 'Responsible for the register', 1],
       ['pronoun', 'I trained 4 new cashiers', undefined],
       ['long', expect.stringMatching(/^Kept the shelves full/), undefined],
+      // "Helped with…" is an honest opener, so it is not flagged as one; it is simply the first line with no number.
+      ['numbers', 'Helped with inventory counts', undefined],
     ]);
     expect(tips.every((t) => t.field === 'job:0')).toBe(true);
   });
@@ -67,6 +69,30 @@ describe('resume checkup', () => {
   it('does not mistake ordinary lines for weak ones', () => {
     const did = ['Helped customers find the right size', 'Worked the register on weekends for 2 years', 'IT support for 40 staff', 'I-9 checks for 12 new hires', 'In charge at close: counted 3 drawers'].join('\n');
     expect(rules({ jobs: [job({ did })] })).toEqual([]);
+  });
+
+  it('never nudges an honest line toward saying more than is true', () => {
+    // "Assisted with" and "helped with" are the truth of the work: asking to drop them would be asking to overstate.
+    // A line that already gives a number is concrete, whatever word it starts with.
+    const honest = [
+      'Assisted with 12 surgeries a week as first scrub',
+      'Helped with onboarding for 30 new hires',
+      'Assisted with patient intake and discharge',
+      'In charge of a $2M supply budget and a team of 14',
+      'Worked on a team of 5 to redesign checkout, cutting drop-off 12%',
+      'Responsible for 14 accounts worth $2M a year',
+      // A product name that starts with "My", and a credential in two words.
+      'My Health Online portal support for 200 patients',
+      'Forklift certified',
+      'Licensed electrician',
+    ].join('\n');
+    expect(resumeTips(resume({ jobs: [job({ did: honest })] })).filter((t) => t.line)).toEqual([]);
+    // The duty-list openers are still pointed out, and so is a line written about "I" or "my".
+    const weak = ['Responsible for opening and closing the store', 'Duties included stocking shelves', 'Tasked with inventory', 'i trained new cashiers', 'My job was to greet customers'].join('\n');
+    expect(resumeTips(resume({ jobs: [job({ did: weak })] })).map((t) => [t.rule, t.line, t.more]).filter(([r]) => r === 'opener' || r === 'pronoun')).toEqual([
+      ['opener', 'Responsible for opening and closing the store', 2],
+      ['pronoun', 'i trained new cashiers', 1],
+    ]);
   });
 
   it('asks for numbers only when almost no line has one, on a line that is otherwise fine', () => {

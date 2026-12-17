@@ -952,4 +952,5 @@ details.report summary::-webkit-details-marker { display: none; }
 .tracked a.btn { flex: none; min-width: 0; }
 .mark.offer { background: var(--ok-soft); color: var(--ok); }
 .stage-link { color: var(--ok); font-weight: 600; font-size: 14px; }
+#track { display: contents; }
 .refer textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }

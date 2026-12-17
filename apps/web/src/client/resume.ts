@@ -19,6 +19,27 @@ const NO_STORAGE = 'This browser isn’t letting the site save anything (private
 let inBrowser = false;
 /** A new screen starts at its top: the long form's buttons are far down the page. */
 const toTop = () => window.scrollTo(0, 0);
+/** What was saved when this screen was drawn, to notice a change made on another page or tab since. */
+let drawn = '';
+const stamp = () => JSON.stringify([getResume(), getProfile()]);
+/**
+ * True when what is saved changed elsewhere since this screen was drawn (a keyword added on a job page in another
+ * tab, say). The screen then shows the latest and says so, instead of saving its older copy over it.
+ */
+function movedOn(): boolean {
+  if (!inBrowser || drawn === stamp()) return false;
+  drawn = stamp();
+  const p = getProfile();
+  if (p) {
+    reviewView(p);
+    root.insertAdjacentHTML('afterbegin', '<p class="note" role="status" id="moved-on">Your resume changed on another page. This is the latest.</p>');
+  } else {
+    inBrowser = false;
+    pickView();
+  }
+  toTop();
+  return true;
+}
 
 /** Optional: fill name and email from Google first. Google's script loads only after this button is pressed. */
 function googleBox(): string {
@@ -104,7 +125,8 @@ function jobFields(i: number, job?: StartJob, open = i === 0): string {
 <p class="muted small">Volunteer, school and family work count too.</p>
 ${f('title', 'Job title', 'placeholder="Cashier" autocomplete="organization-title"', job?.title)}${f('company', 'Where', 'placeholder="Corner Mart"', job?.company)}${f('location', 'City <span class="muted small">(optional)</span>', 'placeholder="Tulsa, OK"', job?.location)}
 <div class="dates">${date('start', 'Started', 'Jun 2021', job?.start)}${date('end', 'Ended', 'Jun 2023', job?.end)}<label class="check"><input type="checkbox" name="now-${i}"${job?.now ? ' checked' : ''}> I still work here</label></div>
-<label>What you did <span class="muted small">(one per line, e.g. “Served 200 customers a day”)</span><textarea name="did-${i}" rows="${Math.max(4, (job?.did.split('\n').length ?? 0) + 1)}">${esc(job?.did ?? '')}</textarea></label></details>`;
+<label>What you did <span class="muted small">(one per line, e.g. “Served 200 customers a day”)</span><textarea name="did-${i}" rows="${Math.max(4, (job?.did.split('\n').length ?? 0) + 1)}">${esc(job?.did ?? '')}</textarea></label>
+${job ? '<button class="linkish small" type="button" data-clear-job>Remove this job</button>' : ''}</details>`;
 }
 
 /**
@@ -133,10 +155,25 @@ ${kept ? `<p class="muted small">Your ${kept} stay as they are.</p>` : ''}
 <p class="error" role="alert" id="start-err" hidden></p>
 <div class="row-actions"><button class="btn solid" type="submit">${edit ? (edit.saved ? 'Save changes' : 'Done') : 'Next: check it'}</button><button class="btn ghost" type="button" id="back">${edit ? 'Cancel' : 'Back'}</button></div></form>`;
   root.querySelector('#back')!.addEventListener('click', () => {
-    if (edit) reviewView(edit.profile, false, edit.master);
-    else pickView();
+    if (!edit) pickView();
+    else if (movedOn()) return;
+    else reviewView(edit.profile, false, edit.master);
     toTop();
   });
+  // Emptied here, the job is gone once the form is saved (Cancel keeps it).
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-clear-job]'))
+    b.addEventListener('click', () => {
+      const box = b.closest('details')!;
+      for (const el of box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
+        if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = false;
+        else el.value = '';
+      }
+      const summary = box.querySelector('summary')!;
+      summary.textContent = 'Job removed';
+      box.open = false;
+      b.remove();
+      summary.focus();
+    });
   // A checkup tip opens the form at the box that fixes it.
   const name = edit?.focus?.replace(/^job:/, 'did-').replace(/^dates:/, 'start-');
   const field = name ? root.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`) : null;
@@ -160,9 +197,18 @@ ${kept ? `<p class="muted small">Your ${kept} stay as they are.</p>` : ''}
       return;
     }
     if (edit) {
+      // Changed on another page while this form was open: saving would undo that, so it waits (what was typed stays).
+      if (edit.saved && drawn !== stamp()) {
+        const err = root.querySelector<HTMLElement>('#start-err')!;
+        err.textContent = 'Your resume changed on another page while this was open. Press Cancel to see the latest, then make your change again.';
+        err.hidden = false;
+        err.scrollIntoView({ block: 'center' });
+        return;
+      }
       const profile = profileAfterEdit(edit.profile, edit.master, draft.master);
       // A resume that was already saved is saved again right away; a new one still waits for "Save and see matches".
       if (edit.saved && !(saveProfile(profile) && saveResume({ v: 1, master: draft.master }))) return void alert(NO_STORAGE);
+      if (edit.saved) drawn = stamp();
       reviewView(profile, edit.saved, draft.master);
     } else fresh(draft);
     toTop();
@@ -287,6 +333,7 @@ ${tailorFields(master, saved)}
   root.querySelector('#delete')!.addEventListener('click', () => {
     if (!confirm('Delete your resume profile and saved jobs from this browser?')) return;
     deleteEverything();
+    inBrowser = false;
     root.innerHTML = `<p class="ok" role="status">Deleted. Nothing from your resume is stored here any more.</p>`;
     setTimeout(() => pickView(), 1500);
   });
@@ -305,14 +352,19 @@ ${tailorFields(master, saved)}
   if (master) {
     // Both use the resume as the fields below have it now, so nothing typed there is left behind.
     const now = () => withEdits(master, new FormData(form));
-    const edit = (focus?: string) => startView({ master: now(), profile: readProfile(new FormData(form)), saved: inBrowser, ...(focus ? { focus } : {}) });
+    const edit = (focus?: string) => {
+      if (!movedOn()) startView({ master: now(), profile: readProfile(new FormData(form)), saved: inBrowser, ...(focus ? { focus } : {}) });
+    };
     root.querySelector('#kit-edit')!.addEventListener('click', () => edit());
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-tip]')) b.addEventListener('click', () => edit(b.dataset.tip));
     const pdf = root.querySelector<HTMLButtonElement>('#kit-pdf')!;
-    pdf.addEventListener('click', () => void downloadPdf(now(), pdf, root.querySelector<HTMLElement>('#kit-note')!));
+    pdf.addEventListener('click', () => {
+      if (!movedOn()) void downloadPdf(now(), pdf, root.querySelector<HTMLElement>('#kit-note')!);
+    });
   }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (movedOn()) return;
     const fd = new FormData(form);
     const next = readProfile(fd);
     const nextMaster = master ? withEdits(master, fd) : null;
@@ -386,5 +438,10 @@ function withEdits(m: MasterResume, fd: FormData): MasterResume {
 const existing = getProfile();
 if (existing) {
   inBrowser = true;
+  drawn = stamp();
   reviewView(existing);
 } else pickView();
+// Back to this page after a change made on another one: show what is saved now.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && root.querySelector('#review')) movedOn();
+});

@@ -8,28 +8,53 @@ import { profileFromMaster, type MatchProfile } from './match.ts';
 
 /**
  * The matching profile after the person changes their resume (the edit form, or a keyword line added on a job
- * page). Skills and years follow the new text. What they chose by hand on the review screen is kept: titles they
- * want, skills they added or took off, years they corrected, states and remote.
+ * page). Skills follow the new text and years move by what the edit changed. What they chose by hand on the review
+ * screen is kept: titles they want (and ones they took off), skills they added or took off, a corrected number of
+ * years, states and remote.
  */
 export function profileAfterEdit(prev: MatchProfile, before: MasterResume, after: MasterResume, now = new Date()): MatchProfile {
   const was = profileFromMaster(before, yearsOfExperience(before.experience, now));
   const is = profileFromMaster(after, yearsOfExperience(after.experience, now));
-  const roleTitles = (m: MasterResume) => new Set(m.experience.map((e) => e.title.trim()).filter(Boolean));
-  const [oldTitles, newTitles] = [roleTitles(before), roleTitles(after)];
-  // A title that was only there because of a job since renamed or removed goes; a new job's title is added in front.
-  const kept = prev.titles.filter((t) => !oldTitles.has(t) || newTitles.has(t));
-  const titles = [...new Set([...[...newTitles].filter((t) => !oldTitles.has(t)), ...kept])].slice(0, 10);
   const offByHand = new Set(was.skills.filter((s) => !prev.skills.includes(s)));
   const onByHand = prev.skills.filter((s) => !was.skills.includes(s));
   const itemsOff = new Set(was.skillItems.filter((i) => !prev.skillItems.includes(i)));
   const itemsOn = prev.skillItems.filter((i) => !was.skillItems.includes(i));
   return {
     v: 1,
-    titles,
+    titles: titlesAfterEdit(prev.titles, before, after),
     skillItems: [...new Set([...is.skillItems.filter((i) => !itemsOff.has(i)), ...itemsOn])],
     skills: [...new Set([...is.skills.filter((s) => !offByHand.has(s)), ...onByHand])].sort(),
-    years: prev.years === was.years ? is.years : prev.years,
+    // By the difference, not "the saved number if it still equals the resume's": a profile saved months ago is
+    // behind a job still held, and that must not be mistaken for a number corrected by hand.
+    years: Math.max(0, Math.min(60, prev.years + is.years - was.years)),
     states: prev.states,
     remoteOk: prev.remoteOk,
   };
+}
+
+const MAX_TITLES = 10;
+
+/**
+ * A renamed job keeps its place in the list (and stays out if the person had taken it out), a title only a removed
+ * job had goes, and a new job's title is added in front when there is room, never in place of one they chose.
+ */
+function titlesAfterEdit(titles: string[], before: MasterResume, after: MasterResume): string[] {
+  const titled = (m: MasterResume) => new Set(m.experience.map((e) => e.title.trim()).filter(Boolean));
+  const [oldTitles, newTitles] = [titled(before), titled(after)];
+  // The same job before and after: same employer and start date (its title is what may have changed).
+  const byJob = (m: MasterResume) => {
+    const out = new Map<string, string[]>();
+    for (const e of m.experience) out.set(`${e.company.trim().toLowerCase()}|${e.start}`, [...(out.get(`${e.company.trim().toLowerCase()}|${e.start}`) ?? []), e.title.trim()]);
+    return out;
+  };
+  const now = byJob(after);
+  const renamed = new Map<string, string>();
+  for (const [job, olds] of byJob(before)) olds.forEach((t, i) => {
+    const n = now.get(job)?.[i];
+    if (t && n && n !== t && !newTitles.has(t) && !oldTitles.has(n)) renamed.set(t, n);
+  });
+  const kept = titles.flatMap((t) => (!oldTitles.has(t) || newTitles.has(t) ? [t] : renamed.has(t) ? [renamed.get(t)!] : []));
+  const fromRename = new Set(renamed.values());
+  const fresh = [...newTitles].filter((t) => !oldTitles.has(t) && !fromRename.has(t) && !kept.includes(t));
+  return [...new Set([...fresh.slice(0, Math.max(0, MAX_TITLES - kept.length)), ...kept])];
 }

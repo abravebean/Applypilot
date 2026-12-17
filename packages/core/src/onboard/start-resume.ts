@@ -51,17 +51,35 @@ export interface FormLimits {
   skillChars: number;
   /** Ids used elsewhere on the resume (its projects), so a job never shares one. */
   taken?: readonly string[];
+  /**
+   * Lines already on the resume being edited (job lines, school lines), by their text with spaces evened out.
+   * A typed line equal to one of them is kept letter for letter, even when it starts with a dash or a star.
+   */
+  kept?: { lines: ReadonlyMap<string, string>; schools: ReadonlyMap<string, string> };
 }
 export const START_LIMITS: FormLimits = { jobs: MAX_JOBS, lines: 12, chars: 300, titleChars: 120, placeChars: 80, summaryChars: 600, education: 6, skills: 60, skillChars: 60 };
 
 /** Set when a field was longer than its cap, so the form can say so instead of cutting quietly. */
 let cut: string[] = [];
+const squeeze = (s: string) => s.replace(/\s+/g, ' ').trim();
 const one = (s: string, max = 300, label = '') => {
-  const v = s.replace(/\s+/g, ' ').trim();
+  const v = squeeze(s);
   if (v.length > max) cut.push(label || `“${v.slice(0, 30)}…”`);
   return v.slice(0, max);
 };
-const lines = (s: string, max = 300) => s.split(/\r?\n/).map((l) => one(l.replace(/^\s*[-•*·–]\s*/, ''), max)).filter(Boolean);
+/** One entry per typed line, without its bullet mark. A line that is already on the resume (`kept`) is not touched at all. */
+const lines = (s: string, max = 300, kept?: ReadonlyMap<string, string>) =>
+  s
+    .split(/\r?\n/)
+    .map((l) => kept?.get(squeeze(l)) ?? one(l.replace(/^\s*[-•*·–]\s*/, ''), max))
+    .filter(Boolean);
+const byText = (xs: string[]) => new Map(xs.filter((x) => squeeze(x)).map((x) => [squeeze(x), x] as const));
+/** Typed skills, split on commas, semicolons and line breaks outside brackets. A bracket that never closes doesn't swallow the rest. */
+const skillParts = (s: string) =>
+  s
+    .split(/\r?\n/)
+    .flatMap(splitOutsideParens)
+    .flatMap((x) => ((x.match(/[([]/g)?.length ?? 0) > (x.match(/[)\]]/g)?.length ?? 0) ? x.split(/[,;|•·]/).map((y) => y.trim()).filter(Boolean) : [x]));
 /** A date the resume reader understands: "2021-06", "2021" or a month and year. */
 const DATE_OK = /^(\d{4}(-\d{2})?|present)$/;
 const month = (s: string) => {
@@ -71,19 +89,27 @@ const month = (s: string) => {
 /** A school line as the form shows it: the line, then its dates or honors when the resume gave them. */
 const eduLine = (e: MasterResume['education'][number]) => (e.detail ? `${e.line} | ${e.detail}` : e.line);
 
-export function draftFromForm(f: StartResumeInput, now = new Date(), limits: FormLimits = START_LIMITS): ResumeDraft {
+export const draftFromForm = (f: StartResumeInput, now = new Date(), limits: FormLimits = START_LIMITS): ResumeDraft => build(f, now, limits).draft;
+
+/** The draft, and for each job in it the row of the form it was typed in. */
+function build(f: StartResumeInput, now: Date, limits: FormLimits): { draft: ResumeDraft; rows: number[] } {
   cut = [];
   const warnings: string[] = [];
   const experience: MasterResume['experience'] = [];
+  const rows: number[] = [];
   const used = new Set<string>(limits.taken ?? []);
-  for (const j of f.jobs.slice(0, limits.jobs)) {
+  for (const [row, j] of f.jobs.slice(0, limits.jobs).entries()) {
     const title = one(j.title, limits.titleChars);
     const company = one(j.company, limits.titleChars);
-    const all = lines(j.did, limits.chars);
+    const all = lines(j.did, limits.chars, limits.kept?.lines);
     const bullets = all.slice(0, limits.lines);
-    if (!title && !bullets.length) continue;
+    if (!title && !bullets.length) {
+      // A row with only a place or dates is half a job: say so. A row left empty is just skipped.
+      if (company || squeeze(j.location) || squeeze(j.start) || squeeze(j.end) || j.now) warnings.push(`${company || 'A job'}: add the job title and at least one thing you did, or clear it.`);
+      continue;
+    }
     if (!title || !bullets.length) {
-      warnings.push(`${title || company || 'A job'}: add ${title ? 'at least one thing you did' : 'the job title'}, or it is left out.`);
+      warnings.push(`${title || company || 'A job'}: add ${title ? 'at least one thing you did, or clear its title to leave it out' : 'the job title'}.`);
       continue;
     }
     // More lines than fit are never dropped quietly.
@@ -97,6 +123,7 @@ export function draftFromForm(f: StartResumeInput, now = new Date(), limits: For
     const bad = [start, end].filter((d) => d && !DATE_OK.test(d));
     if (bad.length) warnings.push(`${title}: write dates like “Jun 2021” or “2021”.`);
     else if (start && end && end !== 'present' && end < start) warnings.push(`${title}: the end date is before the start date.`);
+    rows.push(row);
     experience.push({
       id,
       title,
@@ -109,14 +136,12 @@ export function draftFromForm(f: StartResumeInput, now = new Date(), limits: For
   }
   const seen = new Set<string>();
   // The first spelling of each skill is kept; the same skill typed again in other case is dropped.
-  const typed = f.skills
-    .split(/\r?\n/)
-    .flatMap(splitOutsideParens)
+  const typed = skillParts(f.skills)
     .map((s) => one(s, limits.skillChars))
     .filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase()));
   if (typed.length > limits.skills) warnings.push(`Skills: keep it to ${limits.skills} (there are ${typed.length}).`);
   const items = typed.slice(0, limits.skills);
-  const schools = lines(f.education, limits.chars);
+  const schools = lines(f.education, limits.chars, limits.kept?.schools);
   if (schools.length > limits.education) warnings.push(`School and training: keep it to ${limits.education} lines (there are ${schools.length}).`);
   // Read before the "too long" check below, so a long name or summary is reported, never cut quietly.
   const contact = { name: one(f.name, 120), location: one(f.location, 80), phone: one(f.phone, 40), email: one(f.email, 200) };
@@ -124,7 +149,7 @@ export function draftFromForm(f: StartResumeInput, now = new Date(), limits: For
   if (!contact.name) warnings.push('Add your name.');
   if (cut.length) warnings.push(`Some text is too long and would be cut: ${[...new Set(cut)].slice(0, 3).join(', ')}. Shorten it or split it into more lines.`);
   if (!experience.length) warnings.push('Add at least one job (paid, volunteer, school or family work all count) with something you did there.');
-  return {
+  const draft: ResumeDraft = {
     name: contact.name,
     email: contact.email,
     phone: contact.phone,
@@ -143,6 +168,7 @@ export function draftFromForm(f: StartResumeInput, now = new Date(), limits: For
       education: schools.slice(0, limits.education).map((line) => ({ line })),
     },
   };
+  return { draft, rows };
 }
 
 /** A saved resume as the form's fields, so the person can change any of it. */
@@ -181,32 +207,61 @@ export function limitsFor(m: MasterResume): FormLimits {
     skills: Math.max(START_LIMITS.skills, m.skills.reduce((n, s) => n + s.items.length, 0)),
     skillChars: Math.max(START_LIMITS.skillChars, len(m.skills.flatMap((s) => s.items))),
     taken: m.projects.map((p) => p.id),
+    kept: { lines: byText(m.experience.flatMap((e) => e.bullets.map((b) => b.text))), schools: byText(m.education.map(eduLine)) },
   };
 }
 
+/** When a job was held, for ordering only: a year alone counts as its last month for an end, its first for a start. */
+const when = (ym: string, end: boolean) => (ym === 'present' ? Infinity : DATE_OK.test(ym) ? Number(ym.slice(0, 4)) * 12 + (ym.length > 4 ? Number(ym.slice(5, 7)) - 1 : end ? 11 : 0) : NaN);
+type Role = MasterResume['experience'][number];
+/** True when `a` is the more recent job: it ended later (a job still held is latest), or ended the same month and started later. Unknown dates decide nothing. */
+const newer = (a: Role, b: Role) => (when(a.end, true) === when(b.end, true) ? when(a.start, false) > when(b.start, false) : when(a.end, true) > when(b.end, true));
+
 /**
- * The saved resume with what the person changed on the form. What the form doesn't show is kept: projects,
- * certifications, links, any other summary, and which group each skill sits in. A skill they took out is removed
- * from its group, a new one joins the first group, and a school line they left alone keeps its dates.
+ * The saved resume with what the person changed on the form. A line they left alone comes back letter for letter.
+ * What the form doesn't show is kept: projects, certifications, links, any other summary, and which group each
+ * skill sits in. Saved jobs keep their order; a job typed into a spare row goes where its dates put it (newest
+ * first), not under older jobs. Skills keep the order typed; one that is new is not filed under a named group the
+ * person never chose.
  */
 export function draftFromEdit(prev: MasterResume, f: StartResumeInput, now = new Date()): ResumeDraft {
-  const d = draftFromForm(f, now, limitsFor(prev));
-  const typed = d.master.skills.flatMap((s) => s.items);
-  // Each skill keeps its place; the spelling is the one just typed ("javascript" fixed to "JavaScript").
-  const spelling = new Map(typed.map((s) => [s.toLowerCase(), s]));
-  const skills = prev.skills
-    .map((g) => ({ category: g.category, items: g.items.filter((i) => spelling.has(i.toLowerCase())).map((i) => spelling.get(i.toLowerCase())!) }))
-    .filter((g) => g.items.length);
-  const had = new Set(prev.skills.flatMap((g) => g.items.map((i) => i.toLowerCase())));
-  const added = typed.filter((s) => !had.has(s.toLowerCase()));
-  if (added.length) {
-    if (skills[0]) skills[0].items.push(...added);
-    else skills.push({ category: 'Skills', items: added });
+  const { draft: d, rows } = build(f, now, limitsFor(prev));
+  const was = formFromMaster(prev);
+
+  const experience = d.master.experience.filter((_, i) => rows[i]! < prev.experience.length);
+  for (const e of d.master.experience.filter((_, i) => rows[i]! >= prev.experience.length)) {
+    const at = experience.findIndex((x) => newer(e, x));
+    experience.splice(at < 0 ? experience.length : at, 0, e);
   }
-  const schools = new Map(prev.education.map((e) => [one(eduLine(e), Infinity), e]));
+
+  let skills = prev.skills;
+  if (squeeze(f.skills) !== squeeze(was.skills)) {
+    const typed = d.master.skills.flatMap((s) => s.items);
+    const groupOf = new Map<string, number>();
+    prev.skills.forEach((g, n) => g.items.forEach((i) => groupOf.has(i.toLowerCase()) || groupOf.set(i.toLowerCase(), n)));
+    const groups = prev.skills.map((g) => ({ category: g.category, items: [] as string[] }));
+    if (groups.length === 1) groups[0]!.items = typed;
+    else {
+      // Each skill stays in its group, spelled and ordered as typed. A new one gets a plain group.
+      const added = typed.filter((s) => {
+        const n = groupOf.get(s.toLowerCase());
+        if (n !== undefined) groups[n]!.items.push(s);
+        return n === undefined;
+      });
+      if (added.length) {
+        let plain = groups.find((g) => /^(?:skills|other)$/i.test(g.category.trim()));
+        if (!plain) groups.push((plain = { category: groups.length ? 'Other' : 'Skills', items: [] }));
+        plain.items.push(...added);
+      }
+    }
+    skills = groups.filter((g) => g.items.length);
+  }
+
+  const schools = new Map(prev.education.map((e) => [eduLine(e), e]));
   // The summary the form showed is the one that changes.
   const shown = prev.summaries.find((x) => x.approved) ?? prev.summaries[0];
-  const text = d.master.summaries[0]!.text;
+  const typedSummary = d.master.summaries[0]!.text;
+  const text = shown && squeeze(shown.text) === typedSummary ? shown.text : typedSummary;
   return {
     ...d,
     linkedin: prev.contact.linkedin ?? '',
@@ -216,6 +271,7 @@ export function draftFromEdit(prev: MasterResume, f: StartResumeInput, now = new
       contact: { ...prev.contact, ...d.master.contact },
       summaries: shown ? prev.summaries.map((x) => (x === shown ? { ...x, text } : x)) : [{ id: 'sum-resume', approved: true, text }],
       skills,
+      experience,
       projects: prev.projects,
       certifications: prev.certifications,
       education: d.master.education.map((e) => schools.get(e.line) ?? e),

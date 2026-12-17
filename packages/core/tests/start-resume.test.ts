@@ -139,10 +139,12 @@ ITIL Foundation Certificate`),
     expect(d.master.experience.map((e) => e.title)).toEqual(['Support Engineer', 'Barista', 'Tutor']);
     expect(d.master.experience[1]!.bullets.map((b) => b.text)).toEqual(['Served 200 customers a day', 'Trained 3 new baristas']);
     expect(d.master.experience[2]).toMatchObject({ start: '2017-06', end: '2018' });
-    // SQL was taken out, "python" is now spelled as typed, and the new skill joins the first group.
+    // SQL was taken out and "python" is now spelled as typed. The new skill is not filed under "Languages" or
+    // "Tools" (the person never said it was one): it gets a plain group of its own.
     expect(d.master.skills).toEqual([
-      { category: 'Languages', items: ['python', 'Salesforce'] },
+      { category: 'Languages', items: ['python'] },
       { category: 'Tools', items: ['Zendesk', 'Jira (Service Desk, Software)'] },
+      { category: 'Other', items: ['Salesforce'] },
     ]);
     // The school line left alone keeps its date apart; the new one is a line of its own.
     expect(d.master.education).toEqual([{ line: 'State University, B.S. Biology', detail: '2019' }, { line: 'City College, certificate in IT' }]);
@@ -173,6 +175,78 @@ ITIL Foundation Certificate`),
     // A resume with no summary gets the one typed.
     const none = { ...m, summaries: [] };
     expect(draftFromEdit(none, { ...formFromMaster(none), summary: 'New here.' }).master.summaries).toEqual([{ id: 'sum-resume', approved: true, text: 'New here.' }]);
+  });
+
+  it('a line already on the resume comes back letter for letter, even one that starts with a dash or a star', () => {
+    const m = parsed();
+    const marked = {
+      ...m,
+      experience: m.experience.map((e, i) =>
+        i === 1
+          ? { ...e, bullets: ['-20% ticket backlog in six months', '*Top performer 2022', '– Led a team of 5', 'Kept  two  spaces'].map((text, n) => ({ id: `${e.id}-${n + 1}`, text })) }
+          : e,
+      ),
+      education: [{ line: '- State University, B.S. Biology', detail: '2019' }, { line: '* Night school' }],
+      // A bracket the resume never closed must not swallow the skills after it.
+      skills: [{ category: 'Tools', items: ['Excel (advanced', 'SQL'] }, { category: 'Other', items: ['Zendesk'] }],
+    };
+    const same = draftFromEdit(marked, formFromMaster(marked), new Date('2026-12-01'));
+    expect(same.warnings).toEqual([]);
+    expect(same.master.experience[1]!.bullets.map((b) => b.text)).toEqual(['-20% ticket backlog in six months', '*Top performer 2022', '– Led a team of 5', 'Kept  two  spaces']);
+    expect(same.master.education).toEqual(marked.education);
+    expect(same.master.skills).toEqual(marked.skills);
+    // Only the phone changed: every line is still the same.
+    const phone = draftFromEdit(marked, { ...formFromMaster(marked), phone: '512-555-0199' }, new Date('2026-12-01'));
+    expect(phone.master.experience).toEqual(same.master.experience);
+    // A line typed now with a bullet mark loses only the mark; the saved lines beside it stay as they are.
+    const f = formFromMaster(marked);
+    f.jobs[1]!.did += '\n- Trained 3 new baristas';
+    f.education += '\n• City College, certificate in IT';
+    f.skills += ', Jira';
+    const more = draftFromEdit(marked, f, new Date('2026-12-01'));
+    expect(more.master.experience[1]!.bullets.map((b) => b.text)).toEqual(['-20% ticket backlog in six months', '*Top performer 2022', '– Led a team of 5', 'Kept  two  spaces', 'Trained 3 new baristas']);
+    expect(more.master.education).toEqual([...marked.education, { line: 'City College, certificate in IT' }]);
+    expect(more.master.skills).toEqual([{ category: 'Tools', items: ['Excel (advanced', 'SQL'] }, { category: 'Other', items: ['Zendesk', 'Jira'] }]);
+  });
+
+  it('keeps skills in the order typed, and puts new ones in the only group when there is one', () => {
+    const m = parsed();
+    const one = { ...m, skills: [{ category: 'Skills', items: ['Cash handling', 'Customer service', 'Spanish'] }] };
+    expect(draftFromEdit(one, { ...formFromMaster(one), skills: 'Forklift, Spanish, Cash handling, Customer service' }).master.skills).toEqual([
+      { category: 'Skills', items: ['Forklift', 'Spanish', 'Cash handling', 'Customer service'] },
+    ]);
+    // With named groups, each skill stays in its group, in the order typed.
+    const d = draftFromEdit(m, { ...formFromMaster(m), skills: 'Jira (Service Desk, Software), SQL, Zendesk, Python' });
+    expect(d.master.skills).toEqual([{ category: 'Languages', items: ['SQL', 'Python'] }, { category: 'Tools', items: ['Jira (Service Desk, Software)', 'Zendesk'] }]);
+  });
+
+  it('puts a job added while editing where its dates belong, and leaves the saved jobs in their order', () => {
+    const m = parsed(); // Support Engineer (Jan 2021 - Present), then Barista (2018 - 2020)
+    const add = (job: Partial<StartResumeInput['jobs'][number]>) => {
+      const f = formFromMaster(m);
+      f.jobs.push({ title: 'Team Lead', company: 'Helpdesk Co', location: '', start: '', end: '', now: false, did: 'Led 6 agents', ...job });
+      const d = draftFromEdit(m, f, new Date('2026-12-01'));
+      expect(d.warnings).toEqual([]);
+      return d.master.experience.map((e) => e.title);
+    };
+    expect(add({ start: '2026-06', now: true })).toEqual(['Team Lead', 'Support Engineer', 'Barista']);
+    expect(add({ start: '2020-02', end: '2020-12' })).toEqual(['Support Engineer', 'Team Lead', 'Barista']);
+    expect(add({ start: '2015', end: '2017' })).toEqual(['Support Engineer', 'Barista', 'Team Lead']);
+    // No dates: nothing to place it by, so it stays where it was typed.
+    expect(add({})).toEqual(['Support Engineer', 'Barista', 'Team Lead']);
+    // Saved jobs are never reordered, whatever their dates say.
+    const flipped = { ...m, experience: [m.experience[1]!, m.experience[0]!] };
+    expect(draftFromEdit(flipped, formFromMaster(flipped)).master.experience.map((e) => e.title)).toEqual(['Barista', 'Support Engineer']);
+  });
+
+  it('says so when a job has a place or dates but no title and no lines, instead of dropping it', () => {
+    const m = parsed();
+    const f = formFromMaster(m);
+    f.jobs.push({ title: '', company: 'Mercy Hospital', location: 'Austin, TX', start: '2026-06', end: '', now: true, did: '' });
+    expect(draftFromEdit(m, f).warnings.join(' ')).toMatch(/Mercy Hospital: add the job title and at least one thing you did/);
+    // An untouched spare row is still just skipped.
+    f.jobs[2] = { title: '', company: '', location: '', start: '', end: '', now: false, did: '' };
+    expect(draftFromEdit(m, f).warnings).toEqual([]);
   });
 
   it('removing every skill removes the skills; a first skill starts a group', () => {

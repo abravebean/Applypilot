@@ -49,8 +49,8 @@ describe('profile after a resume edit', () => {
     f.jobs[1]!.title = 'Shift Lead';
     f.jobs[1]!.did += '\nWrote the weekly schedule in Excel';
     const p = profileAfterEdit(mine, before, draftFromEdit(before, f, NOW).master, NOW);
-    // "Barista" was already off their list and stays off; the renamed job's new title is added; their wanted title stays.
-    expect(p.titles).toEqual(['Shift Lead', 'Support Engineer', 'Customer Success Manager']);
+    // "Barista" was already off their list, so renaming that job doesn't put it back; their wanted title stays.
+    expect(p.titles).toEqual(['Support Engineer', 'Customer Success Manager']);
     // Python stays off (they removed it), their own "salesforce" stays, and Excel from the new line is found.
     expect(p.skills).toEqual(['excel', 'salesforce', 'zendesk']);
     expect(p.skillItems).toEqual(['Zendesk', 'salesforce']);
@@ -61,6 +61,42 @@ describe('profile after a resume edit', () => {
     const f = formFromMaster(before);
     f.jobs.splice(1, 1);
     expect(profileAfterEdit(profile(), before, draftFromEdit(before, f, NOW).master, NOW).titles).toEqual(['Support Engineer']);
+  });
+
+  it('a renamed job keeps its place in the titles; a new job never pushes out a title they chose', () => {
+    const f = formFromMaster(before);
+    f.jobs[1]!.title = 'Barista and Cashier';
+    const mine = { ...profile(), titles: ['Customer Success Manager', 'Barista', 'Support Engineer'] };
+    expect(profileAfterEdit(mine, before, draftFromEdit(before, f, NOW).master, NOW).titles).toEqual(['Customer Success Manager', 'Barista and Cashier', 'Support Engineer']);
+    // Ten titles is the most the list holds: a new job's title waits rather than dropping one of theirs.
+    const ten = { ...profile(), titles: ['Support Engineer', 'Barista', ...Array.from({ length: 8 }, (_, i) => `Wanted ${i + 1}`)] };
+    const g = formFromMaster(before);
+    g.jobs.push({ title: 'Tutor', company: 'City College', location: '', start: '2016', end: '2017', now: false, did: 'Tutored 5 students in math' });
+    expect(profileAfterEdit(ten, before, draftFromEdit(before, g, NOW).master, NOW).titles).toEqual(ten.titles);
+    expect(profileAfterEdit({ ...ten, titles: ten.titles.slice(0, 9) }, before, draftFromEdit(before, g, NOW).master, NOW).titles).toEqual(['Tutor', ...ten.titles.slice(0, 9)]);
+  });
+
+  it('years follow an edit even when the profile was saved months ago and a current job has added time since', () => {
+    const current = parseResume(
+      textLines(`Sam Park
+Austin, TX | sam@example.com | 512-555-0101
+EXPERIENCE
+Support Engineer
+Helpdesk Co, Austin, TX | Jan 2021 - Present
+- Closed 40 tickets a week in Zendesk
+Barista
+Bean Cafe | Jan 2018 - Dec 2020
+- Served 200 customers a day`),
+    ).master;
+    // Saved in January: 8 years. By December the same resume adds up to 9, and nobody touched the number.
+    const saved = { ...profile(), years: 8 };
+    const f = formFromMaster(current);
+    f.jobs.push({ title: 'Tutor', company: 'City College', location: '', start: '2014-01', end: '2017-12', now: false, did: 'Tutored 5 students in math' });
+    const december = new Date('2026-12-17');
+    // The edit adds a four-year job: the number moves by four (it used to stay at 8).
+    expect(profileAfterEdit(saved, current, draftFromEdit(current, f, december).master, december).years).toBe(12);
+    // An edit that leaves the dates alone leaves the number alone, corrected by hand or not.
+    expect(profileAfterEdit(saved, current, draftFromEdit(current, formFromMaster(current), december).master, december).years).toBe(8);
   });
 
   it('follows a keyword line added on a job page', () => {

@@ -21,11 +21,15 @@ export interface ResumeTip {
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE_OK = /^(\d{4}(-(0[1-9]|1[0-2]))?|present)$/;
-/** Openers that name a duty instead of something done. Kept narrow: "Helped customers find…" is fine. */
-const WEAK_OPENER =
-  /^(?:(?:was|were|am|is)\s+)?(?:responsible for|in charge of|tasked with)\b|^(?:my\s+)?(?:duties|responsibilities|tasks)\s+(?:included?|were|are|involved?)\b|^(?:helped|assisted)\s+(?:out\s+)?with\b|^worked on\b/i;
-/** "I trained…", "My job was…"; not "I-9 forms" or "IT support". */
-const PRONOUN = /^(?:i|i['’](?:m|ve|d)|my)\s/i;
+/**
+ * Openers that list a duty instead of something done. Kept narrow on purpose: "Assisted with…", "Helped with…" and
+ * "In charge of…" say truthfully what the person's part was, and a tip against them would push toward overstating.
+ */
+const WEAK_OPENER = /^(?:(?:was|were|am|is)\s+)?(?:responsible for|tasked with)\b|^(?:my\s+)?(?:duties|responsibilities|tasks)\s+(?:included?|were|are|involved?)\b/i;
+/** "I trained…", "My job was…"; not "I-9 forms", "IT support" or a name such as "My Health Online". */
+const PRONOUN = /^(?:[Ii]|[Ii]['’](?:m|ve|d)|[Mm]y)\s+[a-z]/;
+/** Two words can be a whole fact: "Forklift certified", "Licensed electrician". */
+const CREDENTIAL = /\b(?:certif|licen[sc]|registered|clearance|bilingual|fluent)/i;
 const NUMBER = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozens?|hundreds?|thousands?|millions?|half|twice|doubled?|tripled?)\b/i;
 const LONG_LINE = 240;
 const LONG_SUMMARY = 450;
@@ -59,8 +63,9 @@ export function resumeTips(m: MasterResume): ResumeTip[] {
     for (const h of hits) taken.add(h.n);
     if (hits[0]) tips.push({ rule, text, line: hits[0].text, ...(hits.length > 1 ? { more: hits.length - 1 } : {}), field: `job:${hits[0].i}` });
   };
-  flag('short', 'Say more here: what you did, and how much or how often.', (l) => l.split(/\s+/).length <= 2);
-  flag('opener', 'Start with what you did, not with your duties.', (l) => WEAK_OPENER.test(l));
+  flag('short', 'Say more here: what you did, and how much or how often.', (l) => l.split(/\s+/).length <= 2 && !CREDENTIAL.test(l));
+  // A line that already gives a number is concrete enough, whatever it starts with.
+  flag('opener', 'Start with what you did, not with your duties.', (l) => WEAK_OPENER.test(l) && !NUMBER.test(l));
   flag('pronoun', 'Start with the action. Resumes leave out “I” and “my”.', (l) => PRONOUN.test(l));
   flag('long', 'Shorten this line, or split it in two.', (l) => l.length > LONG_LINE);
 

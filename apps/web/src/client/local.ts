@@ -110,27 +110,38 @@ export function backupData() {
   for (const [k, key] of Object.entries(KEYS)) if (k !== 'backup' && k !== 'visit') out[k] = read(key);
   return out;
 }
-export function restoreBackup(data: unknown): number {
+/**
+ * Reads a backup back. A job that has moved on here since the backup was made (a later day, or the same day and a
+ * later stage) keeps what it has now: `kept` counts those. `resume: false` leaves the resume and profile saved here alone.
+ */
+export function restoreBackup(data: unknown, use: { resume: boolean } = { resume: true }): { restored: number; kept: number } {
   if (!data || typeof data !== 'object' || (data as { app?: unknown }).app !== 'applypilot') throw new Error('This isn’t an ApplyPilot backup file.');
-  let n = 0;
+  let restored = 0;
+  let kept = 0;
   const d = data as Record<string, unknown>;
   const tracked = d['tracked'];
   if (tracked && typeof tracked === 'object') {
+    const mine = getTracked();
     const ok: Record<string, Tracked> = {};
+    const further = (a: Tracked, b: Tracked) => a.day > b.day || (a.day === b.day && TRACK_STATES.indexOf(a.state) >= TRACK_STATES.indexOf(b.state));
     for (const [id, t] of Object.entries(tracked as Record<string, Tracked>)) {
       if (/^[0-9a-z]{6,20}$/.test(id) && t && TRACK_STATES.includes(t.state) && typeof t.day === 'string' && t.job && typeof t.job.title === 'string' && typeof t.job.company === 'string') {
+        if (mine[id] && further(mine[id], t) && JSON.stringify(mine[id]) !== JSON.stringify(t)) {
+          kept++;
+          continue;
+        }
         const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
         ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied) };
-        n++;
+        restored++;
       }
     }
-    write(KEYS.tracked, { ...getTracked(), ...ok });
+    write(KEYS.tracked, { ...mine, ...ok });
   }
-  if (isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
-  if (d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
+  if (use.resume && isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
+  if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
-  return n;
+  return { restored, kept };
 }
 
 /** "Delete my data": everything this site stored in this browser. */

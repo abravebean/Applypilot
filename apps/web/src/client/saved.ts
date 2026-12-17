@@ -26,7 +26,8 @@ ${needsFollowUp(t, day) ? `<button class="btn solid sm" data-follow="${esc(id)}"
 ${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Thank-you note for ${esc(t.job.title)}">Thank-you note</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}
 ${next ? `<button class="btn ghost sm" data-move="${next[0]}" data-id="${esc(id)}" type="button">${next[1]}</button>` : ''}
-${t.state === 'applied' || t.state === 'interview' ? `<button class="btn ghost sm" data-move="closed" data-id="${esc(id)}" type="button" aria-label="Not selected for ${esc(t.job.title)}">Not selected</button>` : ''}
+${t.state === 'closed' ? `<button class="btn ghost sm" data-move="applied" data-id="${esc(id)}" type="button" aria-label="Back to Applied: ${esc(t.job.title)}">Back to Applied</button>` : ''}
+${t.state === 'applied' || t.state === 'interview' || t.state === 'offer' ? `<button class="btn ghost sm" data-move="closed" data-id="${esc(id)}" type="button" aria-label="Not selected for ${esc(t.job.title)}">Not selected</button>` : ''}
 <button class="btn ghost sm" data-remove="${esc(id)}" type="button" aria-label="Remove ${esc(t.job.title)}">Remove</button>
 <details class="notes"${t.notes || t.next ? ' open' : ''}><summary>Notes and next step</summary>
 <label class="sr" for="n-${esc(id)}">Notes for ${esc(t.job.title)}</label><textarea id="n-${esc(id)}" data-notes="${esc(id)}" rows="2" maxlength="2000" placeholder="Who you talked to, what's next…">${esc(t.notes ?? '')}</textarea>
@@ -153,9 +154,9 @@ root.addEventListener('click', (e) => {
   if (move && id && t[id]) {
     const was = t[id]!;
     const to = move as TrackState;
-    // The day they applied stays with the job when it moves on.
-    const applied = to === 'applied' ? day : (was.applied ?? (was.state === 'applied' ? was.day : undefined));
-    setTracked(id, { ...was, state: to, day, ...(applied ? { applied } : {}) });
+    // The day they applied stays with the job when it moves on, and is its day again if it comes back to Applied.
+    const applied = was.applied ?? (was.state === 'applied' ? was.day : to === 'applied' ? day : undefined);
+    setTracked(id, { ...was, state: to, day: to === 'applied' && applied ? applied : day, ...(applied ? { applied } : {}) });
     say(
       to === 'offer'
         ? '🎉 Congratulations on the offer!'
@@ -168,8 +169,17 @@ root.addEventListener('click', (e) => {
       was,
     );
   }
-  if (remove || move) render();
+  if (remove || move) {
+    render();
+    focusJob(move ? id : undefined);
+  }
 });
+/** Keeps the keyboard with the job that just moved, or on Undo when its row is gone or folded away. The page doesn't jump. */
+function focusJob(id?: string) {
+  const a = id ? root.querySelector<HTMLElement>(`[data-li="${CSS.escape(id)}"] > a`) : null;
+  // A closed <details> still gives its links a layout parent, so ask the fold itself.
+  (a && !a.closest('details:not([open])') ? a : moved.querySelector<HTMLElement>('[data-undo]'))?.focus({ preventScroll: true });
+}
 /** One line on what changed; Undo puts the job back exactly as it was. */
 function say(html: string, id: string, was: Tracked) {
   undo = { id, was };
@@ -177,10 +187,12 @@ function say(html: string, id: string, was: Tracked) {
 }
 moved.addEventListener('click', (e) => {
   if (!(e.target as HTMLElement).closest('[data-undo]') || !undo) return;
-  setTracked(undo.id, undo.was);
+  const { id } = undo;
+  setTracked(id, undo.was);
   undo = null;
   moved.textContent = 'Put back.';
   render();
+  focusJob(id);
 });
 root.addEventListener('change', async (e) => {
   const el = e.target as HTMLInputElement | HTMLTextAreaElement;
@@ -201,8 +213,12 @@ root.addEventListener('change', async (e) => {
     const file = (el as HTMLInputElement).files?.[0];
     if (!file) return;
     try {
-      const n = restoreBackup(JSON.parse(await file.text()));
-      alert(`Restored ${n} ${n === 1 ? 'job' : 'jobs'} from the backup.`);
+      const data = JSON.parse(await file.text()) as { resume?: unknown } | null;
+      // A backup can be older than what is here, so it never replaces a different resume without asking.
+      const mine = getResume();
+      const other = !!mine && !!data?.resume && JSON.stringify(data.resume) !== JSON.stringify(mine);
+      const { restored, kept } = restoreBackup(data, { resume: !other || confirm('This backup has a different resume from the one saved here. Use the resume from the backup?') });
+      alert(`Restored ${restored} ${restored === 1 ? 'job' : 'jobs'} from the backup.${kept ? ` ${kept} already here ${kept === 1 ? 'is' : 'are'} newer and stayed as ${kept === 1 ? 'it is' : 'they are'}.` : ''}`);
     } catch (err) {
       alert(err instanceof SyntaxError ? 'That file isn’t a backup made by ApplyPilot.' : (err as Error).message);
     }

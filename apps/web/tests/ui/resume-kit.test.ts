@@ -6,7 +6,7 @@ import { parseResume, pdfLines } from '@applypilot/core/onboard/parse-resume.ts'
 import { readFile } from 'node:fs/promises';
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { a11y, addResume, base, launch, open, overflowsX } from './browser.ts';
+import { a11y, addResume, base, launch, open, overflowsX, RESUME_TEXT } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -177,6 +177,104 @@ describe('your resume: quick fixes, edit, download', () => {
     expect(await page.locator('input[name="title-1"]').inputValue()).toBe('Barista');
     expect((await stored(page)).resume).toEqual(before);
     expect(await overflowsX(page)).toBe(false);
+    await clean();
+  });
+
+  it('a line that starts with a minus sign or a star comes back letter for letter after an edit', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page, RESUME_TEXT.replace('- Kept BLS and ACLS current and charted in Epic', '• -20% wait time in the ICU in six months\n• *Preceptor of the year* 2023'));
+    await page.goto(`${base()}/resume/`);
+    await page.waitForSelector('#review');
+    const before = (await stored(page)).resume.master;
+    expect(before.experience[0].bullets.slice(-2).map((b: { text: string }) => b.text)).toEqual(['-20% wait time in the ICU in six months', '*Preceptor of the year* 2023']);
+    await page.click('#kit-edit');
+    await page.waitForSelector('#start-form');
+    // Only the phone changes; every line of the resume is left alone.
+    await page.fill('input[name="phone"]', '214-555-0199');
+    await page.click('button:has-text("Save changes")');
+    await page.waitForSelector('#review');
+    const after = (await stored(page)).resume.master;
+    expect(after.contact.phone).toBe('214-555-0199');
+    expect({ ...after, contact: { ...after.contact, phone: before.contact.phone } }).toEqual(before);
+    await clean();
+  });
+
+  it('never saves an older copy over a change made on another page: it shows the latest and says so', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/resume/`);
+    await page.waitForSelector('#review');
+    // Another tab saves a newer resume (a keyword added on a job page, say) while this screen stays open.
+    const elsewhere = (skill: string) =>
+      page.evaluate((s) => {
+        const r = JSON.parse(localStorage.getItem('ap.resume.v1')!);
+        r.master.skills[0].items.push(s);
+        localStorage.setItem('ap.resume.v1', JSON.stringify(r));
+      }, skill);
+    const skills = async () => (await stored(page)).resume.master.skills[0].items;
+    await elsewhere('Excel');
+    await page.click('text=Save and see matches');
+    expect(await page.locator('#moved-on').textContent()).toBe('Your resume changed on another page. This is the latest.');
+    expect(page.url()).toBe(`${base()}/resume/`);
+    expect(await skills()).toEqual(['BLS', 'Epic', 'ACLS', 'Excel']);
+    await elsewhere('Spanish');
+    await page.click('#kit-edit');
+    await page.waitForSelector('#moved-on');
+    expect(await page.locator('#start-form').count()).toBe(0);
+    // Pressed again, the form opens with the latest.
+    await page.click('#kit-edit');
+    await page.waitForSelector('#start-form');
+    expect(await page.locator('input[name="skills"]').inputValue()).toBe('BLS, Epic, ACLS, Excel, Spanish');
+    // The next change lands while the form is open: saving waits, and what was typed stays on the form.
+    await page.fill('input[name="phone"]', '214-555-0199');
+    await elsewhere('Phlebotomy');
+    await page.click('button:has-text("Save changes")');
+    expect(await page.locator('#start-err').textContent()).toBe('Your resume changed on another page while this was open. Press Cancel to see the latest, then make your change again.');
+    expect(await page.locator('input[name="phone"]').inputValue()).toBe('214-555-0199');
+    expect((await stored(page)).resume.master.contact.phone).toBe('214-555-0100');
+    expect(await skills()).toEqual(['BLS', 'Epic', 'ACLS', 'Excel', 'Spanish', 'Phlebotomy']);
+    await page.click('#back');
+    await page.waitForSelector('#moved-on');
+    await page.click('#kit-edit');
+    await page.waitForSelector('#start-form');
+    await page.fill('input[name="phone"]', '214-555-0199');
+    await page.click('button:has-text("Save changes")');
+    await page.waitForSelector('#review');
+    expect(await page.locator('#moved-on').count()).toBe(0);
+    expect((await stored(page)).resume.master.contact.phone).toBe('214-555-0199');
+    expect(await skills()).toEqual(['BLS', 'Epic', 'ACLS', 'Excel', 'Spanish', 'Phlebotomy']);
+    await clean();
+  });
+
+  it('"Remove this job" takes a job off the resume once saved, and Cancel keeps it', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/resume/`);
+    await page.waitForSelector('#review');
+    const before = await stored(page);
+    const remove = async () => {
+      await page.click('#kit-edit');
+      await page.waitForSelector('#start-form');
+      await page.click('.start-job:nth-of-type(2) summary');
+      await page.click('.start-job:nth-of-type(2) [data-clear-job]');
+    };
+    await remove();
+    // Only jobs already on the resume have the button; the emptied one folds and says what happened.
+    expect(await page.locator('[data-clear-job]').count()).toBe(1);
+    expect((await page.locator('.start-job summary').allTextContents()).slice(0, 3)).toEqual(['Registered Nurse, ICU at Hope Hospital', 'Job removed', 'Another job (3)']);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Job removed');
+    expect(await a11y(page)).toEqual([]);
+    await page.click('#back');
+    await page.waitForSelector('#review');
+    expect(await stored(page)).toEqual(before);
+    await remove();
+    await page.click('button:has-text("Save changes")');
+    await page.waitForSelector('#review');
+    const { resume, profile } = await stored(page);
+    expect(resume.master.experience.map((e: { title: string }) => e.title)).toEqual(['Registered Nurse, ICU']);
+    // The matching profile follows: the old job's title and its years go with it.
+    expect(profile.titles).toEqual(['Registered Nurse, ICU']);
+    expect(profile.years).toBeLessThan(before.profile.years);
     await clean();
   });
 });

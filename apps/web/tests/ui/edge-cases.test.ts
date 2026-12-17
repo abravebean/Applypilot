@@ -116,6 +116,57 @@ describe('edge cases', () => {
     await clean();
   });
 
+  it('a keyword added on a job page that has been open a while keeps what the resume page saved since', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=accountant`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    type Saved = { contact: { phone: string }; experience: { id: string; title: string }[]; skills: { items: string[] }[] };
+    const master = () => page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master as Saved);
+    const barista = (await master()).experience[1]!.id;
+    // The resume page, in another tab, saves a new phone number and takes the older job off while this page stays open.
+    await page.evaluate(() => {
+      const r = JSON.parse(localStorage.getItem('ap.resume.v1')!);
+      r.master.contact.phone = '214-555-0199';
+      r.master.experience.pop();
+      localStorage.setItem('ap.resume.v1', JSON.stringify(r));
+    });
+    // The job picked here is no longer on the resume: nothing is added, and the page says so and shows the jobs there are now.
+    await page.click('.kw-box [data-kw="excel"]');
+    await page.selectOption('#kw-where', `exp:${barista}`);
+    await page.fill('#kw-line', 'Used Excel to count the till every night.');
+    await page.click('#kw-form [type=submit]');
+    await page.waitForSelector('#kw-note:has-text("Your resume changed on another page. Pick the keyword again.")');
+    expect((await master()).experience.map((e) => e.title)).toEqual(['Registered Nurse, ICU']);
+    expect(await page.locator(`#kw-where option[value="exp:${barista}"]`).count()).toBe(0);
+    // Added to the skills list, it goes on the resume as saved now: the new phone number stays and the job stays off.
+    await page.click('.kw-box [data-kw="excel"]');
+    await page.selectOption('#kw-where', 'skills');
+    await page.click('#kw-form [type=submit]');
+    await page.waitForSelector('#kw-note:has-text("Added")');
+    let m = await master();
+    expect(m.contact.phone).toBe('214-555-0199');
+    expect(m.experience.map((e) => e.title)).toEqual(['Registered Nurse, ICU']);
+    expect(m.skills[0]!.items).toEqual(['BLS', 'Epic', 'ACLS', 'excel']);
+    // A skill the other page already added is not added twice.
+    const next = (await page.locator('.kw-box [data-kw]').first().getAttribute('data-kw'))!;
+    await page.evaluate((kw) => {
+      const r = JSON.parse(localStorage.getItem('ap.resume.v1')!);
+      r.master.skills[0].items.push(kw);
+      localStorage.setItem('ap.resume.v1', JSON.stringify(r));
+    }, next);
+    await page.click(`.kw-box [data-kw="${next}"]`);
+    await page.selectOption('#kw-where', 'skills');
+    await page.click('#kw-form [type=submit]');
+    await page.waitForSelector(`#kw-note:has-text("“${next}” is already in your skills.")`);
+    m = await master();
+    expect(m.skills[0]!.items).toEqual(['BLS', 'Epic', 'ACLS', 'excel', next]);
+    expect(await page.locator(`.kw-box [data-kw="${next}"]`).count()).toBe(0);
+    await clean();
+  });
+
   it('pressing Save while a resume is being tailored doesn\'t interrupt it', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);
