@@ -17,7 +17,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['security', /\b(security|cyber|infosec|soc analyst|penetration|appsec|threat|vulnerability|grc)\b/i],
   ['healthcare', /\b(nurse|nursing|rn|lpn|lvn|cna|physician|doctor|md|np|pa-c|clinical|clinician|therap(y|ist)|pharmac(y|ist)|medical|patient|dental|hygienist|radiolog\w*|sonograph\w*|phlebotom\w*|surg(ical|eon|ery)|caregiver|health ?care|behavioral health|counselor|psychiatr\w*|psycholog\w*|dietitian|paramedic|emt|veterinar\w*|vet tech|optometr\w*|respiratory|anesthes\w*|midwi\w*|lab tech|medical assistant)\b/i],
   ['data', /\b(ai trainer|rater|annotat\w*|evaluation specialist|data|analytics|analyst|business intelligence|bi developer|machine learning|ml|ai engineer|ai researcher|scientist, (ml|ai)|statistic\w*|quant|actuar\w*)\b/i],
-  ['healthcare', /\b(home health|caregiver|cna)\b/i],
+  ['healthcare', /\bhome health\b/i],
   ['engineering', /(?<!\b(ux|ui|web|product|software|visual|graphic) )\bdesign engineer\b/i],
   ['design', /\b(design(er)?|ux|ui|user research|researcher, ux|illustrat\w*|art director|creative director|animator|motion)\b/i],
   ['product', /\b(product manag\w*|product owner|program manag\w*|technical program|tpm|product lead|product operations|project manag\w*|scrum master)\b/i],

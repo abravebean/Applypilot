@@ -148,6 +148,8 @@ export function sentences(text: string): string[] {
 export function classifyLines(description: string): DescriptionLine[] {
   const out: DescriptionLine[] = [];
   let current: LineContext = 'other';
+  // After "What we offer: great pay", the bullets right under it are more perks; the first plain line ends them.
+  let perks = false;
   const push = (text: string) => {
     if (LINE_PAY.test(text)) out.push({ text, context: 'ignore' });
     else if (LINE_NOT_ASK.test(text)) out.push({ text, context: current === 'ignore' ? 'ignore' : 'other' });
@@ -162,12 +164,15 @@ export function classifyLines(description: string): DescriptionLine[] {
     const text = raw.trim();
     if (!text) continue;
     if (END_OF_POSTING.test(text)) break;
+    if (perks && /^[-•*·▪●◦]\s/.test(text)) { out.push({ text, context: 'ignore' }); continue; }
+    perks = false;
     const header = headerContext(text);
     if (header) {
       const said = afterLabel(text, header);
       // "Salary: $50,000" is one fact, not the start of a section: only that line is ignored.
       if (header === 'ignore' && said) {
         out.push({ text, context: 'ignore' });
+        perks = true;
         continue;
       }
       current = header;

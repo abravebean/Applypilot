@@ -169,3 +169,10 @@ describe('a heading and its first line in one', () => {
     ]);
   });
 });
+
+describe('a perks label with its first perk on the same line', () => {
+  it('keeps ignoring the perks that follow', () => {
+    const lines = classifyLines('What we offer: great pay\n- Free gym and yoga classes\n- Excel training');
+    expect(lines.every((l) => l.context === 'ignore')).toBe(true);
+  });
+});
