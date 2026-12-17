@@ -9,7 +9,10 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 export { FIELD_LABELS };
 export const FIELDS = Object.keys(FIELD_LABELS) as Field[];
 export const LEVEL_LABELS: Record<Level, string> = { intern: 'Internship', entry: 'Entry level', mid: 'Mid level', senior: 'Senior', lead: 'Lead & manager' };
-export const WORKPLACE_LABELS: Record<Workplace, string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'Onsite' };
+/** "unstated": the board gives a place but neither it nor the posting says on-site, remote or hybrid. */
+export type WorkplaceShown = Workplace | 'unstated';
+export const WORKPLACE_LABELS: Record<WorkplaceShown, string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site', unstated: 'Not stated' };
+export const wpOf = (j: { workplace: Workplace; flags?: number }): WorkplaceShown => (j.workplace === 'onsite' && !((j.flags ?? 0) & FLAG.onsite) ? 'unstated' : j.workplace);
 
 export interface Job {
   id: string;
@@ -41,7 +44,7 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16 } as const;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
   let f = 0;
@@ -50,6 +53,7 @@ export function postingFlags(text: string): number {
   else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bwill sponsor\b|\bsponsorship available\b|\bwe sponsor\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
   if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
   if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
+  if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t)) f |= FLAG.onsite;
   return f;
 }
 
@@ -164,7 +168,7 @@ export interface Filters {
   /** Exact title: only jobs whose title holds the search as a whole phrase, closest titles first. */
   exact: boolean;
   fields: Field[];
-  workplaces: Workplace[];
+  workplaces: WorkplaceShown[];
   levels: Level[];
   places: string[];
   /** Roles typed or picked ("Registered Nurse"); a job matches when its title names one, as whole words. */
@@ -200,7 +204,7 @@ export function filtersFromQuery(search: string): Filters {
     q: (p.get('q') ?? '').slice(0, 200),
     exact: p.get('exact') === '1',
     fields: list(p.get('field'), FIELDS),
-    workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite'] as const),
+    workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite', 'unstated'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
     places: list(p.get('place'), undefined, '|'),
     roles: list(p.get('role'), undefined, '|').map((r) => r.slice(0, 60)).slice(0, 10),
@@ -398,7 +402,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (f.region === 'us' && j.country === 'intl') return false;
   if (f.company && j.company !== f.company) return false;
   if (skip !== 'fields' && f.fields.length && !f.fields.includes(j.field)) return false;
-  if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(j.workplace)) return false;
+  if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(wpOf(j))) return false;
   if (skip !== 'levels' && f.levels.length && !f.levels.includes(j.level)) return false;
   if (skip !== 'places' && !placeOk(j, f)) return false;
   if (skip !== 'roles' && !roleOk(j, f)) return false;
@@ -440,7 +444,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     if (!queryOk(j, f, qWords)) continue;
     const age = daysAgo(j.posted, today);
     const failField = f.fields.length > 0 && !f.fields.includes(j.field);
-    const failWp = f.workplaces.length > 0 && !f.workplaces.includes(j.workplace);
+    const failWp = f.workplaces.length > 0 && !f.workplaces.includes(wpOf(j));
     const failLevel = f.levels.length > 0 && !f.levels.includes(j.level);
     const failPlace = !placeOk(j, f);
     const failPosted = f.posted !== '' && age > Number(f.posted);
@@ -450,7 +454,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted + +failKind + +failTerm + +failRole;
     if (fails > 1) continue;
     if (!fails || failField) bump(c.fields, j.field);
-    if (!fails || failWp) bump(c.workplaces, j.workplace);
+    if (!fails || failWp) bump(c.workplaces, wpOf(j));
     if (!fails || failLevel) bump(c.levels, j.level);
     if (!fails || failPlace) {
       if (j.place) bump(c.places, j.place);

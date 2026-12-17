@@ -29,7 +29,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['it', /\b(database administrator|dba|erp|it (specialist|support|manager|administrator|analyst)|systems? administrator|sysadmin|network (engineer|administrator)|desktop support|information technology|it operations)\b/i],
   ['software', /\b(software|developer|engineer(ing)? manager|frontend|front-end|backend|back-end|full[- ]?stack|devops|sre|site reliability|platform engineer|infrastructure engineer|cloud engineer|mobile engineer|ios|android|web developer|programmer|firmware|embedded)\b/i],
   ['science', /\b(scientist|research associate|chemist|biolog\w*|laborator\w*|lab |research(er)?|r&d|postdoc|physicist|geolog\w*)\b/i],
-  ['engineering', /\b(engineer|engineering|mechanical|electrical|civil|hardware|manufacturing engineer|process engineer|chemical engineer|aerospace|structural|technician|technologist|tech \d|inspector|drafter|architect)\b/i],
+  ['engineering', /\b(engineer|engineering|mechanical|electrical|civil|hardware|manufacturing engineer|process engineer|chemical engineer|aerospace|structural|(?<!(hvac|maintenance|automotive|auto|diesel|service|field service|lube|tire|appliance|cable|pest control|pool) )technician|technologist|tech \d|inspector|drafter|architect)\b/i],
   ['trades', /\b(electrician|plumber|hvac|mechanic|welder|machinist|carpenter|maintenance|installer|driver|cdl|warehouse|forklift|assembler|production (worker|associate)|operator|construction|field service|lineman|laborer|janitor|custodian|landscap\w*)\b/i],
   ['hospitality', /\b(restaurant|chef|cook|barista|server|bartender|host(ess)?|hotel|housekeep|front desk|food|kitchen|catering|retail|store (manager|associate)|cashier|sales associate|merchandis\w*|guest)\b/i],
   ['operations', /\b(operations|supply chain|logistics|procurement|purchasing|buyer|inventory|fulfillment|planner|planning|dispatch|fleet|facilities|strategy|business operations|chief of staff|consultant)\b/i],
@@ -79,10 +79,10 @@ export function levelOf(title: string): Level {
   if (/\b(intern(ship)?|co-?op|apprentice|summer analyst|summer associate)\b/i.test(title)) return 'intern';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
-  if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate) manager\b/i.test(title)) return 'lead';
+  if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
   // Staff, principal and architect are senior individual roles.
   if (/\b(senior|sr\.?|iii|iv|level 3|l3|expert|staff|principal|architect|distinguished|fellow)\b|\b[345]$/i.test(title)) return 'senior';
-  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant manager|trainee|i|level 1|l1|apprentice)\b|\b1$/i.test(title)) return 'entry';
+  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant( \w+)? manager|trainee|i|level 1|l1|apprentice)\b|\b1$/i.test(title)) return 'entry';
   return 'mid';
 }
 

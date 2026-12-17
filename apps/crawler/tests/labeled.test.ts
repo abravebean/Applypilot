@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { fieldOf, levelOf } from '../src/classify.ts';
+
+// Hand-labeled real-world titles: what a job seeker would expect each to be filed under.
+// Add a row whenever a title lands in the wrong place on the site.
+const LEVELS: Array<[string, ReturnType<typeof levelOf>]> = [
+  ['Dental Assistant', 'mid'],
+  ['Registered Dental Hygienist', 'mid'],
+  ['Office Manager - Dental Practice', 'mid'],
+  ['Practice Manager', 'lead'],
+  ['Shift Supervisor', 'lead'],
+  ['Store Manager', 'lead'],
+  ['Assistant Store Manager', 'entry'],
+  ['Account Manager', 'mid'],
+  ['Senior Product Manager', 'senior'],
+  ['Technical Program Manager', 'mid'],
+  ['Customer Success Manager', 'mid'],
+  ['Director of Engineering', 'lead'],
+  ['VP, Sales', 'lead'],
+  ['Head of Design', 'lead'],
+  ['Staff Software Engineer', 'senior'],
+  ['Principal Data Scientist', 'senior'],
+  ['Solutions Architect', 'senior'],
+  ['Engineering Manager, Payments', 'lead'],
+  ['Nurse Manager - ICU', 'lead'],
+  ['Software Engineer II', 'mid'],
+  ['Junior Accountant', 'entry'],
+  ['Summer Intern - Finance', 'intern'],
+];
+
+const FIELDS: Array<[string, ReturnType<typeof fieldOf>]> = [
+  ['Dental Assistant', 'healthcare'],
+  ['Registered Dental Hygienist', 'healthcare'],
+  ['Pharmacy Technician', 'healthcare'],
+  ['Registered Nurse - Med Surg', 'healthcare'],
+  ['Line Cook', 'hospitality'],
+  ['Barista', 'hospitality'],
+  ['Warehouse Associate', 'trades'],
+  ['CDL Truck Driver', 'trades'],
+  ['HVAC Technician', 'trades'],
+  ['Software Engineer', 'software'],
+  ['Accountant', 'finance'],
+];
+
+describe('hand-labeled titles', () => {
+  it.each(LEVELS)('level: %s → %s', (title, want) => expect(levelOf(title)).toBe(want));
+  it.each(FIELDS)('field: %s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
+});

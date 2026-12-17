@@ -1,6 +1,6 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, quickMatch } from '../match.ts';
-import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
+import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -247,7 +247,7 @@ function render(d: Detail) {
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [
     ['Location', d.locations.length ? d.locations.join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed'],
-    ['Workplace', WORKPLACE_LABELS[d.workplace]],
+    ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
     ['Type', jobType(d)],
     ['Level', LEVEL_LABELS[d.level]],
     ['Field', FIELD_LABELS[d.field]],
@@ -257,7 +257,7 @@ function render(d: Detail) {
   // The few things people check first, in one line under the title.
   const summary = [
     pay ? `💰 ${pay}` : null,
-    `📍 ${d.workplace === 'remote' ? 'Remote' : `${WORKPLACE_LABELS[d.workplace]}${d.locations[0] ? ` · ${d.locations[0]}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
+    `📍 ${d.workplace === 'remote' ? 'Remote' : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${d.locations[0]}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
     d.yearsMin !== null && d.yearsMin !== undefined ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
     `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,
   ].filter(Boolean) as string[];
@@ -273,7 +273,7 @@ function render(d: Detail) {
 <p class="job-summary">${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
 <div class="job-actions">
 <a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
-<a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Check my resume for this job</a>
+<a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>
 ${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">Get a tailored resume</button>' : ''}
 </div>
 

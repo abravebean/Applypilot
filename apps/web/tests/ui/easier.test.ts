@@ -77,7 +77,7 @@ describe('easier to use', () => {
     await page.waitForSelector('.job-summary');
     expect((await page.locator('.job-summary span').allTextContents()).join(' | ')).toMatch(/📍.*\|.*🗓️ Posted/);
     expect(await page.locator('.job-actions a.btn.solid').textContent()).toMatch(/^Apply on /);
-    expect(await page.locator('#to-lab').textContent()).toBe('Check my resume for this job');
+    expect(await page.locator('#to-lab').textContent()).toBe('Job fit report for this job');
     // No Chrome Web Store link in this build: no pitch for an extension nobody can install yet.
     expect(await page.locator('[data-ext-hint]').count()).toBe(0);
     await clean();
@@ -144,6 +144,22 @@ describe('easier to use', () => {
     await page.setInputFiles('[data-restore]', path!);
     await page.waitForSelector('.tracked li');
     expect(await page.inputValue('[data-notes]')).toBe('Called Sam');
+    await clean();
+  });
+
+  it('recent jobs have a static page search engines can read, with JobPosting data and no script injection', async () => {
+    const { page, clean } = await open(browser, '/');
+    const ids = await page.evaluate(async () => ((await (await fetch('data/index.json')).json()) as { jobs: string[][] }).jobs.map((r) => r[0]!));
+    let found = '';
+    for (const id of ids) if ((await page.request.get(`${base()}/j/${id}/`)).ok()) { found = id; break; }
+    expect(found).not.toBe('');
+    await page.goto(`${base()}/j/${found}/`);
+    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!) as { '@type': string; datePosted: string; title: string };
+    expect(ld['@type']).toBe('JobPosting');
+    expect(ld.datePosted).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(await page.locator('h1').textContent()).toBe(ld.title);
+    expect(await page.locator(`a[href*="job/?id=${found}"]`).count()).toBe(1);
+    expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
     await clean();
   });
 });

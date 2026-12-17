@@ -413,11 +413,10 @@ function kunai(b: HTMLButtonElement) {
   setTimeout(() => added.forEach((x) => x.remove()), 1300);
 }
 
-/** 1.31 → "About 31% more likely than a typical application to get an interview." */
+/** No percentage: the numbers behind it are guesses until real outcomes are recorded, so only the direction is shown. */
 function oddsSentence(odds: number): string {
-  const pctDiff = Math.round(Math.abs(odds - 1) * 100);
-  const how = pctDiff < 5 ? 'About as likely as a typical application' : odds > 1 ? `About <b>${pctDiff}% more likely</b> than a typical application` : `About <b>${pctDiff}% less likely</b> than a typical application`;
-  return `${how} to get an interview <span class="muted">(a rough estimate, not a promise)</span>.`;
+  const how = Math.abs(odds - 1) < 0.05 ? 'About as likely as a typical application' : odds > 1 ? '<b>Better</b> than a typical application' : '<b>Lower</b> than a typical application';
+  return `${how} to get an interview <span class="muted">(a rough guess from general hiring patterns, not from real results)</span>.`;
 }
 /** A 0.25×–4× scale (log), with the weak / okay / strong bands and this job's marker. */
 function oddsGauge(odds: number): string {

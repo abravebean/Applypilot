@@ -2,7 +2,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { docxLines, docxXmlLines } from '../src/docx.ts';
-import { decodeIndex, DEFAULT_FILTERS, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
+import { decodeIndex, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
 
 const today = '2026-12-16';
 const job = (over: Partial<Job>): Job => ({
@@ -104,5 +104,16 @@ describe('any city: a whole state', () => {
     const f = { ...DEFAULT_FILTERS, places: [STATEWIDE('Texas')] };
     expect(matches(job({ place: '', location: 'Frisco, TX', states: ['TX'] }), f, today)).toBe(true);
     expect(matches(job({ place: 'Denver, CO', location: 'Denver, CO', states: ['CO'] }), f, today)).toBe(false);
+  });
+});
+
+describe('workplace: on-site only when said', () => {
+  it('a place with no word on where you work is "Not stated"; "on-site" in the posting makes it On-site', () => {
+    expect(wpOf({ workplace: 'onsite', flags: 0 })).toBe('unstated');
+    expect(wpOf({ workplace: 'onsite', flags: postingFlags('This role is on-site in Dallas.') })).toBe('onsite');
+    expect(wpOf({ workplace: 'remote' })).toBe('remote');
+    const f = { ...DEFAULT_FILTERS, workplaces: ['unstated' as const] };
+    expect(matches(job({ workplace: 'onsite' }), f, today)).toBe(true);
+    expect(filtersFromQuery('?workplace=unstated').workplaces).toEqual(['unstated']);
   });
 });
