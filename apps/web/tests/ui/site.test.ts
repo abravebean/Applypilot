@@ -177,8 +177,10 @@ describe('every page', () => {
     expect(await page.locator('#filters').isVisible()).toBe(true);
     await page.locator('input[name="workplace"][value="remote"]').check();
     expect(await listReady(page)).toBeGreaterThan(0);
-    await toggle.click();
+    // The sheet covers the list; "Show roles" closes it.
+    await page.click('#filters-done');
     expect(await page.locator('#filters').isVisible()).toBe(false);
+    expect(await toggle.getAttribute('aria-expanded')).toBe('false');
     await clean();
   });
 

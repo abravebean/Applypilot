@@ -3,7 +3,7 @@ import { fullMatch, quickMatch } from '../match.ts';
 import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
-import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState } from './local.ts';
+import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
@@ -11,7 +11,7 @@ const { base, day, ext } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
-type Detail = Job & { locations: string[]; description: string; url: string; ats: string };
+type Detail = Job & { locations: string[]; description: string; url: string; ats: string; lastSeen?: string };
 
 /** A summary, not the whole posting: the full text belongs to the employer, on their site. */
 const EXCERPT = 1400;
@@ -261,21 +261,27 @@ function render(d: Detail) {
     d.yearsMin !== null && d.yearsMin !== undefined ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
     `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,
   ].filter(Boolean) as string[];
+  // When the company's own board last listed it: the nightly read, not when this page was built.
+  const checked = d.lastSeen ? (d.lastSeen >= day ? 'today' : new Date(`${d.lastSeen}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '';
+  markSeen(d.id);
   root.innerHTML = `
 <p class="crumbs"><a href="${base}" data-back>← Back to jobs</a></p>
 <header class="job-head">
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${base}?company=${encodeURIComponent(d.company)}&sort=new">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${summary.map((x) => `<span>${esc(x)}</span>`).join('')}</p>
+<p class="job-summary">${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
 <div class="job-actions">
 <a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Check my resume for this job</a>
+${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">Get a tailored resume</button>' : ''}
 </div>
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
 <p class="job-actions-2"><button class="linkish" type="button" data-track="saved" aria-pressed="${tracked?.state === 'saved'}">${tracked?.state === 'saved' ? '★ Saved' : '☆ Save for later'}</button>
 <button class="linkish" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied' || tracked?.state === 'interview'}">${tracked?.state === 'applied' || tracked?.state === 'interview' ? '✓ Applied' : 'Mark as applied'}</button>
+<button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
+<details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
 <span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${fillableByExtension(d.url) ? ' and fill this form for you' : ''}.</span></p>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
@@ -291,7 +297,7 @@ ${
 ${fit && fit.reasons.length ? `<h3 class="fit-h">Why it fits</h3><ul class="fit-list ok-list">${fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
 ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-list">${fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
 <p class="muted small">${m.full ? '' : 'Estimated from the title and listed skills; the company’s posting has the full requirements. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
-    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Match my resume</a></section>`
+    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`
 }
 ${checksBox(d)}
 ${atsBox(d)}
@@ -309,6 +315,19 @@ ${extensionBox(d)}
     }
   });
   root.querySelector('#tailor')?.addEventListener('click', () => void tailor(d));
+  root.querySelector('#tailor-quick')?.addEventListener('click', () => {
+    root.querySelector('#tailor-out')?.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    void tailor(d);
+  });
+  const why = root.querySelector<HTMLSelectElement>('#report-why');
+  why?.addEventListener('change', () => root.querySelector<HTMLAnchorElement>('#report-go')!.href = `${base}feedback/?job=${encodeURIComponent(d.id)}&reason=${why.value}`);
+  root.querySelector('[data-hide-company]')?.addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    const hidden = getHiddenCompanies();
+    const on = hidden.includes(d.company);
+    setHiddenCompanies(on ? hidden.filter((c) => c !== d.company) : [...hidden, d.company]);
+    b.textContent = on ? `Hide jobs from ${d.company}` : `Hidden from your list · Undo`;
+  });
   const kwForm = root.querySelector<HTMLFormElement>('#kw-form');
   const stored = getResume();
   if (kwForm && stored) {

@@ -1,0 +1,97 @@
+/** What a posting says about visas, degrees and contracts; search short forms; the index's new columns; Word resumes. */
+import { deflateRawSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { docxLines, docxXmlLines } from '../src/docx.ts';
+import { decodeIndex, DEFAULT_FILTERS, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
+
+const today = '2026-12-16';
+const job = (over: Partial<Job>): Job => ({
+  id: 'abc1234defg567', title: 'Registered Nurse', company: 'Hope Hospital', location: 'Dallas, TX', moreLocations: 0, states: ['TX'], country: 'us',
+  workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: today, skills: [], yearsMin: null, place: 'Dallas, TX', otherPlaces: [], ...over,
+});
+
+describe('postingFlags: only what the posting itself says', () => {
+  it('reads "won\'t sponsor" before "sponsorship"', () => {
+    expect(postingFlags('We are unable to sponsor or take over sponsorship of an employment visa.')).toBe(FLAG.noSponsor);
+    expect(postingFlags('Visa sponsorship is not available for this role.')).toBe(FLAG.noSponsor);
+    expect(postingFlags('H-1B sponsorship available for the right candidate.')).toBe(FLAG.sponsors);
+    expect(postingFlags('Great benefits and a friendly team.')).toBe(0);
+  });
+  it('no degree only when it says so; "or equivalent experience" is not enough', () => {
+    expect(postingFlags('No college degree required. We train you.')).toBe(FLAG.noDegree);
+    expect(postingFlags("Bachelor's degree or equivalent experience.")).toBe(0);
+  });
+  it('a contract or temporary role named in the text', () => {
+    expect(postingFlags('This is a 6-month contract position with a chance to convert.') & FLAG.contract).toBeTruthy();
+    expect(postingFlags('This is a temporary assignment covering a leave.') & FLAG.contract).toBeTruthy();
+    expect(postingFlags('You will review vendor contracts.') & FLAG.contract).toBe(0);
+    expect(kindOf({ title: 'Dental Assistant', level: 'mid', flags: FLAG.contract })).toBe('contract');
+    expect(kindOf({ title: 'Dental Assistant', level: 'mid' })).toBe('full');
+  });
+});
+
+describe('filters', () => {
+  it('visa and degree filters, and they live in the URL', () => {
+    const won = job({ id: 'a1', flags: FLAG.noSponsor });
+    const will = job({ id: 'a2', flags: FLAG.sponsors | FLAG.noDegree });
+    const quiet = job({ id: 'a3' });
+    const pass = (q: string) => [won, will, quiet].filter((j) => matches(j, filtersFromQuery(q), today)).map((j) => j.id);
+    expect(pass('?visa=ok')).toEqual(['a2', 'a3']);
+    expect(pass('?visa=yes')).toEqual(['a2']);
+    expect(pass('?nodegree=1')).toEqual(['a2']);
+    expect(filtersToQuery({ ...DEFAULT_FILTERS, visa: 'ok', noDegree: true })).toContain('visa=ok&nodegree=1');
+  });
+  it('short forms find the written-out title', () => {
+    const f = (q: string) => ({ ...DEFAULT_FILTERS, q });
+    expect(matches(job({}), f('rn'), today)).toBe(true);
+    expect(matches(job({ title: 'Software Engineer II' }), f('swe dallas'), today)).toBe(true);
+    expect(matches(job({ title: 'Certified Nursing Assistant' }), f('cna'), today)).toBe(true);
+    expect(matches(job({ title: 'Accountant' }), f('rn'), today)).toBe(false);
+  });
+});
+
+describe('index file: first-seen day and flags', () => {
+  it('round-trips, and jobs without them stay as before', () => {
+    const jobs = [job({ id: 'a1', firstSeen: '2026-12-10', flags: FLAG.noDegree }), job({ id: 'a2' }), job({ id: 'a3', otherPlaces: ['Austin, TX'], firstSeen: '2026-12-01' })];
+    const back = decodeIndex(JSON.parse(JSON.stringify(encodeIndex(jobs, today))));
+    expect(back.map((j) => [j.firstSeen, j.flags, j.otherPlaces])).toEqual([['2026-12-10', FLAG.noDegree, []], [undefined, undefined, []], ['2026-12-01', undefined, ['Austin, TX']]]);
+  });
+});
+
+/** A minimal .docx: a zip holding word/document.xml, deflated like Word does. */
+function docx(xml: string): Uint8Array {
+  const name = Buffer.from('word/document.xml');
+  const data = deflateRawSync(Buffer.from(xml));
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(xml.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(xml.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  central.writeUInt32LE(0, 42);
+  const cdStart = local.length + name.length + data.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(cdStart, 16);
+  return new Uint8Array(Buffer.concat([local, name, data, central, name, end]));
+}
+
+describe('Word resumes', () => {
+  const xml = '<w:document><w:body><w:p><w:r><w:t>Maria Lopez</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Dental </w:t></w:r><w:r><w:t>Assistant &amp; X-ray tech</w:t></w:r></w:p><w:p></w:p><w:p><w:r><w:t>2019</w:t></w:r><w:r><w:tab/><w:t>2024</w:t></w:r></w:p></w:body></w:document>';
+  it('paragraphs become lines, entities decoded, empty ones dropped', () => {
+    expect(docxXmlLines(xml)).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
+  });
+  it('reads the text out of a real zip', async () => {
+    expect(await docxLines(docx(xml))).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
+    await expect(docxLines(new TextEncoder().encode('%PDF-1.7'))).rejects.toThrow(/not a \.docx/);
+  });
+});

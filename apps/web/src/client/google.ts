@@ -1,5 +1,5 @@
 /**
- * Optional "Continue with Google" on Match my resume. Google's sign-in script loads only after the person presses
+ * Optional "Continue with Google" on Add my resume. Google's sign-in script loads only after the person presses
  * the button. Google hands this page a signed ID token; the page reads the name and email from it, in the browser,
  * to fill the profile. Nothing goes to an ApplyPilot server (there is none), and the token itself isn't kept.
  */

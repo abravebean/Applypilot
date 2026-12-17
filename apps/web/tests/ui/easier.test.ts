@@ -92,4 +92,57 @@ describe('easier to use', () => {
     await expect.poll(() => page.locator('#lab-progress a[data-step="4"]').getAttribute('aria-disabled'), { timeout: 30_000 }).toBe('false');
     await clean();
   });
+
+  it('saved searches, hiding a company (and showing it again), and "Viewed" on opened jobs', async () => {
+    const { page, clean } = await open(browser, '/?q=warehouse');
+    await listReady(page);
+    await page.click('[data-quick=save]');
+    await page.waitForSelector('#searches [data-search]');
+    expect(await page.locator('#searches [data-search]').textContent()).toContain('“warehouse”');
+    const first = page.locator('.row-link').first();
+    const company = (await first.locator('.company, .c-company').first().textContent())?.trim();
+    await first.click();
+    await page.waitForSelector('[data-hide-company]');
+    await page.click('[data-hide-company]');
+    expect(await page.locator('[data-hide-company]').textContent()).toContain('Undo');
+    await page.goto(`${base()}/?q=warehouse`);
+    await listReady(page);
+    expect(await page.locator('#quick').textContent()).toMatch(/1 company hidden/);
+    if (company) expect(await page.locator('.row-link').allTextContents()).not.toContain(expect.stringContaining(company));
+    await page.click('[data-quick=unhide]');
+    await expect.poll(() => page.locator('.row-link.viewed').count()).toBeGreaterThan(0);
+    await clean();
+  });
+
+  it('Visa & degree filter goes in the link and shows a chip', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.locator('input[name=visa][value=ok]').check();
+    await expect.poll(() => new URL(page.url()).searchParams.get('visa')).toBe('ok');
+    expect(await page.locator('#chips').textContent()).toContain('won’t sponsor');
+    await clean();
+  });
+
+  it('My jobs: notes, a next-step date with a calendar file, and a backup that restores', async () => {
+    const { page, clean } = await open(browser, '/?q=warehouse');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('[data-track=saved]');
+    await page.goto(`${base()}/saved/`);
+    await page.locator('details.notes summary').first().click();
+    await page.fill('[data-notes]', 'Called Sam');
+    await page.locator('[data-notes]').blur();
+    await page.fill('[data-next]', '2026-12-20');
+    await page.locator('[data-next]').dispatchEvent('change');
+    const [cal] = await Promise.all([page.waitForEvent('download'), page.click('[data-ics]')]);
+    expect(cal.suggestedFilename()).toMatch(/\.ics$/);
+    const [bak] = await Promise.all([page.waitForEvent('download'), page.locator('[data-backup]').last().click()]);
+    const path = await bak.path();
+    await page.evaluate(() => localStorage.removeItem('ap.tracked.v1'));
+    await page.reload();
+    await page.setInputFiles('[data-restore]', path!);
+    await page.waitForSelector('.tracked li');
+    expect(await page.inputValue('[data-notes]')).toBe('Called Sam');
+    await clean();
+  });
 });

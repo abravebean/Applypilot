@@ -882,3 +882,38 @@ body[data-mission] .stg li { animation: none; }
 /* Focus rings stay visible on the purple banners */
 .hero-band :focus-visible, .job-head :focus-visible, .promo :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .qchip:focus-visible, .pager .btn:focus-visible { outline-width: 3px; }
+/* Viewed jobs, saved searches, job page extras */
+.row-link.viewed .title { color: var(--ink-3); font-weight: 500; }
+.row-link.viewed .title::after { content: "Viewed"; margin-left: 8px; font: 600 11px var(--sans); color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 999px; padding: 1px 7px; vertical-align: middle; }
+.searches { margin-top: 8px; }
+.saved-search { display: inline-flex; align-items: center; gap: 2px; }
+.saved-search .x { text-decoration: none; font-size: 16px; padding: 0 4px; color: var(--ink-3); }
+.new-n { color: var(--ok); margin-left: 4px; }
+.qchip[aria-pressed="true"] .new-n { color: #fff; }
+.job-summary .checked { border-color: #a7f3d0; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+details.report { display: inline; }
+details.report summary { display: inline; list-style: none; cursor: pointer; text-decoration: underline; }
+details.report summary::-webkit-details-marker { display: none; }
+.report-in { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; }
+/* My jobs: notes, backup */
+.tracked details.notes { flex-basis: 100%; margin-top: 4px; font-size: 14px; }
+.tracked details.notes summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.tracked details.notes textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }
+.next-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.backup-nudge { margin-bottom: 12px; }
+.restore { cursor: pointer; }
+.gaps { margin: 12px 0; }
+/* Phones: a shorter top, and filters as a bottom sheet */
+.tl-short, .sheet-head { display: none; }
+@media (max-width: 640px) {
+  .hero-band { padding: 20px 0 28px; }
+  .hero h1 { font-size: 30px; }
+  .hero .lede { font-size: 16px; }
+  .hero-links { display: none; }
+  .tl-more { display: none; } .tl-short { display: inline; }
+  .promo { padding: 14px 16px; } .promo p { display: none; }
+  body.filters-open .filters { display: block; position: fixed; inset: auto 0 0 0; top: 12vh; z-index: 50; max-height: none; overflow: auto; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(15,23,42,.35); padding-bottom: 24px; }
+  body.filters-open::after { content: ""; position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 40; }
+  body.filters-open .sheet-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--surface); padding: 12px 0; z-index: 1; border-bottom: 1px solid var(--line); }
+  .filters .opt { min-height: 40px; }
+}

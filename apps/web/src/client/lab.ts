@@ -461,7 +461,7 @@ ${m.fit.gaps.length ? `<details class="mc-more"><summary>What's short</summary><
     const walls = m.checks.length
       ? `<ul class="gaps">${m.checks.map((c) => `<li><strong>${esc(c.title)}</strong><q>${esc(c.evidence)}</q>${c.you ? `<span class="muted"> ${esc(c.you)}</span>` : ''}</li>`).join('')}</ul>`
       : '<p class="glance okline">✓ No deal-breakers</p>';
-    if (!o) return `<h3>Deal-breakers and odds</h3>${walls}<p class="muted small">Odds: add your work answers on Match my resume to see them.</p>`;
+    if (!o) return `<h3>Deal-breakers and odds</h3>${walls}<p class="muted small">Odds: add your work answers on Add my resume to see them.</p>`;
     if (o.kind === 'excluded') return `<h3>Deal-breakers and odds</h3>${walls}<p class="stopline">Excluded: ${o.walls.map((w) => esc(w.text || w.id)).join('; ')}</p>`;
     const changes = oddsChanges(m);
     return `<h3>Deal-breakers and odds</h3>${walls}<p class="glance odds-say">${oddsSentence(o.odds)}</p>
@@ -587,7 +587,7 @@ function report(m: Mission, fast: boolean) {
   const kpis: Array<[number, (n: number) => string, string]> = [
     [m.fit.score, (n) => `${Math.round(n)}/100`, 'match score'],
     kwTotal ? [m.keywords.matched.length, (n) => `${Math.round(n)} of ${kwTotal}`, 'job keywords on your resume'] : [0, () => '—', 'job keywords on your resume'],
-    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. a typical applicant' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (add your work answers on Match my resume)'],
+    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. a typical applicant' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (add your work answers on Add my resume)'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><details class="why"><summary>Why?</summary><ul>${v.why.map((w) => `<li>${esc(w)}</li>`).join('')}<li>${plural(v.left, 'question')} on the form left for you</li></ul></details>
@@ -827,7 +827,7 @@ async function launch(scroll: boolean) {
   try {
     const person = await personFor(choice);
     if (!person) {
-      failWith('No resume saved in this browser yet. Add one on “Match my resume”, or pick a sample person.');
+      failWith('No resume saved in this browser yet. Add one on “Add my resume”, or pick a sample person.');
       return;
     }
     status.textContent = 'Loading the job…';
@@ -938,7 +938,7 @@ async function compareSaved() {
   const btn = $<HTMLButtonElement>('#lab-compare');
   const person = await personFor($<HTMLSelectElement>('#lab-person').value);
   if (!person) {
-    out.innerHTML = '<p class="muted small">Pick a candidate first (or add your resume on “Match my resume”).</p>';
+    out.innerHTML = '<p class="muted small">Pick a candidate first (or add your resume on “Add my resume”).</p>';
     return;
   }
   btn.disabled = true;
