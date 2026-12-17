@@ -185,7 +185,7 @@ ${opts.path === '/' ? `<link rel="preload" href="${BASE}data/index.json" as="fet
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
-<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">My jobs</a><a href="${BASE}feedback/">Feedback</a><a class="nav-lab" href="${BASE}lab/"><span class="live" aria-hidden="true"></span><span class="t"><span class="en">Job fit report</span></span></a></nav>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">My jobs</a><a class="nav-lab" href="${BASE}lab/">Job fit report</a><a class="nav-fb" href="${BASE}feedback/">Feedback</a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Add my resume</a></div>
 </div></header>
 <main id="main">${opts.body}</main>
@@ -229,26 +229,19 @@ const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((
 
 const jobsBody = `
 <div class="hero-band"><section class="hero wrap">
-<h1>Find a job that fits your life.</h1>
-<p class="lede"><strong>${fmt(usJobs)}</strong> open roles at <strong>${fmt(companies.size)}</strong> companies, in every field, read straight from company job boards.</p>
-<p class="hero-links"><a href="${BASE}companies/">Browse by company →</a><a href="${BASE}lab/">Get a job fit report →</a><span class="new"><strong>${fmt(newThisWeek)}</strong> new this week</span></p>
-<p class="trust-line"><span aria-hidden="true">🛡️</span> <strong>Checked for scams.</strong> Every job comes straight from the company's own hiring page<span class="tl-more">, posted in the last ${MAX_AGE_DAYS} days. We filter out common scam signs, but if anything looks off,</span><span class="tl-short">. If anything looks off,</span> don't send money or personal details, and <a href="${BASE}feedback/">report it</a>. <a href="${BASE}about/#scams">How we keep scams out</a></p>
-<aside class="promo" aria-labelledby="promo-h">
-<div><h2 id="promo-h">One resume. Every job.</h2>
-<p>Add your resume once and every role is ranked by how well it fits you. Matching runs in your browser; your resume is never uploaded.</p></div>
-<a class="btn solid" href="${BASE}resume/">Add my resume</a><span class="muted small">PDF · ~1 min</span>
-</aside>
+<h1>Find a job</h1>
+<p class="lede"><strong>${fmt(usJobs)}</strong> open jobs at <strong>${fmt(companies.size)}</strong> companies · <strong>${fmt(newThisWeek)}</strong> new this week</p>
+<p class="trust-line"><strong>Checked for scams.</strong> From company hiring pages, posted in the last ${MAX_AGE_DAYS} days. Never pay to apply; <a href="${BASE}feedback/">report it</a> if something looks off. <a href="${BASE}about/#scams">How we keep scams out</a></p>
+<aside class="promo" aria-labelledby="promo-h"><p><a id="promo-h" href="${BASE}resume/">Add your resume</a> to sort jobs by how well they fit you. It stays in your browser.</p></aside>
 </section></div>
 <section class="wrap board">
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
 <input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
-<label class="exact small" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1"> Exact title</label>
 <select id="region" name="region" aria-label="Where"><option value="us">United States + remote</option><option value="any">Everywhere</option></select>
-<button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">All filters</button>
+<button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">Filters</button>
 <button class="btn solid" type="submit">Search</button>
 </form>
-<p class="guide-line"><button type="button" class="btn ghost sm" id="guide-open" hidden>✦ Help me search</button><span class="muted small" id="guide-hint" hidden>Answer a few quick questions and we'll set the filters for you.</span></p>
 <dialog id="guide" aria-labelledby="guide-h"></dialog>
 <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
 <div class="quick searches" id="searches" role="group" aria-label="Saved searches" hidden></div>
@@ -256,6 +249,7 @@ const jobsBody = `
 <div class="layout">
 <aside class="filters" id="filters" aria-label="Filters">
 <div class="sheet-head"><strong>Filters</strong><button type="button" class="btn solid sm" id="filters-done">Show roles</button></div>
+<div class="filter-top"><button type="button" class="linkish" id="guide-open" hidden>Help me search</button><label class="opt" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1" form="search"><span>Exact title match</span></label></div>
 ${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite', 'unstated'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join(''))}
 ${group('posted', 'Posted', true, [['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
 ${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join(''))}
