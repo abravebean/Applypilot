@@ -3,14 +3,14 @@
  * skill dictionary, and what the fit report and interview practice say about licenses and kinds of work.
  */
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
-import { SKILLS_VERSION } from '@applypilot/core/ranking/skills.ts';
+import { SKILL_KIND, SKILLS_VERSION } from '@applypilot/core/ranking/skills.ts';
 import { describe, expect, it } from 'vitest';
 import { fitReport } from '../src/fit.ts';
 import { interviewPrep } from '../src/interview.ts';
 import { fullMatch, profileFromDraft, quickMatch, type MatchProfile } from '../src/match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../src/profile-refresh.ts';
 import { rowHtml } from '../src/render.ts';
-import { DEFAULT_FILTERS, facetCounts, matches, skillsFoundBy, sortJobs, type Job } from '../src/shared.ts';
+import { decodeIndex, DEFAULT_FILTERS, encodeIndex, facetCounts, INDEX_PRACTICES, matches, skillsFoundBy, sortJobs, type Job } from '../src/shared.ts';
 
 const today = '2026-12-09';
 const job = (over: Partial<Job>): Job => ({
@@ -209,5 +209,24 @@ describe('interview practice asks about a skill by its kind', () => {
 
   it('a tool: a time you used it, as before', () => {
     expect(questions('Requirements:\n- Advanced Excel')).toContain('Tell me about a time you used Excel. What was the situation, and what was the result?');
+  });
+});
+
+describe('skills in the index file', () => {
+  it('numbers skills into one table and keeps every tool and license but only the first kinds of work', () => {
+    const practices = [...SKILL_KIND].filter(([, kind]) => kind === 'practice').map(([name]) => name).slice(0, INDEX_PRACTICES + 2);
+    const skills = ['forklift', 'cdl', ...practices];
+    const file = JSON.parse(JSON.stringify(encodeIndex([job({ skills }), job({ id: 'x2', skills: ['forklift'] })], today)));
+    expect(file.skills.filter((s: string) => s === 'forklift')).toHaveLength(1);
+    const [first, second] = decodeIndex(file);
+    expect(first!.skills).toEqual(['forklift', 'cdl', ...practices.slice(0, INDEX_PRACTICES)]);
+    expect(second!.skills).toEqual(['forklift']);
+  });
+
+  it('still reads an older index whose skills are names joined by |', () => {
+    const file = JSON.parse(JSON.stringify(encodeIndex([job({ skills: ['forklift'] })], today)));
+    delete file.skills;
+    file.jobs[0][14] = 'forklift|osha';
+    expect(decodeIndex(file)[0]!.skills).toEqual(['forklift', 'osha']);
   });
 });

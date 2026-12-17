@@ -72,8 +72,13 @@ export interface IndexFile {
   /** Logo file per company, same order as companies ('' for none); absent in older indexes. */
   logos?: string[];
   places: string[];
+  /** Skill names; a row's skills column is their numbers in base 36, space-separated. Absent in older indexes (names joined by '|'). */
+  skills?: string[];
   jobs: Row[];
 }
+
+/** Kinds of work kept per job in the index (tools and licenses are all kept): keeps the list page small. */
+export const INDEX_PRACTICES = 8;
 
 const DAY = 86_400_000;
 const dayNum = (d: string) => (d ? Math.round(Date.parse(`${d}T00:00:00Z`) / DAY) : -1);
@@ -93,6 +98,13 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     }
     return i;
   };
+  const skills: string[] = [];
+  const skillIdx = new Map<string, number>();
+  const skillCol = (list: readonly string[]) => {
+    let practices = 0;
+    const kept = list.filter((s) => SKILL_KIND.get(s) !== 'practice' || ++practices <= INDEX_PRACTICES);
+    return kept.map((s) => idx(skillIdx, skills, s).toString(36)).join(' ');
+  };
   const rows: Row[] = jobs.map((j) => [
     j.id,
     j.title,
@@ -108,7 +120,7 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     j.pay?.max ?? 0,
     j.pay ? (j.pay.period === 'year' ? 1 : 2) : 0,
     dayNum(j.posted),
-    j.skills.join('|'),
+    skillCol(j.skills),
     j.yearsMin ?? -1,
     j.place ? idx(placeIdx, places, j.place) : -1,
     // Most jobs have one location: the column is left off rather than shipping 80k empty lists.
@@ -117,7 +129,7 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     ...(j.flags ? [j.flags] : []),
   ] as Row);
   const logoOf = new Map(jobs.filter((j) => j.logo).map((j) => [j.company, j.logo!]));
-  return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, jobs: rows };
+  return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, skills, jobs: rows };
 }
 
 export function decodeIndex(file: IndexFile): Job[] {
@@ -135,7 +147,7 @@ export function decodeIndex(file: IndexFile): Job[] {
     level: r[9] as Level,
     pay: r[12] ? { min: r[10], max: r[11], period: r[12] === 1 ? 'year' : 'hour' } : null,
     posted: numDay(r[13]),
-    skills: r[14] ? r[14].split('|') : [],
+    skills: !r[14] ? [] : file.skills ? r[14].split(' ').map((n: string) => file.skills![parseInt(n, 36)] ?? '').filter(Boolean) : r[14].split('|'),
     yearsMin: r[15] < 0 ? null : r[15],
     place: r[16] >= 0 ? (file.places[r[16]] ?? '') : '',
     otherPlaces: (Array.isArray(r[17]) ? r[17] : []).map((i) => file.places[i] ?? '').filter(Boolean),

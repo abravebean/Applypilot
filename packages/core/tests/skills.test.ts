@@ -227,3 +227,18 @@ describe('the vocabulary is well formed', () => {
     expect(SKILLS.filter((s) => vocab.has(s.name) && vocab.get(s.name) !== s.kind).map((s) => s.name)).toEqual([]);
   });
 });
+
+describe('loose spellings that read the wrong sense', () => {
+  // Made-up lines modelled on real postings where a practice was found that the posting does not ask for.
+  it.each([
+    ['You will help shape our roadmap with the founders.', 'product roadmap'],
+    ['Translating customer needs into clear plans.', 'translation'],
+    ['Presenting findings to leaders each quarter.', 'presentations'],
+    ['We value operational excellence in everything.', 'process improvement'],
+    ['Partner with our team on every escalation.', 'escalation management'],
+    ['Every customer journey matters to us; we map user journeys together.', 'wireframing'],
+    ['We stock office supplies and snacks.', 'office management'],
+  ])('%s does not count %s', (line, skill) => {
+    expect(findSkills(line).has(skill)).toBe(false);
+  });
+});

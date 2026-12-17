@@ -17,7 +17,8 @@ import { FileStore, liveJobs, MAX_AGE_DAYS, postedDay, readExclusions } from '@a
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
-import { postingSkills } from '@applypilot/core/ranking/score.ts';
+import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
+import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle } from './landing.ts';
@@ -65,7 +66,14 @@ const EXTENSION_URL = /^https:\/\/chromewebstore\.google\.com\//.test(process.en
 const SKILLS_OF = new Map<string, string[]>();
 function skillsOf(raw: IndexedJob): string[] {
   let found = SKILLS_OF.get(raw.id);
-  if (!found) SKILLS_OF.set(raw.id, (found = postingSkills(raw.title, raw.description, raw.company)));
+  if (!found) {
+    // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
+    // The index keeps only the first few kinds of work (encodeIndex); the job's own file keeps all.
+    const weight = askedSkills(raw.title, raw.description, [], raw.company);
+    const rank = (s: string) => (SKILL_KIND.get(s) === 'practice' ? 0 : 2) + (weight.get(s) ?? 0);
+    found = postingSkills(raw.title, raw.description, raw.company).sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
+    SKILLS_OF.set(raw.id, found);
+  }
   return found;
 }
 

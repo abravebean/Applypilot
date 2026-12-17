@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Matching for every line of work.** Nurses, drivers, cooks, sales reps and office staff now get real skill matches, not just software jobs: about 900 skills, licenses and certifications. Search by a skill ("forklift", "BLS") and each job says what it asks for. Your saved resume picks up the new skills on its own.
 - **No resume yet? Start one here.** On Add my resume, a few short questions (your jobs, including volunteer, school or family work, what you did, school and skills) make a resume from your own words, so matching, tailored resumes and the job fit report work for you too. Stays in your browser.
 - **Prepare for the interview** on every job page: practice questions based on what the posting asks for, and for each skill it asks about, the line from your resume to talk about (or a note that nothing on it mentions that skill yet). It opens by itself once you mark the job as an interview.
 - **Follow up** on My jobs: a week after you mark a job applied, a button writes a short, polite follow-up note for that job that you can edit and copy.

@@ -396,7 +396,7 @@ vpn: VPN
 sso: SSO | single sign-on
 iam: IAM | identity and access management | access management
 mdm: MDM | mobile device management | endpoint management
-help desk = helpdesk | service desk | desktop support | it support
+help desk = helpdesk | service desk | desktop support | IT support
 ticketing = ticketing system | support tickets
 troubleshooting = troubleshoot
 system administration = systems administration | sysadmin | systems administrator
@@ -425,7 +425,7 @@ owasp
 access control = badging | visitor management
 
 # ---- engineering and manufacturing
-lean: lean manufacturing | lean principles | lean methodology | lean methodologies | lean tools | lean practices | Lean
+lean: lean manufacturing | lean principles | lean methodology | lean methodologies | lean tools | lean practices
 six sigma = green belt | black belt | dmaic
 5s: 5S
 kaizen
@@ -442,7 +442,7 @@ ppap
 apqp
 bom: BOM | bill of materials
 mrp: MRP | material requirements planning
-blueprint reading = blueprints | blueprint | read blueprints | technical drawings | engineering drawings
+blueprint reading = blueprints | read blueprints | technical drawings | engineering drawings
 schematics = schematic | wiring diagrams | electrical schematics | schematic capture
 quality control = QC | quality inspection | visual inspection | first article inspection
 quality assurance = QA
@@ -505,7 +505,7 @@ hazardous materials = hazmat | hazardous waste | HAZWOPER
 warehouse = warehousing | warehouse operations | distribution center | fulfillment center
 shipping and receiving = shipping receiving
 picking and packing = pick and pack | order picking | pick pack | order fulfillment
-inventory management = inventory control | inventory | cycle counts | cycle counting | stock control | inventory tracking
+inventory management = inventory control | cycle counting | stock control | inventory tracking
 material handling
 loading and unloading = load and unload | unloading trucks | loading trucks
 delivery driving = delivery driver | route delivery | local deliveries
@@ -518,7 +518,7 @@ supply chain = supply chain management
 procurement = strategic sourcing | purchasing | purchase orders
 vendor management = supplier management | supplier relationships | vendor relations | vendor relationships
 demand planning = demand forecasting
-production planning = production scheduling | production control | capacity planning
+production planning = production scheduling | production control
 s&op = sales and operations planning
 dispatch = dispatching | dispatcher
 fleet management = fleet maintenance | fleet operations
@@ -527,7 +527,7 @@ freight = ltl | freight forwarding | bill of lading | freight brokerage
 customs = customs compliance | incoterms | customs brokerage | import/export
 facilities management = facilities maintenance | building maintenance | facility maintenance
 operations management = business operations | daily operations | day-to-day operations
-process improvement = process optimization | continuous improvement | process redesign | operational excellence | operational efficiency | streamline processes
+process improvement = process optimization | continuous improvement | process redesign | streamline processes
 project management = managing projects | project planning | project delivery | project execution | project plans | manage projects
 program management = technical program management | managing programs
 project coordination = coordinating projects | coordinate projects
@@ -549,14 +549,14 @@ erp = enterprise resource planning
 
 # ---- product
 product management = product ownership
-product roadmap = roadmap | roadmapping
+product roadmap = product roadmaps | roadmapping
 product strategy = product vision
 product requirements = PRD | user stories | acceptance criteria | product specs | requirements gathering | business requirements | functional requirements
-backlog management = backlog | backlog grooming | backlog refinement | sprint planning
+backlog management = backlog grooming | backlog refinement | sprint planning
 user research = customer research | user interviews | customer interviews | usability testing | usability studies | user testing | customer discovery
 product analytics = product metrics | success metrics | funnel analysis | cohort analysis
 product launch = launch planning
-pricing strategy = pricing models | pricing analysis | monetization
+pricing strategy = pricing models | pricing analysis
 gtm: GTM | go-to-market
 
 # ---- healthcare
@@ -683,7 +683,7 @@ consultative selling = solution selling | value selling | consultative sales | c
 meddic = meddpicc | spin selling
 negotiation = negotiating | contract negotiation | negotiation skills
 quota attainment = quota | sales targets | revenue targets | sales goals | sales quota
-pipeline management = sales pipeline | pipeline generation | pipeline development | building pipeline
+pipeline management = sales pipeline | pipeline generation | building pipeline
 territory management = territory planning
 upselling = upsell | cross-selling | cross-sell
 renewals = renewal | contract renewals
@@ -704,7 +704,7 @@ retail sales = sales associate | sales floor
 seo = search engine optimization | seo/sem | sem/seo
 sem: search engine marketing | paid search | PPC | pay-per-click | seo/sem | sem/seo
 paid social = social ads
-paid media = paid advertising | paid acquisition | digital advertising | media buying | programmatic
+paid media = paid advertising | paid acquisition | digital advertising | media buying | programmatic advertising
 social media = social media marketing | social media management | social media content | social media strategy | social channels
 content marketing = content strategy | content creation | content development | content calendar | editorial calendar
 copywriting = copywriter | writing copy
@@ -712,7 +712,7 @@ email marketing = email campaigns | newsletters | newsletter | lifecycle marketi
 marketing automation
 demand generation = demand gen
 product marketing = product positioning | product messaging | messaging and positioning | positioning and messaging
-brand marketing = branding | brand strategy | brand management | brand identity | brand guidelines | brand awareness
+brand marketing = brand strategy | brand management | brand identity | brand guidelines | brand awareness
 abm: ABM | account-based marketing
 growth marketing = performance marketing | user acquisition
 influencer marketing = influencers | creator partnerships
@@ -722,7 +722,7 @@ event planning = event coordination | planning events | event logistics | meetin
 public relations = media relations | press releases
 market research = competitive analysis | competitive intelligence | market analysis
 campaign management = marketing campaigns | campaign execution | campaign performance | integrated campaigns
-conversion rate optimization = landing pages | landing page optimization
+conversion rate optimization = landing page optimization | conversion optimization
 marketing analytics = marketing metrics | campaign analytics | marketing attribution
 digital marketing
 e-commerce = ecommerce | online store
@@ -744,7 +744,7 @@ live chat = chat support
 answering phones = phone support | multi-line phone | phone system | phone etiquette | switchboard | answer phones
 csat: CSAT | customer satisfaction | NPS | net promoter
 sla: SLA | service level agreement
-escalation management = escalations | escalation
+escalation management = handling escalations | managing escalations | customer escalations
 conflict resolution = de-escalation | conflict management | difficult customers | dispute resolution
 customer onboarding = client onboarding | onboarding new customers | customer implementation
 knowledge base = help center | help articles
@@ -754,7 +754,7 @@ data entry = entering data | data input
 
 # ---- HR and recruiting
 recruiting: recruiting experience | recruitment experience | full-cycle recruiting | full lifecycle recruiting | full-cycle recruitment | corporate recruiting | agency recruiting | high-volume recruiting | campus recruiting | university recruiting | executive search | talent acquisition experience | experience in talent acquisition | experience in recruiting
-candidate sourcing = sourcing candidates | talent sourcing | sourcing strategies | boolean search | passive candidates
+candidate sourcing = sourcing candidates | talent sourcing | boolean search | passive candidates
 technical recruiting = technical recruiter | engineering recruiting
 interviewing: conducting interviews | interview scheduling | candidate interviews | structured interviews | interviewing candidates | interview candidates
 employee relations = workplace investigations | employee investigations | labor relations
@@ -806,7 +806,7 @@ parent communication = parent conferences | family engagement | parent engagemen
 stem education = stem curriculum | stem teaching | stem programs
 montessori
 training facilitation = facilitation | facilitating training | workshop facilitation | train the trainer | delivering training | training delivery | instructor-led training | training sessions
-presentations = public speaking | presenting | presentation skills
+presentations = public speaking | presentation skills
 
 # ---- retail, food and hospitality
 cash handling = handling cash | cash drawer | cashier | cashiering | money handling | processing payments | handle cash
@@ -819,7 +819,7 @@ barista = latte art | espresso drinks | coffee drinks
 bartending = bartender | mixology | cocktails
 food service = table service | fine dining | serving food | waitstaff | waiter | waitress | restaurant server | serving guests | food and beverage | f&b | banquet | catering experience | catering events
 housekeeping = room attendant | room cleaning | laundry
-front desk = reception | receptionist | guest services | guest relations | concierge | greeting guests | greeting visitors | front office
+front desk = reception | receptionist | guest services | guest relations | greeting guests | greeting visitors
 reservations = reservation systems
 hospitality: hotel experience | hotel operations | hospitality industry | hospitality experience | resort experience | guest experience
 retail: retail experience | retail environment | retail store | store operations | retail operations | retail management | store management
@@ -829,11 +829,11 @@ staff scheduling = shift scheduling | employee scheduling | scheduling staff
 # ---- office and admin
 spreadsheets = spreadsheet
 calendar management = calendaring | managing calendars | manage calendars | complex calendars | scheduling meetings | meeting scheduling | calendar coordination
-travel arrangements = travel coordination | travel planning | booking travel | travel booking | travel logistics
+travel arrangements = travel coordination | booking travel | travel booking | travel logistics
 expense reports = expense report | expense reporting | expense management | processing expenses
 meeting minutes = meeting notes | taking minutes | note taking | meeting agendas
-records management = record keeping | recordkeeping | file management | document management | maintaining records | maintain records | document control | filing systems
-office management = office administration | office operations | office supplies | ordering supplies
+records management = record keeping | recordkeeping | document management | maintaining records | maintain records | document control | filing systems
+office management = office administration | office operations | ordering supplies
 executive support = executive assistant | c-suite support | supporting executives
 administrative support = administrative assistant | admin support | administrative duties | administrative tasks | clerical
 transcription = dictation
@@ -847,7 +847,7 @@ visual design
 graphic design
 product design
 design systems = design system | component library
-wireframing = wireframes | wireframe | mockups | mockup | user flows | user journeys | journey mapping | information architecture | storyboards | storyboarding
+wireframing = wireframes | wireframe | mockups | mockup | user flows | journey mapping | information architecture | storyboards | storyboarding
 typography
 motion design = motion graphics | 2d animation | 3d animation | character animation | animator
 illustration = digital illustration
@@ -884,7 +884,7 @@ incident reports = incident report | incident reporting | report writing
 law enforcement = police | corrections officer | correctional
 bilingual = multilingual | bi-lingual
 asl: ASL | american sign language | sign language
-translation = translator | translating | medical interpreter | language interpreter | interpreting services | interpretation services
+translation = translator | translating documents | medical interpreter | language interpreter | interpreting services | interpretation services
 `;
 
 const CREDENTIALS = `
