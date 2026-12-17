@@ -1,0 +1,85 @@
+import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import { classifyLines } from '@applypilot/core/ranking/sections.ts';
+import { findSkills, resumeSkillDefs } from '@applypilot/core/ranking/skills.ts';
+import { linesOf, requirementsOf } from './lab/requirements.ts';
+
+/**
+ * Interview practice for one job, made in the browser from the posting and the person's own resume.
+ * Questions come from fixed templates (they are practice questions, not ones the employer said it will ask).
+ * A resume line is offered only when it names the same skill as the ask, and is shown word for word: it is a line
+ * to talk about, never a claim that it proves the requirement. Nothing is stored.
+ */
+export interface PrepItem {
+  /** The posting's line, as written. */
+  ask: string;
+  question: string;
+  /** The skill both the ask and the line name, when there is one, spelled as the posting writes it. */
+  skill?: string;
+  /** True when the resume names the skill somewhere (skills list, summary, certifications, education) but no job or project line does. */
+  listedOnly?: boolean;
+  /** The person's own line that names that skill, verbatim, and where it is on their resume. */
+  line?: { text: string; where: string };
+}
+
+export const MAX_QUESTIONS = 6;
+
+const THEMES: Array<[RegExp, string]> = [
+  [/\b(lead|led|leading|manag(e|er|ing)|supervis|mentor|coach)/i, 'Tell me about a time you led people or a project. What did you do, and how did it turn out?'],
+  [/\b(customer|client|patient|guest|member|student)s?\b/i, 'Tell me about a time you helped a customer, patient or client who was upset or had a hard problem.'],
+  [/\b(communicat|present|writ(e|ing|ten)|explain|stakeholder)/i, 'Give an example of explaining something complicated to someone. How did you make sure they understood?'],
+  [/\b(team|collaborat|cross-functional|partner)/i, 'Tell me about a time you worked with others toward a shared goal. What was your part?'],
+  [/\b(fast-paced|deadline|prioriti|multitask|pressure|busy)/i, 'Tell me about a time you had too much to do. How did you decide what came first?'],
+  [/\b(detail|accura|quality|safety|complian|regulat)/i, 'Tell me about a time you caught a mistake or kept something safe and correct.'],
+  [/\b(problem|troubleshoot|analy[sz]|debug|solv|improv)/i, 'Walk me through a problem you solved. How did you find the cause, and what changed after?'],
+];
+
+/** The skill as the posting writes it ("SQL", not "sql"), when it appears there word for word. */
+function asWritten(ask: string, skill: string): string {
+  const i = ask.toLowerCase().indexOf(skill);
+  return i >= 0 ? ask.slice(i, i + skill.length) : skill;
+}
+
+/** Everyone gets these; they don't depend on the posting. */
+export function standardQuestions(company: string): string[] {
+  return ['Tell me about yourself.', `Why do you want to work at ${company}?`, 'What is a strength you would bring, and something you are working to get better at?'];
+}
+
+export function interviewPrep(description: string, master: MasterResume | null): PrepItem[] {
+  const asks = requirementsOf(classifyLines(linesOf(description)));
+  const extra = master ? resumeSkillDefs(master.skills.flatMap((g) => g.items)) : [];
+  const lines = master
+    ? [
+        ...master.experience.flatMap((e) => e.bullets.map((b) => ({ text: b.text, where: [e.title, e.company].filter(Boolean).join(', ') }))),
+        ...master.projects.flatMap((p) => p.bullets.map((b) => ({ text: b.text, where: p.name }))),
+      ].map((l) => ({ ...l, skills: findSkills(l.text, extra) }))
+    : [];
+  const anywhere = master
+    ? findSkills([...master.summaries.map((x) => x.text), ...master.skills.flatMap((g) => g.items), ...master.certifications, ...master.education.map((e) => e.line)].join('\n'), extra)
+    : new Set<string>();
+  const out: PrepItem[] = [];
+  const usedSkills = new Set<string>();
+  const usedQuestions = new Set<string>();
+  for (const { text: ask } of asks) {
+    if (out.length >= MAX_QUESTIONS) break;
+    // The ask's first skill not already asked about: one question per skill.
+    const skill = [...findSkills(ask, extra)].find((s) => !usedSkills.has(s));
+    let question: string;
+    if (skill) question = `Tell me about a time you used ${asWritten(ask, skill)}. What was the situation, and what was the result?`;
+    else {
+      const theme = THEMES.find(([re]) => re.test(ask));
+      if (!theme || usedQuestions.has(theme[1])) continue;
+      question = theme[1];
+    }
+    if (usedQuestions.has(question)) continue;
+    usedQuestions.add(question);
+    if (skill) usedSkills.add(skill);
+    const line = skill ? lines.find((l) => l.skills.has(skill)) : undefined;
+    out.push({
+      ask,
+      question,
+      ...(skill ? { skill: asWritten(ask, skill) } : {}),
+      ...(line ? { line: { text: line.text, where: line.where } } : skill && anywhere.has(skill) ? { listedOnly: true } : {}),
+    });
+  }
+  return out;
+}
