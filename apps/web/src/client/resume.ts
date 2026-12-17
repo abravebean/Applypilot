@@ -2,15 +2,23 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/onboard/parse-resume.ts';
 import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
+import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
 import { DATE, resumeProblems } from '../resume-checks.ts';
 import { boot, deleteEverything, getGoogle, getProfile, getResume, saveGoogle, saveProfile, saveResume } from './local.ts';
 import { showGoogleButton } from './google.ts';
-import { draftFromForm, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
+import { draftFromEdit, draftFromForm, formFromMaster, limitsFor, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
+import { resumeTips, type ResumeTip } from '@applypilot/core/onboard/resume-tips.ts';
+import { fullResume } from '@applypilot/core/tailoring/validator.ts';
 
 const { base, google } = boot();
 const root = document.getElementById('resume-root')!;
 const MAX_BYTES = 10 * 1024 * 1024;
+const NO_STORAGE = 'This browser isn’t letting the site save anything (private window or storage turned off).';
+/** True while the resume on screen is the one saved in this browser (so a change to it is saved right away). */
+let inBrowser = false;
+/** A new screen starts at its top: the long form's buttons are far down the page. */
+const toTop = () => window.scrollTo(0, 0);
 
 /** Optional: fill name and email from Google first. Google's script loads only after this button is pressed. */
 function googleBox(): string {
@@ -58,8 +66,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
       const word = bytes[0] === 0x50 && bytes[1] === 0x4b;
       const lines = word ? textLines((await (await import('../docx.ts')).docxLines(bytes)).join('\n')) : await pdfLines(bytes);
       if (lines.length < 3) return pickView(word ? 'No text found in that Word file. Paste your resume as text instead.' : 'No text found in that PDF (it may be a scanned image). Paste your resume as text instead.');
-      const draft = parseResume(lines);
-      reviewView(profileFromDraft(draft), false, draft.master);
+      fresh(parseResume(lines));
     } catch {
       pickView('That file couldn’t be read. Save it as PDF or Word (.docx), or paste the text.');
     }
@@ -68,45 +75,82 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
   root.querySelector('#use-text')!.addEventListener('click', () => {
     const text = root.querySelector<HTMLTextAreaElement>('#paste')!.value;
     if (text.trim().length < 40) return pickView('Paste the whole resume: job titles, dates and skills.');
-    const draft = parseResume(textLines(text));
-    reviewView(profileFromDraft(draft), false, draft.master);
+    fresh(parseResume(textLines(text)));
   });
 }
 
-/** One job on the start form; the first is open, the others are folded until needed. */
-function jobFields(i: number): string {
-  const f = (name: string, label: string, attrs = '') => `<label>${label}<input name="${name}-${i}" ${attrs}></label>`;
-  return `<details class="start-job"${i === 0 ? ' open' : ''}><summary>${i === 0 ? 'Your most recent job' : `Another job (${i + 1})`}</summary>
-<p class="muted small">Volunteer, school and family work count too.</p>
-${f('title', 'Job title', 'placeholder="Cashier" autocomplete="organization-title"')}${f('company', 'Where', 'placeholder="Corner Mart"')}${f('location', 'City <span class="muted small">(optional)</span>', 'placeholder="Tulsa, OK"')}
-<div class="dates">${f('start', 'Started', 'type="month" placeholder="Jun 2021"')}${f('end', 'Ended', 'type="month" placeholder="Jun 2023"')}<label class="check"><input type="checkbox" name="now-${i}"> I still work here</label></div>
-<label>What you did <span class="muted small">(one per line, e.g. “Served 200 customers a day”)</span><textarea name="did-${i}" rows="4"></textarea></label></details>`;
+/** A resume just read or typed: shown for checking, and not saved until the person says so. */
+function fresh(draft: ReturnType<typeof parseResume>) {
+  inBrowser = false;
+  reviewView(profileFromDraft(draft), false, draft.master);
 }
 
-/** "No resume yet?": a short form in the person's own words, read into the same draft a resume file gives. */
-function startView() {
+/** A resume being changed on the form: what it holds now, and whether it is already saved in this browser. */
+interface Editing {
+  master: MasterResume;
+  profile: MatchProfile;
+  saved: boolean;
+  /** The field a checkup tip pointed at: a field's name, or `job:<n>` / `dates:<n>`. */
+  focus?: string;
+}
+
+/** One job on the form; the first is open, the others are folded until needed. Filled in when a resume is being edited. */
+function jobFields(i: number, job?: StartJob, open = i === 0): string {
+  const f = (name: string, label: string, attrs = '', value = '') => `<label>${label}<input name="${name}-${i}" ${attrs} value="${esc(value)}"></label>`;
+  // A month picker holds a month. A year alone, as some resumes give, is kept as typed in a plain box.
+  const date = (name: string, label: string, hint: string, value = '') => f(name, label, /^(\d{4}-\d{2})?$/.test(value) ? `type="month" placeholder="${hint}"` : `placeholder="${hint} or 2021"`, value);
+  const title = job ? [job.title, job.company].filter(Boolean).join(' at ') : '';
+  return `<details class="start-job"${open ? ' open' : ''}><summary>${title ? esc(title) : i === 0 ? 'Your most recent job' : `Another job (${i + 1})`}</summary>
+<p class="muted small">Volunteer, school and family work count too.</p>
+${f('title', 'Job title', 'placeholder="Cashier" autocomplete="organization-title"', job?.title)}${f('company', 'Where', 'placeholder="Corner Mart"', job?.company)}${f('location', 'City <span class="muted small">(optional)</span>', 'placeholder="Tulsa, OK"', job?.location)}
+<div class="dates">${date('start', 'Started', 'Jun 2021', job?.start)}${date('end', 'Ended', 'Jun 2023', job?.end)}<label class="check"><input type="checkbox" name="now-${i}"${job?.now ? ' checked' : ''}> I still work here</label></div>
+<label>What you did <span class="muted small">(one per line, e.g. “Served 200 customers a day”)</span><textarea name="did-${i}" rows="${Math.max(4, (job?.did.split('\n').length ?? 0) + 1)}">${esc(job?.did ?? '')}</textarea></label></details>`;
+}
+
+/**
+ * "No resume yet?": a short form in the person's own words, read into the same draft a resume file gives.
+ * The same form, filled in, changes a resume that is already here (typed or read from a file).
+ */
+function startView(edit?: Editing) {
   const g = getGoogle();
+  const was = edit ? formFromMaster(edit.master) : null;
+  const jobCount = edit ? limitsFor(edit.master).jobs : MAX_JOBS;
+  const focusJob = Number(edit?.focus?.match(/^(?:job|dates):(\d+)$/)?.[1] ?? -1);
+  const kept = edit ? [edit.master.projects.length && 'projects', edit.master.certifications.length && 'certifications'].filter(Boolean).join(' and ') : '';
   root.innerHTML = `<form class="card review" id="start-form">
-<p class="lede">Fill in what you can. You can fix it next.</p>
+<p class="lede">${edit ? 'Change anything. Your words stay exactly as you type them.' : 'Fill in what you can. You can fix it next.'}</p>
+${kept ? `<p class="muted small">Your ${kept} stay as they are.</p>` : ''}
 <fieldset><legend>About you</legend>
-<label>Name<input name="name" required autocomplete="name" value="${esc(g?.name ?? '')}"></label>
-<label>Email<input name="email" type="email" autocomplete="email" value="${esc(g?.email ?? '')}"></label>
-<label>Phone<input name="phone" autocomplete="tel"></label>
-<label>City and state<input name="location" placeholder="Tulsa, OK" autocomplete="address-level2"></label>
-<label>A sentence about you <span class="muted small">(optional; the top of your resume)</span><textarea name="summary" rows="2" placeholder="Dependable team member with two years in retail."></textarea></label></fieldset>
-<fieldset><legend>Work</legend>${Array.from({ length: MAX_JOBS }, (_, i) => jobFields(i)).join('')}</fieldset>
+<label>Name<input name="name" required autocomplete="name" value="${esc(was?.name ?? g?.name ?? '')}"></label>
+<label>Email<input name="email" type="email" autocomplete="email" value="${esc(was?.email ?? g?.email ?? '')}"></label>
+<label>Phone<input name="phone" autocomplete="tel" value="${esc(was?.phone ?? '')}"></label>
+<label>City and state<input name="location" placeholder="Tulsa, OK" autocomplete="address-level2" value="${esc(was?.location ?? '')}"></label>
+<label>A sentence about you <span class="muted small">(optional; the top of your resume)</span><textarea name="summary" rows="${was && was.summary.length > 160 ? 4 : 2}" placeholder="Dependable team member with two years in retail.">${esc(was?.summary ?? '')}</textarea></label></fieldset>
+<fieldset><legend>Work</legend>${Array.from({ length: jobCount }, (_, i) => jobFields(i, was?.jobs[i], i === 0 || i === focusJob)).join('')}</fieldset>
 <fieldset><legend>School and skills</legend>
-<label>School, training or certificates <span class="muted small">(one per line)</span><textarea name="education" rows="2" placeholder="Central High School, diploma, 2021"></textarea></label>
-<label>Skills <span class="muted small">(separate with commas)</span><input name="skills" placeholder="Cash handling, customer service, Spanish"></label></fieldset>
+<label>School, training or certificates <span class="muted small">(one per line)</span><textarea name="education" rows="${Math.max(2, (was?.education.split('\n').length ?? 0) + 1)}" placeholder="Central High School, diploma, 2021">${esc(was?.education ?? '')}</textarea></label>
+<label>Skills <span class="muted small">(separate with commas)</span><input name="skills" placeholder="Cash handling, customer service, Spanish" value="${esc(was?.skills ?? '')}"></label></fieldset>
 <p class="error" role="alert" id="start-err" hidden></p>
-<div class="row-actions"><button class="btn solid" type="submit">Next: check it</button><button class="btn ghost" type="button" id="back">Back</button></div></form>`;
-  root.querySelector('#back')!.addEventListener('click', () => pickView());
+<div class="row-actions"><button class="btn solid" type="submit">${edit ? (edit.saved ? 'Save changes' : 'Done') : 'Next: check it'}</button><button class="btn ghost" type="button" id="back">${edit ? 'Cancel' : 'Back'}</button></div></form>`;
+  root.querySelector('#back')!.addEventListener('click', () => {
+    if (edit) reviewView(edit.profile, false, edit.master);
+    else pickView();
+    toTop();
+  });
+  // A checkup tip opens the form at the box that fixes it.
+  const name = edit?.focus?.replace(/^job:/, 'did-').replace(/^dates:/, 'start-');
+  const field = name ? root.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`) : null;
+  if (field) {
+    field.focus();
+    field.scrollIntoView({ block: 'center' });
+  } else toTop();
   root.querySelector<HTMLFormElement>('#start-form')!.addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(e.target as HTMLFormElement);
     const v = (k: string) => String(fd.get(k) ?? '');
-    const jobs: StartJob[] = Array.from({ length: MAX_JOBS }, (_, i) => ({ title: v(`title-${i}`), company: v(`company-${i}`), location: v(`location-${i}`), start: v(`start-${i}`), end: v(`end-${i}`), now: fd.get(`now-${i}`) === 'on', did: v(`did-${i}`) }));
-    const draft = draftFromForm({ name: v('name'), email: v('email'), phone: v('phone'), location: v('location'), summary: v('summary'), jobs, education: v('education'), skills: v('skills') });
+    const jobs: StartJob[] = Array.from({ length: jobCount }, (_, i) => ({ title: v(`title-${i}`), company: v(`company-${i}`), location: v(`location-${i}`), start: v(`start-${i}`), end: v(`end-${i}`), now: fd.get(`now-${i}`) === 'on', did: v(`did-${i}`) }));
+    const input = { name: v('name'), email: v('email'), phone: v('phone'), location: v('location'), summary: v('summary'), jobs, education: v('education'), skills: v('skills') };
+    const draft = edit ? draftFromEdit(edit.master, input) : draftFromForm(input);
     // Nothing typed is dropped quietly: a half-filled job or a missing name is shown here, with the form kept as typed.
     if (draft.warnings.length) {
       const err = root.querySelector<HTMLElement>('#start-err')!;
@@ -115,14 +159,61 @@ function startView() {
       err.scrollIntoView({ block: 'center' });
       return;
     }
-    reviewView(profileFromDraft(draft), false, draft.master);
+    if (edit) {
+      const profile = profileAfterEdit(edit.profile, edit.master, draft.master);
+      // A resume that was already saved is saved again right away; a new one still waits for "Save and see matches".
+      if (edit.saved && !(saveProfile(profile) && saveResume({ v: 1, master: draft.master }))) return void alert(NO_STORAGE);
+      reviewView(profile, edit.saved, draft.master);
+    } else fresh(draft);
+    toTop();
   });
+}
+
+/** How many checkup tips show at once: fix these and the next ones appear. */
+const TIPS_SHOWN = 4;
+
+/** "Your resume": download it, change it, and the checkup's quick fixes. Each fix opens the form at the right box. */
+function kitHtml(m: MasterResume): string {
+  const tips = resumeTips(m).slice(0, TIPS_SHOWN);
+  const quote = (t: ResumeTip) => (t.line ? `<q>${esc(t.line.length > 70 ? `${t.line.slice(0, 69).trimEnd()}…` : t.line)}</q>${t.more ? ` <span class="muted">+${t.more} more</span>` : ''}<br>` : '');
+  return `<section class="card kit" aria-labelledby="kit-h"><h2 id="kit-h">Your resume</h2>
+<div class="row-actions"><button class="btn solid" type="button" id="kit-pdf">Download PDF</button><button class="btn ghost" type="button" id="kit-edit">Edit</button></div>
+<p class="small" id="kit-note" role="status"></p>
+${
+  tips.length
+    ? `<h3 class="kit-fix">Quick fixes</h3><ul class="tips">${tips.map((t) => `<li><button type="button" class="tip" data-tip="${esc(t.field)}">${quote(t)}${esc(t.text)}</button></li>`).join('')}</ul>`
+    : '<p class="ok small" id="kit-ok">✓ Looks good. Nothing to fix.</p>'
+}</section>`;
+}
+
+let pdfUrl = '';
+/** The whole resume as a PDF, made in this browser and saved to the device. */
+async function downloadPdf(m: MasterResume, button: HTMLButtonElement, note: HTMLElement) {
+  button.disabled = true;
+  note.textContent = 'Making your PDF…';
+  try {
+    const { renderResumePdf, resumeFileName } = await import('@applypilot/core/tailoring/resume-pdf.ts');
+    const { pdf, pages } = await renderResumePdf(fullResume(m));
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    pdfUrl = URL.createObjectURL(new Blob([pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+    const file = resumeFileName(m.contact.name);
+    // The link stays on the page, for browsers that don't start a download by themselves.
+    note.innerHTML = `Downloaded${pages > 1 ? ` (${pages} pages)` : ''}. <a href="${esc(pdfUrl)}" download="${esc(file)}">Get it again</a>${pages > 1 ? '<br>Each job page can make a one-page version for that job.' : ''}`;
+    note.querySelector('a')!.click();
+  } catch {
+    note.textContent = 'The PDF couldn’t be made. Refresh the page and try again.';
+  }
+  button.disabled = false;
 }
 
 function reviewView(p: MatchProfile, saved = false, master: MasterResume | null = getResume()?.master ?? null) {
   let skills = [...p.skills];
+  // Google's name and email fill what the resume leaves blank, here as in the fields below.
+  const g = getGoogle();
+  const shown = master && { ...master, contact: { ...master.contact, name: master.contact.name || g?.name || '', email: master.contact.email || g?.email || '' } };
   root.innerHTML = `
 ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
+${shown ? kitHtml(shown) : ''}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
 <fieldset><legend>Skills on your resume</legend><p class="muted small">Grouped by where they appear on your resume. Tap a skill to remove it.</p><div class="tags" id="skills"></div>
@@ -199,23 +290,34 @@ ${tailorFields(master, saved)}
     root.innerHTML = `<p class="ok" role="status">Deleted. Nothing from your resume is stored here any more.</p>`;
     setTimeout(() => pickView(), 1500);
   });
-  root.querySelector<HTMLFormElement>('#review')!.addEventListener('submit', (e) => {
+  const form = root.querySelector<HTMLFormElement>('#review')!;
+  /** The profile as the form has it now, saved or not. */
+  const readProfile = (fd: FormData): MatchProfile => ({
+    v: 1,
+    titles: String(fd.get('titles') ?? '').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 10),
+    // Skills the person removed are dropped; skills they typed are kept as their own words.
+    skillItems: [...new Set([...p.skillItems.filter((i) => skills.includes(i.toLowerCase()) || skills.some((s) => i.toLowerCase().includes(s))), ...skills.filter((s) => !p.skills.includes(s))])],
+    skills,
+    years: Math.max(0, Math.min(60, Number(fd.get('years')) || 0)),
+    states: [...new Set(fd.getAll('state').map(String).filter((s) => s in STATE_NAMES))],
+    remoteOk: fd.get('remote') === 'on',
+  });
+  if (master) {
+    // Both use the resume as the fields below have it now, so nothing typed there is left behind.
+    const now = () => withEdits(master, new FormData(form));
+    const edit = (focus?: string) => startView({ master: now(), profile: readProfile(new FormData(form)), saved: inBrowser, ...(focus ? { focus } : {}) });
+    root.querySelector('#kit-edit')!.addEventListener('click', () => edit());
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-tip]')) b.addEventListener('click', () => edit(b.dataset.tip));
+    const pdf = root.querySelector<HTMLButtonElement>('#kit-pdf')!;
+    pdf.addEventListener('click', () => void downloadPdf(now(), pdf, root.querySelector<HTMLElement>('#kit-note')!));
+  }
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target as HTMLFormElement);
-    const states = fd.getAll('state').map(String).filter((s) => s in STATE_NAMES);
-    const next: MatchProfile = {
-      v: 1,
-      titles: String(fd.get('titles') ?? '').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 10),
-      // Skills the person removed are dropped; skills they typed are kept as their own words.
-      skillItems: [...new Set([...p.skillItems.filter((i) => skills.includes(i.toLowerCase()) || skills.some((s) => i.toLowerCase().includes(s))), ...skills.filter((s) => !p.skills.includes(s))])],
-      skills,
-      years: Math.max(0, Math.min(60, Number(fd.get('years')) || 0)),
-      states: [...new Set(states)],
-      remoteOk: fd.get('remote') === 'on',
-    };
+    const fd = new FormData(form);
+    const next = readProfile(fd);
     const nextMaster = master ? withEdits(master, fd) : null;
     if (!saveProfile(next) || (nextMaster && !saveResume({ v: 1, master: nextMaster }))) {
-      alert('This browser isn’t letting the site save anything (private window or storage turned off).');
+      alert(NO_STORAGE);
       return;
     }
     // The button says "Save and see matches", so it goes straight to them (ranked for this resume).
@@ -282,5 +384,7 @@ function withEdits(m: MasterResume, fd: FormData): MasterResume {
 }
 
 const existing = getProfile();
-if (existing) reviewView(existing);
-else pickView();
+if (existing) {
+  inBrowser = true;
+  reviewView(existing);
+} else pickView();

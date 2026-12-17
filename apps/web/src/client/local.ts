@@ -41,13 +41,17 @@ export const getResume = (): StoredResume | null => {
 };
 export const saveResume = (r: StoredResume) => write(KEYS.resume, r);
 
-export type TrackState = 'saved' | 'applied' | 'interview';
+/** Where a job stands for this person. `closed` is shown as "Not selected": turned down, or given up on. */
+export const TRACK_STATES = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
+export type TrackState = (typeof TRACK_STATES)[number];
 export interface Tracked {
   state: TrackState;
   /** Enough to show the job after it leaves the index. */
   job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & { url?: string };
   /** yyyy-mm-dd the state was set. */
   day: string;
+  /** yyyy-mm-dd they applied, kept once the job moves on to an interview, an offer or "Not selected". */
+  applied?: string;
   /** The person's own notes, and the date of their next step (yyyy-mm-dd). */
   notes?: string;
   next?: string;
@@ -114,8 +118,9 @@ export function restoreBackup(data: unknown): number {
   if (tracked && typeof tracked === 'object') {
     const ok: Record<string, Tracked> = {};
     for (const [id, t] of Object.entries(tracked as Record<string, Tracked>)) {
-      if (/^[0-9a-z]{6,20}$/.test(id) && t && ['saved', 'applied', 'interview'].includes(t.state) && typeof t.day === 'string' && t.job && typeof t.job.title === 'string' && typeof t.job.company === 'string') {
-        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: typeof t.next === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.next) ? t.next : undefined };
+      if (/^[0-9a-z]{6,20}$/.test(id) && t && TRACK_STATES.includes(t.state) && typeof t.day === 'string' && t.job && typeof t.job.title === 'string' && typeof t.job.company === 'string') {
+        const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied) };
         n++;
       }
     }

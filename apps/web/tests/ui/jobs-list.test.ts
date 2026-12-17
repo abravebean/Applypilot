@@ -4,7 +4,7 @@
  */
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { base, launch, listReady, open } from './browser.ts';
+import { addResume, base, launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -207,6 +207,25 @@ describe('jobs list', () => {
     await page.fill('#q', 'nurse');
     await listReady(page);
     expect(requests.filter((u) => u.includes('/d/'))).toEqual([]);
+    await clean();
+  });
+
+  it('stays light with a resume: the list and a job page never load the resume reader', async () => {
+    const { page, requests, clean } = await open(browser, '/');
+    await addResume(page);
+    const before = requests.length;
+    await page.reload();
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const scripts = [...new Set(requests.slice(before).filter((u) => u.endsWith('.js')))];
+    expect(scripts.length).toBeGreaterThan(2);
+    // A sentence only the resume reader says: matching reads the saved profile and needs none of it.
+    for (const u of scripts) expect((await (await page.request.get(u)).text()).includes('no bullet points found under this role'), u).toBe(false);
+    // The check itself works: the resume page does load it.
+    const resumeJs = await (await page.request.get(`${base()}/assets/resume.js`)).text();
+    const chunks = [resumeJs, ...(await Promise.all([...resumeJs.matchAll(/from"\.\/(chunk-[A-Z0-9]+\.js)"/g)].map(async (m) => (await page.request.get(`${base()}/assets/${m[1]}`)).text())))];
+    expect(chunks.some((t) => t.includes('no bullet points found under this role'))).toBe(true);
     await clean();
   });
 });

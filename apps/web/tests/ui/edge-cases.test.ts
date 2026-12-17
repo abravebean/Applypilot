@@ -94,6 +94,28 @@ describe('edge cases', () => {
     await clean();
   });
 
+  it('a keyword added on the job page counts in the match too, here and on the jobs list', async () => {
+    const { page, clean } = await open(browser, '');
+    await addResume(page);
+    await page.goto(`${base()}/?q=accountant`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const fit = async () => Number((await page.locator('#fit-h .match').textContent())!.replace('%', ''));
+    const before = await fit();
+    await page.click('.kw-box [data-kw="excel"]');
+    await page.selectOption('#kw-where', 'skills');
+    await page.click('#kw-form [type=submit]');
+    await page.waitForSelector(`#kw-note:has-text("Added")`);
+    const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.profile.v1')!));
+    expect(profile.skillItems).toContain('excel');
+    expect(profile.skills).toContain('excel');
+    // What they chose on the resume page is untouched.
+    expect(profile.titles).toEqual(['Registered Nurse, ICU', 'Barista']);
+    expect(await fit()).toBeGreaterThan(before);
+    await clean();
+  });
+
   it('pressing Save while a resume is being tailored doesn\'t interrupt it', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);

@@ -334,31 +334,51 @@ describe('saved jobs export', () => {
   it('starts with a byte-order mark and a header so Excel reads it as UTF-8 columns', () => {
     const csv = trackedCsv(tracked, site);
     expect(csv.startsWith('﻿')).toBe(true);
-    expect(rows(csv)[0]).toBe('Status,Date,Title,Company,Location,Apply link,ApplyPilot page');
+    expect(rows(csv)[0]).toBe('Status,Date,Title,Company,Location,Apply link,ApplyPilot page,Applied on');
   });
 
   it('lists applied jobs first, then saved, newest first, like the saved page', () => {
     const r = rows(trackedCsv(tracked, site));
     expect(r.slice(1).map((l) => l.split(',')[0])).toEqual(['Applied', 'Saved', 'Saved']);
     expect(r[2]).toContain('2026-12-05');
-    expect(r[3]).toBe('Saved,2026-12-01,Registered Nurse,Hope Hospital,"Dallas, TX",https://boards.example.com/1,https://applypilot.kevinvtran.dev/job/?id=s1');
+    expect(r[3]).toBe('Saved,2026-12-01,Registered Nurse,Hope Hospital,"Dallas, TX",https://boards.example.com/1,https://applypilot.kevinvtran.dev/job/?id=s1,');
   });
 
   it('quotes commas, quotes and line breaks', () => {
-    expect(trackedCsv(tracked, site)).toContain('Applied,2026-12-03,"Data Analyst, ""Senior""","Acme, Inc.","Austin, TX\nRemote",,https://applypilot.kevinvtran.dev/job/?id=a1');
+    expect(trackedCsv(tracked, site)).toContain('Applied,2026-12-03,"Data Analyst, ""Senior""","Acme, Inc.","Austin, TX\nRemote",,https://applypilot.kevinvtran.dev/job/?id=a1,2026-12-03');
   });
 
   it('job-board text never becomes a spreadsheet formula, and only https links are kept', () => {
     const line = rows(trackedCsv(tracked, site))[2]!;
-    expect(line).toBe(`Saved,2026-12-05,"'=HYPERLINK(""https://evil.example"",""click"")",'+Evil,'@home,,https://applypilot.kevinvtran.dev/job/?id=s2`);
+    expect(line).toBe(`Saved,2026-12-05,"'=HYPERLINK(""https://evil.example"",""click"")",'+Evil,'@home,,https://applypilot.kevinvtran.dev/job/?id=s2,`);
   });
 
   it('a leading minus, tab or carriage return is neutralized too', () => {
     const t: Record<string, Tracked> = { x: { state: 'saved', day: '2026-12-02', job: { id: 'x', title: '\t=1', company: '-1+2', location: '\r=3' } } };
-    expect(rows(trackedCsv(t, site))[1]).toBe(`Saved,2026-12-02,'\t=1,'-1+2,"'\r=3",,https://applypilot.kevinvtran.dev/job/?id=x`);
+    expect(rows(trackedCsv(t, site))[1]).toBe(`Saved,2026-12-02,'\t=1,'-1+2,"'\r=3",,https://applypilot.kevinvtran.dev/job/?id=x,`);
   });
 
   it('is just the header when nothing is tracked', () => {
-    expect(rows(trackedCsv({}, site))).toEqual(['Status,Date,Title,Company,Location,Apply link,ApplyPilot page']);
+    expect(rows(trackedCsv({}, site))).toEqual(['Status,Date,Title,Company,Location,Apply link,ApplyPilot page,Applied on']);
+  });
+
+  it('puts offers and interviews first and "Not selected" last, and keeps the day they applied', () => {
+    const job = (id: string) => ({ id, title: 'Cook', company: 'Diner', location: '' });
+    const t: Record<string, Tracked> = {
+      c: { state: 'closed', day: '2026-12-09', applied: '2026-12-01', job: job('c') },
+      s: { state: 'saved', day: '2026-12-10', job: job('s') },
+      i: { state: 'interview', day: '2026-12-08', applied: '2026-12-02', job: job('i') },
+      o: { state: 'offer', day: '2026-12-07', applied: '2026-11-20', job: job('o') },
+      // Moved to Interview before the applied day was kept: the day isn't known, so the cell stays empty.
+      old: { state: 'interview', day: '2026-12-03', job: job('old') },
+    };
+    const cells = rows(trackedCsv(t, site)).slice(1).map((l) => l.split(','));
+    expect(cells.map((c) => [c[0], c[1], c[7]])).toEqual([
+      ['Offer', '2026-12-07', '2026-11-20'],
+      ['Interview', '2026-12-08', '2026-12-02'],
+      ['Interview', '2026-12-03', ''],
+      ['Saved', '2026-12-10', ''],
+      ['Not selected', '2026-12-09', '2026-12-01'],
+    ]);
   });
 });
