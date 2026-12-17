@@ -5,6 +5,7 @@
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 
 export { FIELD_LABELS };
 export const FIELDS = Object.keys(FIELD_LABELS) as Field[];
@@ -71,8 +72,13 @@ export interface IndexFile {
   /** Logo file per company, same order as companies ('' for none); absent in older indexes. */
   logos?: string[];
   places: string[];
+  /** Skill names; a row's skills column is their numbers in base 36, space-separated. Absent in older indexes (names joined by '|'). */
+  skills?: string[];
   jobs: Row[];
 }
+
+/** Kinds of work kept per job in the index (tools and licenses are all kept): keeps the list page small. */
+export const INDEX_PRACTICES = 8;
 
 const DAY = 86_400_000;
 const dayNum = (d: string) => (d ? Math.round(Date.parse(`${d}T00:00:00Z`) / DAY) : -1);
@@ -92,6 +98,13 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     }
     return i;
   };
+  const skills: string[] = [];
+  const skillIdx = new Map<string, number>();
+  const skillCol = (list: readonly string[]) => {
+    let practices = 0;
+    const kept = list.filter((s) => SKILL_KIND.get(s) !== 'practice' || ++practices <= INDEX_PRACTICES);
+    return kept.map((s) => idx(skillIdx, skills, s).toString(36)).join(' ');
+  };
   const rows: Row[] = jobs.map((j) => [
     j.id,
     j.title,
@@ -107,7 +120,7 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     j.pay?.max ?? 0,
     j.pay ? (j.pay.period === 'year' ? 1 : 2) : 0,
     dayNum(j.posted),
-    j.skills.join('|'),
+    skillCol(j.skills),
     j.yearsMin ?? -1,
     j.place ? idx(placeIdx, places, j.place) : -1,
     // Most jobs have one location: the column is left off rather than shipping 80k empty lists.
@@ -116,7 +129,7 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     ...(j.flags ? [j.flags] : []),
   ] as Row);
   const logoOf = new Map(jobs.filter((j) => j.logo).map((j) => [j.company, j.logo!]));
-  return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, jobs: rows };
+  return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, skills, jobs: rows };
 }
 
 export function decodeIndex(file: IndexFile): Job[] {
@@ -134,7 +147,7 @@ export function decodeIndex(file: IndexFile): Job[] {
     level: r[9] as Level,
     pay: r[12] ? { min: r[10], max: r[11], period: r[12] === 1 ? 'year' : 'hour' } : null,
     posted: numDay(r[13]),
-    skills: r[14] ? r[14].split('|') : [],
+    skills: !r[14] ? [] : file.skills ? r[14].split(' ').map((n: string) => file.skills![parseInt(n, 36)] ?? '').filter(Boolean) : r[14].split('|'),
     yearsMin: r[15] < 0 ? null : r[15],
     place: r[16] >= 0 ? (file.places[r[16]] ?? '') : '',
     otherPlaces: (Array.isArray(r[17]) ? r[17] : []).map((i) => file.places[i] ?? '').filter(Boolean),
@@ -247,7 +260,7 @@ export const yearlyPay = (p: Job['pay']) => (p ? (p.period === 'hour' ? p.max * 
 /** Days since posted; Infinity when the date is unknown (so it never passes a "posted within" filter). */
 export const daysAgo = (posted: string, today: string) => (posted ? Math.max(0, dayNum(today) - dayNum(posted)) : Infinity);
 
-/** Lower-case words of a query; a job matches when every word is in its title, company or location. */
+/** Lower-case words of a query; a job matches when every word is in its title, company, location or the skills it asks for. */
 // Letters and digits in any script, so "日本語" or "café" is searched for, not dropped.
 const words = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+|\.+$/g, '')).filter((w) => w.length > 0);
 /** Search text, lower-cased once per job and remembered (filtering runs on every keystroke). */
@@ -298,13 +311,76 @@ export function titleRank(title: string, q: string): number {
   if (t.startsWith(n)) return 1;
   return t.includes(n) ? 2 : -1;
 }
+/** The word is in the job's title, company or place (or is a short form of words there). */
+const inListing = (j: Job, w: string) => {
+  const h = haystack(j);
+  return h.includes(w) || (SYNONYMS[w]?.some((s) => h.includes(s)) ?? false);
+};
+
+/** For each skill, the skills that count as having it: a posting asking for a Class A CDL asks for a CDL. */
+const IMPLIED_BY = new Map<string, string[]>();
+for (const [skill, implied] of Object.entries(IMPLIED_SKILLS)) for (const name of implied) IMPLIED_BY.set(name, [...(IMPLIED_BY.get(name) ?? []), skill]);
+
+/**
+ * The skills a search names, by search word: "forklift", "class a cdl", "basic life support" (the dictionary's
+ * spellings), or a skill's own name typed plainly ("excel", "epic"). A word maps to the skills it names and to
+ * the ones that include them (a Class A CDL for "cdl"). Words that name no skill ("manager", "dallas") are not
+ * in the map.
+ */
+type NamedSkills = { named: Set<string>; including: Set<string> };
+let lastQuery: { q: string; words: string[]; skills: Map<string, NamedSkills> } = { q: '', words: [], skills: new Map() };
+function readQuery(q: string) {
+  if (lastQuery.q === q) return lastQuery;
+  const qw = words(q);
+  const skills = new Map<string, NamedSkills>();
+  const add = (name: string, covered: string[]) => {
+    for (const w of covered) {
+      let hit = skills.get(w);
+      if (!hit) skills.set(w, (hit = { named: new Set(), including: new Set() }));
+      hit.named.add(name);
+      for (const more of IMPLIED_BY.get(name) ?? []) hit.including.add(more);
+    }
+  };
+  const asName = (text: string, covered: string[]) => {
+    for (const name of currentSkillNames([text])) if (SKILL_KIND.has(name)) add(name, covered);
+  };
+  if (qw.length) {
+    const typed = q.toLowerCase().trim();
+    for (const m of skillMentions(typed)) add(m.name, words(m.text));
+    asName(typed, qw);
+    if (qw.length > 1) for (const w of qw) asName(w, [w]);
+  }
+  return (lastQuery = { q, words: qw, skills });
+}
+
+/**
+ * The skills a search found this job by, when its title, company and place alone don't hold every search word
+ * ("forklift" finds a Warehouse Associate job whose posting asks for one). Empty when the listing matches by
+ * itself, or when the job doesn't match at all.
+ */
+export function skillsFoundBy(j: Job, q: string): string[] {
+  const { words: qw, skills } = readQuery(q);
+  const found = new Set<string>();
+  for (const w of qw) {
+    if (inListing(j, w)) continue;
+    const hit = skills.get(w);
+    if (!hit) return [];
+    // The skill the search names when the posting asks for it; otherwise one that includes it.
+    const named = j.skills.filter((s) => hit.named.has(s));
+    const has = named.length ? named : j.skills.filter((s) => hit.including.has(s));
+    if (!has.length) return [];
+    for (const s of has) found.add(s);
+  }
+  return [...found];
+}
+
 const queryOk = (j: Job, f: Filters, qw: string[]) => {
   if (!f.q) return true;
   // A query with no letters or digits ("🚀", "!!!") matches nothing, rather than everything.
   if (!qw.length) return false;
   if (f.exact) return titleRank(j.title, f.q) >= 0;
-  const h = haystack(j);
-  return qw.every((w) => h.includes(w) || (SYNONYMS[w]?.some((s) => h.includes(s)) ?? false));
+  // Every word is in the listing, or names a skill the posting asks for.
+  return qw.every((w) => inListing(j, w)) || skillsFoundBy(j, f.q).length > 0;
 };
 /** Short forms people search by, and what titles write out ("rn" finds "Registered Nurse"). */
 export const SYNONYMS: Record<string, string[]> = {
@@ -484,7 +560,9 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   // No date, no freshness credit: an undated posting may be months old.
   const fresh = Number.isFinite(age) ? Math.max(0, 30 - age) / 30 : 0;
   const titleHit = f.q && words(f.q).every((w) => j.title.toLowerCase().includes(w)) ? 0.4 : 0;
-  const base = fresh + (j.pay ? 0.15 : 0) + titleHit;
+  // A job found only by a skill it asks for sits below every job whose title, company or place matched.
+  const bySkill = f.q && !f.exact && skillsFoundBy(j, f.q).length > 0 ? -1.2 : 0;
+  const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill;
   return match === undefined ? base : match / 100 * 3 + base * 0.5;
 }
 

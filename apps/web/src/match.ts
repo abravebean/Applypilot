@@ -5,7 +5,7 @@
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
-import { findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
+import { currentSkillNames, findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 import type { Job } from './shared.ts';
@@ -143,14 +143,32 @@ function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Fie
 
 export const fieldsOf = (p: MatchProfile) => new Set(p.titles.map(fieldOf));
 
-/** Fast estimate for every job, from the title and the skills the index lists. */
-const scoringSkills = (p: MatchProfile) => withImplied(new Set(p.skills));
+/** The person's skills with the ones they imply, worked out once per profile (the list scores every job). */
+const MINE = new WeakMap<MatchProfile, Set<string>>();
+const scoringSkills = (p: MatchProfile) => {
+  let mine = MINE.get(p);
+  if (!mine) MINE.set(p, (mine = withImplied(currentSkillNames(p.skills))));
+  return mine;
+};
+/** A tool, license or certification counts fully; a general kind of work ("customer service") counts half. */
+const kindWeight = (skill: string) => (SKILL_KIND.get(skill) === 'practice' ? 0.5 : 1);
 
+/** Fast estimate for every job, from the title and the skills the index lists. */
 export function quickMatch(job: Job, p: MatchProfile, myFields = fieldsOf(p)): Match {
   const mine = scoringSkills(p);
-  const matched = job.skills.filter((s) => mine.has(s));
-  const missing = job.skills.filter((s) => !mine.has(s));
-  const part = job.skills.length === 0 ? 0.4 : (matched.length / job.skills.length) * Math.min(1, job.skills.length / MIN_EVIDENCE);
+  const matched: string[] = [];
+  const missing: string[] = [];
+  let total = 0;
+  let got = 0;
+  for (const skill of job.skills) {
+    const w = kindWeight(skill);
+    total += w;
+    if (mine.has(skill)) {
+      got += w;
+      matched.push(skill);
+    } else missing.push(skill);
+  }
+  const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
   return { score: combine(part, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched, missing, full: false };
 }
 
@@ -161,14 +179,14 @@ export function quickMatch(job: Job, p: MatchProfile, myFields = fieldsOf(p)): M
  */
 export function fullMatch(job: Job, description: string, p: MatchProfile, myFields = fieldsOf(p)): Match {
   const extra = resumeSkillDefs(p.skillItems);
-  const asked = askedSkills(job.title, description, extra);
+  const asked = askedSkills(job.title, description, extra, job.company);
   const mine = scoringSkills(p);
   let total = 0;
   let got = 0;
   const matched: Array<[string, number]> = [];
   const missing: Array<[string, number]> = [];
   for (const [skill, ctx] of asked) {
-    const w = ctx * (SKILL_KIND.get(skill) === 'practice' ? 0.5 : 1);
+    const w = ctx * kindWeight(skill);
     total += w;
     if (mine.has(skill)) {
       got += w;

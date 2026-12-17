@@ -51,6 +51,8 @@ export function coreRoleFor(
 const QUANTIFIED = /\d/;
 const QUANTIFIED_BONUS = 0.3;
 const DOMAIN_BONUS = 0.5;
+/** What a skill is worth in a bullet once an earlier bullet has shown it. */
+const REPEAT_WEIGHT = 0.5;
 
 const STOPWORDS = new Set(
   'with that this from they their have will your into each about using across before after while within team teams work working build building'.split(' '),
@@ -81,28 +83,42 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
   const domainRe = (opts.domainKeywords ?? []).map((k) => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\b`, 'i'));
   const postingDomain = domainRe.some((re) => re.test(`${job.title}\n${job.descriptionText}`));
 
-  const score = (text: string): number => {
-    let s = 0;
-    for (const skill of findSkills(text)) s += asked.get(skill) ?? 0;
+  /** What a bullet earns apart from skills: words shared with the posting, a measurable result, same-industry work. */
+  const rest = (text: string): number => {
     let shared = 0;
     for (const t of tokens(text)) if (jobTokens.has(t)) shared++;
-    s += 0.1 * shared;
+    let s = 0.1 * shared;
     // When the posting gives little signal, measurable results and same-industry work still stand out.
     if (QUANTIFIED.test(text)) s += QUANTIFIED_BONUS;
     if (postingDomain && domainRe.some((re) => re.test(text))) s += DOMAIN_BONUS;
     return s;
   };
 
+  // A skill the posting asks for counts in full the first time a bullet shows it and for less after that, so
+  // the one line that names a required skill is kept ahead of another line about a skill already shown.
+  const shown = new Set<string>();
   const pick = (ownerId: string, bullets: Bullet[], max: number): Bullet[] => {
-    const scored = bullets.map((b, i) => {
-      const r = score(b.text);
-      relevance.set(`${ownerId}:${b.id}`, r);
-      return { b, r, i };
-    });
-    return scored
-      .sort((a, b) => b.r - a.r || a.i - b.i)
-      .slice(0, max)
-      .map((x) => ({ ...x.b }));
+    const pool = bullets.map((b) => ({ b, skills: [...findSkills(b.text)].filter((skill) => asked.has(skill)), rest: rest(b.text) }));
+    const worth = (row: (typeof pool)[number]) => row.rest + row.skills.reduce((n, skill) => n + asked.get(skill)! * (shown.has(skill) ? REPEAT_WEIGHT : 1), 0);
+    const out: Bullet[] = [];
+    while (pool.length > 0 && out.length < max) {
+      // The most relevant bullet left; the earlier one on a tie (resume order).
+      let best = 0;
+      let bestWorth = -Infinity;
+      pool.forEach((row, k) => {
+        const w = worth(row);
+        if (w > bestWorth) {
+          best = k;
+          bestWorth = w;
+        }
+      });
+      const row = pool.splice(best, 1)[0]!;
+      relevance.set(`${ownerId}:${row.b.id}`, bestWorth);
+      for (const skill of row.skills) shown.add(skill);
+      out.push({ ...row.b });
+    }
+    for (const row of pool) relevance.set(`${ownerId}:${row.b.id}`, worth(row));
+    return out;
   };
 
   // Summary: the approved one naming the most of what the posting asks for, but

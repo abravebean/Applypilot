@@ -248,7 +248,9 @@ describe('matching', () => {
   it('full text: resume-only skills count, requirements outweigh nice-to-haves', () => {
     const m = fullMatch(job({}), 'Requirements:\n- Epic EHR charting\n- BLS certification\nNice to have:\n- ACLS', nurse);
     expect(m.full).toBe(true);
-    expect(m.matched).toEqual(expect.arrayContaining(['epic ehr', 'bls']));
+    // `nurse` is a profile saved before the dictionary knew Epic, when "epic ehr" was only this person's own
+    // skill. It still matches, under the dictionary's name for it.
+    expect(m.matched).toEqual(expect.arrayContaining(['epic', 'bls']));
     expect(m.score).toBeGreaterThan(quickMatch(job({}), nurse).score - 1);
   });
 

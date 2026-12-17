@@ -3,6 +3,7 @@
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
 import type { MatchProfile } from '../match.ts';
+import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
@@ -25,11 +26,15 @@ function write(key: string, value: unknown): boolean {
   }
 }
 
-export const getProfile = () => {
-  const p = read<MatchProfile>(KEYS.profile);
-  return p && p.v === 1 && Array.isArray(p.skills) ? p : null;
+export const getProfile = (): MatchProfile | null => {
+  const p = read<StoredProfile>(KEYS.profile);
+  if (!(p && p.v === 1 && Array.isArray(p.skills))) return null;
+  // Saved before the skill list grew: read the saved resume again for the skills it now knows, once.
+  const current = refreshProfile(p, getResume);
+  if (current !== p) write(KEYS.profile, current);
+  return current;
 };
-export const saveProfile = (p: MatchProfile) => write(KEYS.profile, p);
+export const saveProfile = (p: MatchProfile) => write(KEYS.profile, stampProfile(p));
 
 export const isStoredResume = (r: unknown): r is StoredResume =>
   !!r && typeof r === 'object' && (r as StoredResume).v === 1 && !!(r as StoredResume).master && Array.isArray((r as StoredResume).master.experience);

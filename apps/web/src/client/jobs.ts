@@ -12,6 +12,7 @@ import {
   LEVEL_LABELS,
   matches,
   placesFor,
+  skillsFoundBy,
   stateNamed,
   STATEWIDE,
   TERM_LABELS,
@@ -228,6 +229,9 @@ let current: Job[] = [];
 let lastCounts: ReturnType<typeof facetCounts> | null = null;
 let knownPlaces: string[] = [];
 
+/** With a search on: the skills this job was found by, when its title, company and place don't hold the search. */
+const askedFor = (j: Job) => (f.q && !f.exact ? skillsFoundBy(j, f.q) : []);
+
 function renderRows() {
   const tracked = getTracked();
   const pages = Math.max(1, Math.ceil(current.length / PAGE));
@@ -235,7 +239,7 @@ function renderRows() {
   const from = pageNo * PAGE;
   const slice = current.slice(from, from + PAGE);
   rowsEl.innerHTML = slice.length
-    ? slice.map((j) => rowHtml(j, day, base, profile ? matchCache.get(j.id) : undefined, tracked[j.id]?.state)).join('')
+    ? slice.map((j) => rowHtml(j, day, base, profile ? matchCache.get(j.id) : undefined, tracked[j.id]?.state, askedFor(j))).join('')
     : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(current.length)}` : '';
   pagerEl.hidden = pages < 2;
