@@ -17,7 +17,7 @@ describe('edge cases', () => {
       await r.continue();
     });
     await page.goto(`${base()}/`);
-    expect(await page.locator('#more').isHidden()).toBe(true);
+    expect(await page.locator('#pager').isHidden()).toBe(true);
     await page.locator('input[name="workplace"][value="remote"]').check();
     await page.fill('#city-in', 'Houston, TX');
     await page.click('#city-btn');
@@ -149,12 +149,12 @@ describe('edge cases', () => {
     await clean();
   });
 
-  it('"Show more" moves keyboard focus to the first new row', async () => {
+  it('"Next" moves keyboard focus to the first row of the new page', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
-    await page.click('#more');
+    await page.click('#next');
     const focused = await page.evaluate(() => [...document.querySelectorAll('.row-link')].indexOf(document.activeElement as Element));
-    expect(focused).toBe(50);
+    expect(focused).toBe(0);
     await clean();
   });
 

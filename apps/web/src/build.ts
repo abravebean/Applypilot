@@ -243,7 +243,7 @@ ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select na
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <ol class="rows" id="rows">${firstRows.map((j) => rowHtml(j, today, BASE)).join('')}</ol>
 <p class="showing muted" id="showing">Showing 1 to ${Math.min(50, firstRows.length)} of ${fmt(usJobs)}</p>
-<button class="btn ghost more" id="more" type="button" hidden>Show more roles</button>
+<nav class="pager" id="pager" aria-label="Pages of roles" hidden><button class="btn ghost" id="prev" type="button">← Previous</button><span id="page-no" class="mono"></span><button class="btn solid" id="next" type="button">Next 50 →</button></nav>
 </div></div>
 </section>
 <section class="wrap browse" aria-labelledby="browse-h">

@@ -33,7 +33,10 @@ const filtersEl = $<HTMLElement>('#filters');
 const rowsEl = $<HTMLOListElement>('#rows');
 const countEl = $<HTMLElement>('#count');
 const showingEl = $<HTMLElement>('#showing');
-const moreBtn = $<HTMLButtonElement>('#more');
+const pagerEl = $<HTMLElement>('#pager');
+const prevBtn = $<HTMLButtonElement>('#prev');
+const nextBtn = $<HTMLButtonElement>('#next');
+const pageNoEl = $<HTMLElement>('#page-no');
 const chipsEl = $<HTMLElement>('#chips');
 const sortEl = $<HTMLSelectElement>('#sort');
 const regionEl = $<HTMLSelectElement>('#region');
@@ -44,7 +47,7 @@ let jobs: Job[] = [];
 /** False until the full index is in: until then the page shows the rows built ahead of time, and changes wait. */
 let loaded = false;
 let f: Filters = filtersFromQuery(location.search);
-let shown = PAGE;
+let pageNo = 0;
 const profile = getProfile();
 // "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
 if (profile) {
@@ -204,13 +207,19 @@ let knownPlaces: string[] = [];
 
 function renderRows() {
   const tracked = getTracked();
-  const slice = current.slice(0, shown);
+  const pages = Math.max(1, Math.ceil(current.length / PAGE));
+  pageNo = Math.min(pageNo, pages - 1);
+  const from = pageNo * PAGE;
+  const slice = current.slice(from, from + PAGE);
   rowsEl.innerHTML = slice.length
     ? slice.map((j) => rowHtml(j, day, base, profile ? matchCache.get(j.id) : undefined, tracked[j.id]?.state)).join('')
     : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
-  showingEl.textContent = current.length ? `Showing 1 to ${fmt(slice.length)} of ${fmt(current.length)}` : '';
-  moreBtn.hidden = slice.length >= current.length;
-  moreBtn.textContent = `Show more roles (${fmt(current.length - slice.length)} remaining)`;
+  showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(current.length)}` : '';
+  pagerEl.hidden = pages < 2;
+  prevBtn.disabled = pageNo === 0;
+  nextBtn.disabled = pageNo >= pages - 1;
+  nextBtn.textContent = `Next ${Math.min(PAGE, current.length - from - slice.length) || PAGE} →`;
+  pageNoEl.textContent = `Page ${fmt(pageNo + 1)} of ${fmt(pages)}`;
 }
 
 function apply(pushUrl: boolean) {
@@ -219,7 +228,7 @@ function apply(pushUrl: boolean) {
     if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
     return;
   }
-  shown = PAGE;
+  pageNo = 0;
   const list = jobs.filter((j) => matches(j, f, day));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
@@ -304,11 +313,15 @@ regionEl.addEventListener('change', () => {
   f = readControls();
   apply(true);
 });
-moreBtn.addEventListener('click', () => {
-  shown += PAGE;
+function turnPage(by: number) {
+  pageNo += by;
   renderRows();
-  rowsEl.children[shown - PAGE]?.querySelector<HTMLAnchorElement>('a')?.focus();
-});
+  // Back to the top of the list, with keyboard focus on its first role.
+  countEl.scrollIntoView({ block: 'start' });
+  rowsEl.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
+}
+prevBtn.addEventListener('click', () => turnPage(-1));
+nextBtn.addEventListener('click', () => turnPage(1));
 // Type any US city: "Dallas, Texas", "dallas tx", or just "Dallas".
 const cityIn = $<HTMLInputElement>('#city-in');
 const cityMsg = $<HTMLElement>('#city-msg');
