@@ -1,5 +1,6 @@
-import { classifyLines, type LineContext } from './sections.ts';
-import { SKILLS, type SkillDef } from './skills.ts';
+import { STATE_NAMES } from '../config/states.ts';
+import { classifyLines, isBoilerplateLine, type LineContext } from './sections.ts';
+import { findSkills, skillMentions, type SkillDef } from './skills.ts';
 
 /**
  * The recruiter keyword scan: what a recruiter's search box or a browser extension (Jobalytics, Jobscan) does.
@@ -217,6 +218,7 @@ const STOP = new Set(
 export function normalizeText(s: string): string {
   return s
     .toLowerCase()
+    .replace(/(?<=[a-z0-9])['’](?=[a-z])/g, '') // "driver's license" is "drivers license" to a keyword search
     .replace(/[‐-―]/g, '-')
     .replace(/[^a-z0-9+#. ]+/g, ' ')
     .replace(/\.(?=\s|$)/g, ' ')
@@ -260,6 +262,38 @@ interface Found {
   kind: TermKind;
 }
 
+const STATE_CODES = Object.keys(STATE_NAMES).join('|');
+/** "Austin, TX": a place, unless the first part is a skill ("Excel, AR, AP" is a list of three). */
+const CITY_STATE = new RegExp(`\\b([A-Z][A-Za-z.'’-]+(?: [A-Z][A-Za-z.'’-]+){0,2}),\\s*(?:${STATE_CODES})\\b`, 'g');
+const LOCATION_LINE = /^[\s•*-]*(locations?(\(s\))?|office locations?|work locations?|job locations?|based in|where you(’|')ll work|schedule|hours|shift|work hours|working hours)\s*[:–-]/i;
+const ITEM_PLACE = /^(remote|hybrid|on-?site|in[- ]office|usa?|u\.s\.a?\.?|united states|canada|uk|united kingdom|emea|apac|latam|europe|north america|nationwide|worldwide|global|anywhere)$/i;
+const ITEM_PAY = /[$€£%]|\b\d[\d,.]*\s?k\b|\b(per|an?) (hour|year|month|week|annum)\b|\b(hourly|annually|annual|salary|salaried|usd|doe)\b/i;
+const ITEM_TIME =
+  /\b\d{1,2}(:\d{2})?\s?(a\.?m\.?|p\.?m\.?)\b|\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?s?\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b|\b(shifts?|weekends?|weekdays?|nights?|evenings?|overnights?|holidays?|full[- ]time|part[- ]time)\b/i;
+const STATE_FULL = new Set(Object.values(STATE_NAMES).map((n) => n.toLowerCase()));
+
+/**
+ * The items of a short tool list on one line, as the posting wrote them. A list of places, hours or pay is not a
+ * tool list: "Austin, TX / Denver, CO / Remote", "Monday - Friday, 8:00 AM - 5:00 PM, some weekends" and
+ * "$65,000 - $80,000 per year" give nothing.
+ */
+function listItems(line: string): string[] {
+  if (LOCATION_LINE.test(line)) return [];
+  const text = line.replace(CITY_STATE, (pair: string, city: string) => (findSkills(city).size ? pair : ' '));
+  // A comma inside a number ("65,000") is not a separator.
+  const items = text.replace(/^[^,:]{0,40}?(:|\s[-–]\s)/, '').split(/\s*(?:,(?!\d{3}\b)|\/)\s*/);
+  if (items.length < 3) return [];
+  const out: string[] = [];
+  for (const item of items) {
+    const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
+    const words = t.split(/\s+/);
+    if (!/^[A-Z0-9]/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase())) || VERB_START.has(words[0]!.toLowerCase())) continue;
+    if (!/[A-Za-z]{2}/.test(t) || ITEM_PLACE.test(t) || STATE_FULL.has(t.toLowerCase()) || ITEM_PAY.test(t) || ITEM_TIME.test(t)) continue;
+    out.push(t);
+  }
+  return out;
+}
+
 /** The phrases a keyword search would pull out of the posting, strongest first. */
 export function extractTerms(title: string, description: string, extra: readonly SkillDef[] = []): LiteralTerm[] {
   const found = new Map<string, Found>();
@@ -274,35 +308,33 @@ export function extractTerms(title: string, description: string, extra: readonly
     }
   };
 
-  const lines = classifyLines(description).filter((l) => l.context !== 'ignore') as Array<{ text: string; context: Exclude<LineContext, 'ignore'> }>;
-  const dictionary: RegExp[] = [...SKILLS, ...extra].map((s) => s.pattern);
+  const lines = classifyLines(description).filter((l) => l.context !== 'ignore' && !isBoilerplateLine(l.text)) as Array<{ text: string; context: Exclude<LineContext, 'ignore'> }>;
+  const whole = `${title}\n${description}`;
   // Items of a short tool list ("Java, SAP ABAP, Python, VB Script") count even when named once: a posting lists
   // tools exactly so a reader (or a keyword search) picks them up.
   const listed = new Set<string>();
   for (const { text, context } of lines) {
-    const items = text.replace(/^[^,:]{0,40}?(:|\s[-–]\s)/, '').split(/\s*[,/]\s*/);
-    if (items.length < 3) continue;
-    for (const item of items) {
-      const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
-      const words = t.split(/\s+/);
-      if (!/^[A-Z0-9]/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase())) || VERB_START.has(words[0]!.toLowerCase())) continue;
+    for (const t of listItems(text)) {
       bump(t, 'hard', context);
       listed.add(normalizeText(t));
     }
   }
+  // Vocabulary hits keep a single mention; the posting's own repeated phrases need two.
+  const vocab = new Set<string>();
+  const known = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
+    bump(raw, kind, context);
+    vocab.add(normalizeText(raw));
+  };
   for (const { text, context } of lines) {
     // Known vocabulary, taken as the posting wrote it (not the dictionary's canonical name).
-    for (const re of dictionary) {
-      const m = re.exec(text);
-      if (m) bump(m[0], 'hard', context);
-    }
+    for (const m of skillMentions(text, extra, whole)) known(m.text, 'hard', context);
     for (const re of [...HARD_EXTRA, ...HARD_BROAD]) {
       const m = re.exec(text);
-      if (m) bump(m[0], 'hard', context);
+      if (m) known(m[0], 'hard', context);
     }
     for (const re of [...SOFT, ...SOFT_BROAD]) {
       const m = re.exec(text);
-      if (m) bump(m[0], 'soft', context);
+      if (m) known(m[0], 'soft', context);
     }
     // The posting's own two- and three-word phrases, when it repeats them.
     // A phrase never runs across a comma, bracket, colon or sentence end: "Functional, Integration, Regression" is
@@ -322,14 +354,6 @@ export function extractTerms(title: string, description: string, extra: readonly
           bump(gram.join(' '), 'hard', context);
         }
       }
-    }
-  }
-  // Repeated n-grams only; vocabulary hits keep a single mention. Mark which entries are vocabulary.
-  const vocab = new Set<string>();
-  for (const { text } of lines) {
-    for (const re of [...dictionary, ...HARD_EXTRA, ...HARD_BROAD, ...SOFT, ...SOFT_BROAD]) {
-      const m = re.exec(text);
-      if (m) vocab.add(normalizeText(m[0]));
     }
   }
   const kept: LiteralTerm[] = [];

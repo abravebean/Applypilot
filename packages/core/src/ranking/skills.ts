@@ -1,14 +1,25 @@
 /**
- * Skill dictionary for rules-based matching. Each entry is one canonical skill
- * and the spellings postings use for it. "tool" skills count fully toward the
- * skills score; "practice" skills (regression, agile, ...) are near-universal
- * in QA postings, so they count half.
+ * Skill dictionary for rules-based matching. Each entry is one canonical skill and the spellings postings use
+ * for it. "tool" skills and "credential" skills (a license or certification) count fully toward the skills
+ * score; "practice" skills (regression, agile, customer service, ...) are near-universal in their field, so
+ * they count half.
+ *
+ * Two parts: the patterns below, for names that need a hand-written rule ("C#", "Go", "Excel" the program and
+ * not the verb), and the vocabulary in `vocab.ts` for every line of work, matched as whole phrases.
  */
+import { PhraseIndex, type PhraseDef } from './phrases.ts';
+import { VOCAB, type SkillKind } from './vocab.ts';
+
+export type { SkillKind } from './vocab.ts';
+
 export interface SkillDef {
   name: string;
   pattern: RegExp;
-  kind: 'tool' | 'practice';
+  kind: SkillKind;
 }
+
+/** Bump when the dictionary learns new skills: a saved resume profile is then read again (see the site's profile refresh). */
+export const SKILLS_VERSION = 2;
 
 const tool = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'tool' });
 const practice = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'practice' });
@@ -22,9 +33,13 @@ export const SKILLS: readonly SkillDef[] = [
   tool('c#', /(?<![\w#])c#/i),
   tool('.net', /(?<![\w.])\.net\b/i),
   tool('ruby', /\bruby\b/i),
-  tool('go', /\bgolang\b/i),
+  // "Go" the language sits in a list or after "in", "with", "using"; "go above and beyond" is not it.
+  tool('go', /\b[Gg]o[Ll]ang\b|\bGOLANG\b|(?<=\b(?:in|with|using|of|like|and|or|as|know|write|writing)\s|[,/(:]\s?|^[\s•*-]*(?=Go\s?[,/]))Go(?![\w-])(?!\s+(?:to|for|live|above|beyond|back|forward|ahead|through|into|out|on|off|deep|further|global|public|green|the|a|an|your|our|and\s+(?:see|get|do|make))\b)|\bGo(?=\s(?:experience|developers?|engineers?|programming|code|codebase|services|microservices|backend|integration tests?|unit tests?|tests|applications?|modules|concurrency)\b)/m),
+  // "R" the language: named among other languages or tools, never the R of "R&D".
+  tool('r', /(?<=\b(?:in|with|using|and|or|like|as)\s|[,/(]\s?|^[\s•*-]*(?=R\s?[,/]))R(?![\w&'’+#-])(?=\s?[,/).;:]|\s+(?:or|and|programming|language|packages?|scripts?|shiny|code)\b|\s*$)|\bRStudio\b|\bR programming\b|\btidyverse\b|\bggplot2?\b/m),
   tool('kotlin', /\bkotlin\b/i),
-  tool('swift', /\bswift\b/i),
+  // Capitalised only: "a swift response" and the SWIFT bank network are not the language.
+  tool('swift', /\bSwift\b/),
   tool('node.js', /\bnode\.?js\b/i),
   tool('html/css', /\bhtml5?\b|\bcss3?\b/i),
   tool('bash', /\bbash\b|\bshell script/i),
@@ -34,10 +49,12 @@ export const SKILLS: readonly SkillDef[] = [
   tool('mysql', /\bmysql\b/i),
   tool('mongodb', /\bmongo(db)?\b/i),
   tool('nosql', /\bnosql\b/i),
+  // Lower case is the data tool; "DBT" in capitals is as often a kind of therapy (see AMBIGUOUS).
+  tool('dbt', /\bdbt\b(?! therapy)|\bDBT (?:models?|Cloud|Core|Labs)\b/),
   // test frameworks
   tool('playwright', /\bplaywright\b/i),
   tool('selenium', /\bselenium\b/i),
-  tool('cypress', /\bcypress\b/i),
+  tool('cypress', /\bcypress\b(?!,? (?:tx|texas|ca|california)\b)/i),
   tool('webdriverio', /\bwebdriver\.?io\b|\bwdio\b/i),
   tool('appium', /\bappium\b/i),
   tool('puppeteer', /\bpuppeteer\b/i),
@@ -47,7 +64,8 @@ export const SKILLS: readonly SkillDef[] = [
   tool('pytest', /\bpytest\b/i),
   tool('jest', /\bjest\b/i),
   tool('mocha', /\bmocha\b/i),
-  tool('rest assured', /\brest[- ]?assured\b/i),
+  // The library is written with capitals or a hyphen; "Rest assured, we ..." is a figure of speech.
+  tool('rest assured', /\bREST[- ]?Assured\b|\bRest[- ]?Assured\b|\brest-assured\b|\bRestAssured\b/),
   tool('postman', /\bpostman\b/i),
   tool('jmeter', /\bjmeter\b/i),
   tool('k6', /\bk6\b/i),
@@ -66,7 +84,7 @@ export const SKILLS: readonly SkillDef[] = [
   tool('docker', /\bdocker\b/i),
   tool('kubernetes', /\bkubernetes\b|\bk8s\b/i),
   tool('aws', /\baws\b|\bamazon web services\b/i),
-  tool('gcp', /\bgcp\b|\bgoogle cloud\b/i),
+  tool('gcp', /\bgoogle cloud\b/i), // the letters "GCP" alone: see AMBIGUOUS
   tool('azure', /\bazure\b(?!\s+devops)/i),
   tool('linux', /\blinux\b|\bunix\b/i),
   tool('tomcat', /\btomcat\b/i),
@@ -74,16 +92,25 @@ export const SKILLS: readonly SkillDef[] = [
   tool('jira', /\bjira\b/i),
   tool('testrail', /\btestrail\b/i),
   tool('zephyr', /\bzephyr\b/i),
-  tool('excel', /\bexcel\b/i),
+  // The spreadsheet, not the verb: "excel in a fast-paced team" and "help you excel" are left out.
+  tool(
+    'excel',
+    /\b[Mm][Ss][- ]?[Ee]xcel\b|\bEXCEL\b|\bExcel\b(?!\s+(?:in|at|as|within|through|when|here)\b)|(?<!\b(?:to|will|can|could|you|who|they|we|that|you’ll|you'll|help|helps)\s)\bexcel\b(?!\s+(?:in|at|as|within|through|when|on|under|here)\b)/,
+  ),
   // platforms
   tool('ios', /\bios\b/i),
   tool('android', /\bandroid\b/i),
-  tool('accessibility', /\baccessibility\b|\bwcag\b|\ba11y\b/i),
+  // Accessible software, not "accessibility needs" in an accommodation notice.
+  tool(
+    'accessibility',
+    /\bwcag\b|\ba11y\b|\bsection 508\b|\bscreen readers?\b|\b(?:web|digital|software|product|website|ui|ux|app|mobile|content|design|front[- ]?end) accessibility\b|\baccessibility (?:testing|standards|guidelines|audits?|compliance|requirements|best practices|principles|features|tools|issues|bugs|defects)\b|\baccessible (?:design|ui|web|interfaces?|components?)\b/i,
+  ),
   // practices
   practice('page object model', /\bpage object( model)?\b|\bpom\b/i),
   practice('test automation', /\btest automation\b|\bautomated (tests?|testing)\b|\bautomation frameworks?\b/i),
-  practice('regression testing', /\bregression\b/i),
-  practice('exploratory testing', /\bexploratory\b/i),
+  // Regression testing, not the statistics ("linear regression", "regression analysis").
+  practice('regression testing', /(?<!\b(?:linear|logistic|multiple|multivariate|poisson|ridge|lasso|nonlinear)\s)\bregression\b(?!\s+(?:analys[ei]s|models?|modell?ing|techniques|methods))/i),
+  practice('exploratory testing', /\bexploratory\b(?!\s+(?:data|analys[ei]s|research|study|studies))/i),
   practice('manual testing', /\bmanual (test|testing|qa)\b/i),
   practice('functional testing', /\bfunctional testing\b|\bblack[- ]box\b/i),
   practice('test planning', /\btest (plans?|strateg(y|ies)|planning)\b/i),
@@ -97,7 +124,8 @@ export const SKILLS: readonly SkillDef[] = [
   practice('mobile testing', /\bmobile (app )?(testing|apps?)\b/i),
   practice('istqb', /\bistqb\b/i),
   // engineering (mechanical, aerospace, electrical)
-  tool('cad', /\bcad\b|\bcomputer[- ]aided design\b/i),
+  // Computer-aided design, not Canadian dollars ("$90,000 CAD", "CAD 85k").
+  tool('cad', /(?<![$\d,.]\s?|\d\s?k\s|usd\s?[/|]\s?)\bcad\b(?!\s?[$\d]|\s?[/|]\s?usd|\s(?:per|a|an)\s(?:year|hour|annum))|\bcomputer[- ]aided design\b/i),
   tool('solidworks', /\bsolid ?works\b/i),
   tool('fusion 360', /\bfusion ?360\b/i),
   tool('autocad', /\bautocad\b/i),
@@ -116,7 +144,11 @@ export const SKILLS: readonly SkillDef[] = [
   practice('thermal analysis', /\bthermal (analysis|modell?ing|design)\b|\bheat transfer\b/i),
   practice('cfd', /\bcfd\b|\bcomputational fluid\b/i),
   practice('gd&t', /\bgd&t\b|\bgeometric dimensioning\b|\btolerance analysis\b/i),
-  practice('control systems', /\bcontrols? (system|engineering|theory)s?\b|\bpid control/i),
+  // Feedback control, not "version control systems" or "access control systems".
+  practice(
+    'control systems',
+    /(?<!\b(?:version|access|source|revision|quality|inventory|document|change|cost|pest|climate|traffic|internal|financial|budget|export|infection|production|stock)\s)\bcontrols? (system|engineering|theory)s?\b|\bpid control/i,
+  ),
   practice('electromechanical design', /\belectro-?mechanical\b|\bmechatronics?\b/i),
   practice('prototyping', /\bprototyp(e|es|ing)\b/i),
   practice('hardware testing', /\b(design|build|built),? (and )?test(ed|ing)? hardware\b|\bhardware (testing|test|validation)\b|\btest (fixtures?|rigs?)\b/i),
@@ -124,57 +156,300 @@ export const SKILLS: readonly SkillDef[] = [
   practice('data validation', /\bdata (validation|integrity)\b|\bvalidat(e|ing) data\b/i),
 ];
 
-export const SKILL_KIND = new Map(SKILLS.map((s) => [s.name, s.kind]));
+/**
+ * Letters that name two different things. Which one a text means is read from the rest of it; the name with the
+ * question mark never leaves this file.
+ */
+const AMBIGUOUS: Record<string, { spellings: string[]; when: RegExp; then: string | null; otherwise: string | null }> = {
+  // Amazon EMR beside other AWS or big-data tools; otherwise a medical records system.
+  '?emr': { spellings: ['EMR'], when: /\b(aws|amazon web services|pyspark|spark|hadoop|hive|kinesis|athena|redshift|s3|ec2|databricks|airflow|data (?:engineer|pipelines?|lake))\b/i, then: 'aws emr', otherwise: 'ehr' },
+  // Good Clinical Practice in clinical research; otherwise Google Cloud.
+  '?gcp': { spellings: ['gcp'], when: /\b(clinical (?:research|trials?|stud(?:y|ies)|operations|sites?|monitoring)|ich\b|irb\b|fda\b|glp\b|investigators?|protocol deviations?|pharmacovigilance|21 cfr)/i, then: 'good clinical practice', otherwise: 'gcp' },
+  // The data tool beside data work; otherwise "DBT" is dialectical behavior therapy, which is not listed.
+  '?dbt': { spellings: ['DBT'], when: /\b(sql|snowflake|bigquery|redshift|airflow|databricks|fivetran|looker|etl|elt|data (?:warehouse|pipelines?|modell?ing|engineer(?:ing|s)?|transformations?)|analytics engineer(?:ing|s)?)\b/i, then: 'dbt', otherwise: null },
+  // Cost per acquisition beside other ad metrics; otherwise the accountant's license.
+  '?cpa': { spellings: ['CPA'], when: /\b(roas|cpc|cpm|cac|ctr|cost[- ]per|ad spend|paid (?:media|social|search))\b/i, then: null, otherwise: 'cpa' },
+};
+
+const PHRASES = new PhraseIndex([
+  ...VOCAB,
+  ...Object.entries(AMBIGUOUS).map(([name, a]): PhraseDef => ({ name, spellings: a.spellings })),
+]);
+
+const VOCAB_KIND = new Map(VOCAB.map((v) => [v.name, v.kind]));
+const A_TEAM = /^,?\s+(teams?|orgs?|organizations?|departments?|leaders|leadership|counterparts)\b/i;
+
+/** Every canonical skill and how much it counts. A name in both lists keeps the kind of its pattern. */
+export const SKILL_KIND: ReadonlyMap<string, SkillKind> = new Map<string, SkillKind>([...VOCAB.map((v) => [v.name, v.kind] as const), ...SKILLS.map((s) => [s.name, s.kind] as const)]);
 
 /**
- * Skills that a candidate who has the key skill demonstrably has. Used only
- * for scoring (GitHub Actions is CI/CD); never printed on a resume.
+ * Skills that a candidate who has the key skill demonstrably has. Used only for scoring (GitHub Actions is
+ * CI/CD, Epic is an EHR, a Class A CDL is a CDL); never printed on a resume. One step only, so a chain is
+ * written out in full.
  */
 const IMPLIES: Record<string, string[]> = {
   'github actions': ['ci/cd'],
   jenkins: ['ci/cd'],
   'gitlab ci': ['ci/cd'],
+  circleci: ['ci/cd'],
   postgresql: ['sql'],
   mysql: ['sql'],
+  'sql server': ['sql'],
   playwright: ['test automation'],
   selenium: ['test automation'],
   cypress: ['test automation'],
+  // software and data
+  react: ['javascript', 'frontend'],
+  angular: ['javascript', 'frontend'],
+  vue: ['javascript', 'frontend'],
+  'next.js': ['react', 'javascript', 'frontend'],
+  'react native': ['react', 'javascript'],
+  typescript: ['javascript'],
+  'node.js': ['javascript', 'backend'],
+  django: ['python', 'backend'],
+  flask: ['python', 'backend'],
+  fastapi: ['python', 'backend'],
+  pandas: ['python'],
+  numpy: ['python'],
+  'spring boot': ['java', 'backend'],
+  rails: ['ruby', 'backend'],
+  laravel: ['php', 'backend'],
+  'asp.net': ['.net', 'backend'],
+  swiftui: ['swift', 'ios'],
+  terraform: ['infrastructure as code'],
+  cloudformation: ['infrastructure as code', 'aws'],
+  pulumi: ['infrastructure as code'],
+  ansible: ['infrastructure as code'],
+  'aws emr': ['aws'],
+  datadog: ['observability'],
+  grafana: ['observability'],
+  prometheus: ['observability'],
+  splunk: ['observability'],
+  'new relic': ['observability'],
+  pytorch: ['machine learning', 'deep learning'],
+  tensorflow: ['machine learning', 'deep learning'],
+  'scikit-learn': ['machine learning'],
+  'deep learning': ['machine learning'],
+  tableau: ['data visualization'],
+  'power bi': ['data visualization'],
+  looker: ['data visualization'],
+  snowflake: ['data warehouse', 'sql'],
+  bigquery: ['data warehouse', 'sql'],
+  redshift: ['data warehouse', 'sql'],
+  databricks: ['data warehouse'],
+  dbt: ['sql', 'data modeling'],
+  airflow: ['data pipelines'],
+  // office
+  excel: ['spreadsheets', 'microsoft office'],
+  'google sheets': ['spreadsheets', 'google workspace'],
+  'google docs': ['google workspace'],
+  word: ['microsoft office'],
+  powerpoint: ['microsoft office'],
+  outlook: ['microsoft office'],
+  'microsoft 365': ['microsoft office'],
+  // business systems
+  salesforce: ['crm'],
+  hubspot: ['crm'],
+  netsuite: ['erp', 'accounting software'],
+  sap: ['erp'],
+  oracle: ['erp'],
+  quickbooks: ['accounting software', 'bookkeeping'],
+  xero: ['accounting software'],
+  'sage intacct': ['accounting software'],
+  workday: ['hris'],
+  bamboohr: ['hris'],
+  ukg: ['hris'],
+  adp: ['hris', 'payroll'],
+  paychex: ['payroll'],
+  gusto: ['payroll'],
+  paycom: ['hris', 'payroll'],
+  paylocity: ['hris', 'payroll'],
+  rippling: ['hris'],
+  icims: ['ats'],
+  taleo: ['ats'],
+  zendesk: ['ticketing'],
+  freshdesk: ['ticketing'],
+  servicenow: ['ticketing'],
+  'jira service management': ['ticketing'],
+  'google ads': ['paid media', 'sem'],
+  'meta ads': ['paid media', 'paid social'],
+  photoshop: ['adobe creative suite'],
+  illustrator: ['adobe creative suite'],
+  indesign: ['adobe creative suite'],
+  'premiere pro': ['adobe creative suite', 'video editing'],
+  'after effects': ['adobe creative suite', 'motion design'],
+  // healthcare
+  epic: ['ehr'],
+  cerner: ['ehr'],
+  meditech: ['ehr'],
+  athenahealth: ['ehr'],
+  eclinicalworks: ['ehr'],
+  allscripts: ['ehr'],
+  'nextgen healthcare': ['ehr'],
+  pointclickcare: ['ehr'],
+  rn: ['nursing license', 'patient care'],
+  lpn: ['nursing license', 'patient care'],
+  'nurse practitioner': ['nursing license', 'patient care'],
+  cna: ['patient care'],
+  acls: ['bls', 'cpr'],
+  pals: ['bls', 'cpr'],
+  bls: ['cpr'],
+  emt: ['cpr', 'first aid'],
+  paramedic: ['cpr', 'first aid', 'emt'],
+  // driving, trades and safety
+  'cdl class a': ['cdl', "driver's license"],
+  'cdl class b': ['cdl', "driver's license"],
+  cdl: ["driver's license"],
+  'hazmat endorsement': ['hazardous materials'],
+  'forklift certification': ['forklift'],
+  'osha 10': ['osha', 'workplace safety'],
+  osha: ['workplace safety'],
+  'welding certification': ['welding'],
+  'epa 608': ['hvac', 'refrigeration'],
+  // finance
+  cpa: ['accounting', 'gaap'],
+  gaap: ['accounting'],
+  bookkeeping: ['accounting'],
+  'month-end close': ['accounting'],
+  'general ledger': ['accounting'],
+  // projects and people
+  pmp: ['project management'],
+  capm: ['project management'],
+  'certified scrum master': ['agile'],
+  safe: ['agile'],
+  kanban: ['agile'],
+  // food and retail
+  servsafe: ['food safety'],
+  'food handler card': ['food safety'],
+  // teaching
+  'teaching license': ['teaching'],
+  // languages
+  spanish: ['bilingual'],
+  french: ['bilingual'],
+  german: ['bilingual'],
+  italian: ['bilingual'],
+  portuguese: ['bilingual'],
+  mandarin: ['bilingual', 'chinese'],
+  cantonese: ['bilingual', 'chinese'],
+  chinese: ['bilingual'],
+  japanese: ['bilingual'],
+  korean: ['bilingual'],
+  vietnamese: ['bilingual'],
+  arabic: ['bilingual'],
+  hindi: ['bilingual'],
+  tagalog: ['bilingual'],
+  russian: ['bilingual'],
+  polish: ['bilingual'],
+  'haitian creole': ['bilingual'],
+  asl: ['bilingual'],
 };
 
-export function findSkills(text: string, extra: readonly SkillDef[] = []): Set<string> {
-  const found = new Set<string>();
-  for (const s of SKILLS) if (s.pattern.test(text)) found.add(s.name);
-  for (const s of extra) if (s.pattern.test(text)) found.add(s.name);
-  return found;
+/** The implication table, for tests that check every name in it is a real skill. */
+export const IMPLIED_SKILLS: Readonly<Record<string, readonly string[]>> = IMPLIES;
+
+export interface SkillMention {
+  name: string;
+  /** The skill as this text wrote it ("Registered Nurse", "MS Excel"). */
+  text: string;
 }
 
 /**
- * For people outside software QA: every skill on their own resume that the built-in dictionary doesn't know
- * ("QuickBooks", "Epic EHR", "Tableau") becomes a dictionary entry, so postings asking for it are matched.
+ * Every skill a text names, with the words it used. `context` is the whole document when `text` is one line of
+ * it: a few short names ("EMR", "GCP", "CPA") mean different things in different postings.
+ */
+export function skillMentions(text: string, extra: readonly SkillDef[] = [], context: string = text): SkillMention[] {
+  const out: SkillMention[] = [];
+  const seen = new Set<string>();
+  const add = (name: string, words: string) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    out.push({ name, text: words });
+  };
+  for (const s of SKILLS) {
+    const m = s.pattern.exec(text);
+    if (m) add(s.name, m[0]);
+  }
+  for (const hit of PHRASES.find(text)) {
+    const words = text.slice(hit.start, hit.end);
+    const choice = AMBIGUOUS[hit.name];
+    // "Work with our Customer Success team" names colleagues, not a skill the job asks for.
+    if (!choice && VOCAB_KIND.get(hit.name) === 'practice' && A_TEAM.test(text.slice(hit.end, hit.end + 24))) continue;
+    if (!choice) add(hit.name, words);
+    else {
+      const name = choice.when.test(context) ? choice.then : choice.otherwise;
+      if (name) add(name, words);
+    }
+  }
+  for (const s of extra) {
+    const m = s.pattern.exec(text);
+    if (m) add(s.name, m[0].trim());
+  }
+  return out;
+}
+
+export function findSkills(text: string, extra: readonly SkillDef[] = [], context: string = text): Set<string> {
+  return new Set(skillMentions(text, extra, context).map((m) => m.name));
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const FILLER = /\b(and|with|or|the|of|in|for|using|via)\b/gi;
+
+/** True when built-in skills account for the whole item ("SQL", "Selenium WebDriver", "Epic EHR"), not just one word of it. */
+function coveredByBuiltIns(item: string): boolean {
+  let rest = item;
+  // Blank out what the phrase list knows first (the positions are the item's own), then what the patterns know.
+  for (const hit of PHRASES.find(item)) rest = rest.slice(0, hit.start) + ' '.repeat(hit.end - hit.start) + rest.slice(hit.end);
+  for (const s of SKILLS) rest = rest.replace(new RegExp(s.pattern.source, s.pattern.flags.includes('g') ? s.pattern.flags : `${s.pattern.flags}g`), ' ');
+  return !/[a-z0-9]{2,}/i.test(rest.replace(FILLER, ' '));
+}
+
+const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+/**
+ * A resume's own skills as dictionary entries, so a posting asking for one is matched.
+ *
+ * A skill the dictionary doesn't know ("Procore estimating", "Raiser's Edge") becomes an entry under its own
+ * name. A skill the dictionary knows, but only with capitals the person didn't type ("epic", "go", "ml"), is
+ * credited under the dictionary's name for the line the person wrote, and adds nothing to what postings match:
+ * "go" in someone's skills list must not turn every "go above and beyond" into a match.
+ *
  * Only resume skills are added, so a match still means the person listed it.
  */
 export function resumeSkillDefs(skillItems: string[]): SkillDef[] {
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const out: SkillDef[] = [];
   const seen = new Set<string>();
   for (const item of skillItems) {
     const name = item.trim().toLowerCase();
-    if (name.length < 2 || seen.has(name) || coveredByBuiltIns(item)) continue;
+    if (!name || seen.has(name)) continue;
     seen.add(name);
+    const asWritten = new RegExp(`^[\\s•*-]*${esc(item.trim()).replace(/\s+/g, '\\s+')}\\s*$`, 'im');
+    // The dictionary's own name for a skill, typed in a way its pattern doesn't read ("go", a lone "R").
+    const ownName = SKILL_KIND.has(name) && !findSkills(item).has(name);
+    if (!ownName && coveredByBuiltIns(item)) continue;
+    const known = ownName ? [name] : [item.toUpperCase(), titleCase(name)].filter(coveredByBuiltIns).flatMap((variant) => [...findSkills(variant)]);
+    if (known.length) {
+      for (const k of new Set(known)) out.push({ name: k, pattern: asWritten, kind: SKILL_KIND.get(k) ?? 'tool' });
+      continue;
+    }
+    if (name.length < 2) continue;
     out.push(tool(name, new RegExp(`(?<![\\w])${esc(name).replace(/\s+/g, '\\s+')}(?![\\w])`, 'i')));
   }
   return out;
 }
 
-/** True when built-in skills account for the whole item ("SQL", "Selenium WebDriver"), not just one word of it. */
-function coveredByBuiltIns(item: string): boolean {
-  let rest = item;
-  for (const s of SKILLS) rest = rest.replace(new RegExp(s.pattern.source, s.pattern.flags.includes('g') ? s.pattern.flags : `${s.pattern.flags}g`), ' ');
-  return !/[a-z0-9]{2,}/i.test(rest.replace(/\b(and|with|or|the|of|in|for|using|via)\b/gi, ' '));
-}
-
 export function withImplied(skills: Set<string>): Set<string> {
   const out = new Set(skills);
   for (const s of skills) for (const implied of IMPLIES[s] ?? []) out.add(implied);
+  return out;
+}
+
+/**
+ * Tools that are simply the employer's own name: every Datadog posting says "Datadog", and that is not a skill
+ * it asks for. Only tools: "Accounting Principals" hiring an accountant still asks for accounting.
+ */
+export function employerSkills(company: string): Set<string> {
+  const out = new Set<string>();
+  if (!company.trim()) return out;
+  for (const name of findSkills(company)) if (SKILL_KIND.get(name) === 'tool') out.add(name);
   return out;
 }

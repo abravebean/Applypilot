@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLines } from '../src/ranking/sections.ts';
+import { classifyLines, isBoilerplateLine, isCompanyBlurb } from '../src/ranking/sections.ts';
 
 // A whole job page pasted in: the ad, then the pay, legal footer and the apply form.
 const PASTED_PAGE = `Mechanical Engineer Intern (Spring 2027)
@@ -50,3 +50,43 @@ describe('classifyLines', () => {
     expect(out.find((l) => l.text === '5 years of Go')?.context).toBe('required');
   });
 });
+
+describe('isBoilerplateLine', () => {
+  it.each([
+    'We offer medical, dental and vision insurance and a 401(k) match.',
+    'Perks: unlimited PTO, a home office stipend and mental health days',
+    'Acme is an equal opportunity employer.',
+    'We provide reasonable accommodations to applicants with disabilities.',
+    'Employment is subject to a background check and drug screen.',
+    'We do not accept unsolicited resumes from staffing agencies.',
+    'See our candidate privacy notice for how we handle your data.',
+    'Follow us on LinkedIn and Instagram.',
+  ])('a benefit or a notice: %s', (line) => expect(isBoilerplateLine(line)).toBe(true));
+
+  it.each([
+    'Valid driver\'s license and a clean driving record',
+    '3+ years of customer service experience',
+    'Administer the 401(k) plan and process parental leave requests', // running benefits is the job here
+    'Experience in mental health counseling',
+    'Applicants must hold an active RN license',
+  ])('an ask: %s', (line) => expect(isBoilerplateLine(line)).toBe(false));
+});
+
+describe('isCompanyBlurb', () => {
+  it.each([
+    ['Acme Robotics is a leading maker of warehouse robots.', 'Acme Robotics'],
+    ['At Acme, we believe in customer success.', 'Acme Robotics, Inc.'],
+    ['Acme Industries is a defense technology company.', 'Acme'],
+    ['Our mission is to bring machine learning to every clinic.', ''],
+    ['We’re a fast-growing SaaS company.', ''],
+  ])('about the employer: %s', (line, company) => expect(isCompanyBlurb(line, company)).toBe(true));
+
+  it.each([
+    ['Acme Robotics is seeking a Field Technician with PLC experience.', 'Acme Robotics'],
+    ['- Acme is a customer, so experience with their robots helps', 'Acme Robotics'],
+    ['Experience with warehouse robots is required.', 'Acme Robotics'],
+    ['Advanced Excel skills', 'Advanced Micro Devices'],
+    ['Data is cleaned in SQL before each release.', 'IO'],
+  ])('about the job: %s', (line, company) => expect(isCompanyBlurb(line, company)).toBe(false));
+});
+

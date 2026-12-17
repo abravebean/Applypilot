@@ -209,3 +209,18 @@ Best paper 2020`;
     expect(parse(`Sam Lee\nsam@example.com\n${h}\nState University, BS Biology, 2019`).master.education).toEqual([{ line: 'State University, BS Biology, 2019' }]);
   });
 });
+
+describe('licenses and certifications', () => {
+  it('under a certifications heading every line is one, with or without the word "certified"', () => {
+    const d = parse('Dana Cruz\ndana@example.com\nCertifications\nBLS\nACLS (American Heart Association)\nCDL Class A\nCertificate in Phlebotomy, Lakeside Community College');
+    expect(d.master.certifications).toEqual(['BLS', 'ACLS (American Heart Association)', 'CDL Class A']);
+    expect(d.master.education.map((e) => e.line)).toEqual(['Certificate in Phlebotomy, Lakeside Community College']);
+  });
+
+  it('under education, a line that names a license and no degree is a certification', () => {
+    const d = parse('Dana Cruz\ndana@example.com\nEducation\nB.S. Accounting, State University\nCPA, State of Ohio\nB.S. Nursing with RN preparation');
+    expect(d.master.certifications).toEqual(['CPA, State of Ohio']);
+    expect(d.master.education.map((e) => e.line)).toEqual(['B.S. Accounting, State University', 'B.S. Nursing with RN preparation']);
+  });
+});
+
