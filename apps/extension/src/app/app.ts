@@ -1,29 +1,17 @@
-import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { formUrl } from '@applypilot/core/apply/form-url.ts';
-import { formatPay } from '@applypilot/core/discovery/pay.ts';
-import type { Employer } from '@applypilot/core/config/schema.ts';
 import { parseResume, pdfLines, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
-import { listApplications, markApplied, setApplicationStatus } from '../applications.ts';
-import { browseJobs, DEFAULT_FILTERS, isFresh, refreshFeed, setJobStatus, type FeedResult, type JobFilters } from '../feed.ts';
-import { getConfig, getSetup, saveSetup } from '../profile.ts';
-import { APPLICATION_STATUSES, chromeKV, deleteAllData, getJobs, getPrefs, getResumes, KEYS, postedOf, setPrefs, type ApplicationStatus, type KV, type StoredJob } from '../store.ts';
-import { resumeFileName, tailorJob } from '../tailor.ts';
+import { getSetup, saveSetup } from '../profile.ts';
+import { chromeKV, deleteAllData, type KV } from '../store.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
 /**
- * ApplyPilot's app page. No framework: views return HTML strings, and every value from storage or a job
- * board goes through esc() before it reaches innerHTML. It never submits an application: it finds and ranks
- * jobs, builds resumes, opens the company's form, and records what the person says they sent.
+ * The extension's setup page, for the Fill button only: the person's resume and the answers that only they can give.
+ * The extension doesn't look for jobs; the ApplyPilot website does. No framework: views return HTML strings, and
+ * every stored value goes through esc() before it reaches innerHTML. It never submits an application.
  */
 const kv: KV = chromeKV;
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel);
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const safeUrl = (u: string | null | undefined) => (/^https:\/\//i.test(u ?? '') ? u! : null);
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const list = (s: unknown) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 // Someone is watching the button: one quick retry and a 15-second limit, not the bot's minutes of patient retries.
-const http = () => new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500, retries: 1, timeoutMs: 15_000 });
-
 function toast(msg: string, bad = false) {
   const el = document.createElement('div');
   el.className = `toast${bad ? ' toast-bad' : ''}`;
@@ -38,28 +26,12 @@ function title(t: string, sub = '', actions = '') {
   document.title = `${t} · ApplyPilot`;
 }
 
-const DECISION: Record<string, [string, string]> = { auto: ['chip-good', 'Strong match'], review: ['chip-warn', 'Worth a look'], skip: ['chip-neutral', 'Weak match'] };
-const BLOCKER: Record<string, string> = {
-  degree: 'Degree required', clearance: 'Security clearance', citizenship: 'Citizenship required', sponsorship: 'No visa sponsorship',
-  suspicious: 'Looks like a job-spam posting', senior: 'Senior level',
-};
-const APP_STATUS: Record<ApplicationStatus, string> = { applied: 'Applied', response: 'Response', interview: 'Interview', offer: 'Offer', rejected: 'Rejected', withdrawn: 'Withdrawn' };
-const band = (s: number) => (s >= 80 ? 'good' : s >= 60 ? 'warn' : 'low');
-const chip = ([cls, label]: [string, string]) => `<span class="chip ${cls}">${esc(label)}</span>`;
-
-// ---------------------------------------------------------------- setup wizard
-const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string; lastName: string; city: string; state: string; titles: string[] } }) | null; v: Record<string, any>; lookups: Array<{ name: string; employer: Employer | null; note: string; picked?: boolean }> } = {
+const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string; lastName: string; city: string; state: string; titles: string[] } }) | null; v: Record<string, any> } = {
   step: 1,
   draft: null,
   v: {},
-  lookups: [],
 };
 /** Fields picked in setup, and catalog companies she unticked. */
-const pick = { industries: new Set<string>(), off: new Set<string>() };
-const ago = (iso: string) => {
-  const h = (Date.now() - Date.parse(iso)) / 3_600_000;
-  return h < 1 ? 'just now' : h < 24 ? `${Math.round(h)}h ago` : `${Math.round(h / 24)}d ago`;
-};
 const STEPS = ['Your resume', 'Check it', 'Your answers'];
 const field = (name: string, label: string, value: unknown = '', attrs = '') =>
   `<label class="field"><span>${esc(label)}</span><input name="${name}" value="${esc(value)}" ${attrs}></label>`;
@@ -70,7 +42,7 @@ const yesNo = (name: string, label: string, value: unknown) =>
 
 
 function viewSetup(): string {
-  title('Welcome to ApplyPilot', 'Three short steps. Everything comes from your resume and your own answers, and nothing is guessed.');
+  title('Set up the Fill button', 'Three short steps, so the Fill button can fill Greenhouse, Lever and Ashby forms with your own answers. Nothing is guessed.');
   const d = wiz.draft;
   const v = wiz.v;
   const stepper = `<ol class="stepper">${STEPS.map((s, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'now' : ''}"><span>${i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
@@ -100,14 +72,6 @@ function viewSetup(): string {
         ${field('years', 'Years of experience', v['years'] ?? d.experienceYears, 'type="number" min="0" max="60" step="0.5" required')}
       </div>
       <label class="field"><span>Summary (top of every resume)</span><textarea name="summary" rows="3" required>${esc(v['summary'] ?? m.summaries[0]?.text ?? '')}</textarea></label>
-      <h3 class="wiz-h">Jobs to look for</h3>
-      <div class="form-grid">
-        ${field('titles', 'Job titles, comma separated', v['titles'] ?? d.suggest.titles.join(', '), 'required')}
-        ${field('nearby', 'Nearby cities that also count, comma separated', v['nearby'] ?? '')}
-        ${field('industries', 'Industries that are a plus, comma separated', v['industries'] ?? '')}
-        <label class="check"><input type="checkbox" name="remote"${v['remote'] === false ? '' : ' checked'}> Include remote (US) jobs</label>
-        <label class="check"><input type="checkbox" name="qa"${v['qa'] ? ' checked' : ''}> Use the built-in software-testing (QA) title rules <span class="subtle">· only for QA jobs</span></label>
-      </div>
       <h3 class="wiz-h">From your resume <span class="subtle">· used word for word, never changed or added to</span></h3>
       <div class="resume-preview">
         <div><b>Skills</b> ${m.skills.map((s) => `<div class="subtle">${esc(s.category)}: ${esc(s.items.join(', '))}</div>`).join('') || '<div class="subtle">none found</div>'}</div>
@@ -171,8 +135,6 @@ async function readResume(form: HTMLFormElement) {
 async function finishSetup() {
   const v = wiz.v;
   const d = wiz.draft!;
-  // Jobs come from the ApplyPilot jobs site's list; the extension doesn't read companies' boards itself.
-  const employers: never[] = [];
   const name = `${v['firstName']} ${v['lastName']}`;
   const master = structuredClone(d.master);
   master.contact = { ...master.contact, name, email: v['email'], phone: v['phone'], location: `${v['city']}, ${v['state']}`, ...(v['linkedin'] ? { linkedin: v['linkedin'] } : {}) };
@@ -184,18 +146,17 @@ async function finishSetup() {
     location: { city: v['city'], state: v['state'] },
     experienceYears: Number(v['years']),
     master,
-    targets: { titles: list(v['titles']), nearbyCities: list(v['nearby']), remoteUs: v['remote'], industries: list(v['industries']).map((x) => x.toLowerCase()), qaPreset: Boolean(v['qa']), employers },
+    // The extension no longer searches for jobs; these only label the jobs sent from the website's "Fill with extension".
+    targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: [], remoteUs: true, industries: [], qaPreset: false, employers: [] },
     answers: {
       authorizedToWorkInUs: v['authorized'], requiresSponsorship: v['sponsorship'], salaryUsd: v['salary'] ? Number(v['salary']) : null,
       noticeWeeks: Number(v['notice']), willingToRelocate: v['relocate'], arrangements: v['arrangements'], over18: v['over18'],
       backgroundCheckOk: v['background'], consentDataProcessing: v['consent'],
     },
   });
-  await setPrefs(kv, { industries: [...pick.industries] });
-  Object.assign(wiz, { step: 1, draft: null, v: {}, lookups: [] });
-  toast(`You're set up, ${v['firstName']}. Finding jobs now…`);
-  location.hash = '#/jobs';
-  await runFeed();
+  Object.assign(wiz, { step: 1, draft: null, v: {} });
+  toast(`You're set up, ${v['firstName']}. Open a Greenhouse, Lever or Ashby application and press Fill.`);
+  location.hash = '#/settings';
 }
 
 async function wizardSubmit(form: HTMLFormElement) {
@@ -215,7 +176,7 @@ async function wizardSubmit(form: HTMLFormElement) {
     Object.assign(wiz.v, {
       firstName: f.get('firstName'), lastName: f.get('lastName'), email: f.get('email'), phone: f.get('phone'),
       city: f.get('city'), state: String(f.get('state')).toUpperCase(), linkedin: f.get('linkedin'), years: f.get('years'),
-      summary: f.get('summary'), titles: f.get('titles'), nearby: f.get('nearby'), industries: f.get('industries'), remote: f.get('remote') === 'on', qa: f.get('qa') === 'on',
+      summary: f.get('summary'),
       dates: wiz.draft!.master.experience.map((_, i) => ({ start: String(f.get(`start-${i}`)).trim(), end: String(f.get(`end-${i}`)).trim().toLowerCase() })),
     });
   } else if (step === 3) {
@@ -237,188 +198,21 @@ async function wizardSubmit(form: HTMLFormElement) {
   await render();
 }
 
-// ---------------------------------------------------------------- job feed
-let feedBusy = false;
-let progress = '';
-async function runFeed() {
-  const config = await getConfig(kv);
-  if (!config) return;
-  if (feedBusy) return toast('Already looking. Give it a moment.');
-  feedBusy = true;
-  progress = 'Starting…';
-  await render();
-  try {
-    const r = await refreshFeed(kv, config, http(), new Date(), (company, i, n) => {
-      progress = `Reading ${company} (${i} of ${n})…`;
-      const sub = $('#page-sub');
-      if (sub && location.hash.startsWith('#/jobs')) sub.textContent = progress;
-    });
-    toast(`${r.newJobs} new job${r.newJobs === 1 ? '' : 's'} from the ApplyPilot job list`, r.errors.length > 0);
-  } catch (err) {
-    toast(`Couldn't finish the search: ${(err as Error).message}`, true);
-  } finally {
-    feedBusy = false;
-    progress = '';
-    await render();
-  }
-}
-
-/** Why a search found what it found, in words, with the fix one click away. */
-function searchSummary(r: FeedResult | undefined, open: number, titles: string[], where: string): string {
-  if (!r?.stats) return '';
-  const { companies, postings, otherTitles, otherPlaces } = r.stats;
-  const errs = r.errors.length
-    ? `<div class="callout callout-bad" style="margin-top:8px">Couldn't read ${r.errors.map((e) => `<b>${esc(e.company)}</b> <span class="subtle">(${esc(e.error.slice(0, 80))})</span>`).join(', ')}. ${companies === 0 ? 'Check your internet connection and try again.' : 'The others were read fine.'}</div>`
-    : '';
-  if (open > 0 && !r.errors.length) return '';
-  return `<div class="card card-pad search-summary">
-    <b>Last search:</b> ${postings.toLocaleString()} open jobs on the ApplyPilot job list.
-    ${postings ? `${otherTitles.toLocaleString()} weren't for your titles (${esc(titles.join(', '))})${otherPlaces ? ` and ${otherPlaces.toLocaleString()} were outside ${esc(where)}` : ''}.` : ''}
-    ${open === 0 && postings > 0 ? `<div class="subtle" style="margin-top:6px">To see more: add more job titles or turn on remote jobs.</div><div class="detail-actions"><a class="btn btn-sm" href="#/settings">Change titles or area</a></div>` : ''}
-    ${errs}
-  </div>`;
-}
-
-function jobRow(j: StoredJob) {
-  const where = j.workplace === 'onsite' ? j.locations.join('; ') || 'Onsite' : `${j.workplace[0]!.toUpperCase()}${j.workplace.slice(1)}${j.locations.length && j.workplace !== 'remote' ? ` · ${j.locations[0]}` : ''}`;
-  return `<div class="feed-row${j.status === 'new' ? '' : ' dim'}" data-job="${esc(j.id)}" role="button" tabindex="0">
-    <span class="score ${band(j.ranking.score)}">${j.ranking.score}</span>
-    <span><span class="row-title">${esc(j.title)}</span>${isFresh(j) && j.status === 'new' ? ' <span class="chip chip-accent">New</span>' : ''}<br>
-      <span class="row-meta">${esc(j.company)} · ${esc(where)} · ${esc(ago(postedOf(j)))}${j.pay ? ` · <b class="pay">${esc(formatPay(j.pay))}</b>` : ''}</span></span>
-    <span>${j.status === 'applied' ? chip(['chip-accent', 'Applied']) : j.status === 'dismissed' ? chip(['chip-neutral', 'Not interested']) : j.status === 'closed' ? chip(['chip-neutral', 'Closed']) : chip(DECISION[j.ranking.decision]!)}${j.ranking.blockers.length ? ` <span class="chip chip-warn">Needs a look</span>` : ''}</span>
-  </div>`;
-}
-
-let filters: JobFilters = { ...DEFAULT_FILTERS };
-const select = (name: keyof JobFilters, label: string, opts: Array<[string, string]>) =>
-  `<label class="filter"><span>${esc(label)}</span><select data-filter="${name}">${opts.map(([v, l]) => `<option value="${v}"${String(filters[name]) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-
-async function viewJobs(): Promise<string> {
-  if (/[?&]fresh=1/.test(location.hash)) {
-    filters = { ...filters, postedWithinDays: 1 };
-    history.replaceState(null, '', '#/jobs');
-  }
-  const all = await getJobs(kv);
-  const jobs = browseJobs(all, filters);
-  const meta = await kv.get<FeedResult>(KEYS.feed);
-  const setup = (await getSetup(kv))!;
-  const where = `${setup.location.city}${setup.targets.nearbyCities.length ? ` (or ${setup.targets.nearbyCities.join(', ')})` : ''}${setup.targets.remoteUs ? ' or remote' : ''}`;
-  const open = Object.values(all).filter((j) => j.status === 'new').length;
-  const summary = feedBusy ? '' : searchSummary(meta, open, setup.targets.titles, where);
-  const fresh = Object.values(all).filter((j) => j.status === 'new' && isFresh(j)).length;
-  title(
-    'Jobs',
-    feedBusy ? progress : meta ? `Updated ${ago(meta.at)} · ${fresh} new in the last 24 hours · scored 0-100 against your resume` : 'Scored 0-100 against your resume',
-    `<button class="btn btn-primary" type="button" data-refresh${feedBusy ? ' disabled' : ''}>${feedBusy ? '<span class="spinner" aria-hidden="true"></span> Looking…' : 'Find new jobs'}</button>`,
-  );
-  const bar = `<div class="filters card">
-    ${select('postedWithinDays', 'Posted', [['0', 'Any time'], ['1', 'Last 24 hours'], ['7', 'Past week'], ['30', 'Past month']])}
-    ${select('workplace', 'Where', [['any', 'Anywhere'], ['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onsite', 'Onsite']])}
-    ${select('minScore', 'Match', [['0', 'All matches'], ['60', '60+'], ['80', 'Strong (80+)']])}
-    ${select('sort', 'Sort', [['match', 'Best match'], ['newest', 'Newest'], ['pay', 'Highest pay']])}
-  </div>`;
-  if (!Object.keys(all).length) {
-    return `${summary}<div class="card empty"><strong>${feedBusy ? 'Looking for jobs…' : 'No matching jobs yet'}</strong>${feedBusy ? esc(progress) : 'Press Find new jobs, or add more job titles in Settings.'}</div>`;
-  }
-  return `${summary}${bar}${
-    jobs.length
-      ? `<div class="card">${jobs.map(jobRow).join('')}</div>${filters.sort === 'pay' ? '<p class="subtle">Jobs whose posting states no pay are listed after those that do.</p>' : ''}`
-      : '<div class="card empty"><strong>Nothing matches these filters</strong>Try "Any time" or "Anywhere".</div>'
-  }`;
-}
-
-async function viewJob(id: string): Promise<string> {
-  const j = (await getJobs(kv))[id];
-  if (!j) return '<div class="card empty"><strong>That job is no longer in your list</strong></div>';
-  const r = j.ranking;
-  const resume = (await getResumes(kv))[id];
-  const setup = await getSetup(kv);
-  const max = { skills: 40, seniority: 20, domain: 15, location: 15, title: 10 } as Record<string, number>;
-  const link = safeUrl(j.applyUrl) ?? safeUrl(j.listingUrl);
-  const apply = link ? formUrl(link) : link;
-  title(j.title, [j.company, j.locations.join('; '), j.workplace[0]!.toUpperCase() + j.workplace.slice(1), j.pay ? formatPay(j.pay) : null, `posted ${ago(postedOf(j))}`].filter(Boolean).join(' · '));
-  const bd = (['skills', 'seniority', 'domain', 'location', 'title'] as const)
-    .map((k) => [k, r.breakdown[k]] as const)
-    .map(([k, v]) => `<div class="bd"><span>${esc(k[0]!.toUpperCase() + k.slice(1))}</span><span class="bd-track"><span class="bd-fill" style="width:${max[k] ? (v / max[k]!) * 100 : 0}%"></span></span><span><b>${v}</b> / ${max[k]}</span></div>`)
-    .join('');
-  return `<div class="grid two-col">
-    <div class="card card-pad">
-      <div class="card-head"><h2><span class="score ${band(r.score)}" style="display:inline-grid;margin-right:10px">${r.score}</span>${chip(DECISION[r.decision]!)}</h2><a href="#/jobs">All jobs</a></div>
-      <div class="detail-actions">
-        <button class="btn btn-primary" type="button" data-resume="${esc(id)}">Download my resume for this job</button>
-        ${apply ? `<a class="btn" href="${esc(apply)}" target="_blank" rel="noopener noreferrer">Open the application</a>` : ''}
-        ${j.status === 'applied' ? '' : `<button class="btn btn-good" type="button" data-applied="${esc(id)}">I applied</button>`}
-        ${j.status === 'new' ? `<button class="btn btn-ghost" type="button" data-dismiss="${esc(id)}">Not interested</button>` : j.status === 'dismissed' ? `<button class="btn btn-ghost" type="button" data-undismiss="${esc(id)}">Show again</button>` : ''}
-      </div>
-      <p class="subtle">Open the application, use ApplyPilot's fill button on the company's form, check every answer, and press the site's Submit yourself. Then come back and press I applied.</p>
-      ${r.blockers.length ? `<div class="section"><h3>Needs a look</h3>${r.blockers.map((b) => `<div class="callout${b.kind === 'suspicious' ? ' callout-bad' : ''}" style="margin-bottom:6px"><b>${esc(BLOCKER[b.kind] ?? b.kind)}</b><br><q>${esc(b.evidence)}</q></div>`).join('')}</div>` : ''}
-      <div class="section"><h3>Score breakdown</h3>${bd}</div>
-      <div class="section"><h3>Why it fits</h3><ul class="plain pros">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('') || '<li class="subtle">–</li>'}</ul></div>
-      <div class="section"><h3>Gaps</h3><ul class="plain cons">${r.gaps.map((x) => `<li>${esc(x)}</li>`).join('') || '<li class="subtle">None found</li>'}</ul></div>
-      <div class="section"><h3>Resume</h3>${
-        resume
-          ? resume.ok
-            ? `<p style="margin:0">One-page resume built ${fmtDate(resume.builtAt)} for ${esc(setup?.contact.firstName ?? 'you')}. Every line comes from your own resume.</p>`
-            : `<div class="callout callout-bad">Couldn't build a resume that follows the rules: ${esc(resume.violations.map((v) => v.detail).join('; '))}</div>`
-          : '<p class="subtle" style="margin:0">Built when you download it.</p>'
-      }</div>
-    </div>
-    <div class="card card-pad"><div class="card-head"><h2>The posting</h2>${safeUrl(j.listingUrl) ? `<a href="${esc(safeUrl(j.listingUrl))}" target="_blank" rel="noopener noreferrer">On ${esc(j.company)}'s site</a>` : ''}</div>
-      <div class="desc">${esc(j.descriptionText.slice(0, 8000))}</div></div>
-  </div>`;
-}
-
-async function downloadResume(id: string) {
-  const config = await getConfig(kv);
-  if (!config) throw new Error('Set up your profile first');
-  const r = await tailorJob(kv, config, id);
-  if (!r.ok || !r.pdf) throw new Error(`Couldn't build a one-page resume: ${r.violations.map((v) => v.detail).join('; ')}`);
-  const url = URL.createObjectURL(new Blob([r.pdf as BlobPart], { type: 'application/pdf' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = resumeFileName(config.profile.display_name);
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-// ---------------------------------------------------------------- applications
-async function viewApplications(): Promise<string> {
-  const apps = await listApplications(kv);
-  title('Applications', 'Every job you told ApplyPilot you applied to. Update the status as you hear back.');
-  if (!apps.length) return '<div class="card empty"><strong>No applications yet</strong>When you submit one, press I applied on the job.</div>';
-  return `<div class="card"><table class="data-table"><thead><tr><th>Job</th><th>Applied</th><th>Status</th></tr></thead><tbody>${apps
-    .map(
-      (a) => `<tr><td><a href="#/job/${encodeURIComponent(a.jobId)}"><b>${esc(a.title)}</b></a><br><span class="subtle">${esc(a.company)}</span></td><td>${esc(fmtDate(a.appliedAt))}</td>
-        <td><select data-status-for="${esc(a.jobId)}" aria-label="Status for ${esc(a.title)}">${APPLICATION_STATUSES.map((s) => `<option value="${s}"${s === a.status ? ' selected' : ''}>${APP_STATUS[s]}</option>`).join('')}</select></td></tr>`,
-    )
-    .join('')}</tbody></table></div>`;
-}
 
 // ---------------------------------------------------------------- settings
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
-  const prefs = await getPrefs(kv);
-  title('Settings', 'What you\'re looking for, alerts, and your data.');
+  title('Fill button', 'Your details for filling company application forms.');
   return `<div class="grid two-col">
-    <form class="card card-pad" data-search-form>
-      <div class="card-head"><h2>What you're looking for</h2></div>
-      ${field('titles', 'Job titles, comma separated', s.targets.titles.join(', '), 'required')}
-      ${field('nearby', 'Nearby cities that also count, comma separated', s.targets.nearbyCities.join(', '))}
-      <label class="check"><input type="checkbox" name="remote"${s.targets.remoteUs ? ' checked' : ''}> Include remote (US) jobs</label>
-      <p class="subtle">Your city: ${esc(s.location.city)}, ${esc(s.location.state)}. Changes apply to the next search.</p>
-      <button class="btn btn-primary" type="submit">Save and search again</button>
-    </form>
     <div class="card card-pad">
-      <div class="card-head"><h2>Daily alert</h2></div>
-      <label class="check"><input type="checkbox" data-alert${prefs.dailyAlert ? ' checked' : ''}> Each morning, check for new jobs and tell me about new strong matches</label>
-      <p class="subtle">Applying in the first days after a job is posted gives you the best chance of an interview.</p>
+      <div class="card-head"><h2>Ready to fill</h2></div>
+      <p>Open an application on Greenhouse, Lever or Ashby and press <b>Fill with ApplyPilot</b>. You check every answer and press Submit yourself.</p>
+      <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
+      <a class="btn btn-primary" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Find jobs on the ApplyPilot website</a>
     </div>
     <div class="card card-pad">
       <div class="card-head"><h2>Your data</h2></div>
-      <p class="subtle">Your resume, answers, jobs and applications are kept only in this browser's storage on this computer. ApplyPilot reads only the ApplyPilot jobs site's job list (it never reads companies' job boards itself), and sends nothing about you anywhere (the site's host sees which job files were downloaded, never your resume or answers). Your details reach an employer only when you submit their form yourself.</p>
-      <p class="subtle">Looking for: ${esc(s.targets.titles.join(', '))} · ${esc(s.location.city)}, ${esc(s.location.state)}${s.targets.remoteUs ? ' or remote' : ''}</p>
+      <p class="subtle">Your resume and answers are kept only in this browser's storage on this computer, and sent nowhere. Your details reach an employer only when you submit their form yourself.</p>
       <button class="btn btn-ghost" type="button" data-redo-setup>Redo setup</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
     </div>
@@ -430,72 +224,35 @@ let token = 0;
 async function render() {
   const t = ++token;
   const setup = await getSetup(kv);
-  const route = (location.hash.replace('#/', '') || 'jobs').split('?')[0]!;
+  const route = (location.hash.replace('#/', '') || 'settings').split('?')[0]!;
   const needsSetup = !setup || route === 'setup';
   document.body.classList.toggle('setup-mode', needsSetup);
   let html: string;
   try {
-    if (needsSetup) html = viewSetup();
-    else if (route.startsWith('job/')) html = await viewJob(decodeURIComponent(route.slice(4)));
-    else if (route === 'applications') html = await viewApplications();
-    else if (route === 'settings') html = await viewSettings();
-    else html = await viewJobs();
+    html = needsSetup ? viewSetup() : await viewSettings();
   } catch (err) {
     html = `<div class="card empty"><strong>Couldn't load this page</strong>${esc((err as Error).message)}</div>`;
   }
   if (t !== token) return;
   $('#view')!.innerHTML = html;
   document.querySelectorAll<HTMLAnchorElement>('nav a').forEach((a) => a.classList.toggle('active', route.startsWith(a.dataset['route']!)));
-  if (setup) {
-    const jobs = Object.values(await getJobs(kv));
-    $('#nav-jobs')!.textContent = String(jobs.filter((j) => j.status === 'new').length || '');
-    $('#nav-apps')!.textContent = String((await listApplications(kv)).length || '');
-    $('#brand-sub')!.textContent = `${setup.contact.firstName} ${setup.contact.lastName}`;
-  }
+  if (setup) $('#brand-sub')!.textContent = `${setup.contact.firstName} ${setup.contact.lastName}`;
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>(
-    '[data-job],[data-refresh],[data-resume],[data-industry],[data-catalog],[data-add-catalog],[data-alert],[data-applied],[data-dismiss],[data-undismiss],[data-wiz-back],[data-lookup],[data-pick],[data-add-companies],[data-add-workday],[data-remove-employer],[data-redo-setup],[data-delete-all]',
-  );
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all]');
   if (!t) return;
   const d = t.dataset;
   try {
-    if (d['job']) location.hash = `#/job/${encodeURIComponent(d['job'])}`;
-    else if (d['alert'] !== undefined) {
-      await setPrefs(kv, { dailyAlert: (t as HTMLInputElement).checked });
-      toast((t as HTMLInputElement).checked ? 'Daily alert on' : 'Daily alert off');
-    }
-    else if (d['refresh'] !== undefined) await runFeed();
-    else if (d['resume']) {
-      t.setAttribute('disabled', '');
-      t.textContent = 'Building…';
-      try {
-        await downloadResume(d['resume']);
-        toast('Resume downloaded. Attach it to the application.');
-      } finally {
-        await render();
-      }
-    } else if (d['applied']) {
-      await markApplied(kv, d['applied']);
-      toast('Recorded. Good luck!');
-      await render();
-    } else if (d['dismiss'] || d['undismiss']) {
-      await setJobStatus(kv, (d['dismiss'] ?? d['undismiss'])!, d['dismiss'] ? 'dismissed' : 'new');
-      await render();
-    } else if (d['wizBack'] !== undefined) {
+    if (d['wizBack'] !== undefined) {
       wiz.step = Math.max(1, wiz.step - 1);
       await render();
     } else if (d['redoSetup'] !== undefined) {
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {
-      if (!confirm('Delete your resume, answers, jobs and applications from this browser? This cannot be undone.')) return;
+      if (!confirm('Delete your resume and answers from this browser? This cannot be undone.')) return;
       await deleteAllData(kv);
-      const origins = (await chrome.permissions.getAll()).origins?.filter((o) => /myworkday(jobs|site)\.com\//.test(o)) ?? [];
-      if (origins.length) await chrome.permissions.remove({ origins }).catch(() => false);
-      Object.assign(wiz, { step: 1, draft: null, v: {}, lookups: [] });
-      pick.industries.clear();
-      pick.off.clear();
+      Object.assign(wiz, { step: 1, draft: null, v: {} });
       location.hash = '#/setup';
       toast('Deleted');
     }
@@ -504,29 +261,8 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-document.addEventListener('keydown', (e) => {
-  const t = e.target as HTMLElement;
-  if (e.key === 'Enter' && t.matches('[data-job]')) location.hash = `#/job/${encodeURIComponent(t.dataset['job']!)}`;
-});
-
 document.addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
-  if (form.matches('[data-search-form]')) {
-    e.preventDefault();
-    try {
-      const f = new FormData(form);
-      const s = (await getSetup(kv))!;
-      const titles = list(f.get('titles'));
-      if (!titles.length) throw new Error('Add at least one job title');
-      await saveSetup(kv, { ...s, targets: { ...s.targets, titles, nearbyCities: list(f.get('nearby')), remoteUs: f.get('remote') === 'on' } });
-      toast('Saved. Searching with your new titles…');
-      location.hash = '#/jobs';
-      await runFeed();
-    } catch (err) {
-      toast((err as Error).message, true);
-    }
-    return;
-  }
   if (!form.matches('[data-wiz]')) return;
   e.preventDefault();
   try {
@@ -539,22 +275,6 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('change', async (e) => {
   const t = e.target as HTMLElement;
   if (t.matches('#drop input[type=file]')) $('#drop-name')!.textContent = (t as HTMLInputElement).files?.[0]?.name ?? '';
-  const f = t.closest<HTMLSelectElement>('[data-filter]');
-  if (f) {
-    const k = f.dataset['filter'] as keyof JobFilters;
-    const v = f.value;
-    filters = { ...filters, [k]: k === 'workplace' || k === 'sort' ? v : Number(v) } as JobFilters;
-    return void render();
-  }
-  const sel = t.closest<HTMLSelectElement>('[data-status-for]');
-  if (sel) {
-    try {
-      await setApplicationStatus(kv, sel.dataset['statusFor']!, sel.value as ApplicationStatus);
-      toast(`Moved to ${APP_STATUS[sel.value as ApplicationStatus]}`);
-    } catch (err) {
-      toast((err as Error).message, true);
-    }
-  }
 });
 for (const type of ['dragover', 'drop'] as const) {
   document.addEventListener(type, (e) => {
@@ -575,7 +295,7 @@ void render();
 // Development: remember this page, so it reopens after the extension reloads itself on a new build.
 if (DEV) {
   watchForNewBuild();
-  const remember = () => void chrome.storage.local.set({ devReopen: location.hash || '#/jobs' }); // local: session storage is wiped by the reload
+  const remember = () => void chrome.storage.local.set({ devReopen: location.hash || '#/settings' }); // local: session storage is wiped by the reload
   remember();
   window.addEventListener('hashchange', remember);
 }

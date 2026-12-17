@@ -55,19 +55,15 @@ Jobs in an unrelated field with an unrelated title get 40% of that.
 
 | Step | What happens | Where |
 |---|---|---|
-| Setup | Resume PDF is read in the browser into a draft the person checks and edits; then the questions only they can answer (work authorization, sponsorship, relocation, salary, consent; EEO always "decline"); then companies, found by name | `src/app/app.ts`, `src/profile.ts` |
-| Job feed | The site's shared job index, plus each named company's public Greenhouse, Lever or Ashby board or Workday career site (read from the person's own browser after they allow that one site, robots.txt first, a search by their titles, at most 15 new postings per company per read); kept when the title matches their target titles and the location fits; scored 0-100 with reasons, gaps and blockers | `src/feed.ts` |
-| Companies by field | A built-in list of companies with open job boards, picked by field in setup or Settings; each board is re-checked live before use | `packages/core/src/discovery/catalog.ts` |
-| Browse | Filters for posted date (24 h / week / month), remote / hybrid / onsite, and match score; sort by best match, newest or highest pay; "New" on jobs under a day old | `src/feed.ts` (`browseJobs`) |
-| Pay | The pay range a posting states, never estimated | `packages/core/src/discovery/pay.ts` |
-| Daily alert | Each morning at 8:00 the feed refreshes and a notification lists new strong matches (80+); off in Settings | `src/alerts.ts`, `src/background.ts` |
+| Scan | The toolbar popup scores the open job posting against the person's resume: keywords they have and are missing, underlined on the page | `src/popup/popup.ts`, `src/scan.ts` |
+| Setup | Only for the Fill button: resume PDF is read in the browser into a draft the person checks; then the questions only they can answer (work authorization, sponsorship, relocation, salary, consent; EEO always "decline"). The extension does not look for jobs; the website does | `src/app/app.ts`, `src/profile.ts` |
 | Resume | One page, every line verbatim from their resume, validated before and after, built in the browser with pdf-lib | `src/tailor.ts`, `src/resume-pdf.ts` |
 | Fill | The company form (Greenhouse, Lever, Ashby) is filled from their own answers for them to review and submit | `src/content/filler.ts`, `src/fill-context.ts` |
 | Fill with extension | A button on the website's job pages: the extension reads that job's file from the site, keeps the job, and opens the company's form; the page learns only a status line | `src/content/site.ts`, `src/site-fill.ts` |
-| Tracking | "I applied" (once per job) and an applications list with status | `src/applications.ts` |
+| Never twice | "I submitted it" on the form records the job, so it is never filled again | `src/applications.ts` |
 
-Everything is stored in `chrome.storage.local`. The only network calls are to the ApplyPilot site's job files, the three
-public job-board APIs, and Workday career sites the person added and allowed.
+Everything is stored in `chrome.storage.local`. The only network call is to the ApplyPilot site, for the file of a job
+the person pressed "Fill with extension" on.
 The extension never submits an application.
 
 ### Try it

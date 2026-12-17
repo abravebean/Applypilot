@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { browseJobs, DEFAULT_FILTERS, isFresh, refreshFeed, setJobStatus } from '../src/feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
-import { dailyCheck, nextMorning } from '../src/alerts.ts';
-import { getJobs, memoryKV, setPrefs } from '../src/store.ts';
-import { boardFetch, NURSE_SITE_JOBS, nurseSetup } from './helpers.ts';
+import { getJobs, memoryKV } from '../src/store.ts';
+import { boardFetch, nurseSetup } from './helpers.ts';
 
 const http = (f: typeof fetch) => new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, fetchImpl: f, sleep: async () => {} });
 const NOW = Date.parse('2026-12-08T12:00:00Z');
@@ -48,36 +47,5 @@ describe('browsing: filters and sorting', () => {
     const jobs = await getJobs(kv);
     expect(browseJobs(jobs, DEFAULT_FILTERS, NOW).map((j) => j.id)).toEqual(['index:dh-101']);
     expect(browseJobs(jobs, { ...DEFAULT_FILTERS, openOnly: false }, NOW)).toHaveLength(2);
-  });
-});
-
-describe('daily alert', () => {
-  it('tells her about new strong matches, once', async () => {
-    const kv = memoryKV();
-    await saveSetup(kv, await nurseSetup());
-    const a = await dailyCheck(kv, http(boardFetch()), new Date(NOW));
-    expect(a).toEqual({ title: '2 new strong matches', message: 'Registered Nurse - Telemetry at Denver Health and 1 more. Apply early: open ApplyPilot.' });
-    expect(await dailyCheck(kv, http(boardFetch()), new Date(NOW))).toBeNull(); // nothing new the next time
-  });
-
-  it('stays quiet when turned off, before setup, or when nothing new is strong', async () => {
-    const off = memoryKV();
-    await saveSetup(off, await nurseSetup());
-    await setPrefs(off, { dailyAlert: false });
-    expect(await dailyCheck(off, http(boardFetch()))).toBeNull();
-    expect(off.data['jobs']).toBeUndefined(); // didn't even refresh
-    expect(await dailyCheck(memoryKV(), http(boardFetch()))).toBeNull();
-    const weak = memoryKV();
-    await saveSetup(weak, await nurseSetup());
-    // Only a job outside her area and a software job: nothing she'd want, so no alert.
-    expect(await dailyCheck(weak, http(boardFetch(NURSE_SITE_JOBS.filter((j) => j.job.id === 'dh-103' || j.job.id === 'dh-104'))))).toBeNull();
-  });
-
-  it('is scheduled for the next 8:00 local time', () => {
-    const at7 = new Date(2026, 11, 9, 7, 0);
-    const at9 = new Date(2026, 11, 9, 9, 0);
-    expect(new Date(nextMorning(at7)).getDate()).toBe(9);
-    expect(new Date(nextMorning(at9)).getDate()).toBe(10);
-    expect(new Date(nextMorning(at9)).getHours()).toBe(8);
   });
 });
