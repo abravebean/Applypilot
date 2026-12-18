@@ -88,6 +88,11 @@ export function parseRange(option: string): [number, number] | null {
   return [nums[0]!, nums[0]!];
 }
 
+/** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
+const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b/i;
+/** A text box asking for a range or a minimum/maximum: one number would not answer it. */
+const SALARY_RANGE_TO_ENTER = /\brange\b|minimum|maximum|\bmin\b|\bmax\b|\bfrom\b.*\bto\b/i;
+
 function pickRange(field: FormField, value: number, key: string): Answer {
   const ranges = (field.options ?? []).map((o) => [o, parseRange(o)] as const);
   // A range that holds the value, else one whose whole-number top covers it ("1-3" for 3.5 when the next is "4-6").
@@ -95,6 +100,28 @@ function pickRange(field: FormField, value: number, key: string): Answer {
     ranges.find(([, r]) => r !== null && value >= r[0] && value <= r[1])?.[0] ??
     ranges.find(([, r]) => r !== null && r[1] !== r[0] && value >= r[0] && value < r[1] + 1)?.[0];
   return option ? { kind: 'option', value: option, key } : { kind: 'unknown', reason: `no option contains ${value}`, key };
+}
+
+/** What kind of place someone heard of a job, so "Job board" finds "Online job board" and "Company website" finds "Careers page". */
+const HEAR_KINDS: Array<[string, RegExp]> = [
+  ['company', /company'?s? (web)?site|careers? (page|site|website)|company careers|corporate (web)?site|our (web)?site|\bwebsite\b/i],
+  ['google', /google|search engine|web search|internet search/i],
+  ['linkedin', /linkedin/i],
+  ['referral', /referr?al|employee|friend|colleague|word of mouth/i],
+  ['social', /social|facebook|twitter|\bx\b|instagram|reddit|tiktok/i],
+  ['board', /job ?(board|site|posting|listing|search)|online (job|posting|listing|ad)|indeed|glassdoor|ziprecruiter|monster|handshake/i],
+];
+const hearKind = (s: string) => HEAR_KINDS.find(([, re]) => re.test(s))?.[0];
+
+/** The option matching the person's chosen answer: same words, else the same kind of place. None fits: undefined, never "Other". */
+function hearOption(wanted: string, options: string[]): string | undefined {
+  const w = wanted.trim().toLowerCase();
+  const kind = hearKind(wanted);
+  return (
+    options.find((o) => o.trim().toLowerCase() === w) ??
+    options.find((o) => /^other\b/i.test(wanted) && /^other\b/i.test(o)) ??
+    (kind ? options.find((o) => hearKind(o) === kind) : undefined)
+  );
 }
 
 function decline(field: FormField, key: string): Answer {
@@ -335,7 +362,10 @@ const RULES: Rule[] = [
       const value = comp?.expected_annual_salary_usd;
       if (!f.required && comp?.answer_only_if_required !== false) return { kind: 'skip', reason: 'optional salary left blank', key: 'salary' };
       if (value === undefined) return { kind: 'unknown', reason: 'no salary in answers.yaml', key: 'salary' };
+      // Only their yearly expected salary answers this. Another pay period, a range to fill in, or a past salary is theirs to say.
+      if (SALARY_OTHER_PERIOD_OR_PAST.test(f.label)) return { kind: 'unknown', reason: 'salary question is not for a yearly expected salary', key: 'salary' };
       if (f.type === 'select' || f.type === 'radio') return pickRange(f, value, 'salary');
+      if (SALARY_RANGE_TO_ENTER.test(f.label)) return { kind: 'unknown', reason: 'asks for a salary range, not one number', key: 'salary' };
       return { kind: 'text', value: String(value), key: 'salary' };
     },
   },
@@ -376,12 +406,7 @@ const RULES: Rule[] = [
       const wanted = h?.by_source?.[bucket] ?? h?.default;
       if (!wanted) return { kind: 'unknown', reason: 'no how_did_you_hear in answers.yaml', key: 'how_did_you_hear' };
       if (f.type !== 'select' && f.type !== 'radio') return { kind: 'text', value: wanted, key: 'how_did_you_hear' };
-      const opts = f.options ?? [];
-      const companySite = /company (web)?site|careers? (page|site|website)|company careers|corporate (web)?site|our website/i;
-      const match =
-        opts.find((o) => o.toLowerCase() === wanted.toLowerCase()) ??
-        opts.find((o) => (/google/i.test(wanted) ? /google/i.test(o) : companySite.test(o) || /website/i.test(o))) ??
-        opts.find((o) => /^other\b/i.test(o));
+      const match = hearOption(wanted, f.options ?? []);
       return match ? { kind: 'option', value: match, key: 'how_did_you_hear' } : { kind: 'unknown', reason: `no option like "${wanted}"`, key: 'how_did_you_hear' };
     },
   },
