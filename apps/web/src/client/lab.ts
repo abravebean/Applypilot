@@ -221,7 +221,7 @@ function rail(m: Mission, active: number) {
     .map((a, i) => {
       const b = BOTS[a.id];
       const hp = i < active ? HP[a.status] : 100;
-      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}${i < active ? ` tabindex="0" role="button" title="Show what ${esc(a.name)} found"` : ''}><span class="dot" aria-hidden="true"></span>${botSvg(b.hue, 'abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
+      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}${i < active ? ` tabindex="0" role="button" title="Show what ${esc(a.name)} found"` : ''}><span class="dot" aria-hidden="true"></span>${botSvg('abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
     })
     .join('');
   const radar = document.getElementById('lab-radar');
