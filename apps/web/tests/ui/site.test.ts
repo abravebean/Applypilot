@@ -215,16 +215,14 @@ describe('site icon', () => {
       const hrefs = await w.page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((els) => els.map((e) => (e as HTMLLinkElement).href));
       expect(hrefs.map((h) => new URL(h).pathname.split('/').pop()), p).toEqual(['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']);
     }
-    // The header mark is a purple gradient square with a white triangle; the favicon must be the same.
-    const mark = await w.page.locator('header .brand-mark').evaluate((e) => [getComputedStyle(e).backgroundImage, getComputedStyle(e).color]);
-    expect(mark[0]).toContain('rgb(99, 102, 241)');
-    expect(mark[0]).toContain('rgb(168, 85, 247)');
+    // The header mark is a flat accent-blue square with a white triangle; the favicon must be the same.
+    const mark = await w.page.locator('header .brand-mark').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+    expect(mark[0]).toBe('rgb(37, 99, 235)');
     expect(mark[1]).toBe('rgb(255, 255, 255)');
     const svg = await w.page.request.get(`${base()}/favicon.svg`);
     expect(svg.status()).toBe(200);
     const text = await svg.text();
-    expect(text).toContain('#6366f1');
-    expect(text).toContain('#a855f7');
+    expect(text).toContain('#2563eb');
     expect(text).toMatch(/<path[^>]*fill="#fff"/);
     for (const [f, type] of [['favicon.ico', /icon/], ['apple-touch-icon.png', /png/]] as const) {
       const res = await w.page.request.get(`${base()}/${f}`);

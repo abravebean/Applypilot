@@ -61,7 +61,7 @@ browser like a visitor would; none of them check internals.
 | Phone | filters fold behind a button | `ui/site` |
 | Storage blocked | the site still works with no localStorage | `ui/site` |
 | Links | every internal link answers 200 | `ui/site` |
-| Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's purple gradient and white triangle; all three answer on the live site | `ui/site`, `live` |
+| Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's flat blue square and white triangle; all three answer on the live site | `ui/site`, `live` |
 | Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) and has an extension section (what it stores, every request it makes, what a job page learns) | `ui/site` |
 | Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
 | Feedback | header link opens /feedback/; the form posts to FormSubmit with no script; the privacy page has a feedback section | `ui/site` |

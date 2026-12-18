@@ -480,7 +480,7 @@ write(
 <nav id="lab-jump" class="lab-jump" aria-label="Mission sections" hidden></nav>
 <section id="lab-report" class="card lab-report" aria-labelledby="lab-report-h"><h2 id="lab-report-h" class="sr">Mission report</h2><div id="lab-report-body"></div><div id="lab-act" class="lab-act" hidden></div><button class="btn" type="button" id="lab-trace" hidden>Export the full trace (JSON)</button></section>
 <p class="arena-say">These ninja bots review your resume against this job: they read the posting, check your skills, look for deal-breakers and pick your strongest lines.</p>
-<section id="lab-arena" class="lab-arena" aria-label="Agents at work"><div class="rain" aria-hidden="true"></div>
+<section id="lab-arena" class="lab-arena" aria-label="Agents at work">
 <ol id="lab-rail" class="lab-rail" aria-label="Agents"></ol><div id="lab-radar" class="radar" aria-hidden="true"></div></section>
 <details class="lab-trace-box"><summary>Agent trace</summary><div class="lab-grid">
 <div class="lab-term"><div class="term-bar"><span></span><span></span><span></span><strong>agent trace</strong><em>deterministic · computed live</em></div><ol id="lab-log" class="lab-log" aria-label="Agent trace"></ol></div>
