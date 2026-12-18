@@ -378,7 +378,7 @@ function personalBanner() {
   const hero = document.querySelector('.promo');
   if (!hero) return;
   if (profile) {
-    hero.innerHTML = `<div><h2>Ranked for your resume</h2><p>Matching ${esc(profile.titles.slice(0, 3).join(', ') || 'your experience')} · ${profile.skills.length} skills · ${profile.years} yrs. Scores are worked out in this browser.</p></div><a class="btn ghost" href="${base}resume/">Edit</a>`;
+    hero.innerHTML = `<p><strong>Ranked for your resume</strong> · ${esc(profile.titles.slice(0, 2).join(', ') || 'your experience')} · <a href="${base}resume/">Edit</a></p>`;
   }
 }
 
@@ -406,7 +406,6 @@ async function load() {
     dl.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
     fieldOrder = FIELDS.filter((x) => jobs.some((j) => j.field === x)).sort((a, b) => count(b) - count(a));
     guideBtn.hidden = false;
-    $('#guide-hint').hidden = false;
   } catch {
     countEl.textContent = 'Couldn’t load the full job list. Showing the newest roles; refresh to try again.';
     // Search and filters need the full list: turn them off rather than show "no roles match".
@@ -447,7 +446,8 @@ sortEl.addEventListener('change', () => {
   f = readControls();
   apply(true);
 });
-exactEl.addEventListener('change', () => {
+exactEl.addEventListener('change', (e) => {
+  e.stopPropagation(); // it sits in the filters panel; this handler is its only one
   f = readControls();
   apply(true);
 });

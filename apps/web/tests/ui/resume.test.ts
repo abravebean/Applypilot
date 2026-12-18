@@ -127,7 +127,7 @@ State University, B.S. Biology
     await expect.poll(() => page.locator('#count').textContent()).toContain('ranked for your resume');
     expect(await page.locator('.row-link .title').first().textContent()).toMatch(/Nurse/);
     expect(await page.locator('.row-link .match').count()).toBeGreaterThan(0);
-    expect(await page.locator('.promo h2').textContent()).toBe('Ranked for your resume');
+    expect(await page.locator('.promo strong').textContent()).toBe('Ranked for your resume');
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.match-box');
     const fit = await page.locator('#fit-h').textContent();

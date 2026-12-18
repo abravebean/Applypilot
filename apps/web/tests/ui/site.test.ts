@@ -152,15 +152,21 @@ describe('every page', () => {
     await clean();
   });
 
-  it('on a phone, the main menu stays visible with Mission control first, in view at the top', async () => {
+  it('on a phone, the main menu fits on screen at the top, the job fit report as a plain link', async () => {
     const { page, clean } = await open(browser, '/', 'phone');
     await listReady(page);
+    const width = page.viewportSize()!.width;
+    for (const name of ['Jobs', 'Companies', 'My jobs', 'Job fit report']) {
+      const box = (await page.locator('header.top nav a', { hasText: name }).first().boundingBox())!;
+      expect(box.y, name).toBeLessThan(140);
+      expect(box.x, name).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+    }
     const lab = page.locator('header.top nav a.nav-lab');
-    expect(await lab.isVisible()).toBe(true);
-    const box = (await lab.boundingBox())!;
-    expect(box.y).toBeLessThan(140);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(await page.locator('header.top nav a', { hasText: 'Companies' }).isVisible()).toBe(true);
+    expect(await lab.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
+    // Search comes first; quick filters wait behind the Filters button, and the first job is on the first screen.
+    expect(await page.locator('.qchip').first().isVisible()).toBe(false);
+    expect((await page.locator('.row-link').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
     await lab.click();
     await page.waitForURL(/\/lab\//);
     await clean();

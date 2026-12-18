@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Simpler, calmer jobs page.** The search box comes first and the jobs start right under it: no purple banner, a one-line scam note, and "Add your resume" as a single line. On a phone, quick filters and the rest wait behind one **Filters** button; "Help me search" and "Exact title match" now sit at the top of the filters. **Job fit report** is a plain menu link, and job pages have a plain white header.
 - **Matching for every line of work.** Nurses, drivers, cooks, sales reps and office staff now get real skill matches, not just software jobs: about 900 skills, licenses and certifications. Search by a skill ("forklift", "BLS") and each job says what it asks for. Your saved resume picks up the new skills on its own.
 - **No resume yet? Start one here.** On Add my resume, a few short questions (your jobs, including volunteer, school or family work, what you did, school and skills) make a resume from your own words, so matching, tailored resumes and the job fit report work for you too. Stays in your browser.
 - **Prepare for the interview** on every job page: practice questions based on what the posting asks for, and for each skill it asks about, the line from your resume to talk about (or a note that nothing on it mentions that skill yet). It opens by itself once you mark the job as an interview.
