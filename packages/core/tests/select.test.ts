@@ -54,11 +54,30 @@ describe('selectResume: which bullets a tailored resume keeps', () => {
   it('keeps the one bullet that shows a required skill ahead of more lines about a skill already shown', () => {
     const m = master([role('r1', 'Registered Nurse, ICU', [icu(4), icu(5), icu(6), icu(7), 'Charted in Epic for every patient'])]);
     const { resume } = selectResume(m, job, opts);
-    expect(resume.experience[0]!.bullets.map((b) => b.text)).toEqual([icu(4), 'Charted in Epic for every patient', icu(5)]);
+    // A second "Cared for ..." line is left off: two bullets in one role never start with the same word.
+    expect(resume.experience[0]!.bullets.map((b) => b.text)).toEqual([icu(4), 'Charted in Epic for every patient']);
+  });
+
+  it('never shows two bullets in one role that start with the same word, and prefers a fresh first word across roles', () => {
+    const m = master([
+      role('r1', 'Registered Nurse, ICU', [
+        'Ran 20 Epic chart audits for BLS and ACLS compliance',
+        'Ran 20 Epic chart checks for ICU handoffs',
+        'Trained 6 new ICU nurses on Epic charting',
+        'Monitored 4 ICU patients a shift',
+      ]),
+      role('r2', 'Charge Nurse', ['Ran ICU bed huddles with Epic each morning', 'Scheduled 30 nurses across ICU shifts']),
+    ]);
+    const { resume } = selectResume(m, job, { maxBulletsPerRole: 4, coreRole: () => true });
+    const first = resume.experience.map((e) => e.bullets.map((b) => b.text.split(' ')[0]));
+    for (const leads of first) expect(new Set(leads).size).toBe(leads.length);
+    expect(resume.experience[0]!.bullets).toHaveLength(3);
+    // The second role has a line with a fresh first word, so it goes first even though the "Ran" line names Epic.
+    expect(first[1]![0]).toBe('Scheduled');
   });
 
   it('every kept bullet is a line of the resume, word for word, and none is repeated', () => {
-    const lines = [icu(4), icu(5), 'Charted in Epic for every patient', 'Trained 5 new nurses on BLS'];
+    const lines = [icu(4), 'Monitored 5 ICU patients a shift', 'Charted in Epic for every patient', 'Trained 5 new nurses on BLS'];
     const { resume } = selectResume(master([role('r1', 'Registered Nurse, ICU', lines)]), job, { ...opts, maxBulletsPerRole: 10 });
     const kept = resume.experience[0]!.bullets.map((b) => b.text);
     expect([...kept].sort()).toEqual([...lines].sort());
@@ -71,10 +90,11 @@ describe('selectResume: which bullets a tailored resume keeps', () => {
   });
 
   it('when the page is too long, a line about a skill already shown goes before the only line about another', () => {
-    const m = master([role('r1', 'Registered Nurse, ICU', [icu(4), icu(5), icu(6), 'Charted in Epic for every patient'])]);
+    const monitored = 'Monitored 5 ICU patients a shift';
+    const m = master([role('r1', 'Registered Nurse, ICU', [icu(4), monitored, 'Admitted 6 ICU patients a shift', 'Charted in Epic for every patient'])]);
     const picked = selectResume(m, job, { ...opts, maxBulletsPerRole: 4 });
     const trimmed = trimOneBullet(picked.resume, picked.relevance, 1, () => true)!;
-    expect(trimmed.experience[0]!.bullets.map((b) => b.text)).toEqual([icu(4), 'Charted in Epic for every patient', icu(5)]);
+    expect(trimmed.experience[0]!.bullets.map((b) => b.text)).toEqual([icu(4), 'Charted in Epic for every patient', monitored]);
   });
 
   it('with nothing asked, resume order is kept', () => {

@@ -1,9 +1,10 @@
 /** Mission control's engine: job links to ids, and eight agents that never invent a line or press Submit. */
 import { describe, expect, it } from 'vitest';
 import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
+import { fromMaster } from '@applypilot/core/tailoring/validator.ts';
 import { renderResumePdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { jobId } from '@applypilot/crawler/src/classify.ts';
-import { linesOf, requirementsOf, runMission, type LabJob, type LabPerson } from '../src/lab/mission.ts';
+import { linesOf, requirementsOf, runMission, withKept, type LabJob, type LabPerson } from '../src/lab/mission.ts';
 import { PERSONAS, SAMPLE_JOBS } from '../src/lab/personas.ts';
 import { boardRef, idForRef } from '../src/lab/url.ts';
 import { bootstrapLift, buildMatrix, hungarian, rng } from '../src/lab/matrix.ts';
@@ -205,6 +206,15 @@ describe('optimizer and critic', () => {
             }
       expect(o.complete).toBe(true);
       expect(o.screen.total).toBe(best);
+    }
+  });
+
+  it('never puts two lines starting with the same word in one role or project ("Wrote ... Wrote ...")', () => {
+    const lead = (t: string) => t.split(' ')[0]!.toLowerCase();
+    const o = optimize(big(), lex, PAGE_BUDGET)!;
+    for (const sec of [...o.resume.experience, ...o.resume.projects]) {
+      const leads = sec.bullets.map((b) => lead(b.text));
+      expect(new Set(leads).size, leads.join(',')).toBe(leads.length);
     }
   });
 
@@ -423,6 +433,17 @@ describe('what the person confirms reaches the rewrite', () => {
     expect(m.final.skills.flatMap((g) => g.items)).toContain('BigQuery');
     expect(m.violations).toEqual([]);
     expect(m.verified).toBe(m.provenance.length);
+  });
+
+  it('a confirmed line replaces a picked line in that role that starts with the same word', () => {
+    const base = personOf(p0).master;
+    const role = base.experience[0]!;
+    const lines = ['Ran 20 SQL data checks during testing', 'Tracked defects end to end in Jira', 'Ran 20 SQL checks on relational databases'];
+    const master = { ...base, experience: [{ ...role, bullets: lines.map((text, i) => ({ ...role.bullets[0]!, id: `l${i}`, text })) }, ...base.experience.slice(1)] };
+    const picked = { ...fromMaster(master), experience: [{ ...master.experience[0]!, bullets: master.experience[0]!.bullets.slice(0, 2) }] };
+    expect(withKept(picked, master, [lines[2]!]).experience[0]!.bullets.map((b) => b.text)).toEqual([lines[1], lines[2]]);
+    // Both confirmed: the person's choice, both stay.
+    expect(withKept(picked, master, [lines[0]!, lines[2]!]).experience[0]!.bullets).toHaveLength(3);
   });
 
   it('fit counts the posting keywords: with any missing it is under 100', () => {

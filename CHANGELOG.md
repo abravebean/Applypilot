@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **No repeated first word in a job's lines.** A tailored resume and the Job fit report's rewrite never show two lines under one job that start with the same word, like "Ran ... Ran ...". It shows one fewer line instead. Across the whole resume, a line that starts with a fresh word goes ahead of a close match that repeats one. A line you marked as proof takes the place of a picked line that starts the same way.
 - **Edit your resume any time.** On Add my resume, press Edit to change any job, line, skill or school in one simple form, or to remove a job. Your words are saved exactly as you type them.
 - **Quick fixes for your resume.** The resume page lists the few things most worth fixing, like a missing email, a job with no dates, or a line that starts with "Responsible for". Tap one to jump to that box.
 - **Download your resume as a PDF** from the resume page, any time. It is made in your browser.
