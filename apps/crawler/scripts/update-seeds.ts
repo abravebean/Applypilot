@@ -1,12 +1,17 @@
 /**
  * Refreshes seeds/companies.json from the public job lists in SEED_LISTS plus the core catalog.
  * Boards only ever get added here: a board that closes is backed off by the crawler, not deleted.
- * Usage: node scripts/update-seeds.ts [--from-dir <folder of already-downloaded lists>] [--out <file>]
+ * Usage: node scripts/update-seeds.ts [--from-dir <folder of already-downloaded lists>] [--out <file>] [--commoncrawl <n>]
  * With --out, the committed list plus everything new is written there (CI keeps it in the crawler state).
+ * --commoncrawl <n> also reads the boards in Common Crawl's newest n crawls (default 1; 0 skips it; never with
+ * --from-dir). seeds/commoncrawl.json holds the boards from the crawls read once by hand:
+ *   node scripts/update-seeds.ts --commoncrawl 24 --commoncrawl-only --out seeds/commoncrawl.json
  */
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CATALOG } from '@applypilot/core/discovery/catalog.ts';
+import { gunzipSync } from 'node:zlib';
+import { blocksFor, CC_DATA, seedsFromCdx } from '../src/commoncrawl.ts';
 import { mergeSeeds, SEED_LISTS, seedsFromListings, seedsFromText } from '../src/seeds.ts';
 import { seedKey, type Seed } from '../src/types.ts';
 import { readExclusions } from '../src/store.ts';
@@ -27,8 +32,11 @@ function parse(name: string, text: string): Seed[] {
 }
 
 const fromDir = process.argv.includes('--from-dir') ? process.argv[process.argv.indexOf('--from-dir') + 1] : undefined;
+const ccOnly = process.argv.includes('--commoncrawl-only');
 const lists: Seed[][] = [];
-if (fromDir) {
+if (ccOnly) {
+  // Only Common Crawl's boards, added to the --out file: how seeds/commoncrawl.json is made.
+} else if (fromDir) {
   for (const f of await readdir(fromDir)) lists.push(parse(f, await readFile(join(fromDir, f), 'utf8')));
 } else {
   for (const url of SEED_LISTS) {
@@ -41,13 +49,47 @@ if (fromDir) {
     }
   }
 }
+const ccCrawls = Number(process.argv.includes('--commoncrawl') ? process.argv[process.argv.indexOf('--commoncrawl') + 1] : '1');
+if (!fromDir && ccCrawls > 0) lists.push(await commonCrawlSeeds(ccCrawls));
+
+/** Boards seen in Common Crawl's newest crawls. A crawl that can't be read is skipped with a warning. */
+async function commonCrawlSeeds(n: number): Promise<Seed[]> {
+  const out: Seed[] = [];
+  let crawls: string[] = [];
+  try {
+    const res = await fetch('https://index.commoncrawl.org/collinfo.json', { signal: AbortSignal.timeout(60_000) });
+    crawls = ((await res.json()) as Array<{ id: string }>).map((c) => c.id).slice(0, n);
+  } catch (err) {
+    console.warn(`skipped Common Crawl: ${(err as Error).message}`);
+  }
+  for (const crawl of crawls) {
+    const base = `${CC_DATA}/cc-index/collections/${crawl}/indexes`;
+    try {
+      const idx = await fetch(`${base}/cluster.idx`, { signal: AbortSignal.timeout(600_000) });
+      if (!idx.ok) throw new Error(`cluster.idx HTTP ${idx.status}`);
+      const blocks = blocksFor(await idx.text());
+      const before = out.length;
+      for (const b of blocks) {
+        const res = await fetch(`${base}/${b.file}`, { headers: { Range: `bytes=${b.offset}-${b.offset + b.length - 1}` }, signal: AbortSignal.timeout(120_000) });
+        if (res.status !== 206) throw new Error(`${b.file} HTTP ${res.status}`);
+        out.push(...seedsFromCdx(gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8')));
+      }
+      console.log(`${crawl}: ${blocks.length} index blocks, ${out.length - before} board links`);
+    } catch (err) {
+      console.warn(`skipped ${crawl}: ${(err as Error).message}`);
+    }
+  }
+  return out;
+}
+
 let existing: Seed[] = [];
-for (const f of new Set([BASE_SEEDS, OUT])) {
+const CC_SEEDS = new URL('../seeds/commoncrawl.json', import.meta.url).pathname;
+for (const f of new Set(ccOnly ? [OUT] : [BASE_SEEDS, CC_SEEDS, OUT])) {
   try {
     existing.push(...(JSON.parse(await readFile(f, 'utf8')) as Seed[]));
   } catch {}
 }
-const catalog: Seed[] = CATALOG.map((c) => ({ ats: c.ats, slug: c.board, name: c.name }));
+const catalog: Seed[] = ccOnly ? [] : CATALOG.map((c) => ({ ats: c.ats, slug: c.board, name: c.name }));
 // Catalog names are checked by hand, so they go last and are counted many times to win any name vote.
 const excluded = await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname);
 const gone = new Set(excluded.boards.map((b) => b.toLowerCase()));
