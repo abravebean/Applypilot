@@ -163,6 +163,8 @@ describe('how did you hear about this job', () => {
 
   it('picks the option that means what she chose', () => {
     expect(answerField(q(['LinkedIn', 'Online job board', 'Referral']), hear('Job board'))).toMatchObject({ value: 'Online job board' });
+    // "Job board" never becomes a named site: which one it was is the person's to say.
+    expect(answerField(q(['Indeed', 'Glassdoor', 'Company website']), hear('Job board'))).toMatchObject({ kind: 'unknown' });
     expect(answerField(q(['LinkedIn', 'Careers page', 'Referral']), hear('Company website'))).toMatchObject({ value: 'Careers page' });
     expect(answerField(q(['Company Website', 'Other']), hear('company website'))).toMatchObject({ value: 'Company Website' });
   });

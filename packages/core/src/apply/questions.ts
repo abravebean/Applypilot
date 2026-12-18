@@ -109,7 +109,8 @@ const HEAR_KINDS: Array<[string, RegExp]> = [
   ['linkedin', /linkedin/i],
   ['referral', /referr?al|employee|friend|colleague|word of mouth/i],
   ['social', /social|facebook|twitter|\bx\b|instagram|reddit|tiktok/i],
-  ['board', /job ?(board|site|posting|listing|search)|online (job|posting|listing|ad)|indeed|glassdoor|ziprecruiter|monster|handshake/i],
+  // A named site ("Indeed") is never picked for "Job board": which site it was is the person's to say.
+  ['board', /job ?(board|site|posting|listing|search)|online (job|posting|listing|ad)/i],
 ];
 const hearKind = (s: string) => HEAR_KINDS.find(([, re]) => re.test(s))?.[0];
 
