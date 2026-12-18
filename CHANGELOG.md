@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A plainer look.** The site and the Chrome extension now use neutral grays with one blue accent. The purple is gone, along with the gradients, glows, frosted-glass blur and the looping animations. The Job fit report uses the same light theme as the rest of the site, and its ninja bots, boss and penguins are flat drawings. Nothing in the report changed except how it looks.
 - **No repeated first word in a job's lines.** A tailored resume and the Job fit report's rewrite never show two lines under one job that start with the same word, like "Ran ... Ran ...". It shows one fewer line instead. Across the whole resume, a line that starts with a fresh word goes ahead of a close match that repeats one. A line you marked as proof takes the place of a picked line that starts the same way.
 - **Edit your resume any time.** On Add my resume, press Edit to change any job, line, skill or school in one simple form, or to remove a job. Your words are saved exactly as you type them.
 - **Quick fixes for your resume.** The resume page lists the few things most worth fixing, like a missing email, a job with no dates, or a line that starts with "Responsible for". Tap one to jump to that box.

@@ -221,7 +221,7 @@ function rail(m: Mission, active: number) {
     .map((a, i) => {
       const b = BOTS[a.id];
       const hp = i < active ? HP[a.status] : 100;
-      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}${i < active ? ` tabindex="0" role="button" title="Show what ${esc(a.name)} found"` : ''}><span class="dot" aria-hidden="true"></span>${botSvg(b.hue, 'abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
+      return `<li class="agent ${i < active ? `done s-${a.status}` : i === active ? 'live' : 'idle'}" data-agent="${a.id}"${i === active ? ' aria-current="step"' : ''}${i < active ? ` tabindex="0" role="button" title="Show what ${esc(a.name)} found"` : ''}><span class="dot" aria-hidden="true"></span>${botSvg('abot')}<span class="an"><span class="sr">${esc(a.name)}, </span>${b.code} <i class="jp" aria-hidden="true">${b.kanji}</i></span><span class="ar">${esc(b.what)}</span><span class="am">${i < active ? ms(a.ms) : i === active ? 'running' : ''}</span><span class="hp" aria-hidden="true"><i style="width:${hp}%"></i></span>${i < active ? `<span class="ah" title="${esc(a.headline)}">${esc(a.headline)}</span>` : ''}</li>`;
     })
     .join('');
   const radar = document.getElementById('lab-radar');
@@ -390,7 +390,6 @@ function onJudge(e: Event) {
   const on = b.getAttribute('aria-pressed') !== 'true';
   for (const x of li.querySelectorAll('button[data-judge]')) x.setAttribute('aria-pressed', 'false');
   b.setAttribute('aria-pressed', String(on));
-  if (on) kunai(b);
   // Proof means this line answers the requirement: the rewrite keeps it.
   const line = (li as HTMLElement).dataset.line;
   if (line) {
@@ -402,15 +401,6 @@ function onJudge(e: Event) {
   const yes = all.filter((x) => x.querySelector('[data-judge="yes"][aria-pressed="true"]')).length;
   const left = all.filter((x) => !x.querySelector('[aria-pressed="true"]')).length;
   box.querySelector('.judged')!.innerHTML = judgedText(Number(box.dataset.met), yes, left, Number(box.dataset.total));
-}
-
-/** A kunai flies in and sticks into the picked button (green for Proof, red for Not proof), with a spark. Once per click. */
-function kunai(b: HTMLButtonElement) {
-  if (reduced) return;
-  const c = b.dataset.judge === 'yes' ? '#34d399' : '#fb7185';
-  b.insertAdjacentHTML('beforeend', `<svg class="kunai" viewBox="0 0 44 14" aria-hidden="true"><path d="M0 7l14-6v12z" fill="${c}"/><rect x="14" y="5.5" width="20" height="3" fill="#cbd5e1"/><circle cx="38" cy="7" r="4" fill="none" stroke="#cbd5e1" stroke-width="2"/></svg><i class="kspark" aria-hidden="true" style="--c:${c}"></i>`);
-  const added = [...b.querySelectorAll('.kunai, .kspark')];
-  setTimeout(() => added.forEach((x) => x.remove()), 1300);
 }
 
 /** No percentage: the numbers behind it are guesses until real outcomes are recorded, so only the direction is shown. */

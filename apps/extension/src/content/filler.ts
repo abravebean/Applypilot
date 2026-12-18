@@ -17,15 +17,15 @@ const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c)
 const CSS = `
 :host{all:initial}
 .ap{position:fixed;right:16px;bottom:16px;z-index:2147483647;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937}
-.btn{border:0;border-radius:999px;padding:10px 16px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#fff;background:linear-gradient(135deg,#6d28d9,#4f46e5);box-shadow:0 4px 14px rgba(0,0,0,.2)}
-.btn.sec{background:#fff;color:#4f46e5;border:1px solid #c7d2fe;box-shadow:none}
-.panel{width:340px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.btn{border:0;border-radius:999px;padding:10px 16px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#fff;background:#2563eb;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.btn.sec{background:#fff;color:#1d4ed8;border:1px solid #d1d5db;box-shadow:none}
+.panel{width:340px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
 .panel h2{font-size:15px;margin:0 0 6px}
 .panel p{margin:6px 0}
 .panel ul{margin:4px 0 8px;padding-left:18px}
 .warn{color:#92400e}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-details summary{cursor:pointer;color:#4f46e5}
+details summary{cursor:pointer;color:#1d4ed8}
 .ap.top{position:absolute;top:8px;bottom:auto}
 `;
 
