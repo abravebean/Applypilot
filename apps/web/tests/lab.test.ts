@@ -156,7 +156,9 @@ describe('mission', () => {
     expect(m.violations).toEqual([]);
     const empty = runMission(jobOf('rn', { description: '' }), personOf('rn'), { today: TODAY });
     expect(empty.violations).toEqual([]);
-    expect(empty.asked).toEqual([]);
+    // The title is part of the posting: "Registered Nurse - Cardiovascular ICU" names a license and two kinds of
+    // work. Nothing else may appear from an empty description. (This was [] while nursing was not in the dictionary.)
+    expect(empty.asked.map((a) => a.skill)).toEqual(['cardiology', 'icu', 'rn']);
   });
 });
 

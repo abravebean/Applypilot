@@ -3,11 +3,11 @@ import { metroLabel } from '../config/states.ts';
 import { normalizeTitle, titleMatcher } from '../discovery/normalize.ts';
 import type { LocationFit } from '../discovery/types.ts';
 import { findBlockers, type Blocker, type BlockerKind } from './blockers.ts';
-import { classifyLines, type LineContext } from './sections.ts';
-import { findSkills, resumeSkillDefs, SKILL_KIND, withImplied, type SkillDef } from './skills.ts';
+import { askLines, classifyLines, type LineContext } from './sections.ts';
+import { employerSkills, findSkills, resumeSkillDefs, SKILL_KIND, withImplied, type SkillDef, type SkillKind } from './skills.ts';
 
 /** Bump when scoring logic changes so stored rankings are recomputed. */
-export const RANKER_VERSION = 'rules-2';
+export const RANKER_VERSION = 'rules-3';
 
 export interface Candidate {
   skills: Set<string>;
@@ -62,7 +62,8 @@ export function candidateFromConfig(config: BotConfig): Candidate {
 }
 
 const CONTEXT_WEIGHT: Record<Exclude<LineContext, 'ignore'>, number> = { required: 1, other: 0.75, preferred: 0.4 };
-const KIND_WEIGHT = { tool: 1, practice: 0.5 } as const;
+/** A tool, license or certification counts fully; a practice that most postings in a field name counts half. */
+export const KIND_WEIGHT: Record<SkillKind, number> = { tool: 1, credential: 1, practice: 0.5 };
 const STRONG_SENIOR = /\b(lead|principal|staff|manager|director|architect|head)\b/i;
 const MILD_SENIOR = /\b(senior|sr)\b/i;
 
@@ -70,17 +71,32 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Skills a posting asks for, each weighted by the strongest section it appears
- * in: requirements 1, responsibilities 0.75, nice-to-have 0.4. Boilerplate is ignored.
+ * in: requirements 1, responsibilities 0.75, nice-to-have 0.4. Boilerplate is ignored: the sections about the
+ * company, and any benefits or legal-notice line wherever it sits. A tool that is only the employer's own name
+ * (pass `company`) is not an ask either.
  */
-export function askedSkills(title: string, descriptionText: string, extra: readonly SkillDef[] = []): Map<string, number> {
+export function askedSkills(title: string, descriptionText: string, extra: readonly SkillDef[] = [], company = ''): Map<string, number> {
   const asked = new Map<string, number>();
   const bump = (skill: string, weight: number) => asked.set(skill, Math.max(asked.get(skill) ?? 0, weight));
-  for (const skill of findSkills(title, extra)) bump(skill, CONTEXT_WEIGHT.required);
-  for (const line of classifyLines(descriptionText)) {
-    if (line.context === 'ignore') continue;
-    for (const skill of findSkills(line.text, extra)) bump(skill, CONTEXT_WEIGHT[line.context]);
+  const context = `${title}\n${descriptionText}`;
+  for (const skill of findSkills(title, extra, context)) bump(skill, CONTEXT_WEIGHT.required);
+  for (const line of askLines(descriptionText, company)) {
+    for (const skill of findSkills(line.text, extra, context)) bump(skill, CONTEXT_WEIGHT[line.context]);
   }
+  for (const own of employerSkills(company)) asked.delete(own);
   return asked;
+}
+
+/**
+ * The names of the skills a posting asks for, for the job index: the same lines `askedSkills` reads, in one
+ * pass, so the list's quick estimate and the job page's full score look at the same skills.
+ */
+export function postingSkills(title: string, descriptionText: string, company = ''): string[] {
+  const kept = [title];
+  for (const line of askLines(descriptionText, company)) kept.push(line.text);
+  const found = findSkills(kept.join('\n'), [], `${title}\n${descriptionText}`);
+  for (const own of employerSkills(company)) found.delete(own);
+  return [...found].sort();
 }
 
 export function rankJob(job: JobInput, candidate: Candidate, config: BotConfig): Ranking {
@@ -89,7 +105,7 @@ export function rankJob(job: JobInput, candidate: Candidate, config: BotConfig):
   const lines = classifyLines(job.descriptionText);
 
   // ---- skills: weight each skill by the strongest section it appears in
-  const asked = askedSkills(job.title, job.descriptionText, extraSkillsFor(config));
+  const asked = askedSkills(job.title, job.descriptionText, extraSkillsFor(config), job.company);
   let total = 0;
   let matched = 0;
   const matchedSkills: Array<[string, number]> = [];

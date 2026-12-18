@@ -29,6 +29,8 @@ browser like a visitor would; none of them check internals.
 |---|---|---|
 | Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; title, company, city; empty state | `ui/jobs-list` |
+| Search by skill | "forklift", "bls" find jobs asking for it; "Asks for …" note; title matches first | `ui/skill-search`, `skills.test.ts` |
+| Saved profile refresh | old profiles gain new dictionary skills once; licenses first in fit gaps | `skills.test.ts` |
 | Filters | field, workplace, level, type, place, posted, pay: narrow, live counts match, chips remove, "Clear all" keeps sort | `ui/jobs-list` |
 | Sort | highest pay, newest, relevant spreads companies | `ui/jobs-list` |
 | URL state | reload and shared links restore the view; junk in the URL is harmless | `ui/jobs-list` |

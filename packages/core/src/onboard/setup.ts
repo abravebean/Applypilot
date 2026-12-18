@@ -43,8 +43,10 @@ export interface PersonSetup {
   answers: {
     authorizedToWorkInUs: boolean;
     requiresSponsorship: boolean;
-    /** Only used when a form requires it. */
+    /** Expected yearly base salary in USD. Empty: salary questions are left for the person. */
     salaryUsd: number | null;
+    /** Their answer to "How did you hear about this job?" (e.g. "Company website", "Job board"). Empty: left for the person. */
+    howDidYouHear?: string | null;
     noticeWeeks: number;
     willingToRelocate: boolean;
     /** Work arrangements the person accepts, preferred first. */
@@ -160,7 +162,7 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         authorized_to_work_in_us: s.answers.authorizedToWorkInUs,
         requires_sponsorship_now_or_future: s.answers.requiresSponsorship,
       },
-      ...(s.answers.salaryUsd ? { compensation: { expected_annual_salary_usd: s.answers.salaryUsd, answer_only_if_required: true } } : {}),
+      ...(s.answers.salaryUsd ? { compensation: { expected_annual_salary_usd: s.answers.salaryUsd, answer_only_if_required: false } } : {}),
       availability: {
         notice_period_weeks: s.answers.noticeWeeks,
         start_date_answer: s.answers.noticeWeeks ? `${s.answers.noticeWeeks} weeks after offer acceptance` : 'Immediately',
@@ -171,7 +173,7 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         : {}),
       // Only what the person told us. "Previously employed here?" etc. stay unanswered, so those forms go to review.
       legal: { over_18: s.answers.over18, background_check_ok: s.answers.backgroundCheckOk },
-      how_did_you_hear: { default: 'Company website', by_source: { google_jobs: 'Google', ats_board: 'Company website' } },
+      ...(s.answers.howDidYouHear?.trim() ? { how_did_you_hear: { default: s.answers.howDidYouHear.trim() } } : {}),
       experience: {
         years_qa_text: `${s.experienceYears} years`,
         years_qa_for_ranges: s.experienceYears,

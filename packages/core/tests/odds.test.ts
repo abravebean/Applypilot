@@ -17,11 +17,21 @@ function fixture(name: string): { job: OddsJob; sameRoleListings: number } {
   return { job: raw.job as OddsJob, sameRoleListings: raw.boardContext.sameRoleListings };
 }
 
-/** A made-up person: 4 years in QA, lives in California, will move, has a degree. No "functional testing". */
+/**
+ * A made-up person: 4 years in QA on an infrastructure team, lives in California, will move, has a degree.
+ * No "functional testing".
+ *
+ * The skills on the second line were added when the dictionary learned to read them. Before that it could not
+ * see "React", "gRPC", "Prometheus", "Grafana", "LLM", "QA" or "debugging" in these postings at all, so the
+ * must-have counts below left them out: the Clera posting asks for eleven things, not four.
+ */
 const alex: OddsProfile = {
   yearsExperience: 4,
   skills: withImplied(
-    new Set(['kubernetes', 'test automation', 'ci/cd', 'linux', 'regression testing', 'java', 'javascript', 'python', 'test cases', 'agile', 'sql', 'git', 'jira']),
+    new Set([
+      ...['kubernetes', 'test automation', 'ci/cd', 'linux', 'regression testing', 'java', 'javascript', 'python', 'test cases', 'agile', 'sql', 'git', 'jira'],
+      ...['quality assurance', 'react', 'grpc', 'prometheus', 'grafana', 'observability', 'llm', 'debugging', 'github copilot'],
+    ]),
   ),
   states: ['CA'],
   remoteOk: true,
@@ -46,44 +56,51 @@ const ranked = (s: OddsScore) => {
 const reasonText = (s: OddsScore) => ranked(s).reasons.map((r) => r.text).join(' | ');
 
 describe('five real postings, scored by the written rules', () => {
-  it('fresh strong fit: all 4 must-haves, posted this morning, onsite in the person\'s state', () => {
-    // must-haves 4 of 4: 1.5; posted 6h57m ago (<= 3 days): 1.25; onsite in CA (their state): 1.15; no years stated; listed once; 1910 chars.
+  it('fresh strong fit: all 11 must-haves, posted this morning, onsite in the person\'s state', () => {
+    // must-haves, from "What we're looking for" and the title: QA; Kubernetes, React, gRPC, CI/CD, Linux; observability, Prometheus,
+    // Grafana; LLM; and "Go ... or backend test automation" as one. 11 of 11: 1.5.
+    // posted 6h57m ago (<= 3 days): 1.25; onsite in CA (their state): 1.15; no years stated; listed once; 1910 chars.
     const s = ranked(score('fresh-strong-fit'));
     expect(s.odds).toBeCloseTo(1.5 * 1.25 * 1.15, 6); // 2.15625
     expect(s.points).toBe(67);
     expect(s.tier).toBe('strong');
-    expect(reasonText(s)).toContain('meets all 4 must-haves');
+    expect(reasonText(s)).toContain('meets all 11 must-haves');
     expect(reasonText(s)).toContain('posted 6 hours ago');
   });
 
   it('stale repost: 308 days old and listed twice, so both penalties apply', () => {
-    // only 2 must-haves listed (linux, excel) but other skills named: too few to judge, 0.9; years 3 <= 4: 1.0; 308 days (> 60): 0.6; same role twice: 0.7; onsite in RI: 1.0.
+    // 7 must-haves: a ship's crane, Linux, software debugging, electronics troubleshooting, test equipment, Excel, customer support.
+    // A QA person has Linux and debugging: 2 of 7 (29%): 0.5. (With only Linux and Excel readable this used to be "too few to judge".)
+    // years 3 <= 4: 1.0; 308 days (> 60): 0.6; same role twice: 0.7; onsite in RI: 1.0.
     const s = ranked(score('stale-repost'));
-    expect(s.odds).toBeCloseTo(0.9 * 0.6 * 0.7, 6); // 0.378
-    expect(s.points).toBe(29);
+    expect(s.odds).toBeCloseTo(0.5 * 0.6 * 0.7, 6); // 0.21
+    expect(s.points).toBe(16);
+    expect(reasonText(s)).toContain('meets 2 of 7 must-haves');
     expect(s.tier).toBe('weak');
     expect(reasonText(s)).toContain('posted 308 days ago');
     expect(reasonText(s)).toContain('same role listed 2 times');
   });
 
-  it('missing one must-have: three of four met, and "JavaScript, Java, Python, or other" counts as one', () => {
-    // must-haves: any of (javascript|java|python), test cases, test automation, functional testing. Person lacks the last: 3 of 4 = 75%: 1.2.
+  it('missing one must-have: six of seven met, and "JavaScript, Java, Python, or other" counts as one', () => {
+    // must-haves: any of (javascript|java|python|object-oriented programming), QA, test cases, test automation, GitHub Copilot, debugging,
+    // functional testing. Person lacks the last: 6 of 7 = 86%: 1.2.
     // 15 days old (<= 30): 1.0; remote: 0.7; no years stated; listed once.
     const s = ranked(score('missing-one-must-have'));
     expect(s.odds).toBeCloseTo(1.2 * 0.7, 6); // 0.84
     expect(s.points).toBe(46);
     expect(s.tier).toBe('okay');
-    expect(reasonText(s)).toContain('meets 3 of 4 must-haves (missing: functional testing)');
+    expect(reasonText(s)).toContain('meets 6 of 7 must-haves (missing: functional testing)');
   });
 
   it('seniority mismatch: asks 8 years of a 4-year person, and Playwright/TypeScript under "nice to have" are not must-haves', () => {
-    // 11 must-haves (java, cucumber, rest assured, bdd, sql, postgresql, data validation, aws, git, jenkins, jira); person has java, sql, git, jira = 4 of 11 (36%): 0.5.
+    // 13 must-haves (QA, java, cucumber, rest assured, bdd, sql, postgresql, data validation, reconciliation, aws, git, jenkins, jira);
+    // person has QA, java, sql, git, jira = 5 of 13 (38%): 0.5.
     // 8 - 4 = 4 years over: 0.3; posted 5 days ago: 1.1; onsite in IL, person will relocate: 1.0; listed once.
     const s = ranked(score('seniority-mismatch'));
     expect(s.odds).toBeCloseTo(0.5 * 0.3 * 1.1, 6); // 0.165
     expect(s.points).toBe(11);
     expect(s.tier).toBe('weak');
-    expect(reasonText(s)).toContain('meets 4 of 11 must-haves');
+    expect(reasonText(s)).toContain('meets 5 of 13 must-haves');
     expect(reasonText(s)).toContain('asks 8+ years; you have 4');
     expect(reasonText(s)).not.toContain('playwright');
   });
@@ -222,7 +239,8 @@ describe('softer wording and the warm path', () => {
 
   it('a posting that names no skills at all is a different kind of job, not a neutral one', () => {
     const filler = 'The team keeps the lights on and the doors open and cares about the people who work here every day. '.repeat(6);
-    const s = scoreJob(plain({ description: filler }), alex, ctx('fresh-strong-fit'));
+    // The title names no skill either ("QA Engineer" would: QA is one).
+    const s = scoreJob(plain({ title: 'Team Member', description: filler }), alex, ctx('fresh-strong-fit'));
     expect(level(s, 'mustHaves')?.multiplier).toBe(0.6);
     expect(reasonText(s)).toContain('names none of the skills');
   });

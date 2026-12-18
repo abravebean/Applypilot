@@ -118,3 +118,63 @@ describe('questions that must go to the person', () => {
     expect(answerField(radio(label), ctx).kind).toBe('unknown');
   });
 });
+
+describe('expected salary', () => {
+  const optional = (label: string): FormField => ({ label, type: 'text', required: false });
+
+  it('answers a yearly expected salary with her own number, even on an optional field', () => {
+    expect(answerField(optional('Desired base salary (USD)'), ctx)).toMatchObject({ kind: 'text', value: '70000' });
+    expect(answerField(text('Expected salary'), ctx)).toMatchObject({ kind: 'text', value: '70000' });
+  });
+
+  it('picks the range that holds her number', () => {
+    expect(answerField(radio('Salary expectations', ['$50,000-$60,000', '$60,000-$80,000', '$80,000+']), ctx)).toMatchObject({ kind: 'option', value: '$60,000-$80,000' });
+    expect(answerField(radio('Salary expectations', ['$10,000-$20,000']), ctx)).toMatchObject({ kind: 'unknown' });
+  });
+
+  it('leaves hourly pay, a range to type, and what she earns now', () => {
+    for (const label of ['Desired hourly rate', 'Expected monthly salary', 'Salary range', 'Minimum salary expectation', 'Current salary', 'What was your previous compensation?']) {
+      expect(answerField(text(label), ctx), label).toMatchObject({ kind: 'unknown' });
+    }
+  });
+
+  it('answers nothing when she entered no salary', () => {
+    const none = configFromSetup({ ...setup, answers: { ...setup.answers, salaryUsd: null } });
+    expect(answerField(text('Expected salary'), { ...ctx, config: none })).toMatchObject({ kind: 'unknown' });
+    expect(answerField(optional('Expected salary'), { ...ctx, config: none }).kind).toBe('skip');
+  });
+});
+
+describe('LinkedIn profile', () => {
+  const withLinkedin = configFromSetup({ ...setup, contact: { ...setup.contact, linkedin: 'https://www.linkedin.com/in/jane-doe' } });
+  it('fills her URL, and leaves the field when she gave none', () => {
+    expect(answerField(text('LinkedIn Profile'), { ...ctx, config: withLinkedin })).toMatchObject({ kind: 'text', value: 'https://www.linkedin.com/in/jane-doe' });
+    expect(answerField(text('LinkedIn Profile'), ctx)).toMatchObject({ kind: 'unknown' });
+  });
+});
+
+describe('how did you hear about this job', () => {
+  const hear = (howDidYouHear: string | null) => ({ ...ctx, config: configFromSetup({ ...setup, answers: { ...setup.answers, howDidYouHear } }) });
+  const q = (options: string[]): FormField => ({ label: 'How did you hear about this job?', type: 'select', required: true, options });
+
+  it('writes her answer into a text box', () => {
+    expect(answerField(text('How did you hear about us?'), hear('Job board'))).toMatchObject({ kind: 'text', value: 'Job board' });
+  });
+
+  it('picks the option that means what she chose', () => {
+    expect(answerField(q(['LinkedIn', 'Online job board', 'Referral']), hear('Job board'))).toMatchObject({ value: 'Online job board' });
+    // "Job board" never becomes a named site: which one it was is the person's to say.
+    expect(answerField(q(['Indeed', 'Glassdoor', 'Company website']), hear('Job board'))).toMatchObject({ kind: 'unknown' });
+    expect(answerField(q(['LinkedIn', 'Careers page', 'Referral']), hear('Company website'))).toMatchObject({ value: 'Careers page' });
+    expect(answerField(q(['Company Website', 'Other']), hear('company website'))).toMatchObject({ value: 'Company Website' });
+  });
+
+  it('leaves the field when no option fits, and never picks "Other" for her', () => {
+    expect(answerField(q(['LinkedIn', 'Referral', 'Other']), hear('Job board'))).toMatchObject({ kind: 'unknown' });
+  });
+
+  it('leaves the field when she chose nothing', () => {
+    expect(answerField(q(['Company Website']), hear(null))).toMatchObject({ kind: 'unknown' });
+    expect(answerField(q(['Company Website']), hear('  '))).toMatchObject({ kind: 'unknown' });
+  });
+});

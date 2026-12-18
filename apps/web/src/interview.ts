@@ -1,6 +1,6 @@
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
-import { findSkills, resumeSkillDefs } from '@applypilot/core/ranking/skills.ts';
+import { findSkills, resumeSkillDefs, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 import { linesOf, requirementsOf } from './lab/requirements.ts';
 
 /**
@@ -33,10 +33,20 @@ const THEMES: Array<[RegExp, string]> = [
   [/\b(problem|troubleshoot|analy[sz]|debug|solv|improv)/i, 'Walk me through a problem you solved. How did you find the cause, and what changed after?'],
 ];
 
-/** The skill as the posting writes it ("SQL", not "sql"), when it appears there word for word. */
-function asWritten(ask: string, skill: string): string {
-  const i = ask.toLowerCase().indexOf(skill);
-  return i >= 0 ? ask.slice(i, i + skill.length) : skill;
+/**
+ * A practice question for one skill, in the posting's own words for it ("SQL", "Class A CDL"). A kind of work
+ * the posting names by the job that does it ("bartender", "line cook") is asked about by its plain name
+ * ("bartending", "cooking"), so the question reads as a sentence.
+ */
+function skillQuestion(name: string, words: string): string {
+  const kind = SKILL_KIND.get(name) ?? 'tool';
+  if (kind === 'credential') return `They ask for “${words}”. Tell me about yours: when you earned it, and where you have used it since.`;
+  if (kind === 'practice') {
+    const plainName = /^[a-z]+( [a-z]+)*$/.test(name) && (name.includes(' ') || name.length >= 5);
+    const work = plainName && words.toLowerCase() !== name ? name : words;
+    return `Tell me about your experience with ${work}. What did you do, and how did it turn out?`;
+  }
+  return `Tell me about a time you used ${words}. What was the situation, and what was the result?`;
 }
 
 /** Everyone gets these; they don't depend on the posting. */
@@ -62,9 +72,10 @@ export function interviewPrep(description: string, master: MasterResume | null):
   for (const { text: ask } of asks) {
     if (out.length >= MAX_QUESTIONS) break;
     // The ask's first skill not already asked about: one question per skill.
-    const skill = [...findSkills(ask, extra)].find((s) => !usedSkills.has(s));
+    const mention = skillMentions(ask, extra, description).find((m) => !usedSkills.has(m.name));
+    const skill = mention?.name;
     let question: string;
-    if (skill) question = `Tell me about a time you used ${asWritten(ask, skill)}. What was the situation, and what was the result?`;
+    if (mention) question = skillQuestion(mention.name, mention.text);
     else {
       const theme = THEMES.find(([re]) => re.test(ask));
       if (!theme || usedQuestions.has(theme[1])) continue;
@@ -77,7 +88,7 @@ export function interviewPrep(description: string, master: MasterResume | null):
     out.push({
       ask,
       question,
-      ...(skill ? { skill: asWritten(ask, skill) } : {}),
+      ...(mention ? { skill: mention.text } : {}),
       ...(line ? { line: { text: line.text, where: line.where } } : skill && anywhere.has(skill) ? { listedOnly: true } : {}),
     });
   }

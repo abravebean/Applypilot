@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLines } from '../src/ranking/sections.ts';
+import { askLines, classifyLines, isBoilerplateLine, isCompanyBlurb, sentences } from '../src/ranking/sections.ts';
 
 // A whole job page pasted in: the ad, then the pay, legal footer and the apply form.
 const PASTED_PAGE = `Mechanical Engineer Intern (Spring 2027)
@@ -48,5 +48,131 @@ describe('classifyLines', () => {
   it('still treats a bare "Experience" or "Skills and Experience" line as a header', () => {
     const out = classifyLines('Nice to have\nGo\nSkills and Experience\n5 years of Go');
     expect(out.find((l) => l.text === '5 years of Go')?.context).toBe('required');
+  });
+});
+
+describe('isBoilerplateLine', () => {
+  it.each([
+    'We offer medical, dental and vision insurance and a 401(k) match.',
+    'Perks: unlimited PTO, a home office stipend and mental health days',
+    'Acme is an equal opportunity employer.',
+    'We provide reasonable accommodations to applicants with disabilities.',
+    'Employment is subject to a background check and drug screen.',
+    'We do not accept unsolicited resumes from staffing agencies.',
+    'See our candidate privacy notice for how we handle your data.',
+    'Follow us on LinkedIn and Instagram.',
+  ])('a benefit or a notice: %s', (line) => expect(isBoilerplateLine(line)).toBe(true));
+
+  it.each([
+    'Valid driver\'s license and a clean driving record',
+    '3+ years of customer service experience',
+    'Administer the 401(k) plan and process parental leave requests', // running benefits is the job here
+    'Experience in mental health counseling',
+    'Applicants must hold an active RN license',
+  ])('an ask: %s', (line) => expect(isBoilerplateLine(line)).toBe(false));
+});
+
+describe('isCompanyBlurb', () => {
+  it.each([
+    ['Acme Robotics is a leading maker of warehouse robots.', 'Acme Robotics'],
+    ['At Acme, we believe in customer success.', 'Acme Robotics, Inc.'],
+    ['Acme Industries is a defense technology company.', 'Acme'],
+    ['Our mission is to bring machine learning to every clinic.', ''],
+    ['We’re a fast-growing SaaS company.', ''],
+  ])('about the employer: %s', (line, company) => expect(isCompanyBlurb(line, company)).toBe(true));
+
+  it.each([
+    ['Acme Robotics is seeking a Field Technician with PLC experience.', 'Acme Robotics'],
+    ['- Acme is a customer, so experience with their robots helps', 'Acme Robotics'],
+    ['Experience with warehouse robots is required.', 'Acme Robotics'],
+    ['Advanced Excel skills', 'Advanced Micro Devices'],
+    ['Data is cleaned in SQL before each release.', 'IO'],
+  ])('about the job: %s', (line, company) => expect(isCompanyBlurb(line, company)).toBe(false));
+});
+
+
+describe('a posting written as one paragraph', () => {
+  const texts = (description: string, company = 'Acme') => askLines(description, company).map((l) => l.text);
+
+  it('cuts sentences after a word, a number or an acronym, never inside "U.S.", "St." or an initial', () => {
+    expect(sentences('Open to U.S. citizens only. Reports to J. Smith in St. Louis. Uses Node.js and SQL. Python a plus! Pays $20. Remote?')).toEqual([
+      'Open to U.S. citizens only.',
+      'Reports to J. Smith in St. Louis.',
+      'Uses Node.js and SQL.',
+      'Python a plus!',
+      'Pays $20.',
+      'Remote?',
+    ]);
+  });
+
+  it('a pay sentence is ignored, the requirement written next to it is not', () => {
+    expect(classifyLines('Requirements: 3+ years with Playwright and SQL. Salary range $90,000 - $120,000 per year.')).toEqual([
+      { text: 'Requirements: 3+ years with Playwright and SQL.', context: 'other' },
+      { text: 'Salary range $90,000 - $120,000 per year.', context: 'ignore' },
+    ]);
+    // A line that is only the pay stays one ignored line.
+    expect(classifyLines('The base pay for this position is $29.00 per hour')).toEqual([{ text: 'The base pay for this position is $29.00 per hour', context: 'ignore' }]);
+  });
+
+  it('keeps the asks around a benefits sentence, and drops what follows it until the posting turns back to the job', () => {
+    expect(texts('We need a nurse with BLS and ACLS. We offer health insurance and a 401(k). Staff also get free Salesforce courses. Must have a CDL Class A.')).toEqual([
+      'We need a nurse with BLS and ACLS.',
+      'Must have a CDL Class A.',
+    ]);
+  });
+
+  it('a paragraph about the employer stays out whole, until it says who they are looking for', () => {
+    expect(texts('Acme is a leading fintech company. We build payment APIs used by millions. Our platform runs on Kubernetes and Go.')).toEqual([]);
+    expect(texts('Acme is a leading provider of cloud security. We are looking for a Sales Engineer with Salesforce experience.')).toEqual([
+      'We are looking for a Sales Engineer with Salesforce experience.',
+    ]);
+  });
+
+  it('a bullet is read the same way, and is never taken for a line about the employer', () => {
+    expect(texts("- Maintain a valid driver's license. Background check required. Must have CDL.")).toEqual(["- Maintain a valid driver's license.", 'Must have CDL.']);
+    expect(texts('- Acme is a customer, so experience with their robots helps')).toEqual(['- Acme is a customer, so experience with their robots helps']);
+  });
+
+  it('keeps each line\'s section', () => {
+    expect(askLines('Requirements\n- SQL\nNice to have\n- Python\nBenefits\n- Dental')).toEqual([
+      { text: '- SQL', context: 'required' },
+      { text: '- Python', context: 'preferred' },
+    ]);
+  });
+});
+
+describe('a heading and its first line in one', () => {
+  it('keeps what follows the colon, in that heading\'s section', () => {
+    expect(classifyLines('Nice to have: AWS\n- Terraform')).toEqual([
+      { text: 'AWS', context: 'preferred' },
+      { text: '- Terraform', context: 'preferred' },
+    ]);
+    expect(classifyLines('Required: CDL')).toEqual([{ text: 'CDL', context: 'required' }]);
+    expect(classifyLines('Responsibilities: stock shelves')).toEqual([{ text: 'stock shelves', context: 'other' }]);
+  });
+
+  it('a one-line fact about pay or benefits is ignored by itself; the lines after it are still read', () => {
+    expect(classifyLines('Compensation: $20/hr\nMust have a CDL.')).toEqual([
+      { text: 'Compensation: $20/hr', context: 'ignore' },
+      { text: 'Must have a CDL.', context: 'other' },
+    ]);
+    expect(classifyLines('Benefits: health and dental\nForklift experience')).toEqual([
+      { text: 'Benefits: health and dental', context: 'ignore' },
+      { text: 'Forklift experience', context: 'other' },
+    ]);
+  });
+
+  it('a heading by itself still opens its section', () => {
+    expect(classifyLines('Benefits\n- Gym\nRequirements:\n- SQL')).toEqual([
+      { text: '- Gym', context: 'ignore' },
+      { text: '- SQL', context: 'required' },
+    ]);
+  });
+});
+
+describe('a perks label with its first perk on the same line', () => {
+  it('keeps ignoring the perks that follow', () => {
+    const lines = classifyLines('What we offer: great pay\n- Free gym and yoga classes\n- Excel training');
+    expect(lines.every((l) => l.context === 'ignore')).toBe(true);
   });
 });

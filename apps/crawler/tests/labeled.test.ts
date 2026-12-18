@@ -4,6 +4,9 @@ import { fieldOf, levelOf } from '../src/classify.ts';
 // Hand-labeled real-world titles: what a job seeker would expect each to be filed under.
 // Add a row whenever a title lands in the wrong place on the site.
 const LEVELS: Array<[string, ReturnType<typeof levelOf>]> = [
+  ['Staff Nurse', 'mid'],
+  ['Staff Accountant', 'mid'],
+  ['Staff Software Engineer', 'senior'],
   ['Dental Assistant', 'mid'],
   ['Registered Dental Hygienist', 'mid'],
   ['Office Manager - Dental Practice', 'mid'],
@@ -29,6 +32,13 @@ const LEVELS: Array<[string, ReturnType<typeof levelOf>]> = [
 ];
 
 const FIELDS: Array<[string, ReturnType<typeof fieldOf>]> = [
+  ['Principal Software Engineer', 'software'],
+  ['Principal Consultant', 'operations'],
+  ['Assistant Principal', 'education'],
+  ['Home Health Aide', 'healthcare'],
+  ['Housekeeper', 'hospitality'],
+  ['Design Engineer', 'engineering'],
+  ['UX Design Engineer', 'design'],
   ['Dental Assistant', 'healthcare'],
   ['Registered Dental Hygienist', 'healthcare'],
   ['Pharmacy Technician', 'healthcare'],

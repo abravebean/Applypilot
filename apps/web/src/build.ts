@@ -17,6 +17,8 @@ import { FileStore, liveJobs, MAX_AGE_DAYS, postedDay, readExclusions } from '@a
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
+import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle } from './landing.ts';
@@ -60,8 +62,24 @@ const FEEDBACK_ACTION = `https://formsubmit.co/${process.env.FEEDBACK_ID || 'kod
 const GOOGLE_CLIENT_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID ?? '') ? process.env.GOOGLE_CLIENT_ID! : '';
 const EXTENSION_URL = /^https:\/\/chromewebstore\.google\.com\//.test(process.env.EXTENSION_URL ?? '') ? process.env.EXTENSION_URL! : '';
 
+/** A job's skills are read once per build (the index and the job's own file both carry them). */
+const SKILLS_OF = new Map<string, string[]>();
+function skillsOf(raw: IndexedJob): string[] {
+  let found = SKILLS_OF.get(raw.id);
+  if (!found) {
+    // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
+    // The index keeps only the first few kinds of work (encodeIndex); the job's own file keeps all.
+    const weight = askedSkills(raw.title, raw.description, [], raw.company);
+    const rank = (s: string) => (SKILL_KIND.get(s) === 'practice' ? 0 : 2) + (weight.get(s) ?? 0);
+    found = postingSkills(raw.title, raw.description, raw.company).sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
+    SKILLS_OF.set(raw.id, found);
+  }
+  return found;
+}
+
 export function toJob(raw: IndexedJob, day: string): Job {
-  // Classification is re-run at build time, so rule fixes reach every job tonight, not when its board is next read.
+  // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
+  // not when its board is next read.
   const locations = raw.locations.map(cleanLocation).filter(Boolean);
   const country = countryOf(locations);
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
@@ -82,7 +100,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     level: j.level,
     pay: j.pay,
     posted: postedDay(j, day) ?? '',
-    skills: j.skills,
+    skills: skillsOf(raw),
     yearsMin: j.yearsMin,
     place,
     otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
@@ -167,7 +185,7 @@ ${opts.path === '/' ? `<link rel="preload" href="${BASE}data/index.json" as="fet
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
-<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">My jobs</a><a href="${BASE}feedback/">Feedback</a><a class="nav-lab" href="${BASE}lab/"><span class="live" aria-hidden="true"></span><span class="t"><span class="en">Job fit report</span></span></a></nav>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">My jobs</a><a class="nav-lab" href="${BASE}lab/">Job fit report</a><a class="nav-fb" href="${BASE}feedback/">Feedback</a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Add my resume</a></div>
 </div></header>
 <main id="main">${opts.body}</main>
@@ -211,26 +229,19 @@ const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((
 
 const jobsBody = `
 <div class="hero-band"><section class="hero wrap">
-<h1>Find a job that fits your life.</h1>
-<p class="lede"><strong>${fmt(usJobs)}</strong> open roles at <strong>${fmt(companies.size)}</strong> companies, in every field, read straight from company job boards.</p>
-<p class="hero-links"><a href="${BASE}companies/">Browse by company →</a><a href="${BASE}lab/">Get a job fit report →</a><span class="new"><strong>${fmt(newThisWeek)}</strong> new this week</span></p>
-<p class="trust-line"><span aria-hidden="true">🛡️</span> <strong>Checked for scams.</strong> Every job comes straight from the company's own hiring page<span class="tl-more">, posted in the last ${MAX_AGE_DAYS} days. We filter out common scam signs, but if anything looks off,</span><span class="tl-short">. If anything looks off,</span> don't send money or personal details, and <a href="${BASE}feedback/">report it</a>. <a href="${BASE}about/#scams">How we keep scams out</a></p>
-<aside class="promo" aria-labelledby="promo-h">
-<div><h2 id="promo-h">One resume. Every job.</h2>
-<p>Add your resume once and every role is ranked by how well it fits you. Matching runs in your browser; your resume is never uploaded.</p></div>
-<a class="btn solid" href="${BASE}resume/">Add my resume</a><span class="muted small">PDF · ~1 min</span>
-</aside>
+<h1>Find a job</h1>
+<p class="lede"><strong>${fmt(usJobs)}</strong> open jobs at <strong>${fmt(companies.size)}</strong> companies · <strong>${fmt(newThisWeek)}</strong> new this week</p>
+<p class="trust-line"><strong>Checked for scams.</strong> From company hiring pages, posted in the last ${MAX_AGE_DAYS} days. Never pay to apply; <a href="${BASE}feedback/">report it</a> if something looks off. <a href="${BASE}about/#scams">How we keep scams out</a></p>
+<aside class="promo" aria-labelledby="promo-h"><p><a id="promo-h" href="${BASE}resume/">Add your resume</a> to sort jobs by how well they fit you. It stays in your browser.</p></aside>
 </section></div>
 <section class="wrap board">
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
 <input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
-<label class="exact small" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1"> Exact title</label>
 <select id="region" name="region" aria-label="Where"><option value="us">United States + remote</option><option value="any">Everywhere</option></select>
-<button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">All filters</button>
+<button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">Filters</button>
 <button class="btn solid" type="submit">Search</button>
 </form>
-<p class="guide-line"><button type="button" class="btn ghost sm" id="guide-open" hidden>✦ Help me search</button><span class="muted small" id="guide-hint" hidden>Answer a few quick questions and we'll set the filters for you.</span></p>
 <dialog id="guide" aria-labelledby="guide-h"></dialog>
 <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
 <div class="quick searches" id="searches" role="group" aria-label="Saved searches" hidden></div>
@@ -238,6 +249,7 @@ const jobsBody = `
 <div class="layout">
 <aside class="filters" id="filters" aria-label="Filters">
 <div class="sheet-head"><strong>Filters</strong><button type="button" class="btn solid sm" id="filters-done">Show roles</button></div>
+<div class="filter-top"><button type="button" class="linkish" id="guide-open" hidden>Help me search</button><label class="opt" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1" form="search"><span>Exact title match</span></label></div>
 ${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite', 'unstated'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join(''))}
 ${group('posted', 'Posted', true, [['1', 'Past 24h'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
 ${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join(''))}
@@ -408,14 +420,15 @@ write(
 <p><b>Problem.</b> Job seekers spend hours copying the same answers into forms and rewriting resumes, and AI tools that “tailor” a resume often invent experience. Job sites also collect a lot of personal data. ${NAME} set out to cut the busywork without inventing anything or collecting anyone's data.</p>
 <p><b>Architecture.</b> A nightly crawler on GitHub Actions reads public company job boards (respecting robots.txt and rate limits) and builds this static site on GitHub Pages behind Cloudflare. Resume matching, tailored PDFs and cover letters run in the visitor's browser in TypeScript, with a small language model (MiniLM, ONNX) running on the device; the list page never asks the server for per-job files, so the host can't learn who fits what. A Chrome extension (Manifest V3) fills company forms for the person to review. A separate local agent, packaged with Docker, ranks jobs, keeps a SQLite history, learns interview odds from logged results with a Beta-Binomial model, and uses Claude only as an advisor whose quotes must match the resume word for word.</p>
 <p><b>Results.</b> ${fmt(jobs.length)} open jobs from ${fmt(companies.size)} companies, refreshed daily; no accounts and no personal data stored. Every tailored line traces word for word to the person's resume, and a check refuses any line that doesn't. Measured honestly: on 45 held-out pairs labelled by a person, the on-device proof matcher scored 0.50 AUC (a coin flip on look-alikes), so it only suggests and never decides. A Claude-based judge in the local agent scored 0.99 AUC (43 of 45 right) on the same pairs; it advises and never changes what is sent.</p></section>
-<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable, Recruitee and Workday) and lists open roles posted in the last ${MAX_AGE_DAYS} days, leaving out older listings the company keeps up, template or test postings, postings that link anywhere but the company's own job system, and postings with common scam signs (such as asking you to message on WhatsApp, pay a fee or for training, buy gift cards, reship packages, take pay in crypto, or send a resume to a personal Gmail address). A job disappears from ${NAME} once the company takes it down, or once it's more than ${MAX_AGE_DAYS} days old. Each listing links to the company's own posting, and you always apply on the company's site.</p>
+<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable, Recruitee and Workday) and lists open roles posted in the last ${MAX_AGE_DAYS} days, leaving out older listings the company keeps up, template or test postings, postings that link anywhere but the company's own job system, postings with common scam signs (such as asking you to message on WhatsApp, pay a fee or for training, buy gift cards, reship packages, take pay in crypto, or send a resume to a personal Gmail address), and unpaid or volunteer roles. The list of companies comes from public, community-kept job lists and Common Crawl's free public web index. A job disappears from ${NAME} once the company takes it down, or once it's more than ${MAX_AGE_DAYS} days old. Each listing links to the company's own posting, and you always apply on the company's site.</p>
 <h2 id="scams">How we keep scams out</h2><p>We work hard to keep fake jobs off ${NAME}:</p><ul>
 <li><strong>Real companies only.</strong> Jobs come from the public job boards of real employers. Every listing links to the company's own posting, never a third-party site.</li>
 <li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down.</li>
-<li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li></ul>
+<li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li>
+<li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, and "unpaid until funding comes in" offers.</li></ul>
 <p>No filter is perfect. If a job asks for money or feels off, stop and <a href="${BASE}feedback/">let us know</a>. We'll remove it.</p>
 <h2>Finding jobs</h2><p>Filter by field, city, workplace, job type, level, internship term, posting date and pay; each group folds open and shut. Type any US city with its state (“Dallas, Texas” or “Dallas, TX”) to see jobs that list that city in any of their locations, and tick “Also show remote jobs” to add remote roles. Internship terms (summer, fall, winter, spring) come from the internship's title, so an internship that doesn't name its term shows only when no term is picked. “Help me search” asks a few short questions and sets these filters for you; your answers aren't saved.</p>
-<h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL); those are used for scoring only and never added to your resume.</p>
+<h2>How matching works</h2><p>When you add your resume, your browser reads it and keeps your past job titles, the skills your resume names (which you can edit) and your years of experience for matching, plus your resume's text for tailored resumes (below), all in this browser. Each job gets a score out of 100: skills the posting asks for that you have (40), how close the title is to roles you've held (30), experience asked versus yours (20), and location (10). Jobs in an unrelated field score much lower. In the list, scores are a quick estimate from each job's title and listed skills; open a job for the score from its full text. Skills are the tools, kinds of work, and licenses or certifications a posting names; a tool or a license counts fully and a general kind of work counts half. A skill counts if your resume names it, or if it's clearly part of one you named (PostgreSQL is SQL; a Class A CDL is a CDL); those are used for scoring only and never added to your resume. When this site learns to recognise more skills, your browser reads your saved resume again for them. Searching by a skill finds jobs whose posting asks for it.</p>
 <h2>Fit reasons and things to check</h2><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p>
 <h2>Tailored resumes</h2><p>On any job page, “Tailor my resume” builds a one-page PDF from your own resume: it picks the bullet points that fit the job best, keeps every role with its real title and dates, and drops the least relevant lines until it fits on one page. Every line is copied word for word from your resume; nothing is added, reworded or invented, and a check refuses any line it can't trace back. The PDF is made in your browser and downloaded to your device; read it over before you send it.</p>
 <h2>Cover letters</h2><p>Next to the tailored resume you get a short cover letter: a greeting to the company's hiring team, one sentence naming the job, your resume's summary, up to three of the tailored resume's bullet points (each with the role it came from), a closing line, and your name, email and phone from your resume. Those lines are copied word for word; nothing is added about you. If your resume's wording reads as stock or machine-written, the page says so and leaves it as you wrote it. You can edit the letter on the page; the text and PDF are made in your browser, are not stored, and are not sent anywhere.</p>
@@ -563,6 +576,7 @@ write(
     body: `<article class="wrap narrow prose"><h1>ApplyPilotBot</h1>
 <p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
 <ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs, and companies' public Workday career sites. Once per company it also reads the company's public Greenhouse, Lever or Ashby job board page to save the logo shown there; the jobs list serves that copy from this site, so visitors' browsers never ask anyone else for it.</li>
+<li>It learns which companies have a board from public job lists and from Common Crawl's public web index (the index files on data.commoncrawl.org, not the companies' sites).</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
 <li>It reads each company at most once a day, with pauses between requests: at most two requests in flight per job-board provider, and one request every 3 seconds across all Workday sites. It backs off when a server is busy or rate-limits it.</li>
 <li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>

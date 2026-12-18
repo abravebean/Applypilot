@@ -26,6 +26,21 @@ export function looksLikeScam(title: string, description: string): boolean {
     .split(/(?<=[.!?])\s+|\n+/)
     .some((line) => !WARNING.test(line) && (SCAM_TEXT.test(line) || SCAM_MORE.test(line)));
 }
+/** Unpaid or volunteer roles: not a job, and a common bait ("unpaid until funding is secured"). */
+const UNPAID_TITLE = /\b(unpaid|volunteer)\b/i;
+const UNPAID =
+  /\bunpaid\b|\b(this|the) (is an? |position is an? |role is an? )?volunteer (position|role|opportunity|basis)\b|\bvolunteer (position|role|opportunity|basis)\b|\bon a volunteer basis\b|\b(no|without) (monetary |financial )?(compensation|pay|salary)\b|\b(compensation|pay) is not (provided|offered|included)\b|\bequity[- ]only\b|\bcommission[- ]only\b|\bfor (academic |course |college )?credit only\b/i;
+/** "Paid volunteer time off", "unpaid leave", "paid and unpaid experience counts": about benefits or the applicant, not the pay. */
+const UNPAID_NOT_THE_JOB =
+  /\b(paid )?volunteer(ing)? (time|hours|days?|program|programs|events?|opportunities in|leave)\b|\bvto\b|\bvolunteer(ing)? in (the|our|your) communit|\b(unpaid|without pay) (leave|time off|breaks?|meal)|\bleave without pay\b|\b(paid (and|or|&) )?(unpaid|volunteer) (experience|work (experience)?|service|activities)\b|\b(includ\w*|count\w*|credit for|consider\w*|such as)\b[^.]{0,40}\b(unpaid|volunteer)\b|\b(never|not|isn't|won't)\b[^.]{0,30}\b(unpaid|without (pay|compensation))\b/i;
+
+/** An unpaid or volunteer role, by its title or a sentence about the role's pay. */
+export function looksUnpaid(title: string, description: string): boolean {
+  if (UNPAID_TITLE.test(title)) return true;
+  const plain = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
+  return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line));
+}
+
 /** Words that make a sentence a warning about scams, not a scam. */
 const WARNING = /\b(never|not|n['’]t|no\s+one|nor|fraud(ulent)?|scam(s|mers)?|phishing|beware|impersonat\w*|be\s+aware|caution)\b/i;
 
@@ -70,9 +85,10 @@ export function trustedUrl(seed: Seed, p: Posting): string | null {
 }
 
 /** Why a posting is left out, or null when it is a real opening with a direct company link. */
-export function untrustedReason(seed: Seed, p: Posting): 'link' | 'filler' | 'scam' | null {
+export function untrustedReason(seed: Seed, p: Posting): 'link' | 'filler' | 'scam' | 'unpaid' | null {
   if (!trustedUrl(seed, p)) return 'link';
   if (FILLER_TITLE.test(p.title.trim())) return 'filler';
   if (looksLikeScam(p.title, p.description)) return 'scam';
+  if (looksUnpaid(p.title, p.description)) return 'unpaid';
   return null;
 }

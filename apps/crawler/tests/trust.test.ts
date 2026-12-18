@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isLive, MAX_AGE_DAYS } from '../src/store.ts';
-import { looksLikeScam } from '../src/trust.ts';
+import { looksLikeScam, looksUnpaid } from '../src/trust.ts';
 
 describe('scam postings', () => {
   it.each([
@@ -26,6 +26,31 @@ describe('scam postings', () => {
     '<p>Note: we never request your <b>social security number</b> before an offer.</p>',
   ])('keeps an honest posting: %s', (line) => {
     expect(looksLikeScam('Software Engineer', `Build great things.\n${line}`)).toBe(false);
+  });
+});
+
+describe('unpaid roles', () => {
+  it.each([
+    ['QA Engineer', 'This is an unpaid volunteer position until funding or revenue is secured.'],
+    ['Marketing Intern', 'Interns work on a volunteer basis for college credit.'],
+    ['Sales Associate', 'This role is commission-only.'],
+    ['Volunteer Software Tester', 'Help us test our app.'],
+  ])('leaves out %s: %s', (title, line) => {
+    expect(looksUnpaid(title, `About us.\n${line}`)).toBe(true);
+  });
+
+  it.each([
+    'We offer 16 hours of paid volunteer time each year.',
+    'Benefits include unpaid leave for caregivers.',
+    'Experience may include paid and unpaid work, including volunteer service.',
+    'This is not an unpaid internship: interns earn $25 an hour.',
+  ])('keeps a paid job that says: %s', (line) => {
+    expect(looksUnpaid('Data Analyst', `Analyze data.\n${line}`)).toBe(false);
+  });
+
+  it('clears an unpaid job saved before this rule', () => {
+    const saved = { title: 'QA Engineer', description: 'Unpaid until funding is secured.', lastSeen: '2026-12-14', firstSeen: '2026-12-10', firstSeenIsNew: false, postedAt: '2026-12-10' };
+    expect(isLive(saved as never, '2026-12-15')).toBe(false);
   });
 });
 

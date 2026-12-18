@@ -7,7 +7,7 @@
 import { findBlockers, type BlockerKind } from '@applypilot/core/ranking/blockers.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
-import { resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
+import { currentSkillNames, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { fieldsOf, titleFit, type MatchProfile } from './match.ts';
 import type { Job } from './shared.ts';
 
@@ -91,10 +91,10 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
   const gaps: string[] = [];
 
   // ---- skills
-  const asked = description === null ? new Map(job.skills.map((s) => [s, 1])) : askedSkills(job.title, description, resumeSkillDefs(p.skillItems));
-  const named = new Set(p.skills);
+  const asked = description === null ? new Map(job.skills.map((s) => [s, 1])) : askedSkills(job.title, description, resumeSkillDefs(p.skillItems), job.company);
+  const named = currentSkillNames(p.skills);
   /** A skill the resume implies (PostgreSQL → SQL) is credited, and labelled with what the resume really says. */
-  const source = (skill: string) => (named.has(skill) ? skill : p.skills.find((s) => withImplied(new Set([s])).has(skill)));
+  const source = (skill: string) => (named.has(skill) ? skill : [...named].find((s) => withImplied(new Set([s])).has(skill)));
   const held: string[] = [];
   const missReq: string[] = [];
   const missNice: string[] = [];
@@ -107,7 +107,12 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
     else (ctx >= REQUIRED ? missReq : missNice).push(skill);
   }
   if (held.length) reasons.push(`Your resume names ${held.length} of ${asked.size} skills it asks for: ${list(held)}`);
-  if (missReq.length) gaps.push(`Asks for skills your resume doesn’t name: ${list(missReq)}`);
+  // A license or certification is checked before anything else, so it leads and is never lost in a long list.
+  const isCredential = (skill: string) => SKILL_KIND.get(skill) === 'credential';
+  const missCredential = missReq.filter(isCredential);
+  const missOther = missReq.filter((s) => !isCredential(s));
+  if (missCredential.length) gaps.push(`Asks for a license or certification your resume doesn’t name: ${list(missCredential)}`);
+  if (missOther.length) gaps.push(`Asks for skills your resume doesn’t name: ${list(missOther)}`);
   if (missNice.length) gaps.push(`Nice-to-haves your resume doesn’t name: ${list(missNice)}`);
   if (asked.size === 0) gaps.push('The posting doesn’t name specific skills, so skill fit can’t be judged');
   else if (weight < MIN_EVIDENCE) gaps.push('The posting names only a few skills, so skill fit is a rough guess');

@@ -1,7 +1,7 @@
 import { HttpError, networkErrorText, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
-import { findSkills } from '@applypilot/core/ranking/skills.ts';
+import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, statesIn, workplaceFrom } from './classify.ts';
 import type { Robots } from './robots.ts';
@@ -119,7 +119,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
       yearsMin: extractYearsRequired(description),
-      skills: [...findSkills(`${title}\n${description}`)].sort(),
+      skills: postingSkills(title, description, company),
       description,
       url: trustedUrl(seed, p)!,
       postedAt: p.postedAt ?? old?.postedAt ?? null,

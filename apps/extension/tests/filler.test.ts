@@ -71,6 +71,25 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('picks her "how did you hear" answer on the form, and leaves it when she chose none', async () => {
+    const hear = async (howDidYouHear: string | null) => {
+      const kv = memoryKV();
+      const base = await nurseSetup();
+      await saveSetup(kv, { ...base, answers: { ...base.answers, howDidYouHear } });
+      return (await fillPayload(kv, JOB_URL)) as typeof ready;
+    };
+    const chosen = await open('greenhouse.html', await hear('Company website'));
+    await fillButton(chosen).click();
+    await expect.poll(() => chosen.getByText('Ready for your review').count()).toBe(1);
+    expect(await chosen.$eval('#q_hear', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe('Company Website');
+    await chosen.close();
+    const none = await open('greenhouse.html', await hear(null));
+    await fillButton(none).click();
+    await expect.poll(() => none.getByText('Ready for your review').count()).toBe(1);
+    expect(await none.$eval('#q_hear', (s: HTMLSelectElement) => s.value)).toBe('');
+    await none.close();
+  });
+
   it('records "I submitted it" for this job only when she presses it', async () => {
     const page = await open('greenhouse.html', ready);
     await fillButton(page).click();

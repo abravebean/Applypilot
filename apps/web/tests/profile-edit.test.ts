@@ -36,7 +36,8 @@ describe('profile after a resume edit', () => {
     f.skills += ', SQL';
     f.jobs.unshift({ title: 'Support Lead', company: 'Helpdesk Co', location: '', start: '2025-01', end: '', now: true, did: 'Led 5 support engineers' });
     const p = profileAfterEdit(profile(), before, draftFromEdit(before, f, NOW).master, NOW);
-    expect(p.skills).toEqual(['python', 'sql', 'zendesk']);
+    // "Barista" is a known skill now (main's wider dictionary reads it from the job title), so it stays.
+    expect(p.skills).toEqual(['barista', 'python', 'sql', 'zendesk']);
     expect(p.skillItems).toContain('SQL');
     expect(p.titles).toEqual(['Support Lead', 'Support Engineer', 'Barista']);
     expect(p.years).toBe(9);

@@ -92,6 +92,7 @@ a:hover { color: var(--accent-ink); }
 .match.hi { background: var(--ok-soft); color: var(--ok); } .match.mid { background: var(--accent-soft); color: var(--accent-ink); } .match.lo { background: var(--line); color: var(--ink-2); }
 .mark { font: 600 10px var(--mono); text-transform: uppercase; padding: 1px 5px; border-radius: 4px; background: var(--line); color: var(--ink-2); }
 .mark.applied { background: var(--ok-soft); color: var(--ok); }
+.asks { color: var(--accent-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 40px 12px; text-align: center; }
 .showing { font: 13px var(--mono); margin: 14px 12px 6px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 12px 22px; }
@@ -167,8 +168,6 @@ a:hover { color: var(--accent-ink); }
   .top-in { flex-wrap: wrap; height: auto; gap: 8px 16px; padding-top: 8px; padding-bottom: 8px; }
   .top nav { order: 3; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
   .top nav a { white-space: nowrap; flex: none; }
-  .top nav a.nav-lab { order: -1; }
-  .top nav a.nav-lab .tip { display: none; }
   .foot-in { grid-template-columns: 1fr; }
 }
 @media (min-width: 981px) { #toggle-filters { display: none; } }
@@ -310,11 +309,9 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .opt .n, .company-list .n { color: var(--ink-2); } /* --ink-3 on the pill background is below 4.5:1 contrast */
 
 /* ---- Mission control (/lab/): a dark control room inside the Horizon look ---- */
-.nav-lab { color: var(--accent-ink) !important; }
 body:has(.lab) { background: #070a1a; }
 body:has(.lab) .top { background: rgba(7,10,26,.82); border-bottom-color: #262f66; }
 body:has(.lab) .top .brand, body:has(.lab) .top nav a { color: #e6e9ff; }
-body:has(.lab) .top nav a.nav-lab { color: #cffafe !important; }
 body:has(.lab) .top nav a:hover { background: #141a3d; color: #fff; }
 body:has(.lab) .top nav .n { background: #141a3d; color: #c7d2fe; }
 body:has(.lab) .top .btn.ghost { background: transparent; color: #e6e9ff; border-color: #262f66; }
@@ -676,23 +673,6 @@ body[data-mission] .stg li { animation: none; }
 .judge li:has(button[aria-pressed="true"][data-judge="yes"]) { box-shadow: inset 3px 0 0 #10b981; padding-left: 8px; }
 .judge li:has(button[aria-pressed="true"][data-judge="no"]) { box-shadow: inset 3px 0 0 #f43f5e; padding-left: 8px; }
 @media (prefers-reduced-motion: reduce) { .lab-panels .p-proof.flash { animation: none; } }
-/* Top-bar Mission control button: a neon pill that stands out at rest; on hover the border runs, the name flickers
-   to katakana and back, and a tip says the agents are ready. Only the small dot animates at rest (opacity). */
-@property --nl { syntax: "<angle>"; inherits: false; initial-value: 135deg; }
-.top nav a.nav-lab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 9px; border: 2px solid transparent; color: #cffafe !important; font-weight: 600; background: linear-gradient(#0b0820, #0b0820) padding-box, conic-gradient(from var(--nl), #38bdf8, #a78bfa, #e879f9, #38bdf8) border-box; box-shadow: 0 0 14px rgba(56,189,248,.28), 0 0 22px rgba(168,85,247,.18); }
-.top nav a.nav-lab .live { width: 7px; height: 7px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 8px #22d3ee; animation: nl-pulse 1.6s ease-in-out infinite; }
-@keyframes nl-pulse { 50% { opacity: .35; } }
-.top nav a.nav-lab .t { display: inline-grid; } .top nav a.nav-lab .t > * { grid-area: 1 / 1; }
-.top nav a.nav-lab .jp { font-family: var(--mono); color: #f0abfc; opacity: 0; }
-.top nav a.nav-lab .tip { position: absolute; left: 50%; top: calc(100% + 8px); transform: translate(-50%, -4px); white-space: nowrap; font: 600 11px var(--mono); color: #cffafe; background: #0b0820; border: 1px solid rgba(56,189,248,.5); padding: 4px 8px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30; }
-.top nav a.nav-lab:hover, .top nav a.nav-lab:focus-visible { color: #fff !important; background: linear-gradient(#0b0820, #0b0820) padding-box, conic-gradient(from var(--nl), #38bdf8, #a78bfa, #e879f9, #38bdf8) border-box; box-shadow: 0 0 18px rgba(56,189,248,.5), 0 0 34px rgba(168,85,247,.35); animation: nl-run 1.4s linear infinite; }
-@keyframes nl-run { to { --nl: 495deg; } }
-.top nav a.nav-lab:hover .en, .top nav a.nav-lab:focus-visible .en { animation: nl-a .7s steps(1) 1 forwards; }
-.top nav a.nav-lab:hover .jp, .top nav a.nav-lab:focus-visible .jp { animation: nl-b .7s steps(1) 1 forwards; }
-@keyframes nl-a { 0% { opacity: 0; } 30% { opacity: 1; } 45% { opacity: 0; } 60%, 100% { opacity: 1; } }
-@keyframes nl-b { 0% { opacity: 1; } 30% { opacity: 0; } 45% { opacity: 1; } 60%, 100% { opacity: 0; } }
-.top nav a.nav-lab:hover .tip, .top nav a.nav-lab:focus-visible .tip { opacity: 1; transform: translate(-50%, 0); }
-@media (prefers-reduced-motion: reduce) { .top nav a.nav-lab, .top nav a.nav-lab *, .top nav a.nav-lab:hover, .top nav a.nav-lab:hover * { animation: none !important; transition: none !important; } }
 /* "Your call" picks: a kunai flies in and sticks into the button, with a spark (once per click, under a second) */
 .judge button[data-judge] { position: relative; overflow: visible; }
 .judge .kunai { position: absolute; width: 50px; height: 16px; left: 45%; top: -15px; pointer-events: none; z-index: 5; animation: k-throw .3s cubic-bezier(.2,.8,.3,1) forwards, k-fade .35s .8s forwards; }
@@ -728,7 +708,7 @@ body[data-mission] .stg li { animation: none; }
 .blade { display: flex; align-items: flex-end; gap: 6px; max-width: 420px; animation: bl-in .6s cubic-bezier(.2,1.4,.4,1) both; }
 .bl-say { border-color: #4ade80; box-shadow: 0 0 18px rgba(74,222,128,.35); } .bl-say::after { border-left-color: #4ade80; }
 .bl-svg { width: 112px; height: auto; flex: none; filter: drop-shadow(0 0 10px rgba(74,222,128,.45)); }
-@keyframes bl-in { 0% { opacity: 0; transform: translateX(40px) skewX(-12deg); } 100% { opacity: 1; transform: none; } }
+@keyframes bl-in { 0% { opacity: 0; } 100% { opacity: 1; } }
 @media (max-width: 600px) { .bl-svg { width: 78px; } }
 @media (prefers-reduced-motion: reduce) { .wd-svg, .wd-eyes, .blade { animation: none; } }
 .gapcard button.chip { font: inherit; font-size: 12px; cursor: pointer; transition: transform .15s, box-shadow .15s; }
@@ -954,3 +934,43 @@ details.report summary::-webkit-details-marker { display: none; }
 .stage-link { color: var(--ok); font-weight: 600; font-size: 14px; }
 #track { display: contents; }
 .refer textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }
+/* ---- Calm look (Dec 2026): plain header, search first, filters only when asked for ---- */
+.btn.solid { box-shadow: none; }
+.hero-band { background: none; color: var(--ink); padding: 28px 0 4px; }
+.hero { display: block; }
+.hero h1 { font: 700 30px/1.2 var(--sans); letter-spacing: -.01em; }
+.hero .lede { color: var(--ink-2); font-size: 15px; margin: 4px 0 0; max-width: none; }
+.hero .lede strong { color: var(--ink); }
+.hero .trust-line, .trust-line { background: none; border: 0; padding: 0; color: var(--ink-2); font-size: 13px; margin: 4px 0 0; }
+.hero .trust-line strong { color: var(--ink); }
+.hero .trust-line a { color: var(--ink-2); }
+.promo { background: none; border: 0; padding: 0; margin: 4px 0 0; color: var(--ink-2); backdrop-filter: none; display: block; font-size: 14px; }
+.promo p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.promo a { color: var(--accent-ink); font-weight: 600; }
+.board { margin-top: 14px; }
+.search { border: 1px solid var(--line-2); border-radius: 12px; padding: 6px; box-shadow: none; }
+.filter-top { display: grid; gap: 4px; padding: 10px 0 6px; border-bottom: 1px solid var(--line); }
+.filter-top .linkish { justify-self: start; color: var(--accent-ink); font-weight: 600; }
+.row-link { box-shadow: none; border: 1px solid var(--line); transition: none; }
+.row-link:hover { transform: none; box-shadow: none; border-color: var(--line-2); }
+.filters { box-shadow: none; border: 1px solid var(--line); }
+.job-head { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.job-head .lede, .job-head .lede a { color: var(--ink-2); }
+.job-head .logo { background: var(--bg); }
+.facts, .match-box, .card, .job-body { box-shadow: none; border: 1px solid var(--line); }
+@media (max-width: 980px) {
+  .top nav .n, .top nav a.nav-fb { display: none; }
+  .hero-band { padding: 18px 0 0; }
+  .hero h1 { font-size: 24px; }
+  .quick .qchip { display: none; }
+  .quick { min-height: 0; margin: 8px 0 0; }
+  .quick:not(:has(> :not(.qchip))) { display: none; }
+}
+@media (max-width: 560px) {
+  .hero h1 { font-size: 24px; }
+  .hero .trust-line a[href$="#scams"] { display: none; }
+  .search { flex-wrap: wrap; padding: 8px; gap: 8px; }
+  .search input[type=search] { flex-basis: 100%; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .search select { flex: 1 1 100%; min-width: 0; }
+  .search .btn { flex: 1 1 0; }
+}

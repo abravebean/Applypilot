@@ -1,4 +1,5 @@
 import type { MasterResume } from '../config/schema.ts';
+import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { yearsOfExperience } from './years.ts';
 
 export { yearsOfExperience };
@@ -417,6 +418,8 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   }
 
   // Education and certifications: one line each, kept verbatim.
+  const DEGREE_WORDS = /\b(b\.?s\.?c?|b\.?a|m\.?s\.?c?|m\.?a|bsn|msn|associate'?s?|degree|major|minor|gpa|coursework)\b/i;
+  const namesCredential = (text: string) => [...findSkills(text)].some((skill) => SKILL_KIND.get(skill) === 'credential');
   const certifications: string[] = [];
   const education: MasterResume['education'] = [];
   // A line that only carries dates, a GPA or an honor belongs to the school or degree line above it.
@@ -432,7 +435,11 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
       }
       // A line naming a school is education even when it says "certificate" (a college certificate program).
       const isSchool = /\b(college|university|institute|academy|school|bootcamp|polytechnic|universit[eéy]|bachelor|master'?s|ph\.?d|doctorate|diploma|mba)\b/i.test(text);
-      const isCert = !isSchool && /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text);
+      // Under a certifications heading every other line is one ("BLS", "CDL Class A"), with or without the word.
+      // Under education, so is a line that names a known license or certification and no degree.
+      const isCert =
+        !isSchool &&
+        (section === 'certifications' || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);
       else education.push({ line: text });
     }
