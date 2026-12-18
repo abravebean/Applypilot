@@ -102,7 +102,9 @@ export const overflowsX = (page: Page) => page.evaluate(() => document.documentE
 
 /** A resume, as pasted text. Long enough to need trimming to one page. */
 export const RESUME_TEXT = (() => {
-  const b = (n: number, w: string) => Array.from({ length: n }, (_, i) => `- ${w} ${i + 1}: cared for ${3 + i} patients a shift and kept accurate records in Epic for every visit`).join('\n');
+  // Each line starts with its own word: a tailored resume never shows two lines in one job that start the same way.
+  const verbs = ['Led', 'Gave', 'Ran', 'Took', 'Did', 'Owned', 'Handled', 'Managed'];
+  const b = (n: number, w: string) => Array.from({ length: n }, (_, i) => `- ${verbs[i]} ${w} ${i + 1}: cared for ${3 + i} patients a shift and kept accurate records in Epic for every visit`).join('\n');
   return `Maria Lopez
 Dallas, TX | maria@example.com | 214-555-0100
 SUMMARY

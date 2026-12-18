@@ -48,6 +48,8 @@ export function coreRoleFor(
   const matches = (title: string) => words(title).some((w) => wanted.has(w));
   return roleTitles.some(matches) ? matches : () => true;
 }
+/** A line's first word, lowercased ("Ran 20 SQL checks" → "ran"): the action word a reader sees down the page. */
+export const leadWord = (text: string) => (/^[^A-Za-z]*([A-Za-z][\w'-]*)/.exec(text)?.[1] ?? '').toLowerCase();
 const QUANTIFIED = /\d/;
 const QUANTIFIED_BONUS = 0.3;
 const DOMAIN_BONUS = 0.5;
@@ -97,26 +99,41 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
   // A skill the posting asks for counts in full the first time a bullet shows it and for less after that, so
   // the one line that names a required skill is kept ahead of another line about a skill already shown.
   const shown = new Set<string>();
+  // First words already shown in an earlier role or project.
+  const leadsShown = new Set<string>();
   const pick = (ownerId: string, bullets: Bullet[], max: number): Bullet[] => {
-    const pool = bullets.map((b) => ({ b, skills: [...findSkills(b.text)].filter((skill) => asked.has(skill)), rest: rest(b.text) }));
+    const pool = bullets.map((b) => ({
+      b,
+      skills: [...findSkills(b.text)].filter((skill) => asked.has(skill)),
+      rest: rest(b.text),
+      lead: leadWord(b.text),
+    }));
     const worth = (row: (typeof pool)[number]) => row.rest + row.skills.reduce((n, skill) => n + asked.get(skill)! * (shown.has(skill) ? REPEAT_WEIGHT : 1), 0);
     const out: Bullet[] = [];
+    const leads = new Set<string>();
     while (pool.length > 0 && out.length < max) {
+      // Never two bullets in one role with the same first word: the slot stays empty instead. Across the resume, a
+      // line with a fresh first word goes before a more relevant one that repeats one.
+      const open = pool.filter((row) => !row.lead || !leads.has(row.lead));
+      if (open.length === 0) break;
+      const fresh = open.filter((row) => !leadsShown.has(row.lead));
       // The most relevant bullet left; the earlier one on a tie (resume order).
-      let best = 0;
-      let bestWorth = -Infinity;
-      pool.forEach((row, k) => {
-        const w = worth(row);
+      let row = (fresh.length ? fresh : open)[0]!;
+      let bestWorth = worth(row);
+      for (const r of fresh.length ? fresh : open) {
+        const w = worth(r);
         if (w > bestWorth) {
-          best = k;
+          row = r;
           bestWorth = w;
         }
-      });
-      const row = pool.splice(best, 1)[0]!;
+      }
+      pool.splice(pool.indexOf(row), 1);
       relevance.set(`${ownerId}:${row.b.id}`, bestWorth);
       for (const skill of row.skills) shown.add(skill);
+      if (row.lead) leads.add(row.lead);
       out.push({ ...row.b });
     }
+    for (const lead of leads) leadsShown.add(lead);
     for (const row of pool) relevance.set(`${ownerId}:${row.b.id}`, worth(row));
     return out;
   };

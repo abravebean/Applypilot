@@ -9,6 +9,7 @@
  */
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { findSkills, withImplied, type SkillDef } from '@applypilot/core/ranking/skills.ts';
+import { leadWord } from '@applypilot/core/tailoring/select.ts';
 import type { TailoredResume } from '@applypilot/core/tailoring/types.ts';
 
 export interface Lexicon { asked: Map<string, number>; total: number; extra: readonly SkillDef[]; titleWords: Set<string> }
@@ -88,6 +89,16 @@ const choose = (n: number, k: number) => { let r = 1; for (let i = 1; i <= k; i+
 /** Pages per section: every subset, times (for roles) the choice of which line leads, since the skim reads it. */
 const count = (s: Section) => { let c = 0; for (let k = s.min; k <= Math.min(s.max, s.lines.length); k++) c += choose(s.lines.length, k) * (s.kind === 'experience' ? Math.max(1, k) : 1); return c; };
 
+/** No two lines in one section start with the same word ("Ran ... Ran ..."), unless every one of them is forced. */
+function leadsDiffer(sub: readonly Line[], forced: (l: Line) => boolean): boolean {
+  const by = new Map<string, Line[]>();
+  for (const l of sub) {
+    const w = leadWord(l.text);
+    if (w) by.set(w, [...(by.get(w) ?? []), l]);
+  }
+  return [...by.values()].every((ls) => ls.length < 2 || ls.every(forced));
+}
+
 /**
  * `force`: line ids ("<section>:<line>") that must be on the page (the critic's requests).
  * Returns null when no page fits (then the caller keeps the production default).
@@ -121,6 +132,7 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
   const options = sections.map((s) =>
     [...subsets(s.lines, s.min, s.max)]
       .filter((sub) => [...force].every((f) => !f.startsWith(`${s.id}:`) || sub.some((l) => `${s.id}:${l.id}` === f)))
+      .filter((sub) => leadsDiffer(sub, (l) => force.has(`${s.id}:${l.id}`)))
       .flatMap((sub) => (s.kind !== 'experience' || sub.length < 2 ? [sub] : sub.map((lead) => [lead, ...sub.filter((l) => l !== lead)]))),
   );
   const titleTerm = titleOverlap(master.experience[0]?.title ?? '', lex);
