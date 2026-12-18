@@ -46,13 +46,17 @@ export const getResume = (): StoredResume | null => {
 };
 export const saveResume = (r: StoredResume) => write(KEYS.resume, r);
 
-export type TrackState = 'saved' | 'applied' | 'interview';
+/** Where a job stands for this person. `closed` is shown as "Not selected": turned down, or given up on. */
+export const TRACK_STATES = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
+export type TrackState = (typeof TRACK_STATES)[number];
 export interface Tracked {
   state: TrackState;
   /** Enough to show the job after it leaves the index. */
   job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & { url?: string };
   /** yyyy-mm-dd the state was set. */
   day: string;
+  /** yyyy-mm-dd they applied, kept once the job moves on to an interview, an offer or "Not selected". */
+  applied?: string;
   /** The person's own notes, and the date of their next step (yyyy-mm-dd). */
   notes?: string;
   next?: string;
@@ -111,26 +115,38 @@ export function backupData() {
   for (const [k, key] of Object.entries(KEYS)) if (k !== 'backup' && k !== 'visit') out[k] = read(key);
   return out;
 }
-export function restoreBackup(data: unknown): number {
+/**
+ * Reads a backup back. A job that has moved on here since the backup was made (a later day, or the same day and a
+ * later stage) keeps what it has now: `kept` counts those. `resume: false` leaves the resume and profile saved here alone.
+ */
+export function restoreBackup(data: unknown, use: { resume: boolean } = { resume: true }): { restored: number; kept: number } {
   if (!data || typeof data !== 'object' || (data as { app?: unknown }).app !== 'applypilot') throw new Error('This isn’t an ApplyPilot backup file.');
-  let n = 0;
+  let restored = 0;
+  let kept = 0;
   const d = data as Record<string, unknown>;
   const tracked = d['tracked'];
   if (tracked && typeof tracked === 'object') {
+    const mine = getTracked();
     const ok: Record<string, Tracked> = {};
+    const further = (a: Tracked, b: Tracked) => a.day > b.day || (a.day === b.day && TRACK_STATES.indexOf(a.state) >= TRACK_STATES.indexOf(b.state));
     for (const [id, t] of Object.entries(tracked as Record<string, Tracked>)) {
-      if (/^[0-9a-z]{6,20}$/.test(id) && t && ['saved', 'applied', 'interview'].includes(t.state) && typeof t.day === 'string' && t.job && typeof t.job.title === 'string' && typeof t.job.company === 'string') {
-        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: typeof t.next === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.next) ? t.next : undefined };
-        n++;
+      if (/^[0-9a-z]{6,20}$/.test(id) && t && TRACK_STATES.includes(t.state) && typeof t.day === 'string' && t.job && typeof t.job.title === 'string' && typeof t.job.company === 'string') {
+        if (mine[id] && further(mine[id], t) && JSON.stringify(mine[id]) !== JSON.stringify(t)) {
+          kept++;
+          continue;
+        }
+        const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied) };
+        restored++;
       }
     }
-    write(KEYS.tracked, { ...getTracked(), ...ok });
+    write(KEYS.tracked, { ...mine, ...ok });
   }
-  if (isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
-  if (d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
+  if (use.resume && isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
+  if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
-  return n;
+  return { restored, kept };
 }
 
 /** "Delete my data": everything this site stored in this browser. */

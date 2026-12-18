@@ -104,16 +104,24 @@ export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Ar
   w.text(c.name, { font: w.f.bold, size: SIZE.name, center: true, after: 1 });
   w.text([c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github].filter(Boolean).join(' | '), { size: SIZE.contact, center: true, after: 2 });
 
-  w.heading('Professional Summary');
-  w.text(r.summary.text);
-
-  w.heading('Skills');
-  for (const s of r.skills) w.text(`${s.category}: ${s.items.join(', ')}`);
-
-  w.heading('Work Experience');
+  // A part the resume doesn't have gets no heading. (A tailored resume always has all of them; the person's whole
+  // resume, downloaded as it is, may not have a summary, skills or dates yet.)
+  if (r.summary.text.trim()) {
+    w.heading('Professional Summary');
+    w.text(r.summary.text);
+  }
+  const skills = r.skills.filter((s) => s.items.length);
+  if (skills.length) {
+    w.heading('Skills');
+    for (const s of skills) w.text(`${s.category}: ${s.items.join(', ')}`);
+  }
+  if (r.experience.length) w.heading('Work Experience');
   for (const e of r.experience) {
     w.text(e.title, { font: w.f.bold });
-    w.text([e.company, e.location, `${formatMonth(e.start)} – ${formatMonth(e.end)}`].filter(Boolean).join(' | '), { font: w.f.italic });
+    // Only the dates the resume gives: both, one, or none.
+    const dates = [e.start, e.end].filter(Boolean).map(formatMonth).join(' – ');
+    const under = [e.company, e.location, dates].filter(Boolean).join(' | ');
+    if (under) w.text(under, { font: w.f.italic });
     for (const b of e.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
     w.y -= 3;
   }
@@ -126,8 +134,9 @@ export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Ar
       w.y -= 3;
     }
   }
-  w.heading('Certifications & Education');
-  for (const l of [...r.certifications, ...r.education]) w.text(l, { font: w.f.bold });
+  const schooling = [...r.certifications, ...r.education].filter((l) => l.trim());
+  if (schooling.length) w.heading('Certifications & Education');
+  for (const l of schooling) w.text(l, { font: w.f.bold });
 
   const pdf = await doc.save();
   return { pdf, pages: doc.getPageCount() };

@@ -101,9 +101,11 @@ describe('jobs site in a browser', () => {
     expect(download.suggestedFilename()).toMatch(/^applypilot-jobs-\d{4}-\d{2}-\d{2}\.csv$/);
     const csv = await readFile((await download.path())!, 'utf8');
     const [header, row] = csv.split('\r\n');
-    expect(header).toBe('\uFEFFStatus,Date,Title,Company,Location,Apply link,ApplyPilot page');
+    expect(header).toBe('\uFEFFStatus,Date,Title,Company,Location,Apply link,ApplyPilot page,Applied on');
     expect(row!.startsWith(`Applied,${today},${title},`)).toBe(true); // fixture titles have no comma or quote
     expect(row).toContain(`${base}/job/?id=`);
+    // The day they applied has its own column, so it stays when the job moves on to an interview.
+    expect(row!.endsWith(`,${today}`)).toBe(true);
   }, 30_000);
 
   it('search, filters and sort live in the URL', async () => {

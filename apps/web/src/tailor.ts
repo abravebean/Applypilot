@@ -35,8 +35,8 @@ export async function tailorResume(stored: StoredResume, titles: string[], job: 
 
 /** The validator's findings as sentences a job seeker can act on. */
 export function explainViolation(v: Violation): string {
-  if (v.rule === 'page_limit') return 'Even with one bullet per role your resume runs past one page. Shorten the summary or remove a role on your resume, then add it again.';
-  return `A line couldn’t be traced to your resume (${v.detail}). Nothing was changed; add your resume again if you edited it.`;
+  if (v.rule === 'page_limit') return 'Even with one bullet per role your resume runs past one page. Shorten the summary or remove a job on the resume page, then try again.';
+  return `A line couldn’t be traced to your resume (${v.detail}). Nothing was changed. Try again, or add your resume again.`;
 }
 
 /**

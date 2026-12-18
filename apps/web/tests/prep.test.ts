@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
-import { daysSince, followUpNote, needsFollowUp } from '../src/follow-up.ts';
+import { daysSince, followUpNote, needsFollowUp, referralNote, thankYouNote } from '../src/follow-up.ts';
 
 const master: MasterResume = {
   contact: { name: 'Sam Rivera', location: 'Austin, TX', phone: '', email: '' },
@@ -84,5 +84,31 @@ describe('follow-up nudge', () => {
     expect(note).toContain('the Barista position at Bean Cafe on December 3');
     expect(note.endsWith('Sam Rivera')).toBe(true);
     expect(followUpNote({ title: 'A', company: 'B' }, '2026-12-03', ' ')).toMatch(/\[Your name\]$/);
+  });
+});
+
+describe('thank-you and referral notes', () => {
+  const job = { title: 'Barista', company: 'Bean Cafe' };
+
+  it('the thank-you note names the job and leaves the interview detail for the person to write', () => {
+    const note = thankYouNote(job, 'Sam Rivera');
+    expect(note.split('\n')[0]).toBe('Subject: Thank you for the Barista interview');
+    expect(note).toContain('about the Barista position at Bean Cafe');
+    expect(note).toContain('[Add one thing from the interview that you liked or learned.]');
+    expect(note.endsWith('Thank you again,\nSam Rivera')).toBe(true);
+    expect(thankYouNote(job, '')).toMatch(/\[Your name\]$/);
+  });
+
+  it('the referral note says nothing about the person but their name, and links the posting only when it is https', () => {
+    const note = referralNote({ ...job, url: 'https://boards.example.com/bean/1' }, 'Sam Rivera');
+    expect(note).toBe(
+      'Hi [their name],\n\nI am applying for the Barista position at Bean Cafe:\nhttps://boards.example.com/bean/1\n\nWould you be willing to refer me, or point me to the right person? I can send you my resume.\n\nThank you,\nSam Rivera',
+    );
+    for (const url of [undefined, '', 'javascript:alert(1)', 'http://boards.example.com/1']) {
+      const plain = referralNote({ ...job, url }, ' ');
+      expect(plain).toContain('I am applying for the Barista position at Bean Cafe.\n');
+      expect(plain).not.toMatch(/javascript|http:/);
+      expect(plain).toMatch(/\[Your name\]$/);
+    }
   });
 });

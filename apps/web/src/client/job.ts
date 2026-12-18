@@ -1,10 +1,12 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, quickMatch } from '../match.ts';
+import { profileAfterEdit } from '../profile-edit.ts';
 import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
-import { boot, getProfile, getResume, getTracked, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
+import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { interviewPrep, standardQuestions } from '../interview.ts';
+import { referralNote } from '../follow-up.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
@@ -108,7 +110,7 @@ async function drawTailored() {
 ${list(r.experience.map((e) => ({ title: [e.title, e.company].filter(Boolean).join(", "), bullets: e.bullets })))}
 ${list(r.projects.map((p) => ({ title: p.name, bullets: p.bullets })))}
 </details>
-<p class="muted small">Read it over before you send it. Want different lines? Edit your resume, add it again, and tailor again.</p>${letter ? letterHtml(letter) : ''}`;
+<p class="muted small">Read it over before you send it. Want different lines? <a href="${base}resume/">Edit your resume</a>, then tailor again.</p>${letter ? letterHtml(letter) : ''}`;
   wireLetter();
 }
 
@@ -250,17 +252,42 @@ ${hasResume ? '' : `<p class="muted small"><a href="${base}resume/">Add your res
 </details>`;
 }
 
-/** The Save and "I applied" buttons' pressed state and wording. */
-function drawTrack(id: string) {
-  const state = getTracked()[id]?.state;
-  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
-    const on = b.dataset.track === state || (b.dataset.track === 'applied' && state === 'interview');
-    b.setAttribute('aria-pressed', String(on));
-    b.textContent = b.dataset.track === 'saved' ? (on ? '★ Saved' : '☆ Save for later') : on ? '✓ Applied' : 'Mark as applied';
-  }
+/** A note asking someone they know at the company to refer them. Built here from the posting and their name; nothing is stored or sent. */
+function referBox(d: Detail): string {
+  const note = referralNote(d, getResume()?.master.contact.name || getGoogle()?.name || '');
+  return `<details class="prep refer" id="refer"><summary><h2 class="prep-h">Know someone at ${esc(d.company)}? Ask for a referral</h2></summary>
+<p class="small">Referred people get hired more often. Send this to someone you know there. Edit, then copy.</p>
+<label class="sr" for="refer-note">Referral note</label><textarea id="refer-note" rows="10">${esc(note)}</textarea>
+<button class="btn ghost sm" type="button" id="refer-copy">Copy text</button> <span class="muted small" role="status" id="refer-status"></span></details>`;
 }
 
+/** Past "applied", a job moves only on My jobs, so this page can't undo an interview or an offer by mistake. */
+const LATER: Partial<Record<TrackState, string>> = { interview: 'Interview', offer: 'Offer', closed: 'Not selected' };
+
+/** Where the job stands as saved right now: the Save and Applied buttons, or past "applied" a link to My jobs. */
+function trackHtml(id: string): string {
+  const t = getTracked()[id];
+  if (t && LATER[t.state]) return `<a class="stage-link" href="${base}saved/">✓ ${LATER[t.state]} · on My jobs</a>`;
+  return `<button class="linkish" type="button" data-track="saved" aria-pressed="${t?.state === 'saved'}">${t?.state === 'saved' ? '★ Saved' : '☆ Save for later'}</button>
+<button class="linkish" type="button" data-track="applied" aria-pressed="${t?.state === 'applied'}">${t?.state === 'applied' ? '✓ Applied' : 'Mark as applied'}</button>`;
+}
+
+/** Redraws them in place (a resume being tailored is left alone); `focus` keeps the keyboard on the button just pressed. */
+function drawTrack(id: string, focus?: string) {
+  const box = root.querySelector('#track');
+  if (!box) return;
+  box.innerHTML = trackHtml(id);
+  if (focus) (box.querySelector<HTMLElement>(`[data-track="${focus}"]`) ?? box.querySelector<HTMLElement>('a'))?.focus();
+}
+
+/** The job on screen and the resume it was drawn with, to draw it again when the Back button brings the page back after a change. */
+let shown: Detail | null = null;
+let drawnWith = '';
+const resumeNow = () => JSON.stringify([getResume(), getProfile()]);
+
 function render(d: Detail) {
+  shown = d;
+  drawnWith = resumeNow();
   document.title = `${d.title} at ${d.company} · ApplyPilot`;
   const profile = getProfile();
   const tracked = getTracked()[d.id];
@@ -300,8 +327,7 @@ ${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">G
 </div>
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
-<p class="job-actions-2"><button class="linkish" type="button" data-track="saved" aria-pressed="${tracked?.state === 'saved'}">${tracked?.state === 'saved' ? '★ Saved' : '☆ Save for later'}</button>
-<button class="linkish" type="button" data-track="applied" aria-pressed="${tracked?.state === 'applied' || tracked?.state === 'interview'}">${tracked?.state === 'applied' || tracked?.state === 'interview' ? '✓ Applied' : 'Mark as applied'}</button>
+<p class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
 <details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
 ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${fillableByExtension(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
@@ -310,6 +336,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <h2 id="about-h">About the role</h2>
 ${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : '<p class="muted">This company’s job board lists the details on the posting itself.</p>'}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
+${referBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
 </section>
 <aside class="job-side">
@@ -383,22 +410,59 @@ ${extensionBox(d)}
       const text = line.value.trim();
       const note = root.querySelector('#kw-note')!;
       if (w !== 'skills' && (text.length < 12 || /\b(to|with|for|and)$/.test(text))) return void (note.textContent = 'Finish the line so it says what you did.');
-      saveResume({ ...stored, master: applyAdds(stored.master, [{ kw, where: w, ...(w === 'skills' ? {} : { line: text }) }], `added-${Date.now().toString(36)}`) });
+      // The resume as saved now, not as it was when this page was drawn: it may have been edited on another page
+      // since, and saving the older copy back would undo that.
+      const latest = getResume();
+      const master = latest && applyAdds(latest.master, [{ kw, where: w, ...(w === 'skills' ? {} : { line: text }) }], `added-${Date.now().toString(36)}`);
+      const added = !!master && JSON.stringify(master) !== JSON.stringify(latest.master);
+      if (added) {
+        saveResume({ ...latest, master });
+        // The match follows the resume: the new skill counts in "Your fit" here and in the jobs list.
+        const profile = getProfile();
+        if (profile) saveProfile(profileAfterEdit(profile, latest.master, master));
+      }
       render(d);
-      root.querySelector('#kw-note')!.textContent = `Added “${kw}” to your resume. Rescanned.`;
+      // Nothing added: the skill is already listed, or the job picked is no longer on the resume.
+      const say = added ? `Added “${kw}” to your resume. Rescanned.` : w === 'skills' && latest ? `“${kw}” is already in your skills.` : 'Your resume changed on another page. Pick the keyword again.';
+      const out = root.querySelector('#kw-note');
+      if (out) out.textContent = say;
     });
   }
   void drawTailored();
-  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-track]')) {
-    b.addEventListener('click', () => {
-      const state = b.dataset.track as TrackState;
-      const now = getTracked()[d.id];
-      const ok = setTracked(d.id, now?.state === state ? null : { state, day, job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } });
+  root.querySelector('#refer-copy')!.addEventListener('click', () => {
+    const say = (text: string) => (root.querySelector('#refer-status')!.textContent = text);
+    const manual = () => say('Press Ctrl+C (or ⌘C) to copy.');
+    if (navigator.clipboard) navigator.clipboard.writeText(root.querySelector<HTMLTextAreaElement>('#refer-note')!.value).then(() => say('Copied.'), manual);
+    else manual();
+  });
+  root.querySelector('#track')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-track]');
+    if (!b) return;
+    const state = b.dataset.track as TrackState;
+    // As saved now: the job may have moved on My jobs (another tab, or before pressing Back) since this page was drawn.
+    const now = getTracked()[d.id];
+    if (!(now && LATER[now.state])) {
+      const off = now?.state === state;
+      // Taking the job off the list takes its notes too, so that asks first.
+      if (off && (now.notes || now.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return;
+      // Notes and the next-step date written on My jobs stay with the job when it changes stage here.
+      const kept = now ? { ...(now.notes ? { notes: now.notes } : {}), ...(now.next ? { next: now.next } : {}) } : {};
+      const ok = setTracked(d.id, off ? null : { ...kept, state, day, ...(state === 'applied' ? { applied: day } : {}), job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } });
       if (!ok) alert('This browser isn’t letting the site save anything (private window or storage turned off).');
-      drawTrack(d.id); // in place: keeps focus and leaves a resume being tailored alone
-    });
-  }
+    }
+    drawTrack(d.id, state);
+  });
 }
+
+// Changed elsewhere, shown here: the job's stage when another tab moves it or the Back button brings this page
+// back as it was left, and the whole page (fit, keywords) when the resume changed meanwhile. With no change,
+// what is on screen (a tailored resume, a note being typed) stays.
+window.addEventListener('storage', () => drawTrack(id, document.activeElement instanceof HTMLElement ? document.activeElement.dataset.track : undefined));
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted || !shown) return;
+  if (drawnWith !== resumeNow()) render(shown);
+  else drawTrack(id);
+});
 
 async function load() {
   if (!/^[0-9a-z]{6,20}$/.test(id)) {
@@ -418,6 +482,8 @@ async function load() {
     }
     if (!res.ok) throw new Error(String(res.status));
     render((await res.json()) as Detail);
+    // The link from My jobs to the interview practice lands on it (this page is built after it loads).
+    if (location.hash === '#prep') document.getElementById('prep')?.scrollIntoView();
   } catch {
     root.innerHTML = `<h1>Couldn’t load this job</h1><p>Check your connection and refresh. <a href="${base}">All jobs</a></p>`;
   }

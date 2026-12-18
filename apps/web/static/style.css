@@ -914,6 +914,26 @@ details.report summary::-webkit-details-marker { display: none; }
 .follow-box { flex-basis: 100%; margin-top: 6px; }
 .follow-box textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }
 
+/* Your resume (resume page): download, edit, and the checkup's quick fixes */
+.kit { margin: 0 0 14px; }
+.kit h2 { font-size: 18px; margin: 0 0 10px; }
+.kit #kit-note { margin: 8px 0 0; } .kit #kit-note:empty { display: none; }
+.kit-fix { font-size: 15px; margin: 14px 0 6px; }
+.kit #kit-ok { margin: 12px 0 0; }
+.tips { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.tip { width: 100%; text-align: left; font: 14px/1.4 var(--sans); padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.tip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.tip q { font-style: italic; color: var(--ink-2); }
+/* My jobs: what just changed (with Undo), the folded "Not selected" group, and a later stage shown on the job page. */
+.moved { margin: 0; font-size: 14px; }
+.moved:not(:empty) { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; margin-bottom: 10px; padding: 8px 12px; background: var(--ok-soft); border-radius: 8px; }
+.past { margin-top: 28px; }
+.past > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.tracked a.btn { flex: none; min-width: 0; }
+.mark.offer { background: var(--ok-soft); color: var(--ok); }
+.stage-link { color: var(--ok); font-weight: 600; font-size: 14px; }
+#track { display: contents; }
+.refer textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }
 /* ---- Calm look (Dec 2026): plain header, search first, filters only when asked for ---- */
 .btn.solid { box-shadow: none; }
 .hero-band { background: none; color: var(--ink); padding: 28px 0 4px; }

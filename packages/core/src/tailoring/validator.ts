@@ -57,6 +57,19 @@ export function fromMaster(master: MasterResume): TailoredResume {
   };
 }
 
+/**
+ * The person's whole resume as it stands, for a plain copy to download: every line, nothing picked or dropped,
+ * and each school line with the dates or honors the resume gave beside it. Unlike a tailored resume it may still
+ * lack a summary, skills or dates; the page simply leaves those parts out.
+ */
+export function fullResume(master: MasterResume): TailoredResume {
+  const summary = master.summaries.find((s) => s.approved) ?? master.summaries[0] ?? { id: '', text: '' };
+  return {
+    ...fromMaster({ ...master, summaries: [{ ...summary, approved: true }] }),
+    education: master.education.map((e) => (e.detail ? `${e.line} | ${e.detail}` : e.line)),
+  };
+}
+
 /** Every string that ends up on the page. */
 export function resumeText(r: TailoredResume): string {
   return [

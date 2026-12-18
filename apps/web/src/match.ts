@@ -24,8 +24,10 @@ export interface MatchProfile {
   remoteOk: boolean;
 }
 
-export function profileFromDraft(d: ResumeDraft): MatchProfile {
-  const m = d.master;
+export const profileFromDraft = (d: ResumeDraft): MatchProfile => profileFromMaster(d.master, d.experienceYears);
+
+/** The profile a resume gives by itself, before the person changes anything on the review screen. */
+export function profileFromMaster(m: MasterResume, years: number): MatchProfile {
   const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
   const text = [
     ...m.summaries.map((s) => s.text),
@@ -41,7 +43,7 @@ export function profileFromDraft(d: ResumeDraft): MatchProfile {
     titles: [...new Set(m.experience.map((e) => e.title.trim()).filter(Boolean))].slice(0, 6),
     skillItems,
     skills: [...skills].sort(),
-    years: d.experienceYears,
+    years,
     states: [],
     remoteOk: true,
   };

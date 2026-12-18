@@ -4,6 +4,14 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Edit your resume any time.** On Add my resume, press Edit to change any job, line, skill or school in one simple form, or to remove a job. Your words are saved exactly as you type them.
+- **Quick fixes for your resume.** The resume page lists the few things most worth fixing, like a missing email, a job with no dates, or a line that starts with "Responsible for". Tap one to jump to that box.
+- **Download your resume as a PDF** from the resume page, any time. It is made in your browser.
+- **Your matches keep up with your resume.** Edit your resume, or add a keyword on a job page, and your match scores update right away.
+- **My jobs now goes all the way to the offer.** Mark a job as an offer or as "Not selected". After an interview, a button writes a thank-you note you can edit and copy. Jobs that didn't work out fold away, with a link to similar open jobs and a way back. On My jobs, every move, and Remove, has Undo.
+- **Ask for a referral.** Every job page has a short note you can send to someone you know at the company.
+- The Excel (CSV) download has a new "Applied on" column that stays filled in after a job moves on.
+- Fixed: marking a saved job as applied on its job page no longer clears your notes. Restoring a backup keeps jobs that have moved on since, and asks before replacing your resume. When starting a resume, a long summary or a long list of skills or lines now gets a clear message instead of being cut short.
 - **Fill button: your salary, LinkedIn and "how did you hear" answers.** Fill setup now asks for your expected yearly base salary and how you usually hear about jobs (for example "Company website" or "Job board"). The Fill button uses your own number for salary questions (also optional ones; hourly, monthly, "range" and "current salary" questions are left to you), and picks the drop-down option that means your answer ("Job board" finds "Online job board"). Leave either empty and those questions are left for you; "Other" is never picked for you. Your LinkedIn URL from setup fills LinkedIn fields as before.
 
 - **Many more companies.** ApplyPilot now finds company job boards in Common Crawl's free public web index too, not just community job lists: about 36,000 boards on Greenhouse, Lever, Ashby, Workable and Recruitee, up from about 2,300. Every job is still read from the company's own board and still goes through the scam check. New boards are added each week.
