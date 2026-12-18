@@ -27,7 +27,7 @@ import { bootstrapLift, buildMatrix, hungarian, rng, solveMatrix, evidenceScore,
 import { optimize, screen, screenParts, weighted, words, type Lexicon, type Optimum, type Screen } from './optimize.ts';
 import { resumeRulesFor } from '@applypilot/core/onboard/setup.ts';
 import { writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
-import { coreRoleFor, selectResume } from '@applypilot/core/tailoring/select.ts';
+import { coreRoleFor, leadWord, selectResume } from '@applypilot/core/tailoring/select.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 import type { TailoredResume } from '@applypilot/core/tailoring/types.ts';
 import { validateResume, type Violation } from '@applypilot/core/tailoring/validator.ts';
@@ -63,6 +63,10 @@ export interface LabPerson {
   keepSkills?: string[];
 }
 
+/** A confirmed line takes the place of a picked line that starts with the same word; two confirmed lines both stay. */
+const withoutSameLead = <B extends { text: string }>(bullets: B[], text: string, keep: readonly string[]): B[] =>
+  bullets.filter((x) => !leadWord(text) || leadWord(x.text) !== leadWord(text) || keep.includes(x.text));
+
 /**
  * The rewrite with every line the person confirmed: each goes back under its own role or project, word for word
  * from the resume (the validator still checks). A role or project left off the page comes back with just that line.
@@ -80,7 +84,7 @@ export function withKept(r: TailoredResume, master: MasterResume, keep: readonly
         out.experience.push(at);
         out.experience.sort((a, c) => order.indexOf(a.id) - order.indexOf(c.id));
       }
-      if (!at.bullets.some((x) => x.text === text)) at.bullets.push({ ...b });
+      if (!at.bullets.some((x) => x.text === text)) at.bullets = [...withoutSameLead(at.bullets, text, keep), { ...b }];
       continue;
     }
     const proj = master.projects.find((p) => p.bullets.some((b) => b.text === text));
@@ -88,7 +92,7 @@ export function withKept(r: TailoredResume, master: MasterResume, keep: readonly
       const b = proj.bullets.find((x) => x.text === text)!;
       let at = out.projects.find((p) => p.id === proj.id);
       if (!at) out.projects.push((at = { id: proj.id, name: proj.name, ...(proj.url ? { url: proj.url } : {}), bullets: [] }));
-      if (!at.bullets.some((x) => x.text === text)) at.bullets.push({ ...b });
+      if (!at.bullets.some((x) => x.text === text)) at.bullets = [...withoutSameLead(at.bullets, text, keep), { ...b }];
     }
   }
   const has = (k: string) => out.skills.some((g) => g.items.some((x) => x.toLowerCase() === k.toLowerCase()));
