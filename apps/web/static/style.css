@@ -708,7 +708,7 @@ body[data-mission] .stg li { animation: none; }
 .blade { display: flex; align-items: flex-end; gap: 6px; max-width: 420px; animation: bl-in .6s cubic-bezier(.2,1.4,.4,1) both; }
 .bl-say { border-color: #4ade80; box-shadow: 0 0 18px rgba(74,222,128,.35); } .bl-say::after { border-left-color: #4ade80; }
 .bl-svg { width: 112px; height: auto; flex: none; filter: drop-shadow(0 0 10px rgba(74,222,128,.45)); }
-@keyframes bl-in { 0% { opacity: 0; transform: translateX(40px) skewX(-12deg); } 100% { opacity: 1; transform: none; } }
+@keyframes bl-in { 0% { opacity: 0; } 100% { opacity: 1; } }
 @media (max-width: 600px) { .bl-svg { width: 78px; } }
 @media (prefers-reduced-motion: reduce) { .wd-svg, .wd-eyes, .blade { animation: none; } }
 .gapcard button.chip { font: inherit; font-size: 12px; cursor: pointer; transition: transform .15s, box-shadow .15s; }
