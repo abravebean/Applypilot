@@ -43,6 +43,7 @@ export const SetupSchema = z.object({
     authorizedToWorkInUs: z.boolean(),
     requiresSponsorship: z.boolean(),
     salaryUsd: z.number().int().positive().max(10_000_000).nullable(),
+    howDidYouHear: z.string().trim().max(80).nullable().optional(),
     noticeWeeks: z.number().int().min(0).max(26),
     willingToRelocate: z.boolean(),
     arrangements: z.array(z.enum(['remote', 'hybrid', 'onsite'])).max(3),

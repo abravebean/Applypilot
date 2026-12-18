@@ -103,7 +103,8 @@ function viewSetup(): string {
           ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
         </fieldset>
         ${field('notice', 'Notice period (weeks)', v['notice'] ?? 2, 'type="number" min="0" max="26" required')}
-        ${field('salary', 'Expected salary (USD, optional; only used when a form requires it)', v['salary'] ?? '', 'type="number" min="0" step="1000"')}
+        ${field('salary', 'Expected base salary per year (USD, optional; left blank on a form if empty)', v['salary'] ?? '', 'type="number" min="0" step="1000"')}
+        ${field('hear', 'How did you hear about the job? (optional, e.g. Company website or Job board; left blank on a form if empty)', v['hear'] ?? '', 'maxlength="80"')}
       </div>
       <label class="check"><input type="checkbox" name="consent"${v['consent'] ? ' checked' : ''}> ApplyPilot may tick required "I agree to the privacy policy" boxes on application forms</label>
       <p class="subtle">Demographic questions (gender, race, veteran, disability) are always answered "decline to self-identify".</p>
@@ -149,7 +150,7 @@ async function finishSetup() {
     // The extension no longer searches for jobs; these only label the jobs sent from the website's "Fill with extension".
     targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: [], remoteUs: true, industries: [], qaPreset: false, employers: [] },
     answers: {
-      authorizedToWorkInUs: v['authorized'], requiresSponsorship: v['sponsorship'], salaryUsd: v['salary'] ? Number(v['salary']) : null,
+      authorizedToWorkInUs: v['authorized'], requiresSponsorship: v['sponsorship'], salaryUsd: v['salary'] ? Number(v['salary']) : null, howDidYouHear: String(v['hear'] ?? '').trim() || null,
       noticeWeeks: Number(v['notice']), willingToRelocate: v['relocate'], arrangements: v['arrangements'], over18: v['over18'],
       backgroundCheckOk: v['background'], consentDataProcessing: v['consent'],
     },
@@ -183,7 +184,7 @@ async function wizardSubmit(form: HTMLFormElement) {
     const yn = (k: string) => f.get(k) === 'yes';
     Object.assign(wiz.v, {
       authorized: yn('authorized'), sponsorship: yn('sponsorship'), over18: yn('over18'), background: yn('background'), relocate: yn('relocate'),
-      arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), consent: f.get('consent') === 'on',
+      arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), hear: f.get('hear'), consent: f.get('consent') === 'on',
     });
     btn.disabled = true;
     btn.textContent = 'Saving…';

@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fill button: your salary, LinkedIn and "how did you hear" answers.** Fill setup now asks for your expected yearly base salary and how you usually hear about jobs (for example "Company website" or "Job board"). The Fill button uses your own number for salary questions (also optional ones; hourly, monthly, "range" and "current salary" questions are left to you), and picks the drop-down option that means your answer ("Job board" finds "Online job board"). Leave either empty and those questions are left for you; "Other" is never picked for you. Your LinkedIn URL from setup fills LinkedIn fields as before.
+
 - **Many more companies.** ApplyPilot now finds company job boards in Common Crawl's free public web index too, not just community job lists: about 36,000 boards on Greenhouse, Lever, Ashby, Workable and Recruitee, up from about 2,300. Every job is still read from the company's own board and still goes through the scam check. New boards are added each week.
 - **No unpaid jobs.** Unpaid and volunteer roles ("unpaid until funding is secured", commission-only, for credit only) are left out, like scams.
 - **Simpler, calmer jobs page.** The search box comes first and the jobs start right under it: no purple banner, a one-line scam note, and "Add your resume" as a single line. On a phone, quick filters and the rest wait behind one **Filters** button; "Help me search" and "Exact title match" now sit at the top of the filters. **Job fit report** is a plain menu link, and job pages have a plain white header.
