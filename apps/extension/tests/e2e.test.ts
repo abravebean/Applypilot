@@ -84,7 +84,7 @@ describe('extension, end to end', () => {
   it('asks only what she can answer', async () => {
     await page.waitForSelector('form[data-wiz="3"]');
     expect(await page.textContent('form[data-wiz="3"] button[type=submit]')).toBe('Finish setup');
-    for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
+    for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['relative', 'no'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
     await page.check('[name=arr][value=onsite]');
     await page.check('[name=consent]');
     await shot('answers');
@@ -103,7 +103,12 @@ describe('extension, end to end', () => {
 
   it('on the company form, "Fill with ApplyPilot" fills her answers, and never submits', async () => {
     // The company's form is the runner's local mock, served at the real form address; nothing reaches Greenhouse.
-    const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
+    // Plus the usual screening block's relative question, word for word from a live form.
+    const relative = `<div class="field"><label for="q_rel">Do you currently have a relative employed by our company?<span class="asterisk">*</span></label>
+    <select id="q_rel" name="q_rel" required><option value="">Please select</option><option>Yes</option><option>No</option></select></div>`;
+    const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8')
+      .replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`)
+      .replace('<div class="field"><label for="q_hear">', `${relative}\n  <div class="field"><label for="q_hear">`);
     await ctx.route('https://job-boards.greenhouse.io/denverhealth/jobs/101', (r) => r.fulfill({ contentType: 'text/html', body: html }));
     const form = await ctx.newPage();
     form.on('pageerror', (e) => errors.push(e.message));
@@ -111,6 +116,8 @@ describe('extension, end to end', () => {
     await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
     await form.getByText('Ready for your review').waitFor();
     expect(await form.inputValue('#first_name')).toBe('Maria');
+    expect(await form.inputValue('#q_spon')).toBe('No');
+    expect(await form.inputValue('#q_rel')).toBe('No');
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await form.close();
   });

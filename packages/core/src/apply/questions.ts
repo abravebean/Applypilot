@@ -52,7 +52,7 @@ interface AnswersShape {
   relocation?: { willing_to_relocate?: boolean };
   work_arrangement?: { preferred?: string; accepts?: string[] };
   legal?: Partial<Record<
-    'over_18' | 'background_check_ok' | 'drug_screen_ok' | 'bound_by_non_compete_or_non_solicit' | 'previously_employed_by_company' | 'previously_applied_to_company',
+    'over_18' | 'background_check_ok' | 'drug_screen_ok' | 'bound_by_non_compete_or_non_solicit' | 'previously_employed_by_company' | 'previously_applied_to_company' | 'relative_employed_by_company',
     boolean
   >>;
   how_did_you_hear?: { by_source?: Record<string, string>; default?: string };
@@ -344,6 +344,12 @@ const RULES: Rule[] = [
     key: 'non_compete',
     test: /non-?compete|non-?solicit|restrictive covenant/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.bound_by_non_compete_or_non_solicit, 'non_compete'),
+  },
+  {
+    key: 'relative_at_company',
+    // About a person ("a relative employed by", "related to anyone who works"), never "experience related to test work".
+    test: /\b(relatives?|family members?)\b.{0,80}\b(employ|work)|\brelated to (anyone|someone|any(one)? (current )?employees?|an? (current )?employee)\b/i,
+    answer: (f, c) => yesNo(f, answersOf(c.config).legal?.relative_employed_by_company, 'relative_at_company'),
   },
   {
     key: 'previously_employed',

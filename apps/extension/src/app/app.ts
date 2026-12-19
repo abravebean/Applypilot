@@ -97,6 +97,7 @@ function viewSetup(): string {
         ${yesNo('authorized', 'Legally authorized to work in the US?', v['authorized'])}
         ${yesNo('sponsorship', 'Will need visa sponsorship now or later?', v['sponsorship'])}
         ${yesNo('over18', 'At least 18 years old?', v['over18'])}
+        ${yesNo('relative', 'A relative works at a company you apply to?', v['relative'])}
         ${yesNo('background', 'OK with a background check?', v['background'])}
         ${yesNo('relocate', 'Willing to relocate?', v['relocate'])}
         <fieldset class="field yn"><legend>Work arrangements you accept</legend>
@@ -151,7 +152,7 @@ async function finishSetup() {
     targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: [], remoteUs: true, industries: [], qaPreset: false, employers: [] },
     answers: {
       authorizedToWorkInUs: v['authorized'], requiresSponsorship: v['sponsorship'], salaryUsd: v['salary'] ? Number(v['salary']) : null, howDidYouHear: String(v['hear'] ?? '').trim() || null,
-      noticeWeeks: Number(v['notice']), willingToRelocate: v['relocate'], arrangements: v['arrangements'], over18: v['over18'],
+      noticeWeeks: Number(v['notice']), willingToRelocate: v['relocate'], arrangements: v['arrangements'], over18: v['over18'], relativeAtCompany: v['relative'],
       backgroundCheckOk: v['background'], consentDataProcessing: v['consent'],
     },
   });
@@ -183,7 +184,7 @@ async function wizardSubmit(form: HTMLFormElement) {
   } else if (step === 3) {
     const yn = (k: string) => f.get(k) === 'yes';
     Object.assign(wiz.v, {
-      authorized: yn('authorized'), sponsorship: yn('sponsorship'), over18: yn('over18'), background: yn('background'), relocate: yn('relocate'),
+      authorized: yn('authorized'), sponsorship: yn('sponsorship'), over18: yn('over18'), relative: yn('relative'), background: yn('background'), relocate: yn('relocate'),
       arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), hear: f.get('hear'), consent: f.get('consent') === 'on',
     });
     btn.disabled = true;

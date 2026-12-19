@@ -52,6 +52,8 @@ export interface PersonSetup {
     /** Work arrangements the person accepts, preferred first. */
     arrangements: Array<'remote' | 'hybrid' | 'onsite'>;
     over18: boolean;
+    /** "Do you have a relative working here?" Unset: that question is left for the person. */
+    relativeAtCompany?: boolean;
     backgroundCheckOk: boolean;
     /** Lets the bot tick required privacy/terms boxes on application forms. */
     consentDataProcessing: boolean;
@@ -172,7 +174,11 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         ? { work_arrangement: { preferred: s.answers.arrangements[0], accepts: s.answers.arrangements } }
         : {}),
       // Only what the person told us. "Previously employed here?" etc. stay unanswered, so those forms go to review.
-      legal: { over_18: s.answers.over18, background_check_ok: s.answers.backgroundCheckOk },
+      legal: {
+        over_18: s.answers.over18,
+        background_check_ok: s.answers.backgroundCheckOk,
+        ...(typeof s.answers.relativeAtCompany === 'boolean' ? { relative_employed_by_company: s.answers.relativeAtCompany } : {}),
+      },
       ...(s.answers.howDidYouHear?.trim() ? { how_did_you_hear: { default: s.answers.howDidYouHear.trim() } } : {}),
       experience: {
         years_qa_text: `${s.experienceYears} years`,
