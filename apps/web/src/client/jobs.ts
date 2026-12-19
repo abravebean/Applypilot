@@ -154,7 +154,7 @@ function renderChips() {
   if (f.orRemote && f.places.length) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
-  if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
+  if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noDegree) chipsEl.append(chip('No degree required', () => (f.noDegree = false)));
@@ -337,6 +337,7 @@ const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () =>
   { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
   { id: 'intern', label: 'Internships', on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
   { id: 'contract', label: 'Contract / temp', on: () => f.kinds.includes('contract'), toggle: () => (f.kinds = f.kinds.includes('contract') ? f.kinds.filter((x) => x !== 'contract') : [...f.kinds, 'contract']) },
+  { id: 'fresh', label: 'Last 3 days', on: () => f.posted === '3', toggle: () => (f.posted = f.posted === '3' ? '' : '3') },
   { id: 'week', label: 'Posted this week', on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
   { id: 'pay', label: '$80k+', on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
 ];

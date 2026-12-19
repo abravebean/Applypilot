@@ -31,7 +31,7 @@ browser like a visitor would; none of them check internals.
 | Search | narrows while typing; title, company, city; empty state | `ui/jobs-list` |
 | Search by skill | "forklift", "bls" find jobs asking for it; "Asks for …" note; title matches first | `ui/skill-search`, `skills.test.ts` |
 | Saved profile refresh | old profiles gain new dictionary skills once; licenses first in fit gaps | `skills.test.ts` |
-| Filters | field, workplace, level, type, place, posted, pay: narrow, live counts match, chips remove, "Clear all" keeps sort | `ui/jobs-list` |
+| Filters | field, workplace, level, type, place, posted (24h, 3 days, week, month; "Last 3 days" quick chip), pay: narrow, live counts match, chips remove, "Clear all" keeps sort | `ui/jobs-list` |
 | Sort | highest pay, newest, relevant spreads companies | `ui/jobs-list` |
 | URL state | reload and shared links restore the view; junk in the URL is harmless | `ui/jobs-list` |
 | City box, region | any US city by typing, unknown city message, "also remote", "Everywhere" | `ui/jobs-list` |

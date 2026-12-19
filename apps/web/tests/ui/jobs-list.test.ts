@@ -27,6 +27,22 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('"Last 3 days" shows only jobs posted today, yesterday or up to 3 days ago, and keeps it in the URL', async () => {
+    const { page, clean } = await open(browser, '/');
+    const all = await listReady(page);
+    await page.click('[data-quick=fresh]');
+    await page.waitForFunction((n) => !document.querySelector('#count')?.textContent?.includes(String(n)), all.toLocaleString('en-US'));
+    expect(query(page).get('posted')).toBe('3');
+    const ages = await page.locator('.row-link .c-posted').allTextContents();
+    expect(ages.length).toBeGreaterThan(0);
+    for (const a of ages) expect(a.trim()).toMatch(/^(today|yesterday|[0-3]d ago)/);
+    expect(await page.locator('.chips, #chips').first().textContent()).toContain('Past 3 days');
+    await page.reload();
+    await listReady(page);
+    expect(await page.locator('[data-quick=fresh]').getAttribute('aria-pressed')).toBe('true');
+    await clean();
+  });
+
   it('loads every US + remote job, 50 a page, with Previous and Next', async () => {
     const { page, clean } = await open(browser, '/');
     const total = await listReady(page);

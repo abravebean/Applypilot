@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Last 3 days.** A new "Last 3 days" button under the search box, and "Past 3 days" under Posted, show only jobs posted in the last three days. Fresh postings are the ones most likely still reading applications.
 - **More jobs: companies hiring through BambooHR.** The jobs list now includes openings from thousands of smaller companies whose careers pages run on BambooHR. Each one links to the company's own posting. Like Workday jobs, they show the title, place and remote or hybrid, but not the full description until you open the posting.
 - **A plainer look.** The site and the Chrome extension now use neutral grays with one blue accent. The purple is gone, along with the gradients, glows, frosted-glass blur and the looping animations. The Job fit report uses the same light theme as the rest of the site, and its ninja bots, boss and penguins are flat drawings. Nothing in the report changed except how it looks.
 - **No repeated first word in a job's lines.** A tailored resume and the Job fit report's rewrite never show two lines under one job that start with the same word, like "Ran ... Ran ...". It shows one fewer line instead. Across the whole resume, a line that starts with a fresh word goes ahead of a close match that repeats one. A line you marked as proof takes the place of a picked line that starts the same way.

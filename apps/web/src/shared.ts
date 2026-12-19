@@ -168,7 +168,7 @@ export function hubOf(location: string, states: string[]): string {
 
 /** 'match' ranks by the resume match alone (only offered once a resume is saved; without one it acts like 'rel'). */
 export type Sort = 'rel' | 'new' | 'pay' | 'match';
-export type Posted = '' | '1' | '7' | '30';
+export type Posted = '' | '1' | '3' | '7' | '30';
 export type Kind = 'full' | 'part' | 'contract' | 'intern';
 export const KIND_LABELS: Record<Kind, string> = { full: 'Full-time', part: 'Part-time', contract: 'Contract / temp', intern: 'Internship' };
 export type Term = 'summer' | 'fall' | 'winter' | 'spring';
@@ -224,7 +224,7 @@ export function filtersFromQuery(search: string): Filters {
     orRemote: p.get('remote') === '1',
     kinds: list(p.get('type'), KINDS),
     terms: list(p.get('term'), TERMS),
-    posted: posted === '1' || posted === '7' || posted === '30' ? posted : '',
+    posted: posted === '1' || posted === '3' || posted === '7' || posted === '30' ? posted : '',
     payMin: Math.max(0, Number(p.get('pay')) || 0),
     company: p.get('company') ?? '',
     region: p.get('region') === 'any' ? 'any' : 'us',
@@ -484,7 +484,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'roles' && !roleOk(j, f)) return false;
   if (skip !== 'kinds' && !kindOk(j, f)) return false;
   if (skip !== 'terms' && !termOk(j, f)) return false;
-  // "Past 24h" means posted today or yesterday by date; "past week" within 7 days; "past month" within 30.
+  // "Past 24h" means posted today or yesterday by date; "past 3 days" within 3; "past week" within 7 days; "past month" within 30.
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
   if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
   if (!postingOk(j, f)) return false;
@@ -544,6 +544,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     if (!fails || failTerm) for (const x of jobTerms(j)) bump(c.terms, x);
     if (!fails || failPosted) {
       if (age <= 1) bump(c.posted, '1');
+      if (age <= 3) bump(c.posted, '3');
       if (age <= 7) bump(c.posted, '7');
       if (age <= 30) bump(c.posted, '30');
     }

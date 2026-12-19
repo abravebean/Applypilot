@@ -270,6 +270,16 @@ describe('review fixes', () => {
     expect(decodeIndex(file)[0]!.posted).toBe('');
   });
 
+  it('"Past 3 days" keeps jobs posted within 3 days, counts them, and round-trips in the URL', () => {
+    const day = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+    const jobs = [0, 2, 3, 4, 10].map((n) => job({ id: `p${n}`, posted: day(n) })).concat(job({ id: 'u', posted: '' }));
+    const f = { ...DEFAULT_FILTERS, posted: '3' as const };
+    expect(jobs.filter((j) => matches(j, f, today)).map((j) => j.id)).toEqual(['p0', 'p2', 'p3']);
+    const c = facetCounts(jobs, DEFAULT_FILTERS, today).posted;
+    expect([c.get('1'), c.get('3'), c.get('7'), c.get('30')]).toEqual([1, 3, 4, 5]);
+    expect(filtersFromQuery(filtersToQuery(f)).posted).toBe('3');
+  });
+
   it('one-pass facet counts equal counting with the slow per-facet filter', () => {
     const fields = ['healthcare', 'software', 'data'] as const;
     const jobs = Array.from({ length: 300 }, (_, i) =>
