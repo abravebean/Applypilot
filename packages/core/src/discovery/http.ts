@@ -41,6 +41,8 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   { hostSuffix: 'myworkdaysite.com', minIntervalMs: 3000 },
   // Every company's board is its own subdomain of one Recruitee backend.
   { hostSuffix: 'recruitee.com', minIntervalMs: 1000 },
+  // The same for BambooHR: every company's careers site is a subdomain of one service.
+  { hostSuffix: 'bamboohr.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {

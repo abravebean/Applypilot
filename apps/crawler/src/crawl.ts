@@ -150,6 +150,8 @@ export function probeUrl(seed: Seed): string {
       return `https://apply.workable.com/api/v1/widget/accounts/${s}?details=true`;
     case 'recruitee':
       return `https://${s}.recruitee.com/api/offers/`;
+    case 'bamboohr':
+      return `https://${s}.bamboohr.com/careers/list`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;

@@ -10,7 +10,7 @@ import { seedKey, type Seed } from './types.ts';
 export const CC_DATA = 'https://data.commoncrawl.org';
 
 /** Index keys are hosts written backwards (SURT): "io,greenhouse,job-boards)/acme/jobs/1". */
-export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,'];
+export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,', 'com,bamboohr,'];
 
 export interface CcBlock {
   file: string;

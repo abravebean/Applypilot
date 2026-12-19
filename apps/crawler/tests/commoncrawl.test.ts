@@ -38,6 +38,8 @@ describe('Common Crawl boards', () => {
       'com,workable,apply)/umbrella/j/ab12 20261201 {}',
       'com,recruitee,northwind)/o/analyst 20261201 {}',
       'com,recruitee,www)/pricing 20261201 {}',
+      'com,bamboohr,acme)/careers/12 20261201 {}',
+      'com,bamboohr,www)/pricing 20261201 {}',
       'co,lever,jobs)/robots.txt 20261201 {}',
       'com,example)/jobs.lever.co/notaboard 20261201 {}',
     ].join('\n');
@@ -48,6 +50,7 @@ describe('Common Crawl boards', () => {
       { ats: 'ashby', slug: 'hooli' },
       { ats: 'workable', slug: 'umbrella' },
       { ats: 'recruitee', slug: 'northwind' },
+      { ats: 'bamboohr', slug: 'acme' },
     ]);
   });
 });
