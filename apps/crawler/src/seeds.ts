@@ -25,7 +25,9 @@ export const SEED_LISTS = [
 ].map((p) => `https://raw.githubusercontent.com/${p}`);
 
 /** Path segments that are not board names ("boards.greenhouse.io/embed/job_app?for=x" is handled separately). */
-const NOT_A_BOARD = new Set(['embed', 'j', 'jobs', 'v1', 'api', 'careers', 'job_app', 'oneclick-ui', 'share', 'job', 'apply', 'en-us', 'en', 'search', 'login', 'details', 'www', 'app', 'docs', 'support', 'blog', 'help']);
+const NOT_A_BOARD = new Set(['embed', 'j', 'jobs', 'v1', 'api', 'careers', 'job_app', 'oneclick-ui', 'share', 'job', 'apply', 'en-us', 'en', 'search', 'login', 'details', 'www', 'app', 'docs', 'support', 'blog', 'help',
+  // BambooHR's own sites, not company boards.
+  'marketplace', 'partners', 'status', 'staticfe', 'images', 'get', 'learn', 'go', 'community', 'developers', 'documentation', 'info', 'resources']);
 
 const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['greenhouse', /(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_app\?for=)?([a-z0-9_-]+)/gi],
@@ -35,6 +37,7 @@ const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['smartrecruiters', /(?:jobs|careers)\.smartrecruiters\.com\/([a-z0-9_-]+)/gi],
   ['workable', /apply\.workable\.com\/([a-z0-9_-]+)/gi],
   ['recruitee', /\b([a-z0-9][a-z0-9-]{0,62})\.recruitee\.com\b/gi],
+  ['bamboohr', /\b([a-z0-9][a-z0-9-]{0,62})\.bamboohr\.com\b/gi],
 ];
 const WORKDAY = /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([a-z0-9_-]+)/gi;
 

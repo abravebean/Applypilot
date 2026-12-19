@@ -1,8 +1,9 @@
+import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { describe, expect, it } from 'vitest';
 import { indexPostings } from '../src/crawl.ts';
 import { dedupeJobs } from '../src/dedupe.ts';
 import { seedsFromText } from '../src/seeds.ts';
-import { parseRecruitee } from '../src/sources/index.ts';
+import { parseBambooHr, parseRecruitee, READERS } from '../src/sources/index.ts';
 import { trustedUrl, untrustedReason } from '../src/trust.ts';
 import type { IndexedJob, Posting, Seed } from '../src/types.ts';
 
@@ -20,6 +21,43 @@ describe('recruitee', () => {
     expect(read.postings).toHaveLength(1);
     expect(read.postings[0]).toMatchObject({ sourceJobId: '7', url: 'https://northwind.recruitee.com/o/data-analyst', locations: ['Amsterdam, Netherlands', 'Remote (Netherlands)'], remote: true });
     expect(read.postings[0]!.description).toContain('SQL');
+  });
+});
+
+describe('bamboohr', () => {
+  it('finds company boards in links, not BambooHR\'s own sites', () => {
+    expect(seedsFromText('apply at https://northwind.bamboohr.com/careers/12', 'Northwind')).toEqual([{ ats: 'bamboohr', slug: 'northwind', name: 'Northwind' }]);
+    expect(seedsFromText('https://www.bamboohr.com/ https://marketplace.bamboohr.com/ https://help.bamboohr.com/')).toEqual([]);
+  });
+
+  it('reads the public list: places as the board gives them, remote and hybrid from its location type', () => {
+    const read = parseBambooHr({ result: [
+      { id: '54', jobOpeningName: 'Data Analyst', location: { city: 'Tulsa', state: 'Oklahoma' }, atsLocation: { country: null, state: null, city: null }, isRemote: null, locationType: '0' },
+      { id: '55', jobOpeningName: 'QA Engineer', location: { city: null, state: null }, atsLocation: { country: 'United States', state: 'Tennessee', city: 'Nashville' }, isRemote: null, locationType: '1' },
+      { id: '56', jobOpeningName: 'Product Designer', location: { city: 'Austin', state: 'Texas' }, atsLocation: { country: null, state: null, city: null }, isRemote: null, locationType: '2' },
+      { id: '57', jobOpeningName: 'Support Lead', location: { city: null, state: null }, atsLocation: { country: null, state: null, city: null }, isRemote: true, locationType: null },
+    ] }, 'northwind');
+    expect(read.postings.map((p) => [p.sourceJobId, p.url, p.locations, p.remote ?? false])).toEqual([
+      ['54', 'https://northwind.bamboohr.com/careers/54', ['Tulsa, Oklahoma'], false],
+      ['55', 'https://northwind.bamboohr.com/careers/55', ['Nashville, Tennessee, United States', 'Remote (United States)'], true],
+      ['56', 'https://northwind.bamboohr.com/careers/56', ['Austin, Texas (hybrid)'], false],
+      ['57', 'https://northwind.bamboohr.com/careers/57', ['Remote (unspecified)'], true],
+    ]);
+    // The list has no description or posting date: like Workday, no request per job.
+    expect(read.postings.every((p) => p.description === '' && p.postedAt === null)).toBe(true);
+  });
+
+  it('treats a board BambooHR redirects to its home page as gone', async () => {
+    // The real client, so its own handling of a redirect is what's tested.
+    const fetchImpl = (async () => new Response(null, { status: 302, headers: { location: 'https://www.bamboohr.com' } })) as typeof fetch;
+    const http = new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, retries: 0, fetchImpl, sleep: async () => {} });
+    await expect(READERS.bamboohr({ ats: 'bamboohr', slug: 'nobody' }, { http, now: new Date() })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('trusts only links on the company\'s own BambooHR site', () => {
+    const seed: Seed = { ats: 'bamboohr', slug: 'acme' };
+    expect(trustedUrl(seed, post({ url: 'https://acme.bamboohr.com/careers/5' }))).toBe('https://acme.bamboohr.com/careers/5');
+    expect(trustedUrl(seed, post({ url: 'https://evil.bamboohr.com/careers/5' }))).toBeNull();
   });
 });
 

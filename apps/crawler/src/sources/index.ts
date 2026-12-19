@@ -1,4 +1,4 @@
-import type { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
@@ -192,6 +192,65 @@ async function recruitee(seed: Seed, { http }: ReadContext): Promise<BoardRead> 
   return parseRecruitee(await http.json<RecruiteeOffers>(`https://${seed.slug}.recruitee.com/api/offers/`), seed.slug);
 }
 
+interface BambooList {
+  result: Array<{
+    id: string;
+    jobOpeningName: string;
+    location?: { city?: string | null; state?: string | null } | null;
+    atsLocation?: { city?: string | null; state?: string | null; country?: string | null } | null;
+    isRemote?: boolean | null;
+    /** "0" on site, "1" remote, "2" hybrid (checked against the postings' own words). */
+    locationType?: string | null;
+  }>;
+}
+
+/** BambooHR's public job list. It has no description or posting date, and like Workday no request is made per job. */
+export function parseBambooHr(data: BambooList, slug: string): BoardRead {
+  return {
+    postings: data.result
+      .filter((p) => p.id && p.jobOpeningName)
+      .map((p) => {
+        const remote = p.locationType === '1' || p.isRemote === true;
+        const a = p.atsLocation ?? {};
+        const l = p.location ?? {};
+        const where = [a.city, a.state, a.country].filter(Boolean).join(', ') || [l.city, l.state].filter(Boolean).join(', ');
+        const locations = where ? [p.locationType === '2' ? `${where} (hybrid)` : where] : p.locationType === '2' ? ['Hybrid'] : [];
+        if (remote) locations.push(`Remote (${a.country || 'unspecified'})`);
+        return {
+          sourceJobId: String(p.id),
+          title: p.jobOpeningName,
+          locations,
+          description: '',
+          url: `https://${slug}.bamboohr.com/careers/${encodeURIComponent(p.id)}`,
+          postedAt: null,
+          ...(remote ? { remote: true } : {}),
+        };
+      }),
+  };
+}
+
+async function bamboohr(seed: Seed, { http, knownCompany }: ReadContext): Promise<BoardRead> {
+  const base = `https://${seed.slug}.bamboohr.com/careers`;
+  // A name BambooHR doesn't know redirects to its home page: that board doesn't exist (or no longer does).
+  let data: BambooList;
+  try {
+    data = await http.json<BambooList>(`${base}/list`, { redirect: 'manual' });
+  } catch (err) {
+    const status = err instanceof HttpError ? err.status : 0;
+    if (status >= 300 && status < 400) throw new HttpError(404, `${base}/list`, 'redirected: no such BambooHR board');
+    throw err;
+  }
+  const read = parseBambooHr(data, seed.slug);
+  if (!knownCompany && read.postings.length) {
+    try {
+      read.company = (await http.json<{ result?: { name?: string } }>(`${base}/company-info`)).result?.name || undefined;
+    } catch {
+      // The name is a nicety; the jobs are what matter.
+    }
+  }
+  return read;
+}
+
 interface WorkdayList {
   total: number;
   jobPostings: Array<{ title: string; externalPath: string; locationsText?: string; postedOn?: string; remoteType?: string }>;
@@ -238,6 +297,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   smartrecruiters,
   workable,
   recruitee,
+  bamboohr,
   workday,
 };
 
@@ -256,6 +316,8 @@ export function hostOf(seed: Seed): string {
       return 'apply.workable.com';
     case 'recruitee':
       return 'recruitee.com';
+    case 'bamboohr':
+      return 'bamboohr.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }
