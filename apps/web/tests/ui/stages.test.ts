@@ -1,8 +1,8 @@
 /** My jobs past "applied" (interview, offer, not selected) with their notes and Undo, and the referral note on a job page. */
 import { readFile } from 'node:fs/promises';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { a11y, addResume, base, engine, launch, listReady, open, overflowsX } from './browser.ts';
+import { a11y, addResume, base, launch, listReady, open, overflowsX } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -297,51 +297,50 @@ describe('job page', () => {
 
   // Playwright starts Chromium with the back/forward cache off, so the rest of the suite reloads on Back and never
   // sees a page come back exactly as it was left. This test turns the cache on, as people's browsers have it.
-  it.skipIf(engine !== 'chromium')('the Back button brings a page back showing what is saved now, and keeps what nothing changed', async () => {
-    const cached = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), ignoreDefaultArgs: ['--disable-back-forward-cache'], args: ['--enable-features=BackForwardCache'] });
-    try {
-      const { page, clean } = await open(cached, '');
-      // Counts the times a page really came back from the cache, so this test can't pass on plain reloads.
-      await page.addInitScript(() => addEventListener('pageshow', (e) => e.persisted && sessionStorage.setItem('came-back', String(Number(sessionStorage.getItem('came-back') ?? 0) + 1))));
-      const back = async (ready: string) => {
-        await page.goBack({ waitUntil: 'commit' });
-        await page.waitForSelector(ready);
-      };
-      await addResume(page);
-      await page.goto(`${base()}/?q=accountant`);
-      await listReady(page);
-      await page.locator('.row-link').first().click();
-      await page.waitForSelector('.job-actions');
-      const job = page.url();
-      const id = new URL(job).searchParams.get('id')!;
-      await page.click('[data-track="applied"]');
-      await page.click('#tailor');
-      await page.locator('#resume-pdf').waitFor();
-      // Moved to Interview on My jobs, then Back: the job page shows the interview, and the tailored resume is still there.
-      await page.goto(`${base()}/saved/`);
-      await page.click(`[data-move="interview"][data-id="${id}"]`);
-      await back('.stage-link');
-      expect(page.url()).toBe(job);
-      expect(await page.textContent('.stage-link')).toBe('✓ Interview · on My jobs');
-      expect(await page.locator('[data-track]').count()).toBe(0);
-      expect(await page.locator('#resume-pdf').count()).toBe(1);
-      // The resume page, left open, then a keyword added on the job page, then Back: it shows the resume as saved now.
-      await page.goto(`${base()}/resume/`);
-      await page.waitForSelector('#review');
-      await page.goto(job);
-      await page.click('.kw-box [data-kw="excel"]');
-      await page.selectOption('#kw-where', 'skills');
-      await page.click('#kw-form [type=submit]');
-      await page.waitForSelector('#kw-note:has-text("Added")');
-      await back('#moved-on');
-      expect(await page.textContent('#moved-on')).toBe('Your resume changed on another page. This is the latest.');
-      await page.click('#kit-edit');
-      await page.waitForSelector('#start-form');
-      expect(await page.locator('input[name="skills"]').inputValue()).toBe('BLS, Epic, ACLS, excel');
-      expect(await page.evaluate(() => sessionStorage.getItem('came-back'))).toBe('2');
-      await clean();
-    } finally {
-      await cached.close();
-    }
+  it('the Back button brings a page back showing what is saved now, and keeps what nothing changed', async () => {
+    // Playwright's Chromium never restores pages from the back-forward cache (it reports a "masked" reason), so
+    // Back is simulated: another tab changes what is saved, then this page gets the event a page restored from
+    // that cache gets (pageshow with persisted set).
+    const { page, clean } = await open(browser, '');
+    // A page waiting in that cache misses the other tab's storage events; blocking them keeps this test about Back.
+    await page.context().addInitScript(() => addEventListener('storage', (e) => e.stopImmediatePropagation(), true));
+    const other = await page.context().newPage();
+    const back = async (p: typeof page, ready: string) => {
+      await p.bringToFront();
+      await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      await p.waitForSelector(ready);
+    };
+    await addResume(page);
+    await page.goto(`${base()}/?q=accountant`);
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const job = page.url();
+    const id = new URL(job).searchParams.get('id')!;
+    await page.click('[data-track="applied"]');
+    await page.click('#tailor');
+    await page.locator('#resume-pdf').waitFor();
+    // Moved to Interview on My jobs, then Back: the job page shows the interview, and the tailored resume is still there.
+    await other.goto(`${base()}/saved/`);
+    await other.click(`[data-move="interview"][data-id="${id}"]`);
+    await back(page, '.stage-link');
+    expect(page.url()).toBe(job);
+    expect(await page.textContent('.stage-link')).toBe('✓ Interview · on My jobs');
+    expect(await page.locator('[data-track]').count()).toBe(0);
+    expect(await page.locator('#resume-pdf').count()).toBe(1);
+    // The resume page, left open, then a keyword added on the job page, then Back: it shows the resume as saved now.
+    await other.goto(`${base()}/resume/`);
+    await other.waitForSelector('#review');
+    await page.bringToFront();
+    await page.click('.kw-box [data-kw="excel"]');
+    await page.selectOption('#kw-where', 'skills');
+    await page.click('#kw-form [type=submit]');
+    await page.waitForSelector('#kw-note:has-text("Added")');
+    await back(other, '#moved-on');
+    expect(await other.textContent('#moved-on')).toBe('Your resume changed on another page. This is the latest.');
+    await other.click('#kit-edit');
+    await other.waitForSelector('#start-form');
+    expect(await other.locator('input[name="skills"]').inputValue()).toBe('BLS, Epic, ACLS, excel');
+    await clean();
   });
 });
