@@ -1,5 +1,5 @@
 /** HTML pieces shared by the build (first page, rendered ahead of time) and the browser. */
-import { esc, FIELD_LABELS, formatPay, jobType, locationLabel, postedLabel, type Job } from './shared.ts';
+import { esc, FIELD_LABELS, formatPay, jobType, lacksText, locationLabel, postedLabel, type Job } from './shared.ts';
 
 export function initials(company: string): string {
   const w = company.replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/);
@@ -30,8 +30,9 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   const mark = state ? `<span class="mark ${state}">${{ applied: 'Applied', interview: 'Interview', saved: 'Saved', offer: 'Offer', closed: 'Not selected' }[state]}</span>` : '';
   // Found by a skill the posting asks for, not by its title: say which, so the result makes sense.
   const why = asks.length ? `<span class="asks">Asks for ${esc(asks.slice(0, 2).join(', '))}</span>` : '';
+  const note = !why && lacksText(j) ? '<span class="asks notext" title="This company\u2019s job list has no description. The full text is on the company\u2019s page.">Details on company page</span>' : '';
   return `<li class="row"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
-<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${why}</span></span></span>
+<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${why}${note}</span></span></span>
 <span class="c-company">${esc(j.company)}</span>
 <span class="c-loc">${esc(locationLabel(j))}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
 <span class="c-type">${jobType(j)}</span>

@@ -35,6 +35,7 @@ import {
   TERM_LABELS,
   roleOf,
   postingFlags,
+  FLAG,
   sortJobs,
   WORKPLACE_LABELS,
   type Job,
@@ -87,6 +88,8 @@ export function toJob(raw: IndexedJob, day: string): Job {
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
   const place = hubOf(location, j.states);
+  // No description (BambooHR, Workday): say so, so the site never pretends it read the posting.
+  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText);
   return {
     id: j.id,
     title: j.title,
@@ -105,7 +108,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     place,
     otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
     firstSeen: j.firstSeen,
-    ...(postingFlags(j.description) ? { flags: postingFlags(j.description) } : {}),
+    ...(flags ? { flags } : {}),
   };
 }
 

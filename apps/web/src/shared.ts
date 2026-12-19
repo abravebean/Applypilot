@@ -41,11 +41,13 @@ export interface Job {
   otherPlaces: string[];
   /** yyyy-mm-dd this site first listed it ('' unknown). */
   firstSeen?: string;
-  /** What the posting says (see postingFlags): 1 mentions sponsoring visas, 2 says no sponsorship, 4 no degree required. */
+  /** What the posting says (see postingFlags): 1 mentions sponsoring visas, 2 says no sponsorship, 4 no degree required; 32 means no posting text was read at all. */
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32 } as const;
+/** True when the board's list gave no description (BambooHR, Workday): matching can only use the title. */
+export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & FLAG.noText) !== 0;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
   let f = 0;
