@@ -106,7 +106,7 @@ describe('fit reasons and gaps', () => {
 
   it('without the full text it uses the skills the index lists', () => {
     const r = fitReport(job({ skills: ['sql', 'python'] }), null, profile());
-    expect(r.reasons).toContain('Your resume names 1 of 2 skills it asks for: sql');
+    expect(r.reasons).toContain('Your resume names 1 of 2 skills in the job title: sql');
     expect(r.gaps).toContain('Asks for skills your resume doesn’t name: python');
   });
 

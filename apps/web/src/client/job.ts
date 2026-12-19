@@ -34,12 +34,13 @@ type Letter = { text: string; made: string; url: string; file: string; tone: str
 let tailorProblems: string[] = [];
 let tailorError = '';
 
-function tailorBox(): string {
+function tailorBox(d: Detail): string {
   const stored = getResume();
   if (!stored) {
     return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume and cover letter</h2><p class="small">Get a one-page resume and a cover letter for this job, made only from lines on your own resume. Add your resume first; it stays in this browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`;
   }
   return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume and cover letter</h2>
+${d.description ? '' : `<p class="muted small">We haven’t read this posting, so the lines are picked from the job title only. Read the full posting first.</p>`}
 <p class="small">Picks the lines on your resume that fit this job best, fits them on one page, and writes a short cover letter from the same lines. Every line is copied word for word; nothing is added or reworded. Made in this browser.</p>
 <button class="btn solid" type="button" id="tailor">${tailored ? 'Tailor again' : 'Tailor my resume'}</button>
 <div id="tailor-out" aria-live="polite"></div></section>`;
@@ -334,7 +335,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
-${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : '<p class="muted">This company’s job board lists the details on the posting itself.</p>'}
+${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : `<p class="no-text"><strong>Full description on ${esc(d.company)}’s page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
 ${referBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
@@ -346,13 +347,13 @@ ${
     ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${m.score >= 70 ? 'hi' : m.score >= 50 ? 'mid' : 'lo'}">${m.score}%</span></h2>
 ${fit && fit.reasons.length ? `<h3 class="fit-h">Why it fits</h3><ul class="fit-list ok-list">${fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
 ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-list">${fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
-<p class="muted small">${m.full ? '' : 'Estimated from the title and listed skills; the company’s posting has the full requirements. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
+<p class="muted small">${m.full ? '' : d.description ? 'Estimated from the title and listed skills; the company’s posting has the full requirements. ' : 'Estimated from the job title alone: we haven’t read the posting, so requirements, years and skills it asks for are not counted. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
     : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`
 }
 ${checksBox(d)}
 ${atsBox(d)}
 ${keywordsBox(d)}
-${tailorBox()}
+${tailorBox(d)}
 ${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;

@@ -106,7 +106,8 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
     if (from) held.push(from === skill ? skill : `${skill} (from ${from})`);
     else (ctx >= REQUIRED ? missReq : missNice).push(skill);
   }
-  if (held.length) reasons.push(`Your resume names ${held.length} of ${asked.size} skills it asks for: ${list(held)}`);
+  const noText = description === null;
+  if (held.length) reasons.push(noText ? `Your resume names ${held.length} of ${asked.size} skills in the job title: ${list(held)}` : `Your resume names ${held.length} of ${asked.size} skills it asks for: ${list(held)}`);
   // A license or certification is checked before anything else, so it leads and is never lost in a long list.
   const isCredential = (skill: string) => SKILL_KIND.get(skill) === 'credential';
   const missCredential = missReq.filter(isCredential);
@@ -114,7 +115,8 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
   if (missCredential.length) gaps.push(`Asks for a license or certification your resume doesn’t name: ${list(missCredential)}`);
   if (missOther.length) gaps.push(`Asks for skills your resume doesn’t name: ${list(missOther)}`);
   if (missNice.length) gaps.push(`Nice-to-haves your resume doesn’t name: ${list(missNice)}`);
-  if (asked.size === 0) gaps.push('The posting doesn’t name specific skills, so skill fit can’t be judged');
+  if (noText) gaps.push('We haven’t read the posting, so only the job title was checked; open it for the real requirements');
+  else if (asked.size === 0) gaps.push('The posting doesn’t name specific skills, so skill fit can’t be judged');
   else if (weight < MIN_EVIDENCE) gaps.push('The posting names only a few skills, so skill fit is a rough guess');
 
   // ---- title and field
