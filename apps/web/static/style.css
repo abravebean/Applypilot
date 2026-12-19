@@ -917,3 +917,5 @@ details.report summary::-webkit-details-marker { display: none; }
   .search select { flex: 1 1 100%; min-width: 0; }
   .search .btn { flex: 1 1 0; }
 }
+.asks.notext { color: var(--muted); }
+.no-text { border-left: 3px solid var(--line); padding: .25rem 0 .25rem .75rem; }
