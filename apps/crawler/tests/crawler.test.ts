@@ -240,6 +240,11 @@ describe('crawl (fake network)', () => {
     const report = await crawl({ seeds, store, http, robots, now: new Date('2026-12-09T08:00:00Z'), budgetMs: 60_000 });
     // First read of every board: nothing counts as "new" yet, since nothing was there to compare with.
     expect(report).toMatchObject({ boardsRead: 2, boardsGone: 1, boardsBlockedByRobots: 1, jobsSeen: 26, newJobs: 0 });
+    // Per system: the counts add up to the totals, and the log says them.
+    const per = Object.values(report.bySource);
+    expect(per.reduce((n, c) => n + c.read, 0)).toBe(2);
+    expect(per.reduce((n, c) => n + c.gone, 0)).toBe(1);
+    expect(per.reduce((n, c) => n + c.planned, 0)).toBe(report.boardsPlanned);
     const acme = await store.readBoard('greenhouse:acme');
     expect(acme!.company).toBe('Acme Health');
     expect(acme!.jobs[0]).toMatchObject({ field: 'healthcare', pay: { min: 40, max: 55, period: 'hour' } });
@@ -260,9 +265,13 @@ describe('crawl (fake network)', () => {
     const http = new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, groups: [], retries: 0, fetchImpl, sleep: async () => {} });
     const robots = new Robots({}, '2026-12-09', async () => ({ status: 404, text: '' }));
     let t = 0;
-    const report = await crawl({ seeds: seeds.slice(0, 1).concat({ ats: 'greenhouse', slug: 'acme2' }), store, http, robots, now: new Date('2026-12-09T08:00:00Z'), budgetMs: 5, clock: () => (t += 10) });
+    const lines: string[] = [];
+    const report = await crawl({ seeds: seeds.slice(0, 1).concat({ ats: 'greenhouse', slug: 'acme2' }), store, http, robots, now: new Date('2026-12-09T08:00:00Z'), budgetMs: 5, clock: () => (t += 10), log: (l) => lines.push(l) });
     expect(report.boardsNotReached).toBe(2);
     expect(report.boardsRead).toBe(0);
+    expect(report.bySource.greenhouse).toMatchObject({ planned: 2, read: 0, notReached: 2 });
+    expect(lines).toContain('  source greenhouse: read 0/2, not reached 2, gone 0, failed 0, blocked by robots.txt 0');
+    expect(lines.at(-1)).toMatch(/^  time: \d+ of \d+ minutes used$/);
   });
 });
 
