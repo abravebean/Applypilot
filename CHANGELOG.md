@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **New job systems find their own companies.** When the crawler learns to read a new job system and has no company boards for it yet, the nightly run now looks them up in Common Crawl's public web index once, instead of waiting for someone to run a command. This is how Breezy HR and Personio boards start arriving. It tries again on a later night only if the index could not be reached.
 - **Gentler on Recruitee, BambooHR, Breezy and Personio too.** The crawler had been asking these four at its quick default pace by mistake, which risks them saying "slow down" and leaving boards unread. They now get one request a second, like Workable. Jobs are unchanged.
 - **More jobs: companies hiring through Breezy HR and Personio.** The crawler now also reads the public job lists on companies' Breezy HR boards and the public job feeds on Personio career sites (checking each provider's robots.txt first, one board at a time per provider). Board addresses come from the same public lists and Common Crawl as before. Each job links to the company's own posting; Breezy jobs show the title, place and date but not the full description, Personio jobs include it.
 - **Gentler on Workable, so more of its boards get read.** Workable asked us to slow down on the last crawl, and about 9,950 of its boards weren't reached. The crawler now asks Workable once a second, and if it still says slow down, rests ten minutes and continues at half the pace instead of giving up for the night.

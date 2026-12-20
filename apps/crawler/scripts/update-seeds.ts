@@ -6,12 +6,15 @@
  * --commoncrawl <n> also reads the boards in Common Crawl's newest n crawls (default 1; 0 skips it; never with
  * --from-dir). seeds/commoncrawl.json holds the boards from the crawls read once by hand:
  *   node scripts/update-seeds.ts --commoncrawl 24 --commoncrawl-only --out seeds/commoncrawl.json
+ * --backfill-missing <n> --marker <file> (CI, nightly): when a system Common Crawl covers has no boards in --out
+ * and the committed lists, read the newest n crawls once for it and add them to --out. The marker file records the
+ * systems already looked for, so one with nothing in the index is not searched again. Otherwise it does nothing.
  */
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CATALOG } from '@applypilot/core/discovery/catalog.ts';
 import { gunzipSync } from 'node:zlib';
-import { blocksFor, CC_DATA, seedsFromCdx } from '../src/commoncrawl.ts';
+import { blocksFor, CC_DATA, missingCcSystems, seedsFromCdx } from '../src/commoncrawl.ts';
 import { mergeSeeds, SEED_LISTS, seedsFromListings, seedsFromText } from '../src/seeds.ts';
 import { seedKey, type Seed } from '../src/types.ts';
 import { readExclusions } from '../src/store.ts';
@@ -32,7 +35,10 @@ function parse(name: string, text: string): Seed[] {
 }
 
 const fromDir = process.argv.includes('--from-dir') ? process.argv[process.argv.indexOf('--from-dir') + 1] : undefined;
-const ccOnly = process.argv.includes('--commoncrawl-only');
+const argAfter = (flag: string) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : undefined);
+const backfillCrawls = Number(argAfter('--backfill-missing') ?? '0');
+const markerFile = argAfter('--marker');
+const ccOnly = process.argv.includes('--commoncrawl-only') || backfillCrawls > 0;
 const lists: Seed[][] = [];
 if (ccOnly) {
   // Only Common Crawl's boards, added to the --out file: how seeds/commoncrawl.json is made.
@@ -49,7 +55,27 @@ if (ccOnly) {
     }
   }
 }
-const ccCrawls = Number(process.argv.includes('--commoncrawl') ? process.argv[process.argv.indexOf('--commoncrawl') + 1] : '1');
+let ccCrawls = Number(process.argv.includes('--commoncrawl') ? process.argv[process.argv.indexOf('--commoncrawl') + 1] : '1');
+let backfilled: string[] = [];
+if (backfillCrawls > 0) {
+  const known: Seed[] = [];
+  for (const f of new Set([BASE_SEEDS, new URL('../seeds/commoncrawl.json', import.meta.url).pathname, OUT])) {
+    try {
+      known.push(...(JSON.parse(await readFile(f, 'utf8')) as Seed[]));
+    } catch {}
+  }
+  let tried: string[] = [];
+  try {
+    tried = JSON.parse(await readFile(markerFile ?? '', 'utf8')) as string[];
+  } catch {}
+  backfilled = missingCcSystems(known, tried);
+  if (backfilled.length === 0) {
+    console.log('Common Crawl backfill: every system already has boards or was looked for; nothing to do.');
+    process.exit(0);
+  }
+  console.log(`Common Crawl backfill for: ${backfilled.join(', ')} (${backfillCrawls} crawls)`);
+  ccCrawls = backfillCrawls;
+}
 if (!fromDir && ccCrawls > 0) lists.push(await commonCrawlSeeds(ccCrawls));
 
 /** Boards seen in Common Crawl's newest crawls. A crawl that can't be read is skipped with a warning. */
@@ -101,3 +127,11 @@ await writeFile(OUT, `${JSON.stringify(merged, null, 0).replace(/\},\{/g, '},\n{
 const counts: Record<string, number> = {};
 for (const s of merged) counts[s.ats] = (counts[s.ats] ?? 0) + 1;
 console.log(`${merged.length} boards:`, counts);
+// Only when the index was actually read: a network failure must not count as "looked for".
+if (backfilled.length > 0 && markerFile && (lists.at(-1)?.length ?? 0) > 0) {
+  const tried: string[] = [];
+  try {
+    tried.push(...(JSON.parse(await readFile(markerFile, 'utf8')) as string[]));
+  } catch {}
+  await writeFile(markerFile, JSON.stringify([...new Set([...tried, ...backfilled])]));
+}

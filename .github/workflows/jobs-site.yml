@@ -110,6 +110,13 @@ jobs:
             node apps/crawler/scripts/update-seeds.ts --from-dir "$(mktemp -d)" --out "$STATE/seeds.json"
           fi
 
+      - name: Backfill boards for a newly added job system from Common Crawl (once per system)
+        # When a system the crawler reads (say Breezy HR or Personio) has no boards yet, read Common Crawl's newest
+        # crawls for its board addresses and add them. A marker in the crawl state stops it repeating every night.
+        continue-on-error: true
+        timeout-minutes: 45
+        run: node apps/crawler/scripts/update-seeds.ts --backfill-missing 6 --marker "$STATE/cc-backfill.json" --out "$STATE/seeds.json"
+
       - name: Note a missing crawl state
         if: steps.restore.outputs.cache-matched-key == ''
         run: echo "::warning::No saved crawl state; starting fresh (first run, or the cache expired). Posting dates fill in over the next nights."
