@@ -250,6 +250,12 @@ const jobsBody = `
 <button class="btn solid" type="submit">Search</button>
 </form>
 <dialog id="guide" aria-labelledby="guide-h"></dialog>
+<form class="state-pick" id="state-pick" aria-labelledby="state-pick-h" hidden>
+<label id="state-pick-h" for="state-pick-sel">Which state?</label>
+<select id="state-pick-sel" aria-label="Choose your state"><option value="">Choose a state</option>${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${c}">${esc(n)} (${fmt(counts.states.get(c) ?? 0)})</option>`).join('')}</select>
+<button class="btn solid sm" type="submit">Show jobs</button><button class="btn ghost sm" type="button" id="state-pick-skip">Not now</button>
+<span class="muted small">Saved in this browser only. Change it any time under Filters, State.</span>
+</form>
 <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
 <div class="quick searches" id="searches" role="group" aria-label="Saved searches" hidden></div>
 <div class="chips" id="chips" aria-live="polite"></div>

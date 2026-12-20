@@ -297,4 +297,42 @@ describe('jobs list', () => {
     expect(chunks.some((t) => t.includes('no bullet points found under this role'))).toBe(true);
     await clean();
   });
+
+  it('first visit asks "Which state?" once; the choice filters the list and stays in this browser', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(true);
+    const opts = await page.locator('#state-pick select option').allTextContents();
+    expect(opts[0]).toBe('Choose a state');
+    expect(opts.every((o, i) => i === 0 || /\(\d[\d,]*\)$/.test(o))).toBe(true);
+    const code = await page.locator('#state-pick select option').nth(1).getAttribute('value');
+    await page.selectOption('#state-pick select', code!);
+    await page.click('#state-pick button[type=submit]');
+    await page.waitForFunction(() => new URLSearchParams(location.search).has('state'));
+    expect(query(page).get('state')).toBe(code);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false); // asked once
+    await clean();
+  });
+
+  it('"Not now" hides the state question and keeps the list as it was', async () => {
+    const { page, clean } = await open(browser, '/');
+    const n = await listReady(page);
+    await page.click('#state-pick-skip');
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    expect(query(page).get('state')).toBeNull();
+    await page.reload();
+    expect(await listReady(page)).toBe(n);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await clean();
+  });
+
+  it('a link that already has a search is not interrupted by the state question', async () => {
+    const { page, clean } = await open(browser, '/?workplace=remote');
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await clean();
+  });
 });

@@ -922,3 +922,8 @@ details.report summary::-webkit-details-marker { display: none; }
 .state-list { max-height: 16rem; overflow-y: auto; }
 .state-index { columns: 3 12rem; list-style: none; padding: 0; }
 .state-index li { padding: 4px 0; }
+
+.state-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line, #d8d8d8); border-radius: 10px; }
+.state-pick label { font-weight: 600; }
+.state-pick select { flex: 1 1 12rem; min-height: 44px; font-size: 16px; }
+.state-pick[hidden] { display: none; }

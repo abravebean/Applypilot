@@ -24,7 +24,7 @@ import {
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { openGuide } from './guide.ts';
-import { boot, getHiddenCompanies, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setSearches } from './local.ts';
+import { boot, getHiddenCompanies, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setSearches, setStateAsked, stateAsked } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -429,7 +429,28 @@ async function load() {
     renderRows();
     pageToUrl();
   }
+  askState();
   document.body.dataset.ready = '1';
+}
+
+/** First visit with nothing chosen yet: ask "Which state?" once. A phone shows its own picker for the list. */
+function askState() {
+  const box = document.querySelector<HTMLFormElement>('#state-pick');
+  if (!box || location.search || resumed || stateAsked()) return;
+  const sel = box.querySelector<HTMLSelectElement>('select')!;
+  box.hidden = false;
+  const close = () => {
+    setStateAsked();
+    box.hidden = true;
+  };
+  box.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!sel.value) return;
+    f = { ...readControls(), states: [sel.value] };
+    close();
+    apply(true);
+  });
+  box.querySelector('#state-pick-skip')!.addEventListener('click', close);
 }
 
 form.addEventListener('submit', (e) => {

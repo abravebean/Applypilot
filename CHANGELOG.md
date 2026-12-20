@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Which state?" on your first visit.** The jobs list asks once, with a plain picker that works well on a phone (your phone's own list, each state with its job count). Pick one to see only that state's jobs; "Not now" hides it. The answer is kept in this browser only, never sent anywhere, and you can change it any time under Filters, State.
 - **"New this week" on each state page.** A state page like /jobs/texas/ now says how many of its jobs were posted in the last 7 days, and the By state list shows the same next to each state. Jobs with no posting date aren't counted, so the number is never padded.
 - **New job systems find their own companies.** When the crawler learns to read a new job system and has no company boards for it yet, the nightly run now looks them up in Common Crawl's public web index once, instead of waiting for someone to run a command. This is how Breezy HR and Personio boards start arriving. It tries again on a later night only if the index could not be reached.
 - **Gentler on Recruitee, BambooHR, Breezy and Personio too.** The crawler had been asking these four at its quick default pace by mistake, which risks them saying "slow down" and leaving boards unread. They now get one request a second, like Workable. Jobs are unchanged.

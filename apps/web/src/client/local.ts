@@ -7,7 +7,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -73,6 +73,10 @@ export function setTracked(id: string, t: Tracked | null): boolean {
 /** The last search on the jobs list (its URL query), so a return visit starts there. */
 export const getLastSearch = () => read<string>(KEYS.search);
 export const saveLastSearch = (q: string | null) => (q ? write(KEYS.search, q) : (localStorage.removeItem(KEYS.search), true));
+
+/** Whether the "Which state?" question on the jobs list was answered or dismissed, so it is asked once. */
+export const stateAsked = () => read<boolean>(KEYS.stateAsked) === true;
+export const setStateAsked = () => write(KEYS.stateAsked, true);
 
 /**
  * When the visitor was last here: `prev` is the start of their previous visit (a visit ends after 3 quiet hours),
