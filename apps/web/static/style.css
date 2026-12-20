@@ -919,3 +919,6 @@ details.report summary::-webkit-details-marker { display: none; }
 }
 .asks.notext { color: var(--muted); }
 .no-text { border-left: 3px solid var(--line); padding: .25rem 0 .25rem .75rem; }
+.state-list { max-height: 16rem; overflow-y: auto; }
+.state-index { columns: 3 12rem; list-style: none; padding: 0; }
+.state-index li { padding: 4px 0; }

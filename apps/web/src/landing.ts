@@ -28,7 +28,7 @@ export const REMOTE = 'Remote';
  * Picks the pages worth having: roles with at least `minRole` US or remote jobs (at most `maxRoles` of them),
  * and each such role's cities with at least `minPlace` jobs, at most `maxPages` pages in all.
  */
-export function landings(all: Job[], opts: { minRole?: number; minPlace?: number; maxRoles?: number; maxPages?: number } = {}): Landing[] {
+export function landings(all: Job[], opts: { minRole?: number; minPlace?: number; maxRoles?: number; maxPages?: number; reserved?: string[] } = {}): Landing[] {
   const { minRole = 10, minPlace = 5, maxRoles = 200, maxPages = 800 } = opts;
   const byRole = new Map<string, Job[]>();
   for (const j of all) {
@@ -42,7 +42,7 @@ export function landings(all: Job[], opts: { minRole?: number; minPlace?: number
   const roles = [...byRole.entries()].filter(([, js]) => js.length >= minRole).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, maxRoles);
   const out: Landing[] = [];
   const subs: Landing[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<string>(opts.reserved ?? []);
   for (const [role, js] of roles) {
     const rs = slug(role);
     if (seen.has(rs)) continue; // "C++ Engineer" and "C Engineer" share a slug: the bigger role keeps it

@@ -22,6 +22,8 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle } from './landing.ts';
+import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import {
   DEFAULT_FILTERS,
   encodeIndex,
@@ -147,7 +149,9 @@ for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) +
 // "New this week": posted (or first appeared on a board already being read) within the last 7 days.
 const newThisWeek = jobs.filter((j) => j.posted && (Date.parse(today) - Date.parse(j.posted)) / 86_400_000 < 7).length;
 const usJobs = jobs.filter((j) => j.country !== 'intl').length;
-const pages = landings(jobs);
+const pages = landings(jobs, { reserved: STATE_SLUGS });
+const statePgs = statePages(jobs);
+const remoteWide = remoteUsWide(jobs);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'data'), { recursive: true });
@@ -259,6 +263,7 @@ ${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeo
 ${group('field', 'Category', false, facetFields.map((x, i) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x)).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('') + (facetFields.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" data-more="field" aria-expanded="false">Show all ${facetFields.length}</button>` : ''))}
 ${group('role', 'Role', false, `<div class="city-add"><label class="sr" for="role-in">Any role</label><input id="role-in" type="text" list="role-list" placeholder="Any role, e.g. Nurse" autocomplete="off" enterkeyhint="done" maxlength="60"><button type="button" class="btn ghost sm" id="role-btn">Add</button></div><datalist id="role-list">${topRoles.slice(0, 200).map(([r]) => `<option value="${esc(r)}">`).join('')}</datalist><div id="role-top">${topRoles.slice(0, 3).map(([r, n]) => opt('role', r, r, n)).join('')}</div>`)}
 ${group('place', 'City', false, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p>${topPlaces.map(([p, n], i) => opt('place', p, p, n).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('')}${topPlaces.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" aria-expanded="false">Show all ${topPlaces.length}</button>` : ''}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}
+${group('state', 'State', false, `<div class="state-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt('state', c, n, counts.states.get(c))).join('')}</div><label class="opt"><input type="checkbox" name="orRemoteState" value="1"><span>Also show remote jobs</span></label><p class="muted small">A job counts in every state its posting names. Remote jobs that name no state show only when this is ticked.</p>`)}
 ${group('kind', 'Job type', false, (Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((x) => opt('kind', x, KIND_LABELS[x], counts.kinds.get(x))).join(''))}
 ${group('term', 'Internship term', false, (Object.keys(TERM_LABELS) as Array<keyof typeof TERM_LABELS>).map((x) => opt('term', x, TERM_LABELS[x], counts.terms.get(x))).join('') + '<p class="muted small">Internships whose title names the term.</p>')}
 ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p>`, false)}
@@ -278,6 +283,7 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <div class="browse-grid">
 <div><h3>By field</h3><p>${facetFields.map((x) => `<a href="${BASE}?field=${x}&amp;sort=rel">${esc(FIELD_LABELS[x])}</a>`).join('')}</p></div>
 <div><h3>By place</h3><p><a href="${BASE}?workplace=remote&amp;sort=rel">Remote</a>${topPlaces.map(([p]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=rel">${esc(p)}</a>`).join('')}</p></div>
+<div><h3>By state</h3><p>${statePgs.map((st) => `<a href="${BASE}${st.path.slice(1)}">${esc(st.name)}</a>`).join('')}</p></div>
 <div><h3>By level</h3><p>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => `<a href="${BASE}?level=${x}&amp;sort=rel">${esc(LEVEL_LABELS[x])}</a>`).join('')}</p></div>
 <div><h3>By role</h3><p>${pages.filter((l) => !l.place).slice(0, 15).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(l.role)}</a>`).join('')}</p></div>
 <div><h3>By pay</h3><p><a href="${BASE}?pay=100000&amp;sort=pay">$100k+</a><a href="${BASE}?pay=200000&amp;sort=pay">$200k+</a><a href="${BASE}?pay=300000&amp;sort=pay">$300k+</a></p></div>
@@ -367,6 +373,45 @@ ${cities.length ? `<p class="browse-grid"><span>By city:</span> ${cities.map((c)
     }),
   );
 }
+
+// One page per US state with jobs: the newest 50 roles in it, and honest counts (see states.ts).
+for (const st of statePgs) {
+  const rows = sortJobs(st.jobs, { ...f, sort: 'new' }, today).slice(0, 50);
+  const q = `?state=${st.code}&amp;sort=new`;
+  const onsite = st.jobs.length - st.remote;
+  const fieldsHere = new Map<string, number>();
+  for (const j of st.jobs) fieldsHere.set(j.field, (fieldsHere.get(j.field) ?? 0) + 1);
+  const topFields = [...fieldsHere.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  write(
+    st.path.slice(1, -1),
+    page({
+      title: `${fmt(st.jobs.length)} jobs in ${st.name} · ${NAME}`,
+      description: `${fmt(st.jobs.length)} open jobs in ${st.name} at ${fmt(st.companies)} companies, read daily from company job boards. Each links to the company's own posting.`,
+      path: st.path,
+      body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a> › <a href="${BASE}states/">By state</a></nav>
+<h1>Jobs in ${esc(st.name)}</h1>
+<p class="lede"><strong>${fmt(st.jobs.length)}</strong> open jobs at <strong>${fmt(st.companies)}</strong> companies name ${esc(st.name)}: <strong>${fmt(onsite)}</strong> on-site or hybrid and <strong>${fmt(st.remote)}</strong> remote. Updated ${esc(today)}. Every job links to the company's own posting.</p>
+<p class="muted small">A job that names several states counts in each of them. <strong>Remote jobs open across the US</strong> (the posting names no state, so they are not counted above): <a href="${BASE}?workplace=remote&amp;sort=new">${fmt(remoteWide.length)} remote US jobs</a>.</p>
+<p class="hero-links"><a class="btn solid" href="${BASE}resume/">Add my resume to rank these jobs</a><a href="${BASE}${q}">Filter all ${fmt(st.jobs.length)} →</a><a href="${BASE}${q}&amp;remote=1">…and remote US jobs too →</a></p>
+${st.cities.length ? `<div class="browse"><h3>Cities in ${esc(st.name)}</h3><p>${st.cities.slice(0, 20).map(([p, n]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=new">${esc(p)} <span class="n">${fmt(n)}</span></a>`).join('')}</p></div>` : ''}
+<div class="browse"><h3>Fields in ${esc(st.name)}</h3><p>${topFields.map(([x, n]) => `<a href="${BASE}${q}&amp;field=${esc(x)}">${esc(FIELD_LABELS[x as keyof typeof FIELD_LABELS] ?? x)} <span class="n">${fmt(n)}</span></a>`).join('')}</p></div>
+<div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
+<ol class="rows">${rows.map((j) => rowHtml(j, today, BASE)).join('')}</ol></section>`,
+    }),
+  );
+}
+write(
+  'states',
+  page({
+    title: `Jobs by state · ${NAME}`,
+    description: `Open jobs in every US state, with counts, read daily from company job boards.`,
+    path: '/states/',
+    body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
+<h1>Jobs by state</h1>
+<p class="lede">A job counts in each state its posting names. <a href="${BASE}?workplace=remote&amp;sort=new">${fmt(remoteWide.length)} remote US jobs</a> name no state and are listed apart.</p>
+<ul class="state-index">${statePgs.map((st) => `<li><a href="${BASE}${st.path.slice(1)}">${esc(st.name)}</a> <span class="n">${fmt(st.jobs.length)}</span></li>`).join('')}</ul></section>`,
+  }),
+);
 
 const companyRows = [...companies.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 write(
@@ -605,7 +650,7 @@ writeFileSync(
   [secContact && `Contact: ${secContact}`, `Expires: ${Number(today.slice(0, 4)) + 1}${today.slice(4)}T00:00:00.000Z`, SITE_URL && `Canonical: ${SITE_URL}/.well-known/security.txt`, 'Preferred-Languages: en'].filter(Boolean).join('\n') + '\n',
 );
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${toJob(j, today).id}/`)];
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${toJob(j, today).id}/`)];
   writeFileSync(
     join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,
