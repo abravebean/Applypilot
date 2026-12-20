@@ -101,6 +101,20 @@ describe('extension, end to end', () => {
     expect(Object.keys(stored).sort()).toEqual(['setup']);
   });
 
+  it('changes an answer on the Fill page without redoing setup', async () => {
+    // Optional questions start as "Leave for me": nothing is guessed until she answers.
+    expect(await page.isChecked('[data-answers] [name=clearance][value=""]')).toBe(true);
+    expect(await page.isChecked('[data-answers] [name=relative][value=no]')).toBe(true);
+    await page.check('[data-answers] [name=clearance][value=no]');
+    await page.check('[data-answers] [name=license][value=yes]');
+    await page.click('[data-answers] button[type=submit]');
+    await page.waitForSelector('text=Answers saved');
+    const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { answers: Record<string, unknown>; contact: { firstName: string } } };
+    expect(setup.answers).toMatchObject({ activeClearance: false, driversLicense: true, relativeAtCompany: false, over18: true });
+    expect(setup.answers).not.toHaveProperty('willingToTravel');
+    expect(setup.contact.firstName).toBe('Maria');
+  });
+
   it('on the company form, "Fill with ApplyPilot" fills her answers, and never submits', async () => {
     // The company's form is the runner's local mock, served at the real form address; nothing reaches Greenhouse.
     // Plus the usual screening block's relative question, word for word from a live form.

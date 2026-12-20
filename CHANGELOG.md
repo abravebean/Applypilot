@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More questions filled for you, and answers you can change any time.** The Fill button can now answer drug screen, non-compete, driver's license, active security clearance and travel questions. Each starts as "Leave for me" until you answer it. All your yes/no answers are now on the extension's main page, under Your answers, so you can change them without redoing setup. "Are you able to obtain a clearance?" is a different question, and it's still left for you.
 - **One more question filled for you.** The extension's answers page asks whether a relative works at a company you apply to, and Fill now answers "Do you currently have a relative employed by our company?" for you. Set it once in the extension (Fill setup). Until you do, the question is left for you, as before.
 - **Last 3 days.** A new "Last 3 days" button under the search box, and "Past 3 days" under Posted, show only jobs posted in the last three days. Fresh postings are the ones most likely still reading applications.
 - **Jobs with no description say so.** Some companies' job lists (BambooHR, Workday) give only the title, place and link. Those rows now read "Details on company page". On the job page, a note says the full description is on the company's site, and your match score and tailored resume say they come from the title alone, not from posting text we never read.

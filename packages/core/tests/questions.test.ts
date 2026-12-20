@@ -209,3 +209,28 @@ describe('the usual yes/no screening block', () => {
     expect(answerField(radio(block[3]!), c)).toMatchObject({ value: 'Yes', key: 'relative_at_company' });
   });
 });
+
+describe('more common screening questions', () => {
+  const set = (a: Partial<PersonSetup['answers']>) => ({ ...ctx, config: configFromSetup({ ...setup, answers: { ...setup.answers, ...a } }) });
+  const all = set({ drugScreenOk: true, boundByNonCompete: false, driversLicense: true, activeClearance: false, willingToTravel: true });
+  const value = (q: string, c = all) => (answerField(radio(q), c) as { value?: string }).value;
+
+  it('answers each from the person\'s own answers', () => {
+    expect(value('Are you willing to submit to a pre-employment drug screen?')).toBe('Yes');
+    expect(value('Are you currently bound by a non-compete or non-solicitation agreement?')).toBe('No');
+    expect(value('Do you have a valid driver\'s license?')).toBe('Yes');
+    expect(value('Do you currently hold an active security clearance?')).toBe('No');
+    expect(value('Are you willing to travel up to 25% of the time?')).toBe('Yes');
+    expect(value('This role requires travel up to 10%. Are you able to travel?')).toBe('Yes');
+  });
+
+  it('leaves each for the person when they haven\'t answered it', () => {
+    for (const q of ['Do you have a valid driver\'s license?', 'Do you currently hold an active security clearance?', 'Are you willing to travel up to 25% of the time?', 'Are you willing to submit to a pre-employment drug screen?'])
+      expect(answerField(radio(q), ctx)).toMatchObject({ kind: 'unknown' });
+  });
+
+  it('"able to obtain a clearance" is a different question: never answered from "have one"', () => {
+    expect(answerField(radio('Are you able to obtain a U.S. security clearance?'), all)).toMatchObject({ kind: 'unknown' });
+    expect(answerField(radio('Are you eligible for a security clearance?'), all)).toMatchObject({ kind: 'unknown' });
+  });
+});
