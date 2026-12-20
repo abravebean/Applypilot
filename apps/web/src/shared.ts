@@ -46,7 +46,7 @@ export interface Job {
 }
 
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32 } as const;
-/** True when the board's list gave no description (BambooHR, Workday): matching can only use the title. */
+/** True when the board's list gave no description (BambooHR, Breezy HR, Workday): matching can only use the title. */
 export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & FLAG.noText) !== 0;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {

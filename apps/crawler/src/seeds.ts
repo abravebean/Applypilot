@@ -27,7 +27,9 @@ export const SEED_LISTS = [
 /** Path segments that are not board names ("boards.greenhouse.io/embed/job_app?for=x" is handled separately). */
 const NOT_A_BOARD = new Set(['embed', 'j', 'jobs', 'v1', 'api', 'careers', 'job_app', 'oneclick-ui', 'share', 'job', 'apply', 'en-us', 'en', 'search', 'login', 'details', 'www', 'app', 'docs', 'support', 'blog', 'help',
   // BambooHR's own sites, not company boards.
-  'marketplace', 'partners', 'status', 'staticfe', 'images', 'get', 'learn', 'go', 'community', 'developers', 'documentation', 'info', 'resources']);
+  'marketplace', 'partners', 'status', 'staticfe', 'images', 'get', 'learn', 'go', 'community', 'developers', 'documentation', 'info', 'resources',
+  // Breezy's and Personio's own sites.
+  'developer', 'developers', 'blog', 'pricing', 'hrdocs', 'support', 'status', 'static', 'cdn']);
 
 const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['greenhouse', /(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_app\?for=)?([a-z0-9_-]+)/gi],
@@ -38,7 +40,10 @@ const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['workable', /apply\.workable\.com\/([a-z0-9_-]+)/gi],
   ['recruitee', /\b([a-z0-9][a-z0-9-]{0,62})\.recruitee\.com\b/gi],
   ['bamboohr', /\b([a-z0-9][a-z0-9-]{0,62})\.bamboohr\.com\b/gi],
+  ['breezy', /\b([a-z0-9][a-z0-9-]{0,62})\.breezy\.hr\b/gi],
 ];
+/** Personio career sites: <company>.jobs.personio.de or .com. The host is kept, since the two are separate sites. */
+const PERSONIO = /\b([a-z0-9][a-z0-9-]{0,62})\.jobs\.personio\.(de|com)\b/gi;
 const WORKDAY = /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([a-z0-9_-]+)/gi;
 
 /** Every board linked from a piece of text, with the company name when the caller knows it. */
@@ -51,6 +56,12 @@ export function seedsFromText(text: string, name?: string): Seed[] {
       if (!slug || NOT_A_BOARD.has(slug) || slug.length > 60) continue;
       out.push({ ats, slug, ...(name ? { name } : {}) });
     }
+  }
+  PERSONIO.lastIndex = 0;
+  for (let m = PERSONIO.exec(text); m; m = PERSONIO.exec(text)) {
+    const slug = m[1]!.toLowerCase();
+    if (NOT_A_BOARD.has(slug) || slug.length > 60) continue;
+    out.push({ ats: 'personio', slug, host: `${slug}.jobs.personio.${m[2]!.toLowerCase()}`, ...(name ? { name } : {}) });
   }
   WORKDAY.lastIndex = 0;
   for (let m = WORKDAY.exec(text); m; m = WORKDAY.exec(text)) {

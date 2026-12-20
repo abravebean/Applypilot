@@ -40,6 +40,10 @@ describe('Common Crawl boards', () => {
       'com,recruitee,www)/pricing 20261201 {}',
       'com,bamboohr,acme)/careers/12 20261201 {}',
       'com,bamboohr,www)/pricing 20261201 {}',
+      'hr,breezy,acme)/p/ab12-qa 20261201 {}',
+      'hr,breezy,www)/pricing 20261201 {}',
+      'de,personio,jobs,northwind)/job/101 20261201 {}',
+      'com,personio,jobs,hooli)/ 20261201 {}',
       'co,lever,jobs)/robots.txt 20261201 {}',
       'com,example)/jobs.lever.co/notaboard 20261201 {}',
     ].join('\n');
@@ -51,6 +55,9 @@ describe('Common Crawl boards', () => {
       { ats: 'workable', slug: 'umbrella' },
       { ats: 'recruitee', slug: 'northwind' },
       { ats: 'bamboohr', slug: 'acme' },
+      { ats: 'breezy', slug: 'acme' },
+      { ats: 'personio', slug: 'northwind', host: 'northwind.jobs.personio.de' },
+      { ats: 'personio', slug: 'hooli', host: 'hooli.jobs.personio.com' },
     ]);
   });
 });

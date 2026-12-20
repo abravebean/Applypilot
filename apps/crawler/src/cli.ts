@@ -47,6 +47,9 @@ seeds = seeds.filter((s) => !NOT_READ.has(s.ats));
 const groups = [
   { hostSuffix: 'myworkdayjobs.com', minIntervalMs: 3000 },
   { hostSuffix: 'myworkdaysite.com', minIntervalMs: 3000 },
+  // Workable answered 429 to the default pace on the last crawl and ~9,950 of its boards were not reached.
+  // One request a second, and one 10-minute rest (then half the pace) if it still says so.
+  { hostSuffix: 'apply.workable.com', minIntervalMs: 1000 },
 ];
 const http = new PoliteHttp({
   userAgent,
@@ -54,6 +57,7 @@ const http = new PoliteHttp({
   groups,
   timeoutMs: 30_000,
   retries: 2,
+  cooldown: { buckets: ['apply.workable.com'], waitMs: 10 * 60_000 },
 });
 const robotsHttp = new PoliteHttp({ userAgent, minIntervalMs: 350, groups, timeoutMs: 15_000, retries: 1 });
 /** What robots.txt fetches returned, per provider, so a skipped provider says why in the log. */
