@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"New this week" on each state page.** A state page like /jobs/texas/ now says how many of its jobs were posted in the last 7 days, and the By state list shows the same next to each state. Jobs with no posting date aren't counted, so the number is never padded.
 - **New job systems find their own companies.** When the crawler learns to read a new job system and has no company boards for it yet, the nightly run now looks them up in Common Crawl's public web index once, instead of waiting for someone to run a command. This is how Breezy HR and Personio boards start arriving. It tries again on a later night only if the index could not be reached.
 - **Gentler on Recruitee, BambooHR, Breezy and Personio too.** The crawler had been asking these four at its quick default pace by mistake, which risks them saying "slow down" and leaving boards unread. They now get one request a second, like Workable. Jobs are unchanged.
 - **More jobs: companies hiring through Breezy HR and Personio.** The crawler now also reads the public job lists on companies' Breezy HR boards and the public job feeds on Personio career sites (checking each provider's robots.txt first, one board at a time per provider). Board addresses come from the same public lists and Common Crawl as before. Each job links to the company's own posting; Breezy jobs show the title, place and date but not the full description, Personio jobs include it.

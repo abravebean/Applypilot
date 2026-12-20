@@ -150,7 +150,7 @@ for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) +
 const newThisWeek = jobs.filter((j) => j.posted && (Date.parse(today) - Date.parse(j.posted)) / 86_400_000 < 7).length;
 const usJobs = jobs.filter((j) => j.country !== 'intl').length;
 const pages = landings(jobs, { reserved: STATE_SLUGS });
-const statePgs = statePages(jobs);
+const statePgs = statePages(jobs, today);
 const remoteWide = remoteUsWide(jobs);
 
 rmSync(out, { recursive: true, force: true });
@@ -390,7 +390,7 @@ for (const st of statePgs) {
       path: st.path,
       body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a> › <a href="${BASE}states/">By state</a></nav>
 <h1>Jobs in ${esc(st.name)}</h1>
-<p class="lede"><strong>${fmt(st.jobs.length)}</strong> open jobs at <strong>${fmt(st.companies)}</strong> companies name ${esc(st.name)}: <strong>${fmt(onsite)}</strong> on-site or hybrid and <strong>${fmt(st.remote)}</strong> remote. Updated ${esc(today)}. Every job links to the company's own posting.</p>
+<p class="lede"><strong>${fmt(st.jobs.length)}</strong> open jobs at <strong>${fmt(st.companies)}</strong> companies name ${esc(st.name)}: <strong>${fmt(onsite)}</strong> on-site or hybrid and <strong>${fmt(st.remote)}</strong> remote.${st.newThisWeek ? ` <strong>${fmt(st.newThisWeek)}</strong> were posted in the last 7 days.` : ''} Updated ${esc(today)}. Every job links to the company's own posting.</p>
 <p class="muted small">A job that names several states counts in each of them. <strong>Remote jobs open across the US</strong> (the posting names no state, so they are not counted above): <a href="${BASE}?workplace=remote&amp;sort=new">${fmt(remoteWide.length)} remote US jobs</a>.</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}resume/">Add my resume to rank these jobs</a><a href="${BASE}${q}">Filter all ${fmt(st.jobs.length)} →</a><a href="${BASE}${q}&amp;remote=1">…and remote US jobs too →</a></p>
 ${st.cities.length ? `<div class="browse"><h3>Cities in ${esc(st.name)}</h3><p>${st.cities.slice(0, 20).map(([p, n]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=new">${esc(p)} <span class="n">${fmt(n)}</span></a>`).join('')}</p></div>` : ''}
@@ -409,7 +409,7 @@ write(
     body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
 <h1>Jobs by state</h1>
 <p class="lede">A job counts in each state its posting names. <a href="${BASE}?workplace=remote&amp;sort=new">${fmt(remoteWide.length)} remote US jobs</a> name no state and are listed apart.</p>
-<ul class="state-index">${statePgs.map((st) => `<li><a href="${BASE}${st.path.slice(1)}">${esc(st.name)}</a> <span class="n">${fmt(st.jobs.length)}</span></li>`).join('')}</ul></section>`,
+<ul class="state-index">${statePgs.map((st) => `<li><a href="${BASE}${st.path.slice(1)}">${esc(st.name)}</a> <span class="n">${fmt(st.jobs.length)}</span>${st.newThisWeek ? ` <span class="muted small">${fmt(st.newThisWeek)} new this week</span>` : ''}</li>`).join('')}</ul></section>`,
   }),
 );
 

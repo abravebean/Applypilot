@@ -74,3 +74,19 @@ describe('state pages', () => {
     expect(landings(roles, { reserved: STATE_SLUGS }).map((l) => l.path)).not.toContain('/jobs/texas/');
   });
 });
+
+describe('new this week', () => {
+  const day = (back: number) => new Date(Date.parse(`${today}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
+  const jobs = [
+    job({ company: 'A', posted: day(0) }),
+    job({ company: 'B', posted: day(7) }),
+    job({ company: 'C', posted: day(8) }),
+    job({ company: 'D', posted: '' }),
+  ];
+  it('counts jobs posted in the last 7 days; a job with no date is not counted', () => {
+    expect(statePages(jobs, today).find((s) => s.code === 'TX')?.newThisWeek).toBe(2);
+  });
+  it('is 0 when no day is given', () => {
+    expect(statePages(jobs).find((s) => s.code === 'TX')?.newThisWeek).toBe(0);
+  });
+});
