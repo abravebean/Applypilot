@@ -50,6 +50,17 @@ export interface CrawlReport {
   requests: number;
   rateLimited: string[];
   elapsedMs: number;
+  /** The same counts per job-board system (greenhouse, bamboohr, ...), so a night's log shows which systems were reached. */
+  bySource: Record<string, SourceCounts>;
+}
+
+export interface SourceCounts {
+  planned: number;
+  read: number;
+  notReached: number;
+  gone: number;
+  failed: number;
+  blockedByRobots: number;
 }
 
 const DAY = 86_400_000;
@@ -182,7 +193,9 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     requests: 0,
     rateLimited: [],
     elapsedMs: 0,
+    bySource: {},
   };
+  const count = (ats: string): SourceCounts => (report.bySource[ats] ??= { planned: 0, read: 0, notReached: 0, gone: 0, failed: 0, blockedByRobots: 0 });
 
   // Oldest-read boards first, so a run that runs out of time picks up tomorrow where it stopped.
   const planned: Array<{ seed: Seed; prev: BoardState | null }> = [];
@@ -198,6 +211,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   }
   planned.sort((a, b) => (a.prev?.lastRead ?? '').localeCompare(b.prev?.lastRead ?? ''));
   report.boardsPlanned = planned.length;
+  for (const p of planned) count(p.seed.ats).planned++;
 
   const byHost = new Map<string, typeof planned>();
   for (const p of planned) {
@@ -228,6 +242,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     if (robots === 'unreachable') {
       // Not the board's fault and nothing changed: leave its state alone and try next run.
       report.boardsNotReached++;
+      count(seed.ats).notReached++;
       const host = hostOf(seed);
       const n = (unreachableLogged.get(host) ?? 0) + 1;
       unreachableLogged.set(host, n);
@@ -236,6 +251,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     }
     if (robots === 'disallowed') {
       report.boardsBlockedByRobots++;
+      count(seed.ats).blockedByRobots++;
       await fail(null, 'robots.txt does not allow reading this board', true);
       return;
     }
@@ -248,6 +264,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         log(`  ${key}: more jobs than the page cap; read the first ${read.postings.length}`);
       }
       report.boardsRead++;
+      count(seed.ats).read++;
       report.jobsSeen += indexed.jobs.length;
       report.jobsFiltered += indexed.filtered;
       report.newJobs += indexed.newCount;
@@ -257,13 +274,19 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       // Rate limiting and network trouble say nothing about this board: keep its state, retry next run.
       if (status === 429 || !(err instanceof HttpError)) {
         report.boardsNotReached++;
+        count(seed.ats).notReached++;
         log(`  ${key}: not reached (${status ?? message})`);
         return;
       }
       // 404/410: the board is gone (company moved systems or closed it); its jobs are closed too.
       const gone = status === 404 || status === 410;
-      if (gone) report.boardsGone++;
-      else report.boardsFailed++;
+      if (gone) {
+        report.boardsGone++;
+        count(seed.ats).gone++;
+      } else {
+        report.boardsFailed++;
+        count(seed.ats).failed++;
+      }
       await fail(status, message, gone);
       log(`  ${key}: ${gone ? 'gone' : 'failed'} (${status})`);
     }
@@ -278,6 +301,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
           if (!next) return;
           if (clock() > deadline) {
             report.boardsNotReached += queue.length + 1;
+            count(next.seed.ats).notReached++;
+            for (const q of queue) count(q.seed.ats).notReached++;
             queue.length = 0;
             return;
           }
@@ -295,5 +320,9 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       `${report.boardsFailed} failed, ${report.boardsGone} gone, ${report.boardsBlockedByRobots} blocked by robots.txt, ` +
       `${report.boardsNotReached} not reached (kept for next run), ${report.boardsBackedOff} backed off, ${report.boardsTruncated} capped; ${report.requests} requests in ${Math.round(report.elapsedMs / 1000)}s`,
   );
+  for (const [ats, c] of Object.entries(report.bySource).sort()) {
+    log(`  source ${ats}: read ${c.read}/${c.planned}, not reached ${c.notReached}, gone ${c.gone}, failed ${c.failed}, blocked by robots.txt ${c.blockedByRobots}`);
+  }
+  log(`  time: ${Math.round(report.elapsedMs / 60_000)} of ${Math.round(opts.budgetMs / 60_000)} minutes used`);
   return report;
 }
