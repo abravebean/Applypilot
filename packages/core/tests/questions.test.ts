@@ -178,3 +178,34 @@ describe('how did you hear about this job', () => {
     expect(answerField(q(['Company Website']), hear('  '))).toMatchObject({ kind: 'unknown' });
   });
 });
+
+describe('the usual yes/no screening block', () => {
+  // Word for word from a live application form.
+  const block = [
+    'Are you legally authorized to work in the country where this position is located?',
+    'Do you now or in the future require sponsorship for employment visa status (e.g. work permit or visa) to legally work for our company in the country of where this position is located?',
+    'Are you at least 18 years of age or older?',
+    'Do you currently have a relative employed by our company?',
+  ];
+
+  it('answers all four from the person\'s own answers', () => {
+    const c = { ...ctx, config: configFromSetup({ ...setup, answers: { ...setup.answers, relativeAtCompany: false } }) };
+    expect(block.map((q) => (answerField(radio(q), c) as { value?: string }).value)).toEqual(['Yes', 'No', 'Yes', 'No']);
+    expect(answerField(radio('Are any of your family members currently employed by Acme?'), c)).toMatchObject({ value: 'No' });
+    expect(answerField(radio('Are you related to anyone who works at Acme?'), c)).toMatchObject({ value: 'No' });
+  });
+
+  it('does not take "related to" in an experience question for a relative question', () => {
+    const c = { ...ctx, config: configFromSetup({ ...setup, answers: { ...setup.answers, relativeAtCompany: false } }) };
+    expect(answerField(text('Describe your experience related to test automation work'), c)).not.toMatchObject({ key: 'relative_at_company' });
+  });
+
+  it('leaves the relative question for the person when they haven\'t answered it', () => {
+    expect(answerField(radio(block[3]!), ctx)).toMatchObject({ kind: 'unknown' });
+  });
+
+  it('a relative question is not read as "previously employed here"', () => {
+    const c = { ...ctx, config: configFromSetup({ ...setup, answers: { ...setup.answers, relativeAtCompany: true } }) };
+    expect(answerField(radio(block[3]!), c)).toMatchObject({ value: 'Yes', key: 'relative_at_company' });
+  });
+});

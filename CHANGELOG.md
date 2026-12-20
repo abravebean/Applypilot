@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One more question filled for you.** The extension's answers page asks whether a relative works at a company you apply to, and Fill now answers "Do you currently have a relative employed by our company?" for you. Set it once in the extension (Fill setup). Until you do, the question is left for you, as before.
 - **Last 3 days.** A new "Last 3 days" button under the search box, and "Past 3 days" under Posted, show only jobs posted in the last three days. Fresh postings are the ones most likely still reading applications.
 - **Jobs with no description say so.** Some companies' job lists (BambooHR, Workday) give only the title, place and link. Those rows now read "Details on company page". On the job page, a note says the full description is on the company's site, and your match score and tailored resume say they come from the title alone, not from posting text we never read.
 - **More jobs: companies hiring through BambooHR.** The jobs list now includes openings from thousands of smaller companies whose careers pages run on BambooHR. Each one links to the company's own posting. Like Workday jobs, they show the title, place and remote or hybrid, but not the full description until you open the posting.

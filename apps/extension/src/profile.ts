@@ -48,6 +48,7 @@ export const SetupSchema = z.object({
     willingToRelocate: z.boolean(),
     arrangements: z.array(z.enum(['remote', 'hybrid', 'onsite'])).max(3),
     over18: z.boolean(),
+    relativeAtCompany: z.boolean().optional(),
     backgroundCheckOk: z.boolean(),
     consentDataProcessing: z.boolean(),
   }),
