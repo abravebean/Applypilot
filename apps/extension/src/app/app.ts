@@ -35,10 +35,35 @@ const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string;
 const STEPS = ['Your resume', 'Check it', 'Your answers'];
 const field = (name: string, label: string, value: unknown = '', attrs = '') =>
   `<label class="field"><span>${esc(label)}</span><input name="${name}" value="${esc(value)}" ${attrs}></label>`;
-const yesNo = (name: string, label: string, value: unknown) =>
+/** An optional question has a third choice, "Leave for me": unanswered, the Fill button leaves it to the person. */
+const yesNo = (name: string, label: string, value: unknown, optional = false) =>
   `<fieldset class="field yn"><legend>${esc(label)}</legend>
-    <label><input type="radio" name="${name}" value="yes" required${value === true ? ' checked' : ''}> Yes</label>
-    <label><input type="radio" name="${name}" value="no"${value === false ? ' checked' : ''}> No</label></fieldset>`;
+    <label><input type="radio" name="${name}" value="yes"${optional ? '' : ' required'}${value === true ? ' checked' : ''}> Yes</label>
+    <label><input type="radio" name="${name}" value="no"${value === false ? ' checked' : ''}> No</label>${
+      optional ? `\n    <label><input type="radio" name="${name}" value=""${typeof value !== 'boolean' ? ' checked' : ''}> Leave for me</label>` : ''
+    }</fieldset>`;
+
+/** Every yes/no answer: the form field, where it's saved, and its question. Setup and the Fill page both use this list. */
+const YES_NO = [
+  { name: 'authorized', key: 'authorizedToWorkInUs', label: 'Legally authorized to work in the US?' },
+  { name: 'sponsorship', key: 'requiresSponsorship', label: 'Will need visa sponsorship now or later?' },
+  { name: 'over18', key: 'over18', label: 'At least 18 years old?' },
+  { name: 'relative', key: 'relativeAtCompany', label: 'A relative works at a company you apply to?' },
+  { name: 'background', key: 'backgroundCheckOk', label: 'OK with a background check?' },
+  { name: 'relocate', key: 'willingToRelocate', label: 'Willing to relocate?' },
+  { name: 'drug', key: 'drugScreenOk', label: 'OK with a drug screen?', optional: true },
+  { name: 'noncompete', key: 'boundByNonCompete', label: 'Bound by a non-compete or non-solicit agreement?', optional: true },
+  { name: 'license', key: 'driversLicense', label: "Have a valid driver's license?", optional: true },
+  { name: 'clearance', key: 'activeClearance', label: 'Hold an active security clearance now?', optional: true },
+  { name: 'travel', key: 'willingToTravel', label: 'Willing to travel for work?', optional: true },
+] as const;
+const yesNoFields = (value: (q: (typeof YES_NO)[number]) => unknown) => YES_NO.map((q) => yesNo(q.name, q.label, value(q), 'optional' in q)).join('\n        ');
+/** The form's yes/no choices; a question left for the person is left out. */
+function readYesNo(f: FormData): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const q of YES_NO) if (f.get(q.name) === 'yes' || f.get(q.name) === 'no') out[q.key] = f.get(q.name) === 'yes';
+  return out;
+}
 
 
 function viewSetup(): string {
@@ -94,12 +119,7 @@ function viewSetup(): string {
       <h2>Your answers</h2>
       <p class="subtle">These go on applications in your name. A question not covered here is never guessed: ApplyPilot leaves it for you.</p>
       <div class="form-grid">
-        ${yesNo('authorized', 'Legally authorized to work in the US?', v['authorized'])}
-        ${yesNo('sponsorship', 'Will need visa sponsorship now or later?', v['sponsorship'])}
-        ${yesNo('over18', 'At least 18 years old?', v['over18'])}
-        ${yesNo('relative', 'A relative works at a company you apply to?', v['relative'])}
-        ${yesNo('background', 'OK with a background check?', v['background'])}
-        ${yesNo('relocate', 'Willing to relocate?', v['relocate'])}
+        ${yesNoFields((q) => v['yesNo']?.[q.key])}
         <fieldset class="field yn"><legend>Work arrangements you accept</legend>
           ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
         </fieldset>
@@ -151,9 +171,8 @@ async function finishSetup() {
     // The extension no longer searches for jobs; these only label the jobs sent from the website's "Fill with extension".
     targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: [], remoteUs: true, industries: [], qaPreset: false, employers: [] },
     answers: {
-      authorizedToWorkInUs: v['authorized'], requiresSponsorship: v['sponsorship'], salaryUsd: v['salary'] ? Number(v['salary']) : null, howDidYouHear: String(v['hear'] ?? '').trim() || null,
-      noticeWeeks: Number(v['notice']), willingToRelocate: v['relocate'], arrangements: v['arrangements'], over18: v['over18'], relativeAtCompany: v['relative'],
-      backgroundCheckOk: v['background'], consentDataProcessing: v['consent'],
+      ...v['yesNo'], salaryUsd: v['salary'] ? Number(v['salary']) : null, howDidYouHear: String(v['hear'] ?? '').trim() || null,
+      noticeWeeks: Number(v['notice']), arrangements: v['arrangements'], consentDataProcessing: v['consent'],
     },
   });
   Object.assign(wiz, { step: 1, draft: null, v: {} });
@@ -182,9 +201,8 @@ async function wizardSubmit(form: HTMLFormElement) {
       dates: wiz.draft!.master.experience.map((_, i) => ({ start: String(f.get(`start-${i}`)).trim(), end: String(f.get(`end-${i}`)).trim().toLowerCase() })),
     });
   } else if (step === 3) {
-    const yn = (k: string) => f.get(k) === 'yes';
     Object.assign(wiz.v, {
-      authorized: yn('authorized'), sponsorship: yn('sponsorship'), over18: yn('over18'), relative: yn('relative'), background: yn('background'), relocate: yn('relocate'),
+      yesNo: readYesNo(f),
       arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), hear: f.get('hear'), consent: f.get('consent') === 'on',
     });
     btn.disabled = true;
@@ -218,7 +236,23 @@ async function viewSettings(): Promise<string> {
       <button class="btn btn-ghost" type="button" data-redo-setup>Redo setup</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
     </div>
-  </div>`;
+  </div>
+  <form class="card card-pad" data-answers>
+    <div class="card-head"><h2>Your answers</h2></div>
+    <p class="subtle">The Fill button answers these questions for you. "Leave for me" means it leaves that question for you to answer on the form.</p>
+    <div class="form-grid">
+        ${yesNoFields((q) => (s.answers as Record<string, unknown>)[q.key])}
+    </div>
+    <button class="btn btn-primary" type="submit">Save answers</button>
+  </form>`;
+}
+
+/** Saves the Fill page's answers; the resume and everything else stay as they are. */
+async function saveAnswers(form: HTMLFormElement) {
+  const s = (await getSetup(kv))!;
+  const kept = Object.fromEntries(Object.entries(s.answers).filter(([k]) => !YES_NO.some((q) => q.key === k)));
+  await saveSetup(kv, { ...s, answers: { ...kept, ...readYesNo(new FormData(form)) } });
+  toast('Answers saved');
 }
 
 // ---------------------------------------------------------------- router
@@ -265,9 +299,10 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
-  if (!form.matches('[data-wiz]')) return;
+  if (!form.matches('[data-wiz],[data-answers]')) return;
   e.preventDefault();
   try {
+    if (form.matches('[data-answers]')) return await saveAnswers(form);
     await wizardSubmit(form);
   } catch (err) {
     toast((err as Error).message, true);

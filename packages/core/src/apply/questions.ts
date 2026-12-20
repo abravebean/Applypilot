@@ -50,9 +50,10 @@ interface AnswersShape {
   compensation?: { expected_annual_salary_usd?: number; answer_only_if_required?: boolean };
   availability?: { start_date_answer?: string; notice_period_weeks?: number };
   relocation?: { willing_to_relocate?: boolean };
+  travel?: { willing?: boolean };
   work_arrangement?: { preferred?: string; accepts?: string[] };
   legal?: Partial<Record<
-    'over_18' | 'background_check_ok' | 'drug_screen_ok' | 'bound_by_non_compete_or_non_solicit' | 'previously_employed_by_company' | 'previously_applied_to_company' | 'relative_employed_by_company',
+    'over_18' | 'background_check_ok' | 'drug_screen_ok' | 'bound_by_non_compete_or_non_solicit' | 'previously_employed_by_company' | 'previously_applied_to_company' | 'relative_employed_by_company' | 'drivers_license' | 'active_security_clearance',
     boolean
   >>;
   how_did_you_hear?: { by_source?: Record<string, string>; default?: string };
@@ -344,6 +345,18 @@ const RULES: Rule[] = [
     key: 'non_compete',
     test: /non-?compete|non-?solicit|restrictive covenant/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.bound_by_non_compete_or_non_solicit, 'non_compete'),
+  },
+  { key: 'drivers_license', test: /\bdriver'?s'?\s+licen[cs]e\b/i, answer: (f, c) => yesNo(f, answersOf(c.config).legal?.drivers_license, 'drivers_license') },
+  {
+    key: 'security_clearance',
+    // "Do you hold an active clearance?" only. "Able to obtain / eligible for one?" is a different question: left for the person.
+    test: /^(?!.*\b(obtain|eligib\w*|able to (get|acquire)|willing to (get|undergo|apply))\b).*\b(have|hold|possess|active|current)\b.{0,50}\bclearance\b/i,
+    answer: (f, c) => yesNo(f, answersOf(c.config).legal?.active_security_clearance, 'security_clearance'),
+  },
+  {
+    key: 'travel',
+    test: /\b(willing|able|open|comfortable|available)\b.{0,30}\btravel\b/i,
+    answer: (f, c) => yesNo(f, answersOf(c.config).travel?.willing, 'travel'),
   },
   {
     key: 'relative_at_company',

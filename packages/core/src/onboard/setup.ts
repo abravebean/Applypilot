@@ -54,6 +54,13 @@ export interface PersonSetup {
     over18: boolean;
     /** "Do you have a relative working here?" Unset: that question is left for the person. */
     relativeAtCompany?: boolean;
+    /** The rest are optional too: unset, that question is left for the person. */
+    drugScreenOk?: boolean;
+    boundByNonCompete?: boolean;
+    driversLicense?: boolean;
+    /** Holds an active security clearance now ("able to obtain one?" is a different question, never answered from this). */
+    activeClearance?: boolean;
+    willingToTravel?: boolean;
     backgroundCheckOk: boolean;
     /** Lets the bot tick required privacy/terms boxes on application forms. */
     consentDataProcessing: boolean;
@@ -178,7 +185,12 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         over_18: s.answers.over18,
         background_check_ok: s.answers.backgroundCheckOk,
         ...(typeof s.answers.relativeAtCompany === 'boolean' ? { relative_employed_by_company: s.answers.relativeAtCompany } : {}),
+        ...(typeof s.answers.drugScreenOk === 'boolean' ? { drug_screen_ok: s.answers.drugScreenOk } : {}),
+        ...(typeof s.answers.boundByNonCompete === 'boolean' ? { bound_by_non_compete_or_non_solicit: s.answers.boundByNonCompete } : {}),
+        ...(typeof s.answers.driversLicense === 'boolean' ? { drivers_license: s.answers.driversLicense } : {}),
+        ...(typeof s.answers.activeClearance === 'boolean' ? { active_security_clearance: s.answers.activeClearance } : {}),
       },
+      ...(typeof s.answers.willingToTravel === 'boolean' ? { travel: { willing: s.answers.willingToTravel } } : {}),
       ...(s.answers.howDidYouHear?.trim() ? { how_did_you_hear: { default: s.answers.howDidYouHear.trim() } } : {}),
       experience: {
         years_qa_text: `${s.experienceYears} years`,
