@@ -187,11 +187,11 @@ describe('job page', () => {
     expect(await page.textContent('#refer summary')).toBe(`Know someone at ${company}? Ask for a referral`);
     await page.click('#refer summary');
     const note = await page.locator('#refer-note').inputValue();
-    expect(note).toContain(`I am applying for the ${title} position at ${company}:`);
+    expect(note).toContain(`I saw ${company} is hiring a ${title} and I'm applying:`);
     // The company's own posting, so the person referring can find the exact job.
     expect(note).toContain(await page.locator('.job-actions a.solid').getAttribute('href'));
     expect(note.startsWith('Hi [their name],')).toBe(true);
-    expect(note).toMatch(/Thank you,\nMaria Lopez$/);
+    expect(note).toMatch(/Thanks either way!\nMaria Lopez$/);
     await page.click('#refer-copy');
     await expect.poll(() => page.textContent('#refer-status')).toMatch(/Copied\.|Press Ctrl\+C/);
     expect(await a11y(page)).toEqual([]);

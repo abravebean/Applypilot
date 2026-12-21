@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
-import { interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
+import { glassdoorInterviewUrl, interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
 import { daysSince, followUpNote, needsFollowUp, referralNote, thankYouNote } from '../src/follow-up.ts';
 
 const master: MasterResume = {
@@ -102,13 +102,26 @@ describe('thank-you and referral notes', () => {
   it('the referral note says nothing about the person but their name, and links the posting only when it is https', () => {
     const note = referralNote({ ...job, url: 'https://boards.example.com/bean/1' }, 'Sam Rivera');
     expect(note).toBe(
-      'Hi [their name],\n\nI am applying for the Barista position at Bean Cafe:\nhttps://boards.example.com/bean/1\n\nWould you be willing to refer me, or point me to the right person? I can send you my resume.\n\nThank you,\nSam Rivera',
+      "Hi [their name], hope you're doing well!\n\nI saw Bean Cafe is hiring a Barista and I'm applying:\nhttps://boards.example.com/bean/1\n\nI think my background is a good fit. Would you be comfortable referring me, or pointing me to the hiring manager? Happy to send my resume.\n\nThanks either way!\nSam Rivera",
     );
     for (const url of [undefined, '', 'javascript:alert(1)', 'http://boards.example.com/1']) {
       const plain = referralNote({ ...job, url }, ' ');
-      expect(plain).toContain('I am applying for the Barista position at Bean Cafe.\n');
+      expect(plain).toContain("I saw Bean Cafe is hiring a Barista and I'm applying.\n");
       expect(plain).not.toMatch(/javascript|http:/);
       expect(plain).toMatch(/\[Your name\]$/);
     }
+  });
+});
+
+describe('Glassdoor interview link', () => {
+  it('is the keyword search page: lower-case hyphenated name, then the name\'s length', () => {
+    expect(glassdoorInterviewUrl('Acme')).toBe('https://www.glassdoor.com/Interview/acme-interview-questions-SRCH_KE0,4.htm');
+    expect(glassdoorInterviewUrl('Ledger & Co.')).toBe('https://www.glassdoor.com/Interview/ledger-co-interview-questions-SRCH_KE0,9.htm');
+    expect(glassdoorInterviewUrl('  Hope   Health, Inc  ')).toBe('https://www.glassdoor.com/Interview/hope-health-inc-interview-questions-SRCH_KE0,15.htm');
+  });
+  it('has no link when the name has no letters or digits, and never lets markup into the address', () => {
+    expect(glassdoorInterviewUrl('')).toBe('');
+    expect(glassdoorInterviewUrl('&&&')).toBe('');
+    expect(glassdoorInterviewUrl('"><img src=x onerror=1>')).toMatch(/^https:\/\/www\.glassdoor\.com\/Interview\/[a-z0-9-]+-interview-questions-SRCH_KE0,\d+\.htm$/);
   });
 });

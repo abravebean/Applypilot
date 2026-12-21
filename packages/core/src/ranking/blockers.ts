@@ -84,3 +84,31 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
   }
   return [...found.values()];
 }
+
+/** Degree levels a posting can ask for: 1 associate, 2 bachelor's, 3 master's, 4 doctorate. */
+export type DegreeLevel = 1 | 2 | 3 | 4;
+const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
+  [1, /\bassociate(['’]s)?( degree| of (science|arts|applied science))|\bassociate['’]s\b|\b(a\.?\s?a\.?s?|a\.?\s?s\.?)\s+degree\b/i],
+  [2, /\bbachelor|\b(bs|ba|bsn|b\.\s?s\.|b\.\s?a\.)(?=\s+(in|or|degree)\b)|\b(bs|ba|bsn)\/(ms|ma|msn)\b/i],
+  [3, /\bmaster(['’]s|s degree| of (science|arts|engineering|business))\b|\bmba\b|\bmsn\b|\b(ms|ma|m\.\s?s\.|m\.\s?a\.)(?=\s+(in|or|degree)\b)/i],
+  [4, /\bph\.?\s?d\b|\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
+];
+
+/**
+ * The lowest degree a posting firmly requires, or null when it can't be read: no degree named, only a bare
+ * "degree" with no level, a preferred or "or equivalent experience" wording, or a posting that names none.
+ * Sentences are judged one at a time like `findBlockers`; "Bachelor's or Master's" asks for the bachelor's, and
+ * across sentences the lowest level wins, so a job is never counted as asking for more than it says.
+ */
+export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
+  let best: DegreeLevel | null = null;
+  for (const { text: line, context } of lines) {
+    if (context === 'ignore' || context === 'preferred') continue;
+    for (const text of sentences(line)) {
+      if (PREFERRED.test(text) || DEGREE_EQUIVALENT.test(text) || DEGREE_NEGATED.test(text)) continue;
+      const named = DEGREE_LEVELS.filter(([, re]) => re.test(text)).map(([lv]) => lv);
+      if (named.length && (DEGREE.test(text) || named.includes(4)) && (best === null || named[0]! < best)) best = named[0]!;
+    }
+  }
+  return best;
+}

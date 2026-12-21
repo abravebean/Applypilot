@@ -38,6 +38,8 @@ import {
   roleOf,
   postingFlags,
   FLAG,
+  DEGREE_KEYS,
+  DEGREE_LABELS,
   sortJobs,
   WORKPLACE_LABELS,
   type Job,
@@ -251,10 +253,10 @@ const jobsBody = `
 </form>
 <dialog id="guide" aria-labelledby="guide-h"></dialog>
 <form class="state-pick" id="state-pick" aria-labelledby="state-pick-h" hidden>
-<label id="state-pick-h" for="state-pick-sel">Which state?</label>
-<select id="state-pick-sel" aria-label="Choose your state"><option value="">Choose a state</option>${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${c}">${esc(n)} (${fmt(counts.states.get(c) ?? 0)})</option>`).join('')}</select>
+<label id="state-pick-h" for="state-pick-in">Which state?</label>
+<input id="state-pick-in" type="text" list="state-pick-list" placeholder="Type a state, e.g. Texas or TX" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-describedby="state-pick-msg"><datalist id="state-pick-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${esc(n)}" label="${c} · ${fmt(counts.states.get(c) ?? 0)} jobs">`).join('')}</datalist>
 <button class="btn solid sm" type="submit">Show jobs</button><button class="btn ghost sm" type="button" id="state-pick-skip">Not now</button>
-<span class="muted small">Saved in this browser only. Change it any time under Filters, State.</span>
+<span class="muted small">Saved in this browser only. Change it any time under Filters, State.</span><span class="small state-msg" id="state-pick-msg" role="status"></span>
 </form>
 <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
 <div class="quick searches" id="searches" role="group" aria-label="Saved searches" hidden></div>
@@ -269,10 +271,11 @@ ${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeo
 ${group('field', 'Category', false, facetFields.map((x, i) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x)).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('') + (facetFields.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" data-more="field" aria-expanded="false">Show all ${facetFields.length}</button>` : ''))}
 ${group('role', 'Role', false, `<div class="city-add"><label class="sr" for="role-in">Any role</label><input id="role-in" type="text" list="role-list" placeholder="Any role, e.g. Nurse" autocomplete="off" enterkeyhint="done" maxlength="60"><button type="button" class="btn ghost sm" id="role-btn">Add</button></div><datalist id="role-list">${topRoles.slice(0, 200).map(([r]) => `<option value="${esc(r)}">`).join('')}</datalist><div id="role-top">${topRoles.slice(0, 3).map(([r, n]) => opt('role', r, r, n)).join('')}</div>`)}
 ${group('place', 'City', false, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p>${topPlaces.map(([p, n], i) => opt('place', p, p, n).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('')}${topPlaces.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" aria-expanded="false">Show all ${topPlaces.length}</button>` : ''}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}
-${group('state', 'State', false, `<div class="state-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt('state', c, n, counts.states.get(c))).join('')}</div><label class="opt"><input type="checkbox" name="orRemoteState" value="1"><span>Also show remote jobs</span></label><p class="muted small">A job counts in every state its posting names. Remote jobs that name no state show only when this is ticked.</p>`)}
+${group('state', 'State', false, `<label class="sr" for="state-find">Search states</label><input id="state-find" class="state-find" type="search" placeholder="Search states, e.g. tex or TX" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-controls="state-list"><p class="muted small" id="state-find-msg" role="status"></p><div class="state-list" id="state-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt('state', c, n, counts.states.get(c))).join('')}</div><label class="opt"><input type="checkbox" name="orRemoteState" value="1"><span>Also show remote jobs</span></label><p class="muted small">A job counts in every state its posting names. Remote jobs that name no state show only when this is ticked.</p>`)}
 ${group('kind', 'Job type', false, (Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((x) => opt('kind', x, KIND_LABELS[x], counts.kinds.get(x))).join(''))}
 ${group('term', 'Internship term', false, (Object.keys(TERM_LABELS) as Array<keyof typeof TERM_LABELS>).map((x) => opt('term', x, TERM_LABELS[x], counts.terms.get(x))).join('') + '<p class="muted small">Internships whose title names the term.</p>')}
 ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only roles that state pay. Hourly pay counts as × 2,080 hours.</p>`, false)}
+${group('degree', 'Degree', false, `<p class="muted small" id="degree-help">Pick the highest degree you have. You'll see jobs that ask for that degree or a lower one (Master's shows jobs asking for a master's, bachelor's, associate or no degree).</p><label class="opt"><input type="radio" name="degree" value="" checked><span>Any</span></label>${DEGREE_KEYS.map((x) => `<label class="opt"><input type="radio" name="degree" value="${x}"><span>${esc(DEGREE_LABELS[x])}</span></label>`).join('')}<label class="opt"><input type="checkbox" name="degreeunk" value="1" checked><span>Also show jobs that don't say what degree they need</span></label><p class="muted small">Read from the posting's own words, and a posting that gives a degree as a choice ("or equivalent experience") counts as not saying. Untick the box only if you want to hide those.</p>`)}
 ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio" name="visa" value="" checked><span>Any</span></label><label class="opt"><input type="radio" name="visa" value="ok"><span>Hide jobs that won't sponsor a visa</span></label><label class="opt"><input type="radio" name="visa" value="yes"><span>Says it sponsors visas</span></label><label class="opt"><input type="checkbox" name="nodegree" value="1"><span>Says no degree required</span></label><p class="muted small">Read from the posting's own words. Many postings don't say either way, so check the posting.</p>`, false)}
 </aside>
 <div class="results">

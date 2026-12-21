@@ -49,13 +49,13 @@ export function thankYouNote(job: { title: string; company: string }, name: stri
 /** Asking someone they know at the company to refer them, with the company's own posting when its link is safe to show. */
 export function referralNote(job: { title: string; company: string; url?: string }, name: string): string {
   return [
-    'Hi [their name],',
+    "Hi [their name], hope you're doing well!",
     '',
-    `I am applying for the ${job.title} position at ${job.company}${job.url && /^https:\/\//i.test(job.url) ? `:\n${job.url}` : '.'}`,
+    `I saw ${job.company} is hiring a ${job.title} and I'm applying${job.url && /^https:\/\//i.test(job.url) ? `:\n${job.url}` : '.'}`,
     '',
-    'Would you be willing to refer me, or point me to the right person? I can send you my resume.',
+    'I think my background is a good fit. Would you be comfortable referring me, or pointing me to the hiring manager? Happy to send my resume.',
     '',
-    'Thank you,',
+    'Thanks either way!',
     signed(name),
   ].join('\n');
 }

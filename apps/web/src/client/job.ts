@@ -5,7 +5,7 @@ import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LE
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
-import { interviewPrep, standardQuestions } from '../interview.ts';
+import { glassdoorInterviewUrl, interviewPrep, standardQuestions } from '../interview.ts';
 import { referralNote } from '../follow-up.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
@@ -236,9 +236,12 @@ function atsBox(d: Detail): string {
 function prepBox(d: Detail, interview: boolean): string {
   const items = d.description ? interviewPrep(d.description, getResume()?.master ?? null) : [];
   const hasResume = !!getResume();
+  const gd = glassdoorInterviewUrl(d.company);
   const item = (q: string, extra = '') => `<li><p class="prep-q">${esc(q)}</p>${extra}</li>`;
   return `<details class="prep" id="prep"${interview ? ' open' : ''}><summary><h2 class="prep-h">Prepare for the interview</h2></summary>
-<p class="small">Practice questions from this posting. Answer each with a real story: <b>situation</b>, <b>what you did</b>, <b>result</b>.</p>
+${gd ? `<p class="small prep-real"><a href="${esc(gd)}" target="_blank" rel="noopener noreferrer">Real interview questions for ${esc(d.company)} on Glassdoor</a> <span class="muted">(opens Glassdoor in a new tab; reports from past candidates)</span></p>` : ''}
+<h3 class="prep-sub">Practice questions</h3>
+<p class="small">Practice questions made from this posting, not ones ${esc(d.company)} said it will ask. Answer each with a real story: <b>situation</b>, <b>what you did</b>, <b>result</b>.</p>
 <ol class="prep-list">${standardQuestions(d.company).map((q) => item(q)).join('')}${items
     .map((i) =>
       item(
