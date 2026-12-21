@@ -81,6 +81,10 @@ export function trustedUrl(seed: Seed, p: Posting): string | null {
       return h === `${slug}.recruitee.com` ? u.href : null;
     case 'bamboohr':
       return h === `${slug}.bamboohr.com` ? u.href : null;
+    case 'breezy':
+      return h === `${slug}.breezy.hr` ? u.href : null;
+    case 'personio':
+      return h === (seed.host ?? `${slug}.jobs.personio.de`).toLowerCase() ? u.href : null;
     case 'workday':
       return h === seed.host?.toLowerCase() ? u.href : null;
   }

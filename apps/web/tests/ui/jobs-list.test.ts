@@ -197,6 +197,59 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('State filter: pick Texas, the count and every row follow; the link restores it; remote US jobs only when asked', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    const group = page.locator('details[data-group="state"]');
+    if ((await group.getAttribute('open')) === null) await group.locator('summary').click();
+    await expect.poll(() => group.getAttribute('open')).not.toBeNull();
+    const texas = page.locator('input[name="state"][value="TX"]');
+    expect(await texas.locator('xpath=../span[@class="n"]').textContent()).not.toBe('0');
+    await texas.check();
+    const n = await listReady(page);
+    expect(n).toBeGreaterThan(1);
+    expect(n).toBeLessThan(110);
+    expect(query(page).get('state')).toBe('TX');
+    await expect.poll(() => page.locator('#chips').textContent()).toContain('Texas');
+    // The Texas option's count is what the list now shows.
+    expect(Number((await texas.locator('xpath=../span[@class="n"]').textContent())!.replace(/,/g, ''))).toBe(n);
+    for (const loc of await page.locator('.row-link').evaluateAll((els) => els.map((e) => e.textContent ?? ''))) expect(loc).toMatch(/TX|Texas|Remote/);
+    await page.locator('input[name="orRemoteState"]').check();
+    expect(await listReady(page)).toBeGreaterThan(n);
+    expect(query(page).get('remote')).toBe('1');
+    // The same box under City is the same setting.
+    expect(await page.locator('input[name="orRemote"]').isChecked()).toBe(true);
+    await page.goto(`${base()}/?state=TX`);
+    expect(await listReady(page)).toBe(n);
+    expect(await page.locator('input[name="state"][value="TX"]').isChecked()).toBe(true);
+    await clean();
+  });
+
+  it('State pages: /jobs/texas/ states its counts honestly and lists only jobs that name Texas', async () => {
+    const { page, clean } = await open(browser, '/jobs/texas/');
+    expect(await page.locator('h1').textContent()).toBe('Jobs in Texas');
+    const lede = (await page.locator('.lede').textContent())!;
+    const total = Number(/^([\d,]+) open jobs/.exec(lede)![1]!.replace(/,/g, ''));
+    const m = /([\d,]+) on-site or hybrid and ([\d,]+) remote/.exec(lede)!;
+    expect(Number(m[1]!.replace(/,/g, '')) + Number(m[2]!.replace(/,/g, ''))).toBe(total);
+    expect(await page.locator('.rows li').count()).toBe(Math.min(50, total));
+    expect(await page.locator('body').textContent()).toContain('remote US jobs');
+    // "Filter all" opens the list with the same count.
+    await page.locator('a', { hasText: 'Filter all' }).click();
+    expect(await listReady(page)).toBe(total);
+    await clean();
+  });
+
+  it('By-state index lists every state with jobs, each linking to its page', async () => {
+    const { page, clean } = await open(browser, '/states/');
+    expect(await page.locator('h1').textContent()).toBe('Jobs by state');
+    const tx = page.locator('.state-index a', { hasText: 'Texas' });
+    expect(await tx.getAttribute('href')).toMatch(/\/jobs\/texas\/$/);
+    await tx.click();
+    expect(await page.locator('h1').textContent()).toBe('Jobs in Texas');
+    await clean();
+  });
+
   it('"Everywhere" adds jobs outside the US', async () => {
     const { page, clean } = await open(browser, '/');
     expect(await listReady(page)).toBe(110);
@@ -242,6 +295,44 @@ describe('jobs list', () => {
     const resumeJs = await (await page.request.get(`${base()}/assets/resume.js`)).text();
     const chunks = [resumeJs, ...(await Promise.all([...resumeJs.matchAll(/from"\.\/(chunk-[A-Z0-9]+\.js)"/g)].map(async (m) => (await page.request.get(`${base()}/assets/${m[1]}`)).text())))];
     expect(chunks.some((t) => t.includes('no bullet points found under this role'))).toBe(true);
+    await clean();
+  });
+
+  it('first visit asks "Which state?" once; the choice filters the list and stays in this browser', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(true);
+    const opts = await page.locator('#state-pick select option').allTextContents();
+    expect(opts[0]).toBe('Choose a state');
+    expect(opts.every((o, i) => i === 0 || /\(\d[\d,]*\)$/.test(o))).toBe(true);
+    const code = await page.locator('#state-pick select option').nth(1).getAttribute('value');
+    await page.selectOption('#state-pick select', code!);
+    await page.click('#state-pick button[type=submit]');
+    await page.waitForFunction(() => new URLSearchParams(location.search).has('state'));
+    expect(query(page).get('state')).toBe(code);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false); // asked once
+    await clean();
+  });
+
+  it('"Not now" hides the state question and keeps the list as it was', async () => {
+    const { page, clean } = await open(browser, '/');
+    const n = await listReady(page);
+    await page.click('#state-pick-skip');
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    expect(query(page).get('state')).toBeNull();
+    await page.reload();
+    expect(await listReady(page)).toBe(n);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await clean();
+  });
+
+  it('a link that already has a search is not interrupted by the state question', async () => {
+    const { page, clean } = await open(browser, '/?workplace=remote');
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
     await clean();
   });
 });

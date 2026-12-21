@@ -251,6 +251,105 @@ async function bamboohr(seed: Seed, { http, knownCompany }: ReadContext): Promis
   return read;
 }
 
+interface BreezyJob {
+  id?: string;
+  friendly_id?: string;
+  name?: string;
+  url?: string;
+  published_date?: string;
+  location?: {
+    name?: string;
+    city?: string | null;
+    is_remote?: boolean | null;
+    country?: { name?: string | null; id?: string | null } | null;
+    state?: { name?: string | null; id?: string | null } | null;
+  } | null;
+  company?: { name?: string | null } | null;
+}
+
+/** Breezy HR's public job list (`<company>.breezy.hr/json`): title, place, remote flag, posting date and link; no description. */
+export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
+  const jobs = Array.isArray(data) ? data : [];
+  const postings: Posting[] = [];
+  for (const j of jobs) {
+    const id = j.friendly_id || j.id;
+    if (!id || !j.name) continue;
+    const l = j.location ?? {};
+    const remote = l.is_remote === true || /\bremote\b/i.test(l.name ?? '');
+    const place = [l.city, l.state?.name || l.state?.id].filter(Boolean);
+    // A remote job that names only a country is "Remote (country)", not also a place in that country.
+    const where = remote && !place.length ? '' : [...place, l.country?.name || l.country?.id].filter(Boolean).join(', ') || l.name || '';
+    const locations = [...(where && !/^remote$/i.test(where) ? [where] : []), ...(remote ? [`Remote (${l.country?.name || 'unspecified'})`] : [])];
+    const date = j.published_date ? new Date(j.published_date) : null;
+    postings.push({
+      sourceJobId: String(id),
+      title: j.name,
+      locations,
+      description: '',
+      url: j.url || `https://${slug}.breezy.hr/p/${encodeURIComponent(String(id))}`,
+      postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return { company: jobs.find((j) => j.company?.name)?.company?.name || undefined, postings };
+}
+
+async function breezy(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  return parseBreezy(await http.json<BreezyJob[]>(`https://${seed.slug}.breezy.hr/json`), seed.slug);
+}
+
+const xmlText = (raw: string | undefined): string =>
+  (raw ?? '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, c: string) => c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+const xmlTag = (xml: string, tag: string): string | undefined => new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i').exec(xml)?.[1];
+
+/**
+ * Personio's public job feed (`<company>.jobs.personio.de/xml`): one <position> per job with office, department,
+ * employment type, creation date and the full description sections, so no request per job is needed.
+ */
+export function parsePersonio(xml: string, host: string): BoardRead {
+  const postings: Posting[] = [];
+  const positions = xml.match(/<position(?:\s[^>]*)?>[\s\S]*?<\/position>/gi) ?? [];
+  for (const pos of positions) {
+    const id = xmlText(xmlTag(pos, 'id'));
+    const title = xmlText(xmlTag(pos, 'name'));
+    if (!id || !title) continue;
+    // Each description section is <jobDescription><name>…</name><value>html</value></jobDescription>.
+    const sections = (pos.match(/<jobDescription(?:\s[^>]*)?>[\s\S]*?<\/jobDescription>/gi) ?? []).map((d) => {
+      const heading = xmlText(xmlTag(d, 'name'));
+      const body = htmlToText(xmlText(xmlTag(d, 'value')));
+      return [heading, body].filter(Boolean).join('\n');
+    });
+    const office = xmlText(xmlTag(pos, 'office'));
+    const created = xmlText(xmlTag(pos, 'createdAt'));
+    const date = created ? new Date(created) : null;
+    postings.push({
+      sourceJobId: id,
+      title,
+      locations: office ? [office] : [],
+      description: sections.join('\n\n'),
+      url: `https://${host}/job/${encodeURIComponent(id)}`,
+      postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+    });
+  }
+  return { postings };
+}
+
+async function personio(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const host = seed.host ?? `${seed.slug}.jobs.personio.de`;
+  const res = await http.request(`https://${host}/xml`, { headers: { Accept: 'application/xml, text/xml' } });
+  const text = await res.text();
+  // A name Personio doesn't know answers with its HTML page, not the feed: that board doesn't exist (or no longer does).
+  if (!/<workzag-jobs|<position/i.test(text)) throw new HttpError(404, `https://${host}/xml`, 'not a Personio job feed');
+  return parsePersonio(text, host);
+}
+
 interface WorkdayList {
   total: number;
   jobPostings: Array<{ title: string; externalPath: string; locationsText?: string; postedOn?: string; remoteType?: string }>;
@@ -298,6 +397,8 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   workable,
   recruitee,
   bamboohr,
+  breezy,
+  personio,
   workday,
 };
 
@@ -318,6 +419,11 @@ export function hostOf(seed: Seed): string {
       return 'recruitee.com';
     case 'bamboohr':
       return 'bamboohr.com';
+    case 'breezy':
+      return 'breezy.hr';
+    case 'personio':
+      // .de and .com are separate services, so each gets its own lane.
+      return /\.personio\.com$/i.test(seed.host ?? '') ? 'jobs.personio.com' : 'jobs.personio.de';
     case 'workday':
       return 'myworkdayjobs.com';
   }

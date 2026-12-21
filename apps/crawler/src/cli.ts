@@ -5,6 +5,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { networkErrorText, PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { crawl } from './crawl.ts';
+import { CRAWL_RATE_GROUPS } from './rates.ts';
 import { Robots, BOT_TOKEN } from './robots.ts';
 import { FileStore, readExclusions } from './store.ts';
 import type { Seed } from './types.ts';
@@ -41,19 +42,16 @@ if (only) seeds = seeds.filter((s) => s.ats === only);
 const NOT_READ = new Set(['smartrecruiters']);
 seeds = seeds.filter((s) => !NOT_READ.has(s.ats));
 
-// Shared public APIs: at most ~3 requests a second each; every Workday career site shares one edge,
-// so all of Workday together (robots.txt included) shares one slow lane.
-// Workday's shared edge rate-limits faster than one request every 3 seconds (seen from GitHub's runners).
-const groups = [
-  { hostSuffix: 'myworkdayjobs.com', minIntervalMs: 3000 },
-  { hostSuffix: 'myworkdaysite.com', minIntervalMs: 3000 },
-];
+// Request lanes per provider live in rates.ts (Workday shares one slow lane; Workable, Recruitee, BambooHR,
+// Breezy and Personio go one request a second). Workable also rests 10 minutes once if it still says 429.
+const groups = CRAWL_RATE_GROUPS;
 const http = new PoliteHttp({
   userAgent,
   minIntervalMs: 350,
   groups,
   timeoutMs: 30_000,
   retries: 2,
+  cooldown: { buckets: ['apply.workable.com'], waitMs: 10 * 60_000 },
 });
 const robotsHttp = new PoliteHttp({ userAgent, minIntervalMs: 350, groups, timeoutMs: 15_000, retries: 1 });
 /** What robots.txt fetches returned, per provider, so a skipped provider says why in the log. */

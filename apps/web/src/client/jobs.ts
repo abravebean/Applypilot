@@ -22,8 +22,9 @@ import {
   type IndexFile,
   type Job,
 } from '../shared.ts';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { openGuide } from './guide.ts';
-import { boot, getHiddenCompanies, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setSearches } from './local.ts';
+import { boot, getHiddenCompanies, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setSearches, setStateAsked, stateAsked } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -89,6 +90,8 @@ function syncControls() {
     if (input.name === 'workplace') input.checked = f.workplaces.includes(v as never);
     if (input.name === 'level') input.checked = f.levels.includes(v as never);
     if (input.name === 'place') input.checked = f.places.includes(v);
+    if (input.name === 'state') input.checked = f.states.includes(v);
+    if (input.name === 'orRemoteState') input.checked = f.orRemote;
     if (input.name === 'role') input.checked = f.roles.includes(v);
     if (input.name === 'posted') input.checked = f.posted === v;
     if (input.name === 'kind') input.checked = f.kinds.includes(v as never);
@@ -117,6 +120,7 @@ function readControls(): Filters {
     // Roles typed in, or no longer among the top boxes, stay picked too.
     roles: [...new Set([...checked('role'), ...f.roles.filter((r) => !roleBoxes().includes(r))])],
     orRemote: checked('orRemote').length > 0,
+    states: checked('state'),
     kinds: checked('kind') as Filters['kinds'],
     terms: checked('term') as Filters['terms'],
     posted: (checked('posted')[0] ?? '') as Filters['posted'],
@@ -150,8 +154,9 @@ function renderChips() {
   for (const x of f.workplaces) chipsEl.append(chip(WORKPLACE_LABELS[x], () => (f.workplaces = f.workplaces.filter((y) => y !== x))));
   for (const x of f.levels) chipsEl.append(chip(LEVEL_LABELS[x], () => (f.levels = f.levels.filter((y) => y !== x))));
   for (const x of f.roles) chipsEl.append(chip(x, () => (f.roles = f.roles.filter((y) => y !== x))));
+  for (const x of f.states) chipsEl.append(chip(STATE_NAMES[x] ?? x, () => (f.states = f.states.filter((y) => y !== x))));
   for (const x of f.places) chipsEl.append(chip(x, () => (f.places = f.places.filter((y) => y !== x))));
-  if (f.orRemote && f.places.length) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
+  if (f.orRemote && (f.places.length || f.states.length)) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
   if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
@@ -187,7 +192,7 @@ function renderCounts() {
     const input = label.querySelector('input');
     const n = label.querySelector('.n');
     if (!input || !n || input.name === 'role') continue; // role boxes are counted by renderRoleTop
-    const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, posted: c.posted, kind: c.kinds, term: c.terms }[input.name as 'field'];
+    const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, state: c.states, posted: c.posted, kind: c.kinds, term: c.terms }[input.name as 'field'];
     if (map && input.value) n.textContent = fmt(map.get(input.value) ?? 0);
   }
   lastCounts = c;
@@ -198,6 +203,7 @@ function renderGroups(openActive: boolean) {
   const picked: Record<string, number> = {
     field: f.fields.length,
     place: f.places.length,
+    state: f.states.length,
     role: f.roles.length,
     workplace: f.workplaces.length,
     kind: f.kinds.length,
@@ -276,7 +282,7 @@ function apply(pushUrl: boolean) {
 const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
 /** A short name for a saved search, from what it filters on. */
 function searchName() {
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), ...f.places, f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places, f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
@@ -423,7 +429,28 @@ async function load() {
     renderRows();
     pageToUrl();
   }
+  askState();
   document.body.dataset.ready = '1';
+}
+
+/** First visit with nothing chosen yet: ask "Which state?" once. A phone shows its own picker for the list. */
+function askState() {
+  const box = document.querySelector<HTMLFormElement>('#state-pick');
+  if (!box || location.search || resumed || stateAsked()) return;
+  const sel = box.querySelector<HTMLSelectElement>('select')!;
+  box.hidden = false;
+  const close = () => {
+    setStateAsked();
+    box.hidden = true;
+  };
+  box.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!sel.value) return;
+    f = { ...readControls(), states: [sel.value] };
+    close();
+    apply(true);
+  });
+  box.querySelector('#state-pick-skip')!.addEventListener('click', close);
 }
 
 form.addEventListener('submit', (e) => {
@@ -439,7 +466,10 @@ qEl.addEventListener('input', () => {
     apply(true);
   }, 250);
 });
-filtersEl.addEventListener('change', () => {
+filtersEl.addEventListener('change', (e) => {
+  // "Also show remote jobs" sits under both State and City: one setting, so keep the two boxes alike.
+  const t = e.target as HTMLInputElement;
+  if (t.name === 'orRemote' || t.name === 'orRemoteState') for (const b of filtersEl.querySelectorAll<HTMLInputElement>('input[name=orRemote], input[name=orRemoteState]')) b.checked = t.checked;
   f = readControls();
   apply(true);
 });

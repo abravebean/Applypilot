@@ -3,14 +3,14 @@
  * matching a person to these jobs happens in that person's own browser.
  */
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'workday';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'workday';
 
 /** One company job board to read. */
 export interface Seed {
   ats: Ats;
-  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee or bamboohr subdomain) or Workday "tenant/site". */
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr or breezy subdomain, or a Personio subdomain) or Workday "tenant/site". */
   slug: string;
-  /** Workday only: the career site's host, e.g. acme.wd5.myworkdayjobs.com. */
+  /** Workday and Personio: the career site's host, e.g. acme.wd5.myworkdayjobs.com or acme.jobs.personio.de. */
   host?: string;
   /** Company name when a seed list gave one; otherwise the board's own name or the slug. */
   name?: string;

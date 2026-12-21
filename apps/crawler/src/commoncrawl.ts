@@ -10,7 +10,19 @@ import { seedKey, type Seed } from './types.ts';
 export const CC_DATA = 'https://data.commoncrawl.org';
 
 /** Index keys are hosts written backwards (SURT): "io,greenhouse,job-boards)/acme/jobs/1". */
-export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,', 'com,bamboohr,'];
+export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,', 'com,bamboohr,', 'hr,breezy,', 'de,personio,jobs,', 'com,personio,jobs,'];
+
+/** The board systems those prefixes stand for, as the crawler names them. */
+export const CC_SYSTEMS = ['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio'] as const;
+
+/**
+ * Systems Common Crawl covers that have no board in the list yet and were not already looked for (`tried`), so a
+ * newly added reader is backfilled once, and a system with nothing in the index is not searched again every night.
+ */
+export function missingCcSystems(seeds: readonly Seed[], tried: readonly string[]): string[] {
+  const have = new Set(seeds.map((s) => s.ats as string));
+  return CC_SYSTEMS.filter((a) => !have.has(a) && !tried.includes(a));
+}
 
 export interface CcBlock {
   file: string;

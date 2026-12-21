@@ -46,7 +46,7 @@ export interface Job {
 }
 
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32 } as const;
-/** True when the board's list gave no description (BambooHR, Workday): matching can only use the title. */
+/** True when the board's list gave no description (BambooHR, Breezy HR, Workday): matching can only use the title. */
 export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & FLAG.noText) !== 0;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
@@ -186,9 +186,11 @@ export interface Filters {
   workplaces: WorkplaceShown[];
   levels: Level[];
   places: string[];
+  /** US states picked, as two-letter codes: a job matches when a place in its posting is in one of them. */
+  states: string[];
   /** Roles typed or picked ("Registered Nurse"); a job matches when its title names one, as whole words. */
   roles: string[];
-  /** With a city picked, remote jobs count too. */
+  /** With a city or state picked, remote jobs count too. */
   orRemote: boolean;
   kinds: Kind[];
   /** Internship terms named in the title ("Summer 2027 Intern"). */
@@ -206,7 +208,7 @@ export interface Filters {
   noDegree?: boolean;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
+export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], states: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
 
 const list = <T extends string>(v: string | null, allowed?: readonly T[], sep = ',') =>
   (v ? v.split(sep).map((x) => x.trim()).filter(Boolean) : []).filter((x) => !allowed || allowed.includes(x as T)) as T[];
@@ -222,6 +224,7 @@ export function filtersFromQuery(search: string): Filters {
     workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite', 'unstated'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
     places: list(p.get('place'), undefined, '|'),
+    states: [...new Set(list(p.get('state')).map((x) => x.toUpperCase()).filter((x) => x in STATE_NAMES))],
     roles: list(p.get('role'), undefined, '|').map((r) => r.slice(0, 60)).slice(0, 10),
     orRemote: p.get('remote') === '1',
     kinds: list(p.get('type'), KINDS),
@@ -244,6 +247,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.workplaces.length) p.set('workplace', f.workplaces.join(','));
   if (f.levels.length) p.set('level', f.levels.join(','));
   if (f.places.length) p.set('place', f.places.join('|'));
+  if (f.states.length) p.set('state', f.states.join(','));
   if (f.roles.length) p.set('role', f.roles.join('|'));
   if (f.orRemote) p.set('remote', '1');
   if (f.kinds.length) p.set('type', f.kinds.join(','));
@@ -277,7 +281,7 @@ const haystack = (j: Job) => {
   return h;
 };
 
-type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'roles' | 'posted' | 'kinds' | 'terms';
+type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'states' | 'roles' | 'posted' | 'kinds' | 'terms';
 
 const SENIORITY = /^(?:(?:senior|sr\.?|staff|principal|lead|junior|jr\.?|associate|entry[- ]level|mid[- ]level|experienced|new grad(?:uate)?)\s+)+/i;
 const ROLE_OF = new Map<string, string>();
@@ -422,6 +426,8 @@ export const kindOf = (j: Pick<Job, 'title' | 'level'> & { flags?: number }): Ki
 };
 const placeOk = (j: Job, f: Filters) =>
   !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
+/** Is the job in one of the picked states? Remote jobs that name no state pass only with "also show remote". */
+const stateOk = (j: Job, f: Filters) => !f.states.length || j.states.some((s) => f.states.includes(s)) || (f.orRemote && j.workplace === 'remote');
 /** "All of Texas": every job in that state, not only the cities with their own hub. */
 export const STATEWIDE = (name: string) => `All of ${name}`;
 const stateWide = (p: string, j: Job) => p.startsWith('All of ') && j.states.includes(STATE_BY_NAME.get(p.slice(7).toLowerCase()) ?? '');
@@ -483,6 +489,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'workplaces' && f.workplaces.length && !f.workplaces.includes(wpOf(j))) return false;
   if (skip !== 'levels' && f.levels.length && !f.levels.includes(j.level)) return false;
   if (skip !== 'places' && !placeOk(j, f)) return false;
+  if (skip !== 'states' && !stateOk(j, f)) return false;
   if (skip !== 'roles' && !roleOk(j, f)) return false;
   if (skip !== 'kinds' && !kindOk(j, f)) return false;
   if (skip !== 'terms' && !termOk(j, f)) return false;
@@ -498,6 +505,8 @@ export interface Counts {
   workplaces: Map<string, number>;
   levels: Map<string, number>;
   places: Map<string, number>;
+  /** Jobs per US state code, among the jobs that pass every other filter. */
+  states: Map<string, number>;
   /** Roles (roleOf) of the jobs that pass every other filter. */
   roles: Map<string, number>;
   posted: Map<string, number>;
@@ -510,7 +519,7 @@ export interface Counts {
  * (A job failing two facets counts nowhere; failing one, only in that one.)
  */
 export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
-  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() };
+  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), states: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() };
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   const qWords = f.q ? words(f.q) : [];
   const company = f.company;
@@ -525,11 +534,12 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
     const failWp = f.workplaces.length > 0 && !f.workplaces.includes(wpOf(j));
     const failLevel = f.levels.length > 0 && !f.levels.includes(j.level);
     const failPlace = !placeOk(j, f);
+    const failState = !stateOk(j, f);
     const failPosted = f.posted !== '' && age > Number(f.posted);
     const failKind = !kindOk(j, f);
     const failTerm = !termOk(j, f);
     const failRole = !roleOk(j, f);
-    const fails = +failField + +failWp + +failLevel + +failPlace + +failPosted + +failKind + +failTerm + +failRole;
+    const fails = +failField + +failWp + +failLevel + +failPlace + +failState + +failPosted + +failKind + +failTerm + +failRole;
     if (fails > 1) continue;
     if (!fails || failField) bump(c.fields, j.field);
     if (!fails || failWp) bump(c.workplaces, wpOf(j));
@@ -538,6 +548,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
       if (j.place) bump(c.places, j.place);
       for (const x of j.otherPlaces) if (x !== j.place) bump(c.places, x);
     }
+    if (!fails || failState) for (const x of j.states) bump(c.states, x);
     if (!fails || failKind) bump(c.kinds, kindOf(j));
     if (!fails || failRole) {
       const r = roleOf(j.title);

@@ -133,7 +133,8 @@ describe('every page', () => {
     // WebKit tabs to links only with Option held (a Safari setting); Chromium and Firefox with Tab alone.
     const TAB = engine === 'webkit' ? 'Alt+Tab' : 'Tab';
     let onRow = false;
-    for (let i = 0; i < 80 && !onRow; i++) {
+    // (80 before the State group added its 51 boxes to the Tab order of the open groups.)
+    for (let i = 0; i < 160 && !onRow; i++) {
       await page.keyboard.press(TAB);
       onRow = await page.evaluate(() => document.activeElement?.classList.contains('row-link') ?? false);
     }

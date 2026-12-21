@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksFor, seedsFromCdx, urlFromKey } from '../src/commoncrawl.ts';
+import { blocksFor, CC_SYSTEMS, missingCcSystems, seedsFromCdx, urlFromKey } from '../src/commoncrawl.ts';
 
 const idx = [
   'co,example)/a 20261201000000\tcdx-00001.gz\t0\t100\t1',
@@ -40,6 +40,10 @@ describe('Common Crawl boards', () => {
       'com,recruitee,www)/pricing 20261201 {}',
       'com,bamboohr,acme)/careers/12 20261201 {}',
       'com,bamboohr,www)/pricing 20261201 {}',
+      'hr,breezy,acme)/p/ab12-qa 20261201 {}',
+      'hr,breezy,www)/pricing 20261201 {}',
+      'de,personio,jobs,northwind)/job/101 20261201 {}',
+      'com,personio,jobs,hooli)/ 20261201 {}',
       'co,lever,jobs)/robots.txt 20261201 {}',
       'com,example)/jobs.lever.co/notaboard 20261201 {}',
     ].join('\n');
@@ -51,6 +55,23 @@ describe('Common Crawl boards', () => {
       { ats: 'workable', slug: 'umbrella' },
       { ats: 'recruitee', slug: 'northwind' },
       { ats: 'bamboohr', slug: 'acme' },
+      { ats: 'breezy', slug: 'acme' },
+      { ats: 'personio', slug: 'northwind', host: 'northwind.jobs.personio.de' },
+      { ats: 'personio', slug: 'hooli', host: 'hooli.jobs.personio.com' },
     ]);
+  });
+});
+
+describe('Common Crawl backfill plan', () => {
+  const have = (...ats: string[]) => ats.map((a) => ({ ats: a, slug: 'acme' }) as never);
+  it('names the Common Crawl systems that have no boards yet', () => {
+    const missing = missingCcSystems(have('greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr'), []);
+    expect(missing).toEqual(['breezy', 'personio']);
+  });
+  it('asks for nothing when every system has boards', () => {
+    expect(missingCcSystems(have(...CC_SYSTEMS), [])).toEqual([]);
+  });
+  it('does not retry a system a past backfill already looked for', () => {
+    expect(missingCcSystems(have('greenhouse'), CC_SYSTEMS.filter((s) => s !== 'personio'))).toEqual(['personio']);
   });
 });

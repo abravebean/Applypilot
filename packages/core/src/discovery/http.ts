@@ -43,6 +43,10 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   { hostSuffix: 'recruitee.com', minIntervalMs: 1000 },
   // The same for BambooHR: every company's careers site is a subdomain of one service.
   { hostSuffix: 'bamboohr.com', minIntervalMs: 1000 },
+  // Breezy: every company's board is a subdomain of breezy.hr. Personio: .de and .com are each one service.
+  { hostSuffix: 'breezy.hr', minIntervalMs: 1000 },
+  { hostSuffix: 'jobs.personio.de', minIntervalMs: 1000 },
+  { hostSuffix: 'jobs.personio.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {
@@ -55,6 +59,12 @@ export interface PoliteHttpOptions {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /**
+   * Providers that get one cool-down instead of being dropped for the whole run at their first rate limit: the
+   * bucket (host suffix of a group, or a host) rests `waitMs`, then continues at half the pace. A second rate
+   * limit after that ends the provider for the run, as it always did. Others keep the old, stricter rule.
+   */
+  cooldown?: { buckets: string[]; waitMs: number };
 }
 
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -77,6 +87,9 @@ export class PoliteHttp {
   private readonly nextSlotByHost = new Map<string, number>();
   /** Buckets still answering 429 after every retry. Left alone for the rest of this run. */
   private readonly rateLimited = new Set<string>();
+  /** Buckets resting after a rate limit: when they may be asked again, and how much slower from then on. */
+  private readonly cooling = new Map<string, { until: number }>();
+  private readonly slowedBuckets = new Set<string>();
   requestCount = 0;
   private offline = false;
 
@@ -88,6 +101,7 @@ export class PoliteHttp {
       fetchImpl: globalThis.fetch.bind(globalThis),
       sleep: realSleep,
       now: Date.now,
+      cooldown: { buckets: [], waitMs: 0 },
       ...opts,
     };
   }
@@ -104,12 +118,12 @@ export class PoliteHttp {
     const { key, intervalMs } = this.bucketFor(host);
     const now = this.opts.now();
     const slot = Math.max(now, this.nextSlotByHost.get(key) ?? 0);
-    this.nextSlotByHost.set(key, slot + intervalMs);
+    this.nextSlotByHost.set(key, slot + intervalMs * (this.slowedBuckets.has(key) ? 2 : 1));
     if (slot > now) await this.opts.sleep(slot - now);
   }
 
   rateLimitedGroups(): string[] {
-    return [...this.rateLimited];
+    return [...new Set([...this.rateLimited, ...this.slowedBuckets])];
   }
 
   async request(url: string, init: RequestInit = {}): Promise<Response> {
@@ -118,6 +132,10 @@ export class PoliteHttp {
     // Circuit breaker: a site that is still rate-limiting us after every retry won't recover in minutes,
     // and asking again (e.g. the next Workday tenant on the same edge) only burns time and its patience.
     if (this.rateLimited.has(bucket)) throw new HttpError(429, url, `skipped: ${bucket} rate-limited earlier in this run`);
+    // A bucket on its cool-down rests until the time is up (the rest of the run's lane waits with it).
+    const resting = this.cooling.get(bucket);
+    if (resting && resting.until > this.opts.now()) await this.opts.sleep(resting.until - this.opts.now());
+    this.cooling.delete(bucket);
     let attempt = 0;
     for (;;) {
       await this.waitForSlot(host);
@@ -145,7 +163,14 @@ export class PoliteHttp {
       this.offline = false;
       const retryable = res.status === 429 || res.status >= 500;
       if (res.ok || !retryable || attempt >= this.opts.retries) {
-        if (res.status === 429) this.rateLimited.add(bucket);
+        if (res.status === 429) {
+          const { buckets, waitMs } = this.opts.cooldown;
+          if (buckets.includes(bucket) && !this.slowedBuckets.has(bucket)) {
+            // First time: rest, then go on at half the pace. The board that hit it is read tomorrow.
+            this.slowedBuckets.add(bucket);
+            this.cooling.set(bucket, { until: this.opts.now() + waitMs });
+          } else this.rateLimited.add(bucket);
+        }
         if (!res.ok) throw new HttpError(res.status, url, await res.text().catch(() => ''));
         return res;
       }
