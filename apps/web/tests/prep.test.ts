@@ -102,11 +102,11 @@ describe('thank-you and referral notes', () => {
   it('the referral note says nothing about the person but their name, and links the posting only when it is https', () => {
     const note = referralNote({ ...job, url: 'https://boards.example.com/bean/1' }, 'Sam Rivera');
     expect(note).toBe(
-      'Hi [their name],\n\nI am applying for the Barista position at Bean Cafe:\nhttps://boards.example.com/bean/1\n\nWould you be willing to refer me, or point me to the right person? I can send you my resume.\n\nThank you,\nSam Rivera',
+      "Hi [their name], hope you're doing well!\n\nI saw Bean Cafe is hiring a Barista and I'm applying:\nhttps://boards.example.com/bean/1\n\nI think my background is a good fit. Would you be comfortable referring me, or pointing me to the hiring manager? Happy to send my resume.\n\nThanks either way!\nSam Rivera",
     );
     for (const url of [undefined, '', 'javascript:alert(1)', 'http://boards.example.com/1']) {
       const plain = referralNote({ ...job, url }, ' ');
-      expect(plain).toContain('I am applying for the Barista position at Bean Cafe.\n');
+      expect(plain).toContain("I saw Bean Cafe is hiring a Barista and I'm applying.\n");
       expect(plain).not.toMatch(/javascript|http:/);
       expect(plain).toMatch(/\[Your name\]$/);
     }

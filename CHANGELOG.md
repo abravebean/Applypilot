@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A friendlier referral note.** The note to someone you know at the company now says you saw the opening and are applying, links it, and asks whether they'd be comfortable referring you or pointing you to the hiring manager, thanking them either way.
 - **Real interview questions, one tap away.** A job's "Prepare for the interview" box now links to what past candidates say they were asked at that company on Glassdoor ("Real interview questions for <Company> on Glassdoor", opens in a new tab). The questions we make from the posting are now labeled as practice questions.
 - **Filter by your degree.** A new "Degree" filter on the jobs list: pick the highest degree you have (No degree required, Associate, Bachelor's, Master's or PhD) and see jobs that ask for that degree or less. Postings that don't say, or that accept experience instead, stay in the list under a labeled box ("Also show jobs that don't say what degree they need"); untick it only if you want them gone. It's kept in the link like the other filters.
 - **Find your state by typing.** The State filter has a search box ("tex" or "TX" shows Texas), and the first-visit "Which state?" question is now a type-ahead box that suggests states with their job counts. Both work with the keyboard and on a phone.
