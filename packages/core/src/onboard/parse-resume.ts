@@ -40,7 +40,17 @@ export interface ResumeDraft {
 
 // ------------------------------------------------------------------ text extraction
 
-/** Groups a PDF's positioned text items into lines, top to bottom, page by page. */
+interface PdfItem {
+  x: number;
+  str: string;
+  size: number;
+  width: number;
+}
+
+/**
+ * Groups a PDF's positioned text items into lines, top to bottom, page by page. On a two-column page (a sidebar
+ * beside the main column) the left column is read before the right one, so a row never mixes the two.
+ */
 export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   const { getDocumentProxy } = await import('unpdf');
   const doc = await getDocumentProxy(pdf);
@@ -48,35 +58,84 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
-    const rows = new Map<number, Array<{ x: number; str: string; size: number; width: number }>>();
+    const byY = new Map<number, PdfItem[]>();
     for (const item of content.items as Array<{ str?: string; transform?: number[]; height?: number; width?: number }>) {
       if (!item.str?.trim() || !item.transform) continue;
       const y = Math.round(item.transform[5]! / 2) * 2; // items on one baseline differ by a fraction of a point
-      const row = rows.get(y) ?? [];
+      const row = byY.get(y) ?? [];
       row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0, width: item.width ?? 0 });
-      rows.set(y, row);
+      byY.set(y, row);
     }
-    for (const y of [...rows.keys()].sort((a, b) => b - a)) {
-      const row = rows.get(y)!.sort((a, b) => a.x - b.x);
-      const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
-      const text = collapse(row.map((r) => r.str).join(' '));
-      // A gap wider than about two letters' width is a column break, never a space between words.
-      const cells: string[] = [];
-      let cell = '';
-      row.forEach((r, i) => {
-        const before = row[i - 1];
-        if (before && before.width > 0 && r.x - (before.x + before.width) > 1.5 * Math.max(before.size, 6)) {
-          cells.push(collapse(cell));
-          cell = '';
-        }
-        cell += ` ${r.str}`;
-      });
-      cells.push(collapse(cell));
-      const size = Math.round(Math.max(...row.map((r) => r.size)));
-      lines.push({ text, x: Math.round(row[0]!.x), size, ...withCells(cells) });
+    const rows = [...byY.keys()].sort((a, b) => b - a).map((y) => byY.get(y)!.sort((a, b) => a.x - b.x));
+    const g = gutter(rows);
+    if (g === null) {
+      lines.push(...rows.map(lineOf));
+      continue;
     }
+    // Rows that span the gutter (the name, a contact line) end a two-column stretch and are read in place.
+    let left: ResumeLine[] = [];
+    let right: ResumeLine[] = [];
+    const flush = () => {
+      lines.push(...left, ...right);
+      left = [];
+      right = [];
+    };
+    for (const row of rows) {
+      if (row.some((r) => crosses(r, g))) {
+        flush();
+        lines.push(lineOf(row));
+        continue;
+      }
+      const l = row.filter((r) => r.x < g);
+      const r = row.filter((r) => r.x >= g);
+      if (l.length) left.push(lineOf(l));
+      if (r.length) right.push(lineOf(r));
+    }
+    flush();
   }
   return lines;
+}
+
+const crosses = (r: PdfItem, g: number) => r.x < g && r.x + r.width > g;
+/** A gap wider than about two letters' width is a column break, never a space between words. */
+const breaksAfter = (before: PdfItem, next: PdfItem) => before.width > 0 && next.x - (before.x + before.width) > 1.5 * Math.max(before.size, 6);
+
+/**
+ * Where a two-column page splits: the gap between columns that the fewest rows cross, with a section heading on
+ * each side of it. A right-aligned date or city column has no headings, so a one-column page has no split.
+ */
+function gutter(rows: PdfItem[][]): number | null {
+  const candidates = rows.flatMap((row) => row.slice(1).flatMap((r, i) => (breaksAfter(row[i]!, r) ? [(row[i]!.x + row[i]!.width + r.x) / 2] : [])));
+  let best: { g: number; crossed: number } | null = null;
+  for (const g of new Set(candidates)) {
+    const split = rows.filter((row) => !row.some((r) => crosses(r, g)));
+    const headed = (side: (r: PdfItem) => boolean) =>
+      split.some((row) => {
+        const part = row.filter(side);
+        return part.length > 0 && headingOf(lineOf(part)) !== null;
+      });
+    const crossed = rows.length - split.length;
+    if ((!best || crossed < best.crossed) && headed((r) => r.x < g) && headed((r) => r.x >= g)) best = { g, crossed };
+  }
+  return best?.g ?? null;
+}
+
+function lineOf(row: PdfItem[]): ResumeLine {
+  const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const text = collapse(row.map((r) => r.str).join(' '));
+  const cells: string[] = [];
+  let cell = '';
+  row.forEach((r, i) => {
+    const before = row[i - 1];
+    if (before && breaksAfter(before, r)) {
+      cells.push(collapse(cell));
+      cell = '';
+    }
+    cell += ` ${r.str}`;
+  });
+  cells.push(collapse(cell));
+  const size = Math.round(Math.max(...row.map((r) => r.size)));
+  return { text, x: Math.round(row[0]!.x), size, ...withCells(cells) };
 }
 
 export function textLines(text: string): ResumeLine[] {
@@ -110,7 +169,8 @@ const CITY_REGION = new RegExp(
   `(?<![\\w\\u00C0-\\u024F])(${CITY_NAME}),\\s*([A-Z]{2}|${REGION_NAMES})(?:,\\s*(Canada|USA|U\\.S\\.A?\\.?|United States(?: of America)?))?(?![\\w\\u00C0-\\u024F])`,
   'g',
 );
-const BULLET = /^[•●▪◦‣∙·*\-–—■□➢►✓]\s*/;
+// Word's "o" and numbered points ("1.", "2)") are bullets too; "o" only before a space, a number only before a word.
+const BULLET = /^(?:[•●▪◦‣∙·*\-–—■□◆◇❖➢➤►▸▹→⁃✓✔★]|o(?= )|\d{1,2}[.)](?= +[A-Za-z]))\s*/;
 
 const MONTHS: Record<string, string> = {
   jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12',
@@ -123,11 +183,11 @@ type Section = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 
 const HEADINGS: Array<[RegExp, Section]> = [
   [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement)( of qualifications| statement)?$|^(about( me)?|career objective|summary of qualifications|qualifications summary|research interests?)$/, 'summary'],
   [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests))?$|^(areas of expertise|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
-  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|professional background|work experience (and|&) projects|professional experience (and|&) projects)$/, 'experience'],
-  [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?)$/, 'projects'],
+  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|professional background|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience)$/, 'experience'],
+  [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|project experience)$/, 'projects'],
   [/^((licenses?|certificates?|certifications?)( (and|&|,) (licenses?|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
   [/^((formal |higher |academic |educational )?education(al background)?|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
-  [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other)$/, 'other'],
+  [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
   // Clubs, activities and the like: each is a section of its own, never part of the one above it.
   [/^((student |campus |professional )?(clubs?|organizations?|involvement)( (and|&) (organizations|activities|clubs|leadership|involvement|societies))?|extra[- ]?curriculars?( activities)?|(relevant )?coursework|leadership( experience| roles)?( (and|&) (activities|involvement|service|volunteering))?|activities( (and|&) (honou?rs|interests|leadership|clubs|organizations|involvement|awards))?|honou?rs( (and|&) (activities|achievements))?|awards( (and|&) (activities|achievements))?|volunteer (experience (and|&) )?(leadership|activities|service)|community (engagement|outreach)|sports|athletics|interests( (and|&) activities)?)$/, 'other'],
 ];
@@ -138,6 +198,8 @@ function headingOf(line: ResumeLine): Section | null {
     .replace(/^[\s\d.)#*•\-–—_=]+(?=[A-Za-z])/, '')
     .replace(/[\s:.\-–—_=*]+$/, '')
     .replace(/\s+/g, ' ')
+    // Letters spread out by spaces ("E X P E R I E N C E") are one word.
+    .replace(/^(?:[A-Za-z] )+[A-Za-z]$/, (w) => w.replace(/ /g, ''))
     .toLowerCase();
   if (t.length > 48 || t.length < 4) return null;
   for (const [re, section] of HEADINGS) {
@@ -434,11 +496,21 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   };
   const roles = (run: ResumeLine[]): string[] => {
     const ids: string[] = [];
+    // The employer written once on its own line ("Acme Corp | Austin, TX") over several of its roles, each a title and dates.
+    let employer: { company: string; location: string | null } | null = null;
     for (const b of blocks(run)) {
       const headerText = b.header.join(' | ');
       const range = headerText.match(RANGE);
       // Dates written in brackets ("(Jun 2017 - Aug 2017)") take their brackets with them.
-      const { title, company, location: loc, runTogether } = roleHeader(headerText.replace(RANGE, ' ').replace(/\s*[([]\s*[)\]]/g, ' ').trim());
+      const parsed = roleHeader(headerText.replace(RANGE, ' ').replace(/\s*[([]\s*[)\]]/g, ' ').trim());
+      const { title, runTogether } = parsed;
+      let { company, location: loc } = parsed;
+      const employerLine = b.header.length > 1 && !RANGE.test(b.header[0]!) && !looksLikeTitle(b.header[0]!);
+      if (company && !runTogether) employer = employerLine ? { company, location: loc } : null;
+      else if (!company && !runTogether && title && employer) {
+        company = employer.company;
+        loc ??= employer.location;
+      }
       const label = `${title || '?'} at ${company || '?'}`;
       if (!range) warnings.push(`${label}: no date range found; enter its start and end below.`);
       if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
@@ -557,4 +629,14 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
       sections: layout,
     },
   };
+}
+
+/**
+ * A resume saved before it kept its own sections, given them back from the text it was read from. Only the headings
+ * and their order come from the text; everything else stays as saved. Unchanged when it has them or there is no text.
+ */
+export function withOwnSections(m: MasterResume, text: string): MasterResume {
+  if (m.sections || !text.trim()) return m;
+  const { sections } = parseResume(textLines(text)).master;
+  return sections?.length ? { ...m, sections } : m;
 }

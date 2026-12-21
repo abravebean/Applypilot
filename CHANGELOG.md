@@ -4,6 +4,12 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: two jobs at one employer, with the employer written once above them, left the second job with no company on your tailored resume. Each job now keeps the employer (and its city). Add your resume again to pick it up.
+- Fixed: your graduation date, GPA and honors were left off tailored resumes and printed only on the full copy. They now stay beside your school on every resume.
+- Fixed: bullet points written with "o", "◆", "➤", "❖", "▸", "✔" or "1." (common in Word templates) could be lost or read as a job title. They now stay bullets of their job.
+- Fixed: headings like "Project Experience", "Internships", "Military Experience", "Highlights", "Qualifications", "Key Achievements", "Training" and spaced-out "E X P E R I E N C E" were read as part of the section above them. Each now starts its own section.
+- Fixed: a two-column PDF resume (a sidebar beside the main column) had each row's two columns mixed into one line. Each column is now read on its own.
+- **Resumes added before Dec 21 get their own headings.** In the extension's popup, your own section headings now come back from the resume you added, with nothing to do. On the website and in the extension's setup, a one-line note asks you to choose your resume file again to keep them.
 - Fixed: a job whose dates were written in brackets, like "Summer Intern | Pine Co. (Jun 2017 - Aug 2017)", came out with a stray "( )" in its title on your resume, and the company was lost. The brackets now go with the dates.
 - **Your website stays on your resume.** A personal site or portfolio link at the top of your resume (like yourname.dev) was dropped from tailored and downloaded resumes; only LinkedIn and GitHub were kept. It is now kept and printed with your other contact details. Add your resume again to pick it up.
 - **No city names among missing keywords, and no double keywords.** A job in "Mobile, AL" no longer lists "mobile" as a keyword you're missing. A skill the posting spells two ways ("NodeJS" and "Node.js", "React.js" and "React") is now one keyword, and your resume counts as having it whichever way you wrote it, so you're never asked to add a skill you already list.

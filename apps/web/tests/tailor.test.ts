@@ -4,6 +4,7 @@ import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { isStoredResume } from '../src/client/local.ts';
 import { explainViolation, resumeProblems, tailorResume, type StoredResume } from '../src/tailor.ts';
+import { headingsNote } from '../src/resume-checks.ts';
 
 const bullets = (n: number, word: string) => Array.from({ length: n }, (_, i) => `- ${word} task ${i + 1}: handled ${10 + i} cases a week with care and accurate records for every patient visit`).join('\n');
 const RESUME = `Maria Lopez
@@ -73,5 +74,14 @@ describe('tailored resume on the website', () => {
     expect(formatMonth('2015')).toBe('2015');
     const out = await tailorResume(s, [], { title: 'Registered Nurse', description: '' }, renderResumePdf);
     expect(out.ok).toBe(true);
+  });
+});
+
+describe('a resume saved before it kept its own headings', () => {
+  it('asks once, in one line, for the file again; a resume with its headings gets no such line', () => {
+    const now = stored().master;
+    expect(headingsNote(now)).toBe('');
+    const { sections: _, ...old } = now;
+    expect(headingsNote(old)).toBe('Added your resume from a file before December 21, 2026? Choose the file again so tailored resumes keep your own section headings, like Clubs or Volunteering.');
   });
 });

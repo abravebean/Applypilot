@@ -1,5 +1,5 @@
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
-import { parseResume, pdfLines, textLines } from '@applypilot/core/onboard/parse-resume.ts';
+import { parseResume, pdfLines, textLines, withOwnSections } from '@applypilot/core/onboard/parse-resume.ts';
 import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.ts';
 import { getConfig } from '../profile.ts';
@@ -20,7 +20,8 @@ const getAdds = async () => ((await chrome.storage.local.get(ADDS))[ADDS] as Res
 async function baseConfig(resume: ScanResume): Promise<TailorConfig> {
   const full = await getConfig(chromeKV);
   if (full) return full;
-  const master = resume.master ?? parseResume(textLines(resume.text)).master;
+  // Saved before it kept its own headings: they come back from the resume's saved text.
+  const master = resume.master ? withOwnSections(resume.master, resume.text) : parseResume(textLines(resume.text)).master;
   try {
     return tailorConfig(master, master.experience.map((e) => e.title));
   } catch {
