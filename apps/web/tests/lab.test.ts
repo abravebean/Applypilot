@@ -102,6 +102,13 @@ describe('mission', () => {
     expect(m.evidence.units[m.evidence.pairs[i]!.unit!]!.text).toBe('RN license (Texas)');
   });
 
+  it("the employer's name is never a missing keyword or skill to add", () => {
+    const description = 'Requirements:\n- Expert SQL and Python\n- Experience with Datadog dashboards\n- Datadog monitoring for the Datadog Cloud team';
+    const m = runMission(jobOf('data', { company: 'Datadog', description }), personOf('data'), { today: TODAY });
+    expect(m.asked.map((a) => a.skill)).not.toContain('datadog');
+    expect(m.keywords.missing.filter((k) => /datadog|cloud/.test(k))).toEqual([]);
+  });
+
   it('years asked are checked against the role dates, and too few is a gap, never padded', () => {
     const m = runMission(jobOf('data', { description: 'Requirements:\n- 9+ years of analytics experience\n- Expert SQL' }), personOf('data'), { today: TODAY });
     const i = m.evidence.reqs.findIndex((r) => /9\+ years/.test(r.text));

@@ -258,6 +258,13 @@ export function draftFromEdit(prev: MasterResume, f: StartResumeInput, now = new
   }
 
   const schools = new Map(prev.education.map((e) => [eduLine(e), e]));
+  // The resume's own sections stay as they were; a saved job keeps its place under its heading even if its id changed.
+  const idFor = new Map<string, string>();
+  d.master.experience.forEach((e, i) => {
+    const was = prev.experience[rows[i]!];
+    if (was) idFor.set(was.id, e.id);
+  });
+  const sections = prev.sections?.map((s) => (s.kind === 'experience' ? { ...s, items: (s.items ?? []).flatMap((id) => (idFor.has(id) ? [idFor.get(id)!] : [])) } : s));
   // The summary the form showed is the one that changes.
   const shown = prev.summaries.find((x) => x.approved) ?? prev.summaries[0];
   const typedSummary = d.master.summaries[0]!.text;
@@ -275,6 +282,7 @@ export function draftFromEdit(prev: MasterResume, f: StartResumeInput, now = new
       projects: prev.projects,
       certifications: prev.certifications,
       education: d.master.education.map((e) => schools.get(e.line) ?? e),
+      ...(sections ? { sections } : {}),
     },
   };
 }

@@ -213,7 +213,7 @@ function resumeText(): string {
 function keywordsBox(d: Detail): string {
   const text = resumeText();
   if (!text || !d.description) return '';
-  const k = keywordScan(text, d.description, d.title);
+  const k = keywordScan(text, d.description, d.title, d.company);
   return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords <span class="muted small">${k.score}% match</span></h2>
 ${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.map((w) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}">+ ${esc(w)}</button></li>`).join('')}</ul>` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
 <form class="kw-add" id="kw-form" hidden><p class="small"><strong>Where did you use <span id="kw-name"></span>?</strong></p>

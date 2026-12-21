@@ -40,7 +40,9 @@ ITIL Foundation Certificate`),
     const { pdf, pages } = await renderResumePdf(full);
     expect(pages).toBe(1);
     const lines = await text(pdf);
-    for (const want of ['Sam Park', 'PROFESSIONAL SUMMARY', 'SKILLS', 'WORK EXPERIENCE', 'PROJECTS', 'CERTIFICATIONS & EDUCATION', 'Languages: Python, SQL', 'Bean Cafe | 2018 – 2020', 'ITIL Foundation Certificate', 'State University, B.S. Biology | 2019']) expect(lines).toContain(want);
+    // The resume's own headings, each section apart (Education and Certifications are not merged).
+    expect(lines.filter((l) => /^[A-Z ]+$/.test(l))).toEqual(['SUMMARY', 'SKILLS', 'EXPERIENCE', 'PROJECTS', 'EDUCATION', 'CERTIFICATIONS']);
+    for (const want of ['Sam Park', 'Languages: Python, SQL', 'Bean Cafe | 2018 – 2020', 'ITIL Foundation Certificate', 'State University, B.S. Biology | 2019']) expect(lines).toContain(want);
     for (const b of m.experience.flatMap((e) => e.bullets)) expect(lines.some((l) => l.endsWith(b.text))).toBe(true);
     // The file is one a resume reader (ours, like an employer's) can read back.
     const back = parseResume(await pdfLines(pdf.slice())).master;
@@ -52,6 +54,21 @@ ITIL Foundation Certificate`),
     const m = draftFromForm({ name: 'Jordan Reyes', email: '', phone: '', location: '', summary: '', jobs: [{ title: 'Cashier', company: 'Corner Mart', location: '', start: '', end: '', now: false, did: 'Ran the register' }, { title: 'Volunteer', company: '', location: '', start: '2020', end: '', now: false, did: 'Sorted donations' }], education: '', skills: '' }).master;
     const lines = await text((await renderResumePdf(fullResume(m))).pdf);
     expect(lines).toEqual(['Jordan Reyes', 'WORK EXPERIENCE', 'Cashier', 'Corner Mart', '• Ran the register', 'Volunteer', '2020', '• Sorted donations']);
+  });
+
+  it('keeps every contact link from the top of the resume, once each', async () => {
+    const m = parseResume(
+      textLines(`Riley Quinn
+Denver, CO | riley.quinn@example.com | 303-555-0142 | linkedin.com/in/rileyquinn | github.com/rquinn | https://rileyquinn.dev
+SUMMARY
+QA analyst who writes clear bug reports.
+EXPERIENCE
+QA Analyst | Bluebird Labs | Mar 2021 - Present
+- Wrote 300 test cases for bluebird.io`),
+    ).master;
+    expect(m.contact).toMatchObject({ linkedin: 'linkedin.com/in/rileyquinn', github: 'github.com/rquinn', website: 'rileyquinn.dev' });
+    const lines = await text((await renderResumePdf(fullResume(m))).pdf);
+    expect(lines[1]).toBe('Denver, CO | 303-555-0142 | riley.quinn@example.com | linkedin.com/in/rileyquinn | github.com/rquinn | rileyquinn.dev');
   });
 
   it('never fails on a resume with no summary entry at all', () => {

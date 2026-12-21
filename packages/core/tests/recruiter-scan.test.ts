@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scan } from '../src/ranking/keyword-scan.ts';
 import { extractTerms, normalizeText, recruiterScan } from '../src/ranking/recruiter-scan.ts';
 
 const JOB = `What you bring
@@ -59,6 +60,62 @@ describe('what counts as a keyword', () => {
     expect(normalizeText("Valid driver's license")).toBe('valid drivers license');
     const r = recruiterScan('', "Requirements\n- Valid driver's license", 'Drivers license, clean record', '');
     expect(r.missing).toEqual([]);
+  });
+});
+
+// A made-up employer. Its name, and its product named after it, used to come back as "missing keywords", and a tap
+// on "+ acme" (or "What if I had all") put the company's name in the person's skills.
+const ACME = `Acme Corp is a leading logistics platform. At Acme, we move freight.
+About the role
+You will own Acme Cloud quality.
+Responsibilities
+- Test the Acme Cloud dashboard with Selenium and JavaScript
+- Build pipelines in Jenkins for Acme Cloud
+Requirements
+- 3+ years of QA with Selenium
+- Experience with Acme products is a plus
+- Tools: Acme, Postman, Jira, SQL`;
+
+describe('places and spellings', () => {
+  it('a city the posting names as a place is not a keyword, even when the word is one elsewhere', () => {
+    const posting = 'We are hiring in Mobile, AL and Phoenix, Arizona.\nRequirements\n- Python and SQL\n- Work from our Mobile office';
+    expect(extractTerms('', posting).map((t) => t.term)).not.toContain('mobile');
+    // Mobile the skill still counts.
+    expect(extractTerms('', 'Requirements\n- Mobile and web testing with Appium').map((t) => t.term)).toContain('mobile');
+  });
+
+  it('one skill spelled two ways is one keyword, matched by either spelling', () => {
+    const posting = 'Requirements\n- NodeJS, React.js, PostgreSQL\n- Experience with React and Node.js services';
+    const r = scan('Built Node.js APIs with React.', posting);
+    const all = [...r.matched, ...r.missing];
+    expect(all.filter((t) => /node/.test(t))).toHaveLength(1);
+    expect(all.filter((t) => /^react/.test(t))).toHaveLength(1);
+    expect(r.missing.filter((t) => /node|react/.test(t))).toEqual([]);
+  });
+});
+
+describe('the employer is never a keyword', () => {
+  const missing = (posting: string, company: string) => scan('Tester who used Python.', posting, 'QA Analyst', company).missing;
+
+  it("the company's name, its words and a product named after it are left out", () => {
+    const m = missing(ACME, 'Acme Corp');
+    expect(m.filter((t) => /acme|cloud/.test(t))).toEqual([]);
+    // What the posting really asks for is still there.
+    expect(m).toEqual(expect.arrayContaining(['selenium', 'jenkins', 'postman', 'jira', 'sql']));
+    // The extension knows only the tab's title, which on Greenhouse names the employer.
+    expect(scan('Tester.', ACME, 'Job Application for QA Analyst at Acme Corp').missing.filter((t) => /acme|cloud/.test(t))).toEqual([]);
+  });
+
+  it('works with a several-word name and a possessive', () => {
+    const posting = `Requirements\n- Blue Harbor's Harbor Pay app, Python, Excel, Tableau\n- Blue Harbor Pay reporting in Tableau\n- Harbor Pay reporting`;
+    const m = missing(posting, 'Blue Harbor Financial, Inc.');
+    expect(m.filter((t) => /harbor|blue/.test(t))).toEqual([]);
+    expect(m).toEqual(expect.arrayContaining(['excel', 'tableau']));
+  });
+
+  it('a dictionary tool that is the employer itself is left out too', () => {
+    const posting = 'Requirements\n- Experience with Datadog dashboards and Python\n- Datadog monitoring';
+    expect(missing(posting, 'Datadog')).not.toContain('datadog');
   });
 });
 

@@ -31,6 +31,17 @@ Bean Cafe, Austin, TX | Jun 2015 - Dec 2018
     expect(warnings(text).join(' ')).not.toMatch(/company/);
   });
 
+  it('dates in brackets leave no empty brackets behind in the title or employer', () => {
+    const text = `Summer Intern | Pine Co. (Jun 2017 - Aug 2017)
+- Filed reports
+Cashier, Corner Mart [2015 - 2016]
+- Ran the register`;
+    const got = roles(text);
+    expect(got[0]).toEqual(['Summer Intern', 'Pine Co.', null, '2017-06', '2017-08']);
+    expect(got[1]![0]).toBe('Cashier, Corner Mart');
+    expect(got.flat().join(' ')).not.toMatch(/[([]\s*[)\]]/);
+  });
+
   it('pasted two-column layout (wide gaps between columns) keeps the columns apart', () => {
     const text = `Software Engineer\t\tJun 2020 – Present
 Acme Corp      San Francisco, CA

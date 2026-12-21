@@ -233,6 +233,24 @@ export type Answers = z.infer<typeof AnswersSchema>;
 // ---------------------------------------------------------------- master-resume.yaml
 const BulletSchema = z.object({ id: z.string(), text: z.string().min(1) });
 
+/** What a resume section holds; the heading is the person's own words. */
+export const SECTION_KINDS = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'other'] as const;
+export type SectionKind = (typeof SECTION_KINDS)[number];
+/** A line of a section that only the section holds (Clubs, Volunteering, Activities): verbatim, a bullet or not. */
+export const SectionLineSchema = z.object({ text: z.string().min(1), bullet: z.boolean().optional() });
+/**
+ * One section of the resume as the person wrote it: their heading, in their order. `items` points at what the
+ * other fields hold (experience and project ids, skill categories, education lines, certifications); `lines` are
+ * the section's own lines when nothing else holds them (kind "other").
+ */
+export const ResumeSectionSchema = z.object({
+  heading: z.string(),
+  kind: z.enum(SECTION_KINDS),
+  items: z.array(z.string()).optional(),
+  lines: z.array(SectionLineSchema).optional(),
+});
+export type ResumeSection = z.infer<typeof ResumeSectionSchema>;
+
 export const MasterResumeSchema = z.object({
   contact: z.object({
     name: z.string(),
@@ -242,6 +260,8 @@ export const MasterResumeSchema = z.object({
     email: z.string(),
     linkedin: z.string().optional(),
     github: z.string().optional(),
+    /** A personal site or portfolio from the top of the resume, as written there. */
+    website: z.string().optional(),
   }),
   summaries: z
     .array(z.object({ id: z.string(), approved: z.boolean(), text: z.string() }))
@@ -270,5 +290,7 @@ export const MasterResumeSchema = z.object({
     .default([]),
   certifications: z.array(z.string()).default([]),
   education: z.array(z.object({ line: z.string(), detail: z.string().optional() })),
+  /** The resume's sections in its own order and words. Absent on resumes saved before it existed. */
+  sections: z.array(ResumeSectionSchema).optional(),
 });
 export type MasterResume = z.infer<typeof MasterResumeSchema>;
