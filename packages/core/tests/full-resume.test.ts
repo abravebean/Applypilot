@@ -40,7 +40,9 @@ ITIL Foundation Certificate`),
     const { pdf, pages } = await renderResumePdf(full);
     expect(pages).toBe(1);
     const lines = await text(pdf);
-    for (const want of ['Sam Park', 'PROFESSIONAL SUMMARY', 'SKILLS', 'WORK EXPERIENCE', 'PROJECTS', 'CERTIFICATIONS & EDUCATION', 'Languages: Python, SQL', 'Bean Cafe | 2018 – 2020', 'ITIL Foundation Certificate', 'State University, B.S. Biology | 2019']) expect(lines).toContain(want);
+    // The resume's own headings, each section apart (Education and Certifications are not merged).
+    expect(lines.filter((l) => /^[A-Z ]+$/.test(l))).toEqual(['SUMMARY', 'SKILLS', 'EXPERIENCE', 'PROJECTS', 'EDUCATION', 'CERTIFICATIONS']);
+    for (const want of ['Sam Park', 'Languages: Python, SQL', 'Bean Cafe | 2018 – 2020', 'ITIL Foundation Certificate', 'State University, B.S. Biology | 2019']) expect(lines).toContain(want);
     for (const b of m.experience.flatMap((e) => e.bullets)) expect(lines.some((l) => l.endsWith(b.text))).toBe(true);
     // The file is one a resume reader (ours, like an employer's) can read back.
     const back = parseResume(await pdfLines(pdf.slice())).master;

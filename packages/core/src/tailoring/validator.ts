@@ -1,4 +1,5 @@
 import type { MasterResume, Rules } from '../config/schema.ts';
+import { pageSections, resumeSections, STANDARD_HEADINGS } from './layout.ts';
 import type { TailoredResume } from './types.ts';
 
 /**
@@ -18,6 +19,7 @@ export type ViolationRule =
   | 'untraceable_project'
   | 'untraceable_certification'
   | 'education_line'
+  | 'untraceable_section'
   | 'forbidden_term'
   | 'forbidden_pattern'
   | 'degree_claim'
@@ -54,6 +56,7 @@ export function fromMaster(master: MasterResume): TailoredResume {
     projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, bullets: p.bullets.map((b) => ({ ...b })) })),
     certifications: [...master.certifications],
     education: master.education.map((e) => e.line),
+    sections: pageSections(master),
   };
 }
 
@@ -67,6 +70,7 @@ export function fullResume(master: MasterResume): TailoredResume {
   return {
     ...fromMaster({ ...master, summaries: [{ ...summary, approved: true }] }),
     education: master.education.map((e) => (e.detail ? `${e.line} | ${e.detail}` : e.line)),
+    sections: pageSections(master, { details: true }),
   };
 }
 
@@ -80,6 +84,7 @@ export function resumeText(r: TailoredResume): string {
     ...r.projects.flatMap((p) => [p.name, p.url ?? '', ...p.bullets.map((b) => b.text)]),
     ...r.certifications,
     ...r.education,
+    ...(r.sections ?? []).flatMap((s) => [s.heading, ...(s.kind === 'other' ? (s.lines ?? []).map((l) => l.text) : [])]),
   ].join('\n');
 }
 
@@ -154,6 +159,23 @@ export function validateResume(r: TailoredResume, master: MasterResume, rules: R
     // No fixed line set (most people): every education line must come from the master resume.
     const lines = new Set(master.education.map((e) => e.line));
     for (const e of r.education) if (!lines.has(e)) add('education_line', `"${e}" is not in the master resume`);
+  }
+
+  // sections: the resume's own headings, and only lines the resume holds under them
+  if (r.sections) {
+    const own = resumeSections(master);
+    const headings = new Set([...own.map((s) => s.heading), ...Object.values(STANDARD_HEADINGS)]);
+    const otherLines = new Set(own.flatMap((s) => (s.lines ?? []).map((l) => l.text)));
+    const listLines = new Set([
+      ...master.certifications,
+      ...master.education.flatMap((e) => [e.line, ...(e.detail ? [`${e.line} | ${e.detail}`] : [])]),
+      ...(rules.required_education_line ? [rules.required_education_line] : []),
+    ]);
+    for (const s of r.sections) {
+      if (!headings.has(s.heading)) add('untraceable_section', `heading "${s.heading}"`);
+      const allowed = s.kind === 'other' ? otherLines : listLines;
+      for (const l of s.lines ?? []) if (!allowed.has(l.text)) add('untraceable_section', `${s.heading}: "${l.text.slice(0, 80)}"`);
+    }
   }
 
   // rules over the whole page

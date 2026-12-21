@@ -9,6 +9,7 @@
  */
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { findSkills, withImplied, type SkillDef } from '@applypilot/core/ranking/skills.ts';
+import { pageSections } from '@applypilot/core/tailoring/layout.ts';
 import { leadWord } from '@applypilot/core/tailoring/select.ts';
 import type { TailoredResume } from '@applypilot/core/tailoring/types.ts';
 
@@ -204,6 +205,7 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
     projects: master.projects.map((p, j) => ({ id: p.id, name: p.name, url: p.url, bullets: win.picks[nRoles + j]!.map((l) => ({ id: l.id, text: l.text })) })),
     certifications: [...master.certifications],
     education: master.education.map((e) => e.line),
+    sections: pageSections(master),
   };
   return { resume, screen: screen(resume, lex, budget), leafScore: Math.round(win.score), searched, overBudget, complete, front: front.sort((a, b) => a[0] - b[0]), cloud };
 }

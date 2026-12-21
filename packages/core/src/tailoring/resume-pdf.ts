@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { pageLayout } from './layout.ts';
 import type { TailoredResume } from './types.ts';
 
 /**
@@ -104,39 +105,49 @@ export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Ar
   w.text(c.name, { font: w.f.bold, size: SIZE.name, center: true, after: 1 });
   w.text([c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github].filter(Boolean).join(' | '), { size: SIZE.contact, center: true, after: 2 });
 
-  // A part the resume doesn't have gets no heading. (A tailored resume always has all of them; the person's whole
-  // resume, downloaded as it is, may not have a summary, skills or dates yet.)
-  if (r.summary.text.trim()) {
-    w.heading('Professional Summary');
-    w.text(r.summary.text);
-  }
-  const skills = r.skills.filter((s) => s.items.length);
-  if (skills.length) {
-    w.heading('Skills');
-    for (const s of skills) w.text(`${s.category}: ${s.items.join(', ')}`);
-  }
-  if (r.experience.length) w.heading('Work Experience');
-  for (const e of r.experience) {
-    w.text(e.title, { font: w.f.bold });
-    // Only the dates the resume gives: both, one, or none.
-    const dates = [e.start, e.end].filter(Boolean).map(formatMonth).join(' – ');
-    const under = [e.company, e.location, dates].filter(Boolean).join(' | ');
-    if (under) w.text(under, { font: w.f.italic });
-    for (const b of e.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
-    w.y -= 3;
-  }
-  const projects = r.projects.filter((p) => p.bullets.length);
-  if (projects.length) {
-    w.heading('Projects');
-    for (const p of projects) {
-      w.text(p.url ? `${p.name} | ${p.url}` : p.name, { font: w.f.bold });
-      for (const b of p.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
-      w.y -= 3;
+  // Each section under the resume's own heading, in its own order (tailoring/layout.ts). A part the resume doesn't
+  // have gets no heading. (A tailored resume always has a summary, skills and dates; the person's whole resume,
+  // downloaded as it is, may not have them yet.)
+  for (const s of pageLayout(r)) {
+    const ids = new Set(s.ids ?? []);
+    if (s.kind === 'summary') {
+      if (!r.summary.text.trim()) continue;
+      w.heading(s.heading);
+      w.text(r.summary.text);
+    } else if (s.kind === 'skills') {
+      const groups = r.skills.filter((g) => ids.has(g.category) && g.items.length);
+      if (!groups.length) continue;
+      w.heading(s.heading);
+      for (const g of groups) w.text(`${g.category}: ${g.items.join(', ')}`);
+    } else if (s.kind === 'experience') {
+      const jobs = r.experience.filter((e) => ids.has(e.id));
+      if (!jobs.length) continue;
+      w.heading(s.heading);
+      for (const e of jobs) {
+        w.text(e.title, { font: w.f.bold });
+        // Only the dates the resume gives: both, one, or none.
+        const dates = [e.start, e.end].filter(Boolean).map(formatMonth).join(' – ');
+        const under = [e.company, e.location, dates].filter(Boolean).join(' | ');
+        if (under) w.text(under, { font: w.f.italic });
+        for (const b of e.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
+        w.y -= 3;
+      }
+    } else if (s.kind === 'projects') {
+      const projects = r.projects.filter((p) => ids.has(p.id) && p.bullets.length);
+      if (!projects.length) continue;
+      w.heading(s.heading);
+      for (const p of projects) {
+        w.text(p.url ? `${p.name} | ${p.url}` : p.name, { font: w.f.bold });
+        for (const b of p.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
+        w.y -= 3;
+      }
+    } else {
+      const lines = (s.lines ?? []).filter((l) => l.text.trim());
+      if (!lines.length) continue;
+      w.heading(s.heading);
+      for (const l of lines) w.text(l.text, l.bullet ? { indent: 14, bulletGlyph: true } : { font: w.f.bold });
     }
   }
-  const schooling = [...r.certifications, ...r.education].filter((l) => l.trim());
-  if (schooling.length) w.heading('Certifications & Education');
-  for (const l of schooling) w.text(l, { font: w.f.bold });
 
   const pdf = await doc.save();
   return { pdf, pages: doc.getPageCount() };

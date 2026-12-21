@@ -1,6 +1,7 @@
 import type { MasterResume } from '../config/schema.ts';
 import { askedSkills } from '../ranking/score.ts';
 import { findSkills as findSkillsBase, type SkillDef } from '../ranking/skills.ts';
+import { pageSections } from './layout.ts';
 import type { Bullet, TailoredResume } from './types.ts';
 
 /**
@@ -178,6 +179,7 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
       projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, bullets: pick(p.id, p.bullets, 2) })),
       certifications: [...master.certifications],
       education: master.education.map((e) => e.line),
+      sections: pageSections(master),
     },
     relevance,
     shorterSummaries,
@@ -218,11 +220,29 @@ export function trimOneBullet(
     ? projectCandidates.sort((a, b) => b.r - a.r || a.owner - b.owner || a.idx - b.idx).slice(1)
     : projectCandidates;
   const candidates = [...roleCandidates, ...projectPool];
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) return trimOneSectionLine(resume);
   candidates.sort((a, b) => a.r - b.r || b.size - a.size || b.owner - a.owner || b.idx - a.idx);
   const drop = candidates[0]!;
   const next: TailoredResume = structuredClone(resume);
   const list = drop.kind === 'project' ? next.projects[drop.owner]!.bullets : next.experience[drop.owner]!.bullets;
   list.splice(drop.idx, 1);
   return next;
+}
+
+/**
+ * When no job or project line is left to give up, the last bullet of the last section of the resume's own kind
+ * (Clubs, Volunteering, Activities) goes, so those sections shrink before the page gives up. Their other lines and
+ * headings stay. Null when there is none.
+ */
+function trimOneSectionLine(resume: TailoredResume): TailoredResume | null {
+  const sections = resume.sections ?? [];
+  for (let s = sections.length - 1; s >= 0; s--) {
+    const lines = sections[s]!.kind === 'other' ? (sections[s]!.lines ?? []) : [];
+    const at = lines.findLastIndex((l) => l.bullet);
+    if (at < 0) continue;
+    const next: TailoredResume = structuredClone(resume);
+    next.sections![s]!.lines!.splice(at, 1);
+    return next;
+  }
+  return null;
 }

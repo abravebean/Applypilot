@@ -126,6 +126,8 @@ const HEADINGS: Array<[RegExp, Section]> = [
   [/^((licenses?|certificates?|certifications?)( (and|&|,) (licenses?|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
   [/^((formal |higher |academic |educational )?education(al background)?|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
   [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other)$/, 'other'],
+  // Clubs, activities and the like: each is a section of its own, never part of the one above it.
+  [/^((student |campus |professional )?(clubs?|organizations?|involvement)( (and|&) (organizations|activities|clubs|leadership|involvement|societies))?|extra[- ]?curriculars?( activities)?|(relevant )?coursework|leadership( experience| roles)?( (and|&) (activities|involvement|service|volunteering))?|activities( (and|&) (honou?rs|interests|leadership|clubs|organizations|involvement|awards))?|honou?rs( (and|&) (activities|achievements))?|awards( (and|&) (activities|achievements))?|volunteer (experience (and|&) )?(leadership|activities|service)|community (engagement|outreach)|sports|athletics|interests( (and|&) activities)?)$/, 'other'],
 ];
 
 /** Case, trailing colons, numbering ("1."), surrounding punctuation and "&" vs "and" never decide whether a line is a heading. */
@@ -141,6 +143,39 @@ function headingOf(line: ResumeLine): Section | null {
     if (re.test(t)) return section === 'other' && /:\s*$/.test(line.text) ? null : section;
   }
   return null;
+}
+
+/** A heading as the resume words it, without numbering or a trailing colon ("2. Work Experience:" → "Work Experience"). */
+function headingText(text: string): string {
+  return text
+    .replace(/^[\s\d.)#*•\-–—_=]+(?=[A-Za-z])/, '')
+    .replace(/[\s:.\-–—_=*]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const isCaps = (s: string) => /[A-Z]/.test(s) && s === s.toUpperCase();
+
+/** How this resume writes its headings: all in capitals or not, and at what font size (0 when unknown or mixed). */
+function headingStyle(lines: ResumeLine[]): { caps: boolean; size: number } {
+  const known = lines.filter((l) => headingOf(l));
+  const sizes = new Set(known.map((l) => l.size));
+  return { caps: known.length >= 2 && known.every((l) => isCaps(headingText(l.text))), size: sizes.size === 1 ? [...sizes][0]! : 0 };
+}
+
+/**
+ * A heading the list above doesn't know ("SCHOLARSHIPS", "MILITARY SERVICE"), so its lines aren't read as part of
+ * the section before it. Only on a resume whose headings are all in capitals, for a short line in capitals at the
+ * headings' size that names no job or employer. Never inside experience or projects, where an employer in capitals
+ * ("NASA") would otherwise take its bullets away from the job.
+ */
+function looksLikeHeading(line: ResumeLine, style: { caps: boolean; size: number }): boolean {
+  if (!style.caps || BULLET.test(line.text)) return false;
+  const t = headingText(line.text);
+  if (/:\s*$/.test(line.text)) return false; // "LANGUAGES:" over a list is a skills category
+  if (!/^[A-Z][A-Z &/'-]{3,32}$/.test(t) || t.split(/\s+/).length > 4) return false;
+  if (looksLikeTitle(t) || EMPLOYER_WORD.test(t)) return false;
+  return !style.size || line.size === style.size;
 }
 
 // A document title at the top of a CV: never a person's name.
@@ -319,20 +354,24 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const linkedin = all.match(LINKEDIN)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
   const github = all.match(GITHUB)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
 
-  // Split into sections; everything before the first heading is the header (name + contact).
-  const sections = new Map<Section, ResumeLine[]>();
+  // Split into sections, each under its own heading and in the resume's order; everything before the first heading is
+  // the header (name + contact). Two headings of one kind ("Work Experience", "Research Experience") stay two sections.
+  const runs: Array<{ heading: string; kind: Section; lines: ResumeLine[] }> = [];
   const head: ResumeLine[] = [];
-  let current: Section | null = null;
+  const style = headingStyle(lines);
   for (const line of lines) {
-    const h = headingOf(line);
+    const current = runs.at(-1);
+    const h = headingOf(line) ?? (current && current.kind !== 'experience' && current.kind !== 'projects' && looksLikeHeading(line, style) ? 'other' : null);
     if (h) {
-      current = h;
-      if (!sections.has(h)) sections.set(h, []);
+      runs.push({ heading: headingText(line.text), kind: h, lines: [] });
       continue;
     }
-    if (current) sections.get(current)!.push(line);
+    if (current) current.lines.push(line);
     else head.push(line);
   }
+  const sections = new Map<Section, ResumeLine[]>();
+  for (const run of runs) sections.set(run.kind, [...(sections.get(run.kind) ?? []), ...run.lines]);
+  const layout: NonNullable<MasterResume['sections']> = [];
 
   // The name is the biggest line of the header that isn't a document title ("Curriculum Vitae"), contact line or link.
   const candidates = head.filter((l) => !DOC_TITLE.test(l.text.trim()) && !EMAIL.test(l.text) && !/^(https?:\/\/|www\.)/i.test(l.text));
@@ -355,23 +394,27 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
 
   // Skills: "Category: a, b, c" lines; a line without a category continues the previous one (it wrapped).
   // Items split on commas/semicolons outside parentheses, so "mobile testing (iOS, Android)" stays whole.
-  const rawSkills: Array<{ category: string; text: string }> = [];
-  for (const line of sections.get('skills') ?? []) {
-    const text = line.text.replace(BULLET, '');
-    const m = text.match(/^([^:,()]{2,40}):\s*(.+)$/);
-    if (m) rawSkills.push({ category: m[1]!.trim(), text: m[2]! });
-    else if (rawSkills.length && !BULLET.test(line.text)) rawSkills[rawSkills.length - 1]!.text += ` ${text}`;
-    else rawSkills.push({ category: 'Skills', text });
-  }
   const skills: MasterResume['skills'] = [];
-  for (const { category, text } of rawSkills) {
-    const items = splitOutsideParens(text).filter((x) => x.length <= 100);
-    if (!items.length) continue;
-    const existing = skills.find((x) => x.category === category);
-    if (existing) existing.items.push(...items);
-    else skills.push({ category, items });
-  }
-  if (!skills.length) warnings.push('No skills section found.');
+  const skillCategories = (run: ResumeLine[]): string[] => {
+    const rawSkills: Array<{ category: string; text: string }> = [];
+    for (const line of run) {
+      const text = line.text.replace(BULLET, '');
+      const m = text.match(/^([^:,()]{2,40}):\s*(.+)$/);
+      if (m) rawSkills.push({ category: m[1]!.trim(), text: m[2]! });
+      else if (rawSkills.length && !BULLET.test(line.text)) rawSkills[rawSkills.length - 1]!.text += ` ${text}`;
+      else rawSkills.push({ category: 'Skills', text });
+    }
+    const categories: string[] = [];
+    for (const { category, text } of rawSkills) {
+      const items = splitOutsideParens(text).filter((x) => x.length <= 100);
+      if (!items.length) continue;
+      const existing = skills.find((x) => x.category === category);
+      if (existing) existing.items.push(...items);
+      else skills.push({ category, items });
+      if (!categories.includes(category)) categories.push(category);
+    }
+    return categories;
+  };
 
   // Experience: header lines carry title / company / location / dates.
   const experience: MasterResume['experience'] = [];
@@ -382,40 +425,49 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     usedIds.add(id);
     return id;
   };
-  for (const b of blocks(sections.get('experience') ?? [])) {
-    const headerText = b.header.join(' | ');
-    const range = headerText.match(RANGE);
-    const { title, company, location: loc, runTogether } = roleHeader(headerText.replace(RANGE, ' '));
-    const label = `${title || '?'} at ${company || '?'}`;
-    if (!range) warnings.push(`${label}: no date range found; enter its start and end below.`);
-    if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
-    else if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
-    if (!b.bullets.length) {
-      warnings.push(`${label}: no bullet points found under this role; it was left out.`);
-      continue;
+  const roles = (run: ResumeLine[]): string[] => {
+    const ids: string[] = [];
+    for (const b of blocks(run)) {
+      const headerText = b.header.join(' | ');
+      const range = headerText.match(RANGE);
+      const { title, company, location: loc, runTogether } = roleHeader(headerText.replace(RANGE, ' '));
+      const label = `${title || '?'} at ${company || '?'}`;
+      if (!range) warnings.push(`${label}: no date range found; enter its start and end below.`);
+      if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
+      else if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
+      if (!b.bullets.length) {
+        warnings.push(`${label}: no bullet points found under this role; it was left out.`);
+        continue;
+      }
+      const id = uniqueId(company || title);
+      ids.push(id);
+      experience.push({
+        id,
+        title,
+        company,
+        location: loc,
+        // Left empty when the resume has no dates: the setup page asks for them instead of inventing any.
+        start: range ? toYearMonth(range[1]!) : '',
+        end: range ? toYearMonth(range[2]!) : '',
+        bullets: b.bullets.map((text, i) => ({ id: `${id}-${i + 1}`, text })),
+      });
     }
-    const id = uniqueId(company || title);
-    experience.push({
-      id,
-      title,
-      company,
-      location: loc,
-      // Left empty when the resume has no dates: the setup page asks for them instead of inventing any.
-      start: range ? toYearMonth(range[1]!) : '',
-      end: range ? toYearMonth(range[2]!) : '',
-      bullets: b.bullets.map((text, i) => ({ id: `${id}-${i + 1}`, text })),
-    });
-  }
-  if (!experience.length) warnings.push('No work experience with bullet points found.');
+    return ids;
+  };
 
   const projects: MasterResume['projects'] = [];
-  for (const b of blocks(sections.get('projects') ?? [])) {
-    const nameText = splitParts(b.header.join(' | '))[0] ?? 'Project';
-    const url = b.header.join(' ').match(/https?:\/\/\S+|(?:github\.com|gitlab\.com)\/\S+/)?.[0];
-    if (!b.bullets.length) continue;
-    const id = uniqueId(nameText);
-    projects.push({ id, name: nameText, ...(url ? { url } : {}), bullets: b.bullets.map((text, i) => ({ id: `${id}-${i + 1}`, text })) });
-  }
+  const projectsOf = (run: ResumeLine[]): string[] => {
+    const ids: string[] = [];
+    for (const b of blocks(run)) {
+      const nameText = splitParts(b.header.join(' | '))[0] ?? 'Project';
+      const url = b.header.join(' ').match(/https?:\/\/\S+|(?:github\.com|gitlab\.com)\/\S+/)?.[0];
+      if (!b.bullets.length) continue;
+      const id = uniqueId(nameText);
+      ids.push(id);
+      projects.push({ id, name: nameText, ...(url ? { url } : {}), bullets: b.bullets.map((text, i) => ({ id: `${id}-${i + 1}`, text })) });
+    }
+    return ids;
+  };
 
   // Education and certifications: one line each, kept verbatim.
   const DEGREE_WORDS = /\b(b\.?s\.?c?|b\.?a|m\.?s\.?c?|m\.?a|bsn|msn|associate'?s?|degree|major|minor|gpa|coursework)\b/i;
@@ -424,12 +476,14 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const education: MasterResume['education'] = [];
   // A line that only carries dates, a GPA or an honor belongs to the school or degree line above it.
   const EDU_DETAIL = new RegExp(`^(?:\\(?(?:expected|anticipated|class of|graduat\\w*)?[:\\s]*(?:${DATE})(?:\\s*(?:–|—|-|to)\\s*(?:${DATE}|present|current))?\\)?|gpa[:\\s].*|(?:cum laude|magna cum laude|summa cum laude|dean.s list.*|honors.*))$`, 'i');
-  for (const section of ['education', 'certifications'] as const) {
-    for (const line of sections.get(section) ?? []) {
+  const schooling = (section: 'education' | 'certifications', run: ResumeLine[]): string[] => {
+    const items: string[] = [];
+    // Dates or a GPA join the school line above them in this section, never one in another section.
+    let last: MasterResume['education'][number] | null = null;
+    for (const line of run) {
       // Columns ("State University | 2019") stay apart, as in the resume's own layout.
       const text = (line.cells && !BULLET.test(line.text) ? line.cells.join(' | ') : line.text.replace(BULLET, '')).trim();
-      if (section === 'education' && education.length && EDU_DETAIL.test(text)) {
-        const last = education[education.length - 1]!;
+      if (section === 'education' && last && EDU_DETAIL.test(text)) {
         last.detail = last.detail ? `${last.detail} | ${text}` : text;
         continue;
       }
@@ -441,9 +495,31 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
         !isSchool &&
         (section === 'certifications' || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);
-      else education.push({ line: text });
+      else education.push((last = { line: text }));
+      items.push(text);
+    }
+    return items;
+  };
+
+  // Clubs, Volunteering, Activities and the like: their lines word for word, bullets marked, under their own heading.
+  const ownLines = (run: ResumeLine[]): Array<{ text: string; bullet?: boolean }> =>
+    blocks(run).flatMap((b) => [...b.header.map((text) => ({ text })), ...b.bullets.map((text) => ({ text, bullet: true }))]).filter((l) => l.text);
+
+  for (const run of runs) {
+    const { heading, kind } = run;
+    if (kind === 'summary') {
+      if (!layout.some((s) => s.kind === 'summary')) layout.push({ heading, kind });
+    } else if (kind === 'skills') layout.push({ heading, kind, items: skillCategories(run.lines) });
+    else if (kind === 'experience') layout.push({ heading, kind, items: roles(run.lines) });
+    else if (kind === 'projects') layout.push({ heading, kind, items: projectsOf(run.lines) });
+    else if (kind === 'education' || kind === 'certifications') layout.push({ heading, kind, items: schooling(kind, run.lines) });
+    else {
+      const own = run.lines.length ? ownLines(run.lines) : [];
+      if (own.length) layout.push({ heading, kind, lines: own });
     }
   }
+  if (!skills.length) warnings.push('No skills section found.');
+  if (!experience.length) warnings.push('No work experience with bullet points found.');
 
   return {
     name,
@@ -469,6 +545,7 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
       projects,
       certifications,
       education,
+      sections: layout,
     },
   };
 }
