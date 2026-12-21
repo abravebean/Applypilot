@@ -54,6 +54,15 @@ describe('interview prep', () => {
     expect(text).toContain('Tell me about yourself.');
     expect(text).toMatch(/Tell me about a time you used (BLS|ACLS|Epic)/);
     expect(await page.locator('.prep-line q').first().textContent()).toBe('Kept BLS and ACLS current and charted in Epic');
+    // Real questions live on Glassdoor: one link, new tab, the practice questions labeled as practice.
+    const gd = page.locator('#prep a[href*="glassdoor.com"]');
+    expect(await gd.count()).toBe(1);
+    expect(await gd.textContent()).toBe('Real interview questions for Hope Health on Glassdoor');
+    expect(await gd.getAttribute('href')).toBe('https://www.glassdoor.com/Interview/hope-health-interview-questions-SRCH_KE0,11.htm');
+    expect(await gd.getAttribute('target')).toBe('_blank');
+    expect(await gd.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(await page.locator('#prep .prep-sub').textContent()).toBe('Practice questions');
+    expect(text).toContain('not ones Hope Health said it will ask');
     // Marked as an interview on My jobs: the job page opens the practice right away.
     const id = new URL(page.url()).searchParams.get('id')!;
     await page.evaluate((id) => {
