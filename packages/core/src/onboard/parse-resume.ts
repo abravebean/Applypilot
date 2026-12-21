@@ -437,7 +437,8 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     for (const b of blocks(run)) {
       const headerText = b.header.join(' | ');
       const range = headerText.match(RANGE);
-      const { title, company, location: loc, runTogether } = roleHeader(headerText.replace(RANGE, ' '));
+      // Dates written in brackets ("(Jun 2017 - Aug 2017)") take their brackets with them.
+      const { title, company, location: loc, runTogether } = roleHeader(headerText.replace(RANGE, ' ').replace(/\s*[([]\s*[)\]]/g, ' ').trim());
       const label = `${title || '?'} at ${company || '?'}`;
       if (!range) warnings.push(`${label}: no date range found; enter its start and end below.`);
       if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);

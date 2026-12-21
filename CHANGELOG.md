@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: a job whose dates were written in brackets, like "Summer Intern | Pine Co. (Jun 2017 - Aug 2017)", came out with a stray "( )" in its title on your resume, and the company was lost. The brackets now go with the dates.
 - **Your website stays on your resume.** A personal site or portfolio link at the top of your resume (like yourname.dev) was dropped from tailored and downloaded resumes; only LinkedIn and GitHub were kept. It is now kept and printed with your other contact details. Add your resume again to pick it up.
 - **No city names among missing keywords, and no double keywords.** A job in "Mobile, AL" no longer lists "mobile" as a keyword you're missing. A skill the posting spells two ways ("NodeJS" and "Node.js", "React.js" and "React") is now one keyword, and your resume counts as having it whichever way you wrote it, so you're never asked to add a skill you already list.
 - **The company's own name is never offered as a keyword.** "Missing keywords" on a job page, in Mission control and in the extension could list the employer itself ("acme", "acme cloud" for a job at Acme Corp), and tapping it or "What if I had all" put the company's name in your skills. The company's name, its words and products named after it are now left out everywhere; what the posting really asks for is unchanged.
