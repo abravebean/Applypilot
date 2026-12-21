@@ -55,6 +55,31 @@ if (ccOnly) {
     }
   }
 }
+if (!ccOnly && !fromDir) lists.push(await jazzHrSeeds());
+
+/**
+ * JazzHR publishes its own sitemap of every open job (linked from the robots.txt of app.jazz.co and of each
+ * <company>.applytojob.com careers site, which only disallows /cb). The companies' addresses come from it.
+ */
+async function jazzHrSeeds(): Promise<Seed[]> {
+  const out: Seed[] = [];
+  for (let n = 0; n < 10; n++) {
+    try {
+      const res = await fetch(`https://app.jazz.co/feeds/google/xml/${n}`, { signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const found = seedsFromText(await res.text());
+      // The last page of the sitemap is an empty urlset.
+      if (found.length === 0) break;
+      out.push(...found);
+    } catch (err) {
+      console.warn(`skipped JazzHR sitemap ${n}: ${(err as Error).message}`);
+      break;
+    }
+  }
+  console.log(`JazzHR sitemap: ${new Set(out.map(seedKey)).size} boards`);
+  return out;
+}
+
 let ccCrawls = Number(process.argv.includes('--commoncrawl') ? process.argv[process.argv.indexOf('--commoncrawl') + 1] : '1');
 let backfilled: string[] = [];
 if (backfillCrawls > 0) {

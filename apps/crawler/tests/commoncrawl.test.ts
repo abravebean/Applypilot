@@ -44,6 +44,11 @@ describe('Common Crawl boards', () => {
       'hr,breezy,www)/pricing 20261201 {}',
       'de,personio,jobs,northwind)/job/101 20261201 {}',
       'com,personio,jobs,hooli)/ 20261201 {}',
+      'com,gem,jobs)/arc/am9ic 20261201 {}',
+      'com,gem,api)/job_board/v0/arc 20261201 {}',
+      'com,teamtailor,northwind)/jobs/1-qa 20261201 {}',
+      'com,teamtailor,www)/pricing 20261201 {}',
+      'com,applytojob,spruce)/apply/Zz9/Dev 20261201 {}',
       'co,lever,jobs)/robots.txt 20261201 {}',
       'com,example)/jobs.lever.co/notaboard 20261201 {}',
     ].join('\n');
@@ -58,6 +63,9 @@ describe('Common Crawl boards', () => {
       { ats: 'breezy', slug: 'acme' },
       { ats: 'personio', slug: 'northwind', host: 'northwind.jobs.personio.de' },
       { ats: 'personio', slug: 'hooli', host: 'hooli.jobs.personio.com' },
+      { ats: 'gem', slug: 'arc' },
+      { ats: 'teamtailor', slug: 'northwind' },
+      { ats: 'jazzhr', slug: 'spruce' },
     ]);
   });
 });
@@ -66,7 +74,7 @@ describe('Common Crawl backfill plan', () => {
   const have = (...ats: string[]) => ats.map((a) => ({ ats: a, slug: 'acme' }) as never);
   it('names the Common Crawl systems that have no boards yet', () => {
     const missing = missingCcSystems(have('greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr'), []);
-    expect(missing).toEqual(['breezy', 'personio']);
+    expect(missing).toEqual(['breezy', 'personio', 'gem', 'teamtailor', 'jazzhr']);
   });
   it('asks for nothing when every system has boards', () => {
     expect(missingCcSystems(have(...CC_SYSTEMS), [])).toEqual([]);

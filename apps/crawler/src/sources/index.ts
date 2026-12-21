@@ -1,3 +1,4 @@
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
@@ -5,6 +6,7 @@ import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/disco
 import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sources/lever.ts';
 import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
+import { zipState } from '../zip-state.ts';
 import type { Ats, BoardRead, Posting, Seed } from '../types.ts';
 
 /** One request at most per this many postings is the point of list-level reads: no per-job detail calls. */
@@ -350,6 +352,155 @@ async function personio(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
   return parsePersonio(text, host);
 }
 
+interface GemPost {
+  id?: string;
+  title?: string;
+  absolute_url?: string;
+  content?: string;
+  content_plain?: string;
+  first_published_at?: string;
+  location?: { name?: string } | null;
+  /** Offices carry their place as `location.name`, or as `name` on some boards. */
+  offices?: Array<{ name?: string; location?: { name?: string } | null }>;
+  /** "in_office", "hybrid" or "remote". */
+  location_type?: string;
+}
+
+/**
+ * Gem's public job board API (`api.gem.com/job_board/v0/<board>/job_posts/`): every open post with its full text,
+ * place, work arrangement and first-published date in one request. Gem sends no company name; the board name stands in.
+ */
+export function parseGem(data: GemPost[], slug: string): BoardRead {
+  const posts = Array.isArray(data) ? data : [];
+  const postings: Posting[] = [];
+  for (const p of posts) {
+    if (!p.id || !p.title) continue;
+    const remote = p.location_type === 'remote';
+    const places = [p.location?.name, ...(p.offices ?? []).map((o) => o.location?.name ?? o.name)].map((n) => n?.trim()).filter((n): n is string => Boolean(n));
+    const locations = [...new Set(places.map((l) => (p.location_type === 'hybrid' ? `${l} (hybrid)` : l)))];
+    // A remote post names the place it is open in ("Remote (United States)"), like the other readers.
+    if (remote && !locations.some((l) => /\bremote\b/i.test(l))) locations.push(`Remote (${locations[0] ?? 'unspecified'})`);
+    const date = p.first_published_at ? new Date(p.first_published_at) : null;
+    postings.push({
+      sourceJobId: p.id,
+      title: p.title,
+      locations,
+      description: p.content_plain?.trim() || htmlToText(p.content ?? ''),
+      url: p.absolute_url ?? `https://jobs.gem.com/${encodeURIComponent(slug)}/${encodeURIComponent(p.id)}`,
+      postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return { postings };
+}
+
+async function gem(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  return parseGem(await http.json<GemPost[]>(`https://api.gem.com/job_board/v0/${encodeURIComponent(seed.slug)}/job_posts/`), seed.slug);
+}
+
+const stateCodeIn = (address: string): string | null => {
+  const code = /,\s*([A-Z]{2})\b/.exec(address)?.[1];
+  return code && STATE_NAMES[code] ? code : null;
+};
+
+/**
+ * Teamtailor's public job feed (`<company>.teamtailor.com/jobs.rss`): one <item> per job with the full description,
+ * posting date, work arrangement and office. An office has a city, a ZIP and a country, and no state field.
+ */
+export function parseTeamtailor(xml: string, slug: string): BoardRead {
+  const postings: Posting[] = [];
+  const host = `${slug}.teamtailor.com`;
+  for (const item of xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? []) {
+    const id = xmlText(xmlTag(item, 'guid'));
+    const title = xmlText(xmlTag(item, 'title'));
+    if (!id || !title) continue;
+    const arrangement = xmlText(xmlTag(item, 'remoteStatus')).toLowerCase();
+    const hybrid = arrangement === 'hybrid';
+    const places: string[] = [];
+    for (const loc of item.match(/<tt:location(?:\s[^>]*)?>[\s\S]*?<\/tt:location>/gi) ?? []) {
+      const city = xmlText(xmlTag(loc, 'tt:city')) || xmlText(xmlTag(loc, 'tt:name'));
+      const country = xmlText(xmlTag(loc, 'tt:country'));
+      // The feed has no state field: it comes from a US ZIP code, else from a state's letters after a comma in the address.
+      // The address's words are not read for a state name: "Port Washington Rd" is a street, not Washington.
+      const isUs = /^(united states|usa|us)$/i.test(country);
+      const state = isUs ? zipState(xmlText(xmlTag(loc, 'tt:zip'))) ?? stateCodeIn(xmlText(xmlTag(loc, 'tt:address'))) : null;
+      const place = [city, state ? STATE_NAMES[state] : '', country].filter(Boolean).join(', ');
+      if (place) places.push(hybrid ? `${place} (hybrid)` : place);
+    }
+    const remote = arrangement === 'fully' || arrangement === 'remote';
+    const locations = [...new Set(places)];
+    if (remote) locations.push(`Remote (${/,\s*([^,()]+)(?: \(hybrid\))?$/.exec(places[0] ?? '')?.[1] ?? 'unspecified'})`);
+    // The feed links to the company's own careers domain when it has one; the same path on its Teamtailor host reaches the job.
+    let url = `https://${host}/jobs`;
+    try {
+      const link = new URL(xmlText(xmlTag(item, 'link')));
+      url = `https://${host}${link.pathname}`;
+    } catch {
+      // Without a usable link the job is dropped by the link check.
+      url = '';
+    }
+    const date = new Date(xmlText(xmlTag(item, 'pubDate')));
+    postings.push({
+      sourceJobId: id,
+      title,
+      locations,
+      description: htmlToText(xmlText(xmlTag(item, 'description'))),
+      url,
+      postedAt: Number.isNaN(date.getTime()) ? null : date.toISOString(),
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return { postings };
+}
+
+async function teamtailor(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const url = `https://${seed.slug}.teamtailor.com/jobs.rss`;
+  const res = await http.request(url, { headers: { Accept: 'application/rss+xml, application/xml, text/xml' } });
+  const text = await res.text();
+  // A name Teamtailor doesn't know answers with its HTML 404 page, not a feed: that board doesn't exist (or no longer does).
+  if (!/<rss[\s>]/i.test(text)) throw new HttpError(404, url, 'not a Teamtailor job feed');
+  return parseTeamtailor(text, seed.slug);
+}
+
+/**
+ * JazzHR's public careers page (`<company>.applytojob.com/apply`): the title, place and link of every opening.
+ * There is no JSON or XML feed per company, so this reads the page every visitor sees; it has no description or date.
+ */
+export function parseJazzHr(html: string): BoardRead {
+  const attr = (re: RegExp) => htmlToText(re.exec(html)?.[1] ?? '').trim();
+  const company = attr(/<script type="application\/ld\+json">\s*\{[^}]*"@type":\s*"Organization",\s*"name":\s*"([^"]+)"/i) || attr(/<meta property="og:title" content="([^"]+?)\s+-\s+Career Page"/i);
+  const postings: Posting[] = [];
+  for (const block of html.match(/<li class="list-group-item">[\s\S]*?<\/li>\s*<\/ul>\s*<\/li>/gi) ?? []) {
+    const link = /<h3[^>]*list-group-item-heading[^>]*>\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    const code = /\/apply\/([A-Za-z0-9]+)(?:\/|$)/.exec(link?.[1] ?? '')?.[1];
+    const title = htmlToText(link?.[2] ?? '').trim();
+    if (!link || !code || !title) continue;
+    const raw = htmlToText(/fa-map-marker'?"?><\/i>([\s\S]*?)<\/li>/i.exec(block)?.[1] ?? '').trim();
+    // Some companies write only the state's letters ("NJ"), which says nothing to a reader of the place.
+    const place = STATE_NAMES[raw] ?? raw;
+    const remote = /\bremote\b/i.test(place);
+    postings.push({
+      sourceJobId: code,
+      title,
+      locations: place ? [place] : [],
+      description: '',
+      url: link[1]!.replace(/&amp;/g, '&'),
+      postedAt: null,
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return { ...(company ? { company } : {}), postings };
+}
+
+async function jazzhr(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const url = `https://${seed.slug}.applytojob.com/apply`;
+  const res = await http.request(url, { headers: { Accept: 'text/html' } });
+  const html = await res.text();
+  // A name JazzHR doesn't know answers with a page that has no job list at all: no such board.
+  if (!/resumator-jobboard|job-board-list/i.test(html)) throw new HttpError(404, url, 'not a JazzHR careers page');
+  return parseJazzHr(html);
+}
+
 interface WorkdayList {
   total: number;
   jobPostings: Array<{ title: string; externalPath: string; locationsText?: string; postedOn?: string; remoteType?: string }>;
@@ -399,6 +550,9 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   bamboohr,
   breezy,
   personio,
+  gem,
+  teamtailor,
+  jazzhr,
   workday,
 };
 
@@ -424,6 +578,12 @@ export function hostOf(seed: Seed): string {
     case 'personio':
       // .de and .com are separate services, so each gets its own lane.
       return /\.personio\.com$/i.test(seed.host ?? '') ? 'jobs.personio.com' : 'jobs.personio.de';
+    case 'gem':
+      return 'api.gem.com';
+    case 'teamtailor':
+      return 'teamtailor.com';
+    case 'jazzhr':
+      return 'applytojob.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }

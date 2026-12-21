@@ -1,0 +1,138 @@
+[
+ {
+  "absolute_url": "https://jobs.gem.com/arc/am9icG9zdDrJpC74mRPviC_b_YJFuWHR",
+  "content": "<div><strong>About the Role</strong></div><div><br></div><div>At <a href=\"https://tryarc.com\" rel=\"noopener noreferrer\" target=\"_blank\">Arc</a>, we are on a mission to amplify employees at local businesses using AI. With years of experience building and scaling commerce tools for businesses—from farmers markets and neighborhood coffee shops to global retailers, restaurant chains, and major sports ",
+  "content_plain": "About the Role\nAt \nArc\n, we are on a mission to amplify employees at local businesses using AI. With years of experience building and scaling commerce tools for businesses—from farmers markets and neighborhood coffee shops to global retailers, restaurant chains, and major sports venues—we know how to deliver mission‑critical technology that integrates easily, delights customers, and works every ti",
+  "created_at": "2026-07-16T13:46:39.554Z",
+  "departments": [
+   {
+    "child_ids": [],
+    "id": "ZGVwdDoK4Dgpcj8x4fuV1wojgbBj",
+    "name": "Engineering",
+    "parent_id": null
+   }
+  ],
+  "employment_type": "full_time",
+  "first_published_at": "2026-07-16T13:46:54.743Z",
+  "id": "am9icG9zdDrJpC74mRPviC_b_YJFuWHR",
+  "internal_job_id": "am9iOhz6mYh_g9S5Q6e_4junZxQ",
+  "location": {
+   "name": "United States - Remote"
+  },
+  "location_type": "remote",
+  "offices": [
+   {
+    "child_ids": [],
+    "child_office_external_ids": [],
+    "id": "bG9jOm-iIVu5nHuw7h8LqFa9ddA",
+    "location": {
+     "name": "United States - Remote"
+    },
+    "name": "US",
+    "parent_id": null,
+    "parent_office_external_id": null
+   },
+   {
+    "child_ids": [],
+    "child_office_external_ids": [],
+    "id": "bG9jOmp9dURBaiN8mieJvwR93x0",
+    "location": {
+     "name": "Canada - Remote"
+    },
+    "name": "Canada",
+    "parent_id": null,
+    "parent_office_external_id": null
+   }
+  ],
+  "requisition_id": "R2",
+  "title": "Senior Software Engineer",
+  "updated_at": "2026-07-16T14:19:21.472Z"
+ },
+ {
+  "absolute_url": "https://jobs.gem.com/arc/am9icG9zdDq6a-ysdUFqsRQ-RDyIuTd6",
+  "content": "<div><strong>About the Role</strong></div><div><br></div><div>At <a href=\"https://tryarc.com\" rel=\"noopener noreferrer\" target=\"_blank\">Arc</a>, we are on a mission to amplify employees at local businesses using AI. With years of experience building and scaling commerce tools for businesses—from farmers markets and neighborhood coffee shops to global retailers, restaurant chains, and major sports ",
+  "content_plain": "About the Role\nAt \nArc\n, we are on a mission to amplify employees at local businesses using AI. With years of experience building and scaling commerce tools for businesses—from farmers markets and neighborhood coffee shops to global retailers, restaurant chains, and major sports venues—we know how to deliver mission‑critical technology that integrates easily, delights customers, and works every ti",
+  "created_at": "2026-07-16T13:51:09.364Z",
+  "departments": [
+   {
+    "child_ids": [],
+    "id": "ZGVwdDoK4Dgpcj8x4fuV1wojgbBj",
+    "name": "Engineering",
+    "parent_id": null
+   }
+  ],
+  "employment_type": "full_time",
+  "first_published_at": "2026-07-16T13:51:25.409Z",
+  "id": "am9icG9zdDq6a-ysdUFqsRQ-RDyIuTd6",
+  "internal_job_id": "am9iOtp8iipvqiTsgC0I1p1Bx0Y",
+  "location": {
+   "name": "United States - Remote"
+  },
+  "location_type": "remote",
+  "offices": [
+   {
+    "child_ids": [],
+    "child_office_external_ids": [],
+    "id": "bG9jOm-iIVu5nHuw7h8LqFa9ddA",
+    "location": {
+     "name": "United States - Remote"
+    },
+    "name": "US",
+    "parent_id": null,
+    "parent_office_external_id": null
+   },
+   {
+    "child_ids": [],
+    "child_office_external_ids": [],
+    "id": "bG9jOmp9dURBaiN8mieJvwR93x0",
+    "location": {
+     "name": "Canada - Remote"
+    },
+    "name": "Canada",
+    "parent_id": null,
+    "parent_office_external_id": null
+   }
+  ],
+  "requisition_id": "R3",
+  "title": "Staff Software Engineer",
+  "updated_at": "2026-07-16T14:17:11.609Z"
+ },
+ {
+  "absolute_url": "https://jobs.gem.com/gem/am9icG9zdDoxt66pB6mvVDH0kCIS4bLF",
+  "content": "<h2>Role Details</h2><ul><li class=\"\"><strong>Location: </strong>This role is based 3 days per week out of our San Francisco, HQ and is not eligible for full-time remote work.&nbsp;</li><li class=\"\"><strong>Compensation:&nbsp;</strong>The annual cash compensation range for this position is $242,000–$262,000 in addition to equity &amp; benefits.</li></ul><div><br></div><div><em>The range displayed ",
+  "content_plain": "Role Details\nLocation: \nThis role is based 3 days per week out of our San Francisco, HQ and is not eligible for full-time remote work. \nCompensation: \nThe annual cash compensation range for this position is $242,000–$262,000 in addition to equity & benefits.\nThe range displayed on this job posting reflects the minimum and maximum compensation. Factors including level, job-related knowledge, skills",
+  "created_at": "2026-03-02T22:19:39.236Z",
+  "departments": [
+   {
+    "child_ids": [],
+    "id": "4022145002",
+    "name": "Engineering",
+    "parent_id": null
+   }
+  ],
+  "employment_type": "full_time",
+  "first_published_at": "2026-03-05T00:36:12.573Z",
+  "id": "am9icG9zdDoxt66pB6mvVDH0kCIS4bLF",
+  "internal_job_id": "am9iOhN6Hswl2dOxq5j6fhezw3U",
+  "location": {
+   "name": "San Francisco, United States"
+  },
+  "location_type": "hybrid",
+  "offices": [
+   {
+    "child_ids": [],
+    "child_office_external_ids": [],
+    "id": "4010840002",
+    "location": {
+     "name": "San Francisco, United States"
+    },
+    "name": "San Francisco",
+    "parent_id": null,
+    "parent_office_external_id": null
+   }
+  ],
+  "requisition_id": "R20220355",
+  "title": "Engineering Manager (AI Products)",
+  "updated_at": "2026-03-30T22:20:48.131Z"
+ }
+]

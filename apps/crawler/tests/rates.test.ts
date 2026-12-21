@@ -10,6 +10,9 @@ describe('crawler rate groups', () => {
     ['acme.breezy.hr', 'breezy.hr'],
     ['acme.jobs.personio.de', 'jobs.personio.de'],
     ['acme.jobs.personio.com', 'jobs.personio.com'],
+    ['acme.teamtailor.com', 'teamtailor.com'],
+    ['acme.applytojob.com', 'applytojob.com'],
+    ['api.gem.com', 'api.gem.com'],
     ['example.myworkdayjobs.com', 'myworkdayjobs.com'],
   ])('%s shares one slow lane (>= 1 s)', (host, key) => {
     const b = http.bucketFor(host);

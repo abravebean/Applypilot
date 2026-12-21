@@ -22,7 +22,7 @@ packages/core    @applypilot/core: the rules. Ranking, tailoring + the no-invent
                  discovery (Greenhouse/Lever/Ashby parsers, normalizing, company-board lookup), the HTTP client,
                  form-question matching, the resume parser, setup -> config. No files, database or env.
 apps/crawler     Nightly crawler: reads public job boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee, BambooHR, Breezy HR, Personio,
-                 Workday) politely into per-board state. Public job data only. robots.txt honored.
+                 Gem, Teamtailor, JazzHR, Workday) politely into per-board state. Public job data only. robots.txt honored.
 apps/web         The jobs site: static pages + a compact index; search, filters, resume matching in the browser.
 apps/extension   Chrome extension (Manifest V3) on core.
 apps/runner      Form runner on your computer: dry runs with screenshots, approval-only submission (README inside).
