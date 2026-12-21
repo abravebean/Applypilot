@@ -844,6 +844,8 @@ details.report summary::-webkit-details-marker { display: none; }
 /* Interview prep (job page), start a resume (resume page), follow-up note (My jobs) */
 .prep { margin-top: 24px; border: 1px solid var(--line-2); border-radius: 12px; padding: 14px 16px; }
 .prep > summary { cursor: pointer; list-style-position: outside; }
+.prep-real { margin: 10px 0 4px; font-size: 15px; }
+.prep-sub { font-size: 15px; margin: 12px 0 2px; }
 .prep-h { display: inline; font-size: 18px; margin: 0; }
 .prep-list { padding-left: 20px; margin: 10px 0 0; }
 .prep-list li { margin-bottom: 12px; }
@@ -925,5 +927,10 @@ details.report summary::-webkit-details-marker { display: none; }
 
 .state-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line, #d8d8d8); border-radius: 10px; }
 .state-pick label { font-weight: 600; }
-.state-pick select { flex: 1 1 12rem; min-height: 44px; font-size: 16px; }
+.state-pick input[type=text] { flex: 1 1 12rem; min-height: 44px; font-size: 16px; padding: 0 10px; border: 1px solid var(--line-2, #bbb); border-radius: 10px; background: var(--surface, #fff); color: var(--ink, inherit); }
+.state-pick input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.state-msg { flex-basis: 100%; }
+.state-find { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; padding: 0 10px; margin-bottom: 4px; border: 1px solid var(--line-2, #bbb); border-radius: 10px; background: var(--surface, #fff); color: var(--ink, inherit); }
+.state-find:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 .state-pick[hidden] { display: none; }
+.state-msg:empty { display: none; }

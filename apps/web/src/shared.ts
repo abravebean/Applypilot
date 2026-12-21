@@ -5,6 +5,8 @@
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { requiredDegree } from '@applypilot/core/ranking/blockers.ts';
+import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 
 export { FIELD_LABELS };
@@ -46,6 +48,18 @@ export interface Job {
 }
 
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32 } as const;
+/** The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
+const DEGREE_SHIFT = 6;
+export type DegreeKey = 'none' | 'associate' | 'bachelor' | 'master' | 'phd';
+export const DEGREE_KEYS: readonly DegreeKey[] = ['none', 'associate', 'bachelor', 'master', 'phd'];
+export const DEGREE_LABELS: Record<DegreeKey, string> = { none: 'No degree required', associate: 'Associate', bachelor: 'Bachelor’s', master: 'Master’s', phd: 'PhD' };
+/** 0 none .. 4 PhD, or null when the posting's degree requirement can't be read. */
+export const degreeOf = (j: { flags?: number }): number | null => {
+  const fl = j.flags ?? 0;
+  const lv = (fl >> DEGREE_SHIFT) & 7;
+  if (lv && fl & FLAG.noDegree) return null; // says both: don't guess
+  return lv || (fl & FLAG.noDegree ? 0 : null);
+};
 /** True when the board's list gave no description (BambooHR, Breezy HR, Workday): matching can only use the title. */
 export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & FLAG.noText) !== 0;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
@@ -55,6 +69,8 @@ export function postingFlags(text: string): number {
   if (/\b(no|not|unable to|cannot|can['’]t|won['’]t|will not|does not|do not|without)\b[^.]{0,60}\bsponsor/i.test(t) || /\bsponsorship (is )?not (available|provided|offered)/i.test(t)) f |= FLAG.noSponsor;
   else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bwill sponsor\b|\bsponsorship available\b|\bwe sponsor\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
   if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
+  const lv = requiredDegree(classifyLines(text));
+  if (lv) f |= lv << DEGREE_SHIFT;
   if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
   if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t)) f |= FLAG.onsite;
   return f;
@@ -206,6 +222,10 @@ export interface Filters {
   visa?: '' | 'ok' | 'yes';
   /** Only postings that say no degree is required. */
   noDegree?: boolean;
+  /** "I have this degree": jobs asking for this or less. '' = off. */
+  degree?: '' | DegreeKey;
+  /** With a degree chosen, keep jobs whose requirement can't be read (on by default; never hidden silently). */
+  degreeUnknown?: boolean;
 }
 
 export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], states: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
@@ -236,6 +256,8 @@ export function filtersFromQuery(search: string): Filters {
     sort: sort === 'new' || sort === 'pay' || sort === 'match' ? sort : 'rel',
     visa: p.get('visa') === 'ok' || p.get('visa') === 'yes' ? (p.get('visa') as 'ok' | 'yes') : '',
     noDegree: p.get('nodegree') === '1',
+    degree: DEGREE_KEYS.includes(p.get('degree') as DegreeKey) ? (p.get('degree') as DegreeKey) : '',
+    degreeUnknown: p.get('degreeunk') !== '0',
   };
 }
 
@@ -258,6 +280,10 @@ export function filtersToQuery(f: Filters): string {
   if (f.region !== 'us') p.set('region', f.region);
   if (f.visa) p.set('visa', f.visa);
   if (f.noDegree) p.set('nodegree', '1');
+  if (f.degree) {
+    p.set('degree', f.degree);
+    if (f.degreeUnknown === false) p.set('degreeunk', '0');
+  }
   p.set('sort', f.sort);
   return `?${p.toString()}`;
 }
@@ -404,6 +430,10 @@ const postingOk = (j: Job, f: Filters) => {
   if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;
   if (f.visa === 'yes' && !(fl & FLAG.sponsors)) return false;
   if (f.noDegree && !(fl & FLAG.noDegree)) return false;
+  if (f.degree) {
+    const need = degreeOf(j);
+    if (need === null ? f.degreeUnknown === false : need > DEGREE_KEYS.indexOf(f.degree)) return false;
+  }
   return true;
 };
 const roleOk = (j: Job, f: Filters) => !f.roles.length || f.roles.some((r) => roleRe(r).test(j.title));
@@ -436,6 +466,13 @@ export function stateNamed(text: string): string {
   const t = text.trim().replace(/[.,]+$/, '');
   const code = /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : STATE_BY_NAME.get(t.toLowerCase());
   return code && STATE_NAMES[code] ? STATE_NAMES[code]! : '';
+}
+/** State codes a typed search narrows to: the code itself ("tx") or any part of the name ("tex"). Empty text matches all. */
+export function statesMatching(text: string): string[] {
+  const t = text.trim().toLowerCase();
+  return Object.entries(STATE_NAMES)
+    .filter(([code, name]) => !t || code.toLowerCase() === t || name.toLowerCase().includes(t))
+    .map(([code]) => code);
 }
 const kindOk = (j: Job, f: Filters) => !f.kinds.length || f.kinds.includes(kindOf(j));
 const termOk = (j: Job, f: Filters) => !f.terms.length || jobTerms(j).some((x) => f.terms.includes(x));

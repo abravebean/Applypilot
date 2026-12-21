@@ -49,6 +49,16 @@ function skillQuestion(name: string, words: string): string {
   return `Tell me about a time you used ${words}. What was the situation, and what was the result?`;
 }
 
+/**
+ * Glassdoor's keyword search page for a company's interview questions. A plain link the person opens themselves in
+ * a new tab: the site never fetches Glassdoor (its terms forbid scraping). Pattern: lower-case name with runs of
+ * anything but letters and digits as one hyphen, then SRCH_KE0,<length of that slug>. '' when the name has no letters or digits.
+ */
+export function glassdoorInterviewUrl(company: string): string {
+  const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug ? `https://www.glassdoor.com/Interview/${slug}-interview-questions-SRCH_KE0,${slug.length}.htm` : '';
+}
+
 /** Everyone gets these; they don't depend on the posting. */
 export function standardQuestions(company: string): string[] {
   return ['Tell me about yourself.', `Why do you want to work at ${company}?`, 'What is a strength you would bring, and something you are working to get better at?'];

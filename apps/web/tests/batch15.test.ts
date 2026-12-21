@@ -2,7 +2,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { docxLines, docxXmlLines } from '../src/docx.ts';
-import { decodeIndex, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
+import { decodeIndex, degreeOf, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
 
 const today = '2026-12-16';
 const job = (over: Partial<Job>): Job => ({
@@ -40,6 +40,36 @@ describe('filters', () => {
     expect(pass('?visa=yes')).toEqual(['a2']);
     expect(pass('?nodegree=1')).toEqual(['a2']);
     expect(filtersToQuery({ ...DEFAULT_FILTERS, visa: 'ok', noDegree: true })).toContain('visa=ok&nodegree=1');
+  });
+  it('degree filter: at or below the level, unreadable kept unless hidden, in the URL', () => {
+    const none = job({ id: 'd0', flags: postingFlags('No degree required.') });
+    const assoc = job({ id: 'd1', flags: postingFlags("Requirements:\n- Associate degree required.") });
+    const bach = job({ id: 'd2', flags: postingFlags("Requirements:\n- Bachelor's degree required.") });
+    const mast = job({ id: 'd3', flags: postingFlags("Requirements:\n- Master's degree in nursing required.") });
+    const phd = job({ id: 'd4', flags: postingFlags('Requirements:\n- PhD in physics required.') });
+    const quiet = job({ id: 'd5', flags: postingFlags("Requirements:\n- Bachelor's degree or equivalent experience.") });
+    const all = [none, assoc, bach, mast, phd, quiet];
+    const pass = (q: string) => all.filter((j) => matches(j, filtersFromQuery(q), today)).map((j) => j.id);
+    expect(pass('?degree=none')).toEqual(['d0', 'd5']);
+    expect(pass('?degree=associate')).toEqual(['d0', 'd1', 'd5']);
+    expect(pass('?degree=bachelor')).toEqual(['d0', 'd1', 'd2', 'd5']);
+    expect(pass('?degree=master')).toEqual(['d0', 'd1', 'd2', 'd3', 'd5']);
+    expect(pass('?degree=phd')).toEqual(['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
+    expect(pass('?degree=master&degreeunk=0')).toEqual(['d0', 'd1', 'd2', 'd3']);
+    expect(pass('')).toHaveLength(6);
+    expect(pass('?degree=junk')).toHaveLength(6);
+    expect(filtersToQuery({ ...DEFAULT_FILTERS, degree: 'master', degreeUnknown: false })).toContain('degree=master&degreeunk=0');
+    expect(filtersToQuery({ ...DEFAULT_FILTERS, degree: 'master', degreeUnknown: true })).not.toContain('degreeunk');
+    expect(filtersToQuery(DEFAULT_FILTERS)).not.toContain('degree');
+  });
+  it('degree level survives the index and sits in the flags column (no extra column)', () => {
+    const j = job({ id: 'e1', flags: postingFlags("Requirements:\n- Master's degree required.") | FLAG.sponsors });
+    expect(degreeOf(j)).toBe(3);
+    const back = decodeIndex(encodeIndex([j], today))[0]!;
+    expect(degreeOf(back)).toBe(3);
+    expect(degreeOf({ flags: FLAG.noDegree })).toBe(0);
+    expect(degreeOf({})).toBeNull();
+    expect(degreeOf({ flags: FLAG.noDegree | (2 << 6) })).toBeNull(); // says both: not guessed
   });
   it('short forms find the written-out title', () => {
     const f = (q: string) => ({ ...DEFAULT_FILTERS, q });

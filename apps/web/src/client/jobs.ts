@@ -4,6 +4,7 @@ import {
   decodeIndex,
   esc,
   facetCounts,
+  DEGREE_LABELS,
   FIELD_LABELS,
   FIELDS,
   filtersFromQuery,
@@ -14,6 +15,7 @@ import {
   placesFor,
   skillsFoundBy,
   stateNamed,
+  statesMatching,
   STATEWIDE,
   TERM_LABELS,
   sortJobs,
@@ -99,6 +101,8 @@ function syncControls() {
     if (input.name === 'orRemote') input.checked = f.orRemote;
     if (input.name === 'visa') input.checked = (f.visa ?? '') === v;
     if (input.name === 'nodegree') input.checked = Boolean(f.noDegree);
+    if (input.name === 'degree') input.checked = (f.degree ?? '') === v;
+    if (input.name === 'degreeunk') input.checked = f.degreeUnknown !== false;
   }
   const pay = filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!;
   pay.value = [...pay.options].some((o) => o.value === String(f.payMin)) ? String(f.payMin) : '0';
@@ -127,6 +131,8 @@ function readControls(): Filters {
     payMin: Number(filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!.value) || 0,
     visa: (checked('visa')[0] ?? '') as Filters['visa'],
     noDegree: checked('nodegree').length > 0,
+    degree: (checked('degree')[0] ?? '') as Filters['degree'],
+    degreeUnknown: checked('degreeunk').length > 0,
   };
 }
 
@@ -163,6 +169,8 @@ function renderChips() {
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noDegree) chipsEl.append(chip('No degree required', () => (f.noDegree = false)));
+  if (f.degree) chipsEl.append(chip(f.degree === 'none' ? 'Degree: none required' : `Degree: up to ${DEGREE_LABELS[f.degree]}`, () => (f.degree = '')));
+  if (f.degree && f.degreeUnknown === false) chipsEl.append(chip('Hiding jobs with no stated degree', () => (f.degreeUnknown = true)));
   if (chipsEl.childElementCount > 1) {
     const clearAll = document.createElement('button');
     clearAll.type = 'button';
@@ -211,6 +219,7 @@ function renderGroups(openActive: boolean) {
     term: f.terms.length,
     posted: f.posted ? 1 : 0,
     pay: f.payMin ? 1 : 0,
+    degree: f.degree ? 1 : 0,
     extra: (f.visa ? 1 : 0) + (f.noDegree ? 1 : 0),
   };
   for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
@@ -437,7 +446,8 @@ async function load() {
 function askState() {
   const box = document.querySelector<HTMLFormElement>('#state-pick');
   if (!box || location.search || resumed || stateAsked()) return;
-  const sel = box.querySelector<HTMLSelectElement>('select')!;
+  const input = box.querySelector<HTMLInputElement>('#state-pick-in')!;
+  const msg = box.querySelector<HTMLElement>('#state-pick-msg')!;
   box.hidden = false;
   const close = () => {
     setStateAsked();
@@ -445,13 +455,47 @@ function askState() {
   };
   box.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!sel.value) return;
-    f = { ...readControls(), states: [sel.value] };
+    // A full name or code, or any part of a name that fits exactly one state ("tex").
+    const text = input.value.trim();
+    const named = Object.entries(STATE_NAMES).find(([, n]) => n === stateNamed(text))?.[0];
+    const code = named ?? (statesMatching(text).length === 1 ? statesMatching(text)[0] : undefined);
+    if (!text || !code) {
+      msg.textContent = text ? `No single state matches “${text}”. Try the full name or the two-letter code.` : 'Type a state, or press Not now.';
+      input.focus();
+      return;
+    }
+    f = { ...readControls(), states: [code] };
     close();
     apply(true);
   });
   box.querySelector('#state-pick-skip')!.addEventListener('click', close);
 }
+
+/** Type in the State filter to narrow its 51 boxes: "tex" shows Texas, "TX" too. Ticked states stay ticked while hidden. */
+function setupStateFind() {
+  const find = document.querySelector<HTMLInputElement>('#state-find');
+  const msg = document.querySelector<HTMLElement>('#state-find-msg');
+  if (!find || !msg) return;
+  const rows = [...filtersEl.querySelectorAll<HTMLLabelElement>('#state-list label.opt')];
+  const narrow = () => {
+    const show = new Set(statesMatching(find.value));
+    let n = 0;
+    for (const row of rows) {
+      const on = show.has(row.querySelector('input')!.value);
+      row.hidden = !on;
+      if (on) n++;
+    }
+    msg.textContent = !find.value.trim() ? '' : n ? `${n} ${n === 1 ? 'state' : 'states'} shown` : `No state matches “${find.value.trim()}”.`;
+  };
+  find.addEventListener('input', narrow);
+  find.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); // not a form submit; with one match left, Enter ticks it
+    const only = rows.filter((r) => !r.hidden);
+    if (only.length === 1) only[0]!.querySelector('input')!.click();
+  });
+}
+setupStateFind();
 
 form.addEventListener('submit', (e) => {
   e.preventDefault();

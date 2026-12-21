@@ -47,7 +47,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
         ...Array.from({ length: 30 }, (_, i) => p(`swe${i}`, i % 5 === 0 ? `Senior Software Engineer (R${200 + i})` : `Software Engineer (R${200 + i})`, [i % 2 ? 'Remote - US' : 'San Francisco, CA'], sweDesc, i % 20, i % 2 ? { remote: true } : {})),
         p('intern', 'Software Engineering Intern, Summer 2027', ['New York, NY'], 'Internship for students. Python or Java. $35 - $45 per hour', 1),
         // Its form is on a board the extension fills ("Fill with extension" shows on its page).
-        p('qa', 'QA Analyst', ['Hybrid - Chicago, IL'], 'Requirements: 2+ years testing web apps, Playwright, SQL, JIRA. $70,000 - $90,000 per year', 5, { url: 'https://jobs.lever.co/acme/qa' }),
+        p('qa', 'QA Analyst', ['Hybrid - Chicago, IL'], 'Requirements: Master\'s degree in computer science required.\n- 2+ years testing web apps, Playwright, SQL, JIRA. $70,000 - $90,000 per year', 5, { url: 'https://jobs.lever.co/acme/qa' }),
         p('pt', 'Part-Time Customer Support Specialist', ['Remote'], 'Answer customer questions by chat and email. $20 per hour', 2, { remote: true }),
       ]),
     },
@@ -55,9 +55,9 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
       seed: { ats: 'workable', slug: 'ledger', name: 'Ledger & Co' },
       // A board the extension doesn't fill (no "Fill with extension" box on its job pages).
       postings: onBoard('https://apply.workable.com/ledger/j', [
-        p('acct', 'Staff Accountant', ['Phoenix, AZ'], 'Requirements: CPA preferred, 2+ years GAAP, Excel, QuickBooks. $65,000 - $80,000 per year', 4),
+        p('acct', 'Staff Accountant', ['Phoenix, AZ'], 'Requirements: Associate degree in accounting required.\n- CPA preferred, 2+ years GAAP, Excel, QuickBooks. $65,000 - $80,000 per year', 4),
         p('teach', 'Elementary School Teacher', ['Seattle, WA'], 'Requirements:\n- Bachelor\'s degree in Education required.\n- Must be a US citizen.\n- State teaching license required. Classroom management.', 9),
-        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. Forklift a plus. $19 per hour', 0),
+        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No degree required. Forklift a plus. $19 per hour', 0),
         p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year', 6),
         p('intl', 'Data Analyst', ['London, United Kingdom'], 'SQL, Python, Tableau.', 7),
       ]),
