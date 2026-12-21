@@ -103,7 +103,7 @@ export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Ar
   });
   const c = r.contact;
   w.text(c.name, { font: w.f.bold, size: SIZE.name, center: true, after: 1 });
-  w.text([c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github].filter(Boolean).join(' | '), { size: SIZE.contact, center: true, after: 2 });
+  w.text([c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github, c.website].filter(Boolean).join(' | '), { size: SIZE.contact, center: true, after: 2 });
 
   // Each section under the resume's own heading, in its own order (tailoring/layout.ts). A part the resume doesn't
   // have gets no heading. (A tailored resume always has a summary, skills and dates; the person's whole resume,

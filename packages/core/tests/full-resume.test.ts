@@ -56,6 +56,21 @@ ITIL Foundation Certificate`),
     expect(lines).toEqual(['Jordan Reyes', 'WORK EXPERIENCE', 'Cashier', 'Corner Mart', '• Ran the register', 'Volunteer', '2020', '• Sorted donations']);
   });
 
+  it('keeps every contact link from the top of the resume, once each', async () => {
+    const m = parseResume(
+      textLines(`Riley Quinn
+Denver, CO | riley.quinn@example.com | 303-555-0142 | linkedin.com/in/rileyquinn | github.com/rquinn | https://rileyquinn.dev
+SUMMARY
+QA analyst who writes clear bug reports.
+EXPERIENCE
+QA Analyst | Bluebird Labs | Mar 2021 - Present
+- Wrote 300 test cases for bluebird.io`),
+    ).master;
+    expect(m.contact).toMatchObject({ linkedin: 'linkedin.com/in/rileyquinn', github: 'github.com/rquinn', website: 'rileyquinn.dev' });
+    const lines = await text((await renderResumePdf(fullResume(m))).pdf);
+    expect(lines[1]).toBe('Denver, CO | 303-555-0142 | riley.quinn@example.com | linkedin.com/in/rileyquinn | github.com/rquinn | rileyquinn.dev');
+  });
+
   it('never fails on a resume with no summary entry at all', () => {
     const m = draftFromForm({ name: 'A B', email: '', phone: '', location: '', summary: '', jobs: [], education: '', skills: '' }).master;
     expect(fullResume({ ...m, summaries: [] }).summary).toEqual({ id: '', text: '' });

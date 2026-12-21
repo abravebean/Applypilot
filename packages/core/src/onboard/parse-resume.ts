@@ -98,6 +98,8 @@ const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
 const GITHUB = /(https?:\/\/)?(www\.)?github\.com\/[\w-]+\/?/i;
+// "rileyquinn.dev", "https://www.sam-park.com/work": a web address, never part of an email ("@" before it).
+const WEBSITE = /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|net|org|app|site|page|co|xyz|tech|ai|info|design|portfolio|us)(?:\/[\w./%-]*)?(?![\w@])/gi;
 // "Dallas, TX", "Toronto, ON", "Vancouver, British Columbia", "Toronto, Ontario, Canada". The region is kept as
 // the resume gives it: a Canadian province is never turned into a US state.
 const REGION_NAMES =
@@ -384,6 +386,11 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const headerLines = head.filter((l) => l !== nameLine).slice(0, 6);
   const headerText = [nameLine?.text.replace(/^[^|]*\|/, '') ?? '', ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
   const location = headerLocation(headerText) || (/\bremote\b/i.test(headerText) ? 'Remote' : '');
+  // A personal site or portfolio: a web address in the header that isn't the email's, LinkedIn or GitHub.
+  const website =
+    [...headerText.matchAll(WEBSITE)]
+      .map((m) => m[0].replace(/^https?:\/\/(www\.)?/i, '').replace(/[/.,;]+$/, ''))
+      .find((u) => !/(^|\.)(linkedin|github)\.com/i.test(u) && !(email && email.toLowerCase().endsWith(`@${u.toLowerCase()}`)) && !email.includes(u)) ?? '';
   if (!email) warnings.push('No email address found.');
   if (!phone) warnings.push('No phone number found.');
   if (!location) warnings.push('No "City, State" or "City, Province" location found in the header.');
@@ -538,6 +545,7 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
         email,
         ...(linkedin ? { linkedin } : {}),
         ...(github ? { github } : {}),
+        ...(website ? { website } : {}),
       },
       summaries: [{ id: 'sum-resume', approved: true, text: summaryText }],
       skills,

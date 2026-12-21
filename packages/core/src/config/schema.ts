@@ -260,6 +260,8 @@ export const MasterResumeSchema = z.object({
     email: z.string(),
     linkedin: z.string().optional(),
     github: z.string().optional(),
+    /** A personal site or portfolio from the top of the resume, as written there. */
+    website: z.string().optional(),
   }),
   summaries: z
     .array(z.object({ id: z.string(), approved: z.boolean(), text: z.string() }))
