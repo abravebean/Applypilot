@@ -35,8 +35,13 @@ const extraDefs: SkillDef[] = EXTRA.map((name) => ({
   kind: 'tool',
 }));
 
-export function scan(resume: string, job: string, title = ''): ScanResult {
-  const r = recruiterScan(title, job, resume, resume, extraDefs);
+/**
+ * `company` is the employer: its name, its words and a product named after it are never offered as keywords. When
+ * it isn't known, a Greenhouse tab title ("Job Application for QA Analyst at Acme") names it.
+ */
+export function scan(resume: string, job: string, title = '', company = ''): ScanResult {
+  const employer = company.trim() || (title.match(/^\s*job application for\s+.+?\s+at\s+(.+?)\s*$/i)?.[1] ?? '');
+  const r = recruiterScan(title, job, resume, resume, extraDefs, employer);
   const found = r.matched.length + r.missing.length > 0;
   return { score: found ? r.score : 0, matched: r.matched, missing: r.missing.map((m) => m.term) };
 }

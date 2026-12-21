@@ -306,7 +306,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
 
   // 2. Skills: what the posting asks, weighted by where it asks it, against what the resume shows.
   const skills = rec.agent('skills', 'Skill matcher', 'Weighs every skill asked', (log) => {
-    const asked = askedSkills(job.title, job.description, extra);
+    const asked = askedSkills(job.title, job.description, extra, job.company);
     const mine = withImplied(mySkills);
     const ctxOf = (w: number): 'required' | 'preferred' | 'other' => (w >= 1 ? 'required' : w >= 0.75 ? 'other' : 'preferred');
     const rows = [...asked].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([skill, weight]) => ({ skill, weight, have: mine.has(skill), context: ctxOf(weight) }));
@@ -670,7 +670,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     return { value: rows, headline: `${filled} filled · ${ask.length} left for you · stopped before Submit`, status: ask.length ? 'warn' : 'ok' };
   });
 
-  const kwScan = keywordScan(resumeText, job.description, job.title);
+  const kwScan = keywordScan(resumeText, job.description, job.title, job.company);
 
   // 12. Director: one decision from everything above. It recommends; the person decides and submits.
   const verdict = rec.agent('director', 'Director', 'Makes the call', (log) => {

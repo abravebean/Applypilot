@@ -294,8 +294,59 @@ function listItems(line: string): string[] {
   return out;
 }
 
-/** The phrases a keyword search would pull out of the posting, strongest first. */
-export function extractTerms(title: string, description: string, extra: readonly SkillDef[] = []): LiteralTerm[] {
+const COMPANY_SUFFIX = /[\s,]+(inc|llc|llp|ltd|corp|corporation|co|company|usa|plc|gmbh|holdings|group|limited)\.?$/i;
+/** Words common to many employers' names ("Blue Harbor Financial"): only the whole name rules them out, never alone. */
+const GENERIC_NAME_WORD = new Set(
+  `the and of for financial finance health healthcare bank banking labs lab systems solutions technologies technology tech services
+  partners global international american national united general digital data software energy capital insurance medical care home
+  first new group industries consulting management marketing media network networks studio studios foundation cloud ai`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+/**
+ * The employer's name as a posting writes it, and the words of it that are its own ("Acme" of "Acme Corp"; "Blue"
+ * and "Harbor" of "Blue Harbor Financial, Inc."). A keyword scan must never offer these: they are who is hiring, not
+ * a skill, and a product named after the company ("Acme Cloud") is the company's too.
+ */
+export function employerNames(company: string): { name: string; words: string[] } {
+  let name = company.trim();
+  while (COMPANY_SUFFIX.test(name)) name = name.replace(COMPANY_SUFFIX, '').trim();
+  const words = normalizeText(name)
+    .split(' ')
+    .filter((w) => w.length >= 3 && !GENERIC_NAME_WORD.has(w));
+  return { name: normalizeText(name), words };
+}
+
+/**
+ * The posting with the employer's name, and a product named after it (the name and up to two more capitalised
+ * words: "Acme Cloud", "Harbor Pay"), cut out, so their words are never read as asks. A cut splits a phrase, like a
+ * comma does.
+ */
+function withoutEmployer(text: string, company: string): string {
+  const { name, words } = employerNames(company);
+  const names = [...new Set([name, ...words])].filter((n) => n.length >= 3).sort((a, b) => b.length - a.length);
+  if (!names.length) return text;
+  const spelled = names.map((n) => n.split(' ').map(esc).join(String.raw`[\s-]+`)).join('|');
+  const re = new RegExp(String.raw`(?<![\w])(?:${spelled})(?:['’]s)?(?:[ \t]+[A-Z][\w.+#&-]*){0,2}(?![\w])`, 'gi');
+  return text.replace(re, (m) => {
+    // The words after the name only go with it when capitalised ("Acme Cloud"), never "Acme products".
+    const [lead] = m.match(new RegExp(String.raw`^(?:${spelled})(?:['’]s)?`, 'i'))!;
+    const rest = m.slice(lead.length).match(/^(?:[ \t]+[A-Z][\w.+#&-]*)*/)?.[0] ?? '';
+    return ` | ${m.slice(lead.length + rest.length)}`;
+  });
+}
+
+/** True for a term that names the employer or one of its own words. */
+function namesEmployer(term: string, company: string): boolean {
+  const { name, words } = employerNames(company);
+  if (name && new RegExp(String.raw`(^| )${esc(name)}( |$)`).test(term)) return true;
+  return term.split(' ').some((w) => words.includes(w) || words.includes(w.replace(/e?s$/, '')));
+}
+
+/** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
+export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {
+  const description = company.trim() ? withoutEmployer(posting, company) : posting;
   const found = new Map<string, Found>();
   const bump = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
     const term = normalizeText(raw);
@@ -360,6 +411,7 @@ export function extractTerms(title: string, description: string, extra: readonly
   const kept: LiteralTerm[] = [];
   for (const [term, f] of found) {
     if (!vocab.has(term) && !listed.has(term) && f.count < 2) continue;
+    if (company.trim() && namesEmployer(term, company)) continue;
     const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
     kept.push({ term, kind, weight: CONTEXT_WEIGHT[f.context] * KIND_WEIGHT[kind], count: f.count });
   }
@@ -398,8 +450,8 @@ function nearLineFor(term: string, resumeLines: string[]): string | null {
 }
 
 /** Scans `resumeText` for the posting's phrases word for word. `masterText` only tells which misses are recoverable. */
-export function recruiterScan(title: string, description: string, resumeText: string, masterText: string, extra: readonly SkillDef[] = []): RecruiterScan {
-  const terms = extractTerms(title, description, extra);
+export function recruiterScan(title: string, description: string, resumeText: string, masterText: string, extra: readonly SkillDef[] = [], company = ''): RecruiterScan {
+  const terms = extractTerms(title, description, extra, company);
   const resumeNorm = normalizeText(resumeText);
   const masterNorm = normalizeText(masterText);
   const resumeLines = resumeText.split('\n');
