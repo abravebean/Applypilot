@@ -24,6 +24,8 @@ export interface LiteralTerm {
   weight: number;
   /** How many posting lines mention it. */
   count: number;
+  /** Other spellings the posting uses for the same keyword ("nodejs" for "node.js"); any one on the resume matches. */
+  variants?: string[];
 }
 
 export interface MissingTerm {
@@ -337,6 +339,29 @@ function withoutEmployer(text: string, company: string): string {
   });
 }
 
+const STATE_WORDS = Object.values(STATE_NAMES).map(esc).join('|');
+/** "Mobile, AL", "Phoenix, Arizona": a city and its state. */
+const CITY_AND_STATE = new RegExp(`\\b([A-Z][A-Za-z.'’-]+(?: [A-Z][A-Za-z.'’-]+){0,2}),\\s*(?:${STATE_CODES}|${STATE_WORDS})\\b`, 'g');
+
+/**
+ * The posting with the places it names cut out: each "City, ST" and, after it, the same city named alone ("our
+ * Mobile office"), so a city whose name is also a word recruiters search ("Mobile") is never a keyword. A city that
+ * is itself a known skill ("Excel, AR, AP" is a list of three) is left alone.
+ */
+function withoutPlaces(text: string): string {
+  const cities = new Set<string>();
+  for (const m of text.matchAll(CITY_AND_STATE)) if (!findSkills(m[1]!).size) cities.add(m[1]!);
+  if (!cities.size) return text;
+  const named = new RegExp(`(?<![\\w])(?:${[...cities].map(esc).join('|')})(?:,\\s*(?:${STATE_CODES}|${STATE_WORDS})\\b)?(?![\\w])`, 'g');
+  return text.replace(named, ' | ');
+}
+
+/** One key for the spellings of a keyword: "node.js", "nodejs" and "node js" are one; so are "react.js" and "react". */
+function spellingKey(term: string): string {
+  const k = term.replace(/[.\s-]+/g, '');
+  return k.length > 4 && k.endsWith('js') ? k.slice(0, -2) : k;
+}
+
 /** True for a term that names the employer or one of its own words. */
 function namesEmployer(term: string, company: string): boolean {
   const { name, words } = employerNames(company);
@@ -346,7 +371,7 @@ function namesEmployer(term: string, company: string): boolean {
 
 /** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
 export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {
-  const description = company.trim() ? withoutEmployer(posting, company) : posting;
+  const description = withoutPlaces(company.trim() ? withoutEmployer(posting, company) : posting);
   const found = new Map<string, Found>();
   const bump = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
     const term = normalizeText(raw);
@@ -415,6 +440,19 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
     const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
     kept.push({ term, kind, weight: CONTEXT_WEIGHT[f.context] * KIND_WEIGHT[kind], count: f.count });
   }
+  // One keyword spelled two ways ("NodeJS", "Node.js") is one keyword: the spelling used most stands for both.
+  const byKey = new Map<string, LiteralTerm>();
+  for (const t of [...kept].sort((a, b) => b.count - a.count || b.weight - a.weight)) {
+    const key = spellingKey(t.term);
+    const first = byKey.get(key);
+    if (!first) byKey.set(key, t);
+    else {
+      first.variants = [...(first.variants ?? []), t.term];
+      first.count += t.count;
+      first.weight = Math.max(first.weight, t.weight);
+      kept.splice(kept.indexOf(t), 1);
+    }
+  }
   // A shorter phrase inside a longer kept one with the same count is the same finding ("test automation" in
   // "test automation frameworks"): keep the longer, unless the short one is vocabulary.
   const pruned = kept.filter(
@@ -460,14 +498,15 @@ export function recruiterScan(title: string, description: string, resumeText: st
   const sums = { all: [0, 0], hard: [0, 0], soft: [0, 0] };
   for (const t of terms) {
     const weight = t.weight;
-    const ok = hasLiteral(resumeNorm, t.term);
+    const spellings = [t.term, ...(t.variants ?? [])];
+    const ok = spellings.some((s) => hasLiteral(resumeNorm, s));
     const bucket = t.kind === 'soft' ? sums.soft : sums.hard;
     for (const b of [sums.all, bucket]) {
       b[1]! += weight;
       if (ok) b[0]! += weight;
     }
     if (ok) matched.push(t.term);
-    else missing.push({ term: t.term, kind: t.kind, onMaster: hasLiteral(masterNorm, t.term), nearLine: nearLineFor(t.term, resumeLines) });
+    else missing.push({ term: t.term, kind: t.kind, onMaster: spellings.some((s) => hasLiteral(masterNorm, s)), nearLine: nearLineFor(t.term, resumeLines) });
   }
   const pct = (b: number[]) => (b[1] ? Math.round((b[0]! / b[1]!) * 100) : null);
   const core = coreTitle(title);

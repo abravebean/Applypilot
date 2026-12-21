@@ -76,6 +76,24 @@ Requirements
 - Experience with Acme products is a plus
 - Tools: Acme, Postman, Jira, SQL`;
 
+describe('places and spellings', () => {
+  it('a city the posting names as a place is not a keyword, even when the word is one elsewhere', () => {
+    const posting = 'We are hiring in Mobile, AL and Phoenix, Arizona.\nRequirements\n- Python and SQL\n- Work from our Mobile office';
+    expect(extractTerms('', posting).map((t) => t.term)).not.toContain('mobile');
+    // Mobile the skill still counts.
+    expect(extractTerms('', 'Requirements\n- Mobile and web testing with Appium').map((t) => t.term)).toContain('mobile');
+  });
+
+  it('one skill spelled two ways is one keyword, matched by either spelling', () => {
+    const posting = 'Requirements\n- NodeJS, React.js, PostgreSQL\n- Experience with React and Node.js services';
+    const r = scan('Built Node.js APIs with React.', posting);
+    const all = [...r.matched, ...r.missing];
+    expect(all.filter((t) => /node/.test(t))).toHaveLength(1);
+    expect(all.filter((t) => /^react/.test(t))).toHaveLength(1);
+    expect(r.missing.filter((t) => /node|react/.test(t))).toEqual([]);
+  });
+});
+
 describe('the employer is never a keyword', () => {
   const missing = (posting: string, company: string) => scan('Tester who used Python.', posting, 'QA Analyst', company).missing;
 
