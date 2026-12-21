@@ -1,7 +1,7 @@
 /** Jobs by US state: the filter (URL, matching, counts) and the state pages' honest counts. */
 import { describe, expect, it } from 'vitest';
 import { landings } from '../src/landing.ts';
-import { DEFAULT_FILTERS, facetCounts, filtersFromQuery, filtersToQuery, matches, type Job } from '../src/shared.ts';
+import { DEFAULT_FILTERS, facetCounts, filtersFromQuery, filtersToQuery, matches, statesMatching, type Job } from '../src/shared.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from '../src/states.ts';
 
 const today = '2026-12-20';
@@ -88,5 +88,16 @@ describe('new this week', () => {
   });
   it('is 0 when no day is given', () => {
     expect(statePages(jobs).find((s) => s.code === 'TX')?.newThisWeek).toBe(0);
+  });
+});
+
+describe('state search', () => {
+  it('finds a state by part of its name or by its code, any case; empty text keeps all 51', () => {
+    expect(statesMatching('tex')).toEqual(['TX']);
+    expect(statesMatching('TX')).toEqual(['TX']);
+    expect(statesMatching(' Tx ')).toEqual(['TX']);
+    expect(statesMatching('virginia').sort()).toEqual(['VA', 'WV']);
+    expect(statesMatching('')).toHaveLength(51);
+    expect(statesMatching('zzz')).toEqual([]);
   });
 });

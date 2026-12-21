@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
-import { interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
+import { glassdoorInterviewUrl, interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
 import { daysSince, followUpNote, needsFollowUp, referralNote, thankYouNote } from '../src/follow-up.ts';
 
 const master: MasterResume = {
@@ -110,5 +110,18 @@ describe('thank-you and referral notes', () => {
       expect(plain).not.toMatch(/javascript|http:/);
       expect(plain).toMatch(/\[Your name\]$/);
     }
+  });
+});
+
+describe('Glassdoor interview link', () => {
+  it('is the keyword search page: lower-case hyphenated name, then the name\'s length', () => {
+    expect(glassdoorInterviewUrl('Acme')).toBe('https://www.glassdoor.com/Interview/acme-interview-questions-SRCH_KE0,4.htm');
+    expect(glassdoorInterviewUrl('Ledger & Co.')).toBe('https://www.glassdoor.com/Interview/ledger-co-interview-questions-SRCH_KE0,9.htm');
+    expect(glassdoorInterviewUrl('  Hope   Health, Inc  ')).toBe('https://www.glassdoor.com/Interview/hope-health-inc-interview-questions-SRCH_KE0,15.htm');
+  });
+  it('has no link when the name has no letters or digits, and never lets markup into the address', () => {
+    expect(glassdoorInterviewUrl('')).toBe('');
+    expect(glassdoorInterviewUrl('&&&')).toBe('');
+    expect(glassdoorInterviewUrl('"><img src=x onerror=1>')).toMatch(/^https:\/\/www\.glassdoor\.com\/Interview\/[a-z0-9-]+-interview-questions-SRCH_KE0,\d+\.htm$/);
   });
 });

@@ -302,14 +302,13 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     expect(await page.locator('#state-pick').isVisible()).toBe(true);
-    const opts = await page.locator('#state-pick select option').allTextContents();
-    expect(opts[0]).toBe('Choose a state');
-    expect(opts.every((o, i) => i === 0 || /\(\d[\d,]*\)$/.test(o))).toBe(true);
-    const code = await page.locator('#state-pick select option').nth(1).getAttribute('value');
-    await page.selectOption('#state-pick select', code!);
-    await page.click('#state-pick button[type=submit]');
+    const opts = await page.locator('#state-pick-list option').evaluateAll((os) => os.map((o) => [o.getAttribute('value'), o.getAttribute('label')]));
+    expect(opts.length).toBeGreaterThan(5);
+    expect(opts.every(([, l]) => /\d[\d,]* jobs$/.test(l ?? ''))).toBe(true);
+    await page.fill('#state-pick-in', 'tex'); // part of a name is enough when only one state fits
+    await page.press('#state-pick-in', 'Enter');
     await page.waitForFunction(() => new URLSearchParams(location.search).has('state'));
-    expect(query(page).get('state')).toBe(code);
+    expect(query(page).get('state')).toBe('TX');
     expect(await page.locator('#state-pick').isVisible()).toBe(false);
     await page.goto(`${base()}/`);
     await listReady(page);
@@ -333,6 +332,103 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/?workplace=remote');
     await listReady(page);
     expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await clean();
+  });
+
+  it('first-visit picker: a code works, an unclear or unknown entry says so and keeps the question', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.fill('#state-pick-in', 'new'); // New York, New Jersey, ...: more than one
+    await page.press('#state-pick-in', 'Enter');
+    expect(await page.locator('#state-pick-msg').textContent()).toContain('No single state matches');
+    expect(await page.locator('#state-pick').isVisible()).toBe(true);
+    await page.fill('#state-pick-in', 'zzz');
+    await page.click('#state-pick button[type=submit]');
+    expect(await page.locator('#state-pick-msg').textContent()).toContain('zzz');
+    await page.fill('#state-pick-in', 'tx');
+    await page.click('#state-pick button[type=submit]');
+    await page.waitForFunction(() => new URLSearchParams(location.search).has('state'));
+    expect(query(page).get('state')).toBe('TX');
+    await clean();
+  });
+
+  it('State filter search: "tex" shows Texas, "TX" too; it narrows the 51 boxes, keeps ticks, works with the keyboard and on a phone', async () => {
+    for (const size of ['desktop', 'phone'] as const) {
+      const { page, clean } = await open(browser, '/?workplace=remote', size);
+      await listReady(page);
+      const visible = () => page.locator('#state-list label.opt:not([hidden])').evaluateAll((ls) => ls.map((l) => l.querySelector('input')!.value));
+      expect(await visible()).toHaveLength(51);
+      if (size === 'phone') await page.click('#toggle-filters');
+      await page.locator('#state-find').scrollIntoViewIfNeeded();
+      await page.fill('#state-find', 'tex');
+      expect(await visible()).toEqual(['TX']);
+      await page.fill('#state-find', 'TX');
+      expect(await visible()).toEqual(['TX']);
+      expect(await page.locator('#state-find-msg').textContent()).toBe('1 state shown');
+      // Keyboard only: Enter ticks the one state left, and the choice is in the link.
+      await page.press('#state-find', 'Enter');
+      await page.waitForFunction(() => new URLSearchParams(location.search).get('state') === 'TX');
+      await page.fill('#state-find', 'zzz');
+      expect(await visible()).toEqual([]);
+      expect(await page.locator('#state-find-msg').textContent()).toContain('No state matches');
+      await page.fill('#state-find', '');
+      expect(await visible()).toHaveLength(51);
+      expect(await page.locator('input[name="state"][value="TX"]').isChecked()).toBe(true); // hidden while narrowed, still ticked
+      await page.fill('#state-find', 'new ');
+      expect((await visible()).sort()).toEqual(['NH', 'NJ', 'NM', 'NY']);
+      expect(await page.locator('#state-find').evaluate((el) => (el as HTMLInputElement).type)).toBe('search');
+      await clean();
+    }
+  });
+
+  it('Degree filter: "I have this degree" shows jobs asking for that or less, and keeps unreadable ones under a labeled box', async () => {
+    const { page, clean } = await open(browser, '/');
+    const all = await listReady(page);
+    const legends = (await page.locator('#filters legend').allTextContents()).map((t) => t.trim().split(/\s/)[0]);
+    expect(legends).toContain('Degree');
+    const labels = await page.locator('input[name="degree"]').evaluateAll((is) => is.map((i) => i.closest('label')!.textContent!.trim()));
+    expect(labels).toEqual(['Any', 'No degree required', 'Associate', 'Bachelor’s', 'Master’s', 'PhD']);
+    expect(await page.locator('details[data-group="degree"]').textContent()).toContain('that degree or a lower one');
+    // One job at a time, found by its title: true when it shows with that degree picked (unreadable ones hidden).
+    const shows = async (value: string, title: string) => {
+      await page.goto(`${base()}/?degree=${value}&degreeunk=0&q=${encodeURIComponent(title)}`);
+      await listReady(page);
+      return (await rows(page)).some((r) => r.includes(title));
+    };
+    // Warehouse says no degree; the accountant asks an associate; the teacher a bachelor's; the QA analyst a master's.
+    const table: Array<[string, boolean[]]> = [
+      ['Warehouse Associate', [true, true, true, true, true]],
+      ['Staff Accountant', [false, true, true, true, true]],
+      ['Elementary School Teacher', [false, false, true, true, true]],
+      ['QA Analyst', [false, false, false, true, true]],
+      ['Certified Nursing Assistant', [false, false, false, false, false]], // degree not stated: hidden only because the box was unticked
+    ];
+    for (const [title, expected] of table) {
+      const got = [];
+      for (const v of ['none', 'associate', 'bachelor', 'master', 'phd']) got.push(await shows(v, title));
+      expect(got, title).toEqual(expected);
+    }
+    await page.goto(`${base()}/?degree=master&q=Certified+Nursing+Assistant`);
+    await listReady(page);
+    expect((await rows(page)).some((r) => r.includes('Certified Nursing Assistant'))).toBe(true);
+    // With the labeled box on (the default), unreadable postings stay.
+    await page.goto(`${base()}/?degree=master`);
+    await listReady(page);
+    expect(await page.locator('input[name="degreeunk"]').isChecked()).toBe(true);
+    expect(await page.locator('input[name="degreeunk"]').evaluate((i) => i.closest('label')!.textContent)).toContain('don\'t say what degree');
+    expect(await page.locator('#chips').textContent()).toContain('Degree: up to Master’s');
+    // Unticking it hides them, says so in a chip and in the link; Back restores the link's state.
+    await page.locator('input[name="degreeunk"]').uncheck();
+    await page.waitForFunction(() => new URLSearchParams(location.search).get('degreeunk') === '0');
+    expect(await page.locator('#chips').textContent()).toContain('Hiding jobs with no stated degree');
+    await page.reload();
+    await listReady(page);
+    expect(await page.locator('input[name="degree"][value="master"]').isChecked()).toBe(true);
+    expect(await page.locator('input[name="degreeunk"]').isChecked()).toBe(false);
+    // Removing the chip clears the filter.
+    await page.locator('#chips .chip', { hasText: 'Degree: up to Master’s' }).click();
+    expect(await listReady(page)).toBe(all);
+    expect(query(page).has('degree')).toBe(false);
     await clean();
   });
 });
