@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { countryOf, fieldOf, levelOf, statesIn, workplaceFrom } from '../src/classify.ts';
+
+// Location strings the way boards write them. Add a row whenever a job lands in the wrong state or country.
+const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
+  // One state's name inside another place's name.
+  ['Charleston, West Virginia', 'WV', 'us'],
+  ['West Virginia; Virginia', 'VA WV', 'us'],
+  ['Kansas City, MO', 'MO', 'us'],
+  ['Kansas City, Missouri', 'MO', 'us'],
+  ['Kansas City, Kansas', 'KS', 'us'],
+  ['Kansas City, KS', 'KS', 'us'],
+  ['Washington, PA', 'PA', 'us'],
+  ['Delaware, OH', 'OH', 'us'],
+  ['Nevada, MO', 'MO', 'us'],
+  ['California, MD', 'MD', 'us'],
+  ['Wyoming, MI', 'MI', 'us'],
+  ['Indiana, PA', 'PA', 'us'],
+  ['Virginia Beach, VA', 'VA', 'us'],
+  ['New York, NY', 'NY', 'us'],
+  ['New York, New York, United States', 'NY', 'us'],
+  ['Texas, California, New York', 'CA NY TX', 'us'],
+  ['New York, NJ, CT', 'CT NJ NY', 'us'],
+  // Washington the city.
+  ['Washington, D.C.', 'DC', 'us'],
+  ['Washington DC', 'DC', 'us'],
+  ['Washington, District of Columbia', 'DC', 'us'],
+  ['Seattle, Washington', 'WA', 'us'],
+  // Codes without the comma.
+  ['Austin TX', 'TX', 'us'],
+  ['Austin TX 78701', 'TX', 'us'],
+  ['US-CA-Menlo Park', 'CA', 'us'],
+  ['US, TX, Austin', 'TX', 'us'],
+  ['CA-San Diego', 'CA', 'us'],
+  ['TX', 'TX', 'us'],
+  ['New York, NY/NJ', 'NJ NY', 'us'],
+  // Big cities that boards write with no state.
+  ['San Francisco', 'CA', 'us'],
+  ['San Francisco Bay Area', 'CA', 'us'],
+  ['NYC', 'NY', 'us'],
+  ['Hybrid - Chicago', 'IL', 'us'],
+  ['Seattle or Remote', 'WA', 'us'],
+  // US places that share a foreign city's name.
+  ['Dublin, OH', 'OH', 'us'],
+  ['Vancouver, WA', 'WA', 'us'],
+  ['Peru, IN', 'IN', 'us'],
+  ['Warsaw, IN', 'IN', 'us'],
+  ['Berlin, CT', 'CT', 'us'],
+  ['Ontario, CA', 'CA', 'us'],
+  ['Panama City, FL', 'FL', 'us'],
+  ['Atlanta, Georgia', 'GA', 'us'],
+  ['Wilmington, DE', 'DE', 'us'],
+  ['Denver, CO', 'CO', 'us'],
+  ['Little Rock, AR', 'AR', 'us'],
+  // A country code that is also a state code.
+  ['Bangalore, IN', '', 'intl'],
+  ['Bengaluru, Karnataka, IN', '', 'intl'],
+  ['Hyderabad, TS, IN', '', 'intl'],
+  ['Berlin, DE', '', 'intl'],
+  ['München, DE', '', 'intl'],
+  ['Tel Aviv, IL', '', 'intl'],
+  ['Toronto, CA', '', 'intl'],
+  ['Toronto, ON, CA', '', 'intl'],
+  ['Bogotá, CO', '', 'intl'],
+  ['Buenos Aires, AR', '', 'intl'],
+  ['Casablanca, MA', '', 'intl'],
+  ['Jakarta, ID', '', 'intl'],
+  ['Tbilisi, Georgia', '', 'intl'],
+  ['Mississauga, ON', '', 'intl'],
+  ['Calgary, AB', '', 'intl'],
+  ['San José, Costa Rica', '', 'intl'],
+  ['São Paulo', '', 'intl'],
+  ['Athens, Greece', '', 'intl'],
+  // Two places in one string.
+  ['Bangalore, IN; Austin, TX', 'TX', 'us'],
+  // Words, not codes.
+  ['Work in office or remote', '', 'unknown'],
+  ['Remote OK', '', 'unknown'],
+  ['Manhattan Beach, CA', 'CA', 'us'],
+  ['Manhattan, KS', 'KS', 'us'],
+  ['Based in LA', '', 'unknown'],
+  ['Remote', '', 'unknown'],
+  ['CA - Remote', '', 'unknown'],
+];
+
+describe('locations as boards write them', () => {
+  it.each(PLACES)('%s → %s (%s)', (place, states, country) => {
+    expect(statesIn(place).join(' ')).toBe(states);
+    expect(countryOf([place])).toBe(country);
+  });
+});
+
+describe('titles filed in the wrong place', () => {
+  it.each([
+    ['Software Engineering Interns', 'intern'],
+    ['2027 Summer Internships', 'intern'],
+    ['Engineering Co-ops', 'intern'],
+    ['Lead Generation Specialist', 'mid'],
+    ['Software Engineer, Lead Capture', 'mid'],
+    ['Lead Software Engineer', 'lead'],
+    ['Team Lead', 'lead'],
+    ['Associate General Counsel', 'senior'],
+    ['Associate Attorney', 'entry'],
+    ['Internal Auditor', 'mid'],
+  ] as const)('level: %s → %s', (title, want) => expect(levelOf(title)).toBe(want));
+
+  it.each([
+    ['Site Reliability Engineer', 'software'],
+    ['Reliability Engineer', 'engineering'],
+    ['Solutions Architect', 'software'],
+    ['Cloud Architect', 'software'],
+    ['Landscape Architect', 'engineering'],
+    ['React Native Engineer', 'software'],
+    ['Tax Software Engineer', 'software'],
+    ['Medical Device Software Engineer', 'software'],
+    ['Machine Learning Software Engineer', 'data'],
+    ['Software Engineer in Test', 'qa'],
+    ['Penetration Tester', 'security'],
+    ['Data Entry Clerk', 'admin'],
+    ['Data Entry Specialist', 'admin'],
+    ['School Bus Driver', 'trades'],
+    ['Test Prep Tutor', 'education'],
+    ['Medical Device Sales Representative', 'sales'],
+    ['Salesforce Administrator', 'it'],
+    ['Social Worker', 'healthcare'],
+  ] as const)('field: %s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
+});
+
+describe('postings that say a job is not remote', () => {
+  it.each([
+    ['This is not a remote position.', 'onsite'],
+    ["This role isn't a remote role.", 'onsite'],
+    ['Please note: this is not a hybrid or remote role.', 'onsite'],
+    ['Remote work is not available for this job.', 'onsite'],
+    ['This is a non-remote role.', 'onsite'],
+    ['This is a remote role. Travel is not required.', 'remote'],
+    ['This is not a remote role; it is a hybrid position.', 'hybrid'],
+    ['No experience needed. This is a remote role.', 'remote'],
+  ] as const)('%s → %s', (text, want) => expect(workplaceFrom(['Austin, TX'], text, undefined)).toBe(want));
+});

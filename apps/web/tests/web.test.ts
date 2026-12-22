@@ -60,6 +60,7 @@ describe('index file', () => {
   it('city hubs only for one US state with a city in front', () => {
     expect(hubOf('Austin, TX, United States', ['TX'])).toBe('Austin, TX');
     expect(hubOf('Remote, TX', ['TX'])).toBe('');
+    expect(hubOf('US, TX, Austin', ['TX'])).toBe('');
     expect(hubOf('Austin, TX; Dallas, TX', ['TX'])).toBe('Austin, TX');
     expect(hubOf('Texas', ['TX'])).toBe('');
   });

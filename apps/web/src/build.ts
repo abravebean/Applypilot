@@ -88,7 +88,8 @@ export function toJob(raw: IndexedJob, day: string): Job {
   const locations = raw.locations.map(cleanLocation).filter(Boolean);
   const country = countryOf(locations);
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
-  const j = { ...raw, locations, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
+  const states = [...new Set(locations.flatMap(statesIn))].sort();
+  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
   const place = hubOf(location, j.states);
