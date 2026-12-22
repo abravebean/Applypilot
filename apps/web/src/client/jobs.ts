@@ -468,6 +468,12 @@ function askState() {
     close();
     apply(true);
   });
+  // WebKit lets the open datalist swallow Enter (no keypress, so no implicit submit). Submit on keydown instead.
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    box.requestSubmit();
+  });
   box.querySelector('#state-pick-skip')!.addEventListener('click', close);
 }
 
