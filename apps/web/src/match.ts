@@ -165,6 +165,13 @@ const scoringSkills = (p: MatchProfile) => {
   if (!mine) MINE.set(p, (mine = withImplied(currentSkillNames(p.skills))));
   return mine;
 };
+/** The skills on the resume itself, without implied ones: what a page may say the person has. */
+const OWN = new WeakMap<MatchProfile, Set<string>>();
+export function listedSkills(job: Pick<Job, 'skills'>, p: MatchProfile): { have: number; of: number } {
+  let own = OWN.get(p);
+  if (!own) OWN.set(p, (own = currentSkillNames(p.skills)));
+  return { have: job.skills.filter((s) => own.has(s)).length, of: job.skills.length };
+}
 /** A tool, license or certification counts fully; a general kind of work ("customer service") counts half. */
 const kindWeight = (skill: string) => (SKILL_KIND.get(skill) === 'practice' ? 0.5 : 1);
 

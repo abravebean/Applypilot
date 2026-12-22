@@ -243,6 +243,9 @@ export interface Filters {
   degreeUnknown?: boolean;
 }
 
+/** The choices of the minimum pay filter, in dollars a year. */
+export const PAY_STEPS = [40_000, 60_000, 80_000, 100_000, 150_000, 200_000, 300_000] as const;
+
 export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], states: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
 
 const list = <T extends string>(v: string | null, allowed?: readonly T[], sep = ',') =>
