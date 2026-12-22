@@ -167,6 +167,12 @@ export function probeUrl(seed: Seed): string {
       return `https://${s}.breezy.hr/json`;
     case 'personio':
       return `https://${seed.host ?? `${s}.jobs.personio.de`}/xml`;
+    case 'gem':
+      return `https://api.gem.com/job_board/v0/${s}/job_posts/`;
+    case 'teamtailor':
+      return `https://${s}.teamtailor.com/jobs.rss`;
+    case 'jazzhr':
+      return `https://${s}.applytojob.com/apply`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;

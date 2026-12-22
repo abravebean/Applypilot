@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { describe, expect, it } from 'vitest';
 import { indexPostings, probeUrl } from '../src/crawl.ts';
 import { dedupeJobs } from '../src/dedupe.ts';
 import { seedsFromText } from '../src/seeds.ts';
-import { hostOf, parseBambooHr, parseBreezy, parsePersonio, parseRecruitee, READERS } from '../src/sources/index.ts';
+import { hostOf, parseBambooHr, parseBreezy, parseGem, parseJazzHr, parsePersonio, parseRecruitee, parseTeamtailor, READERS } from '../src/sources/index.ts';
+import { statesIn } from '../src/classify.ts';
 import { trustedUrl, untrustedReason } from '../src/trust.ts';
+import { zipState } from '../src/zip-state.ts';
 import type { IndexedJob, Posting, Seed } from '../src/types.ts';
 
 const post = (over: Partial<Posting>): Posting => ({ sourceJobId: '1', title: 'Data Analyst', locations: ['Austin, TX'], description: 'Analyze data with SQL.', url: '', postedAt: null, ...over });
@@ -190,5 +193,133 @@ describe('one listing per job across boards', () => {
       job({ id: 'nyc', locations: ['New York, NY'] }),
     ]);
     expect(out.map((j) => j.id)).toEqual(['other', 'lv', 'nyc']);
+  });
+});
+
+/** Recorded from the live providers on 2026-12-21 (descriptions shortened); see tests/fixtures. */
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+
+describe('gem', () => {
+  const read = parseGem(JSON.parse(fixture('gem-posts.json')), 'arc');
+  it('finds boards on jobs.gem.com, not Gem\'s own API or site', () => {
+    expect(seedsFromText('https://jobs.gem.com/arc/am9icG9zdDo', 'Arc')).toEqual([{ ats: 'gem', slug: 'arc', name: 'Arc' }]);
+    expect(seedsFromText('https://api.gem.com/job_board/v0/arc/job_posts/ https://www.gem.com/')).toEqual([]);
+  });
+  it('reads the posts of the recorded board: place, remote, hybrid, date, full text and link', () => {
+    expect(read.postings).toHaveLength(3);
+    expect(read.postings[0]).toMatchObject({
+      title: 'Senior Software Engineer',
+      locations: ['United States - Remote', 'Canada - Remote'],
+      remote: true,
+      url: expect.stringMatching(/^https:\/\/jobs\.gem\.com\/arc\//),
+    });
+    expect(read.postings[0]!.description).toContain('About the Role');
+    expect(read.postings[0]!.postedAt).toMatch(/^2026-/);
+    // Gem names a city and country with no state; the hybrid arrangement is kept in the place so the site can show it.
+    expect(read.postings[2]!.locations).toEqual(['San Francisco, United States (hybrid)']);
+    expect(read.postings[2]!.remote).toBeUndefined();
+  });
+  it('ignores a malformed answer', () => {
+    expect(parseGem(null as never, 'x').postings).toEqual([]);
+    expect(parseGem([{ id: '', title: 'x' }] as never, 'x').postings).toEqual([]);
+  });
+  it('probes its own list, reads from one API host and trusts only links on the board\'s own Gem page', () => {
+    const seed: Seed = { ats: 'gem', slug: 'arc' };
+    expect(probeUrl(seed)).toBe('https://api.gem.com/job_board/v0/arc/job_posts/');
+    expect(hostOf(seed)).toBe('api.gem.com');
+    expect(trustedUrl(seed, post({ url: 'https://jobs.gem.com/arc/abc' }))).toBe('https://jobs.gem.com/arc/abc');
+    expect(trustedUrl(seed, post({ url: 'https://jobs.gem.com/other/abc' }))).toBeNull();
+    expect(trustedUrl(seed, post({ url: 'https://evil.example/arc/abc' }))).toBeNull();
+  });
+});
+
+describe('teamtailor', () => {
+  const read = parseTeamtailor(fixture('teamtailor-feed.xml'), 'acme');
+  const byTitle = (t: string) => read.postings.find((p) => p.title.startsWith(t))!;
+  it('finds company boards in links, not Teamtailor\'s own sites', () => {
+    expect(seedsFromText('apply at https://northwind.teamtailor.com/jobs/1-qa', 'Northwind')).toEqual([{ ats: 'teamtailor', slug: 'northwind', name: 'Northwind' }]);
+    expect(seedsFromText('https://www.teamtailor.com/ https://support.teamtailor.com/ https://app.teamtailor.com/')).toEqual([]);
+  });
+  it('reads each job of the recorded feeds with its date and text', () => {
+    expect(read.postings).toHaveLength(4);
+    const p = byTitle('Dental Hygienists');
+    expect(p.sourceJobId).toBe('b015e9d3-ab2a-4968-be32-5922d8ff1e07');
+    expect(p.postedAt).toBe('2026-12-21T16:59:00.000Z');
+    expect(p.description.length).toBeGreaterThan(50);
+    expect(p.description).not.toContain('<');
+  });
+  it('gets the US state from the ZIP code, which is all the feed gives', () => {
+    expect(byTitle('Dental Hygienists').locations).toEqual(['Glendale, Wisconsin, United States', 'Greendale, Wisconsin, United States', 'Fox Point, Wisconsin, United States']);
+    expect(byTitle('Dental Hygienists').locations.flatMap(statesIn)).toEqual(['WI', 'WI', 'WI']);
+  });
+  it('takes a state from the address only as letters after a comma, never from a street name', () => {
+    const feed = (address: string, zip: string) => `<rss xmlns:tt="x"><channel><item><title>Cook</title><guid>1</guid><link>https://a.teamtailor.com/jobs/1-cook</link><tt:locations><tt:location><tt:address>${address}</tt:address><tt:zip>${zip}</tt:zip><tt:city>Austin</tt:city><tt:country>United States</tt:country></tt:location></tt:locations></item></channel></rss>`;
+    expect(parseTeamtailor(feed('500 Main St, Austin, TX 78701', ''), 'a').postings[0]!.locations).toEqual(['Austin, Texas, United States']);
+    expect(parseTeamtailor(feed('7155 N Port Washington Rd', ''), 'a').postings[0]!.locations).toEqual(['Austin, United States']);
+  });
+  it('leaves non-US places as they are and marks hybrid and remote', () => {
+    const hybrid = byTitle('Solutions Marketing Director');
+    expect(hybrid.locations[0]).toBe('Solna, Sweden (hybrid)');
+    expect(hybrid.remote).toBeUndefined();
+    const remote = byTitle('Sales Development Associate');
+    expect(remote).toMatchObject({ remote: true, locations: ['Germany, Germany', 'Remote (Germany)'] });
+  });
+  it('links to the company\'s Teamtailor host even when the feed names its own domain', () => {
+    expect(byTitle('Dental Hygienists').url).toMatch(/^https:\/\/acme\.teamtailor\.com\/jobs\/8929020-dental/);
+    expect(byTitle('Auxiliaire').url).toBe('https://acme.teamtailor.com/jobs/8861560-auxiliaire-de-creche-aepe-h-f-lormont');
+  });
+  it('probes its own feed and trusts only links on the company\'s own Teamtailor host', () => {
+    const seed: Seed = { ats: 'teamtailor', slug: 'acme' };
+    expect(probeUrl(seed)).toBe('https://acme.teamtailor.com/jobs.rss');
+    expect(hostOf(seed)).toBe('teamtailor.com');
+    expect(trustedUrl(seed, post({ url: 'https://acme.teamtailor.com/jobs/1-x' }))).toBe('https://acme.teamtailor.com/jobs/1-x');
+    expect(trustedUrl(seed, post({ url: 'https://evil.teamtailor.com/jobs/1-x' }))).toBeNull();
+    expect(trustedUrl(seed, post({ url: 'https://acme.teamtailor.com.evil.com/jobs/1' }))).toBeNull();
+  });
+  it('treats a page that is not a feed as a board that does not exist', async () => {
+    const http = new PoliteHttp({ userAgent: 't', minIntervalMs: 0, fetchImpl: async () => new Response('<html>404</html>', { status: 200 }) });
+    await expect(READERS.teamtailor({ ats: 'teamtailor', slug: 'nope' }, { http, now: new Date() })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('zipState', () => {
+  it.each([['53217', 'WI'], ['80513-9189', 'CO'], ['10271', 'NY'], ['75001', 'TX'], ['94105', 'CA'], ['02108', 'MA'], ['20001', 'DC'], ['22201', 'VA'], ['99501', 'AK'], ['05501', 'MA'], ['73301', 'TX']])('%s is in %s', (zip, st) => {
+    expect(zipState(zip)).toBe(st);
+  });
+  it.each([['169 79'], ['TW1 2EX'], [''], ['00501'], ['2100']])('%j is not a US ZIP the table covers', (zip) => {
+    expect(zipState(zip)).toBeNull();
+  });
+});
+
+describe('jazzhr', () => {
+  const read = parseJazzHr(fixture('jazzhr-board-spruce.html'));
+  it('finds company boards in links, not JazzHR\'s own sites', () => {
+    expect(seedsFromText('https://northwind.applytojob.com/apply/AbC123/Analyst', 'Northwind')).toEqual([{ ats: 'jazzhr', slug: 'northwind', name: 'Northwind' }]);
+    expect(seedsFromText('https://www.applytojob.com/ https://app.applytojob.com/')).toEqual([]);
+  });
+  it('reads the company and every opening of the recorded careers page', () => {
+    expect(read.company).toBe('Spruce Power');
+    expect(read.postings).toHaveLength(4);
+    expect(read.postings[0]).toMatchObject({ locations: ['Houston, TX'], description: '', postedAt: null, url: expect.stringMatching(/^https:\/\/spruce\.applytojob\.com\/apply\/[A-Za-z0-9]+\//) });
+    expect(read.postings[0]!.sourceJobId).toBe(/\/apply\/([A-Za-z0-9]+)\//.exec(read.postings[0]!.url)![1]);
+  });
+  it('writes out a place given as only the state\'s letters, so the state is found', () => {
+    expect(read.postings[3]!.locations).toEqual(['New Jersey']);
+    expect(statesIn('New Jersey')).toEqual(['NJ']);
+  });
+  it('marks a remote place', () => {
+    const html = '<li class="list-group-item"><h3 class=\'list-group-item-heading\'><a href="https://a.applytojob.com/apply/Zz9/Dev">Dev</a></h3><ul class=\'list-inline\'><li><i class=\'fa fa-map-marker\'></i>Remote</li></ul></li>';
+    expect(parseJazzHr(html).postings[0]).toMatchObject({ locations: ['Remote'], remote: true });
+  });
+  it('probes its own careers page and trusts only links on the company\'s own JazzHR host', () => {
+    const seed: Seed = { ats: 'jazzhr', slug: 'spruce' };
+    expect(probeUrl(seed)).toBe('https://spruce.applytojob.com/apply');
+    expect(hostOf(seed)).toBe('applytojob.com');
+    expect(trustedUrl(seed, post({ url: 'https://spruce.applytojob.com/apply/Zz9/Dev' }))).toBe('https://spruce.applytojob.com/apply/Zz9/Dev');
+    expect(trustedUrl(seed, post({ url: 'https://other.applytojob.com/apply/Zz9/Dev' }))).toBeNull();
+  });
+  it('treats the inactive-page answer as a board that does not exist', async () => {
+    const http = new PoliteHttp({ userAgent: 't', minIntervalMs: 0, fetchImpl: async () => new Response('<html><title>JazzHR - Inactive Career Page</title></html>', { status: 200 }) });
+    await expect(READERS.jazzhr({ ats: 'jazzhr', slug: 'gone' }, { http, now: new Date() })).rejects.toMatchObject({ status: 404 });
   });
 });

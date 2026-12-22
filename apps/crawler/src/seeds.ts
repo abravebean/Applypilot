@@ -29,7 +29,9 @@ const NOT_A_BOARD = new Set(['embed', 'j', 'jobs', 'v1', 'api', 'careers', 'job_
   // BambooHR's own sites, not company boards.
   'marketplace', 'partners', 'status', 'staticfe', 'images', 'get', 'learn', 'go', 'community', 'developers', 'documentation', 'info', 'resources',
   // Breezy's and Personio's own sites.
-  'developer', 'developers', 'blog', 'pricing', 'hrdocs', 'support', 'status', 'static', 'cdn']);
+  'developer', 'developers', 'blog', 'pricing', 'hrdocs', 'support', 'status', 'static', 'cdn',
+  // Gem's, Teamtailor's and JazzHR's own sites.
+  'partner', 'partners', 'assets', 'media', 'mail', 'email', 'admin', 'login']);
 
 const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['greenhouse', /(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_app\?for=)?([a-z0-9_-]+)/gi],
@@ -41,6 +43,9 @@ const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['recruitee', /\b([a-z0-9][a-z0-9-]{0,62})\.recruitee\.com\b/gi],
   ['bamboohr', /\b([a-z0-9][a-z0-9-]{0,62})\.bamboohr\.com\b/gi],
   ['breezy', /\b([a-z0-9][a-z0-9-]{0,62})\.breezy\.hr\b/gi],
+  ['gem', /jobs\.gem\.com\/([a-z0-9_-]+)/gi],
+  ['teamtailor', /\b([a-z0-9][a-z0-9-]{0,62})\.teamtailor\.com\b/gi],
+  ['jazzhr', /\b([a-z0-9][a-z0-9-]{0,62})\.applytojob\.com\b/gi],
 ];
 /** Personio career sites: <company>.jobs.personio.de or .com. The host is kept, since the two are separate sites. */
 const PERSONIO = /\b([a-z0-9][a-z0-9-]{0,62})\.jobs\.personio\.(de|com)\b/gi;

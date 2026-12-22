@@ -47,6 +47,10 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   { hostSuffix: 'breezy.hr', minIntervalMs: 1000 },
   { hostSuffix: 'jobs.personio.de', minIntervalMs: 1000 },
   { hostSuffix: 'jobs.personio.com', minIntervalMs: 1000 },
+  // Teamtailor and JazzHR: every company's board is a subdomain of one service. Gem: every board is read from one API host.
+  { hostSuffix: 'teamtailor.com', minIntervalMs: 1000 },
+  { hostSuffix: 'applytojob.com', minIntervalMs: 1000 },
+  { hostSuffix: 'api.gem.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {

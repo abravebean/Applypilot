@@ -10,10 +10,10 @@ import { seedKey, type Seed } from './types.ts';
 export const CC_DATA = 'https://data.commoncrawl.org';
 
 /** Index keys are hosts written backwards (SURT): "io,greenhouse,job-boards)/acme/jobs/1". */
-export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,', 'com,bamboohr,', 'hr,breezy,', 'de,personio,jobs,', 'com,personio,jobs,'];
+export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,', 'com,bamboohr,', 'hr,breezy,', 'de,personio,jobs,', 'com,personio,jobs,', 'com,gem,jobs)', 'com,teamtailor,', 'com,applytojob,'];
 
 /** The board systems those prefixes stand for, as the crawler names them. */
-export const CC_SYSTEMS = ['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio'] as const;
+export const CC_SYSTEMS = ['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio', 'gem', 'teamtailor', 'jazzhr'] as const;
 
 /**
  * Systems Common Crawl covers that have no board in the list yet and were not already looked for (`tried`), so a

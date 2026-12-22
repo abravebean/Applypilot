@@ -43,7 +43,7 @@ const NOT_READ = new Set(['smartrecruiters']);
 seeds = seeds.filter((s) => !NOT_READ.has(s.ats));
 
 // Request lanes per provider live in rates.ts (Workday shares one slow lane; Workable, Recruitee, BambooHR,
-// Breezy and Personio go one request a second). Workable also rests 10 minutes once if it still says 429.
+// Breezy and Personio go one request a second). Workable, Teamtailor, JazzHR and Gem also rest 10 minutes once if they still say 429.
 const groups = CRAWL_RATE_GROUPS;
 const http = new PoliteHttp({
   userAgent,
@@ -51,7 +51,7 @@ const http = new PoliteHttp({
   groups,
   timeoutMs: 30_000,
   retries: 2,
-  cooldown: { buckets: ['apply.workable.com'], waitMs: 10 * 60_000 },
+  cooldown: { buckets: ['apply.workable.com', 'teamtailor.com', 'applytojob.com', 'api.gem.com'], waitMs: 10 * 60_000 },
 });
 const robotsHttp = new PoliteHttp({ userAgent, minIntervalMs: 350, groups, timeoutMs: 15_000, retries: 1 });
 /** What robots.txt fetches returned, per provider, so a skipped provider says why in the log. */
