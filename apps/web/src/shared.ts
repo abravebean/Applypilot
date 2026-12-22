@@ -5,7 +5,7 @@
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { requiredDegree } from '@applypilot/core/ranking/blockers.ts';
+import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 
@@ -66,11 +66,13 @@ export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & F
 export function postingFlags(text: string): number {
   let f = 0;
   const t = text.replace(/\s+/g, ' ');
-  if (/\b(no|not|unable to|cannot|can['’]t|won['’]t|will not|does not|do not|without)\b[^.]{0,60}\bsponsor/i.test(t) || /\bsponsorship (is )?not (available|provided|offered)/i.test(t)) f |= FLAG.noSponsor;
-  else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bwill sponsor\b|\bsponsorship available\b|\bwe sponsor\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
+  if (NO_SPONSORSHIP.test(t)) f |= FLAG.noSponsor;
+  else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bsponsorship available\b|\b(will|we|can) sponsor (an? |your |the |work |employment )*(visas?|h-?1b|green cards?|immigration|(qualified |right )?(candidates?|applicants?|person))\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
   if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
   const lv = requiredDegree(classifyLines(text));
   if (lv) f |= lv << DEGREE_SHIFT;
+  // Asking for high school and no more firmly than that is asking for no degree.
+  else if (/(?<!\bearn (a|an|their|your) )\bhigh school (diploma|graduate|education or|or (ged|equivalent))\b|\b(diploma or ged|ged required)\b/i.test(t) && !/\b(advanced|law|medical|professional) degree\b|\bJ\.?D\.?\b|\bM\.?D\.?\b/.test(t)) f |= FLAG.noDegree;
   if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
   if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t)) f |= FLAG.onsite;
   return f;
