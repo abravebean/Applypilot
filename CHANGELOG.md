@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More jobs show up under their state.** Jobs listed only as "San Francisco", "Chicago", "NYC", "Austin TX" or "Washington, D.C." had no state, so the State filter and the state pages missed them. They now count in their state.
+- Fixed: jobs abroad could be listed as US jobs when a country's code looks like a state's ("Bangalore, IN" was Indiana, "Berlin, DE" was Delaware, "Toronto, CA" was California). They are now outside the US.
+- Fixed: "West Virginia" jobs also appeared under Virginia, "Kansas City, MO" under Kansas, and "Washington, PA" under Washington.
+- Fixed: some jobs were filed under the wrong kind of work or level: solutions architects and site reliability engineers are now software, bus drivers are no longer education, "Interns" and "Internships" are internships, and "Lead Generation" is no longer a leadership job.
+- Fixed: a posting that says "this is not a remote position" could be listed as remote.
 - Fixed: when a form offered two "Yes" answers ("Yes, I am a US citizen" and "Yes, on a visa"), Fill picked the first. It now leaves the choice to you. Statements turned the other way round ("I have never been employed by…", "I do not require sponsorship"), two questions in one, and salaries in another currency are left for you too.
 - Fixed: job dates with short years ("06/19 - 08/21", "May '19") were missed on your resume, and could end up as the employer's name. They are now read as dates.
 - Fixed: a resume with the name and contact details all on one line came out with no name.

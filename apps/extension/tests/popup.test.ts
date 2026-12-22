@@ -61,12 +61,14 @@ describe('resume scan popup', () => {
     await job.goto(JOB_URL);
     const pop = await ctx.newPage();
     await pop.setViewportSize({ width: 340, height: 600 });
+    // The popup looks in storage before it answers a click, so wait for the words rather than reading them at once.
+    const shows = (sel: string, text: string) => pop.waitForFunction(([q, t]) => document.querySelector(q!)?.textContent === t, [sel, text]);
     const errors: string[] = [];
     pop.on('pageerror', (e) => errors.push(e.message));
     await pop.goto(`chrome-extension://${extId}/popup.html`);
     expect(await pop.textContent('#resume-name')).toBe('No resume yet');
     await pop.click('#analyze');
-    expect(await pop.textContent('#msg')).toBe('Upload your resume first.');
+    await shows('#msg', 'Upload your resume first.');
 
     await pop.setInputFiles('#file', { name: 'Jordan_Rivera_Resume.txt', mimeType: 'text/plain', buffer: Buffer.from(RESUME) });
     await pop.waitForFunction(() => document.getElementById('resume-name')?.textContent === 'Jordan_Rivera_Resume.txt');
@@ -85,17 +87,17 @@ describe('resume scan popup', () => {
     expect(score).toBeGreaterThan(0);
     expect(score).toBeLessThan(100);
     expect(await pop.getAttribute('#site', 'href')).toBe('https://applypilot.kevinvtran.dev/');
-    expect(await pop.textContent('#analyze')).toBe('Analyze job description');
+    await shows('#analyze', 'Analyze job description');
 
     await pop.click('#missing button:text("+ aws")');
-    expect(await pop.textContent('#add-kw')).toBe('aws');
+    await shows('#add-kw', 'aws');
     await pop.selectOption('#add-where', 'skills');
     await pop.click('#add-save');
     await pop.waitForFunction(() => [...document.querySelectorAll('#matched li')].some((l) => l.textContent === 'aws'));
 
     const [dl] = await Promise.all([pop.waitForEvent('download', { timeout: 20_000 }).catch(() => null), pop.click('#tailor')]);
     await pop.waitForSelector('#done:not([hidden])');
-    expect(await pop.textContent('#tailor')).toBe('Rebuild resume');
+    await shows('#tailor', 'Rebuild resume');
     const [again] = await Promise.all([pop.waitForEvent('download'), pop.click('#download')]);
     expect(again.suggestedFilename()).toBe('Jordan_Rivera_Resume.pdf');
     expect(dl?.suggestedFilename()).toBe('Jordan_Rivera_Resume.pdf');

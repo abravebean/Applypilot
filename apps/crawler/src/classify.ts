@@ -6,6 +6,12 @@ import type { Field, Level, Workplace } from './types.ts';
  * "Nurse Manager" is healthcare before it is a manager, "Sales Engineer" is sales before engineering.
  */
 const FIELD_RULES: Array<[Field, RegExp]> = [
+  // Titles whose words would otherwise be claimed by a rule further down.
+  ['software', /\b(site reliability|(solutions?|software|cloud|enterprise|technical|application|platform) architect|react( native)? (engineer|developer))\b/i],
+  ['security', /\bpen(etration)? test/i],
+  ['admin', /\bdata entry\b/i],
+  ['trades', /\bbus driver\b/i],
+  ['education', /\btest prep\w*\b/i],
   ['software', /\b(founding engineer|forward deployed engineer|ai engineer|ml engineer|mts|member of technical staff|full[- ]?stack)\b/i],
   ['engineering', /\b(mechanical|electrical|civil|structural|aerospace|manufacturing|hardware|optical|avionics|propulsion|fluids?|thermal|rf|controls?|mechanisms|turbomachinery|flight dynamics|materials|process|chemical|industrial|reliability|systems) (design )?engineer/i],
   ['operations', /\b(ehs|environmental,? health|health and safety|safety manager)\b/i],
@@ -15,6 +21,10 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['qa', /\b(qa|quality assurance|test(er|ing)?|sdet|quality engineer(ing)?|automation engineer|verification engineer)\b/i],
   ['data', /\b(business intelligence|analytics|data (analyst|scientist|engineer|science))\b/i],
   ['security', /\b(security|cyber|infosec|soc analyst|penetration|appsec|threat|vulnerability|grc)\b/i],
+  // The product is medical, financial or legal; the job is software (or selling it).
+  ['software', /^(?!.*\b(machine learning|ml|ai)\b).*\bsoftware (engineer|developer)\b/i],
+  ['sales', /\b(medical|pharma\w*|dental|surgical|clinical|health ?care)( \w+)? sales\b/i],
+  ['healthcare', /\bsocial worker\b/i],
   ['healthcare', /\b(nurse|nursing|rn|lpn|lvn|cna|physician|doctor|md|np|pa-c|clinical|clinician|therap(y|ist)|pharmac(y|ist)|medical|patient|dental|hygienist|radiolog\w*|sonograph\w*|phlebotom\w*|surg(ical|eon|ery)|caregiver|health ?care|behavioral health|counselor|psychiatr\w*|psycholog\w*|dietitian|paramedic|emt|veterinar\w*|vet tech|optometr\w*|respiratory|anesthes\w*|midwi\w*|lab tech|medical assistant)\b/i],
   ['data', /\b(ai trainer|rater|annotat\w*|evaluation specialist|data|analytics|analyst|business intelligence|bi developer|machine learning|ml|ai engineer|ai researcher|scientist, (ml|ai)|statistic\w*|quant|actuar\w*)\b/i],
   ['healthcare', /\bhome health\b/i],
@@ -28,7 +38,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['people', /\b(recruit(er|ing)?|talent|human resources|hr|people (partner|operations|ops)|benefits|compensation|learning and development|l&d)\b/i],
   ['education', /\b(teacher|teaching|tutor|instructor|professor|lecturer|curriculum|education|school|(assistant |vice |school )principal|faculty|coach|librarian|para ?educator)\b/i],
   ['support', /\b(customer (support|success|service|experience)|support (specialist|engineer|agent|representative)|help ?desk|call center|client services|technical support|service desk)\b/i],
-  ['it', /\b(database administrator|dba|erp|it (specialist|support|manager|administrator|analyst)|systems? administrator|sysadmin|network (engineer|administrator)|desktop support|information technology|it operations)\b/i],
+  ['it', /\b(database administrator|dba|salesforce admin(istrator)?|erp|it (specialist|support|manager|administrator|analyst)|systems? administrator|sysadmin|network (engineer|administrator)|desktop support|information technology|it operations)\b/i],
   ['software', /\b(software|developer|engineer(ing)? manager|frontend|front-end|backend|back-end|full[- ]?stack|devops|sre|site reliability|platform engineer|infrastructure engineer|cloud engineer|mobile engineer|ios|android|web developer|programmer|firmware|embedded)\b/i],
   ['science', /\b(scientist|research associate|chemist|biolog\w*|laborator\w*|lab |research(er)?|r&d|postdoc|physicist|geolog\w*)\b/i],
   ['engineering', /\b(engineer|engineering|mechanical|electrical|civil|hardware|manufacturing engineer|process engineer|chemical engineer|aerospace|structural|(?<!(hvac|maintenance|automotive|auto|diesel|service|field service|lube|tire|appliance|cable|pest control|pool) )technician|technologist|tech \d|inspector|drafter|architect)\b/i],
@@ -77,34 +87,114 @@ export const FIELD_LABELS: Record<Field, string> = {
   other: 'Other',
 };
 
-export function levelOf(title: string): Level {
-  if (/\b(intern(ship)?|co-?op|apprentice|summer analyst|summer associate)\b/i.test(title)) return 'intern';
+export function levelOf(full: string): Level {
+  // A sales "lead" is a person to call, not a rank.
+  const title = full.replace(/\blead (gen(eration)?|capture|qualification|management|development)\b/gi, ' ');
+  if (/\b(interns?(hips?)?|co-?ops?|apprentice|summer analyst|summer associate)\b/i.test(title)) return 'intern';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
   if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
+  if (/\b(associate|assistant|deputy) general counsel\b/i.test(title)) return 'senior';
   // Staff, principal and architect are senior individual roles.
   if (/\b(senior|sr\.?|iii|iv|level 3|l3|expert|staff(?! (nurse|accountant|pharmacist|physician|therapist|attorney|auditor|assistant|writer|rn|lpn|accountant))|principal|architect|distinguished|fellow)\b|\b[345]$/i.test(title)) return 'senior';
   if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant( \w+)? manager|trainee|i|level 1|l1|apprentice)\b|\b1$/i.test(title)) return 'entry';
   return 'mid';
 }
 
-const ABBRS = Object.keys(STATE_NAMES);
 const US_WORDS = /\b(united states|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
 const US_CODE = /\bUS\b/;
 const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united states)(?![\w])/gi;
-const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe)\b/i;
+const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe|costa rica|guatemala|uruguay|ecuador|dominican republic|greece|hungary|budapest|bulgaria|serbia|croatia|slovakia|slovenia|lithuania|vilnius|latvia|luxembourg|iceland|cyprus|qatar|kuwait|bahrain|morocco|ghana|sri lanka|nepal|cambodia|brussels|bucharest|helsinki|oslo|sao paulo|rio de janeiro)\b/i;
+/** Canadian provinces after a comma: none is a US state code. */
+const PROVINCE = /,\s*(ON|BC|AB|QC|MB|SK|NS|NB)\b/;
 
-/** US states a location string names: "Austin, TX", "Texas", "Remote - US" (none). */
+/**
+ * Country codes that are also state codes, with the places that decide it: "Bangalore, IN" is India, "Warsaw, IN" is
+ * Indiana. A US town of the same name in that same state would be misread, so only names without one are listed.
+ */
+const ABROAD: Record<string, RegExp> = {
+  IN: /\b(bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|chennai|noida|kolkata|ahmedabad|jaipur|indore|kochi|coimbatore|karnataka|maharashtra|telangana|tamil nadu|haryana|kerala|gujarat|uttar pradesh)\b/i,
+  DE: /\b(berlin|munich|munchen|hamburg|frankfurt|cologne|koln|dusseldorf|stuttgart|leipzig|dresden|nuremberg|nurnberg|hannover|bavaria|bayern)\b/i,
+  IL: /\b(tel[ -]aviv|haifa|jerusalem|herzliya|petah tikva|ramat gan|ra'?anana|netanya|yokneam|rehovot)\b/i,
+  CA: /\b(toronto|vancouver|montreal|ottawa|calgary|edmonton|mississauga|winnipeg|kitchener|quebec|halifax|burnaby|british columbia|alberta)\b/i,
+  CO: /\b(bogota|medellin|barranquilla|cartagena|cali)\b/i,
+  AR: /\b(buenos aires|cordoba|rosario|mendoza)\b/i,
+  MA: /\b(casablanca|rabat|marrakech|marrakesh|tangier)\b/i,
+  ID: /\b(jakarta|surabaya|bandung|bali)\b/i,
+  GA: /\b(tbilisi|batumi)\b/i,
+  TN: /\btunis\b/i,
+  AL: /\btirana\b/i,
+  MD: /\bchisinau\b/i,
+  MT: /\b(valletta|sliema)\b/i,
+};
+
+/** Big cities boards often write with no state. Only names that mean one place to a US job seeker. */
+const CITY_STATE: Array<[string, RegExp]> = [
+  ['CA', /\b(san francisco|bay area|silicon valley|los angeles|san diego|palo alto|mountain view|menlo park|sunnyvale)\b/i],
+  ['NY', /\b(nyc|brooklyn|manhattan(?! beach))\b/i],
+  ['IL', /\bchicago\b/i],
+  ['WA', /\bseattle\b/i],
+  ['MA', /\bboston\b/i],
+  ['CO', /\bdenver\b/i],
+  ['GA', /\batlanta\b/i],
+  ['TX', /\b(austin|dallas|houston|san antonio|fort worth)\b/i],
+  ['PA', /\b(philadelphia|pittsburgh)\b/i],
+  ['FL', /\bmiami\b/i],
+  ['AZ', /\bphoenix\b/i],
+  ['MN', /\bminneapolis\b/i],
+  ['MI', /\bdetroit\b/i],
+  ['NV', /\blas vegas\b/i],
+  ['UT', /\bsalt lake city\b/i],
+  ['TN', /\bnashville\b/i],
+];
+
+const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({
+  code,
+  // "West Virginia" does not name Virginia, and "Kansas City" is mostly in Missouri.
+  name: new RegExp(`${code === 'VA' ? '(?<!\\bwest )' : ''}\\b${name}\\b${code === 'KS' ? '(?! city)' : ''}`, 'i'),
+  // Codes count after a comma, dash, slash or bracket ("Austin, TX", "Remote - CA", "NY/NJ", "(NY)") or after "US-".
+  code1: new RegExp(`(?:[,(|/-]\\s*${code}\\b(?![-.]\\w)|\\bUS[-, ]+${code}\\b)`),
+  // Without one only at the end after a capitalized word ("Austin TX 78701") or at the start ("TX", "CA-San Diego").
+  // "LA" is more often Los Angeles there, and "Remote OK" is not Oklahoma.
+  code2: code === 'LA' ? null : new RegExp(`(?:\\b(?!(?:Remote|Hybrid|Onsite|Office) (?:OK|OR|IN|ME|HI)\\b)[A-Z][a-z]+\\.? ${code}(?:\\s+\\d{5}(?:-\\d{4})?)?\\s*$|^\\s*${code}(?:\\s*$|\\s*[-|,:]\\s*[A-Za-z]))`),
+  // "Washington, PA", "Delaware, OH": a town named after a state.
+  town: code === 'NY' ? null : new RegExp(`\\b${name},\\s*([A-Z]{2})\\b`, 'i'),
+}));
+
+/** Accents off, so "Bogotá" and "München" match their plain spellings. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function statesInPlace(place: string): string[] {
+  if (/\bwashington,?\s*(d\.?\s?c\b|district of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|district of columbia)/gi, ', DC');
+  const saysUs = US_WORDS.test(place) || US_CODE.test(place);
+  const byCode = STATES.filter(({ code, code1, code2 }) => {
+    if (!saysUs && ABROAD[code]?.test(place)) return false;
+    if (code1.test(place)) return true;
+    // "CA - Remote" and a bare "IN" could be the country.
+    if (!code2?.test(place)) return false;
+    return !(code in ABROAD && /^\s*[A-Z]{2}\s*(?:$|\W+remote\b)/i.test(place));
+  }).map((s) => s.code);
+  const byName = STATES.filter(({ code, name, town }) => {
+    if (!name.test(place) || (!saysUs && ABROAD[code]?.test(place))) return false;
+    const next = town?.exec(place)?.[1];
+    return !(next && next !== code && byCode.length === 1 && byCode[0] === next);
+  }).map((s) => s.code);
+  const named = [...byCode, ...byName];
+  if (named.length || INTL_WORDS.test(place)) return named;
+  return CITY_STATE.filter(([, re]) => re.test(place)).map(([code]) => code);
+}
+
+/** The same few thousand strings come back on every job, so each is read once. */
+const STATES_IN = new Map<string, string[]>();
+
+/** US states a location string names: "Austin, TX", "Texas", "San Francisco", "Remote - US" (none). */
 export function statesIn(location: string): string[] {
-  const out = new Set<string>();
-  for (const code of ABBRS) {
-    const name = STATE_NAMES[code]!;
-    // "Washington" alone is usually the state; "Washington, DC" is DC.
-    if (new RegExp(`\\b${name}\\b`, 'i').test(location) && !(code === 'WA' && /washington,?\s*d\.?c/i.test(location))) out.add(code);
-    // Codes count after a comma, dash or bracket ("Austin, TX", "Remote - CA", "(NY)"): alone, "IN" and "OR" are words.
-    if (new RegExp(`(?:,|-|\\(|\\|)\\s*${code}\\b(?![-.]\\w)`).test(location)) out.add(code);
+  let found = STATES_IN.get(location);
+  if (!found) {
+    found = [...new Set(plain(location).split(/[;|]/).flatMap(statesInPlace))].sort();
+    STATES_IN.set(location, found);
   }
-  return [...out].sort();
+  return [...found];
 }
 
 export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unknown' {
@@ -113,9 +203,9 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   let intl = 0;
   for (const raw of locations) {
     // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
-    const l = raw.replace(NOT_US, ' ');
+    const l = plain(raw).replace(NOT_US, ' ');
     const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l);
-    const isIntl = INTL_WORDS.test(l) && !isUs;
+    const isIntl = !isUs && (INTL_WORDS.test(l) || PROVINCE.test(l) || Object.values(ABROAD).some((re) => re.test(l)));
     if (isUs) us++;
     else if (isIntl) intl++;
   }
@@ -125,8 +215,12 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   return 'unknown';
 }
 
-export function workplaceFrom(locations: string[], description: string, boardSaysRemote: boolean | undefined): Workplace {
+/** "This is not a remote role", "non-remote", "remote work is not available" say the opposite of the words they use. */
+const NOT_THAT = /\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid)\b)?(?: (?:role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
+
+export function workplaceFrom(locations: string[], text: string, boardSaysRemote: boolean | undefined): Workplace {
   const loc = locations.join(' | ');
+  const description = text.replace(NOT_THAT, ' ');
   if (/\bhybrid\b/i.test(loc)) return 'hybrid';
   if (boardSaysRemote || /\bremote\b/i.test(loc)) return 'remote';
   if (/\b(this is a|is a|role is|position is|in a)\s+hybrid\b|\bhybrid (role|position|schedule|work)\b|\b\d\s*days?\s*(a week\s*)?in[- ](the\s*)?office\b/i.test(description)) return 'hybrid';
