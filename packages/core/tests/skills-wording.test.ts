@@ -68,7 +68,7 @@ describe('skills postings ask for often that the dictionary did not know', () =>
     ['Lead talent acquisition strategy and build talent pipelines', ['candidate sourcing', 'recruiting']],
     ['Manage outside counsel', ['legal operations']],
     ['Contract lifecycle management for vendor agreements', ['contract management']],
-    ['Own total rewards strategy', ['total rewards']],
+    ['Experience in total rewards', ['total rewards']],
     ['Strategic finance and corporate finance background', ['corporate finance', 'fp&a']],
     ['Financial planning & analysis', ['fp&a']],
     ['Build landing pages', ['landing pages']],

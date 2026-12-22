@@ -3,6 +3,8 @@
  * matching a person to these jobs happens in that person's own browser.
  */
 
+import type { Pay } from '@applypilot/core/discovery/pay.ts';
+
 export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'workday';
 
 /** One company job board to read. */
@@ -40,6 +42,8 @@ export interface Posting {
   postedAt: string | null;
   /** True when the board itself marks the job remote. */
   remote?: boolean;
+  /** Pay the board gives as its own field; it wins over amounts read from the text. */
+  pay?: Pay | null;
 }
 
 /** What one board read returned. */
