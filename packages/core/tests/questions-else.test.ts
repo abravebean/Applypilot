@@ -141,3 +141,41 @@ describe('the usual wording is still answered', () => {
     expect(answerField(box(label), ctx)).toMatchObject({ kind: 'text', value });
   });
 });
+
+describe('answers that depend on the options or on how the question is turned', () => {
+  const pick = (label: string, options: string[], over = {}) => answerField({ label, type: 'select', required: true, options }, contextOf(over));
+
+  it('two options that both say Yes (or No) mean different things, so the person picks', () => {
+    expect(pick('Are you authorized to work in the United States?', ['Yes, I am a US citizen', 'Yes, on a visa', 'No']).kind).toBe('unknown');
+    expect(pick('Will you require sponsorship?', ['Yes', 'No', 'No, but I will in the future']).kind).toBe('unknown');
+  });
+
+  it('one option that starts with Yes or No is still the answer', () => {
+    expect(pick('Are you authorized to work in the United States?', ['Yes, I am authorized', 'No, I am not'])).toMatchObject({ value: 'Yes, I am authorized' });
+    expect(pick('Will you require sponsorship?', ['Yes', 'No', 'Not sure'])).toMatchObject({ value: 'No' });
+  });
+
+  it.each([
+    'I have never been employed by Globex',
+    'I do not require visa sponsorship now or in the future',
+    'I am not willing to relocate',
+    "I don't have a valid driver's license",
+    'Are you not willing to undergo a background check?',
+    'Are you legally authorized to work in the US and will you require sponsorship?',
+  ])('a negative or double question is left: %s', (label) => {
+    expect(answerField(yn(label), ctx).kind).toBe('unknown');
+    // The same words beside a single box: ticking or clearing it would say the opposite.
+    expect(answerField({ label, type: 'checkbox', required: true }, ctx).kind).toBe('unknown');
+  });
+
+  it('"not" about someone else, or in the small print, doesn’t matter', () => {
+    expect(answerField(yn('Will you require sponsorship? We do not sponsor visas for this role.'), ctx)).toMatchObject({ value: 'No' });
+    expect(answerField(yn('Are you willing to undergo a background check? A record will not automatically disqualify you.'), ctx)).toMatchObject({ value: 'Yes' });
+  });
+
+  it('a salary in another currency is the person’s', () => {
+    expect(answerField(box('Expected annual salary (GBP)'), ctx).kind).toBe('unknown');
+    expect(answerField(box('Salary expectation in €'), ctx).kind).toBe('unknown');
+    expect(answerField(box('Expected annual salary (USD)'), ctx)).toMatchObject({ value: '70000' });
+  });
+});

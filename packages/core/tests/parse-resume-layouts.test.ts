@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerLocation, parseResume, textLines } from '../src/onboard/parse-resume.ts';
+import { headerLocation, parseResume, textLines, toYearMonth } from '../src/onboard/parse-resume.ts';
 
 // Made-up people and companies, in layouts real resumes use.
 const read = (text: string) => parseResume(textLines(text));
@@ -84,5 +84,31 @@ Forklift`;
   it('a resume with bullet marks is read by its marks', () => {
     expect(jobs('Lee P\nEXPERIENCE\nLine Cook | Sample Diner | 2019 - 2021\n- Cooked breakfast')[0]![5]).toEqual(['Cooked breakfast']);
     expect(read('Lee P\nEXPERIENCE\nLine Cook | Sample Diner | 2019 - 2021\n- Cooked breakfast').warnings.join(' ')).not.toContain('no bullet marks');
+  });
+});
+
+describe('short years in a job’s dates', () => {
+  it('are dates, never the employer', () => {
+    expect(jobs("Dana Sample\nEXPERIENCE\nOffice Manager | Sample Dental Group | Tampa, FL\n06/19 - 08/21\n- Scheduled\nReceptionist | Demo Clinic | Sept 2016 – May '19\n- Answered\nClerk | Test Hotel | March 2014 - Until now\n- Checked in")).toEqual([
+      ['Office Manager', 'Sample Dental Group', 'Tampa, FL', '2019-06', '2021-08', ['Scheduled']],
+      ['Receptionist', 'Demo Clinic', null, '2016-09', '2019-05', ['Answered']],
+      ['Clerk', 'Test Hotel', null, '2014-03', 'present', ['Checked in']],
+    ]);
+  });
+
+  it('a short year far in the future was last century, and other numbers are no date', () => {
+    expect(['03/98', '3/26', "Jun '27", "Dec. '05"].map(toYearMonth)).toEqual(['1998-03', '2026-03', '2027-06', '2005-12']);
+    expect(jobs('Dana Sample\nEXPERIENCE\nClerk | Shift 13/45 - 14/50\n- Filed')[0]!.slice(3, 5)).toEqual(['', '']);
+  });
+});
+
+describe('name and contact details on one line', () => {
+  it('gives the name and the location', () => {
+    const d = read('Dana Sample | Dallas, TX | dana@example.com | 214-555-0100\nSUMMARY\nClerk.');
+    expect([d.name, d.location, d.email]).toEqual(['Dana Sample', 'Dallas, TX', 'dana@example.com']);
+  });
+
+  it('a contact line with no name on it is not taken for one', () => {
+    expect(read('Dallas, TX | dana@example.com\nSUMMARY\nClerk.').name).toBe('');
   });
 });
