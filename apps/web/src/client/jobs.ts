@@ -468,11 +468,16 @@ function askState() {
     close();
     apply(true);
   });
-  // WebKit lets the open datalist swallow Enter (no keypress, so no implicit submit). Submit on keydown instead.
+  // WebKit lets the open datalist swallow Enter (no keypress, so no implicit submit). Browsers that do submit
+  // natively do so before the next tick; if none has by then, submit the value the input holds now.
+  let submitted = false;
+  box.addEventListener('submit', () => (submitted = true), true);
   input.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
-    e.preventDefault();
-    box.requestSubmit();
+    submitted = false;
+    setTimeout(() => {
+      if (!submitted && !box.hidden) box.requestSubmit();
+    }, 0);
   });
   box.querySelector('#state-pick-skip')!.addEventListener('click', close);
 }

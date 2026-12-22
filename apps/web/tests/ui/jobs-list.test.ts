@@ -335,6 +335,30 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('first-visit picker: one Enter submits once, and Enter submits the value the browser settled on', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.evaluate(() => {
+      (window as unknown as { __submits: number }).__submits = 0;
+      document.querySelector('#state-pick')!.addEventListener('submit', () => (window as unknown as { __submits: number }).__submits++, true);
+    });
+    await page.fill('#state-pick-in', 'new'); // ambiguous on its own: four states
+    await page.press('#state-pick-in', 'Enter');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as { __submits: number }).__submits)).toBe(1);
+    // Headless Chromium and WebKit cannot drive the datalist popup (ArrowDown opens nothing), so stand in for the
+    // browser applying a highlighted suggestion at Enter: set the value during the keydown. Enter must submit that value.
+    await page.fill('#state-pick-in', 'new');
+    await page.evaluate(() => {
+      const input = document.querySelector<HTMLInputElement>('#state-pick-in')!;
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.value = 'New York'; });
+    });
+    await page.press('#state-pick-in', 'Enter');
+    await page.waitForFunction(() => new URLSearchParams(location.search).has('state'));
+    expect(query(page).get('state')).toBe('NY');
+    await clean();
+  });
+
   it('first-visit picker: a code works, an unclear or unknown entry says so and keeps the question', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
