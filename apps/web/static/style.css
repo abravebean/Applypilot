@@ -934,3 +934,14 @@ details.report summary::-webkit-details-marker { display: none; }
 .state-find:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 .state-pick[hidden] { display: none; }
 .state-msg:empty { display: none; }
+/* Phone: the question is one input row plus one small row, so the first job still shows on the first screen. */
+@media (max-width: 560px) {
+  .board { margin-top: 0; padding-top: 12px; }
+  .state-pick { margin-top: 8px; padding: 8px; gap: 6px 8px; }
+  .state-pick label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .state-pick input[type=text] { order: 1; flex: 1 1 10rem; min-width: 0; }
+  .state-pick button[type=submit] { order: 2; }
+  .state-note { order: 3; flex: 1 1 8rem; white-space: nowrap; }
+  #state-pick-skip { order: 4; }
+  .state-msg { order: 5; }
+}

@@ -254,9 +254,9 @@ const jobsBody = `
 <dialog id="guide" aria-labelledby="guide-h"></dialog>
 <form class="state-pick" id="state-pick" aria-labelledby="state-pick-h" hidden>
 <label id="state-pick-h" for="state-pick-in">Which state?</label>
-<input id="state-pick-in" type="text" list="state-pick-list" placeholder="Type a state, e.g. Texas or TX" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-describedby="state-pick-msg"><datalist id="state-pick-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${esc(n)}" label="${c} · ${fmt(counts.states.get(c) ?? 0)} jobs">`).join('')}</datalist>
+<input id="state-pick-in" type="text" list="state-pick-list" placeholder="Which state? e.g. Texas" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-describedby="state-pick-msg"><datalist id="state-pick-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${esc(n)}" label="${c} · ${fmt(counts.states.get(c) ?? 0)} jobs">`).join('')}</datalist>
 <button class="btn solid sm" type="submit">Show jobs</button><button class="btn ghost sm" type="button" id="state-pick-skip">Not now</button>
-<span class="muted small">Saved in this browser only. Change it any time under Filters, State.</span><span class="small state-msg" id="state-pick-msg" role="status"></span>
+<span class="muted small state-note">Saved in this browser. Edit in Filters.</span><span class="small state-msg" id="state-pick-msg" role="status"></span>
 </form>
 <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
 <div class="quick searches" id="searches" role="group" aria-label="Saved searches" hidden></div>
