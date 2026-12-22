@@ -99,8 +99,20 @@ export interface IndexFile {
 export const INDEX_PRACTICES = 8;
 
 const DAY = 86_400_000;
-const dayNum = (d: string) => (d ? Math.round(Date.parse(`${d}T00:00:00Z`) / DAY) : -1);
-const numDay = (n: number) => (n < 0 ? '' : new Date(n * DAY).toISOString().slice(0, 10));
+/** Remembers a pure function's answers: 120,000 jobs share a few dozen dates, and parsing each one again is slow on a phone. */
+const memo = <K, V>(fn: (k: K) => V) => {
+  const known = new Map<K, V>();
+  return (k: K): V => {
+    let v = known.get(k);
+    if (v === undefined) known.set(k, (v = fn(k)));
+    return v;
+  };
+};
+const dayNum = memo((d: string) => (d ? Math.round(Date.parse(`${d}T00:00:00Z`) / DAY) : -1));
+const numDay = memo((n: number) => (n < 0 ? '' : new Date(n * DAY).toISOString().slice(0, 10)));
+/** Newest first, undated ('') last. Plain comparison: yyyy-mm-dd sorts as text, and localeCompare is many times slower. */
+const newestFirst = (a: Job, b: Job) => (a.posted === b.posted ? 0 : a.posted < b.posted ? 1 : -1);
+const byTitle = new Intl.Collator().compare;
 
 export function encodeIndex(jobs: Job[], day: string): IndexFile {
   const companies: string[] = [];
@@ -150,8 +162,9 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
   return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, skills, jobs: rows };
 }
 
-export function decodeIndex(file: IndexFile): Job[] {
-  return file.jobs.map((r) => ({
+/** The index's jobs; `from` and `to` read part of them, so a page can take a long list in steps. */
+export function decodeIndex(file: IndexFile, from = 0, to = file.jobs.length): Job[] {
+  return file.jobs.slice(from, to).map((r) => ({
     id: r[0],
     title: r[1],
     company: file.companies[r[2]] ?? '',
@@ -449,7 +462,14 @@ const jobTerms = (j: Job) => {
   if (!t) TERMS_OF.set(j, (t = j.level === 'intern' ? termsOf(j.title) : []));
   return t;
 };
-export const kindOf = (j: Pick<Job, 'title' | 'level'> & { flags?: number }): Kind => {
+type KindFacts = Pick<Job, 'title' | 'level'> & { flags?: number };
+const KIND_OF = new WeakMap<KindFacts, Kind>();
+export const kindOf = (j: KindFacts): Kind => {
+  let k = KIND_OF.get(j);
+  if (!k) KIND_OF.set(j, (k = readKind(j)));
+  return k;
+};
+const readKind = (j: KindFacts): Kind => {
   const k = ({ Internship: 'intern', Contract: 'contract', 'Part-time': 'part' } as Record<string, Kind>)[jobType(j)];
   // A title that says nothing, on a posting that calls itself a contract or temporary role.
   return k ?? ((j.flags ?? 0) & FLAG.contract ? 'contract' : 'full');
@@ -534,7 +554,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
   if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
   if (!postingOk(j, f)) return false;
-  return queryOk(j, f, f.q ? words(f.q) : []);
+  return queryOk(j, f, f.q ? readQuery(f.q).words : []);
 }
 
 export interface Counts {
@@ -610,7 +630,7 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   const age = daysAgo(j.posted, today);
   // No date, no freshness credit: an undated posting may be months old.
   const fresh = Number.isFinite(age) ? Math.max(0, 30 - age) / 30 : 0;
-  const titleHit = f.q && words(f.q).every((w) => j.title.toLowerCase().includes(w)) ? 0.4 : 0;
+  const titleHit = f.q && readQuery(f.q).words.every((w) => j.title.toLowerCase().includes(w)) ? 0.4 : 0;
   // A job found only by a skill it asks for sits below every job whose title, company or place matched.
   const bySkill = f.q && !f.exact && skillsFoundBy(j, f.q).length > 0 ? -1.2 : 0;
   const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill;
@@ -621,26 +641,28 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
 export const COMPANY_REPEAT_PENALTY = 0.12;
 
 export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Job[] {
-  const out = [...jobs];
-  if (f.sort === 'new') out.sort((a, b) => b.posted.localeCompare(a.posted) || a.title.localeCompare(b.title)); // '' (undated) sorts last
-  else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || b.posted.localeCompare(a.posted));
+  let out = [...jobs];
+  /** Highest score first, newest among equals. Each score is worked out once and carried with its job. */
+  const byScore = (list: Job[], score: (j: Job) => number) =>
+    list
+      .map((j) => ({ j, s: score(j) }))
+      .sort((a, b) => b.s - a.s || newestFirst(a.j, b.j));
+  if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || byTitle(a.title, b.title));
+  else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b));
   else if (f.sort === 'match' && matchOf) {
     // Best match: the resume match score alone, newest first among equals.
-    const score = new Map(out.map((j) => [j.id, matchOf(j) ?? -1]));
-    out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || b.posted.localeCompare(a.posted));
+    out = byScore(out, (j) => matchOf(j) ?? -1).map((x) => x.j);
   } else {
-    const score = new Map(out.map((j) => [j.id, relevance(j, f, today, matchOf?.(j))]));
-    out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || b.posted.localeCompare(a.posted));
+    const ranked = byScore(out, (j) => relevance(j, f, today, matchOf?.(j)));
     // Spread companies out: each further job from the same company drops a little, so one company with
     // forty fresh postings doesn't fill the first page. Filtering to one company is unaffected (same drop for all).
     const seen = new Map<string, number>();
-    const adjusted = new Map<string, number>();
-    for (const j of out) {
-      const n = seen.get(j.company) ?? 0;
-      seen.set(j.company, n + 1);
-      adjusted.set(j.id, score.get(j.id)! - COMPANY_REPEAT_PENALTY * n);
+    for (const x of ranked) {
+      const n = seen.get(x.j.company) ?? 0;
+      seen.set(x.j.company, n + 1);
+      x.s -= COMPANY_REPEAT_PENALTY * n;
     }
-    out.sort((a, b) => adjusted.get(b.id)! - adjusted.get(a.id)! || b.posted.localeCompare(a.posted));
+    out = ranked.sort((a, b) => b.s - a.s || newestFirst(a.j, b.j)).map((x) => x.j);
   }
   // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
   // the chosen sort orders jobs within each step. Stable sort keeps that order.

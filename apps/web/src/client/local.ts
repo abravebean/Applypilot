@@ -57,6 +57,8 @@ export interface Tracked {
   day: string;
   /** yyyy-mm-dd they applied, kept once the job moves on to an interview, an offer or "Not selected". */
   applied?: string;
+  /** yyyy-mm-dd it became an interview, kept the same way, so My jobs can say which applications led to one. */
+  interviewed?: string;
   /** The person's own notes, and the date of their next step (yyyy-mm-dd). */
   notes?: string;
   next?: string;
@@ -140,7 +142,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
           continue;
         }
         const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied) };
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed) };
         restored++;
       }
     }

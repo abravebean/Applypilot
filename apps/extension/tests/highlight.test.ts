@@ -9,7 +9,7 @@ write Python scripting for ops, and keep our BigQuery dataset clean. Node.js exp
 describe('keyword underlines on the scanned page', () => {
   let browser: Browser;
   beforeAll(async () => {
-    browser = await chromium.launch();
+    browser = await chromium.launch(process.env['CHROME_PATH'] ? { executablePath: process.env['CHROME_PATH'] } : {});
   });
   afterAll(async () => browser?.close());
 

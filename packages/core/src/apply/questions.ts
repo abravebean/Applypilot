@@ -247,6 +247,12 @@ const RULES: Rule[] = [
     },
   },
   // contact
+  {
+    // "First and last name" in one box, before the rules for either name alone.
+    key: 'full_name',
+    test: /\bfirst (name )?(and|&|\+|\/) (legal )?last\b/i,
+    answer: (f, c) => text(`${c.config.profile.contact.legal_first_name} ${c.config.profile.contact.legal_last_name}`, 'full_name', f),
+  },
   { key: 'first_name', test: /first name|given name|legal first/i, answer: (f, c) => text(c.config.profile.contact.legal_first_name, 'first_name', f) },
   { key: 'last_name', test: /last name|surname|family name|legal last/i, answer: (f, c) => text(c.config.profile.contact.legal_last_name, 'last_name', f) },
   { key: 'preferred_name', test: /preferred (first )?name|nickname/i, answer: (f, c) => text(c.config.profile.contact.preferred_name, 'preferred_name', f) },
@@ -320,12 +326,23 @@ const RULES: Rule[] = [
     test: /authori[sz]ed to work|work authori[sz]ation|eligible to work|legally (able|permitted) to work|right to work/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.authorized_to_work_in_us, 'work_authorization'),
   },
-  { key: 'relocate', test: /relocat/i, answer: (f, c) => yesNo(f, answersOf(c.config).relocation?.willing_to_relocate, 'relocate') },
+  {
+    key: 'relocate',
+    test: /relocat/i,
+    answer: (f, c) => {
+      const willing = answersOf(c.config).relocation?.willing_to_relocate;
+      // "Do you live in Denver, or would you relocate?": No is wrong for someone who already lives there.
+      if (willing === false && /\b(live|living|reside|located|based|local|commut\w*)\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks where they live as well as relocating', key: 'relocate' };
+      return yesNo(f, willing, 'relocate');
+    },
+  },
   {
     key: 'onsite',
     test: /(work|commute|report).{0,40}(on-?site|in (the |our )?office|hybrid)|(on-?site|hybrid).{0,30}(work|schedule|days)/i,
     answer: (f, c) => {
       const accepts = answersOf(c.config).work_arrangement?.accepts;
+      // Accepting hybrid is not accepting every day on site.
+      if (accepts && !accepts.includes('onsite') && accepts.includes('hybrid') && /\b(5|five) days|every ?day|(fully|100%|full[- ]time) (on-?site|in[- ]office|in[- ]person)/i.test(f.label)) return { kind: 'unknown', reason: 'asks for full-time on site; they accept hybrid', key: 'onsite' };
       return yesNo(f, accepts ? accepts.includes('onsite') || accepts.includes('hybrid') : undefined, 'onsite');
     },
   },
@@ -463,6 +480,54 @@ const RULES: Rule[] = [
   },
 ];
 
+/** Someone else's details, or a question about a skill that happens to use the word ("email marketing", "cell culture"). */
+const NOT_THEIR_CONTACT =
+  /\b(manager|supervisor|references?|referr\w*|referred|emergency|spouse|parents?|guardian|maiden|former|previous|experience|campaigns?|marketing|describe|tell us|testing|culture|projects?)\b/i;
+const OTHER_COUNTRY =
+  /\b(canada|canadian|united kingdom|u\.?k\.?|britain|england|scotland|ireland|e\.?u\.?|european?|europe|germany|france|spain|portugal|italy|netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|poland|romania|ukraine|israel|india|pakistan|philippines|singapore|japan|korea|china|hong kong|taiwan|vietnam|thailand|indonesia|malaysia|australia|new zealand|mexico|brazil|argentina|colombia|chile|costa rica|south africa|nigeria|kenya|egypt|turkey|uae|united arab emirates|saudi arabia|schengen)\b/i;
+
+/**
+ * Questions that use a rule's words but ask something its answer doesn't answer: "Have you ever failed a drug
+ * test?" is not "Will you take a drug test?". A match can only leave the question for the person; it never changes
+ * an answer to another one, so a pattern that is too wide costs a question, not a false statement.
+ */
+const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
+  first_name: NOT_THEIR_CONTACT,
+  last_name: NOT_THEIR_CONTACT,
+  full_name: NOT_THEIR_CONTACT,
+  email: NOT_THEIR_CONTACT,
+  phone: NOT_THEIR_CONTACT,
+  linkedin: NOT_THEIR_CONTACT,
+  github: /\b(experience|describe|tell us|projects?|actions)\b/i,
+  website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
+  // They were asked about their job, not for its name.
+  current_company: /\b(leav\w*|left|reason|like|say|contact|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
+  current_title: /\b(leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
+  // answers.yaml covers the US only.
+  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(not|un)[- ]?authori[sz]ed\\b`, 'i'),
+  work_without_sponsorship: OTHER_COUNTRY,
+  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b`, 'i'),
+  plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
+  relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated/i,
+  onsite: /\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
+  over_18: /\b18 (years|yrs)['’]? (of )?(\w+ )?experience|\b18 months|\b(19|21)\b/i,
+  background_check: /convict|felon|misdemeanor|\bpl(ed|ead)\b|\bfail|\brefus|\b(come|show) up\b|\bappear\b|\breveal|\banything\b|\bhave you (ever )?(been|had)\b/i,
+  drug_screen: /\bfail|\brefus|\bpositive\b|\bever\b/i,
+  non_compete: /\b(willing|comfortable|agree to|sign|free (of|from)|not (bound|subject|under))\b/i,
+  drivers_license: /\b(commercial|cdl|class [a-c]|suspend\w*|revok\w*|expired|ever|clean|record|insur\w*|transportation|vehicle|car|endorsements?)\b/i,
+  security_clearance: /\b(inactive|expired|lapsed|require|ever|previous\w*|past)\b/i,
+  travel: /\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
+  relative_at_company: /\bwork(s|ing)? in (?!(our|this|the) )/i,
+  // About this company, not an employer of some kind.
+  previously_employed: /\b(for|at|by) (a|an|another)\b|\b(competitors?|government|federal|start-?up)\b/i,
+  previously_applied: /\bapplied\b(?!\s*\??$)(?! (to|at|with|here|before|in the past|previously|(or|and) (interviewed|worked)|for (\w+ ){0,3}(jobs?|positions?|roles?|employment|openings?|opportunit\w*|internships?|work))\b)/i,
+  salary: /\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b/i,
+  start_date: /\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\bschool\b|\bdegree\b/i,
+};
+
+/** Every option is a plain Yes or No, so a name, a title or a number can't be the answer. */
+const onlyYesNo = (f: FormField) => !!f.options?.length && f.options.every((o) => YES.test(o) || NO.test(o));
+
 export function answerField(field: FormField, ctx: AnswerContext): Answer {
   const label = field.label.replace(/\s*\*\s*$/, '').trim();
   const rule = RULES.find((r) => r.test.test(label));
@@ -471,7 +536,15 @@ export function answerField(field: FormField, ctx: AnswerContext): Answer {
       ? { kind: 'unknown', reason: 'question not covered by answers.yaml' }
       : { kind: 'skip', reason: 'optional, not covered by answers.yaml' };
   }
+  if (ASKS_SOMETHING_ELSE[rule.key]?.test(label)) {
+    const reason = 'uses familiar words but asks something else';
+    return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
   let answer = rule.answer(field, ctx);
+  if (answer.kind === 'text' && pickable(field) && onlyYesNo(field)) {
+    const reason = 'a yes/no question, not a text question';
+    answer = field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
   // A rule that produced text can't tick a box ("Current role" checkbox next to a job-title field).
   if (answer.kind === 'text' && field.type === 'checkbox') {
     answer = field.required ? { kind: 'unknown', reason: 'checkbox, not a text question', key: rule.key } : { kind: 'skip', reason: 'checkbox, not a text question', key: rule.key };

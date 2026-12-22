@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { headerLocation, parseResume, textLines } from '../src/onboard/parse-resume.ts';
+
+// Made-up people and companies, in layouts real resumes use.
+const read = (text: string) => parseResume(textLines(text));
+const jobs = (text: string) => read(text).master.experience.map((e) => [e.title, e.company, e.location, e.start, e.end, e.bullets.map((b) => b.text)]);
+
+describe('employer over a title that names a kind of business', () => {
+  it('"Assistant Store Manager" is the job, not the employer, and the next role keeps the right employer', () => {
+    expect(jobs('Casey Fictional\nMiami, FL\nEMPLOYMENT\nSample Mart, Miami, FL\nAssistant Store Manager\n2019 - 2023\n* Ran a team of 12\nCashier\n2017 - 2019\n* Helped customers')).toEqual([
+      ['Assistant Store Manager', 'Sample Mart', 'Miami, FL', '2019', '2023', ['Ran a team of 12']],
+      ['Cashier', 'Sample Mart', 'Miami, FL', '2017', '2019', ['Helped customers']],
+    ]);
+  });
+
+  it('an employer whose name holds a job word stays the employer', () => {
+    expect(jobs('Casey Fictional\nEXPERIENCE\nLine Cook | Sample Chef Services | 2019 - 2023\n- Cooked')[0]!.slice(0, 2)).toEqual(['Line Cook', 'Sample Chef Services']);
+    expect(jobs('Casey Fictional\nEXPERIENCE\nLine Cook\nSample Nurse Staffing Group\n2019 - 2023\n- Cooked')[0]!.slice(0, 2)).toEqual(['Line Cook', 'Sample Nurse Staffing Group']);
+  });
+
+  it('splits "Title, Employer LLC" at the comma, and leaves "Title, Unit" whole for the person', () => {
+    expect(jobs('Lee Placeholder\nEXPERIENCE\nTruck Driver, Example Freight LLC, Reno, NV\n01/2020 - Present\n- Drove')[0]!.slice(0, 3)).toEqual(['Truck Driver', 'Example Freight LLC', 'Reno, NV']);
+    expect(jobs('Lee Placeholder\nEXPERIENCE\nRegistered Nurse, ER, Reno, NV\n01/2020 - Present\n- Cared')[0]!.slice(0, 2)).toEqual(['Registered Nurse, ER', '']);
+  });
+});
+
+describe('the location in the header', () => {
+  it('is never the person’s name and credentials', () => {
+    const d = read('JORDAN A. SAMPLE, RN, BSN\nPhoenix, Arizona 85001 • (602) 555-0142\nSUMMARY\nNurse.');
+    expect([d.name, d.location]).toEqual(['JORDAN A. SAMPLE, RN, BSN', 'Phoenix, Arizona']);
+    // MD and PA are states as well as credentials: a name alone still gives no location.
+    expect(read('Jordan Sample, MD\njordan@example.com\nSUMMARY\nDoctor.').location).toBe('');
+  });
+
+  it('is read from beside the name, and without its comma', () => {
+    const d = read('Sam Lee • Dallas, TX • sam.site.dev\nSUMMARY\nCook.');
+    expect([d.name, d.location]).toEqual(['Sam Lee', 'Dallas, TX']);
+    expect(read('Lee Placeholder\nReno NV 89501\n775.555.0161\nSUMMARY\nDriver.').location).toBe('Reno, NV');
+    expect(headerLocation('Sales Manager OR')).toBe('');
+    expect(headerLocation('Speaks Spanish XY')).toBe('');
+  });
+});
+
+describe('jobs pasted without bullet marks', () => {
+  const pasted = `Lee Placeholder
+Reno, NV
+Work History
+Truck Driver, Example Freight LLC, Reno, NV
+January 2020 to Current
+Drove 2,500 miles a week with no accidents on routes
+across four states
+Checked load before each trip
+Warehouse Worker | Sample Storage | Sparks, NV
+6/2016 to 12/2019
+Loaded trucks with a forklift
+Skills
+Forklift`;
+
+  it('keeps every job and line, read from where the dates sit, and asks the person to check', () => {
+    expect(jobs(pasted)).toEqual([
+      ['Truck Driver', 'Example Freight LLC', 'Reno, NV', '2020-01', 'present', ['Drove 2,500 miles a week with no accidents on routes across four states', 'Checked load before each trip']],
+      ['Warehouse Worker', 'Sample Storage', 'Sparks, NV', '2016-06', '2019-12', ['Loaded trucks with a forklift']],
+    ]);
+    expect(read(pasted).warnings.join(' ')).toContain('no bullet marks');
+  });
+
+  it('reads titles with their dates on the same line, or dates first', () => {
+    expect(jobs('Lee P\nEXPERIENCE\nLine Cook | Sample Diner | 2019 - 2021\nCooked breakfast\nHost | Demo Grill | 2017 - 2019\nSeated guests')).toEqual([
+      ['Line Cook', 'Sample Diner', null, '2019', '2021', ['Cooked breakfast']],
+      ['Host', 'Demo Grill', null, '2017', '2019', ['Seated guests']],
+    ]);
+    expect(jobs('Lee P\nEXPERIENCE\n2019 - 2021\nLine Cook\nSample Diner, Reno, NV\nCooked breakfast\n2017 - 2019\nHost\nDemo Grill, Reno, NV\nSeated guests')).toEqual([
+      ['Line Cook', 'Sample Diner', 'Reno, NV', '2019', '2021', ['Cooked breakfast']],
+      ['Host', 'Demo Grill', 'Reno, NV', '2017', '2019', ['Seated guests']],
+    ]);
+  });
+
+  it('gives up, with a warning, when the lines don’t fit one pattern', () => {
+    const d = read('Lee P\nEXPERIENCE\nLine Cook\nSample Diner\n2019 - 2021\nDemo Grill\n2017 - 2019\nSeated guests');
+    expect(d.master.experience).toEqual([]);
+    expect(d.warnings.join(' ')).toContain('No work experience with bullet points found');
+  });
+
+  it('a resume with bullet marks is read by its marks', () => {
+    expect(jobs('Lee P\nEXPERIENCE\nLine Cook | Sample Diner | 2019 - 2021\n- Cooked breakfast')[0]![5]).toEqual(['Cooked breakfast']);
+    expect(read('Lee P\nEXPERIENCE\nLine Cook | Sample Diner | 2019 - 2021\n- Cooked breakfast').warnings.join(' ')).not.toContain('no bullet marks');
+  });
+});

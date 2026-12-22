@@ -945,3 +945,10 @@ details.report summary::-webkit-details-marker { display: none; }
   #state-pick-skip { order: 4; }
   .state-msg { order: 5; }
 }
+
+/* Job page: earlier applications at this company. My jobs: jobs no longer listed, and which applications got interviews. */
+.before { margin: 0 0 12px; max-width: 70ch; }
+.before-same { padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
+.gone { flex-basis: 100%; color: var(--ink-2); }
+.results { margin: 12px 0; }
+.results-list { margin: 6px 0; padding-left: 18px; }

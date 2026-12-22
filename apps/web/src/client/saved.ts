@@ -1,5 +1,6 @@
 import { trackedCsv } from '../export.ts';
-import { decodeIndex, esc, roleOf, type IndexFile } from '../shared.ts';
+import { decodeIndex, esc, roleOf, safeUrl, type IndexFile } from '../shared.ts';
+import { resultsOf } from '../history.ts';
 import { followUpNote, needsFollowUp, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
 
@@ -17,11 +18,14 @@ root.before(moved);
 let undo: { id: string; was: Tracked } | null = null;
 /** Skills the saved jobs ask for, once the job list has loaded (null until then). */
 let gaps: Array<[string, number]> | null = null;
+/** Saved jobs the job list no longer has, once every list file has loaded; empty until then, so none is marked by mistake. */
+let gone = new Set<string>();
 
 function item(id: string, t: Tracked): string {
   const next = NEXT[t.state];
   return `<li data-li="${esc(id)}"><a href="${base}job/?id=${encodeURIComponent(id)}"><strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(t.job.location)}</span>` : ''}</a>
 <span class="muted small">${LABEL[t.state]} ${esc(t.day)}</span>
+${t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
 ${needsFollowUp(t, day) ? `<button class="btn solid sm" data-follow="${esc(id)}" type="button" aria-label="Follow up on ${esc(t.job.title)}">Follow up</button>` : ''}
 ${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Thank-you note for ${esc(t.job.title)}">Thank-you note</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}
@@ -34,7 +38,23 @@ ${t.state === 'applied' || t.state === 'interview' || t.state === 'offer' ? `<bu
 <span class="next-row"><label>Next step on <input type="date" data-next="${esc(id)}" value="${esc(t.next ?? '')}"></label>${t.next ? `<button class="btn ghost sm" type="button" data-ics="${esc(id)}">Add to calendar</button>` : ''}</span></details></li>`;
 }
 
+/** The list redraws once the job list has loaded: a note being typed right then is saved first and typed on in place. */
 function render() {
+  const typing = document.activeElement instanceof HTMLTextAreaElement && root.contains(document.activeElement) ? document.activeElement : null;
+  const id = typing?.dataset.notes;
+  const t = id ? getTracked()[id] : undefined;
+  if (!typing || !id || !t) return draw();
+  const { selectionStart, selectionEnd } = typing;
+  setTracked(id, { ...t, notes: typing.value.slice(0, 2000) || undefined });
+  draw();
+  const again = root.querySelector<HTMLTextAreaElement>(`[data-notes="${CSS.escape(id)}"]`);
+  const fold = again?.closest('details');
+  if (fold) fold.open = true;
+  again?.focus({ preventScroll: true });
+  again?.setSelectionRange(selectionStart, selectionEnd);
+}
+
+function draw() {
   const all = Object.entries(getTracked()).sort((a, b) => b[1].day.localeCompare(a[1].day));
   // A note being written stays open, edits and all, when the list redraws around it.
   const notes = [...root.querySelectorAll<HTMLElement>('.follow-box')].map((box) => ({ box, id: box.closest<HTMLElement>('[data-li]')!.dataset.li!, kind: box.dataset.kind! }));
@@ -59,6 +79,7 @@ function render() {
     (stale ? `<div class="callout backup-nudge"><b>Keep a copy.</b> This list is stored only in this browser: clearing browsing data deletes it. <button class="btn solid sm" data-backup type="button">Download a backup</button></div>` : '') +
     `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up (file)</button> ${restoreHtml()}</p>` +
     `<p class="stages muted small">${(['saved', 'applied', 'interview', ...(at('offer').length ? (['offer'] as const) : [])] as const).map(count).join(' → ')}${at('closed').length ? ` · ${count('closed')}` : ''}</p>` +
+    resultsHtml() +
     gapsHtml() +
     group('offer') +
     group('interview') +
@@ -71,6 +92,16 @@ function render() {
 
 const restoreHtml = () => `<label class="btn ghost sm restore">Restore from backup<input type="file" accept="application/json,.json" data-restore hidden></label>`;
 
+/** Which applications led to an interview, once there are enough to compare. Their own counts, never a prediction. */
+function resultsHtml(): string {
+  const r = resultsOf(getTracked());
+  if (!r) return '';
+  const pct = (x: { applied: number; interviews: number }) => Math.round((100 * x.interviews) / x.applied);
+  return `<section class="card card-pad results"><h2>What’s getting you interviews</h2><p class="small"><strong>${r.interviews} of ${r.applied}</strong> applications led to an interview (${pct(r)}%).${r.interviews ? '' : ' Recent ones may still be waiting for a reply.'}</p>${
+    r.roles.length ? `<ul class="results-list small">${r.roles.map((x) => `<li><a href="${esc(similar(x.role))}">${esc(x.role)}</a>: ${x.interviews} of ${x.applied} (${pct(x)}%)</li>`).join('')}</ul><p class="muted small">Small numbers move a lot. Treat this as a hint about where to look next, not proof.</p>` : ''
+  }</section>`;
+}
+
 function gapsHtml(): string {
   if (!getProfile()) return `<p class="muted small gaps">Add your resume to see which skills your saved jobs ask for that it doesn't show. <a href="${base}resume/">Add my resume</a></p>`;
   if (!gaps) return '';
@@ -78,17 +109,38 @@ function gapsHtml(): string {
   return `<section class="card card-pad gaps"><h2>Skills your saved jobs ask for</h2><p class="small">Asked for by more than one of your saved jobs, and not on your resume. Worth learning, or worth adding if you really have them.</p><ul class="chips">${gaps.map(([s, n]) => `<li class="chip">${esc(s)} <span class="n">${n} jobs</span></li>`).join('')}</ul></section>`;
 }
 
-/** Reads the saved jobs' skills from the job list (the same file the jobs page loads; no per-job requests). */
+/**
+ * Compares the list with the job list (the same files the jobs page loads; no per-job requests, which would tell the
+ * host what is saved here): the skills the jobs ask for, and which saved jobs are gone.
+ */
 async function loadGaps() {
   const profile = getProfile();
-  const ids = new Set(Object.keys(getTracked()));
-  if (!profile || ids.size < 2) return;
+  const all = getTracked();
+  const ids = new Set(Object.keys(all));
+  const saved = [...ids].filter((id) => all[id]!.state === 'saved');
+  const wantsGaps = !!profile && ids.size >= 2;
+  if (!saved.length && !wantsGaps) return;
   try {
     const res = await fetch(`${base}data/index.json`);
     if (!res.ok) return;
+    const index = (await res.json()) as IndexFile;
+    const listed = new Set(index.jobs.map((r) => r[0]));
+    // An empty list is a broken download, not every job closing at once.
+    let missing = listed.size ? saved.filter((id) => !listed.has(id)) : [];
+    if (missing.length) {
+      // Jobs only outside the US are in their own file; without it, nothing is called gone.
+      const intl = await fetch(`${base}data/index-intl.json`).catch(() => null);
+      const more = intl?.ok ? new Set(((await intl.json()) as IndexFile).jobs.map((r) => r[0])) : null;
+      missing = more ? missing.filter((id) => !more.has(id)) : [];
+    }
+    gone = new Set(missing);
+    if (!wantsGaps) {
+      if (gone.size) render();
+      return;
+    }
     const have = new Set([...profile.skills, ...profile.skillItems].map((s) => s.toLowerCase()));
     const n = new Map<string, number>();
-    for (const j of decodeIndex((await res.json()) as IndexFile)) if (ids.has(j.id)) for (const s of new Set(j.skills)) if (!have.has(s.toLowerCase())) n.set(s, (n.get(s) ?? 0) + 1);
+    for (const j of decodeIndex({ ...index, jobs: index.jobs.filter((r) => ids.has(r[0])) })) for (const s of new Set(j.skills)) if (!have.has(s.toLowerCase())) n.set(s, (n.get(s) ?? 0) + 1);
     gaps = [...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12);
     render();
   } catch {
@@ -156,7 +208,7 @@ root.addEventListener('click', (e) => {
     const to = move as TrackState;
     // The day they applied stays with the job when it moves on, and is its day again if it comes back to Applied.
     const applied = was.applied ?? (was.state === 'applied' ? was.day : to === 'applied' ? day : undefined);
-    setTracked(id, { ...was, state: to, day: to === 'applied' && applied ? applied : day, ...(applied ? { applied } : {}) });
+    setTracked(id, { ...was, state: to, day: to === 'applied' && applied ? applied : day, ...(applied ? { applied } : {}), ...(to === 'interview' && !was.interviewed ? { interviewed: day } : {}) });
     say(
       to === 'offer'
         ? '🎉 Congratulations on the offer!'

@@ -398,29 +398,43 @@ function personalBanner() {
   }
 }
 
+/** Jobs handled before the page gets a turn to scroll and react: a phone would otherwise freeze for seconds. */
+const STEP = 15_000;
+const breathe = () => new Promise<void>((r) => setTimeout(r));
+
+/** Reads an index file in steps, scoring each job for the resume on the way when there is one. */
+async function decodeInSteps(file: IndexFile): Promise<Job[]> {
+  const out: Job[] = [];
+  for (let from = 0; from < file.jobs.length; from += STEP) {
+    await breathe();
+    for (const j of decodeIndex(file, from, from + STEP)) {
+      matchOf(j);
+      out.push(j);
+    }
+  }
+  await breathe();
+  return out;
+}
+
 async function load() {
   syncControls();
   personalBanner();
   try {
     const res = await fetch(`${base}data/index.json`);
     if (!res.ok) throw new Error(String(res.status));
-    jobs = decodeIndex((await res.json()) as IndexFile);
+    jobs = await decodeInSteps((await res.json()) as IndexFile);
     if (f.region === 'any') await loadIntl();
     // Every US city any job lists, most jobs first: the city box suggests from these.
     const n = new Map<string, number>();
     for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
     knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
-    // The most common job titles: the search box suggests from these as you type ("soft" → Software Engineer…).
-    const t = new Map<string, number>();
-    for (const j of jobs) {
-      const title = j.title.replace(/\s*([(\[,]|\s[–—|-]\s).*$/, '').trim();
-      if (title.length >= 3 && title.length <= 60) t.set(title, (t.get(title) ?? 0) + 1);
-    }
-    document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
     const dl = document.getElementById('city-list')!;
     // The 300 busiest cities are suggested; any other city still works when typed.
     dl.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
-    fieldOrder = FIELDS.filter((x) => jobs.some((j) => j.field === x)).sort((a, b) => count(b) - count(a));
+    const perField = new Map<string, number>();
+    for (const j of jobs) perField.set(j.field, (perField.get(j.field) ?? 0) + 1);
+    fieldOrder = FIELDS.filter((x) => perField.has(x)).sort((a, b) => perField.get(b)! - perField.get(a)!);
+    await breathe();
     guideBtn.hidden = false;
   } catch {
     countEl.textContent = 'Couldn’t load the full job list. Showing the newest roles; refresh to try again.';
@@ -439,7 +453,19 @@ async function load() {
     pageToUrl();
   }
   askState();
+  await breathe();
+  suggestTitles();
   document.body.dataset.ready = '1';
+}
+
+/** The most common job titles: the search box suggests from these as you type ("soft" → Software Engineer…). */
+function suggestTitles() {
+  const t = new Map<string, number>();
+  for (const j of jobs) {
+    const title = j.title.replace(/\s*([(\[,]|\s[–—|-]\s).*$/, '').trim();
+    if (title.length >= 3 && title.length <= 60) t.set(title, (t.get(title) ?? 0) + 1);
+  }
+  document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
 }
 
 /** First visit with nothing chosen yet: ask "Which state?" once. A phone shows its own picker for the list. */
@@ -547,8 +573,11 @@ let intl: Promise<void> | null = null;
 function loadIntl(): Promise<void> {
   intl ??= fetch(`${base}data/index-intl.json`)
     .then((r) => (r.ok ? (r.json() as Promise<IndexFile>) : null))
-    .then((file) => {
-      if (file) jobs = [...jobs, ...decodeIndex(file)];
+    .then(async (file) => {
+      if (file) {
+        const more = await decodeInSteps(file);
+        jobs = [...jobs, ...more];
+      }
     })
     .catch(() => undefined);
   return intl;
@@ -629,7 +658,6 @@ cityIn.addEventListener('change', (e) => e.stopPropagation());
 
 // "Help me search": a few questions that set the filters.
 let fieldOrder = FIELDS;
-const count = (field: string) => jobs.reduce((n, j) => n + (j.field === field ? 1 : 0), 0);
 const guideBtn = $<HTMLButtonElement>('#guide-open');
 guideBtn.addEventListener('click', () => {
   openGuide($<HTMLDialogElement>('#guide'), {
