@@ -390,7 +390,7 @@ site reliability: SRE | site reliability | site reliability engineering | SLOs |
 cloud infrastructure
 platform engineering
 gitops
-data engineering
+data engineering: data engineering experience | data engineering principles | data engineering practices | experience in data engineering | experience with data engineering
 embedded systems = embedded software | firmware | embedded c | rtos | microcontrollers
 robotics
 
@@ -681,7 +681,7 @@ property management = leasing | tenant relations
 # ---- sales
 cold calling = cold calls | cold outreach | cold emailing
 prospecting = outbound prospecting
-sales development
+sales development: sales development experience | experience in sales development | sales development programs
 lead generation = lead gen | generating leads | lead qualification
 account management = managing accounts | manage accounts
 business development = biz dev
@@ -772,8 +772,8 @@ technical recruiting = technical recruiter | engineering recruiting
 interviewing: conducting interviews | interview scheduling | candidate interviews | structured interviews | interviewing candidates | interview candidates
 employee relations = workplace investigations | employee investigations | labor relations
 performance management = performance reviews | performance evaluations | performance appraisals | performance improvement plans
-compensation analysis = salary benchmarking | compensation planning | compensation programs | compensation structures | job leveling
-total rewards
+compensation analysis = salary benchmarking | compensation planning | compensation programs | salary structures | designing compensation structures | job leveling
+total rewards: total rewards strategy | total rewards experience | total rewards function | experience in total rewards
 benefits administration = open enrollment | benefits enrollment
 employee onboarding = new hire onboarding | onboarding new hires | new hire orientation | new employee orientation | offboarding
 employment law = labor law | wage and hour

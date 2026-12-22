@@ -121,7 +121,7 @@ export const SKILLS: readonly SkillDef[] = [
   practice('test cases', /\btest cases?\b/i),
   practice('defect tracking', /\bbug reports?\b|\bdefect (tracking|management|reports?)\b/i),
   // The way of working, not the compliment ("an agile thinker").
-  practice('agile', /\bagile\b(?!\s+(?:thinkers?|thinking|minds?|mindset|collaborators?|communicators?|learners?|problem[- ]solvers?|decision|content|and (?:adaptable|flexible|resilient|curious|resourceful)))|\bscrum\b/i),
+  practice('agile', /(?<!\b(?:stay|staying|remain|remaining|be|being)\s)\bagile\b(?!\s+(?:thinkers?|thinking|minds?|mindset|collaborators?|communicators?|learners?|problem[- ]solvers?|decision|content|and (?:adaptable|flexible|resilient|curious|resourceful)))|\bscrum\b/i),
   practice('bdd', /\bbdd\b|\bbehavior[- ]driven\b/i),
   practice('tdd', /\btdd\b|\btest[- ]driven\b/i),
   practice('performance testing', /\b(performance|load|stress) test(s|ing)?\b/i),
@@ -181,8 +181,10 @@ const AMBIGUOUS: Record<string, { spellings: string[]; when: RegExp; then: strin
  * vocabulary so a line there stays a plain list of spellings.
  */
 const NOT_WHEN: Record<string, { before?: RegExp; after?: RegExp }> = {
-  // TikTok's ad format.
-  spark: { after: /^\s+ads?\b/i },
+  // TikTok's ad format, and an investor.
+  spark: { after: /^\s+(?:ads?|capital)\b/i },
+  // How a social platform ranks posts.
+  'data structures': { before: /\b(?:their|platform|social|feed|search|short-form video)\s+$/i },
   // Insurance for injured workers, not pay.
   'compensation analysis': { before: /\bworkers?['’]?s?['’]?\s+$/i },
   // A warning about scam mail.
@@ -190,7 +192,7 @@ const NOT_WHEN: Record<string, { before?: RegExp; after?: RegExp }> = {
   // The people an employer hires from, in a statement about its values.
   'construction management': { before: /\bselecting\s+(?:our\s+)?$/i },
   // An office perk.
-  cooking: { after: /^\s+(?:options|offerings|perks|delights)\b/i },
+  cooking: { after: /^\s+(?:options|offerings|perks|delights|nights?|classes)\b/i },
   // Company paperwork.
   housekeeping: { before: /\b(?:corporate|legal|entity|data|code|general)\s+$/i },
   'people management': { before: /\b(?:no|without|zero)\s+$/i },

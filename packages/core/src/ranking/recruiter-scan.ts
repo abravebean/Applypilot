@@ -369,10 +369,10 @@ function namesEmployer(term: string, company: string): boolean {
 }
 
 /**
- * Names in capitals or with a number that say who may apply or where, not what someone can do: visa types, two
+ * Names in capitals or with a number that say who may apply or where, not what someone can do: visa types, a few
  * state codes no trade uses, and "since 2003". A term here is already in its compared form ("F-1 OPT" is "f 1 opt").
  */
-const NEVER_A_KEYWORD = /^(?:[fj] 1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|since \d{4})$/;
+const NEVER_A_KEYWORD = /^(?:[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4})$/;
 
 /** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
 export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {

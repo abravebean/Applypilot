@@ -22,6 +22,13 @@ describe('a word used in another sense is not the skill', () => {
     ['subcontractors as a group of people', 'From hiring to selecting our subcontractors, we value diversity', 'construction management'],
     ['an office perk', 'In-office culinary options to suit your diet', 'cooking'],
     ['company paperwork', 'Own entity management and corporate housekeeping', 'housekeeping'],
+    ['an investor', 'Backed by Spark Capital and others', 'spark'],
+    ['how social platforms rank posts', 'You know how platforms and their algorithms work', 'data structures'],
+    ['staying agile', 'Stay agile and responsive as priorities change', 'agile'],
+    ['a benefits list', 'Base salary is one part of our Total Rewards package', 'total rewards'],
+    ['how the employer pays', 'We have a transparent compensation structure', 'compensation analysis'],
+    ['a team event', 'Happy hours and virtual cooking nights', 'cooking'],
+    ['a department to work with', 'Partner with Legal and Data Engineering', 'data engineering'],
     ['a role with no reports', 'The role has no direct reports at launch', 'people management'],
   ])('%s', (_what, text, skill) => {
     expect(found(text)).not.toContain(skill);
@@ -61,7 +68,7 @@ describe('skills postings ask for often that the dictionary did not know', () =>
     ['Lead talent acquisition strategy and build talent pipelines', ['candidate sourcing', 'recruiting']],
     ['Manage outside counsel', ['legal operations']],
     ['Contract lifecycle management for vendor agreements', ['contract management']],
-    ['Run total rewards', ['total rewards']],
+    ['Own total rewards strategy', ['total rewards']],
     ['Strategic finance and corporate finance background', ['corporate finance', 'fp&a']],
     ['Financial planning & analysis', ['fp&a']],
     ['Build landing pages', ['landing pages']],
@@ -77,9 +84,9 @@ describe('skills postings ask for often that the dictionary did not know', () =>
 
 describe('keywords worth adding to a resume', () => {
   it('never lists a visa type, a state code or a founding year', () => {
-    const posting = 'Requirements\n- Python and SQL\n- Work status: F-1 OPT, H-1B, TN\n- Tools: HL7, Epic, Python';
+    const posting = 'Requirements\n- Python and SQL\n- Work status: F-1 OPT, F1 CPT, H-1B, TN\n- Tools: HL7, Epic, Python';
     const terms = extractTerms('Data Analyst', posting).map((t) => t.term);
     expect(terms).toEqual(expect.arrayContaining(['sql', 'python', 'epic']));
-    expect(terms.filter((t) => /^(?:f 1|h 1b|h1b|tn|hi|since)/.test(t))).toEqual([]);
+    expect(terms.filter((t) => /^(?:f ?1|h 1b|h1b|tn|hi|since)/.test(t))).toEqual([]);
   });
 });
