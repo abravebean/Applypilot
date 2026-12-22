@@ -1,4 +1,5 @@
 import type { Employer } from '../../config/schema.ts';
+import { payFromField } from '../pay.ts';
 import type { RawJob, SourceContext } from '../types.ts';
 
 export interface AshbyResponse {
@@ -15,7 +16,20 @@ export interface AshbyResponse {
     applyUrl?: string;
     descriptionPlain?: string;
     publishedAt?: string;
+    /** False when the company keeps pay off its public posting; then it is not read either. */
+    shouldDisplayCompensationOnJobPostings?: boolean;
+    compensation?: {
+      summaryComponents?: Array<{ compensationType?: string; interval?: string; currencyCode?: string | null; minValue?: number | null; maxValue?: number | null }>;
+    } | null;
   }>;
+}
+
+/** The salary Ashby shows on the posting. Two different salaries (one per place or level) are left to the text. */
+function salaryOf(j: AshbyResponse['jobs'][number]) {
+  if (j.shouldDisplayCompensationOnJobPostings === false) return null;
+  const salaries = (j.compensation?.summaryComponents ?? []).filter((c) => c.compensationType === 'Salary');
+  const c = salaries[0];
+  return c && salaries.length === 1 ? payFromField({ min: c.minValue, max: c.maxValue, currency: c.currencyCode, interval: c.interval }) : null;
 }
 
 export function parseAshby(data: AshbyResponse, employer: Employer): RawJob[] {
@@ -37,6 +51,7 @@ export function parseAshby(data: AshbyResponse, employer: Employer): RawJob[] {
         listingUrl: j.jobUrl,
         applyUrl: j.applyUrl ?? `${j.jobUrl}/application`,
         ats: 'ashby',
+        pay: salaryOf(j),
         postedAt: j.publishedAt ?? null,
       } satisfies RawJob;
     });

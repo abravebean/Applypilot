@@ -93,6 +93,20 @@ export function parsePay(text: string): Pay | null {
   return pick(RANGE, false) ?? pick(SINGLE, true);
 }
 
+/**
+ * Pay a board gives as its own field beside the text (Lever's `salaryRange`, Ashby's salary component), under the
+ * same rules as pay in the text: US dollars, by the year or the hour, believable amounts, both ends stated.
+ * `interval` is the board's wording: "per-year-salary", "per-hour-wage", "1 YEAR", "1 HOUR".
+ */
+export function payFromField(f: { min?: unknown; max?: unknown; currency?: unknown; interval?: unknown }): Pay | null {
+  const { min, max } = f;
+  if (f.currency !== 'USD' || typeof min !== 'number' || typeof max !== 'number' || max < min) return null;
+  const unit = /^(?:per-|1 )(year|hour)\b/i.exec(String(f.interval ?? ''))?.[1]?.toLowerCase() as 'year' | 'hour' | undefined;
+  if (!unit) return null;
+  const { lo, hi } = unit === 'year' ? ANNUAL : HOURLY;
+  return min >= lo && max <= hi ? { min, max, period: unit, currency: 'USD' } : null;
+}
+
 /** Yearly value for sorting: hourly pay × 2080 hours. Uses the top of the range. */
 export const annualPay = (p: Pay | null | undefined) => (p ? (p.period === 'hour' ? p.max * 2080 : p.max) : 0);
 

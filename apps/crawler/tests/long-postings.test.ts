@@ -44,3 +44,12 @@ describe('a board that comes back after an outage', () => {
     expect(indexPostings(seed, { postings: [post(1)] }, empty, '2026-12-22').newCount).toBe(1);
   });
 });
+
+describe("a board's own pay field", () => {
+  it('wins over an amount in the text, and the text is read when there is none', () => {
+    const text = 'Pay: $80,000 - $95,000 per year';
+    const pay = { min: 100000, max: 130000, period: 'year' as const, currency: 'USD' as const };
+    const { jobs } = indexPostings(seed, { postings: [{ ...post(1, text), pay }, { ...post(2, text), pay: null }] }, null, '2026-12-22');
+    expect(jobs.map((j) => j.pay)).toEqual([{ min: 100000, max: 130000, period: 'year' }, { min: 80000, max: 95000, period: 'year' }]);
+  });
+});

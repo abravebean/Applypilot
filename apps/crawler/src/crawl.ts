@@ -143,7 +143,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     const locations = p.locations.map(cleanLocation).filter(Boolean);
     const description = storedDescription(p.description);
     // Pay and years are read from the whole posting, not the stored part.
-    const pay = parsePay(`${title}\n${p.description}`);
+    const pay = p.pay ?? parsePay(`${title}\n${p.description}`);
     jobs.push({
       id,
       board: key,

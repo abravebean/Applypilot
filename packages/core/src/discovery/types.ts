@@ -1,5 +1,6 @@
 import type { Ats } from '../config/schema.ts';
 import type { PoliteHttp } from './http.ts';
+import type { Pay } from './pay.ts';
 
 export type SourceName =
   | 'greenhouse'
@@ -28,6 +29,8 @@ export interface RawJob {
   /** Every apply link an aggregator offered, kept so resolution can be re-run for free. */
   applyLinks?: string[];
   ats: Ats;
+  /** Pay the source gives as its own field, beside the text. */
+  pay?: Pay | null;
   /** ISO-8601 date or datetime, when the source gives one. */
   postedAt: string | null;
 }
