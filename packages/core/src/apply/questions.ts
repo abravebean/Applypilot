@@ -73,7 +73,10 @@ function yesNo(field: FormField, yes: boolean | undefined, key: string): Answer 
   if (yes === undefined) return { kind: 'unknown', reason: `no "${key}" in answers.yaml`, key };
   if (field.type === 'checkbox' && !field.group) return { kind: 'check', value: yes, key };
   if (pickable(field)) {
-    const option = field.options?.find((o) => (yes ? YES : NO).test(o));
+    // "Yes, I'm a citizen" and "Yes, on a visa" are different answers: which one is the person's to say.
+    const fits = (field.options ?? []).filter((o) => (yes ? YES : NO).test(o));
+    if (fits.length > 1) return { kind: 'unknown', reason: `more than one ${yes ? 'Yes' : 'No'} option`, key };
+    const option = fits[0];
     return option ? { kind: 'option', value: option, key } : { kind: 'unknown', reason: `no ${yes ? 'Yes' : 'No'} option`, key };
   }
   return { kind: 'text', value: yes ? 'Yes' : 'No', key };
@@ -506,7 +509,7 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   // answers.yaml covers the US only.
   work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(not|un)[- ]?authori[sz]ed\\b`, 'i'),
   work_without_sponsorship: OTHER_COUNTRY,
-  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b`, 'i'),
+  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
   relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated/i,
   onsite: /\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
@@ -521,9 +524,17 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   // About this company, not an employer of some kind.
   previously_employed: /\b(for|at|by) (a|an|another)\b|\b(competitors?|government|federal|start-?up)\b/i,
   previously_applied: /\bapplied\b(?!\s*\??$)(?! (to|at|with|here|before|in the past|previously|(or|and) (interviewed|worked)|for (\w+ ){0,3}(jobs?|positions?|roles?|employment|openings?|opportunit\w*|internships?|work))\b)/i,
-  salary: /\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b/i,
+  salary: /\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
   start_date: /\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\bschool\b|\bdegree\b/i,
 };
+
+/** "I have never been employed by…", "I do not require…": the usual answer would say the opposite. Only about the person ("we do not sponsor" is fine). */
+const NEGATED =
+  /\bnever\b|\bi (am|do|have|will|would|can) ?not\b|\b(are|do|have|will|would|can) you not\b|\bi (don|won|can|haven|wouldn)['’]t\b|\b(aren|don|won|haven|can|couldn|wouldn)['’]t you\b/i;
+const YES_NO_RULES = new Set([
+  'plan_remote', 'work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'over_18', 'background_check', 'drug_screen', 'non_compete',
+  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied',
+]);
 
 /** Every option is a plain Yes or No, so a name, a title or a number can't be the answer. */
 const onlyYesNo = (f: FormField) => !!f.options?.length && f.options.every((o) => YES.test(o) || NO.test(o));
@@ -536,7 +547,7 @@ export function answerField(field: FormField, ctx: AnswerContext): Answer {
       ? { kind: 'unknown', reason: 'question not covered by answers.yaml' }
       : { kind: 'skip', reason: 'optional, not covered by answers.yaml' };
   }
-  if (ASKS_SOMETHING_ELSE[rule.key]?.test(label)) {
+  if (ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label))) {
     const reason = 'uses familiar words but asks something else';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }

@@ -180,7 +180,9 @@ const MONTHS: Record<string, string> = {
 };
 const MONTH_WORD = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
 const DATE = `(?:${MONTH_WORD}\\s+\\d{4}|\\d{1,2}/\\d{4}|\\d{4})`;
-const RANGE = new RegExp(`(${DATE})\\s*(?:–|—|-|to)\\s*(${DATE}|present|current|now|today)`, 'i');
+// Short years ("06/19 - 08/21", "May '19") count only as part of a range, where they can't be a day of the month or a version.
+const SHORT_DATE = `(?:${MONTH_WORD}\\s*['’]\\d{2}|(?:0?[1-9]|1[0-2])/\\d{2}(?!\\d))`;
+const RANGE = new RegExp(`(${DATE}|${SHORT_DATE})\\s*(?:–|—|-|to|until)\\s*(?:until )?(${DATE}|${SHORT_DATE}|present|current|now|today)`, 'i');
 
 type Section = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications' | 'other';
 const HEADINGS: Array<[RegExp, Section]> = [
@@ -253,7 +255,11 @@ const DOC_TITLE = /^(curriculum vitae|curriculum vit[aä]e|c\.?v\.?|r[eé]sum[e�
  * ("2023" → "2023"): a month the resume doesn't give is never made up, because it would print on a resume.
  */
 export function toYearMonth(s: string): string {
-  const t = s.trim().toLowerCase();
+  // "05/19", "May '19": this century, unless that is more than a few years off (an internship can start next summer).
+  const t = s
+    .trim()
+    .toLowerCase()
+    .replace(/^([a-z]+\.?\s*|\d{1,2}\/)['’]?(\d{2})$/, (_, month: string, yy: string) => `${month.trim().replace(/([a-z.])$/, '$1 ')}${2000 + Number(yy) > new Date().getFullYear() + 5 ? 19 : 20}${yy}`);
   if (/^(present|current|now|today)$/.test(t)) return 'present';
   let m = t.match(/^([a-z]+)\.?\s+(\d{4})$/);
   if (m) {
@@ -485,7 +491,9 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   // The name is the biggest line of the header that isn't a document title ("Curriculum Vitae"), contact line or link.
   const candidates = head.filter((l) => !DOC_TITLE.test(l.text.trim()) && !EMAIL.test(l.text) && !/^(https?:\/\/|www\.)/i.test(l.text));
   const biggest = candidates.length ? candidates.reduce((a, b) => (b.size > a.size ? b : a), candidates[0]!) : null;
-  const nameLine = biggest && biggest.size > 0 ? biggest : candidates[0];
+  // Name and contact details all on one line ("Sam Lee | Dallas, TX | sam@example.com"): the name is its first part.
+  const oneLine = head.find((l) => /[|•·]/.test(l.text) && /^\p{L}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,4}$/u.test(l.text.split(/\s*[|•·]/)[0]!));
+  const nameLine = (biggest && biggest.size > 0 ? biggest : candidates[0]) ?? oneLine;
   const titled = head.map((l) => l.text.trim().match(DOC_TITLE)?.[4]?.trim()).find(Boolean);
   // "Sam Lee | Dallas, TX": the name is what comes before the first separator; the rest is read as contact details.
   const nameParts = (nameLine?.cells?.join(' | ') ?? nameLine?.text ?? '').split(/\s*[|•·]\s*/);

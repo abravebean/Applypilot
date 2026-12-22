@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: when a form offered two "Yes" answers ("Yes, I am a US citizen" and "Yes, on a visa"), Fill picked the first. It now leaves the choice to you. Statements turned the other way round ("I have never been employed by…", "I do not require sponsorship"), two questions in one, and salaries in another currency are left for you too.
+- Fixed: job dates with short years ("06/19 - 08/21", "May '19") were missed on your resume, and could end up as the employer's name. They are now read as dates.
+- Fixed: a resume with the name and contact details all on one line came out with no name.
 - Fixed: **the Fill button could give a wrong answer to a question that only sounded like one you had answered.** "Have you ever failed a drug test?" or "Have you ever been convicted of a crime that would appear on a background check?" could be filled with Yes because you had agreed to a drug test or a background check; "Are you authorized to work in Canada?" got your US answer; "Emergency contact phone" got your own number. Questions like these are now left for you. If you used Fill before this update, it's worth remembering whether a form asked one of these.
 - **"You may have applied to this already."** A job's page now tells you, above the Apply button, when My jobs has the same title at the same company marked as applied under another listing. Other applications at that company are mentioned too.
 - **See who you know at a company.** "Ask for a referral" on a job's page now has a link that opens LinkedIn's own people search for that company, limited to your connections and people they know. You open it yourself; this site never reads LinkedIn.
