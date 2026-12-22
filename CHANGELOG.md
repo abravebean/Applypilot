@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: on iPhone and Safari, pressing Enter (Go) after typing your state in the first-visit "Which state?" question did nothing. It now shows that state's jobs.
 - Fixed: on a phone, the first-visit "Which state?" question took so much room that the first job fell below the first screen. It is now one compact row, and the first job shows without scrolling again.
 - **More jobs: companies hiring through JazzHR, Gem and Teamtailor.** The crawler now also reads the public careers pages of companies on JazzHR (several thousand small US employers, so most of them name a state), the public job board API that Gem provides, and the public job feeds on companies' Teamtailor career sites, checking each site's robots.txt first and asking each provider one request a second. Each job links to the company's own posting. JazzHR jobs show the title, place and remote status but not the full description or a posting date until you open the posting. Teamtailor gives a US ZIP code and no state, so its US jobs get their state from the ZIP; Gem often names only a city, so many of its US jobs have no state to filter by.
 - Fixed: two jobs at one employer, with the employer written once above them, left the second job with no company on your tailored resume. Each job now keeps the employer (and its city). Add your resume again to pick it up.
