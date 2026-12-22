@@ -8,6 +8,10 @@ What changed for people using ApplyPilot, newest first.
 - **Search in plain words.** Type "remote nurse jobs in Texas over $80k" and the site offers the filters you described. If the words alone find nothing, pressing Enter uses them. A search that already works is never changed, and nothing you type leaves your browser.
 - **See why a job matches.** With a resume added, each job shows how many of its listed skills are on your resume, such as "4 of 6 skills".
 - On a phone, long job titles now take two lines instead of being cut off.
+- Fixed: **some skills were read from words that meant something else.** An ad cost ("lower our CPA") counted as the accountant's license, a sales-qualified lead ("MQL to SQL") as the database language, and "an agile thinker" as Agile. They no longer count, for or against you.
+- **More skills are recognized**, such as treatment planning, medical records, cloud infrastructure, data engineering, EDR, GRC, corporate finance and total rewards. Visa types ("F-1 OPT") and state codes are no longer suggested as resume keywords.
+- **Pay, visa and degree lines at the very end of a long posting are read now.** Postings over 8,000 characters were cut there, so a salary stated last was missed.
+- Fixed: when a company's job board went down for a day and came back, all its jobs were marked as new. They aren't now.
 - Fixed: **remote jobs open only in India or Canada were listed as Indiana and California jobs.** Up to about 1,100 listings were affected in the last crawl. Jobs in the Netherlands, Germany, New Zealand and many other countries no longer appear among US jobs either.
 - **Thousands of jobs left "Other".** Dentists, speech therapists, direct support professionals, automotive technicians, superintendents, client success and more now show under their kind of work, and "Tampa", "Charlotte" or "Baltimore" with no state now count in their state.
 - **More pay shown, and fewer wrong amounts.** "Hourly range: $30.00-$35.00" and "$170 - $190k" are now read. Deal sizes, monthly amounts and mistyped salaries like "$80,0000" are not shown as pay.

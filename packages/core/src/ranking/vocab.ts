@@ -130,6 +130,7 @@ hyper-v
 cisco: Cisco
 palo alto networks = palo alto firewall | pan-os
 crowdstrike
+edr: EDR | endpoint detection and response
 servicenow
 sharepoint
 google workspace = g suite | gsuite | google suite
@@ -187,6 +188,7 @@ pointclickcare = point click care
 dentrix
 eaglesoft
 ehr = ehr/emr | emr/ehr | emr system | emr software | emr charting | emr documentation | emr experience | electronic health record | electronic medical record | electronic charting
+hl7: HL7 | FHIR
 
 # ---- finance and accounting
 quickbooks = quick books | qbo
@@ -377,14 +379,18 @@ backend = back-end | backend development | server-side
 frontend = front-end | frontend development
 full stack = fullstack
 object-oriented programming = object oriented | oop
-data structures = algorithms | algorithm
+data structures = algorithms | algorithm design | algorithm development | design algorithms
 unit testing = unit tests
 debugging
 performance optimization = performance tuning
 observability
 on-call = on call rotation
 devops = devsecops
-site reliability: SRE | site reliability | site reliability engineering
+site reliability: SRE | site reliability | site reliability engineering | SLOs | service level objectives | error budgets
+cloud infrastructure
+platform engineering
+gitops
+data engineering: data engineering experience | data engineering principles | data engineering practices | experience in data engineering | experience with data engineering
 embedded systems = embedded software | firmware | embedded c | rtos | microcontrollers
 robotics
 
@@ -408,6 +414,8 @@ disaster recovery = business continuity
 network security
 cloud security
 application security = appsec
+application security testing: SAST | DAST | static application security testing | dynamic application security testing
+grc: GRC | governance risk and compliance
 vulnerability management = vulnerability assessment | vulnerability scanning
 incident response
 threat modeling = threat modelling
@@ -568,6 +576,8 @@ wound care = dressing changes
 charting: patient charting | medical charting | accurate charting | timely charting | clinical documentation | nursing documentation | medical documentation
 triage: patient triage | nurse triage | telephone triage | triage patients | triaging patients | clinical triage | triage nurse
 care coordination = care management | care plans | care planning
+treatment planning = treatment plan
+medical records = patient records
 case management = caseload
 discharge planning
 patient education = health education | patient teaching
@@ -624,7 +634,8 @@ gaap = us gaap | generally accepted accounting principles
 ifrs
 sox: SOX | sarbanes-oxley
 revenue recognition = asc 606
-fp&a = financial planning and analysis
+fp&a = financial planning and analysis | financial planning & analysis | strategic finance
+corporate finance
 financial modeling = financial models | financial modelling
 financial reporting = financial statements | financial reports
 financial analysis
@@ -670,6 +681,7 @@ property management = leasing | tenant relations
 # ---- sales
 cold calling = cold calls | cold outreach | cold emailing
 prospecting = outbound prospecting
+sales development: sales development experience | experience in sales development | sales development programs
 lead generation = lead gen | generating leads | lead qualification
 account management = managing accounts | manage accounts
 business development = biz dev
@@ -702,10 +714,11 @@ retail sales = sales associate | sales floor
 
 # ---- marketing and content
 seo = search engine optimization | seo/sem | sem/seo
+landing pages = landing page
 sem: search engine marketing | paid search | PPC | pay-per-click | seo/sem | sem/seo
 paid social = social ads
 paid media = paid advertising | paid acquisition | digital advertising | media buying | programmatic advertising
-social media = social media marketing | social media management | social media content | social media strategy | social channels
+social media = social media marketing | social media management | social media content | social media strategy | social channels | social media platforms | social media accounts | social platforms
 content marketing = content strategy | content creation | content development | content calendar | editorial calendar
 copywriting = copywriter | writing copy
 email marketing = email campaigns | newsletters | newsletter | lifecycle marketing
@@ -728,7 +741,7 @@ digital marketing
 e-commerce = ecommerce | online store
 video editing = video production | videography
 photography = photo editing
-technical writing = api documentation | user guides | user manuals
+technical writing = api documentation | user guides | user manuals | technical documentation
 proofreading = copy editing | copyediting | editing and proofreading | line editing
 journalism = news writing | ap style
 grant writing = grant proposals
@@ -753,13 +766,14 @@ typing = WPM | words per minute | typing speed | 10-key | ten key
 data entry = entering data | data input
 
 # ---- HR and recruiting
-recruiting: recruiting experience | recruitment experience | full-cycle recruiting | full lifecycle recruiting | full-cycle recruitment | corporate recruiting | agency recruiting | high-volume recruiting | campus recruiting | university recruiting | executive search | talent acquisition experience | experience in talent acquisition | experience in recruiting
-candidate sourcing = sourcing candidates | talent sourcing | boolean search | passive candidates
+recruiting: recruiting experience | recruitment experience | full-cycle recruiting | full lifecycle recruiting | full-cycle recruitment | corporate recruiting | agency recruiting | high-volume recruiting | campus recruiting | university recruiting | executive search | talent acquisition experience | experience in talent acquisition | experience in recruiting | talent acquisition strategy | talent acquisition strategies | recruiting strategy | recruiting strategies
+candidate sourcing = sourcing candidates | talent sourcing | boolean search | passive candidates | talent pipelines | talent pipeline | candidate pipelines | candidate pipeline
 technical recruiting = technical recruiter | engineering recruiting
 interviewing: conducting interviews | interview scheduling | candidate interviews | structured interviews | interviewing candidates | interview candidates
 employee relations = workplace investigations | employee investigations | labor relations
 performance management = performance reviews | performance evaluations | performance appraisals | performance improvement plans
-compensation analysis = salary benchmarking | compensation planning | compensation programs | compensation structures | job leveling
+compensation analysis = salary benchmarking | compensation planning | compensation programs | salary structures | designing compensation structures | job leveling
+total rewards: total rewards strategy | total rewards experience | total rewards function | experience in total rewards
 benefits administration = open enrollment | benefits enrollment
 employee onboarding = new hire onboarding | onboarding new hires | new hire orientation | new employee orientation | offboarding
 employment law = labor law | wage and hour
@@ -770,7 +784,7 @@ employee engagement = engagement surveys | retention strategies
 hr business partner = hrbp | hr generalist | human resources generalist
 
 # ---- legal
-contract management = contract drafting | contract review | drafting contracts | reviewing contracts | contract administration | commercial contracts | commercial agreements | vendor contracts | negotiating contracts | NDAs | MSAs | master service agreements | CLM
+contract management = contract drafting | contract review | drafting contracts | reviewing contracts | contract administration | commercial contracts | commercial agreements | vendor contracts | negotiating contracts | NDAs | MSAs | master service agreements | CLM | contract lifecycle management | contract lifecycle | commercial contracting | vendor agreements | contract templates
 legal research = legal writing | legal analysis | case law
 litigation = litigation support | trial preparation | depositions | pleadings
 e-discovery = ediscovery | document review
@@ -780,7 +794,7 @@ regulatory compliance = compliance program | compliance monitoring | compliance 
 regulatory affairs = regulatory submissions | regulatory strategy
 corporate governance = board governance | entity management | corporate secretary
 securities law = securities regulations | securities filings
-legal operations = legal ops | matter management | outside counsel management
+legal operations = legal ops | matter management | outside counsel management | managing outside counsel | manage outside counsel | outside counsel relationships
 paralegal = legal assistant
 export compliance = trade compliance | export licensing | itar compliance | ear compliance | export control compliance | OFAC
 policy writing = policy development | drafting policies | writing policies | develop policies
@@ -837,7 +851,7 @@ office management = office administration | office operations | ordering supplie
 executive support = executive assistant | c-suite support | supporting executives
 administrative support = administrative assistant | admin support | administrative duties | administrative tasks | clerical
 transcription = dictation
-correspondence = drafting correspondence | business correspondence
+correspondence
 
 # ---- design
 ux design = UX | user experience design | ui/ux | ux/ui

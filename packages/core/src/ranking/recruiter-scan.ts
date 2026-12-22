@@ -77,7 +77,6 @@ const HARD_EXTRA: RegExp[] = [
   /\bmachine learning\b/i,
   /\bgenerative ai\b/i,
   /\bcontinuous (integration|delivery|deployment)\b/i,
-  /\bagile\b/i,
   /\bscrum\b/i,
   /\bsoftware development life ?cycle\b/i,
   /\bdata analysis\b/i,
@@ -369,6 +368,12 @@ function namesEmployer(term: string, company: string): boolean {
   return term.split(' ').some((w) => words.includes(w) || words.includes(w.replace(/e?s$/, '')));
 }
 
+/**
+ * Names in capitals or with a number that say who may apply or where, not what someone can do: visa types, a few
+ * state codes no trade uses, and "since 2003". A term here is already in its compared form ("F-1 OPT" is "f 1 opt").
+ */
+const NEVER_A_KEYWORD = /^(?:[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4})$/;
+
 /** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
 export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {
   const description = withoutPlaces(company.trim() ? withoutEmployer(posting, company) : posting);
@@ -435,6 +440,7 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
   }
   const kept: LiteralTerm[] = [];
   for (const [term, f] of found) {
+    if (NEVER_A_KEYWORD.test(term)) continue;
     if (!vocab.has(term) && !listed.has(term) && f.count < 2) continue;
     if (company.trim() && namesEmployer(term, company)) continue;
     const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
