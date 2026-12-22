@@ -228,6 +228,7 @@ async function viewSettings(): Promise<string> {
       <div class="card-head"><h2>Ready to fill</h2></div>
       <p>Open an application on Greenhouse, Lever or Ashby and press <b>Fill with ApplyPilot</b>. You check every answer and press Submit yourself.</p>
       <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
+      ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Redo setup and choose your resume again so tailored resumes keep your own section headings.</p>'}
       <a class="btn btn-primary" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Find jobs on the ApplyPilot website</a>
     </div>
     <div class="card card-pad">

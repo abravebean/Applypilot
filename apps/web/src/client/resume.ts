@@ -4,7 +4,7 @@ import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/
 import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
-import { DATE, resumeProblems } from '../resume-checks.ts';
+import { DATE, headingsNote, resumeProblems } from '../resume-checks.ts';
 import { boot, deleteEverything, getGoogle, getProfile, getResume, saveGoogle, saveProfile, saveResume } from './local.ts';
 import { showGoogleButton } from './google.ts';
 import { draftFromEdit, draftFromForm, formFromMaster, limitsFor, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
@@ -418,7 +418,9 @@ const eduText = (e: MasterResume['education'][number]) => (e.detail ? `${e.line}
 /** The resume's other sections (Clubs, Volunteering, ...), named so the person sees they are kept, each on its own. */
 function ownSections(m: MasterResume): string {
   const other = (m.sections ?? []).filter((s) => s.kind === 'other' && s.lines?.length).map((s) => s.heading);
-  return other.length ? `<p class="small" id="own-sections">Also kept as their own sections, word for word: ${other.map(esc).join(', ')}.</p>` : '';
+  if (other.length) return `<p class="small" id="own-sections">Also kept as their own sections, word for word: ${other.map(esc).join(', ')}.</p>`;
+  const note = headingsNote(m);
+  return note ? `<p class="note small" id="own-sections">${esc(note)}</p>` : '';
 }
 
 /** The resume with what the person typed in the review form. Bullets, titles and companies are never edited here. */

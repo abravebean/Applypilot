@@ -70,7 +70,6 @@ export function fullResume(master: MasterResume): TailoredResume {
   return {
     ...fromMaster({ ...master, summaries: [{ ...summary, approved: true }] }),
     education: master.education.map((e) => (e.detail ? `${e.line} | ${e.detail}` : e.line)),
-    sections: pageSections(master, { details: true }),
   };
 }
 

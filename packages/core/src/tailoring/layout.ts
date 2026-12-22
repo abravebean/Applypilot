@@ -83,11 +83,8 @@ export function resumeSections(m: MasterResume): ResumeSection[] {
   return out;
 }
 
-/**
- * The master's sections as a page shows them. Education lines carry the dates or honors beside them only on the
- * whole resume (`details`); a tailored page keeps each school line alone, as it always has.
- */
-export function pageSections(m: MasterResume, opts: { details?: boolean } = {}): PageSection[] {
+/** The master's sections as a page shows them; an education line carries the dates, GPA or honors the resume gives beside it. */
+export function pageSections(m: MasterResume): PageSection[] {
   const schools = new Map<string, Array<MasterResume['education'][number]>>();
   for (const e of m.education) schools.set(e.line, [...(schools.get(e.line) ?? []), e]);
   return resumeSections(m).map((s): PageSection => {
@@ -96,7 +93,7 @@ export function pageSections(m: MasterResume, opts: { details?: boolean } = {}):
     if (s.kind === 'education' || s.kind === 'certifications') {
       const lines = (s.items ?? []).map((item) => {
         const e = schools.get(item)?.shift();
-        return { text: e && opts.details && e.detail ? `${e.line} | ${e.detail}` : item };
+        return { text: e?.detail ? `${e.line} | ${e.detail}` : item };
       });
       return { heading: s.heading, kind: s.kind, lines };
     }
@@ -126,7 +123,8 @@ export function pageLayout(r: TailoredResume): PageSection[] {
   if (projects.length) add('projects', out.length, { ids: projects });
   const certs = r.certifications.filter((c) => !listed.has(c));
   if (certs.length) add('certifications', out.length, { lines: certs.map((text) => ({ text })) });
-  const schools = r.education.filter((e) => !listed.has(e));
+  // A school drawn with its dates or GPA beside it ("School | May 2018") is listed too.
+  const schools = r.education.filter((e) => !listed.has(e) && ![...listed].some((l) => l.startsWith(`${e} | `)));
   if (schools.length) add('education', out.length, { lines: schools.map((text) => ({ text })) });
   return out;
 }
