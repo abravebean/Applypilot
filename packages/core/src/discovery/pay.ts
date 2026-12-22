@@ -22,12 +22,21 @@ function amount(raw: string): number | null {
 }
 
 const MONEY = String.raw`\$\s?[\d,]+(?:\.\d+)?\s?[kK]?`;
-const RANGE = new RegExp(String.raw`(${MONEY})\s*(?:-|–|—|to)\s*(${MONEY.replace('\\$', '\\$?')})`, 'g');
+/** A unit between the two ends: "$25/hr - $30/hr", "$120,000 USD - $150,000 USD". */
+const UNIT = String.raw`(\s*(?:USD|\/\s?(?:hr|hour|yr|year|h)\b|per\s+(?:hour|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
+const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and)\s*(${MONEY.replace('\\$', '\\$?')})`, 'gi');
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
 const HOURLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:hr|hour)|per\s+hour|an\s+hour|hourly|\/h\b)/i;
 const YEARLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|annually|a\s+year)/i;
 /** Words right before an amount that say it isn't pay. */
 const NOT_PAY = /(raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|reimburse|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}$/i;
+/** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
+const NOT_PAY_BEFORE = /\b(?:quota|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$/i;
+const NOT_PAY_AFTER = /^\s*(?:contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing)\b/i;
+/** Dollars of another country, before ("CAD $", "C$") or after the amount. */
+const FOREIGN = 'CAD|AUD|NZD|SGD|HKD|MXN|TWD';
+const FOREIGN_BEFORE = new RegExp(`\\b(?:(?:${FOREIGN})\\s*|CA?|AU?|NZ|SG?|HK|MX|NT)$`);
+const FOREIGN_AFTER = new RegExp(`^\\s*(?:${FOREIGN})\\b`);
 /** Words near an amount that say it is pay. */
 const PAY_WORDS = /(salary|pay|compensation|wage|base|rate|range|ote|earn)[^.$]{0,40}$/i;
 
@@ -40,19 +49,25 @@ function period(after: string, values: number[]): 'year' | 'hour' | null {
 }
 
 export function parsePay(text: string): Pay | null {
-  const t = text.replace(/\s+/g, ' ');
+  // "US$120,000" and "USD 120,000" are plain dollars.
+  const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$');
   const pick = (re: RegExp, single: boolean): Pay | null => {
     re.lastIndex = 0;
     for (let m = re.exec(t); m; m = re.exec(t)) {
       const before = t.slice(Math.max(0, m.index - 60), m.index);
       const after = t.slice(m.index + m[0].length, m.index + m[0].length + 20);
-      if (NOT_PAY.test(before)) continue;
+      if (NOT_PAY.test(before) || NOT_PAY_BEFORE.test(before) || NOT_PAY_AFTER.test(after)) continue;
+      if (FOREIGN_BEFORE.test(before) || FOREIGN_AFTER.test(after)) continue;
+      // "$90,000 and $110,000" are two amounts unless "between" comes first.
+      if (!single && /\sand\s*\$?[\d,.]+\s?k?$/i.test(m[0]) && !/\bbetween\s*$/i.test(before)) continue;
       const a = amount(m[1]!);
-      let b = single ? a : amount(m[2]!);
+      let b = single ? a : amount(m[3]!);
       if (a === null || b === null) continue;
       // "$120k-150" style: the second number shares the first's k.
-      if (!single && /[kK]/.test(m[1]!) && !/[kK]/.test(m[2]!) && b < 1000) b *= 1000;
-      const p = period(after, [a, b]);
+      if (!single && /[kK]/.test(m[1]!) && !/[kK]/.test(m[3]!) && b < 1000) b *= 1000;
+      // The unit may follow the first end only: "$25/hr - $30".
+      const unit = single ? '' : (m[2] ?? '').replace(/^\s*USD\s*$/, '');
+      const p = period(unit || after, [a, b]);
       if (!p || b < a) continue;
       // A lone amount must be labelled as pay, or say it's hourly, to count.
       if (single && p === 'year' && !PAY_WORDS.test(before) && !YEARLY_WORDS.test(after)) continue;

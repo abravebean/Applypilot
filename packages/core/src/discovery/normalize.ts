@@ -190,19 +190,29 @@ const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
 };
 
+const YEARS_NUMBER = String.raw`\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten`;
+const YEARS = new RegExp(
+  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus|or more)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\b\.?)(?![a-z])[^.\n]{0,60}?\bexperience`,
+  'gi',
+);
+const ONLY_PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
+
 /**
  * Minimum years of experience the posting asks for. Takes the largest minimum
  * mentioned next to "experience" (a role asking "5+ years ... and 2+ years of
- * Python" is a 5-year role). Returns null when the posting states none.
+ * Python" is a 5-year role). A preferred amount isn't asked for, so it is left out.
+ * Returns null when the posting states none.
  */
 export function extractYearsRequired(text: string): number | null {
-  const re =
-    /(?:at least|minimum(?: of)?|min\.?)?\s*\(?\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\)?\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?\+?\s*years?\b[^.\n]{0,60}?\bexperience/gi;
   let best: number | null = null;
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(YEARS)) {
     const raw = (m[1] ?? '').toLowerCase();
     const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
     if (!Number.isFinite(n) || n > 15) continue;
+    // The words of its own clause: "3+ years required, 5+ years preferred" asks for 3.
+    const before = /[^.\n;,]*$/.exec(text.slice(Math.max(0, m.index - 60), m.index))![0];
+    const after = /^[^.\n;,]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 60))![0];
+    if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after)) continue;
     if (best === null || n > best) best = n;
   }
   return best;
