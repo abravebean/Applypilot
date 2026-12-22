@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: **a posting that listed "employer-sponsored health insurance" could be marked as not sponsoring visas**, and "we sponsor local events" as sponsoring them. Only words about visa sponsorship count now.
+- **The Degree filter knows more postings.** "BA/BS required", "4-year degree", "BSN required" and "Masters required" are now read, and a job that asks only for a high school diploma or GED shows under "No degree required". Tuition help for a degree is no longer read as a requirement.
+- Fixed: "no clearance required" and "customs clearance" were flagged as needing a security clearance; "TS/SCI" and "U.S. persons only" were missed.
 - Fixed: **pay ranges written like "$25/hr - $30/hr" or "between $120,000 and $150,000" showed only one end**, and "US$120,000 - US$150,000" or "$120,000 USD - $150,000 USD" showed no pay at all. The full range now shows.
 - Fixed: Canadian and other foreign dollars were shown as US pay, and amounts like "manage $100,000 - $500,000 contracts" were shown as the salary. Neither is shown as pay now.
 - Fixed: a posting asking for "three to five years" counted as five, and years it only prefers counted as required. "5 yrs" and "3 or more years" are now read too.

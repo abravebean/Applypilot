@@ -21,16 +21,20 @@ const DEGREE_EQUIVALENT =
 /** "No experience or degree required", "degree not required". */
 const DEGREE_NEGATED =
   /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b/i;
+/** What the employer offers, or another kind of master: not something it asks for. */
+const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b/i;
 /** "a high degree of value", "degrees of freedom": not about education. */
 const DEGREE_IDIOM = /\bdegrees? of\b/i;
 const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i;
 
 const CLEARANCE =
-  /\b(top secret|ts\/sci|secret|security|public trust)\s+(security\s+)?clearance\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/i;
+  /\bts\/sci\b|\b(top secret|ts\/sci|secret|security|public trust)\s+(security\s+)?clearance\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/i;
+const NO_CLEARANCE = /\bno (security )?clearance\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
 const CITIZENSHIP =
-  /\b(must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
-const NO_SPONSORSHIP =
-  /\b(unable|not able|cannot|can't|will not|won't|does not|do not|not)\b[^.]{0,30}\bsponsor|\bwithout (the need for )?(visa )?sponsorship\b|\bno (visa )?sponsorship\b/i;
+  /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
+/** "Employer-sponsored health insurance" is a benefit, so only sponsor, sponsoring and sponsorship count. */
+export const NO_SPONSORSHIP =
+  /\b(unable|not able|cannot|can['’]t|will not|won['’]t|does not|doesn['’]t|do not|don['’]t|not)\b(?! limited to)[^.]{0,60}\bsponsor(ing|ship)?\b|\b(without|no)\b[^.]{0,40}\bsponsorship\b|\bsponsorship (is |are |will )?not\b/i;
 
 export interface BlockerOptions {
   requiresSponsorship: boolean;
@@ -68,6 +72,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
     for (const text of parts) {
       if (
         DEGREE.test(text) &&
+        !NOT_A_DEGREE.test(text) &&
         context !== 'preferred' &&
         !PREFERRED.test(text) &&
         !DEGREE_EQUIVALENT.test(text) &&
@@ -76,7 +81,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
       ) {
         add('degree', quote(text));
       }
-      if (CLEARANCE.test(text) && context !== 'preferred' && !PREFERRED.test(text)) add('clearance', quote(text));
+      if (CLEARANCE.test(text) && !NO_CLEARANCE.test(text) && context !== 'preferred' && !PREFERRED.test(text)) add('clearance', quote(text));
       if (CITIZENSHIP.test(text)) add('citizenship', quote(text));
       if (opts.requiresSponsorship && NO_SPONSORSHIP.test(text)) add('sponsorship', quote(text));
       if (SUSPICIOUS.test(text)) add('suspicious', quote(text));
@@ -88,9 +93,9 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
 /** Degree levels a posting can ask for: 1 associate, 2 bachelor's, 3 master's, 4 doctorate. */
 export type DegreeLevel = 1 | 2 | 3 | 4;
 const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
-  [1, /\bassociate(['’]s)?( degree| of (science|arts|applied science))|\bassociate['’]s\b|\b(a\.?\s?a\.?s?|a\.?\s?s\.?)\s+degree\b/i],
-  [2, /\bbachelor|\b(bs|ba|bsn|b\.\s?s\.|b\.\s?a\.)(?=\s+(in|or|degree)\b)|\b(bs|ba|bsn)\/(ms|ma|msn)\b/i],
-  [3, /\bmaster(['’]s|s degree| of (science|arts|engineering|business))\b|\bmba\b|\bmsn\b|\b(ms|ma|m\.\s?s\.|m\.\s?a\.)(?=\s+(in|or|degree)\b)/i],
+  [1, /\bassociate(['’]?s)?( degree| of (science|arts|applied science))|\bassociate['’]s\b|\b(a\.?\s?a\.?s?|a\.?\s?s\.?)\s+degree\b/i],
+  [2, /\bbachelor|\b(4|four)[- ]year (college |university )?degree\b|\bundergraduate degree\b|\b(bs|ba)\/(ba|bs)\b|\bbsn (is )?required\b|\b(bs|ba|bsn|b\.\s?s\.|b\.\s?a\.)(?=\s+(in|or|degree)\b)|\b(bs|ba|bsn)\/(ms|ma|msn)\b/i],
+  [3, /\bmaster(['’]s|s (is )?required(?! \w)|s degree| of (science|arts|engineering|business))\b|\bmba\b|\bmsn\b|\b(ms|ma|m\.\s?s\.|m\.\s?a\.)(?=\s+(in|or|degree)\b)/i],
   [4, /\bph\.?\s?d\b|\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
 ];
 
@@ -105,9 +110,9 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
   for (const { text: line, context } of lines) {
     if (context === 'ignore' || context === 'preferred') continue;
     for (const text of sentences(line)) {
-      if (PREFERRED.test(text) || DEGREE_EQUIVALENT.test(text) || DEGREE_NEGATED.test(text)) continue;
+      if (NOT_A_DEGREE.test(text) || PREFERRED.test(text) || DEGREE_EQUIVALENT.test(text) || DEGREE_NEGATED.test(text)) continue;
       const named = DEGREE_LEVELS.filter(([, re]) => re.test(text)).map(([lv]) => lv);
-      if (named.length && (DEGREE.test(text) || named.includes(4)) && (best === null || named[0]! < best)) best = named[0]!;
+      if (named.length && (best === null || named[0]! < best)) best = named[0]!;
     }
   }
   return best;
