@@ -58,6 +58,8 @@ browser like a visitor would; none of them check internals.
 | Easier to use | quick filters, folded filter groups, last search remembered + Start over, page number in the link (reload and Back), new since last visit, job page summary line and main buttons, resume check sample button and step bar | `ui/easier` |
 | Reviewer's 15 | saved searches, hide company + show again, Viewed mark, Visa & degree filter in the link, My jobs notes + .ics + backup/restore; unit: posting flags, synonyms, index columns, Word resume | `ui/easier`, `batch15` |
 | Static job pages (/j/<id>/) | newest 3000 dated US jobs: h1, JobPosting JSON-LD, link to the full job page, no script injection | `ui/easier` |
+| My jobs history | job page: same title at the company already applied to under another listing warns above Apply, other applications there mentioned, LinkedIn people link (new tab, never fetched); My jobs: saved jobs no longer listed are marked only when both index files loaded, never by asking for single jobs; interviews per application and per role from 10 applications; a note being typed survives the list redrawing | `ui/history`, `history.test.ts` |
+| Data other programs read | index.json row order and version, fields of `/d/<id>.json`, robots.txt rules for the bot and everyone else | `data-contract.test.ts` |
 | Every page | one h1, title, `lang`, no sideways scroll at desktop and phone size, screenshots | `ui/site` |
 | Accessibility | axe-core WCAG 2.1 AA, serious + critical, every page with and without a resume, and the dialog | `ui/site` |
 | Keyboard | search, reach a job, open, save, visible focus | `ui/site` |

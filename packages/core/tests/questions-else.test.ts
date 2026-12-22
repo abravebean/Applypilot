@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
+import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
+
+/**
+ * Questions that share words with ones the person answered but ask something else. A made-up person who answers
+ * Yes to most things: before the guard, "Have you ever been convicted…?" came out Yes.
+ */
+const setup = {
+  id: 'pat',
+  managedBy: 'Sam Example',
+  contact: { firstName: 'Pat', lastName: 'Example', email: 'pat@example.com', phone: '555-010-0199', linkedin: 'https://www.linkedin.com/in/pat-example-000' },
+  location: { city: 'Houston', state: 'TX' },
+  experienceYears: 3.5,
+  master: {
+    contact: { name: 'Pat Example', location: 'Houston, TX', phone: '555-010-0199', email: 'pat@example.com' },
+    summaries: [{ id: 's1', approved: true, text: 'QA analyst.' }],
+    skills: [{ category: 'Testing', items: ['SQL'] }],
+    experience: [{ id: 'e1', title: 'QA Analyst', company: 'Acme Health', location: 'Houston, TX', start: '2022-06', end: 'present', bullets: [{ id: 'b1', text: 'Tested claims APIs.' }] }],
+    projects: [],
+    certifications: [],
+    education: [],
+  },
+  targets: { titles: ['QA Analyst'], nearbyCities: [], remoteUs: true, industries: [] },
+  answers: { authorizedToWorkInUs: true, requiresSponsorship: false, salaryUsd: 70000, noticeWeeks: 2, willingToRelocate: true, arrangements: ['remote', 'hybrid'], over18: true, backgroundCheckOk: true, consentDataProcessing: true },
+  authorization: null,
+} as unknown as PersonSetup;
+
+const contextOf = (over: Record<string, unknown> = {}): AnswerContext => {
+  const config = configFromSetup({ ...setup, answers: { ...setup.answers, ...over } } as PersonSetup);
+  const a = config.answers as unknown as Record<string, unknown>;
+  a['legal'] = { over_18: true, background_check_ok: true, drug_screen_ok: true, bound_by_non_compete_or_non_solicit: false, previously_employed_by_company: false, previously_applied_to_company: false, relative_employed_by_company: false, drivers_license: true, active_security_clearance: false };
+  a['travel'] = { willing: true };
+  return { config, resumePath: '/tmp/r.pdf', source: 'greenhouse' };
+};
+const ctx = contextOf();
+const yn = (label: string, required = true): FormField => ({ label, type: 'radio', required, options: ['Yes', 'No'] });
+const box = (label: string): FormField => ({ label, type: 'text', required: true });
+
+describe('a question that only sounds like one they answered is left for them', () => {
+  it.each([
+    'Have you ever been convicted of a crime that would appear on a background check?',
+    'Is there anything that would come up in a background check?',
+    'Have you ever failed a drug test?',
+    'Have you ever refused a drug screen?',
+    "Has your driver's license ever been suspended?",
+    "Do you have a commercial driver's license?",
+    'Are you authorized to work in Canada?',
+    'Do you have the right to work in the United Kingdom?',
+    'Are you eligible to work in the EU?',
+    'Are you not authorized to work in the US?',
+    'Do you understand that visa sponsorship is not available for this role?',
+    'Have you ever required sponsorship in the past?',
+    'Will you require relocation assistance?',
+    'Are you willing to relocate at your own expense?',
+    'Are you unable to work on-site?',
+    'Do you require a hybrid schedule?',
+    'Are you able to work on-site 5 days a week?', // they accept hybrid
+    'Do you have at least 18 years of experience?',
+    'Are you free of any non-compete agreements?',
+    'Are you willing to sign a non-compete agreement?',
+    'Are you willing to travel up to 75% of the time?',
+    'Do you plan to work remotely from outside the US?',
+    'Have you ever worked for a government agency?',
+    'Have you ever been employed by a competitor of ours?',
+    'Have you ever applied machine learning in production?',
+    'Do you have a family member who works in healthcare?',
+    'Does your current role require a clearance?',
+    'May we contact your current employer?',
+    'Do you have mobile testing experience?',
+    'Do you have experience with email marketing?',
+  ])('%s', (label) => {
+    expect(answerField(yn(label), ctx).kind).toBe('unknown');
+    // Optional: left blank, not flagged.
+    expect(answerField(yn(label, false), ctx).kind).toMatch(/^(skip|unknown)$/);
+  });
+
+  it.each([
+    'Name of your current manager',
+    'Emergency contact phone',
+    'Supervisor phone number',
+    'Reference email',
+    'Spouse first name',
+    'Maiden / former last name',
+    'Describe your cell culture experience',
+    'Tell us about an email campaign you ran',
+    'Reason for leaving most recent company',
+    'What do you like about your current role?',
+    'What was your start date at your current job?',
+    'Your availability to interview',
+    'What compensation tools have you used?',
+  ])('%s', (label) => {
+    expect(answerField(box(label), ctx).kind).toBe('unknown');
+  });
+
+  it('"live there or would relocate?" is not answered No for someone who won’t relocate but may live there', () => {
+    const stays = contextOf({ willingToRelocate: false });
+    expect(answerField(yn('Do you currently live in Houston, or are you willing to relocate?'), stays).kind).toBe('unknown');
+    expect(answerField(yn('Are you willing to relocate for this position?'), stays)).toMatchObject({ value: 'No' });
+  });
+});
+
+describe('the usual wording is still answered', () => {
+  it.each([
+    ['Are you legally authorized to work in the United States?', 'Yes'],
+    ['Are you authorized to work in the country in which this job is located?', 'Yes'],
+    ['Will you now or in the future require sponsorship for employment visa status (e.g. H-1B)?', 'No'],
+    ['Will you need to be sponsored by an employer to work in the US?', 'No'],
+    ['Are you willing to relocate?', 'Yes'],
+    ['This role requires relocation to Austin. Are you willing to relocate?', 'Yes'],
+    ['Are you able to work in our office 3 days a week (hybrid)?', 'Yes'],
+    ['Are you at least 18 years of age or older?', 'Yes'],
+    ['Are you willing to undergo a background check, in accordance with local law?', 'Yes'],
+    ['Do you consent to a background check, including criminal history?', 'Yes'],
+    ['Are you willing to take a pre-employment drug test?', 'Yes'],
+    ["Do you have a valid driver's license?", 'Yes'],
+    ['Are you currently subject to a non-compete agreement that would limit your ability to work here?', 'No'],
+    ['Do you currently hold an active security clearance?', 'No'],
+    ['Are you willing to travel up to 25% of the time?', 'Yes'],
+    ['Have you ever been employed by Globex or any of its subsidiaries?', 'No'],
+    ['Have you previously worked at Globex as a contractor?', 'No'],
+    ['Have you previously applied to Globex?', 'No'],
+    ['Have you ever applied for a position with us before?', 'No'],
+    ['Do you have any relatives who work at Globex?', 'No'],
+  ])('%s', (label, value) => {
+    expect(answerField(yn(label), ctx)).toMatchObject({ kind: 'option', value });
+  });
+
+  it.each([
+    ['First name', 'Pat'],
+    ['Last name', 'Example'],
+    ['Full name', 'Pat Example'],
+    ['First and last name', 'Pat Example'],
+    ['Email address', 'pat@example.com'],
+    ['Mobile phone number', '555-010-0199'],
+    ['LinkedIn profile', 'https://www.linkedin.com/in/pat-example-000'],
+    ['Current company', 'Acme Health'],
+    ['Current or most recent job title', 'QA Analyst'],
+    ['Desired salary', '70000'],
+  ])('%s', (label, value) => {
+    expect(answerField(box(label), ctx)).toMatchObject({ kind: 'text', value });
+  });
+});

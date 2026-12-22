@@ -649,7 +649,20 @@ writeFileSync(
   join(out, '404.html'),
   page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
 );
-writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /d/\nDisallow: /data/\n${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
+// Job data files stay out of search engines. Auto-Apply-Bot, this project's own local agent, may read the US index
+// and single jobs; their format is held by tests/data-contract.test.ts. (A crawler with its own group ignores "*".)
+const ROBOTS = `User-agent: *
+Allow: /
+Disallow: /d/
+Disallow: /data/
+
+User-agent: auto-apply-bot
+Allow: /data/index.json
+Allow: /d/
+Disallow: /data/
+
+`;
+writeFileSync(join(out, 'robots.txt'), `${ROBOTS}${SITE_URL ? `Sitemap: ${SITE_URL}/sitemap.xml\n` : ''}`);
 // security.txt (RFC 9116): where to report a security issue. Uses the feedback form unless a contact is configured,
 // so no personal address is published. Expires a year out; the nightly build keeps it fresh.
 const secContact = CONTACT ? `mailto:${CONTACT}` : REPO ? `${REPO}/security/advisories/new` : SITE_URL ? `${SITE_URL}${BASE}feedback/` : '';

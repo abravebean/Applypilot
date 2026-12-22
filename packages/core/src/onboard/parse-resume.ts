@@ -1,3 +1,4 @@
+import { STATE_NAMES } from '../config/states.ts';
 import type { MasterResume } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { yearsOfExperience } from './years.ts';
@@ -169,6 +170,8 @@ const CITY_REGION = new RegExp(
   `(?<![\\w\\u00C0-\\u024F])(${CITY_NAME}),\\s*([A-Z]{2}|${REGION_NAMES})(?:,\\s*(Canada|USA|U\\.S\\.A?\\.?|United States(?: of America)?))?(?![\\w\\u00C0-\\u024F])`,
   'g',
 );
+const CITY_CODE_ONLY = new RegExp(`^(${CITY_NAME}) ([A-Z]{2})(?: \\d{5}(?:-\\d{4})?)?$`);
+const REGION_CODES = new Set([...Object.keys(STATE_NAMES), 'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
 // Word's "o" and numbered points ("1.", "2)") are bullets too; "o" only before a space, a number only before a word.
 const BULLET = /^(?:[•●▪◦‣∙·*\-–—■□◆◇❖➢➤►▸▹→⁃✓✔★]|o(?= )|\d{1,2}[.)](?= +[A-Za-z]))\s*/;
 
@@ -316,6 +319,35 @@ function blocks(lines: ResumeLine[]): Block[] {
   return out.filter((b) => b.header.length || b.bullets.length);
 }
 
+/**
+ * Jobs pasted with no bullet marks and no indent, where nothing says which lines are bullets. Each job's date line is
+ * the anchor: the first job shows how many lines come before its dates (title, employer), and the others are read the
+ * same way. Null when the lines don't fit that, so they are reported rather than guessed at.
+ */
+function unmarkedBlocks(lines: ResumeLine[]): Block[] | null {
+  const left = Math.min(...lines.map((l) => l.x));
+  if (lines.some((l) => BULLET.test(l.text) || l.x > left + 6)) return null;
+  const dated = lines.flatMap((l, i) => (RANGE.test(l.text) && l.text.length <= 100 ? [i] : []));
+  const before = dated[0];
+  if (before === undefined || before > 2) return null;
+  const out: Block[] = [];
+  for (const [n, at] of dated.entries()) {
+    const start = at - before;
+    const end = (dated[n + 1] ?? lines.length + before) - before;
+    // Dates first ("2019 - 2021", then the title and employer): those lines name the job too.
+    let body = at + 1;
+    while (before === 0 && body < end && body <= at + 2 && !looksLikeTitle(lines[at]!.text) && lines[body]!.text.length <= 60 && (looksLikeTitle(lines[body]!.text) || EMPLOYER_WORD.test(lines[body]!.text) || ENDS_WITH_CITY.test(lines[body]!.text))) body++;
+    if (body >= end) return null;
+    const bullets: string[] = [];
+    for (const l of lines.slice(body, end)) {
+      if (bullets.length && /^[a-z(,&]/.test(l.text)) bullets[bullets.length - 1] += ` ${l.text}`;
+      else bullets.push(l.text);
+    }
+    out.push({ header: lines.slice(start, body).map((l) => l.cells?.join(' | ') ?? l.text), bullets });
+  }
+  return out;
+}
+
 /** Splits a list on commas, semicolons, bars and bullets that are outside brackets, so "Office (Word, Excel)" stays whole. */
 export function splitOutsideParens(s: string): string[] {
   const out: string[] = [];
@@ -342,8 +374,11 @@ function splitParts(s: string): string[] {
 
 // Words that name a job. Used only to tell which of two header parts is the title and which the employer.
 const TITLE_WORD =
-  /\b(engineer|developer|programmer|analyst|manager|director|lead|head|chief|officer|president|vp|nurse|rn|lpn|cna|physician|therapist|pharmacist|technician|technologist|tech|assistant|associate|aide|specialist|coordinator|consultant|administrator|architect|scientist|researcher|designer|writer|editor|teacher|tutor|instructor|professor|intern|apprentice|representative|rep|agent|advisor|counselor|supervisor|foreman|operator|driver|mechanic|electrician|plumber|carpenter|welder|cashier|clerk|barista|server|cook|chef|bartender|host|hostess|receptionist|accountant|bookkeeper|auditor|recruiter|planner|buyer|owner|founder|volunteer|tester|sdet|qa|attendant|caregiver|paralegal|attorney|lawyer|secretary|dispatcher)s?\b/i;
+  /\b(engineer|developer|programmer|analyst|manager|director|lead|head|chief|officer|president|vp|nurse|rn|lpn|cna|physician|therapist|pharmacist|technician|technologist|tech|assistant|associate|aide|specialist|coordinator|consultant|administrator|architect|scientist|researcher|designer|writer|editor|teacher|tutor|instructor|professor|intern|apprentice|representative|rep|agent|advisor|counselor|supervisor|foreman|operator|driver|mechanic|electrician|plumber|carpenter|welder|cashier|clerk|barista|server|cook|chef|bartender|host|hostess|receptionist|accountant|bookkeeper|auditor|recruiter|planner|buyer|owner|founder|volunteer|tester|sdet|qa|attendant|caregiver|paralegal|attorney|lawyer|secretary|dispatcher|worker|laborer|teller|janitor|custodian|housekeeper|nanny|hygienist|phlebotomist|paramedic|emt|merchandiser|stylist|dishwasher|installer|machinist|roofer|courier|librarian|translator|interpreter|underwriter)s?\b/i;
 const looksLikeTitle = (s: string) => TITLE_WORD.test(s);
+/** "Assistant Store Manager", "Bank Manager, Retail": what the words before any comma end in is a job, whatever is named on the way. */
+const ENDS_IN_TITLE = new RegExp(`${TITLE_WORD.source}\\W*$`, 'i');
+const endsInTitle = (s: string) => ENDS_IN_TITLE.test(s.split(',')[0]!);
 
 const REMOTE = /^(remote|hybrid)$/i;
 const CITY_ST = '[A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\\s*[A-Z]{2}';
@@ -390,10 +425,13 @@ function roleHeader(header: string): { title: string; company: string; location:
   }
   if (parts.length === 1) {
     const m = parts[0]!.match(/^(.+?)\s+(?:@|at)\s+(.+)$/);
+    // "Truck Driver, Example Freight LLC": a comma is enough only when what follows is plainly a company's legal name.
+    const legal = parts[0]!.match(/^([^,]+),\s*(.+\b(?:inc|llc|llp|ltd|corp|corporation)\.?)$/i);
     if (m && looksLikeTitle(m[1]!)) parts.splice(0, 1, m[1]!, m[2]!);
+    else if (legal && endsInTitle(legal[1]!)) parts.splice(0, 1, legal[1]!, legal[2]!);
   }
   // "Acme Corp" then "QA Analyst": the part that names a job is the title.
-  const isTitle = (s: string) => looksLikeTitle(s) && !EMPLOYER_WORD.test(s);
+  const isTitle = (s: string) => looksLikeTitle(s) && (!EMPLOYER_WORD.test(s) || endsInTitle(s));
   if (parts.length >= 2 && !looksLikeTitle(parts[0]!) && isTitle(parts[1]!)) parts.splice(0, 2, parts[1]!, parts[0]!);
   const [title = '', company = ''] = parts;
   return { title, company, location, ...(runTogether ? { runTogether } : {}) };
@@ -404,8 +442,15 @@ export function headerLocation(text: string): string {
   for (const m of text.matchAll(CITY_REGION)) {
     const city = m[1]!;
     if (looksLikeTitle(city) || EMPLOYER_WORD.test(city)) continue;
+    // Two capitals that are no state or province are something else ("Sample, RN").
+    if (/^[A-Z]{2}$/.test(m[2]!) && !REGION_CODES.has(m[2]!)) continue;
     // Keep the resume's own wording, minus a trailing country only when it is the United States.
     return m[0]!.replace(/,\s*(USA|U\.S\.A?\.?|United States(?: of America)?)$/, '');
+  }
+  // "Reno NV 89501" on its own, written without the comma.
+  for (const part of text.split(/\s*[|•·]\s*/)) {
+    const m = part.match(CITY_CODE_ONLY);
+    if (m && REGION_CODES.has(m[2]!) && !looksLikeTitle(m[1]!) && !EMPLOYER_WORD.test(m[1]!)) return `${m[1]}, ${m[2]}`;
   }
   return '';
 }
@@ -442,11 +487,13 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const biggest = candidates.length ? candidates.reduce((a, b) => (b.size > a.size ? b : a), candidates[0]!) : null;
   const nameLine = biggest && biggest.size > 0 ? biggest : candidates[0];
   const titled = head.map((l) => l.text.trim().match(DOC_TITLE)?.[4]?.trim()).find(Boolean);
-  const name = nameLine ? nameLine.text.replace(/\s*\|.*$/, '') : (titled ?? '');
+  // "Sam Lee | Dallas, TX": the name is what comes before the first separator; the rest is read as contact details.
+  const nameParts = (nameLine?.cells?.join(' | ') ?? nameLine?.text ?? '').split(/\s*[|•·]\s*/);
+  const name = nameLine ? nameParts[0]! : (titled ?? '');
   if (!name) warnings.push('Could not find the name at the top of the resume.');
   // The location comes only from the header block at the very top (the name and contact lines), never from a job below.
   const headerLines = head.filter((l) => l !== nameLine).slice(0, 6);
-  const headerText = [nameLine?.text.replace(/^[^|]*\|/, '') ?? '', ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
+  const headerText = [...nameParts.slice(1), ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
   const location = headerLocation(headerText) || (/\bremote\b/i.test(headerText) ? 'Remote' : '');
   // A personal site or portfolio: a web address in the header that isn't the email's, LinkedIn or GitHub.
   const website =
@@ -498,7 +545,9 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     const ids: string[] = [];
     // The employer written once on its own line ("Acme Corp | Austin, TX") over several of its roles, each a title and dates.
     let employer: { company: string; location: string | null } | null = null;
-    for (const b of blocks(run)) {
+    const unmarked = run.length ? unmarkedBlocks(run) : null;
+    if (unmarked) warnings.push('Your jobs have no bullet marks, so each line under a job was read as one point. Check that every line is under the right job.');
+    for (const b of unmarked ?? blocks(run)) {
       const headerText = b.header.join(' | ');
       const range = headerText.match(RANGE);
       // Dates written in brackets ("(Jun 2017 - Aug 2017)") take their brackets with them.

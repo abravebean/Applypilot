@@ -4,8 +4,9 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
-import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
-import { glassdoorInterviewUrl, interviewPrep, standardQuestions } from '../interview.ts';
+import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
+import { appliedBefore } from '../history.ts';
+import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { referralNote } from '../follow-up.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
@@ -259,10 +260,24 @@ ${hasResume ? '' : `<p class="muted small"><a href="${base}resume/">Add your res
 /** A note asking someone they know at the company to refer them. Built here from the posting and their name; nothing is stored or sent. */
 function referBox(d: Detail): string {
   const note = referralNote(d, getResume()?.master.contact.name || getGoogle()?.name || '');
+  const people = linkedinPeopleUrl(d.company);
   return `<details class="prep refer" id="refer"><summary><h2 class="prep-h">Know someone at ${esc(d.company)}? Ask for a referral</h2></summary>
 <p class="small">Referred people get hired more often. Send this to someone you know there. Edit, then copy.</p>
+${people ? `<p class="small prep-real"><a href="${esc(people)}" target="_blank" rel="noopener noreferrer">See who you know at ${esc(d.company)} on LinkedIn</a> <span class="muted">(opens LinkedIn in a new tab: your connections, and people they know)</span></p>` : ''}
 <label class="sr" for="refer-note">Referral note</label><textarea id="refer-note" rows="10">${esc(note)}</textarea>
 <button class="btn ghost sm" type="button" id="refer-copy">Copy text</button> <span class="muted small" role="status" id="refer-status"></span></details>`;
+}
+
+const monthDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** Before they apply: earlier applications at this company from My jobs, so nobody sends the same one twice by accident. */
+function beforeHtml(d: Detail): string {
+  const { same, others } = appliedBefore(getTracked(), d);
+  const link = (t: Tracked) => `<a href="${base}job/?id=${encodeURIComponent(t.job.id)}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
+  if (same.length)
+    return `<p class="before before-same"><strong>You may have applied to this already.</strong> My jobs has the same title at ${esc(d.company)}: ${link(same[0]!)}. Check that it’s a different opening before you apply again.</p>`;
+  if (others.length) return `<p class="before small">You’ve applied at ${esc(d.company)} before: ${others.slice(0, 3).map(link).join(' · ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}.</p>`;
+  return '';
 }
 
 /** Past "applied", a job moves only on My jobs, so this page can't undo an interview or an offer by mistake. */
@@ -324,6 +339,7 @@ function render(d: Detail) {
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${base}?company=${encodeURIComponent(d.company)}&sort=new">${esc(d.company)}</a></p></div>
 </header>
 <p class="job-summary">${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
+${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>

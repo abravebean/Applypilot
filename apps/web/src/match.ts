@@ -75,20 +75,33 @@ const STOP = new Set(['and', 'of', 'the', 'for', 'to', 'in', 'a', 'an', '&', '-'
 const contentWords = (t: string) =>
   new Set(t.toLowerCase().replace(LEVEL_WORDS, ' ').split(/[^a-z0-9+#]+/).filter((w) => w.length > 1 && !STOP.has(w)));
 
+/** A title's words, whole and for its core role ("Registered Nurse" in "Registered Nurse, Telemetry"). */
+interface TitleWords {
+  all: Set<string>;
+  core: Set<string>;
+}
+/** Remembered per title: the list scores every job, and thousands of them share a title. */
+const TITLE_WORDS = new Map<string, TitleWords>();
+function titleWords(title: string): TitleWords {
+  let w = TITLE_WORDS.get(title);
+  if (!w) TITLE_WORDS.set(title, (w = { all: contentWords(title), core: contentWords(title.split(/\s*[,(|–—-]\s+|\s*[,(|]\s*/)[0] ?? title) }));
+  return w;
+}
+
 /** 0..1: how close a posting's title is to a title the person has held. */
 export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
-  // Compare whole titles and their core role ("Registered Nurse" in "Registered Nurse, Telemetry").
-  const core = (t: string) => t.split(/\s*[,(|–—-]\s+|\s*[,(|]\s*/)[0] ?? t;
   const overlap = (a: Set<string>, b: Set<string>) => {
     if (!a.size || !b.size) return 0;
     let shared = 0;
     for (const w of a) if (b.has(w)) shared++;
     return shared / Math.min(a.size, b.size);
   };
-  const jw = contentWords(jobTitle);
-  const jc = contentWords(core(jobTitle));
+  const job = titleWords(jobTitle);
   let best = 0;
-  for (const t of titles) best = Math.max(best, overlap(contentWords(t), jw), overlap(contentWords(core(t)), jc));
+  for (const t of titles) {
+    const mine = titleWords(t);
+    best = Math.max(best, overlap(mine.all, job.all), overlap(mine.core, job.core));
+  }
   if (best < 0.6 && myFields.has(jobField) && jobField !== 'other') best = Math.max(best, 0.6);
   return Math.min(1, best);
 }
