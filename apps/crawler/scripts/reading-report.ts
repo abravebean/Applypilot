@@ -112,7 +112,7 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
 
   const degree = requiredDegree(classifyLines(text));
   degrees.add(['', 'associate', 'bachelor', 'master', 'doctorate'][degree ?? 0] || 'not read');
-  const named = /\b(bachelor|master['’]?s|degree)\b/i.exec(text);
+  const named = /\b(bachelor|master['’]s|degree(?! of))\b/i.exec(text);
   if (degree === null && named && !/preferred|equivalent|experience|plus|desired/i.test(text.slice(named.index - 80, named.index + 120))) degreeUnread.add(j.company, text, named.index);
 
   const visa = NO_SPONSORSHIP.exec(text.replace(/\s+/g, ' '));

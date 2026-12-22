@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: **remote jobs open only in India or Canada were listed as Indiana and California jobs.** About 1,100 listings were affected in the last crawl. Jobs in the Netherlands, Germany, New Zealand and many other countries no longer appear among US jobs either.
+- **Thousands of jobs left "Other".** Dentists, speech therapists, direct support professionals, automotive technicians, superintendents, client success and more now show under their kind of work, and "Tampa", "Charlotte" or "Baltimore" with no state now count in their state.
+- **More pay shown, and fewer wrong amounts.** "Hourly range: $30.00-$35.00" and "$170 - $190k" are now read. Deal sizes, monthly amounts and mistyped salaries like "$80,0000" are not shown as pay.
 - Fixed: **a posting that listed "employer-sponsored health insurance" could be marked as not sponsoring visas**, and "we sponsor local events" as sponsoring them. Only words about visa sponsorship count now.
 - **The Degree filter knows more postings.** "BA/BS required", "4-year degree", "BSN required" and "Masters required" are now read, and a job that asks only for a high school diploma or GED shows under "No degree required". Tuition help for a degree is no longer read as a requirement.
 - Fixed: "no clearance required" and "customs clearance" were flagged as needing a security clearance; "TS/SCI" and "U.S. persons only" were missed.
