@@ -1,0 +1,41 @@
+# How well the place, title, pay, degree and visa rules read real postings, measured on the saved crawl (public postings).
+# Reads only: restores the crawl state the nightly run saved and prints a report. Nothing is written or published.
+name: Reading report
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apps/crawler/src/classify.ts', 'packages/core/src/discovery/pay.ts', 'packages/core/src/discovery/normalize.ts', 'packages/core/src/ranking/blockers.ts', 'apps/crawler/scripts/reading-report.ts', '.github/workflows/reading-report.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reading-report-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Restore crawl state
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .crawl-state
+          key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: crawl-state-
+      - name: Report
+        if: steps.restore.outputs.cache-matched-key != ''
+        run: node --max-old-space-size=6144 apps/crawler/scripts/reading-report.ts --state .crawl-state
+      - name: No saved crawl
+        if: steps.restore.outputs.cache-matched-key == ''
+        run: echo "::warning::No saved crawl state to measure on."
