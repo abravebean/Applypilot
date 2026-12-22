@@ -12,6 +12,8 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['admin', /\bdata entry\b/i],
   ['trades', /\bbus driver\b/i],
   ['education', /\btest prep\w*\b/i],
+  ['healthcare', /^(?!.*\bsales\b).*\b(speech(-| )language|(speech|occupational|physical) therap\w*|dentist|psychotherap\w*|mental health|audiolog\w*|dermatolog\w*|gynecolog\w*|obstetric\w*|pediatric\w*|endocrinolog\w*|cardiolog\w*|neurolog\w*|direct support professional|community health worker|endodont\w*|fnp|auxiliaire de vie|aide aux personnes|personal care (aide|specialist|assistant)|home care aide|advanced practice provider|hearing instrument)\b/i],
+  ['trades', /^(?!.*\bsales\b).*\b((automotive|auto|service|diesel|tire) technician|material handler|mover|groundskeeper|handyman|roof(ers?|ing)|concrete|superintendent|foreman|estimator|production (supervisor|manager)|site manager|porter)\b/i],
   ['software', /\b(founding engineer|forward deployed engineer|ai engineer|ml engineer|mts|member of technical staff|full[- ]?stack)\b/i],
   ['engineering', /\b(mechanical|electrical|civil|structural|aerospace|manufacturing|hardware|optical|avionics|propulsion|fluids?|thermal|rf|controls?|mechanisms|turbomachinery|flight dynamics|materials|process|chemical|industrial|reliability|systems) (design )?engineer/i],
   ['operations', /\b(ehs|environmental,? health|health and safety|safety manager)\b/i],
@@ -31,20 +33,20 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['engineering', /(?<!\b(ux|ui|web|product|software|visual|graphic) )\bdesign engineer\b/i],
   ['design', /\b(design(er)?|ux|ui|user research|researcher, ux|illustrat\w*|art director|creative director|animator|motion)\b/i],
   ['product', /\b(product manag\w*|product owner|program manag\w*|technical program|tpm|product lead|product operations|project manag\w*|scrum master)\b/i],
-  ['sales', /\b(sales|account executive|account manag\w*|business development|bdr|sdr|partnerships?|solutions? (engineer|consultant)|pre-?sales|channel|territory|inside sales|relationship manager)\b/i],
-  ['marketing', /\b(marketing|brand|content|copywrit\w*|seo|growth|communications|public relations|pr manager|social media|demand gen|lifecycle|community manager|editor|writer|journalist)\b/i],
+  ['sales', /\b(sales|account executive|account manag\w*|business development|bdr|sdr|partnerships?|solutions? (engineer|consultant)|pre-?sales|channel|territory|inside sales|real estate agent|leasing|renewals|client partner|account (director|supervisor)|relationship manager)\b/i],
+  ['marketing', /\b(marketing|brand|content|copywrit\w*|seo|growth|communications|public relations|pr manager|social media|demand gen(eration)?|events? manager|lifecycle|community manager|editor|writer|journalist)\b/i],
   ['finance', /\b(trad(er|ing)|securities|finance|financial|accountant|accounting|account(s)? (payable|receivable)|controller|tax|audit(or)?|fp&a|treasury|payroll|bookkeep\w*|underwrit\w*|credit|loan|banker|investment|wealth|insurance|claims|billing|revenue)\b/i],
   ['legal', /\b(legal|counsel|attorney|lawyer|paralegal|compliance|privacy|regulatory|contracts?)\b/i],
-  ['people', /\b(recruit(er|ing)?|talent|human resources|hr|people (partner|operations|ops)|benefits|compensation|learning and development|l&d)\b/i],
+  ['people', /\b(people business partner|staffing|recruit(er|ing)?|talent|human resources|hr|people (partner|operations|ops)|benefits|compensation|learning and development|l&d)\b/i],
   ['education', /\b(teacher|teaching|tutor|instructor|professor|lecturer|curriculum|education|school|(assistant |vice |school )principal|faculty|coach|librarian|para ?educator)\b/i],
-  ['support', /\b(customer (support|success|service|experience)|support (specialist|engineer|agent|representative)|help ?desk|call center|client services|technical support|service desk)\b/i],
+  ['support', /\b(customer (support|success|service|experience)|support (specialist|engineer|agent|representative)|help ?desk|call center|client (relations|retention|services?|success|experience|onboarding)|members? (services?|experience)|implementation (specialist|manager)|technical support|service desk)\b/i],
   ['it', /\b(database administrator|dba|salesforce admin(istrator)?|erp|it (specialist|support|manager|administrator|analyst)|systems? administrator|sysadmin|network (engineer|administrator)|desktop support|information technology|it operations)\b/i],
   ['software', /\b(software|developer|engineer(ing)? manager|frontend|front-end|backend|back-end|full[- ]?stack|devops|sre|site reliability|platform engineer|infrastructure engineer|cloud engineer|mobile engineer|ios|android|web developer|programmer|firmware|embedded)\b/i],
   ['science', /\b(scientist|research associate|chemist|biolog\w*|laborator\w*|lab |research(er)?|r&d|postdoc|physicist|geolog\w*)\b/i],
   ['engineering', /\b(engineer|engineering|mechanical|electrical|civil|hardware|manufacturing engineer|process engineer|chemical engineer|aerospace|structural|(?<!(hvac|maintenance|automotive|auto|diesel|service|field service|lube|tire|appliance|cable|pest control|pool) )technician|technologist|tech \d|inspector|drafter|architect)\b/i],
   ['trades', /\b(electrician|plumber|hvac|mechanic|welder|machinist|carpenter|maintenance|installer|driver|cdl|warehouse|forklift|assembler|production (worker|associate)|operator|construction|field service|lineman|laborer|janitor|custodian|landscap\w*)\b/i],
-  ['hospitality', /\b(restaurant|chef|cook|barista|server|bartender|host(ess)?|hotel|housekeep\w*|front desk|food|kitchen|catering|retail|store (manager|associate)|cashier|sales associate|merchandis\w*|guest)\b/i],
-  ['operations', /\b(operations|supply chain|logistics|procurement|purchasing|buyer|inventory|fulfillment|planner|planning|dispatch|fleet|facilities|strategy|business operations|chief of staff|consultant)\b/i],
+  ['hospitality', /\b(dishwasher|(team|crew) member|stylist|budtender|restaurant|chef|cook|barista|server|bartender|host(ess)?|hotel|housekeep\w*|front desk|food|kitchen|catering|retail|store (manager|associate)|cashier|sales associate|merchandis\w*|guest)\b/i],
+  ['operations', /\b(operations|property manager|sourcing|supply manager|dispatcher|supply chain|logistics|procurement|purchasing|buyer|inventory|fulfillment|planner|planning|dispatch|fleet|facilities|strategy|business operations|chief of staff|consultant)\b/i],
   ['admin', /\b(administrative|admin|assistant|receptionist|office manager|coordinator|clerk|secretary|data entry|executive assistant|scheduler)\b/i],
 ];
 
@@ -101,10 +103,21 @@ export function levelOf(full: string): Level {
   return 'mid';
 }
 
-const US_WORDS = /\b(united states|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
+const US_WORDS = /\b(united states|puerto rico|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
 const US_CODE = /\bUS\b/;
 const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united states)(?![\w])/gi;
 const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe|costa rica|guatemala|uruguay|ecuador|dominican republic|greece|hungary|budapest|bulgaria|serbia|croatia|slovakia|slovenia|lithuania|vilnius|latvia|luxembourg|iceland|cyprus|qatar|kuwait|bahrain|morocco|ghana|sri lanka|nepal|cambodia|brussels|bucharest|helsinki|oslo|sao paulo|rio de janeiro)\b/i;
+/** More countries, regions and cities, in English and as local boards write them. */
+const INTL_MORE = /\b(lisboa|turkiye|ankara|russia|doha|amman|baghdad|colombo|northwest territories|yukon|nunavut|nederland|deutschland|osterreich|schweiz|suisse|espana|italia|brasil|polska|sverige|danmark|belgie|belgique|albania|algeria|armenia|azerbaijan|belarus|bolivia|bosnia|botswana|cameroon|czechia|el salvador|ethiopia|grand cayman|cayman islands|haiti|honduras|jamaica|kazakhstan|kosovo|kyrgyzstan|beirut|malta|mauritius|moldova|mongolia|montenegro|mozambique|myanmar|namibia|nicaragua|north macedonia|oman|paraguay|rwanda|senegal|tanzania|tunisia|uganda|united arab emirates|uzbekistan|venezuela|zambia|zimbabwe|latin america|european union|middle east|africa|nova scotia|new brunswick|newfoundland|manitoba|saskatchewan|alberta|abu dhabi|riyadh|jeddah|yerevan|kyiv|lviv|bangkok|kuala lumpur|auckland|cape town|johannesburg|nairobi|sofia|zagreb|tallinn|riga|kaunas|limassol|nicosia|utrecht|rotterdam|den haag|eindhoven|antwerp|ghent|bordeaux|toulouse|gothenburg|brisbane|osaka|ho chi minh|hanoi|jakarta|belfast|leeds|edinburgh|guadalajara)\b/i;
+/** A two-letter country at the end that no US state shares: "Dublin, IE", "Taipei, TW". */
+const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR)\s*$/;
+/**
+ * "Remote (IN)" is written by our own board readers from the board's country field, so it is India, never Indiana.
+ * Only countries that hire through these boards; any other pair of letters is read as a state ("Remote (TX)").
+ */
+const REMOTE_IN = /\bremote \((GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR|CA|IN|DE|CO|AR|IL|MA|ID)\)/i;
+const abroad = (place: string) =>
+  INTL_WORDS.test(place) || INTL_MORE.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || Object.values(ABROAD).some((re) => re.test(place));
 /** Canadian provinces after a comma: none is a US state code. */
 const PROVINCE = /,\s*(ON|BC|AB|QC|MB|SK|NS|NB)\b/;
 
@@ -130,21 +143,32 @@ const ABROAD: Record<string, RegExp> = {
 
 /** Big cities boards often write with no state. Only names that mean one place to a US job seeker. */
 const CITY_STATE: Array<[string, RegExp]> = [
-  ['CA', /\b(san francisco|bay area|silicon valley|los angeles|san diego|palo alto|mountain view|menlo park|sunnyvale)\b/i],
+  ['CA', /\b(san francisco|bay area|silicon valley|los angeles|san diego|palo alto|mountain view|menlo park|sunnyvale|san jose|santa clara|sacramento|oakland|irvine|torrance|long beach|huntington beach|fremont|san leandro|santa monica|redwood city|foster city|walnut creek|cupertino|san mateo)\b/i],
   ['NY', /\b(nyc|brooklyn|manhattan(?! beach))\b/i],
   ['IL', /\bchicago\b/i],
-  ['WA', /\bseattle\b/i],
-  ['MA', /\bboston\b/i],
+  ['WA', /\b(seattle|bellevue|bothell|redmond|renton)\b/i],
+  ['MA', /\b(boston|woburn|waltham)\b/i],
   ['CO', /\bdenver\b/i],
-  ['GA', /\batlanta\b/i],
-  ['TX', /\b(austin|dallas|houston|san antonio|fort worth)\b/i],
+  ['GA', /\b(atlanta|alpharetta)\b/i],
+  ['TX', /\b(austin|dallas|houston|san antonio|fort worth|dfw)\b/i],
   ['PA', /\b(philadelphia|pittsburgh)\b/i],
-  ['FL', /\bmiami\b/i],
-  ['AZ', /\bphoenix\b/i],
+  ['FL', /\b(miami|tampa|orlando|jacksonville|fort lauderdale)\b/i],
+  ['AZ', /\b(phoenix|scottsdale|tucson)\b/i],
+  ['NC', /\b(charlotte|raleigh)\b/i],
+  ['MD', /\bbaltimore\b/i],
+  ['OH', /\b(cincinnati|cleveland)\b/i],
+  ['IN', /\bindianapolis\b/i],
+  ['WI', /\bmilwaukee\b/i],
+  ['MO', /\bst\.? louis\b/i],
   ['MN', /\bminneapolis\b/i],
   ['MI', /\bdetroit\b/i],
   ['NV', /\blas vegas\b/i],
-  ['UT', /\bsalt lake city\b/i],
+  ['UT', /\b(salt lake city|provo|lehi)\b/i],
+  ['NE', /\bomaha\b/i],
+  ['ID', /\bboise\b/i],
+  ['IA', /\bdes moines\b/i],
+  ['KS', /\boverland park\b/i],
+  ['VA', /\breston\b/i],
   ['TN', /\bnashville\b/i],
 ];
 
@@ -165,6 +189,7 @@ const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function statesInPlace(place: string): string[] {
+  if (REMOTE_IN.test(place)) return [];
   if (/\bwashington,?\s*(d\.?\s?c\b|district of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|district of columbia)/gi, ', DC');
   const saysUs = US_WORDS.test(place) || US_CODE.test(place);
   const byCode = STATES.filter(({ code, code1, code2 }) => {
@@ -180,7 +205,7 @@ function statesInPlace(place: string): string[] {
     return !(next && next !== code && byCode.length === 1 && byCode[0] === next);
   }).map((s) => s.code);
   const named = [...byCode, ...byName];
-  if (named.length || INTL_WORDS.test(place)) return named;
+  if (named.length || abroad(place)) return named;
   return CITY_STATE.filter(([, re]) => re.test(place)).map(([code]) => code);
 }
 
@@ -205,7 +230,7 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
     // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
     const l = plain(raw).replace(NOT_US, ' ');
     const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l);
-    const isIntl = !isUs && (INTL_WORDS.test(l) || PROVINCE.test(l) || Object.values(ABROAD).some((re) => re.test(l)));
+    const isIntl = !isUs && abroad(l);
     if (isUs) us++;
     else if (isIntl) intl++;
   }
