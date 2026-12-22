@@ -91,6 +91,10 @@ const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
   ['Bellevue, NE', 'NE', 'us'],
   ['Jacksonville, NC', 'NC', 'us'],
   ['San Juan, Puerto Rico, United States', '', 'us'],
+  ['Juncos, Puerto Rico', '', 'us'],
+  ['Boise', 'ID', 'us'],
+  ['Omaha, NE', 'NE', 'us'],
+  ['Doha', '', 'intl'],
   ['Portland', '', 'unknown'],
   ['Malta, NY', 'NY', 'us'],
   // Two places in one string.

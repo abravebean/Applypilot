@@ -33,7 +33,7 @@ const YEARLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|an
 /** "Hourly range: $30.00-$35.00": the unit comes first. */
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
 /** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". */
-const OTHER_UNIT = /^\s*(?:[A-Z]{3}\s*)?(?:\/|per|an?|each)\s*(?!(?:hour|hr|year|yr|annum|h)\b)[a-z]/i;
+const OTHER_UNIT = /^\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:hour|hr|year|yr|annum|h)\b)[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
 /** Words right before an amount that say it isn't pay. */
 const NOT_PAY = /(raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|reimburse|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
@@ -64,7 +64,8 @@ export function parsePay(text: string): Pay | null {
     for (let m = re.exec(t); m; m = re.exec(t)) {
       const before = t.slice(Math.max(0, m.index - 60), m.index);
       const after = t.slice(m.index + m[0].length, m.index + m[0].length + 20);
-      if (NOT_PAY.test(before) || NOT_PAY_BEFORE.test(before) || NOT_PAY_AFTER.test(after)) continue;
+      // "Pay & bonuses: $28 - $38/hour" is pay: nothing else is stated by the hour.
+      if ((NOT_PAY.test(before) && !HOURLY_WORDS.test(after)) || NOT_PAY_BEFORE.test(before) || NOT_PAY_AFTER.test(after)) continue;
       if (FOREIGN_BEFORE.test(before) || FOREIGN_AFTER.test(after)) continue;
       // "$90,000 and $110,000" are two amounts unless "between" comes first.
       if (!single && /\sand\s*\$?[\d,.]+\s?k?$/i.test(m[0]) && !/\bbetween\s*$/i.test(before)) continue;
