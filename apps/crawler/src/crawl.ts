@@ -10,6 +10,30 @@ import { trustedUrl, untrustedReason } from './trust.ts';
 import { seedKey, type BoardRead, type BoardState, type Exclusions, type IndexedJob, type Seed } from './types.ts';
 
 export const MAX_DESCRIPTION = 8000;
+/** How much of a long posting's cut end is kept, for the lines that decide whether to apply. */
+const MAX_KEPT_END = 1500;
+/** Pay, visa, clearance and schooling lines. Employers often put these last, after the benefits. */
+const DECIDES = /\$\s?\d|\bsponsor|\bvisas?\b|\bclearance\b|\bcitizen|\bU\.?S\.? persons?\b|\bdegree\b|\bdiploma\b|\bGED\b|\byears?(?: of)? (?:[a-z]+ )?experience\b/i;
+
+/** A posting's text at the length the index stores: the start, then the deciding lines of what was cut, word for word. */
+export function storedDescription(full: string): string {
+  if (full.length <= MAX_DESCRIPTION) return full;
+  // Cut between words, so a number or a word is never left half-written.
+  const cut = full.lastIndexOf(' ', MAX_DESCRIPTION);
+  const at = cut > MAX_DESCRIPTION - 200 ? cut : MAX_DESCRIPTION;
+  const kept: string[] = [];
+  let room = MAX_KEPT_END;
+  for (const line of full.slice(at).split('\n').map((l) => l.trim())) {
+    // A paragraph is kept by its sentences.
+    const parts = line.length > 400 ? line.split(/(?<=[.!?])\s+(?=[A-Z])/) : [line];
+    for (const part of parts) {
+      if (part.length > 600 || part.length > room || !DECIDES.test(part)) continue;
+      kept.push(part);
+      room -= part.length;
+    }
+  }
+  return [`${full.slice(0, at)}…`, ...kept].join('\n');
+}
 
 export interface StateStore {
   readBoard(key: string): Promise<BoardState | null>;
@@ -98,6 +122,9 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
   const jobs: IndexedJob[] = [];
   let newCount = 0;
   let filtered = 0;
+  // A board that listed nothing last time (an outage, a short 404) and now lists many has come back: its jobs
+  // are not all new today, so they get no date rather than a wrong one.
+  const cameBack = Boolean(prev?.since) && prev!.jobs.length === 0 && read.postings.length >= 5;
   for (const p of read.postings) {
     const title = p.title?.trim();
     if (!title || !p.url) continue;
@@ -111,11 +138,12 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     seen.add(id);
     const old = before.get(id);
     // A job is really new only if the board had been read before and didn't list it then.
-    const reallyNew = !old && Boolean(prev?.since);
+    const reallyNew = !old && Boolean(prev?.since) && !cameBack;
     if (reallyNew) newCount++;
     const locations = p.locations.map(cleanLocation).filter(Boolean);
-    const description = p.description.length > MAX_DESCRIPTION ? `${p.description.slice(0, MAX_DESCRIPTION)}…` : p.description;
-    const pay = parsePay(`${title}\n${description}`);
+    const description = storedDescription(p.description);
+    // Pay and years are read from the whole posting, not the stored part.
+    const pay = parsePay(`${title}\n${p.description}`);
     jobs.push({
       id,
       board: key,
@@ -129,7 +157,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
-      yearsMin: extractYearsRequired(description),
+      yearsMin: extractYearsRequired(p.description),
       skills: postingSkills(title, description, company),
       description,
       url: trustedUrl(seed, p)!,

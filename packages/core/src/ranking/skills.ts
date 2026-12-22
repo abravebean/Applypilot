@@ -19,7 +19,7 @@ export interface SkillDef {
 }
 
 /** Bump when the dictionary learns new skills: a saved resume profile is then read again (see the site's profile refresh). */
-export const SKILLS_VERSION = 2;
+export const SKILLS_VERSION = 3;
 
 const tool = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'tool' });
 const practice = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'practice' });
@@ -44,7 +44,11 @@ export const SKILLS: readonly SkillDef[] = [
   tool('html/css', /\bhtml5?\b|\bcss3?\b/i),
   tool('bash', /\bbash\b|\bshell script/i),
   // data
-  tool('sql', /\bsql\b/i), // \b keeps PostgreSQL, MySQL, NoSQL out
+  // \b keeps PostgreSQL, MySQL, NoSQL out. Not the sales qualified lead ("MQL to SQL", "lead → SQL → revenue").
+  tool(
+    'sql',
+    /(?<!\b(?:mql|sal)s?\s*(?:,|\/|&|-|–|→|->|>|to|and|or|-to-)\s*|(?:→|->)\s*|\bqualified leads?\s*\()\bsql\b(?!\s*(?:→|->)|[\s-]*(?:to|\/)[\s-]*(?:opportunit|opps?\b|sal\b|mql|close)|\s+(?:conversions?|targets?|generation|volume)\b)/i,
+  ),
   tool('postgresql', /\bpostgres(ql)?\b/i),
   tool('mysql', /\bmysql\b/i),
   tool('mongodb', /\bmongo(db)?\b/i),
@@ -116,12 +120,13 @@ export const SKILLS: readonly SkillDef[] = [
   practice('test planning', /\btest (plans?|strateg(y|ies)|planning)\b/i),
   practice('test cases', /\btest cases?\b/i),
   practice('defect tracking', /\bbug reports?\b|\bdefect (tracking|management|reports?)\b/i),
-  practice('agile', /\bagile\b|\bscrum\b/i),
+  // The way of working, not the compliment ("an agile thinker").
+  practice('agile', /\bagile\b(?!\s+(?:thinkers?|thinking|minds?|mindset|collaborators?|communicators?|learners?|problem[- ]solvers?|decision|content|and (?:adaptable|flexible|resilient|curious|resourceful)))|\bscrum\b/i),
   practice('bdd', /\bbdd\b|\bbehavior[- ]driven\b/i),
   practice('tdd', /\btdd\b|\btest[- ]driven\b/i),
   practice('performance testing', /\b(performance|load|stress) test(s|ing)?\b/i),
   practice('security testing', /\bsecurity test(s|ing)?\b|\bpenetration test/i),
-  practice('mobile testing', /\bmobile (app )?(testing|apps?)\b/i),
+  practice('mobile testing', /\bmobile (?:app(?:lication)?s? |device |web )?(?:testing|qa|test automation)\b|\btest(?:ing|ed)? (?:\w+ ){0,3}mobile (?:apps?|applications?)\b/i),
   practice('istqb', /\bistqb\b/i),
   // engineering (mechanical, aerospace, electrical)
   // Computer-aided design, not Canadian dollars ("$90,000 CAD", "CAD 85k").
@@ -168,7 +173,27 @@ const AMBIGUOUS: Record<string, { spellings: string[]; when: RegExp; then: strin
   // The data tool beside data work; otherwise "DBT" is dialectical behavior therapy, which is not listed.
   '?dbt': { spellings: ['DBT'], when: /\b(sql|snowflake|bigquery|redshift|airflow|databricks|fivetran|looker|etl|elt|data (?:warehouse|pipelines?|modell?ing|engineer(?:ing|s)?|transformations?)|analytics engineer(?:ing|s)?)\b/i, then: 'dbt', otherwise: null },
   // Cost per acquisition beside other ad metrics; otherwise the accountant's license.
-  '?cpa': { spellings: ['CPA'], when: /\b(roas|cpc|cpm|cac|ctr|cost[- ]per|ad spend|paid (?:media|social|search))\b/i, then: null, otherwise: 'cpa' },
+  '?cpa': { spellings: ['CPA'], when: /\b(roas|cpc|cpm|cac|ctr|cost[- ]per|ad spend|performance marketing|(?:target|lower(?:ing)?|reduc(?:e|ing)|improv(?:e|ing)) cpas?|paid (?:media|social|search))\b/i, then: null, otherwise: 'cpa' },
+};
+
+/**
+ * Words right before or right after a spelling that show it means something else there. Kept apart from the
+ * vocabulary so a line there stays a plain list of spellings.
+ */
+const NOT_WHEN: Record<string, { before?: RegExp; after?: RegExp }> = {
+  // TikTok's ad format.
+  spark: { after: /^\s+ads?\b/i },
+  // Insurance for injured workers, not pay.
+  'compensation analysis': { before: /\bworkers?['’]?s?['’]?\s+$/i },
+  // A warning about scam mail.
+  correspondence: { before: /\breceive\s+(?:\w+\s+){0,2}$/i, after: /^\s+(?:that\s+)?claim(?:s|ing)\b/i },
+  // The people an employer hires from, in a statement about its values.
+  'construction management': { before: /\bselecting\s+(?:our\s+)?$/i },
+  // An office perk.
+  cooking: { after: /^\s+(?:options|offerings|perks|delights)\b/i },
+  // Company paperwork.
+  housekeeping: { before: /\b(?:corporate|legal|entity|data|code|general)\s+$/i },
+  'people management': { before: /\b(?:no|without|zero)\s+$/i },
 };
 
 const PHRASES = new PhraseIndex([
@@ -233,6 +258,8 @@ const IMPLIES: Record<string, string[]> = {
   tableau: ['data visualization'],
   'power bi': ['data visualization'],
   looker: ['data visualization'],
+  'argo cd': ['gitops'],
+  crowdstrike: ['edr'],
   snowflake: ['data warehouse', 'sql'],
   bigquery: ['data warehouse', 'sql'],
   redshift: ['data warehouse', 'sql'],
@@ -374,6 +401,8 @@ export function skillMentions(text: string, extra: readonly SkillDef[] = [], con
     const choice = AMBIGUOUS[hit.name];
     // "Work with our Customer Success team" names colleagues, not a skill the job asks for.
     if (!choice && VOCAB_KIND.get(hit.name) === 'practice' && A_TEAM.test(text.slice(hit.end, hit.end + 24))) continue;
+    const not = NOT_WHEN[hit.name];
+    if (not?.before?.test(text.slice(Math.max(0, hit.start - 40), hit.start)) || not?.after?.test(text.slice(hit.end, hit.end + 24))) continue;
     if (!choice) add(hit.name, words);
     else {
       const name = choice.when.test(context) ? choice.then : choice.otherwise;
