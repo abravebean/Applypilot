@@ -66,7 +66,8 @@ describe('resume scan popup', () => {
     await pop.goto(`chrome-extension://${extId}/popup.html`);
     expect(await pop.textContent('#resume-name')).toBe('No resume yet');
     await pop.click('#analyze');
-    expect(await pop.textContent('#msg')).toBe('Upload your resume first.');
+    // The popup looks in storage before it answers, so wait for the message rather than reading it at once.
+    await pop.waitForFunction(() => document.getElementById('msg')?.textContent === 'Upload your resume first.');
 
     await pop.setInputFiles('#file', { name: 'Jordan_Rivera_Resume.txt', mimeType: 'text/plain', buffer: Buffer.from(RESUME) });
     await pop.waitForFunction(() => document.getElementById('resume-name')?.textContent === 'Jordan_Rivera_Resume.txt');
