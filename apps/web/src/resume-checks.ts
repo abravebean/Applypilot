@@ -26,3 +26,10 @@ export function resumeProblems(m: MasterResume): string[] {
   return out;
 }
 
+/**
+ * A resume saved before it kept its own headings holds no text to read them from: it asks, in one line, for the file
+ * again. Empty when the resume has them.
+ */
+export function headingsNote(m: MasterResume): string {
+  return m.sections ? '' : 'Added your resume from a file before December 21, 2026? Choose the file again so tailored resumes keep your own section headings, like Clubs or Volunteering.';
+}

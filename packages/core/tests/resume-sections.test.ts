@@ -83,7 +83,7 @@ describe('a resume keeps its own sections', () => {
     expect(fit.ok).toBe(true);
     const lines = await pdfText(fit.pdf!);
     expect(lines.filter((l) => HEADINGS.includes(l))).toEqual(HEADINGS);
-    expect(under(lines, 'EDUCATION')).toEqual(['Front Range College, A.S. Computer Science']);
+    expect(under(lines, 'EDUCATION')).toEqual(['Front Range College, A.S. Computer Science | May 2018']);
     expect(under(lines, 'CLUBS')).toEqual(['Chess Club, Treasurer', '• Ran the club budget']);
     expect(under(lines, 'CERTIFICATIONS')).toEqual(['ISTQB Foundation Level']);
   });
