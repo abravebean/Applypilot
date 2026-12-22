@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { extractYearsRequired } from '../src/discovery/normalize.ts';
+import { parsePay } from '../src/discovery/pay.ts';
+
+const pay = (t: string) => {
+  const p = parsePay(t);
+  return p ? `${p.min}-${p.max}/${p.period}` : '';
+};
+
+describe('pay, however the posting writes the range', () => {
+  it.each([
+    // The unit after both ends: only the low end used to be read.
+    ['Pay: $25/hr - $30/hr', '25-30/hour'],
+    ['$25.00/hour to $30.00/hour', '25-30/hour'],
+    ['$25 per hour to $30 per hour', '25-30/hour'],
+    ['$120,000.00/yr - $150,000.00/yr', '120000-150000/year'],
+    ['$120,000 USD - $150,000 USD', '120000-150000/year'],
+    ['USD 120,000 - 150,000', '120000-150000/year'],
+    ['US$120,000 - US$150,000', '120000-150000/year'],
+    ['Between $120,000 and $150,000 per year', '120000-150000/year'],
+    ['from $120,000 up to $150,000', '120000-150000/year'],
+    // Still read as before.
+    ['$45 - $55 an hour, W2', '45-55/hour'],
+    ['$20-25/hr', '20-25/hour'],
+    ['$150,000 - $180,000 plus bonus', '150000-180000/year'],
+    ['Insurance Agent pay: $50,000 - $70,000', '50000-70000/year'],
+    ['Loan Officer, $60,000 - $90,000', '60000-90000/year'],
+    ['Range $60,000 - $80,000. New York: $70,000 - $95,000', '60000-80000/year'],
+    // Dollars, but not US ones.
+    ['CAD $120,000 - $150,000', ''],
+    ['$120,000 - $150,000 CAD', ''],
+    ['C$120,000 - C$150,000', ''],
+    ['A$120,000 - A$150,000', ''],
+    ['Canada: $90,000 - $110,000 CAD. US: $120,000 - $150,000 USD', '120000-150000/year'],
+    // Dollars, but not pay.
+    ['Manage $100,000 - $500,000 contracts', ''],
+    ['Close deals of $50,000-$200,000', ''],
+    ['Approve loans from $50,000 to $250,000', ''],
+    ['$50,000 - $100,000 life insurance', ''],
+    ['Close deals of $50,000-$200,000. Salary: $80,000 - $90,000', '80000-90000/year'],
+  ])('%s → %s', (text, want) => expect(pay(text)).toBe(want));
+});
+
+describe('years of experience, however the posting writes them', () => {
+  it.each([
+    ['5 yrs experience', 5],
+    ['minimum 2 yrs. experience', 2],
+    ['3 or more years of experience', 3],
+    ['three to five years of relevant experience', 3],
+    ['two or three years of experience', 2],
+    ['3+ years of experience required, 5+ years of experience preferred', 3],
+    ['2+ years of experience. Preferred: 6+ years of experience', 2],
+    ['Ideally 4+ years of experience', null],
+    ['2-4 years experience', 2],
+    ['5+ years of experience, and 2+ years of Python experience', 5],
+    ['Our company has over 30 years of experience', null],
+    ['Must be 18 years of age or older', null],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});

@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: **pay ranges written like "$25/hr - $30/hr" or "between $120,000 and $150,000" showed only one end**, and "US$120,000 - US$150,000" or "$120,000 USD - $150,000 USD" showed no pay at all. The full range now shows.
+- Fixed: Canadian and other foreign dollars were shown as US pay, and amounts like "manage $100,000 - $500,000 contracts" were shown as the salary. Neither is shown as pay now.
+- Fixed: a posting asking for "three to five years" counted as five, and years it only prefers counted as required. "5 yrs" and "3 or more years" are now read too.
 - **More jobs show up under their state.** Jobs listed only as "San Francisco", "Chicago", "NYC", "Austin TX" or "Washington, D.C." had no state, so the State filter and the state pages missed them. They now count in their state.
 - Fixed: jobs abroad could be listed as US jobs when a country's code looks like a state's ("Bangalore, IN" was Indiana, "Berlin, DE" was Delaware, "Toronto, CA" was California). They are now outside the US.
 - Fixed: "West Virginia" jobs also appeared under Virginia, "Kansas City, MO" under Kansas, and "Washington, PA" under Washington.
