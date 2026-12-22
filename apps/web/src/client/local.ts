@@ -7,7 +7,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -102,6 +102,10 @@ export function markSeen(id: string) {
 export const getHiddenCompanies = (): string[] => read<string[]>(KEYS.hidden) ?? [];
 export const setHiddenCompanies = (c: string[]) => write(KEYS.hidden, [...new Set(c)].slice(0, 500));
 
+/** Jobs the visitor marked "Not for me" (newest last, capped). */
+export const getHiddenJobs = (): string[] => read<string[]>(KEYS.hiddenJobs) ?? [];
+export const setHiddenJobs = (ids: string[]) => write(KEYS.hiddenJobs, [...new Set(ids)].slice(-3000));
+
 /** Saved searches: a name, the list's URL query, and the day it was last opened (for "N new"). */
 export interface SavedSearch {
   name: string;
@@ -151,6 +155,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   if (use.resume && isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
   if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
+  if (Array.isArray(d['hiddenJobs'])) setHiddenJobs([...getHiddenJobs(), ...(d['hiddenJobs'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-z]{6,20}$/.test(x))]);
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
   return { restored, kept };
 }

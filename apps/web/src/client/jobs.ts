@@ -1,5 +1,6 @@
-import { fieldsOf, quickMatch, type Match } from '../match.ts';
-import { rowHtml } from '../render.ts';
+import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
+import { readPlain } from '../plain-search.ts';
+import { hiddenRowHtml, rowHtml } from '../render.ts';
 import {
   decodeIndex,
   esc,
@@ -26,7 +27,7 @@ import {
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { openGuide } from './guide.ts';
-import { boot, getHiddenCompanies, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setSearches, setStateAsked, stateAsked } from './local.ts';
+import { boot, getHiddenCompanies, getHiddenJobs, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setHiddenJobs, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -65,6 +66,8 @@ const since = (() => {
 let onlyNew = false;
 /** Companies the visitor hid, and jobs they already opened (marked, and hidden with "Hide viewed"). */
 let hiddenCos = new Set(getHiddenCompanies());
+/** Jobs marked "Not for me". One hidden just now keeps its place, with Undo, until the list is next filtered. */
+const hiddenJobs = new Set(getHiddenJobs());
 const seen = new Set(getSeen());
 let hideSeen = false;
 const isNew = (j: Job) => since !== null && j.posted > since;
@@ -247,6 +250,11 @@ let knownPlaces: string[] = [];
 /** With a search on: the skills this job was found by, when its title, company and place don't hold the search. */
 const askedFor = (j: Job) => (f.q && !f.exact ? skillsFoundBy(j, f.q) : []);
 
+function rowOf(j: Job, state?: TrackState): string {
+  const m = profile ? matchCache.get(j.id) : undefined;
+  return rowHtml(j, day, base, m && { score: m.score, full: m.full, ...listedSkills(j, profile!) }, state, askedFor(j), 'on');
+}
+
 function renderRows() {
   const tracked = getTracked();
   const pages = Math.max(1, Math.ceil(current.length / PAGE));
@@ -254,7 +262,7 @@ function renderRows() {
   const from = pageNo * PAGE;
   const slice = current.slice(from, from + PAGE);
   rowsEl.innerHTML = slice.length
-    ? slice.map((j) => rowHtml(j, day, base, profile ? matchCache.get(j.id) : undefined, tracked[j.id]?.state, askedFor(j))).join('')
+    ? slice.map((j) => (hiddenJobs.has(j.id) ? hiddenRowHtml(j) : rowOf(j, tracked[j.id]?.state))).join('')
     : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(current.length)}` : '';
   pagerEl.hidden = pages < 2;
@@ -272,7 +280,7 @@ function apply(pushUrl: boolean) {
     return;
   }
   pageNo = 0;
-  const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && (!hideSeen || !seen.has(j.id)));
+  const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? ' · United States + remote' : ' · everywhere'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
@@ -281,6 +289,7 @@ function apply(pushUrl: boolean) {
   syncControls();
   renderRows();
   renderQuick();
+  renderPlain();
   if (pushUrl) {
     history.replaceState(null, '', filtersToQuery(f));
     const q = filtersToQuery({ ...f, sort: filtersFromQuery('').sort });
@@ -364,6 +373,7 @@ function renderQuick() {
     (fresh || onlyNew ? `<button type="button" class="qchip new" data-quick="new" aria-pressed="${onlyNew}">✦ ${fmt(fresh)} new since your last visit</button>` : '') +
     (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
     (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
+    (hiddenJobs.size ? `<span class="muted small hidden-jobs">${fmt(hiddenJobs.size)} ${hiddenJobs.size === 1 ? 'job' : 'jobs'} hidden · <button type="button" class="linkish" data-quick="unhide-jobs">Show ${hiddenJobs.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
     (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
 }
@@ -376,6 +386,9 @@ quickEl.addEventListener('click', (e) => {
   else if (id === 'unhide') {
     setHiddenCompanies([]);
     hiddenCos = new Set();
+  } else if (id === 'unhide-jobs') {
+    setHiddenJobs([]);
+    hiddenJobs.clear();
   } else if (id === 'save') {
     const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
     setSearches([{ name: searchName(), query: filtersToQuery(f), seen: day }, ...all]);
@@ -388,6 +401,86 @@ quickEl.addEventListener('click', (e) => {
     (quickEl.querySelector('.resumed') as HTMLElement | null)?.remove();
   } else QUICK.find((q) => q.id === id)!.toggle();
   apply(true);
+});
+
+// Save and "Not for me" on each row. Both stay in this browser.
+rowsEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save], [data-hide], [data-unhide]');
+  if (!b || !loaded) return;
+  const id = b.dataset.save ?? b.dataset.hide ?? b.dataset.unhide!;
+  const j = current.find((x) => x.id === id);
+  const li = b.closest('li');
+  if (!j || !li) return;
+  // As saved now: another tab may have moved the job since this row was drawn.
+  const was = getTracked()[id];
+  let focus = `[data-save="${id}"]`;
+  if (b.dataset.save) {
+    if (was?.state === 'saved') {
+      if ((was.notes || was.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return;
+      setTracked(id, null);
+    } else if (!was && !setTracked(id, { state: 'saved', day, job: { id, title: j.title, company: j.company, location: j.location } })) {
+      alert('This browser isn’t letting the site save anything (private window or storage turned off).');
+      return;
+    }
+  } else {
+    // Read again before writing, so jobs hidden in another tab stay hidden.
+    const ids = getHiddenJobs().filter((x) => x !== id);
+    if (b.dataset.hide) {
+      hiddenJobs.add(id);
+      ids.push(id);
+      focus = `[data-unhide="${id}"]`;
+    } else {
+      hiddenJobs.delete(id);
+      focus = `[data-hide="${id}"]`;
+    }
+    setHiddenJobs(ids);
+    renderQuick();
+  }
+  // Only this row changes: the list keeps its place, and the keyboard stays where it was.
+  li.outerHTML = hiddenJobs.has(id) ? hiddenRowHtml(j) : rowOf(j, getTracked()[id]?.state);
+  markViewed();
+  (rowsEl.querySelector<HTMLElement>(focus) ?? rowsEl.querySelector<HTMLElement>(`[data-hide="${id}"]`))?.focus();
+});
+
+/** "remote nurse jobs in Texas over $80k": offers the filters a typed sentence names. */
+const plainEl = document.createElement('p');
+plainEl.className = 'plain small';
+plainEl.setAttribute('role', 'status');
+form.after(plainEl);
+const plainNow = () => (f.q && !f.exact ? readPlain(f.q, knownPlaces) : null);
+function renderPlain() {
+  const p = plainNow();
+  if (!p) {
+    plainEl.replaceChildren();
+    return;
+  }
+  const g = { ...f, ...p };
+  const parts = [
+    p.q && `“${p.q}”`,
+    ...(p.workplaces ?? []).map((x) => WORKPLACE_LABELS[x]),
+    ...(p.levels ?? []).map((x) => LEVEL_LABELS[x]),
+    ...(p.kinds ?? []).map((x) => KIND_LABELS[x]),
+    ...(p.places ?? []),
+    ...(p.states ?? []).map((x) => STATE_NAMES[x] ?? x),
+    p.payMin && `$${p.payMin / 1000}k+`,
+    p.posted && { '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[p.posted],
+    p.visa && 'Sponsors visas',
+    p.noDegree && 'No degree required',
+  ].filter(Boolean);
+  const n = jobs.filter((j) => matches(j, g, day)).length;
+  plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
+}
+function usePlain() {
+  const p = plainNow();
+  if (!p) return;
+  f = { ...f, ...p };
+  apply(true);
+  renderGroups(true);
+}
+plainEl.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-plain]')) return;
+  usePlain();
+  qEl.focus();
 });
 
 function personalBanner() {
@@ -534,12 +627,15 @@ function setupStateFind() {
 }
 setupStateFind();
 
+let typing: number | undefined;
 form.addEventListener('submit', (e) => {
   e.preventDefault();
+  clearTimeout(typing);
   f = readControls();
   apply(true);
+  // A sentence that finds nothing as words is read as filters; a search that works is left alone.
+  if (loaded && !current.length) usePlain();
 });
-let typing: number | undefined;
 qEl.addEventListener('input', () => {
   clearTimeout(typing);
   typing = window.setTimeout(() => {

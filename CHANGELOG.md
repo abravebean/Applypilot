@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Save a job, or say "Not for me", right from the list.** Each job has a star that saves it to My jobs and an × that hides it, with Undo. Hidden jobs stay hidden on later visits, and one tap brings them all back. Both are kept only in your browser.
+- **Search in plain words.** Type "remote nurse jobs in Texas over $80k" and the site offers the filters you described. If the words alone find nothing, pressing Enter uses them. A search that already works is never changed, and nothing you type leaves your browser.
+- **See why a job matches.** With a resume added, each job shows how many of its listed skills are on your resume, such as "4 of 6 skills".
+- On a phone, long job titles now take two lines instead of being cut off.
 - Fixed: **remote jobs open only in India or Canada were listed as Indiana and California jobs.** Up to about 1,100 listings were affected in the last crawl. Jobs in the Netherlands, Germany, New Zealand and many other countries no longer appear among US jobs either.
 - **Thousands of jobs left "Other".** Dentists, speech therapists, direct support professionals, automotive technicians, superintendents, client success and more now show under their kind of work, and "Tampa", "Charlotte" or "Baltimore" with no state now count in their state.
 - **More pay shown, and fewer wrong amounts.** "Hourly range: $30.00-$35.00" and "$170 - $190k" are now read. Deal sizes, monthly amounts and mistyped salaries like "$80,0000" are not shown as pay.

@@ -46,7 +46,8 @@ describe('every page', () => {
         expect((await w.page.title()).length, path).toBeGreaterThan(5);
         expect(await w.page.locator('html').getAttribute('lang'), path).toBe('en');
         expect(await overflowsX(w.page), `${path} scrolls sideways at ${size} size`).toBe(false);
-        if (SCREENS) await w.page.screenshot({ path: join(SCREENS, `${engine}-${size}${p.replace('/job/?id=JOB', '/job').replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') || '-home'}.png`), fullPage: true });
+        // One picture pixel per page pixel: WebKit refuses a picture over 32,767 pixels tall, which a phone's triple density reaches.
+        if (SCREENS) await w.page.screenshot({ scale: 'css', path: join(SCREENS, `${engine}-${size}${p.replace('/job/?id=JOB', '/job').replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') || '-home'}.png`), fullPage: true });
         await w.clean();
         await w.page.context().close();
       }
