@@ -4,6 +4,7 @@ import { hiddenRowHtml, rowHtml } from '../render.ts';
 import {
   decodeIndex,
   jobCount,
+  readyToSearch,
   type PackedIndex,
   esc,
   facetCounts,
@@ -196,7 +197,7 @@ function renderChips() {
 const ROLE_BOXES = 3;
 function renderRoleTop(c: ReturnType<typeof facetCounts>) {
   const top = [...c.roles.entries()].filter(([r]) => !f.roles.includes(r)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, Math.max(0, ROLE_BOXES - f.roles.length));
-  roleTop.innerHTML = [...f.roles.map((r) => [r, roleCount(r, c)] as const), ...top].map(([r, n]) => `<label class="opt"><input type="checkbox" name="role" value="${esc(r)}"><span>${esc(r)}</span><span class="n">${fmt(n)}</span></label>`).join('');
+  roleTop.innerHTML = [...f.roles.map((r) => [r, roleCount(r, c)] as const), ...top].map(([r, n]) => `<label class="opt"><input type="checkbox" name="role" value="${esc(r)}"${f.roles.includes(r) ? ' checked' : ''}><span>${esc(r)}</span><span class="n">${fmt(n)}</span></label>`).join('');
 }
 /** A typed role ("Nurse") counts every job whose title names it, not only those whose role is exactly that. */
 const roleCount = (r: string, c: ReturnType<typeof facetCounts>) => c.roles.get(r) ?? jobs.filter((j) => matches(j, f, day, 'roles') && matches(j, { ...f, roles: [r] }, day)).length;
@@ -212,6 +213,17 @@ function renderCounts() {
     if (map && input.value) n.textContent = fmt(map.get(input.value) ?? 0);
   }
   lastCounts = c;
+}
+
+/** The jobs show first; the numbers beside the filters follow a moment later, as they take a slow phone as long again. */
+let countsDue = 0;
+function countsSoon() {
+  clearTimeout(countsDue);
+  countsDue = window.setTimeout(renderCounts);
+}
+function countsNow() {
+  clearTimeout(countsDue);
+  renderCounts();
 }
 
 /** How many options each folded group has picked, shown on its summary line. */
@@ -289,7 +301,7 @@ function apply(pushUrl: boolean) {
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
-  renderCounts();
+  countsSoon();
   renderGroups(!pushUrl);
   syncControls();
   renderRows();
@@ -561,14 +573,17 @@ async function load() {
   }
   askState();
   await breathe();
-  suggestTitles();
+  await suggestTitles();
   document.body.dataset.ready = '1';
 }
 
 /** The most common job titles: the search box suggests from these as you type ("soft" → Software Engineer…). */
-function suggestTitles() {
+async function suggestTitles() {
   const t = new Map<string, number>();
+  let done = 0;
   for (const j of jobs) {
+    if (++done % 5_000 === 0) await breathe();
+    readyToSearch(j);
     const title = j.title.replace(/\s*([(\[,]|\s[–—|-]\s).*$/, '').trim();
     if (title.length >= 3 && title.length <= 60) t.set(title, (t.get(title) ?? 0) + 1);
   }
@@ -723,6 +738,7 @@ function addCity() {
   f = { ...readControls(), places: [...new Set([...f.places, ...found])] };
   apply(true);
   cityIn.value = '';
+  countsNow(); // the message below says how many jobs the city has
   const n = state ? current.length : found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
   cityMsg.textContent = n ? `Added ${found.join(' and ')}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }

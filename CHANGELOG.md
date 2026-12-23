@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Search and filters respond about twice as fast on slower phones.** The jobs show first, and the numbers beside each filter follow a moment later.
 - **The job list loads faster.** The list your phone downloads is about 20% smaller (5.3 MB, was 6.7 MB), with the same jobs and details.
 - **Tell the form filler which other cities you can commute to.** Add them in the extension's answers, such as "Aurora, Lakewood" or "Hoboken NJ", and it says Yes to on-site work there too.
 - **Work levels match the posting better.** About 2,300 jobs that need no experience now show under Entry level, and 1,800 with plain titles that ask for 8 or more years show as Senior.
