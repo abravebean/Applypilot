@@ -137,6 +137,17 @@ State University, B.S. Biology
     await clean();
   });
 
+  it('is called "My resume" once there is one', async () => {
+    const { page, clean } = await open(browser, '/resume/');
+    expect(await page.locator('h1').textContent()).toBe('Add my resume');
+    await addResume(page);
+    await page.goto(`${base()}/resume/`);
+    await page.waitForSelector('#review');
+    expect(await page.locator('h1').textContent()).toBe('My resume');
+    expect(await page.locator('#resume-app > .lede').isHidden()).toBe(true);
+    await clean();
+  });
+
   it('offers a "Best match" sort once a resume is saved, and orders by the match score', async () => {
     const { page, clean } = await open(browser, '');
     await page.goto(`${base()}/`);

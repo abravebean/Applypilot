@@ -91,7 +91,7 @@ describe('job page', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     const facts = page.locator('.facts');
-    expect(await facts.textContent()).toMatch(/PayNot listedSimilar jobs pay\$52k - \$68kThe middle half of what 12 companies in Washington state/);
+    expect(await facts.textContent()).toMatch(/PayNot listedSimilar jobs pay\$52k - \$68kThe middle half of the pay 12 companies in Washington list/);
     typical = undefined;
     await page.reload();
     await page.waitForSelector('.job-actions');
