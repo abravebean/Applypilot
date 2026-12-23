@@ -1,0 +1,143 @@
+import { STATE_NAMES } from './states.ts';
+
+/** Reading the places a posting names: which US states, and whether it is in the US at all. */
+
+const US_WORDS = /\b(united states|puerto rico|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
+const US_CODE = /\bUS\b/;
+const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united states)(?![\w])/gi;
+const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe|costa rica|guatemala|uruguay|ecuador|dominican republic|greece|hungary|budapest|bulgaria|serbia|croatia|slovakia|slovenia|lithuania|vilnius|latvia|luxembourg|iceland|cyprus|qatar|kuwait|bahrain|morocco|ghana|sri lanka|nepal|cambodia|brussels|bucharest|helsinki|oslo|sao paulo|rio de janeiro)\b/i;
+/** More countries, regions and cities, in English and as local boards write them. */
+const INTL_MORE = /\b(lisboa|turkiye|ankara|russia|doha|amman|baghdad|colombo|northwest territories|yukon|nunavut|nederland|deutschland|osterreich|schweiz|suisse|espana|italia|brasil|polska|sverige|danmark|belgie|belgique|albania|algeria|armenia|azerbaijan|belarus|bolivia|bosnia|botswana|cameroon|czechia|el salvador|ethiopia|grand cayman|cayman islands|haiti|honduras|jamaica|kazakhstan|kosovo|kyrgyzstan|beirut|malta|mauritius|moldova|mongolia|montenegro|mozambique|myanmar|namibia|nicaragua|north macedonia|oman|paraguay|rwanda|senegal|tanzania|tunisia|uganda|united arab emirates|uzbekistan|venezuela|zambia|zimbabwe|latin america|european union|middle east|africa|nova scotia|new brunswick|newfoundland|manitoba|saskatchewan|alberta|abu dhabi|riyadh|jeddah|yerevan|kyiv|lviv|bangkok|kuala lumpur|auckland|cape town|johannesburg|nairobi|sofia|zagreb|tallinn|riga|kaunas|limassol|nicosia|utrecht|rotterdam|den haag|eindhoven|antwerp|ghent|bordeaux|toulouse|gothenburg|brisbane|osaka|ho chi minh|hanoi|jakarta|belfast|leeds|edinburgh|guadalajara)\b/i;
+/** A two-letter country at the end that no US state shares: "Dublin, IE", "Taipei, TW". */
+const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR)\s*$/;
+/**
+ * "Remote (IN)" is written by our own board readers from the board's country field, so it is India, never Indiana.
+ * Only countries that hire through these boards; any other pair of letters is read as a state ("Remote (TX)").
+ */
+const REMOTE_IN = /\bremote \((GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR|CA|IN|DE|CO|AR|IL|MA|ID)\)/i;
+const abroad = (place: string) =>
+  INTL_WORDS.test(place) || INTL_MORE.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || Object.values(ABROAD).some((re) => re.test(place));
+/** Canadian provinces after a comma: none is a US state code. */
+const PROVINCE = /,\s*(ON|BC|AB|QC|MB|SK|NS|NB)\b/;
+
+/**
+ * Country codes that are also state codes, with the places that decide it: "Bangalore, IN" is India, "Warsaw, IN" is
+ * Indiana. A US town of the same name in that same state would be misread, so only names without one are listed.
+ */
+const ABROAD: Record<string, RegExp> = {
+  IN: /\b(bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|chennai|noida|kolkata|ahmedabad|jaipur|indore|kochi|coimbatore|karnataka|maharashtra|telangana|tamil nadu|haryana|kerala|gujarat|uttar pradesh)\b/i,
+  DE: /\b(berlin|munich|munchen|hamburg|frankfurt|cologne|koln|dusseldorf|stuttgart|leipzig|dresden|nuremberg|nurnberg|hannover|bavaria|bayern)\b/i,
+  IL: /\b(tel[ -]aviv|haifa|jerusalem|herzliya|petah tikva|ramat gan|ra'?anana|netanya|yokneam|rehovot)\b/i,
+  CA: /\b(toronto|vancouver|montreal|ottawa|calgary|edmonton|mississauga|winnipeg|kitchener|quebec|halifax|burnaby|british columbia|alberta)\b/i,
+  CO: /\b(bogota|medellin|barranquilla|cartagena|cali)\b/i,
+  AR: /\b(buenos aires|cordoba|rosario|mendoza)\b/i,
+  MA: /\b(casablanca|rabat|marrakech|marrakesh|tangier)\b/i,
+  ID: /\b(jakarta|surabaya|bandung|bali)\b/i,
+  GA: /\b(tbilisi|batumi)\b/i,
+  TN: /\btunis\b/i,
+  AL: /\btirana\b/i,
+  MD: /\bchisinau\b/i,
+  MT: /\b(valletta|sliema)\b/i,
+};
+
+/** Big cities boards often write with no state. Only names that mean one place to a US job seeker. */
+const CITY_STATE: Array<[string, RegExp]> = [
+  ['CA', /\b(san francisco|bay area|silicon valley|los angeles|san diego|palo alto|mountain view|menlo park|sunnyvale|san jose|santa clara|sacramento|oakland|irvine|torrance|long beach|huntington beach|fremont|san leandro|santa monica|redwood city|foster city|walnut creek|cupertino|san mateo)\b/i],
+  ['NY', /\b(nyc|brooklyn|manhattan(?! beach))\b/i],
+  ['IL', /\bchicago\b/i],
+  ['WA', /\b(seattle|bellevue|bothell|redmond|renton)\b/i],
+  ['MA', /\b(boston|woburn|waltham)\b/i],
+  ['CO', /\bdenver\b/i],
+  ['GA', /\b(atlanta|alpharetta)\b/i],
+  ['TX', /\b(austin|dallas|houston|san antonio|fort worth|dfw)\b/i],
+  ['PA', /\b(philadelphia|pittsburgh)\b/i],
+  ['FL', /\b(miami|tampa|orlando|jacksonville|fort lauderdale)\b/i],
+  ['AZ', /\b(phoenix|scottsdale|tucson)\b/i],
+  ['NC', /\b(charlotte|raleigh)\b/i],
+  ['MD', /\bbaltimore\b/i],
+  ['OH', /\b(cincinnati|cleveland)\b/i],
+  ['IN', /\bindianapolis\b/i],
+  ['WI', /\bmilwaukee\b/i],
+  ['MO', /\bst\.? louis\b/i],
+  ['MN', /\bminneapolis\b/i],
+  ['MI', /\bdetroit\b/i],
+  ['NV', /\blas vegas\b/i],
+  ['UT', /\b(salt lake city|provo|lehi)\b/i],
+  ['NE', /\bomaha\b/i],
+  ['ID', /\bboise\b/i],
+  ['IA', /\bdes moines\b/i],
+  ['KS', /\boverland park\b/i],
+  ['VA', /\breston\b/i],
+  ['TN', /\bnashville\b/i],
+];
+
+const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({
+  code,
+  // "West Virginia" does not name Virginia, and "Kansas City" is mostly in Missouri.
+  name: new RegExp(`${code === 'VA' ? '(?<!\\bwest )' : ''}\\b${name}\\b${code === 'KS' ? '(?! city)' : ''}`, 'i'),
+  // Codes count after a comma, dash, slash or bracket ("Austin, TX", "Remote - CA", "NY/NJ", "(NY)") or after "US-".
+  code1: new RegExp(`(?:[,(|/-]\\s*${code}\\b(?![-.]\\w)|\\bUS[-, ]+${code}\\b)`),
+  // Without one only at the end after a capitalized word ("Austin TX 78701") or at the start ("TX", "CA-San Diego").
+  // "LA" is more often Los Angeles there, and "Remote OK" is not Oklahoma.
+  code2: code === 'LA' ? null : new RegExp(`(?:\\b(?!(?:Remote|Hybrid|Onsite|Office) (?:OK|OR|IN|ME|HI)\\b)[A-Z][a-z]+\\.? ${code}(?:\\s+\\d{5}(?:-\\d{4})?)?\\s*$|^\\s*${code}(?:\\s*$|\\s*[-|,:]\\s*[A-Za-z]))`),
+  // "Washington, PA", "Delaware, OH": a town named after a state.
+  town: code === 'NY' ? null : new RegExp(`\\b${name},\\s*([A-Z]{2})\\b`, 'i'),
+}));
+
+/** Accents off, so "Bogotá" and "München" match their plain spellings. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function statesInPlace(place: string): string[] {
+  if (REMOTE_IN.test(place)) return [];
+  if (/\bwashington,?\s*(d\.?\s?c\b|district of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|district of columbia)/gi, ', DC');
+  const saysUs = US_WORDS.test(place) || US_CODE.test(place);
+  const byCode = STATES.filter(({ code, code1, code2 }) => {
+    if (!saysUs && ABROAD[code]?.test(place)) return false;
+    if (code1.test(place)) return true;
+    // "CA - Remote" and a bare "IN" could be the country.
+    if (!code2?.test(place)) return false;
+    return !(code in ABROAD && /^\s*[A-Z]{2}\s*(?:$|\W+remote\b)/i.test(place));
+  }).map((s) => s.code);
+  const byName = STATES.filter(({ code, name, town }) => {
+    if (!name.test(place) || (!saysUs && ABROAD[code]?.test(place))) return false;
+    const next = town?.exec(place)?.[1];
+    return !(next && next !== code && byCode.length === 1 && byCode[0] === next);
+  }).map((s) => s.code);
+  const named = [...byCode, ...byName];
+  if (named.length || abroad(place)) return named;
+  return CITY_STATE.filter(([, re]) => re.test(place)).map(([code]) => code);
+}
+
+/** The same few thousand strings come back on every job, so each is read once. */
+const STATES_IN = new Map<string, string[]>();
+
+/** US states a location string names: "Austin, TX", "Texas", "San Francisco", "Remote - US" (none). */
+export function statesIn(location: string): string[] {
+  let found = STATES_IN.get(location);
+  if (!found) {
+    found = [...new Set(plain(location).split(/[;|]/).flatMap(statesInPlace))].sort();
+    STATES_IN.set(location, found);
+  }
+  return [...found];
+}
+
+export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unknown' {
+  if (locations.length === 0) return 'unknown';
+  let us = 0;
+  let intl = 0;
+  for (const raw of locations) {
+    // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
+    const l = plain(raw).replace(NOT_US, ' ');
+    const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l);
+    const isIntl = !isUs && abroad(l);
+    if (isUs) us++;
+    else if (isIntl) intl++;
+  }
+  if (us && intl) return 'mixed';
+  if (us) return 'us';
+  if (intl) return 'intl';
+  return 'unknown';
+}
+
+/** The text itself speaks of the US or US dollars. "US" in capitals only: "join us" is not a country. */
+export const namesUs = (text: string): boolean => US_WORDS.test(text) || US_CODE.test(text) || /\bU\.S\.|\bUSD\b/.test(text);

@@ -205,6 +205,18 @@ export function scanForm(): ScannedField[] {
   return fields as ScannedField[];
 }
 
+/**
+ * Where the page says the job is: Greenhouse, Lever and Ashby each show it beside the title. Empty when it doesn't
+ * say. Self-contained: the runner sends it into the page too.
+ */
+export function postedPlaces(): string[] {
+  const found = [...document.querySelectorAll('.job__location, #header .location, .app-title ~ .location, .posting-categories .location, .posting-categories .sort-by-time, .ashby-job-posting-location')];
+  for (const h of document.querySelectorAll('.ashby-job-posting-left-pane h2')) {
+    if (/^locations?$/i.test((h.textContent ?? '').trim()) && h.nextElementSibling) found.push(h.nextElementSibling);
+  }
+  return [...new Set(found.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').replace(/[\s/]+$/, '').trim()))].filter(Boolean);
+}
+
 /** The choices of an open type-to-search drop-down; Lever's places carry a class, not a role. */
 export const OPTION_SELECTOR = '[role="option"], .dropdown-results .dropdown-location';
 /** Lever showing "Analyzing resume": when it finishes, it writes what it read over the other boxes. */

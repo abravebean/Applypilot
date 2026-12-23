@@ -33,3 +33,10 @@ describe('remembered answers', () => {
     expect(Object.keys(remember(saved, many))).toHaveLength(MAX_REMEMBERED);
   });
 });
+
+it('keeps an answer about work permission only when the question names the country', () => {
+  const can = (label: string) => canRemember({ label, type: 'radio', required: true, options: ['Yes', 'No'] });
+  expect(can('Are you legally authorized to work in Canada?')).toBe(true);
+  expect(can('Are you legally authorized to work?')).toBe(false);
+  expect(can('Do you require visa sponsorship?')).toBe(false);
+});

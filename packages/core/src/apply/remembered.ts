@@ -1,3 +1,4 @@
+import { countryOf } from '../config/places.ts';
 import type { Answer, FormField } from './questions.ts';
 
 /**
@@ -29,13 +30,17 @@ const DEPENDS =
 const NEVER =
   /\b(gender|sex|sexual\w*|transgender|race|racial|ethnic\w*|hispanic|latin\w*|veteran|military|disab\w*|religio\w*|pronouns?|marital|pregnan\w*|age|birth\w*|dob|social security|ssn|passport|licen[cs]e number|bank|convict\w*|felon\w*|criminal|arrest\w*|health|medical|vaccin\w*|signature|sign|certify|attest|acknowledge|agree|consent|confirm|password|code)\b/i;
 
+/** True for one country only, so it can be kept only when the question names the country. */
+const BY_COUNTRY = /\b(sponsor\w*|visas?|work permit|authori[sz]\w*|eligib\w*|right to work|relocat\w*)\b/i;
+
 export function canRemember(field: FormField): boolean {
   return (
     ['text', 'number', 'tel', 'url', 'select', 'radio'].includes(field.type) &&
     field.label.length <= MAX_QUESTION &&
     questionKey(field.label).split(' ').length >= 2 &&
     !DEPENDS.test(field.label) &&
-    !NEVER.test(field.label)
+    !NEVER.test(field.label) &&
+    !(BY_COUNTRY.test(field.label) && countryOf([field.label]) === 'unknown')
   );
 }
 

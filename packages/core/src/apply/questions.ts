@@ -1,5 +1,6 @@
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
+import { countryOf, namesUs } from '../config/places.ts';
 import { STATE_NAMES } from '../config/states.ts';
 
 /**
@@ -38,6 +39,8 @@ export interface AnswerContext {
   source: SourceName;
   /** The posting's title, for "which position are you applying for?". */
   jobTitle?: string;
+  /** Where the posting says the job is, one entry per place. Setup's answers are about the US (`US_ONLY_RULES`). */
+  places?: string[];
   /**
    * A cover letter built from the person's own tailored resume (tailoring/cover-letter.ts). Used only where a
    * form requires one: a cover-letter upload or box, or a required "why are you interested" question.
@@ -572,6 +575,18 @@ const YES_NO_RULES = new Set([
   'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied',
 ]);
 
+/**
+ * Setup asks these about the US ("authorized to work in the US", a salary in dollars). On a job in Toronto,
+ * "Are you authorized to work in the country where this job is located?" is another question.
+ */
+const US_ONLY_RULES = new Set(['work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'salary']);
+function asksAboutAnotherCountry(key: string, label: string, places: string[] | undefined): boolean {
+  if (!US_ONLY_RULES.has(key)) return false;
+  if (countryOf([label]) === 'intl') return true;
+  const job = countryOf((places ?? []).flatMap((p) => p.split(/[;|•\n]/)).filter((p) => p.trim()));
+  return (job === 'intl' || job === 'mixed') && !namesUs(label);
+}
+
 /** Every option is a plain Yes or No, so a name, a title or a number can't be the answer. */
 const onlyYesNo = (f: FormField) => !!f.options?.length && f.options.every((o) => YES.test(o) || NO.test(o));
 
@@ -588,6 +603,12 @@ export function answerField(field: FormField, ctx: AnswerContext): Answer {
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
   let answer = rule.answer(field, ctx);
+  // Someone who won't relocate won't relocate abroad either, so that No stands.
+  const staysNo = rule.key === 'relocate' && 'value' in answer && NO.test(String(answer.value));
+  if ('value' in answer && !staysNo && asksAboutAnotherCountry(rule.key, label, ctx.places)) {
+    const reason = 'about work outside the US, and your answers are for the US';
+    return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
   if (answer.kind === 'text' && pickable(field) && onlyYesNo(field)) {
     const reason = 'a yes/no question, not a text question';
     answer = field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };

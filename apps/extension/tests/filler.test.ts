@@ -340,6 +340,18 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('leaves work permission to her when the job is outside the US, and does not offer to remember it', async () => {
+    const page = await open('greenhouse-abroad.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.locator('#q1').inputValue()).toBe('');
+    expect(await page.locator('#q2').inputValue()).toBe('');
+    expect(await page.locator('#q3').inputValue()).toBe('1');
+    expect(await page.getByText(/about work outside the US/).count()).toBe(2);
+    expect(await page.getByRole('button', { name: 'Remember my answers' }).count()).toBe(0);
+    await page.close();
+  });
+
   it('fills nothing on a job she already applied to', async () => {
     const page = await open('greenhouse.html', applied);
     await fillButton(page).click();

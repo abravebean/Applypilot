@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fixed: **on a job outside the US, the form filler used your US answers** for "are you authorized to work in this country?", sponsorship, relocation and salary. It now leaves those questions to you.
 - **The resume rewrite works with far more resume formats.** Two columns, sidebars, tables, Word lists, subheadings inside a job, several roles at one company, and resumes with no headings are read properly now. Subheadings stay on the rewritten resume, and the page is filled with your most relevant lines. If you added your resume before, add the file again to get this.
 - **Save a job, or say "Not for me", right from the list.** Each job has a star that saves it to My jobs and an × that hides it, with Undo. Hidden jobs stay hidden on later visits, and one tap brings them all back. Both are kept only in your browser.
 - **Search in plain words.** Type "remote nurse jobs in Texas over $80k" and the site offers the filters you described. If the words alone find nothing, pressing Enter uses them. A search that already works is never changed, and nothing you type leaves your browser.

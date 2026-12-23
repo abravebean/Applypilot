@@ -150,7 +150,7 @@ async function run(box: HTMLElement): Promise<void> {
       config: payload.config,
       source: payload.source,
       resumePath: payload.resume?.name ?? '',
-      ...(payload.job ? { jobTitle: payload.job.title } : {}),
+      ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places } : {}),
       ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name } } : {}),
     },
   });
