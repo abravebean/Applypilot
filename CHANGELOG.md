@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Students and new graduates see jobs in what they study**, not only jobs like the one they have now.
 - **More resumes read right the first time.** A job written as "Cashier, Fresh Mart, Phoenix, AZ" now fills in the title, the company and the city.
 - **Better search results.** "Dog" no longer finds Datadog, "ux" no longer finds Luxury, and "mechanic" shows mechanics first. "High paying" works too.
 - **A shorter "How it works".** Five steps, how we keep scams out and what we never do. The long answers fold open.

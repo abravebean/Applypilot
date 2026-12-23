@@ -347,6 +347,7 @@ ${tailorFields(master, saved)}
     skillItems: [...new Set([...p.skillItems.filter((i) => skills.includes(i.toLowerCase()) || skills.some((s) => i.toLowerCase().includes(s))), ...skills.filter((s) => !p.skills.includes(s))])],
     skills,
     years: Math.max(0, Math.min(60, Number(fd.get('years')) || 0)),
+    ...(p.study ? { study: p.study } : {}),
     states: [...new Set(fd.getAll('state').map(String).filter((s) => s in STATE_NAMES))],
     remoteOk: fd.get('remote') === 'on',
   });
