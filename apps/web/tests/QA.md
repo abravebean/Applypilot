@@ -76,7 +76,7 @@ browser like a visitor would; none of them check internals.
 | Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's flat blue square and white triangle; all three answer on the live site | `ui/site`, `live` |
 | Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) and has an extension section (what it stores, every request it makes, what a job page learns) | `ui/site` |
 | Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
-| Feedback | header link opens /feedback/; the form posts to FormSubmit with no script; the privacy page has a feedback section | `ui/site` |
+| Feedback | header link opens /feedback/; sending thanks at once and goes in the background, or as a plain form post if that fails; the link is in the phone menu; the privacy page has a feedback section | `ui/site` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 
 ## Running
