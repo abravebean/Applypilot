@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { paysOnlyCommission } from '../src/discovery/pay.ts';
+
+describe('postings whose pay is all commission', () => {
+  it.each([
+    'Model: 100% commission, independent-contractor business.',
+    'Full commission structure (uncapped) – earn $200,000 to $300,000+ annually',
+    'Compensation: 100% commission pay with uncapped earning potential.',
+    'Unlimited earning potential (Hourly pay during training followed by 100% commission)',
+    '1099 independent contractor, commission-based',
+    'The compensation for this role is 100% commission.',
+  ])('yes: %s', (line) => expect(paysOnlyCommission('Sales Rep', `Join us.\n${line}`)).toBe(true));
+  it('reads the title too', () => expect(paysOnlyCommission('Home Performance Sales | Phoenix | 100% Commission', '')).toBe(true));
+  it.each([
+    'Base plus commission pay (or 1099)',
+    '1099 independent contractor option with a straight commission structure of 40% on new business.',
+    'Run the full commission cycle, from crediting through payouts.',
+    'Full autonomy, full commission credit.',
+    'Experience in a quota-carrying, commission-based role',
+    'This is a commission-based position. The expected base salary range is $80,000 - $100,000 per year.',
+    'Compensation is based on 50% commission or $11 per hour, whichever is greater.',
+    'Salary plus uncapped commission.',
+  ])('no: %s', (line) => expect(paysOnlyCommission('Sales Rep', `Join us.\n${line}`)).toBe(false));
+});
