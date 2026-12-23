@@ -366,6 +366,8 @@ describe('real-data fixes', () => {
   it('cleans repeated location parts', async () => {
     const { cleanLocation } = await import('../src/crawl.ts');
     expect(cleanLocation('San Carlos, California, California, United States')).toBe('San Carlos, California, United States');
+    expect(cleanLocation('Nashville, TN 37201\n36.164952659\n-86.77738413')).toBe('Nashville, TN 37201');
+    expect(cleanLocation('Nashville, TN 37201, 36.164952659, -86.77738413')).toBe('Nashville, TN 37201');
     expect(cleanLocation('San Francisco , California')).toBe('San Francisco, California');
     expect(cleanLocation('San Mateo, California, United States, California, United States')).toBe('San Mateo, California, United States');
     expect(cleanLocation('San Carlos, CA, California, United States')).toBe('San Carlos, CA, United States');

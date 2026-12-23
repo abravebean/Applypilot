@@ -103,7 +103,8 @@ export function backedOff(state: BoardState | null, today: string): boolean {
 
 /** "San Carlos, California, California, United States" → "San Carlos, California, United States"; trims stray spaces. */
 export function cleanLocation(raw: string): string {
-  const parts = raw.split(',').map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // Some boards add the map point: "Nashville, TN 37201", then "36.164952659" and "-86.77738413".
+  const parts = raw.replace(/(?<![\w.])-?\d{1,3}\.\d{4,}(?![\w.])/g, '').split(',').map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const out: string[] = [];
   for (const p of parts) {
     const prev = out[out.length - 1];

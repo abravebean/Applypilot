@@ -26,23 +26,26 @@ function amount(raw: string): number | null {
 const MONEY = String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?\s?[kK]?`;
 /** A unit between the two ends: "$25/hr - $30/hr", "$120,000 USD - $150,000 USD". */
 const UNIT = String.raw`(\s*(?:USD|\/?\s?hr\b|\/\s?(?:hour|yr|year|h)\b|per\s+(?:hour|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
-const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
+const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and|&)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
 const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|hour)|hr\b|per\s+(?:hour|hr\b)|an\s+hour|hourly|\/h\b)/i;
 const YEARLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|annually|a\s+year)/i;
 /** "Hourly range: $30.00-$35.00": the unit comes first. */
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
 /** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". */
-const OTHER_UNIT = /^\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:hour|hr|year|yr|annum|h)\b)[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
+const OTHER_UNIT = /^\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
 /** Words right before an amount that say it isn't pay. */
 const NOT_PAY = /(raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|reimburse|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
-const NOT_PAY_BEFORE = /\b(?:quota|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+values?|book\s+of\s+business)\b[^.$]{0,40}$/i;
-const NOT_PAY_AFTER = /^\s*\+?\s*(?:ACV|ARR|TCV|in\s+annual\s+contract|(?:net[- ]new\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing)\b/i;
+const NOT_PAY_BEFORE = /\b(?:quota|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+(?:values?|renewals?)|book\s+of\s+business|sales\s+will\s+be|ACVs?|clients\s+commit|commitments\s+of|paying\s+out|earning\s+(?:under|less)|(?:estimated|total)\s+value|up\s+to\s+a\s+maximum)\b[^.$]{0,40}$|\bclos(?:ing|ed)\b[^.$:]{0,30}$/i;
+const NOT_PAY_AFTER = /^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing)\b/i;
 /** Dollars of another country, before ("CAD $", "C$") or after the amount. */
 const FOREIGN = 'CAD|AUD|NZD|SGD|HKD|MXN|TWD|ISK|INR|PHP|COP|CLP|BRL|ZAR';
 const FOREIGN_BEFORE = new RegExp(`\\b(?:(?:${FOREIGN})\\s*|CA?|AU?|NZ|SG?|HK|MX|NT)$`);
-const FOREIGN_AFTER = new RegExp(`^\\s*(?:${FOREIGN})\\b`);
+const FOREIGN_AFTER = new RegExp(`^\\s*(?:(?:/\\s?|per |a )(?:year|annum|hour|hr)|annually)?\\s*\\(?(?:in )?(?:${FOREIGN})\\b`);
+/** "$130,500 AUD base with on-target earnings at $217,500", "Canada: $140,000": still the other country's dollars, unless USD follows. */
+const FOREIGN_NEAR = new RegExp(`\\b(?:${FOREIGN})\\b[^.$:]{0,40}$|\\bCanad(?:a|ian)(?: (?:only|range|residents))?\\s*:\\s*$`);
+const DOLLARS_AFTER = /^\s*\(?USD\b/;
 /** A label that starts afresh: "relocation assistance Salary: $180,000" is a salary, not relocation money. */
 const PAY_LABEL = /.*\b(?:salary(?: and bonus)?|compensation|pay range|base pay|hourly rate)\b/i;
 /** Words near an amount that say it is pay. */
@@ -89,9 +92,9 @@ export function parsePay(text: string): Pay | null {
       const after = t.slice(m.index + m[0].length, m.index + m[0].length + 40);
       // "Pay & bonuses: $28 - $38/hour" is pay: nothing else is stated by the hour.
       if ((NOT_PAY.test(before.replace(PAY_LABEL, '')) && !HOURLY_WORDS.test(after)) || NOT_PAY_BEFORE.test(before.replace(PAY_LABEL, '')) || NOT_PAY_AFTER.test(after)) continue;
-      if (FOREIGN_BEFORE.test(before) || FOREIGN_AFTER.test(after)) continue;
-      // "$90,000 and $110,000" are two amounts unless "between" comes first.
-      if (!single && /\sand\s*\$?[\d,.]+\s?k?$/i.test(m[0]) && !/\bbetween\s*$/i.test(before)) continue;
+      if (FOREIGN_BEFORE.test(before) || FOREIGN_AFTER.test(after) || (FOREIGN_NEAR.test(before) && !DOLLARS_AFTER.test(after))) continue;
+      // "$90,000 and $110,000" are two amounts unless "between" (or "ranges from") comes first.
+      if (!single && /(?:\sand|&)\s*\$?\s?[\d,.]+\s?k?$/i.test(m[0]) && !/\b(?:between|ranges?\s+from)\s*$/i.test(before)) continue;
       let a = amount(m[1]!);
       let b = single ? a : amount(m[3]!);
       if (a === null || b === null) continue;
@@ -100,7 +103,7 @@ export function parsePay(text: string): Pay | null {
       // "$170 - $190k": the first shares the second's.
       if (!single && /[kK]/.test(m[3]!) && !/[kK]/.test(m[1]!) && a < 1000 && a * 1000 <= b) a *= 1000;
       // One end of a range that could not be read is not the pay.
-      if (single && (/^\s*(?:-|–|—)\s*\$?\d/.test(after) || /\d\s*(?:-|–|—|to)\s*$/i.test(before))) continue;
+      if (single && (/^(?:\/\s?(?:hour|hr|year|yr)(?=\s*to\s*\$))?\s*(?:USD\s*)?(?:-|–|—|\.?to\b|(?:and|&)(?=\s*\$\s?[\d,.]+\s?k?\s*\(?(?:CAD|AUD)\b))\s*(?:C|CA|CAD)?\s*\$?\s?\d/i.test(after) || /\d\s*(?:-|–|—|to)\s*$/i.test(before))) continue;
       // The unit may follow the first end only: "$25/hr - $30".
       const unit = single ? '' : (m[2] ?? '').replace(/^\s*USD\s*$/, '');
       if (noUnit) {
