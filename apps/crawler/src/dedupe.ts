@@ -1,12 +1,13 @@
 import { normalizeCompany } from '@applypilot/core/discovery/dedupe.ts';
 import { normalizeTitle } from '@applypilot/core/discovery/normalize.ts';
 import { cleanLocation } from './crawl.ts';
+import { tidyTitle } from './title.ts';
 import type { IndexedJob } from './types.ts';
 
-/** Same company, same title, same places: one job, whichever board (or boards) listed it. */
+/** Same company, same title (job numbers aside), same places: one job, whichever board (or boards) listed it. */
 export function sameJobKey(j: Pick<IndexedJob, 'company' | 'title' | 'locations'>): string {
   const places = [...new Set(j.locations.map((l) => cleanLocation(l).toLowerCase()).filter(Boolean))].sort().join(';');
-  return `${normalizeCompany(j.company)}|${normalizeTitle(j.title)}|${places}`;
+  return `${normalizeCompany(j.company)}|${normalizeTitle(tidyTitle(j.title))}|${places}`;
 }
 
 /** The copy worth keeping: the one with the fuller description (a better match), then the one seen first. */
