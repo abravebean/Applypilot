@@ -110,6 +110,79 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('never replaces what she typed or chose herself, also when Fill is pressed again', async () => {
+    const page = await open('greenhouse.html', ready);
+    await page.locator('#first_name').pressSequentially('Mari');
+    await page.locator('#q_spon').focus();
+    await page.keyboard.press('ArrowDown');
+    const chosen = await page.$eval('#q_spon', (s: HTMLSelectElement) => s.selectedOptions[0]!.text);
+    expect(chosen).not.toBe('No'); // her saved answer is No
+    const fillAndRead = async () => {
+      await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+      expect(await page.inputValue('#first_name')).toBe('Mari');
+      expect(await page.$eval('#q_spon', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe(chosen);
+      expect(await page.inputValue('#email')).toBe('maria.lopez@example.com');
+    };
+    await fillButton(page).click();
+    await fillAndRead();
+    expect(await page.getByText(/^Kept 2 answers you had already entered/).count()).toBe(1);
+    await page.getByRole('button', { name: 'Close' }).click();
+    // What the filler wrote is not hers: a second press fills it again, and still keeps the two.
+    await fillButton(page).click();
+    await fillAndRead();
+    expect(await page.getByText(/^Kept 2 answers you had already entered/).count()).toBe(1);
+    // A box she emptied again is filled.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.locator('#first_name').click({ clickCount: 3 });
+    await page.keyboard.press('Backspace');
+    await fillButton(page).click();
+    await expect.poll(() => page.inputValue('#first_name')).toBe('Maria');
+    await page.close();
+  });
+
+  it('keeps a radio she chose, and its own ticks do not count as hers', async () => {
+    const page = await open('lever.html', ready);
+    const radio = page.locator('input[type="radio"]').last();
+    await radio.click();
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await radio.isChecked()).toBe(true);
+    expect(await page.getByText(/^Kept 1 answer you had already entered/).count()).toBe(1);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.getByText(/^Kept 1 answer you had already entered/).count()).toBe(1);
+    await page.close();
+  });
+
+  it('clears the orange outline once she answers the question', async () => {
+    const page = await open('unknown-question.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.locator('#bug[data-applypilot-left]').count()).toBe(1);
+    await page.locator('#bug').pressSequentially('A date off by one');
+    expect(await page.locator('#bug[data-applypilot-left]').count()).toBe(0);
+    // Pressing Fill again keeps her words and no longer asks for them.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.inputValue('#bug')).toBe('A date off by one');
+    expect(await page.getByText(/need(s)? you/).count()).toBe(0);
+    await page.close();
+  });
+
+  it('keeps the option she picked in a type-to-search drop-down', async () => {
+    const page = await open('greenhouse-remix.html', ready);
+    await page.locator('#q_auth').click();
+    await page.getByRole('option', { name: 'No', exact: true }).first().click();
+    const value = (sel: string) => page.$eval(sel, (i) => (i.closest('.combo') as HTMLElement).dataset['value'] ?? '');
+    expect(await value('#q_auth')).toBe('No'); // her saved answer is Yes
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 20_000 }).toBe(1);
+    expect(await value('#q_auth')).toBe('No');
+    expect(await value('#country')).toBe('United States +1');
+    await page.close();
+  });
+
   it('picks options in type-to-search drop-downs only when one clearly is her answer', async () => {
     const page = await open('greenhouse-remix.html', ready);
     await fillButton(page).click();

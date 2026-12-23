@@ -15,6 +15,8 @@ export interface FillInput {
 
 export interface FillReport {
   filled: Array<{ label: string; value: string }>;
+  /** Questions the person had already answered on the page: left exactly as they were. */
+  kept: string[];
   /** Questions left for the person, with why. */
   forYou: Array<{ label: string; reason: string }>;
   notes: string[];
@@ -33,12 +35,56 @@ function markForPerson(field: ScannedField): void {
   }
 }
 
+function clearMark(el: HTMLElement): void {
+  el.removeAttribute(MARK);
+  el.style.outline = '';
+  el.style.outlineOffset = '';
+}
+
 function clearMarks(): void {
-  for (const el of document.querySelectorAll<HTMLElement>(`[${MARK}]`)) {
-    el.removeAttribute(MARK);
-    el.style.outline = '';
-    el.style.outlineOffset = '';
-  }
+  for (const el of document.querySelectorAll<HTMLElement>(`[${MARK}]`)) clearMark(el);
+}
+
+/** Inputs the person changed themselves, and drop-downs they picked an option in. */
+const touched = new WeakSet<Element>();
+const picked = new WeakSet<Element>();
+/** True while the filler itself ticks a box: a click made by a script still sends a "trusted" change. */
+let ticking = false;
+
+/**
+ * Remembers which answers the person gave on this page, so pressing Fill (again) never replaces them. Only events
+ * from a real key press, click or browser autofill count; values the filler or the page's own code set do not.
+ */
+export function watchPerson(): void {
+  const changed = (e: Event) => {
+    if (!e.isTrusted || ticking || !(e.target instanceof Element)) return;
+    touched.add(e.target);
+    // Their answer clears the "needs you" outline.
+    const box = e.target.closest<HTMLElement>(`[${MARK}]`);
+    if (box) clearMark(box);
+  };
+  document.addEventListener('input', changed, true);
+  document.addEventListener('change', changed, true);
+  const pickedOption = (e: Event) => {
+    const input = document.activeElement;
+    if (!e.isTrusted || !input) return;
+    const byMouse = e.type === 'mousedown' && e.target instanceof Element && e.target.closest('[role="option"]');
+    const byKey = e instanceof KeyboardEvent && e.key === 'Enter' && input.getAttribute('aria-expanded') === 'true';
+    if (byMouse || byKey) picked.add(input);
+  };
+  // Pressing down, not clicking: many lists close on the press, so a click never reaches the option.
+  document.addEventListener('mousedown', pickedOption, true);
+  document.addEventListener('keydown', pickedOption, true);
+}
+
+/** The person has answered this question on the page. A box they emptied again counts as not answered. */
+function answeredByPerson(field: ScannedField): boolean {
+  const els = [...document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)];
+  if (els.some((el) => picked.has(el))) return true;
+  if (!els.some((el) => touched.has(el))) return false;
+  // One box alone: unticking it is an answer too.
+  if (els.length === 1 && els[0]!.type === 'checkbox') return true;
+  return els.some((el) => (el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
 }
 
 /** Sets a value so page frameworks (React and others) see it, as if typed. */
@@ -50,7 +96,14 @@ function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 }
 
 function setChecked(el: HTMLInputElement, on: boolean): void {
-  if (el.checked !== on) el.click(); // a click fires the events the page listens for
+  if (el.checked !== on) {
+    ticking = true;
+    try {
+      el.click(); // a click fires the events the page listens for
+    } finally {
+      ticking = false;
+    }
+  }
   if (el.checked !== on) throw new Error('checkbox did not change');
 }
 
@@ -152,8 +205,12 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], forYou: [], notes: [] };
-  const fields = scanForm();
+  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [] };
+  const fields = scanForm().filter((f) => {
+    if (!answeredByPerson(f)) return true;
+    report.kept.push(f.label);
+    return false;
+  });
   for (const f of fields) if (f.combobox) f.options = await comboOptions(document.querySelector<HTMLInputElement>(`[data-aab-id="${f.id}"]`)!);
   for (const field of fields) {
     const answer = answerField(field, input.ctx);
