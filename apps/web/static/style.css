@@ -843,7 +843,7 @@ details.report summary::-webkit-details-marker { display: none; }
   .hero-band { padding: 20px 0 28px; }
   .hero h1 { font-size: 30px; }
   .hero .lede { font-size: 16px; }
-  .hero-links { display: none; }
+  .hero .hero-links { display: none; }
   .tl-more { display: none; } .tl-short { display: inline; }
   .promo { padding: 14px 16px; } .promo p { display: none; }
   body.filters-open .filters { display: block; position: fixed; inset: auto 0 0 0; top: 12vh; z-index: 50; max-height: none; overflow: auto; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(15,23,42,.35); padding-bottom: 24px; }
@@ -1003,3 +1003,7 @@ details.report summary::-webkit-details-marker { display: none; }
 .more summary { padding: 14px 0; cursor: pointer; }
 .more summary h2 { display: inline; margin: 0; font-size: 16px; }
 .more p { margin: 0 0 16px; }
+
+/* Links between a landing page and its cities or roles: one line that wraps, not columns */
+p.browse-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; font-size: 14px; }
+p.browse-grid span { color: var(--ink-2); }
