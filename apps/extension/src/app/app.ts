@@ -1,9 +1,10 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
+import type { RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
-import { chromeKV, deleteAllData, type KV } from '../store.ts';
+import { chromeKV, deleteAllData, KEYS, type KV } from '../store.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
 /**
@@ -229,6 +230,7 @@ async function wizardSubmit(form: HTMLFormElement) {
 // ---------------------------------------------------------------- settings
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
+  const kept = Object.entries((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});
   title('Fill button', 'Your details for filling company application forms.');
   return `<div class="grid two-col">
     <div class="card card-pad">
@@ -252,7 +254,17 @@ async function viewSettings(): Promise<string> {
         ${yesNoFields((q) => (s.answers as Record<string, unknown>)[q.key])}
     </div>
     <button class="btn btn-primary" type="submit">Save answers</button>
-  </form>`;
+  </form>
+  <div class="card card-pad" data-remembered>
+    <div class="card-head"><h2>Remembered answers</h2></div>
+    ${
+      kept.length
+        ? `<p class="subtle">Filled only when a form asks the same question in the same words.</p><ul class="plain">${kept
+            .map(([k, r]) => `<li><b>${esc(r.label)}</b> ${esc(r.value)} <button class="btn btn-ghost" type="button" data-forget="${esc(k)}" aria-label="Remove: ${esc(r.label)}">Remove</button></li>`)
+            .join('')}</ul>`
+        : '<p class="subtle">None yet. When a form asks something not covered above, answer it there and press “Remember my answers”.</p>'
+    }
+  </div>`;
 }
 
 /** Saves the Fill page's answers; the resume and everything else stay as they are. */
@@ -284,13 +296,18 @@ async function render() {
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget]');
   if (!t) return;
   const d = t.dataset;
   try {
     if (d['wizBack'] !== undefined) {
       wiz.step = Math.max(1, wiz.step - 1);
       await render();
+    } else if (d['forget'] !== undefined) {
+      const { [d['forget']]: _, ...rest } = (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {};
+      await kv.set(KEYS.remembered, rest);
+      await render();
+      toast('Removed');
     } else if (d['redoSetup'] !== undefined) {
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {

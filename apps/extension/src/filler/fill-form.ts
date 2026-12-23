@@ -1,3 +1,4 @@
+import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -11,6 +12,8 @@ export interface FillInput {
   ctx: AnswerContext;
   /** Files by answer key: "resume", "cover_letter". */
   files: Partial<Record<string, File>>;
+  /** Answers they asked to keep, used for the same question only. */
+  remembered?: RememberedAnswers | undefined;
 }
 
 export interface FillReport {
@@ -22,6 +25,8 @@ export interface FillReport {
   notes: string[];
   /** The resume went into a file box. (Pages often remove the box afterwards, so it can't be checked later.) */
   resumeAttached: boolean;
+  /** Questions left for the person whose answer can be kept for the next form. */
+  canRemember: ScannedField[];
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -99,6 +104,24 @@ function answeredByPerson(field: ScannedField): boolean {
   // One box alone: unticking it is an answer too.
   if (els.length === 1 && els[0]!.type === 'checkbox') return true;
   return els.some((el) => (el instanceof HTMLButtonElement ? buttonChosen(el) : el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
+}
+
+/** What the person answered to this question on the page, as text. Null when they haven't. */
+export function personAnswer(field: ScannedField): string | null {
+  if (!answeredByPerson(field)) return null;
+  const els = [...document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)];
+  const el = els[0]!;
+  let value: string | null | undefined;
+  if (field.combobox) {
+    // The page shows the pick beside the box and empties the box itself (react-select), or leaves it in the box.
+    const shown = el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="singleValue"]');
+    value = shown?.textContent ?? el.value;
+  } else if (field.type === 'radio') {
+    const chosen = els.find((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
+    value = chosen && optionText(chosen);
+  } else if (el instanceof HTMLSelectElement) value = el.selectedOptions[0]?.text;
+  else value = el.value;
+  return value?.trim() || null;
 }
 
 /** Sets a value so page frameworks (React and others) see it, as if typed. */
@@ -241,7 +264,7 @@ const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.valu
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false };
+  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [] };
   const fields = scanForm().filter((f) => {
     if (!answeredByPerson(f)) return true;
     report.kept.push(f.label);
@@ -250,11 +273,14 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   for (const f of fields) if (f.combobox) f.options = await comboOptions(document.querySelector<HTMLInputElement>(`[data-aab-id="${f.id}"]`)!);
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
   for (const field of fields) {
-    const answer = answerField(field, input.ctx);
+    let answer = answerField(field, input.ctx);
+    // Not covered by setup: what they answered to this same question before, if they asked to keep it.
+    if (answer.kind === 'unknown' || (answer.kind === 'skip' && !answer.key)) answer = rememberedAnswer(field, input.remembered) ?? answer;
     if (answer.kind === 'skip') continue;
     if (answer.kind === 'unknown') {
       if (field.required) {
         report.forYou.push({ label: field.label, reason: answer.reason });
+        if (canRemember(field)) report.canRemember.push(field);
         markForPerson(field);
       }
       continue;

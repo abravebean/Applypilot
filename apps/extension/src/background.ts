@@ -1,10 +1,11 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { remember, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { markApplied } from './applications.ts';
 import { fillPayload } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
-import { chromeKV } from './store.ts';
+import { chromeKV, KEYS } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
@@ -40,7 +41,7 @@ chrome.runtime.onInstalled.addListener(async (d) => {
 if (DEV) watchForNewBuild();
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
   if (msg.type === 'ap-site-fill') {
@@ -64,6 +65,18 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
       () => reply({ ok: true }),
       (e: Error) => reply({ ok: false, error: e.message }),
     );
+    return true;
+  }
+  // "Remember my answers" on the filler's panel: only questions and answers as text; core decides which may be kept.
+  if (msg.type === 'ap-remember' && Array.isArray(msg.answers)) {
+    const answers = msg.answers.slice(0, 50).filter((a): a is { label: string; value: string } => typeof a?.label === 'string' && typeof a?.value === 'string');
+    chromeKV
+      .get<RememberedAnswers>(KEYS.remembered)
+      .then((saved) => chromeKV.set(KEYS.remembered, remember(saved ?? {}, answers)))
+      .then(
+        () => reply({ ok: true }),
+        (e: Error) => reply({ ok: false, error: e.message }),
+      );
     return true;
   }
   if (msg.type === 'ap-open-setup') void openApp('#/setup');

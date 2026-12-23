@@ -223,14 +223,32 @@ describe('extension, end to end', () => {
     expect(await page.inputValue('[name=start-0]')).toBe('2019');
     expect(await page.inputValue('[name=end-0]')).toBe('2024');
     expect(await page.textContent('[data-education]')).toBe("On forms: School: State University · Degree: Bachelor's · Field of study: Nursing");
+    expect(await page.inputValue('[name=summary]')).toBe(''); // optional, so setup must finish without one
     await page.click('form[data-wiz="2"] button[type=submit]');
     await page.waitForSelector('form[data-wiz="3"]');
+    for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['relative', 'no'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
+    await page.check('[name=arr][value=onsite]');
+    await page.click('form[data-wiz="3"] button[type=submit]');
+    await page.waitForSelector('text=Ready to fill');
+    const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { master: { experience: Array<{ start: string }> } } };
+    expect(setup.master.experience[0]!.start).toBe('2019');
+  });
+
+  it('lists the answers she asked to keep, and removes one', async () => {
+    const at = '2026-12-23T00:00:00.000Z';
+    await page.evaluate((r) => chrome.storage.local.set({ remembered: r }), { 'do you own a car': { label: 'Do you own a car?', value: 'Yes', at }, 'typing speed': { label: 'Typing <b>speed</b>', value: '80', at } });
+    await page.reload();
+    const card = page.locator('[data-remembered]');
+    await card.getByText('Do you own a car?').waitFor();
+    expect(await card.textContent()).toContain('Typing <b>speed</b>');
+    await card.getByRole('button', { name: 'Remove: Do you own a car?' }).click();
+    await page.getByText('Removed').waitFor();
+    expect(await card.textContent()).not.toContain('Do you own a car?');
+    expect(Object.keys(((await page.evaluate(() => chrome.storage.local.get('remembered'))) as { remembered: object }).remembered)).toEqual(['typing speed']);
   });
 
   it('says what is wrong with a file it cannot read', async () => {
-    await page.click('[data-wiz-back]');
-    await page.waitForSelector('form[data-wiz="2"]');
-    await page.click('[data-wiz-back]');
+    await page.click('[data-redo-setup]');
     await page.waitForSelector('form[data-wiz="1"]');
     await page.setInputFiles('#drop input[type=file]', { name: 'resume.doc', mimeType: 'application/msword', buffer: Buffer.from('\u00d0\u00cf old Word file') });
     await page.click('form[data-wiz="1"] button[type=submit]');

@@ -1,10 +1,11 @@
 import type { BotConfig } from '@applypilot/core/config/types.ts';
 import { postingKey } from '@applypilot/core/apply/application-id.ts';
+import type { RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import type { SourceName } from '@applypilot/core/discovery/types.ts';
 import { coverLetterFileName, writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
 import { renderCoverLetterPdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { getConfig } from './profile.ts';
-import { getApplications, getJobs, type KV, type StoredJob } from './store.ts';
+import { getApplications, getJobs, KEYS, type KV, type StoredJob } from './store.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
 
 /**
@@ -80,6 +81,8 @@ export type FillPayload =
       appliedAt: string | null;
       resume: PayloadFile | null;
       coverLetter: { text: string; body: string; file: PayloadFile } | null;
+      /** Answers they asked to keep, from questions setup doesn't cover. */
+      remembered?: RememberedAnswers;
     };
 
 export function toBase64(bytes: Uint8Array): string {
@@ -127,5 +130,5 @@ export async function fillPayload(kv: KV, pageUrl: string): Promise<FillPayload>
       coverLetter = { ...letter, file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };
     }
   }
-  return { ...base, appliedAt: null, resume, coverLetter };
+  return { ...base, appliedAt: null, resume, coverLetter, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {} };
 }
