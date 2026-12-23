@@ -271,6 +271,12 @@ const ITEM_PLACE = /^(remote|hybrid|on-?site|in[- ]office|usa?|u\.s\.a?\.?|unite
 const ITEM_PAY = /[$€£%]|\b\d[\d,.]*\s?k\b|\b(per|an?) (hour|year|month|week|annum)\b|\b(hourly|annually|annual|salary|salaried|usd|doe)\b/i;
 const ITEM_TIME =
   /\b\d{1,2}(:\d{2})?\s?(a\.?m\.?|p\.?m\.?)\b|\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?s?\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b|\b(shifts?|weekends?|weekdays?|nights?|evenings?|overnights?|holidays?|full[- ]time|part[- ]time)\b/i;
+/**
+ * A count of something, the way an employer sums itself up: "150+ countries", "10M+ users", "3,000 employees",
+ * "1 million merchants", "Fortune 500 companies", "Top 10 fintech". A number that is part of a name ("5G", "3D
+ * Printing", "Python 3", "ISO 27001") is not a count.
+ */
+const ITEM_COUNT = /^(?:(?:fortune|top)\s+)?\d[\d,.]*(?:\s?(?:k|m|mm|b|bn|million|billion|thousand))?\+?(?:\s|$)/i;
 const STATE_FULL = new Set(Object.values(STATE_NAMES).map((n) => n.toLowerCase()));
 
 /**
@@ -289,7 +295,7 @@ function listItems(line: string): string[] {
     const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
     const words = t.split(/\s+/);
     if (!/^[A-Z0-9]/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase())) || VERB_START.has(words[0]!.toLowerCase())) continue;
-    if (!/[A-Za-z]{2}/.test(t) || ITEM_PLACE.test(t) || STATE_FULL.has(t.toLowerCase()) || ITEM_PAY.test(t) || ITEM_TIME.test(t)) continue;
+    if (!/[A-Za-z]{2}/.test(t) || ITEM_PLACE.test(t) || STATE_FULL.has(t.toLowerCase()) || ITEM_PAY.test(t) || ITEM_TIME.test(t) || ITEM_COUNT.test(t)) continue;
     out.push(t);
   }
   return out;
