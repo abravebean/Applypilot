@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More resume designs read right**: section names in the margin, spaced-out letters, tables, icons and side-by-side sections.
 - **Search by the name you use.** "Warehouse worker", "bank teller" or "teacher's aide" also find what employers call the job.
 - **Share a job** from its page, and add the site to your phone's home screen like an app.
 - Fewer jobs from other countries slip into the US list.
