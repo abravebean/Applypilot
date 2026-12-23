@@ -729,7 +729,8 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     const items: string[] = [];
     // Dates or a GPA join the school line above them in this section, never one in another section.
     let last: MasterResume['education'][number] | null = null;
-    for (const item of run.length ? itemsOf(run) : []) {
+    const found = run.length ? itemsOf(run) : [];
+    for (const [n, item] of found.entries()) {
       // Columns ("State University | 2019") stay apart, as in the resume's own layout.
       const text = item.header;
       if (section === 'education' && last && EDU_DETAIL.test(text)) {
@@ -740,8 +741,11 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
       const isSchool = /\b(college|university|institute|academy|school|bootcamp|polytechnic|universit[eéy]|bachelor|master'?s|ph\.?d|doctorate|diploma|mba)\b/i.test(text);
       // Under a certifications heading every other line is one ("BLS", "CDL Class A"), with or without the word.
       // Under education, so is a line that names a known license or certification and no degree.
+      // One with its own line of dates is a course taken, and keeps them.
+      const dated = section === 'education' && !!found[n + 1] && EDU_DETAIL.test(found[n + 1]!.header);
       const isCert =
         !isSchool &&
+        !dated &&
         (section === 'certifications' || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);
       else {

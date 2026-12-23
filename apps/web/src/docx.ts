@@ -4,7 +4,7 @@
  * points get their mark back, tabs and table cells stay columns, and each line knows its style, so a heading is known
  * by its look.
  */
-import { headingOf } from '@applypilot/core/onboard/headings.ts';
+import { headingOf, SKILL_GROUP } from '@applypilot/core/onboard/headings.ts';
 import { textLines, type ResumeLine } from '@applypilot/core/onboard/parse-resume.ts';
 
 const u16 = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
@@ -142,10 +142,13 @@ function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine
       const own = boxes.reduce((s, b) => s.replace(b, ''), block);
       return [...paragraph(own, styles), ...boxes.flatMap((b) => blockLines(inside(b), styles))];
     }
-    return blocksOf(inside(block), 'tr').flatMap((row) => {
-      const cells = blocksOf(inside(row), 'tc').map((c) => blockLines(inside(c), styles)).filter((c) => c.length);
+    const rows = blocksOf(inside(block), 'tr').map((row) => blocksOf(inside(row), 'tc').map((c) => blockLines(inside(c), styles)).filter((c) => c.length));
+    // "Networking | Cisco, VPN" in one row says that "Tools | ServiceNow" in another is a group of skills, not a section named Tools.
+    const label = (c: ResumeLine[]) => c.length === 1 && c[0]!.text.length <= 40 && !/[,\d]/.test(c[0]!.text);
+    const grouped = rows.some((r) => r.length === 2 && label(r[0]!) && !headingOf(r[0]![0]!) && /,/.test(r[1]![0]!.text));
+    return rows.flatMap((cells) => {
       // A sidebar, or headings beside their text: one column after the other, contact details without a heading first.
-      const headed = (c: ResumeLine[]) => c.some((l) => l.heading || headingOf(l));
+      const headed = (c: ResumeLine[]) => c.some((l) => l.heading || (headingOf(l) && !(grouped && SKILL_GROUP.test(l.text))));
       if (cells.length < 2) return cells.flat();
       if (cells.some(headed)) {
         const contact = cells.filter((c) => !headed(c) && c.some((l) => /\S@\S/.test(l.text)));
