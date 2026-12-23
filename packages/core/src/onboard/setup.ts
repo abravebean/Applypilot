@@ -3,6 +3,7 @@ import type { BotConfig } from '../config/types.ts';
 import type { TailorConfig } from '../tailoring/fit.ts';
 import { titleLooksRelevant } from '../discovery/normalize.ts';
 import { STATE_NAMES } from '../config/states.ts';
+import { educationFrom } from './education.ts';
 
 /**
  * Creates a profile for another person from their reviewed resume draft and the answers THEY gave.
@@ -104,6 +105,7 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
   const stateName = STATE_NAMES[state] ?? state;
   // The built-in QA title rules fit QA people; everyone else is matched on their own titles.
   const qa = s.targets.qaPreset ?? (s.targets.titles.length > 0 && s.targets.titles.every((t) => titleLooksRelevant(t)));
+  const education = educationFrom(s.master.education);
   const name = `${s.contact.firstName} ${s.contact.lastName}`.trim();
   return {
     'profile.yaml': {
@@ -192,6 +194,8 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
       },
       ...(typeof s.answers.willingToTravel === 'boolean' ? { travel: { willing: s.answers.willingToTravel } } : {}),
       ...(s.answers.howDidYouHear?.trim() ? { how_did_you_hear: { default: s.answers.howDidYouHear.trim() } } : {}),
+      // From their own resume lines, and only where those are clear.
+      ...(Object.keys(education).length ? { education } : {}),
       experience: {
         years_qa_text: `${s.experienceYears} years`,
         years_qa_for_ranges: s.experienceYears,
