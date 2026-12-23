@@ -28,7 +28,7 @@ const MONEY = String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?\s?[kK]?`;
 const UNIT = String.raw`(\s*(?:USD|\/?\s?hr\b|\/\s?(?:hour|yr|year|h)\b|per\s+(?:hour|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
 const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
-const HOURLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:hr|hour)|hr\b|per\s+hour|an\s+hour|hourly|\/h\b)/i;
+const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|hour)|hr\b|per\s+(?:hour|hr\b)|an\s+hour|hourly|\/h\b)/i;
 const YEARLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|annually|a\s+year)/i;
 /** "Hourly range: $30.00-$35.00": the unit comes first. */
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
@@ -48,6 +48,27 @@ const PAY_LABEL = /.*\b(?:salary(?: and bonus)?|compensation|pay range|base pay|
 /** Words near an amount that say it is pay. */
 const PAY_WORDS = /(salary|pay|compensation|wage|base|rate|range|ote|earn)[^.$]{0,40}$/i;
 
+/**
+ * "Pay Range $20—$24 USD", "Pay: $27.70": pay with no unit, common for shift work. Nobody is paid $24 a year, so it is
+ * by the hour. But "$55 - $65" may be thousands, so a whole-dollar amount must be small, or the posting must speak of
+ * hourly pay somewhere, or it is Greenhouse's own pay field ("$47—$60 USD"), which holds full amounts. A unit it does name ("$40 per visit") is never read as an hour.
+ */
+const NO_UNIT = { lo: 10, whole: 45, exact: 150 };
+const PAY_NAMED = String.raw`\b(?:pay|salary|compensation|wages?|(?:base|hourly|starting|pay)\s+(?:rate|range))\b`;
+const RANGE_LABEL = new RegExp(String.raw`${PAY_NAMED}[^.$]{0,45}$`, 'i');
+const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-])?\s*$`, 'i');
+const SAYS_HOURLY = /\b(?:hourly|per hour|an hour|non-?exempt)\b/i;
+const GREENHOUSE_FIELD = /^\$\d+(?:\.\d+)?—\$\d+(?:\.\d+)?$/;
+const NOT_AN_HOUR = /^\s?\d{3}\b|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket)|^[^.$\d]{0,25}(?:\b(?:per|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
+const NOT_WAGES = /\b(?:(?:patients?|members?|customers?|clients?|you(?:['’]ll)?) pay|per|run rate|lunch|meal|diem|mileage|differential|premium|co-?pay|fee|discount|tips?|additional|extra|save)\b[^.$]{0,45}$/i;
+
+function hourlyWithoutUnit(before: string, said: string, after: string, a: number, b: number, single: boolean, text: string): boolean {
+  if (a < NO_UNIT.lo || b < a || b > a * 3) return false;
+  if (!(single ? SINGLE_LABEL : RANGE_LABEL).test(before) || NOT_WAGES.test(before) || NOT_AN_HOUR.test(after)) return false;
+  const exact = !Number.isInteger(a) || !Number.isInteger(b) || (GREENHOUSE_FIELD.test(said.trim()) && /^\s?USD\b/.test(after));
+  return b <= (exact || SAYS_HOURLY.test(text) ? NO_UNIT.exact : NO_UNIT.whole);
+}
+
 function period(before: string, after: string, values: number[]): 'year' | 'hour' | null {
   if (HOURLY_WORDS.test(after)) return values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi) ? 'hour' : null;
   if (OTHER_UNIT.test(after)) return null;
@@ -61,11 +82,11 @@ function period(before: string, after: string, values: number[]): 'year' | 'hour
 export function parsePay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$');
-  const pick = (re: RegExp, single: boolean): Pay | null => {
+  const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {
     re.lastIndex = 0;
     for (let m = re.exec(t); m; m = re.exec(t)) {
       const before = t.slice(Math.max(0, m.index - 60), m.index);
-      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 20);
+      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 40);
       // "Pay & bonuses: $28 - $38/hour" is pay: nothing else is stated by the hour.
       if ((NOT_PAY.test(before.replace(PAY_LABEL, '')) && !HOURLY_WORDS.test(after)) || NOT_PAY_BEFORE.test(before.replace(PAY_LABEL, '')) || NOT_PAY_AFTER.test(after)) continue;
       if (FOREIGN_BEFORE.test(before) || FOREIGN_AFTER.test(after)) continue;
@@ -82,6 +103,10 @@ export function parsePay(text: string): Pay | null {
       if (single && (/^\s*(?:-|–|—)\s*\$?\d/.test(after) || /\d\s*(?:-|–|—|to)\s*$/i.test(before))) continue;
       // The unit may follow the first end only: "$25/hr - $30".
       const unit = single ? '' : (m[2] ?? '').replace(/^\s*USD\s*$/, '');
+      if (noUnit) {
+        if (!unit && !/[kK]$/.test(m[0]) && hourlyWithoutUnit(before, m[0], after, a, b, single, t)) return { min: a, max: b, period: 'hour', currency: 'USD' };
+        continue;
+      }
       const p = period(before, unit || after, [a, b]);
       if (!p || b < a) continue;
       // A lone amount must be labelled as pay, or say it's hourly, to count.
@@ -90,7 +115,7 @@ export function parsePay(text: string): Pay | null {
     }
     return null;
   };
-  return pick(RANGE, false) ?? pick(SINGLE, true);
+  return pick(RANGE, false) ?? pick(SINGLE, true) ?? pick(RANGE, false, true) ?? pick(SINGLE, true, true);
 }
 
 /**
