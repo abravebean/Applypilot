@@ -70,6 +70,9 @@ const RUNS_INTO_CITY = /\s([A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\s*[A-Z]{2})$/;
 const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(',')[0]!);
 
 export function splitParts(s: string): string[] {
+  // "Blue Bottle Coffee / Oakland, CA / Mar 2021": a slash is a separator only when a city stands between slashes ("Server / Bartender" is one title).
+  const slashed = s.split(/\s+\/(?:\s+|$)/);
+  if (slashed.length > 1 && slashed.some((p) => isCity(p.trim()))) return slashed.flatMap((p) => (p.trim() ? splitParts(p) : []));
   return s
     .split(/\s*[|•·]\s*|\s+[–—-]\s+|\s{2,}/)
     .map((p) => p.trim().replace(/[,;]$/, ''))
@@ -184,6 +187,7 @@ export function itemsOf(lines: ResumeLine[]): Item[] {
   const left = Math.min(...lines.map((l) => l.x));
   const usesGlyphs = lines.some((l) => BULLET.test(l.text));
   const out: Item[] = [];
+  let pointAt = left;
   for (const line of lines) {
     const glyph = BULLET.test(line.text);
     const text = line.text.replace(BULLET, '').trim();
@@ -195,7 +199,9 @@ export function itemsOf(lines: ResumeLine[]): Item[] {
     const starts = glyph || (dates && (line.cells || !line.continues)) || isSubheading(text);
     // "... before the deadline in" + "March 2020": a point cut off mid-phrase goes on, even with a date.
     const cutOff = !!prev?.bullet && !glyph && !line.cells && text.split(' ').length <= 6 && carriesOn(prev.text, 'X');
-    const joins = cutOff || !!prev && !starts && !line.cells && !(prev!.dates && !prev!.bullet) && (line.continues || (prev!.bullet && (usesGlyphs ? indented || carriesOn(prev.text, text) : /^[a-z0-9(,&]/.test(text))));
+    const joins = cutOff || !!prev && !starts && !line.cells && !(prev!.dates && !prev!.bullet) && (line.continues || (prev!.bullet && (usesGlyphs ? (indented && line.x < pointAt + 45) || carriesOn(prev.text, text) : /^[a-z0-9(,&]/.test(text))));
+    // The rest of a point stands just right of its bullet; a line far to the right of it is a centered title.
+    if (glyph) pointAt = line.x;
     if (joins && prev) {
       prev.text = rejoin(prev.text, text);
       prev.header = rejoin(prev.header, text);

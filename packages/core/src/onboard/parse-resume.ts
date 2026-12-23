@@ -63,7 +63,7 @@ interface PdfItem {
  * person's name stands over the right one.
  */
 export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
-  const { getDocumentProxy } = await import('unpdf');
+  const { getDocumentProxy, getResolvedPDFJS } = await import('unpdf');
   const doc = await getDocumentProxy(pdf);
   const lines: ResumeLine[] = [];
   let left: PdfLine[] = [];
@@ -76,24 +76,50 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
     right = [];
   };
   let split: number | null = null;
+  let margin: number | null = null;
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
     const byY = new Map<number, PdfItem[]>();
-    for (const item of content.items as Array<{ str?: string; transform?: number[]; height?: number; width?: number; fontName?: string }>) {
+    const items = content.items as Array<{ str?: string; transform?: number[]; height?: number; width?: number; fontName?: string }>;
+    if (items.some((i) => isSpaced(i.str ?? ''))) {
+      const { OPS } = await getResolvedPDFJS();
+      const { fnArray, argsArray } = await page.getOperatorList();
+      const drawn = fnArray.map((fn, i) => (fn === OPS.showText ? (argsArray[i]![0] as Array<{ unicode?: string } | number>).map((g) => (typeof g === 'object' ? (g?.unicode ?? '') : '')).join('') : '')).join('');
+      const close = unspacer(drawn);
+      for (const i of items) if (isSpaced(i.str ?? '')) i.str = close(i.str!);
+    }
+    for (const item of items) {
+      if (item.str) item.str = item.str.replace(ICON, (_, at: number) => (item.str!.slice(0, at).trim() ? ' | ' : ''));
       if (!item.str?.trim() || !item.transform) continue;
       const y = Math.round(item.transform[5]! / 2) * 2; // items on one baseline differ by a fraction of a point
       const row = byY.get(y) ?? [];
       row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0, width: item.width ?? 0, font: item.fontName ?? '' });
       byY.set(y, row);
     }
-    const rows = [...byY.keys()].sort((a, b) => b - a).map((y) => byY.get(y)!.sort((a, b) => a.x - b.x));
+    const ys = [...byY.keys()].sort((a, b) => b - a);
+    const rows = datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys);
+    // "Education | Skills | Languages" side by side at the foot of the page: each is read whole, after what stands above.
+    const foot = sideBySide(rows);
+    if (foot) {
+      flush();
+      split = null;
+      margin = null;
+      const above = rows.slice(0, foot.row);
+      lines.push(...joined(above.map(lineOf)));
+      foot.starts.forEach((x, i) => {
+        const until = foot.starts[i + 1] ?? Infinity;
+        lines.push(...joined(rows.slice(foot.row).flatMap((row) => { const own = row.filter((r) => r.x >= x && r.x < until); return own.length ? [lineOf(own)] : []; })));
+      });
+      continue;
+    }
     // A later page keeps the columns of the one before when nothing on it crosses them, so each column carries on.
     const before: number | null = split;
     split = gutter(rows) ?? (before !== null && !rows.some((row) => row.some((r) => crosses(r, before))) ? before : null);
     if (split === null || before === null || Math.abs(split - before) > 12) flush();
     if (split === null) {
-      lines.push(...joined(rows.map(lineOf)));
+      margin = labelMargin(rows, margin);
+      lines.push(...joined(margin === null ? rows.map(lineOf) : labelsFirst(rows, ys, margin)));
       continue;
     }
     const g = split;
@@ -112,6 +138,117 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   }
   flush();
   return lines;
+}
+
+/** Little pictures beside contact details and dates (an envelope, a pin, a calendar). Icon fonts use the private range; Word's own bullets there stay. */
+const ICON = /(?:[\u{1F000}-\u{1FAFF}\u2302\u2706\u2709\u260E\u260F\u{E000}-\u{F075}\u{F077}-\u{F0A6}\u{F0A9}-\u{F0B6}\u{F0B8}-\u{F0D7}\u{F0D9}-\u{F0FB}\u{F0FD}-\u{F8FF}]\uFE0F?\s*)+/gu;
+
+const MONTH_YEAR = '(?:[A-Z][a-z]{2,8}\\.? \\d{4}|\\d{1,2}/\\d{2,4}|\\d{4})';
+const OPEN_DATES = new RegExp(`^${MONTH_YEAR}\\s*[–—-](?:\\s*[A-Z][a-z]{2,8}\\.?)?$`);
+const DATES_ALONE = new RegExp(`^${MONTH_YEAR}\\s*[–—-]\\s*(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow)$`);
+const REST_OF_DATES = new RegExp(`^(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow)$`);
+
+/** "Mar 2021 –" over "Present" in a narrow column of dates is one range: put back together on its first line. */
+function datesWhole(rows: PdfItem[][], ys: number[]): PdfItem[][] {
+  rows.forEach((row, i) => {
+    const next = rows[i + 1];
+    if (!next || ys[i]! - ys[i + 1]! > 2 * row[0]!.size) return;
+    row.forEach((r) => {
+      if (!OPEN_DATES.test(r.str.trim())) return;
+      const k = next.findIndex((x) => Math.abs(x.x - r.x) < 3 && REST_OF_DATES.test(x.str.trim()));
+      if (k < 0) return;
+      r.str = `${r.str.trim()} ${next[k]!.str.trim()}`;
+      next.splice(k, 1);
+    });
+  });
+  // A row that held only the end of a date is gone; the rows keep their places in `ys`.
+  for (let i = rows.length - 1; i >= 0; i--) if (!rows[i]!.length) (rows.splice(i, 1), ys.splice(i, 1));
+  return rows;
+}
+
+/** Where a row of two or more section names side by side starts a stretch of columns that runs to the end of the page, under a part with none. */
+function sideBySide(rows: PdfItem[][]): { row: number; starts: number[] } | null {
+  for (let i = 1; i < rows.length; i++) {
+    const cells: PdfItem[][] = [];
+    rows[i]!.forEach((r, n, row) => (n === 0 || breaksAfter(row[n - 1]!, r) ? cells.push([r]) : cells.at(-1)!.push(r)));
+    if (cells.length < 2 || !cells.every(isHeading)) continue;
+    const starts = cells.map((c) => c[0]!.x - 2);
+    if (rows.slice(i).some((row) => row.some((r) => starts.slice(1).some((g) => crosses(r, g))))) return null;
+    // Under a name and contact line alone these are the page's own columns, read by `gutter`.
+    const above = rows.slice(0, i);
+    return above.some((row) => isHeading(row)) && gutter(above) === null ? { row: i, starts } : null;
+  }
+  return null;
+}
+
+/** Text set with wide letter spacing comes out as "W O R K  E X P E R I E N C E" (a kerned pair may stay together). */
+const isSpaced = (s: string) => {
+  const parts = s.trim().split(/\s+/);
+  return parts.length >= 3 && /^[\p{L}\d&'’.,/|–-]+$/u.test(parts.join('')) && parts.filter((x) => x.length === 1).length >= 0.75 * parts.length && parts.every((x) => x.length <= 3) && /\p{L}{3}/u.test(parts.join(''));
+};
+
+/** Puts spaced letters back into words. The gaps look alike, so where a word ends is read from the letters as the page draws them. */
+function unspacer(drawn: string): (s: string) => string {
+  const at: number[] = [];
+  let letters = '';
+  for (let i = 0; i < drawn.length; i++) {
+    if (/\s/.test(drawn[i]!)) continue;
+    letters += drawn[i];
+    at.push(i);
+  }
+  let from = 0;
+  return (s) => {
+    const want = s.replace(/\s+/g, '');
+    let i = letters.indexOf(want, from);
+    if (i < 0) i = letters.indexOf(want);
+    if (i < 0) return want;
+    from = i + want.length;
+    return drawn.slice(at[i]!, at[from - 1]! + 1).replace(/\s+/g, ' ');
+  };
+}
+
+const isHeading = (row: PdfItem[]) => row.length > 0 && headingOf(lineOf(row)) !== null;
+
+/**
+ * Some resumes keep the section names in the left margin, beside the text they head. Returns where that text starts:
+ * everything left of it is a section name, two or more of them (one is enough on a page after such a page).
+ */
+function labelMargin(rows: PdfItem[][], before: number | null): number | null {
+  const labelled = (row: PdfItem[]) => row.length > 1 && isHeading([row[0]!]) && breaksAfter(row[0]!, row[1]!);
+  const starts = rows.filter(labelled).map((row) => row[1]!.x - 2);
+  for (const g of new Set([...starts, ...(before === null ? [] : [before])])) {
+    // The name and contact lines stand above the first section name, across both.
+    const first = rows.findIndex((row) => row[0]!.x + row[0]!.width <= g && isHeading(row.filter((r) => r.x < g)));
+    const below = first < 0 || before !== null ? rows : rows.slice(first);
+    const labels = below.filter((row) => row[0]!.x < g);
+    if (labels.length < (before === null ? 2 : 0) || below.length < 3 * labels.length) continue;
+    if (labels.every((row) => !row.some((r) => crosses(r, g)) && isHeading(row.filter((r) => r.x < g)))) return g;
+  }
+  return null;
+}
+
+/** The rows as lines, each section name from the margin on a line of its own above its text. */
+function labelsFirst(rows: PdfItem[][], ys: number[], g: number): PdfLine[] {
+  const out: PdfLine[] = [];
+  rows.forEach((_, i) => {
+    const row = rows[i]!;
+    if (!row.length) return;
+    const label = row.filter((r) => r.x + r.width <= g);
+    if (!isHeading(label)) return void out.push(lineOf(row));
+    const rest = row.filter((r) => r.x >= g);
+    // "WORK" over "EXPERIENCE": one name on two lines.
+    const below = rows[i + 1]?.filter((r) => r.x + r.width <= g) ?? [];
+    if (below.length && ys[i]! - ys[i + 1]! < 2 * label[0]!.size && isHeading([...label, ...below])) {
+      label.push(...below);
+      rows[i + 1] = rows[i + 1]!.filter((r) => !below.includes(r));
+    }
+    // Set a little lower than the first line of its text: a line that close under it, with more space above, is its own.
+    const drop = i > 0 && rows[i - 1]![0]!.x >= g ? ys[i - 1]! - ys[i]! : Infinity;
+    const under = drop <= 1.5 * rows[i - 1]![0]!.size && (i < 2 || ys[i - 2]! - ys[i - 1]! > 1.3 * drop);
+    out.splice(under ? out.length - 1 : out.length, 0, lineOf(label));
+    if (rest.length) out.push(lineOf(rest));
+  });
+  return out;
 }
 
 const crosses = (r: PdfItem, g: number) => r.x < g && r.x + r.width > g;
@@ -166,6 +303,11 @@ function joined(lines: PdfLine[]): ResumeLine[] {
 
 function lineOf(row: PdfItem[]): PdfLine {
   const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
+  // "★ Experience": the star is a decoration on a section name, not a bullet.
+  if (/^[★☆✦✪⭐]/.test(row[0]!.str)) {
+    const bare = row.map((r, i) => (i ? r : { ...r, str: r.str.replace(/^[★☆✦✪⭐]\s*/, '') })).filter((r) => r.str.trim());
+    if (bare.length && headingOf({ text: collapse(bare.map((r) => r.str).join(' ')) })) return lineOf(bare);
+  }
   const text = collapse(row.map((r) => r.str).join(' '));
   const cells: string[] = [];
   let cell = '';
@@ -183,7 +325,9 @@ function lineOf(row: PdfItem[]): PdfLine {
   const upTo = row.findIndex((r, i) => i > 0 && breaksAfter(row[i - 1]!, r));
   const style = [...new Set((upTo < 0 ? row : row.slice(0, upTo)).filter((r) => /[\p{L}\d]/u.test(r.str)).map((r) => r.font))].join('+');
   const last = row.at(-1)!;
-  return { text, x: Math.round(row[0]!.x), size, end: last.x + last.width, ...(style ? { style } : {}), ...withCells(cells) };
+  // Dates in a column of their own, left of the job they belong to: the line stands where the job does.
+  const from = row.length > 1 && DATES_ALONE.test(row[0]!.str.trim()) ? row[1]! : row[0]!;
+  return { text, x: Math.round(from.x), size, end: last.x + last.width, ...(style ? { style } : {}), ...withCells(cells) };
 }
 
 export function textLines(text: string): ResumeLine[] {
@@ -230,7 +374,7 @@ const slug = (s: string) =>
 
 // ------------------------------------------------------------------ parsing
 
-/** Splits a list on commas, semicolons, bars and bullets that are outside brackets, so "Office (Word, Excel)" stays whole. */
+/** Splits a list on commas, semicolons, bars and bullets (or spaced slashes, when there are only those) that are outside brackets, so "Office (Word, Excel)" stays whole. */
 export function splitOutsideParens(s: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -244,6 +388,8 @@ export function splitOutsideParens(s: string): string[] {
     } else cur += ch;
   }
   out.push(cur);
+  // "Cash handling / Food safety / Inventory": a list that uses nothing else between its items.
+  if (out.length === 1 && s.split(' / ').length > 2) return splitOutsideParens(s.replaceAll(' / ', ' | '));
   return out.map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
 }
 
@@ -366,10 +512,14 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
   const titled = head.map((l) => l.text.trim().match(DOC_TITLE)?.[4]?.trim()).find(Boolean);
   // "Sam Lee | Dallas, TX": the name is what comes before the first separator; the rest is read as contact details.
   const nameParts = (nameLine?.cells?.join(' | ') ?? nameLine?.text ?? '').split(/\s*[|•·]\s*/);
-  const name = nameLine ? nameParts[0]! : (titled ?? '');
+  // "Maya" over "Torres", both in the biggest type.
+  const word = (l?: ResumeLine) => !!l && !l.cells && /^\p{Lu}[\p{L}'’-]+$/u.test(l.text);
+  const under = nameLine && nameLine.size > 0 ? head[head.indexOf(nameLine) + 1] : undefined;
+  const surname = word(nameLine ?? undefined) && word(under) && under!.size === nameLine!.size ? under! : null;
+  const name = nameLine ? [nameParts[0]!, ...(surname ? [surname.text] : [])].join(' ') : (titled ?? '');
   if (!name) warnings.push('Could not find the name at the top of the resume.');
   // The location comes only from the header block at the very top (the name and contact lines), never from a job below.
-  const headerLines = head.filter((l) => l !== nameLine).slice(0, 9);
+  const headerLines = head.filter((l) => l !== nameLine && l !== surname).slice(0, 9);
   const headerText = [...nameParts.slice(1), ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
   const location = headerLocation(headerText) || (/\bremote\b/i.test(headerText) ? 'Remote' : '');
   // A personal site or portfolio: a web address in the header that isn't the email's, LinkedIn or GitHub.
@@ -429,7 +579,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     }
     const categories: string[] = [];
     for (const { category, text } of rawSkills) {
-      const items = splitOutsideParens(text).filter((x) => x.length <= 100);
+      const items = splitOutsideParens(text).filter((x) => x.length <= 100 && !/^\d{1,3} ?%$/.test(x));
       if (!items.length) continue;
       const existing = skills.find((x) => x.category === category);
       if (existing) existing.items.push(...items);
