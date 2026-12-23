@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { findDates, redated } from '../src/onboard/dates.ts';
-import { parseResume, pdfLines, textLines } from '../src/onboard/parse-resume.ts';
+import { parseResume, pdfLines, textLines, withOwnSections } from '../src/onboard/parse-resume.ts';
 import { tailorConfig } from '../src/onboard/setup.ts';
 import { draftFromEdit, formFromMaster } from '../src/onboard/start-resume.ts';
 import { tailorForJob } from '../src/tailoring/fit.ts';
@@ -127,6 +127,52 @@ describe('filling the page', () => {
     const fit = await tailor(`Riley Quinn\nExperience\n${jobs}\nSkills\nBaking`);
     expect(fit).toMatchObject({ ok: true, pages: 2 });
     expect(fit.resume.experience).toHaveLength(22);
+  });
+});
+
+describe('cases that once lost or mixed up a job', () => {
+  const jobs = (text: string) => read(`Riley Quinn\nriley@example.com\n${text}`).experience.map((e) => [e.title, e.company, e.bullets.map((b) => (b.under ? `${b.under}: ${b.text}` : b.text))]);
+
+  it('a much older or freelance role does not take the employer above it', () => {
+    expect(jobs('Experience\nAcme Corp, Austin, TX\nQA Analyst, 2020 - Present\n• Tested\nWedding Photographer, 2012 - 2015\n• Shot weddings')[1]!.slice(0, 2)).toEqual(['Wedding Photographer', '']);
+  });
+
+  it('"Leadership" and "Training" over points inside a job are subheadings', () => {
+    expect(jobs('Experience\nTeacher | Lincoln School | 2019 - 2022\nLeadership\n• Ran the math club\nTraining\n• Led PD days\nTeacher | Adams School | 2016 - 2019\n• Taught')).toEqual([
+      ['Teacher', 'Lincoln School', ['Leadership: Ran the math club', 'Training: Led PD days']],
+      ['Teacher', 'Adams School', ['Taught']],
+    ]);
+  });
+
+  it('a pasted line that wraps before a date is not a new job', () => {
+    expect(jobs('Experience\nAnalyst, Acme Corp, 2019 - 2021\n• Migrated the records before the deadline in\nMarch 2020\n• Managed audits\n• Cut costs by 12% across\n2020 budget planning')).toEqual([
+      ['Analyst', 'Acme Corp', ['Migrated the records before the deadline in March 2020', 'Managed audits', 'Cut costs by 12% across 2020 budget planning']],
+    ]);
+  });
+
+  it('skill groups on lines of their own stay skills', () => {
+    expect(read('Riley Quinn\nSkills\nLanguages\nPython\nJava\nTools\nGit\nJira').skills).toEqual([
+      { category: 'Languages', items: ['Python', 'Java'] },
+      { category: 'Tools', items: ['Git', 'Jira'] },
+    ]);
+  });
+
+  it('military service with a rank, dates and points is a job', () => {
+    expect(jobs('MILITARY SERVICE\nUnited States Army | Fort Hood, TX\nSquad Leader | 2016 - 2020\n• Led 9 soldiers\nCIVILIAN EXPERIENCE\nGuard | Demo Mall | 2020 - 2022\n• Watched the doors')).toEqual([
+      ['Squad Leader', 'United States Army', ['Led 9 soldiers']],
+      ['Guard', 'Demo Mall', ['Watched the doors']],
+    ]);
+  });
+
+  it('a resume with no heading still gives its jobs', () => {
+    expect(jobs('Driver, Rapid Freight LLC, 2019 - Present\n• Drove 500 miles a day')).toEqual([['Driver', 'Rapid Freight LLC', ['Drove 500 miles a day']]]);
+  });
+
+  it('an older saved resume keeps its order when its headings are read back', () => {
+    const text = 'Riley Quinn\nWork\nAcme Software — Account Executive — Jan 2021 – Present\n• Sold\nExperience\nAcme Software — Account Executive — Jan 2021 – Present\n• Sold\nBeta Inc — Clerk — 2019 – 2021\n• Booked';
+    const { sections: _, ...m } = read(text);
+    const saved = { ...m, experience: m.experience.map((e, i) => ({ ...e, id: `old-${i}` })) };
+    expect(withOwnSections(saved, text).sections!.find((s) => s.kind === 'experience')!.items).toEqual(saved.experience.map((e) => e.id));
   });
 });
 

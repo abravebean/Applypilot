@@ -144,8 +144,13 @@ function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine
     }
     return blocksOf(inside(block), 'tr').flatMap((row) => {
       const cells = blocksOf(inside(row), 'tc').map((c) => blockLines(inside(c), styles)).filter((c) => c.length);
-      // A sidebar beside the main column: one column after the other.
-      if (cells.filter((c) => c.some((l) => l.heading || headingOf(l))).length > 1 || cells.length < 2) return cells.flat();
+      // A sidebar, or headings beside their text: one column after the other, contact details without a heading first.
+      const headed = (c: ResumeLine[]) => c.some((l) => l.heading || headingOf(l));
+      if (cells.length < 2) return cells.flat();
+      if (cells.some(headed)) {
+        const contact = cells.filter((c) => !headed(c) && c.some((l) => /\S@\S/.test(l.text)));
+        return [...contact, ...cells.filter((c) => !contact.includes(c))].flat();
+      }
       // Dates or a city beside a job: the first lines are one row, and the rest follow it.
       const first = cells.map((c) => c[0]!);
       const texts = first.flatMap((l) => l.cells ?? [l.text]);
@@ -157,7 +162,7 @@ function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine
 /** The document's text as resume lines, top to bottom (empty paragraphs dropped). */
 export function docxXmlLines(xml: string, stylesXml = ''): ResumeLine[] {
   // A drawing is written twice, the second time for old versions of Word; deleted text is still in the file.
-  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:del\s[\s\S]*?<\/w:del>/g, '');
+  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:del\s(?:[^>]*[^/>])?>[\s\S]*?<\/w:del>/g, '');
   return blockLines(body, stylesOf(stylesXml));
 }
 

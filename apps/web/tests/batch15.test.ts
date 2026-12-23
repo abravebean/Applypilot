@@ -147,6 +147,14 @@ describe('Word resumes', () => {
     expect(b.contact.name).toBe('Riley Quinn');
   });
 
+  it('a contact column with no heading, and a deleted paragraph mark, take nothing with them', () => {
+    const cell = (...ps: string[]) => `<w:tc>${ps.join('')}</w:tc>`;
+    const doc = `<w:body>${p('Riley Quinn')}<w:p><w:pPr><w:rPr><w:del w:id="1" w:author="a"/></w:rPr></w:pPr><w:r><w:t>Line Cook</w:t></w:r></w:p><w:tbl><w:tr>${cell(p('riley@example.com'), p('Reno, NV'))}${cell(p('EXPERIENCE'), p('Analyst | Acme Corp | 2019 - 2022'), p('Built reports', LIST))}</w:tr></w:tbl><w:p><w:del w:id="2"><w:r><w:delText>x</w:delText></w:r></w:del></w:p></w:body>`;
+    const m = parseResume(docxXmlLines(doc)).master;
+    expect(m.contact).toMatchObject({ name: 'Riley Quinn', headline: 'Line Cook', email: 'riley@example.com', location: 'Reno, NV' });
+    expect(m.experience.map((e) => [e.title, e.company, e.bullets.length])).toEqual([['Analyst', 'Acme Corp', 1]]);
+  });
+
   it('a text box is read once, though Word writes it twice, and deleted words are not read', () => {
     const box = `<w:txbxContent>${p('riley@example.com')}</w:txbxContent>`;
     const doc = `<w:body><w:p><w:r><mc:AlternateContent><mc:Choice>${box}</mc:Choice><mc:Fallback>${box}</mc:Fallback></mc:AlternateContent></w:r><w:r><w:t>Riley Quinn</w:t></w:r><w:del w:id="1"><w:r><w:delText>Old</w:delText></w:r></w:del></w:p></w:body>`;

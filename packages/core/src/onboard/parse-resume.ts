@@ -1,8 +1,8 @@
 import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
-import { DATE, formatMonth, toYearMonth } from './dates.ts';
+import { DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
 import { COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitParts } from './entries.ts';
-import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark } from './headings.ts';
+import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
 
 export { toYearMonth, yearsOfExperience };
@@ -312,7 +312,24 @@ function sectionsOf(lines: ResumeLine[]): { head: ResumeLine[]; runs: Run[] } {
     const jobs = runs.find((r) => r.kind === 'other' && r.lines.length > 1 && entriesOf(r.lines).entries.some((e) => e.dates && e.points.length && looksLikeTitle(e.header.join(' '))));
     if (jobs) jobs.kind = 'experience';
   }
+  // Service with a rank, dates and points is a job like any other.
+  for (const r of runs) {
+    if (r.kind === 'other' && /\b(military|army|navy|air force|marines?)\b/i.test(r.heading) && r.lines.length && entriesOf(r.lines).entries.some((e) => e.dates && e.points.length)) r.kind = 'experience';
+  }
+  // No heading at all: everything under the contact details that starts with a dated job is the work experience.
+  if (!runs.length) {
+    const reach = head.findLastIndex((l) => EMAIL.test(l.text) || PHONE.test(l.text));
+    const body = head.slice(reach + 1);
+    if (reach >= 0 && body.length && entriesOf(body).entries.some((e) => e.dates && e.points.length)) runs.push({ heading: 'Work Experience', kind: 'experience', lines: head.splice(reach + 1) });
+  }
   return { head, runs };
+}
+
+/** More than a year between two roles, the later one listed first. Unknown dates decide nothing. */
+function apart(later: FoundDates | null, earlier: FoundDates | null): boolean {
+  if (!later?.start || !earlier?.end || earlier.end === 'present') return false;
+  const months = (ym: string, end: boolean) => Number(ym.slice(0, 4)) * 12 + (ym.length > 4 ? Number(ym.slice(5, 7)) : end ? 12 : 1);
+  return months(later.start, false) - months(earlier.end, true) > 12;
 }
 
 export function parseResume(input: ResumeLine[]): ResumeDraft {
@@ -381,7 +398,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     const isList = (i: number) => i < run.length && (BULLET.test(run[i]!.text) || /[,;|•·]/.test(texts[i]!));
     // "Languages" over "Python, Java": a category line has no list of its own and always has one below it.
     const lone = run.flatMap((l, i) => (!BULLET.test(l.text) && !l.cells && !l.continues && !/[,;|•·]|:\s*\S/.test(texts[i]!) && texts[i]!.length <= 40 ? [i] : []));
-    const over = new Set(lone.length && lone[0] === 0 && lone.every((i) => isList(i + 1)) ? lone : lone.filter((i) => /:\s*$/.test(texts[i]!)));
+    const over = new Set(lone.length && lone[0] === 0 && lone.every((i) => isList(i + 1)) ? lone : lone.filter((i) => /:\s*$/.test(texts[i]!) || (SKILL_GROUP.test(texts[i]!) && i + 1 < run.length && !lone.every((n) => SKILL_GROUP.test(texts[n]!)))));
     for (const [i, line] of run.entries()) {
       const text = texts[i]!;
       const last = rawSkills.at(-1);
@@ -448,6 +465,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     const ids: string[] = [];
     // The employer written once on its own line ("Acme Corp | Austin, TX") over several of its roles, each a title and dates.
     let employer: { company: string; location: string | null } | null = null;
+    let above: FoundDates | null = null;
     const { jobs, unmarked } = read.get(run) ?? { jobs: [], unmarked: false };
     if (unmarked) warnings.push('Your jobs have no bullet marks, so each line under a job was read as one point. Check that every line is under the right job.');
     for (const [n, { entry, h }] of jobs.entries()) {
@@ -457,14 +475,17 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
       const next = jobs[n + 1]?.h;
       if (!entry.points.length && title && !company && !runTogether && !looksLikeTitle(title) && next && next.title && !next.company) {
         employer = { company: title, location: loc };
+        above = null;
         continue;
       }
       const employerLine = entry.header.length > 1 && !looksLikeTitle(entry.header[0]!);
       if (company && !runTogether) employer = employerLine ? { company, location: loc } : null;
-      else if (!company && !runTogether && title && employer) {
+      // A role far from the one above in time, or freelance, was not at that employer.
+      else if (!company && !runTogether && title && employer && !/\b(freelance|self[- ]employed|independent)\b/i.test(title) && !apart(above, entry.dates)) {
         company = employer.company;
         loc ??= employer.location;
       }
+      above = entry.dates;
       const label = `${title || '?'} at ${company || '?'}`;
       if (!entry.dates) warnings.push(`${label}: no date range found; enter its start and end below.`);
       if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
@@ -604,6 +625,19 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
  */
 export function withOwnSections(m: MasterResume, text: string): MasterResume {
   if (m.sections || !text.trim()) return m;
-  const { sections } = parseResume(textLines(text)).master;
-  return sections?.length ? { ...m, sections } : m;
+  const read = parseResume(textLines(text)).master;
+  if (!read.sections?.length) return m;
+  // The text read again may name a job differently: each one is found by its lines, and keeps its saved id and place.
+  const savedId = (kind: 'experience' | 'projects', id: string) => {
+    const lines = new Set(read[kind].find((x) => x.id === id)?.bullets.map((b) => b.text));
+    return (m[kind].find((x) => x.id === id && x.bullets.some((b) => lines.has(b.text))) ?? m[kind].find((x) => x.bullets.some((b) => lines.has(b.text))))?.id;
+  };
+  const sections = read.sections.map((s) => {
+    if (s.kind !== 'experience' && s.kind !== 'projects') return s;
+    const kind = s.kind;
+    const only = read.sections!.filter((x) => x.kind === kind).length === 1;
+    const ids = new Set((s.items ?? []).map((id) => savedId(kind, id)));
+    return { ...s, items: m[kind].map((x) => x.id).filter((id) => only || ids.has(id)) };
+  });
+  return { ...m, sections };
 }

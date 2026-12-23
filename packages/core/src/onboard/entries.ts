@@ -148,7 +148,7 @@ interface Item {
 export const rejoin = (before: string, text: string) => (/[a-z]-$/i.test(before) && !/^(?:and|or|to)\b/i.test(text) ? `${before}${text}` : `${before} ${text}`.trim());
 
 /** A line that carries on the one above it: it starts in lowercase, or the one above stops mid-phrase. */
-const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|\b(?:and|or|the|of|to|for|with|a|an|in|by|on|from))$/.test(before);
+const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|\b(?:and|or|the|of|to|for|with|a|an|in|by|on|from|across|at|during|before|after|through|per|via|into|its|their|our))$/.test(before);
 
 /**
  * Lines as bullets and plain text, with wrapped lines joined back. A line is a bullet when it starts with a bullet
@@ -167,8 +167,10 @@ export function itemsOf(lines: ResumeLine[]): Item[] {
     const dates = !glyph && text.length <= 130 ? findDates(line.cells?.join(' | ') ?? text) : null;
     const header = line.cells && !glyph ? line.cells.join(' | ') : text;
     const starts = glyph || (dates && (line.cells || !line.continues)) || isSubheading(text);
-    const joins = !!prev && !starts && !line.cells && !(prev.dates && !prev.bullet) && (line.continues || (prev.bullet && (usesGlyphs ? indented || carriesOn(prev.text, text) : /^[a-z0-9(,&]/.test(text))));
-    if (joins) {
+    // "... before the deadline in" + "March 2020": a point cut off mid-phrase goes on, even with a date.
+    const cutOff = !!prev?.bullet && !glyph && !line.cells && text.split(' ').length <= 6 && carriesOn(prev.text, 'X');
+    const joins = cutOff || !!prev && !starts && !line.cells && !(prev!.dates && !prev!.bullet) && (line.continues || (prev!.bullet && (usesGlyphs ? indented || carriesOn(prev.text, text) : /^[a-z0-9(,&]/.test(text))));
+    if (joins && prev) {
       prev.text = rejoin(prev.text, text);
       prev.header = rejoin(prev.header, text);
     } else out.push({ bullet: glyph || (!usesGlyphs && indented && out.length > 0 && !dates && !line.cells), text, header, dates });

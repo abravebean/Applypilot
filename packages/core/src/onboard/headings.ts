@@ -12,11 +12,11 @@ export const BULLET = /^(?:[•●▪◦‣∙·*\-–—■□◆◇❖➢➤�
 
 const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement|overview)( of qualifications| statement)?$|^(about( me)?|who i am|introduction|career objective|summary of qualifications|qualifications (summary|profile)|research interests?|professional background summary)$/, 'summary'],
-  [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise|strengths)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests|strengths))?$|^(areas of (expertise|strength)|what i('m| am) good at|what i know|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
-  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) worked|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
+  [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise|strengths)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests|strengths))?$|^(areas of (expertise|strength)|(what i('m| am) )?good at|what i know|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
+  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) (worked|been)|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
   [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|project experience|(things|what) i('ve| have) (built|made))$/, 'projects'],
   [/^((licenses?|licensure|certificates?|certifications?)( (and|&|,) (licenses?|licensure|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
-  [/^((formal |higher |academic |educational )?education(al background)?|where i studied|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
+  [/^((formal |higher |academic |educational )?education(al background)?|where i studied|schooling|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
   [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
   // Clubs, activities and the like: each is a section of its own, never part of the one above it.
   [/^((student |campus |professional )?(clubs?|organizations?|involvement)( (and|&) (organizations|activities|clubs|leadership|involvement|societies))?|extra[- ]?curriculars?( activities)?|(relevant )?coursework|leadership( experience| roles)?( (and|&) (activities|involvement|service|volunteering))?|activities( (and|&) (honou?rs|interests|leadership|clubs|organizations|involvement|awards))?|honou?rs( (and|&) (activities|achievements))?|awards( (and|&) (activities|achievements))?|volunteer (experience (and|&) )?(leadership|activities|service)|(community|military|public) (engagement|outreach|service)|sports|athletics|interests( (and|&) activities)?|continuing education)$/, 'other'],
@@ -74,10 +74,14 @@ export const isContactHeading = (text: string) => /^(?:contact(?: (?:me|info|inf
 
 const SUB_WORDS =
   /^(?:(?:key|major|selected|notable|primary|main|core|additional|significant|career|job|daily|some) )*(?:responsibilit(?:y|ies)|duties|achievements?|accomplishments?|contributions?|highlights?|results|impact|wins|initiatives|tasks|deliverables)(?: (?:and|&) (?:[a-z]+ )?[a-z]+)?(?: include[sd]?)?$/;
+/** Names of whole sections that some resumes also use inside a job, straight over its points. */
+const NESTED = /^(?:leadership|training|teaching|awards|honou?rs|recognition|projects)$/;
+/** Groups inside a skills section, each over its own list. */
+export const SKILL_GROUP = /^(?:(?:programming |foreign |spoken )?languages?|(?:software |other )?tools|software|technologies|frameworks|databases|platforms|(?:hard|soft|technical|computer|other) skills)$/i;
 const SUB_LABEL = /^(?:client|customer|project|product|program|team|engagement|account|assignment|rotation|unit|department|division)s?(?: name)?\s*(?::|–|—|\s-\s)\s*\S/i;
 
 /** A subheading inside a job or project: "Key Achievements:", "Client: Northwind Bank". */
-export const isSubheading = (text: string) => text.length <= 80 && !BULLET.test(text) && (SUB_WORDS.test(wordsOf(text)) || SUB_LABEL.test(text) || (/^[A-Z][^.:]{2,58}:$/.test(text) && text.split(' ').length <= 7));
+export const isSubheading = (text: string) => text.length <= 80 && !BULLET.test(text) && (SUB_WORDS.test(wordsOf(text)) || /^(?:leadership|training|teaching|recognition)$/.test(wordsOf(text)) || SUB_LABEL.test(text) || (/^[A-Z][^.:]{2,58}:$/.test(text) && text.split(' ').length <= 7));
 
 /** "Summary: Tester who ...", "Skills: SQL, Excel": a section whose heading and text share one line. */
 export function inlineHeading(text: string): { heading: string; kind: SectionKind; rest: string } | null {
@@ -124,6 +128,13 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
       if (kind) {
         const isStrong = STRONG.test(wordsOf(line.text));
         const lk = lookOf(line);
+        if (!lk && inEntries && NESTED.test(wordsOf(line.text)) && BULLET.test(lines[i + 1]?.text ?? '') && jobBelow(i)) return null;
+        // "Skills", then "Languages" and "Tools", each over a list: groups of the one section.
+        if (!lk && current === 'skills' && SKILL_GROUP.test(wordsOf(line.text))) {
+          let top = i - 1;
+          while (top >= 0 && !(kinds[top] === 'skills' && !SKILL_GROUP.test(wordsOf(lines[top]!.text)))) top--;
+          if (top >= 0 && SKILL_GROUP.test(wordsOf(lines[top + 1]!.text))) return null;
+        }
         if (isStrong && !(lk && looks.size && !looks.has(lk) && current === kind)) return kind;
         const nested = inEntries || current === 'skills' || current === 'education';
         if (lk && looks.size && (looksDecide || !SUB_WORDS.test(wordsOf(line.text)))) return looks.has(lk) || !nested ? kind : null;
@@ -150,7 +161,12 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
         break;
       }
     }
-    for (let j = i + 1; j < lines.length && !kinds[j]; j++) if (hasRange(lines[j]!.text) && opts.namesJobOrEmployer([lines[j - 1]!.text, lines[j]!.text].join(' '))) return true;
+    return jobBelow(i);
+  }
+
+  /** Another dated job comes before the next heading. */
+  function jobBelow(i: number): boolean {
+    for (let j = i + 1; j < lines.length && (!kinds[j] || NESTED.test(wordsOf(lines[j]!.text))); j++) if (hasRange(lines[j]!.text) && opts.namesJobOrEmployer([lines[j - 1]!.text, lines[j]!.text].join(' '))) return true;
     return false;
   }
 }
