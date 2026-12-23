@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
+import { remember } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
 import { fillPayload, type FillPayload } from '../src/fill-context.ts';
@@ -300,6 +301,30 @@ describe('form filler on mock forms', () => {
     await expect.poll(() => withBox.getByText('Ready for your review').count()).toBe(1);
     expect(await note(withBox)).toBe(0);
     await withBox.close();
+  });
+
+  it('remembers what she answered only when she asks, and fills the same question next time', async () => {
+    const page = await open('ashby-unknown.html', ready);
+    await fillButton(page).click();
+    const button = page.getByRole('button', { name: 'Remember my answers' });
+    await button.click();
+    await page.getByText('Nothing to remember yet').waitFor();
+    expect(page.sent.filter((m) => (m as { type: string }).type === 'ap-remember')).toEqual([]);
+    await page.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'Yes' }).click();
+    await page.waitForTimeout(60);
+    await button.click();
+    await page.getByText('Saved on this computer').waitFor();
+    const answers = [{ label: 'Have you ever kept bees?', value: 'Yes' }];
+    expect(page.sent.at(-1)).toEqual({ type: 'ap-remember', answers });
+    await page.close();
+
+    const next = await open('ashby-unknown.html', { ...ready, remembered: remember({}, answers) });
+    await fillButton(next).click();
+    await expect.poll(() => next.getByText('Ready for your review').count()).toBe(1);
+    expect(await next.locator('[data-field-path="cc-1"] [aria-pressed="true"]').allTextContents()).toEqual(['Yes']);
+    // A question she never answered is still hers.
+    expect(await next.getByText(/^Do you hold a beekeeping license\?:/).count()).toBe(1);
+    await next.close();
   });
 
   it('fills nothing on a job she already applied to', async () => {

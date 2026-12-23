@@ -73,7 +73,6 @@ export async function saveSetup(kv: KV, input: unknown): Promise<Setup> {
   const parsed = SetupSchema.safeParse(input);
   if (!parsed.success) throw new Error(parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).slice(0, 4).join('; '));
   const setup = parsed.data as Setup;
-  if (!setup.master.summaries.some((s) => s.approved && s.text.trim())) throw new Error('Add a summary for the top of your resume');
   toConfig(setup); // must build a valid config, or nothing is saved
   await kv.set(KEYS.setup, setup);
   return setup;
