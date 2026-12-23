@@ -10,6 +10,8 @@ const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united state
 const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe|costa rica|guatemala|uruguay|ecuador|dominican republic|greece|hungary|budapest|bulgaria|serbia|croatia|slovakia|slovenia|lithuania|vilnius|latvia|luxembourg|iceland|cyprus|qatar|kuwait|bahrain|morocco|ghana|sri lanka|nepal|cambodia|brussels|bucharest|helsinki|oslo|sao paulo|rio de janeiro)\b/i;
 /** More countries, regions and cities, in English and as local boards write them. */
 const INTL_MORE = /\b(lisboa|turkiye|ankara|russia|doha|amman|baghdad|colombo|northwest territories|yukon|nunavut|nederland|deutschland|osterreich|schweiz|suisse|espana|italia|brasil|polska|sverige|danmark|belgie|belgique|albania|algeria|armenia|azerbaijan|belarus|bolivia|bosnia|botswana|cameroon|czechia|el salvador|ethiopia|grand cayman|cayman islands|haiti|honduras|jamaica|kazakhstan|kosovo|kyrgyzstan|beirut|malta|mauritius|moldova|mongolia|montenegro|mozambique|myanmar|namibia|nicaragua|north macedonia|oman|paraguay|rwanda|senegal|tanzania|tunisia|uganda|united arab emirates|uzbekistan|venezuela|zambia|zimbabwe|latin america|european union|middle east|africa|nova scotia|new brunswick|newfoundland|manitoba|saskatchewan|alberta|abu dhabi|riyadh|jeddah|yerevan|kyiv|lviv|bangkok|kuala lumpur|auckland|cape town|johannesburg|nairobi|sofia|zagreb|tallinn|riga|kaunas|limassol|nicosia|utrecht|rotterdam|den haag|eindhoven|antwerp|ghent|bordeaux|toulouse|gothenburg|brisbane|osaka|ho chi minh|hanoi|jakarta|belfast|leeds|edinburgh|guadalajara)\b/i;
+/** Cities abroad boards write with no country. Read only when no US state is named, so "Belgrade, MT" is safe. */
+const INTL_CITIES = /\b(cork|galway|limerick|mriehel|san giljan|sliema|gibraltar|guernsey|isle of man|minsk|belgrade|novi sad|skopje|bitola|sarajevo|podgorica|wroclaw|gdansk|szczecin|katowice|poznan|praha|brno|bratislava|porto|braga|liepaja|tartu|trondheim|bergen(?! county)|stavanger|malmo|reykjavik|aarhus|karlsruhe|essen|hennigsdorf|gstaad|zug|lausanne|basel|cannes|marseille|grenoble|milano|torino|bologna|mykonos|thessaloniki|kfar saba|ra'?anana|kazan|almaty|tashkent|king abdullah economic city|manama|muscat|lusaka|harare|pretoria|durban|kigali|kampala|addis ababa|accra|lagos|dakar|abidjan|phnom penh|vientiane|dhaka|karachi|lahore|islamabad|kathmandu|taichung|kaohsiung|macao|macau|quarry bay|niseko|kyoto|nagoya|fukuoka|busan|cebu|makati|penang|port moresby|christchurch|wellington nz|mount maunganui|adelaide|canberra|queretaro|monterrey|tijuana|montevideo|santiago|curitiba|porto alegre|belo horizonte|nassau(?! county)|bridgetown|bonaire|curacao|aruba|rep\.? ?dom|watford)\b/i;
 /** A two-letter country at the end that no US state shares: "Dublin, IE", "Taipei, TW". */
 const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR)\s*$/;
 /**
@@ -18,7 +20,7 @@ const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|
  */
 const REMOTE_IN = /\bremote \((GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR|CA|IN|DE|CO|AR|IL|MA|ID)\)/i;
 const abroad = (place: string) =>
-  INTL_WORDS.test(place) || INTL_MORE.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || Object.values(ABROAD).some((re) => re.test(place));
+  INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || Object.values(ABROAD).some((re) => re.test(place));
 /** Canadian provinces after a comma: none is a US state code. */
 const PROVINCE = /,\s*(ON|BC|AB|QC|MB|SK|NS|NB)\b/;
 
@@ -45,20 +47,20 @@ const ABROAD: Record<string, RegExp> = {
 
 /** Big cities boards often write with no state. Only names that mean one place to a US job seeker. */
 const CITY_STATE: Array<[string, RegExp]> = [
-  ['CA', /\b(san francisco|bay area|silicon valley|los angeles|san diego|palo alto|mountain view|menlo park|sunnyvale|san jose|santa clara|sacramento|oakland|irvine|torrance|long beach|huntington beach|fremont|san leandro|santa monica|redwood city|foster city|walnut creek|cupertino|san mateo)\b/i],
+  ['CA', /\b(san francisco|bay area|silicon valley|los angeles|san diego|palo alto|mountain view|menlo park|sunnyvale|san jose|santa clara|sacramento|oakland|irvine|torrance|long beach|huntington beach|fremont|san leandro|santa monica|redwood city|foster city|walnut creek|cupertino|san mateo|el segundo|hayward|alameda|ventura|costa mesa)\b/i],
   ['NY', /\b(nyc|brooklyn|manhattan(?! beach))\b/i],
   ['IL', /\bchicago\b/i],
   ['WA', /\b(seattle|bellevue|bothell|redmond|renton)\b/i],
-  ['MA', /\b(boston|woburn|waltham)\b/i],
+  ['MA', /\b(boston|woburn|waltham|needham|danvers)\b/i],
   ['CO', /\bdenver\b/i],
   ['GA', /\b(atlanta|alpharetta)\b/i],
-  ['TX', /\b(austin|dallas|houston|san antonio|fort worth|dfw)\b/i],
+  ['TX', /\b(austin|dallas|houston|san antonio|lewisville|fort worth|dfw)\b/i],
   ['PA', /\b(philadelphia|pittsburgh)\b/i],
   ['FL', /\b(miami|tampa|orlando|jacksonville|fort lauderdale)\b/i],
-  ['AZ', /\b(phoenix|scottsdale|tucson)\b/i],
+  ['AZ', /\b(phoenix|scottsdale|tucson|tempe)\b/i],
   ['NC', /\b(charlotte|raleigh)\b/i],
-  ['MD', /\bbaltimore\b/i],
-  ['OH', /\b(cincinnati|cleveland)\b/i],
+  ['MD', /\b(baltimore|bethesda(?=\s*(?:$|[(,-])))\b/i],
+  ['OH', /\b(cincinnati|cleveland|westerville|upper arlington)\b/i],
   ['IN', /\bindianapolis\b/i],
   ['WI', /\bmilwaukee\b/i],
   ['MO', /\bst\.? louis\b/i],
@@ -71,7 +73,7 @@ const CITY_STATE: Array<[string, RegExp]> = [
   ['IA', /\bdes moines\b/i],
   ['KS', /\boverland park\b/i],
   ['VA', /\breston\b/i],
-  ['TN', /\bnashville\b/i],
+  ['TN', /\b(nashville|knoxville|chattanooga)\b/i],
 ];
 
 const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({

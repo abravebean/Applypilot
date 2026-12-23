@@ -97,6 +97,16 @@ const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
   ['Doha', '', 'intl'],
   ['Portland', '', 'unknown'],
   ['Malta, NY', 'NY', 'us'],
+  // Cities written alone, from the Dec 23 crawl.
+  ['Cork', '', 'intl'],
+  ['Kfar Saba', '', 'intl'],
+  ['Milano (hybrid)', '', 'intl'],
+  ['Belgrade', '', 'intl'],
+  ['Belgrade, MT', 'MT', 'us'],
+  ['Nassau County', '', 'unknown'],
+  ['Tempe', 'AZ', 'us'],
+  ['Bethesda (hybrid)', 'MD', 'us'],
+  ['Bethesda Dilworth', '', 'unknown'],
   // Two places in one string.
   ['Bangalore, IN; Austin, TX', 'TX', 'us'],
   // Words, not codes.
