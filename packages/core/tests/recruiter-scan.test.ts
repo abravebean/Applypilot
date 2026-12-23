@@ -39,6 +39,16 @@ describe('what counts as a keyword', () => {
     expect(terms('Excel, AR, AP, QuickBooks')).toEqual(expect.arrayContaining(['excel', 'ar', 'ap', 'quickbooks']));
   });
 
+  // "+ 150+ countries" and "+ 800+ payment methods" were offered to add to a resume: the employer's own figures.
+  it('a list of the employer\'s figures gives no keywords', () => {
+    // The industry word stays, as it does in any line about the employer.
+    expect(terms('Lumora at a glance: 150+ countries, 800+ payment methods, 24/7 support, 10M+ users')).toEqual(['payment']);
+    expect(terms('Trusted by Fortune 500 companies, 50+ offices, 3,000 employees, 1 million merchants, Top 10 fintech')).toEqual([]);
+    expect(terms('Tools: C++, C#, .NET, Python 3, ISO 27001, Section 508, S3, OAuth 2.0, 3D Printing, Office 365')).toEqual(
+      expect.arrayContaining(['c++', 'c#', '.net', 'python 3', 'iso 27001', 'section 508', 's3', 'oauth 2.0', '3d printing', 'office 365']),
+    );
+  });
+
   it('a benefits list or a legal notice gives no keywords', () => {
     expect(terms('We offer Medical, Dental, Vision, 401(k) and paid time off.')).toEqual([]);
     expect(terms('We are an equal opportunity employer and consider applicants without regard to race, color, religion or disability.')).toEqual([]);
