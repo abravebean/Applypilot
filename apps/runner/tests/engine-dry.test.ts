@@ -255,6 +255,30 @@ describe('applyToForm (dry run)', () => {
     expect((await run('greenhouse-uploads.html')).result.unanswered.map((u) => u.label)).toEqual(['Please review our candidate privacy notice: I have read and agree', 'Which hives have you used?']);
   }, 60_000);
 
+  it('fills an answer again when the page replaces it, and is not ready when it will not stay', async () => {
+    const fill = async (times: number) => {
+      const page = await browser.newPage();
+      try {
+        await page.addInitScript((n) => {
+          document.addEventListener('DOMContentLoaded', () => {
+            const box = document.querySelector<HTMLInputElement>('#first_name')!;
+            let left = n;
+            box.addEventListener('input', () => left-- > 0 && setTimeout(() => (box.value = 'READ FROM RESUME'), 20));
+          });
+        }, times);
+        const r = await applyToForm(page, { url: form('greenhouse.html'), mode: 'dry', ctx: { config, resumePath, source: 'greenhouse' }, outDir });
+        return { r, name: await page.inputValue('#first_name') };
+      } finally {
+        await page.close();
+      }
+    };
+    const once = await fill(1);
+    expect(once).toMatchObject({ name: 'Jordan', r: { outcome: 'ready' } });
+    const always = await fill(99);
+    expect(always.r.outcome).toBe('needs_review');
+    expect(always.r.unanswered).toEqual([{ label: 'First Name', reason: 'the page changed what was filled in' }]);
+  }, 60_000);
+
   it('recognizes a closed posting', async () => {
     const { result } = await run('closed.html');
     expect(result).toMatchObject({ outcome: 'closed', reason: expect.stringMatching(/no longer available/i) });

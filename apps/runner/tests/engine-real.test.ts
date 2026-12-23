@@ -125,6 +125,24 @@ describe('real submission (mock forms)', () => {
       expect(existsSync(r.screenshot!)).toBe(true);
     }, 60_000);
 
+    it('does not submit when the page changes an answer after it was filled and approved', async () => {
+      const page = await browser.newPage();
+      try {
+        // The change lands after the filled form is photographed, just before the submit click.
+        const shoot = page.screenshot.bind(page);
+        page.screenshot = async (o) => {
+          const shot = await shoot(o);
+          await page.evaluate(() => (document.querySelector<HTMLInputElement>('#last_name')!.value = 'Someone Else'));
+          return shot;
+        };
+        const r = await approvedReal(page, form('greenhouse.html'), { config, resumePath, source: 'greenhouse' });
+        expect(r).toMatchObject({ outcome: 'needs_review', reason: expect.stringMatching(/page changed "Last Name"/) });
+        expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+      } finally {
+        await page.close();
+      }
+    }, 60_000);
+
     it('ticks a custom-styled checkbox whose real input is covered by a drawing', async () => {
       const { r, submitted } = await submit('custom-checkbox.html');
       expect(r.unanswered).toEqual([]);
