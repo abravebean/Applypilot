@@ -2,13 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseResume, pdfLines, textLines } from '../src/onboard/parse-resume.ts';
 
-/** The same made-up resume in twelve designs (see fixtures/resume-pdfs/designs.cjs): every one must read the same. */
+/** The same made-up resume in nineteen designs (see fixtures/resume-pdfs/designs.cjs; "word-" ones were saved as PDF from Word files): every one must read the same. */
 const DIR = new URL('./fixtures/resume-pdfs/', import.meta.url);
 const read = async (f: string) => parseResume(await pdfLines(new Uint8Array(readFileSync(new URL(f, DIR)))));
 
 describe('PDF resume designs', () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith('.pdf'));
-  it('are all here', () => expect(files).toHaveLength(12));
+  it('are all here', () => expect(files).toHaveLength(19));
 
   it.each(files)('%s', async (f) => {
     const d = await read(f);
