@@ -1,0 +1,56 @@
+import { countryOf } from '@applypilot/core/config/places.ts';
+import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
+import { describe, expect, it } from 'vitest';
+import { abroadByText, namesPlace } from '../src/abroad.ts';
+import { toJobs } from '../src/to-job.ts';
+
+const FILL = 'You will work with the team and you will help our customers in the store. We are looking for people who like to learn, and we will teach you the rest of the job in the first weeks with us.';
+const raw = (id: string, locations: string[], description = '', more: Partial<IndexedJob> = {}): IndexedJob =>
+  ({ id: `job${id}000`, board: 'greenhouse:acme', ats: 'greenhouse', company: 'Acme', title: 'Store Manager', locations, states: [], country: 'unknown', workplace: 'onsite', field: 'retail', level: 'mid', pay: { min: 20, max: 25, period: 'hour' }, yearsMin: null, skills: [], description, url: 'https://example.com', postedAt: '2026-12-20', firstSeen: '2026-12-20', lastSeen: '2026-12-23', ...more }) as IndexedJob;
+const countries = async (...raws: IndexedJob[]) => (await toJobs(raws, '2026-12-23')).map((j) => j.country);
+
+describe('jobs abroad whose place names no country', () => {
+  it('another language, or money and terms from elsewhere, say so', () => {
+    expect(abroadByText(['Lyon'], 'Vous êtes auxiliaire de vie diplômé ou expérimenté et vous aimez faire votre métier auprès des personnes âgées. '.repeat(4))).toBe(true);
+    expect(abroadByText([], 'Wir suchen eine Person, die gern mit Menschen arbeitet und unsere Kunden in der Filiale freundlich berät. '.repeat(4))).toBe(true);
+    expect(abroadByText(['Manchester'], `${FILL} Pay: £12.50 an hour and 28 days of annual leave.`)).toBe(true);
+    expect(abroadByText(['Bristol'], `${FILL} You must have the right to work in the UK.`)).toBe(true);
+  });
+
+  it('anything from the US keeps a job, and so does a place that says nothing', () => {
+    for (const us of ['401(k) match', 'Pay: $18 an hour', 'a GED', 'our stores across Ohio', 'the United States and Canada, UK']) expect(abroadByText(['Manchester'], `${FILL} We offer ${us}. We also have an office in the UK, £5 lunches.`), us).toBe(false);
+    expect(abroadByText(['Manchester'], FILL)).toBe(false);
+    // Remote for a company in Berlin may well be open to someone in the US.
+    expect(abroadByText(['Remote'], `${FILL} Our office is in Germany.`)).toBe(false);
+    expect(abroadByText(['Manchester'], '')).toBe(false);
+    // Dollars that aren't US ones don't make it a US job.
+    expect(abroadByText(['Christchurch'], `${FILL} NZ$30 an hour, in New Zealand.`)).toBe(true);
+  });
+
+  it('tells a place from words that name none', () => {
+    expect([['Remote'], ['HQ'], ['Remote, Global'], ['(Multiple states)'], []].map(namesPlace)).toEqual([false, false, false, false, false]);
+    expect([['Cairo'], ['Remote', 'Wien'], ['東京都中央区']].map(namesPlace)).toEqual([true, true, true]);
+  });
+
+  it('the rest of the employer’s jobs settle a bare city; one US job keeps them all', async () => {
+    expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt']), raw('3', ['Remote']))).toEqual(['intl', 'intl', 'unknown']);
+    expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt']), raw('3', ['Austin, TX']))).toEqual(['unknown', 'intl', 'us']);
+    expect(await countries(raw('1', ['Cairo'], `${FILL} We offer a 401(k).`), raw('2', ['Giza, Egypt']))).toEqual(['unknown', 'intl']);
+    expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt'], '', { board: 'greenhouse:other' }))).toEqual(['unknown', 'intl']);
+    const [job] = await toJobs([raw('1', ['Cairo']), raw('2', ['Giza, Egypt'])], '2026-12-23');
+    expect(job!.pay).toBeNull();
+  });
+
+  it('BambooHR’s region after the city, when it isn’t a state', async () => {
+    const bamboo = { ats: 'bamboohr' as const, board: 'bamboohr:acme' };
+    expect(await countries(raw('1', ['Norwich, Norfolk'], '', bamboo), raw('2', ['Watford (hybrid)'], '', bamboo))).toEqual(['intl', 'intl']);
+    expect(await countries(raw('1', ['Pleasanton, Building 4'], '', bamboo))).toEqual(['unknown']);
+    expect(await countries(raw('1', ['Norwich, Norfolk']))).toEqual(['unknown']);
+  });
+
+  it('US islands are the US', () => {
+    const at = (l: string) => countryOf([l]);
+    expect(['San Juan, PR', 'Tamuning, Guam', 'Saint Thomas, Virgin Islands', 'St. Croix, US Virgin Islands'].map(at)).toEqual(['us', 'us', 'us', 'us']);
+    expect(['Curitiba, PR', 'Tortola, British Virgin Islands'].map(at)).not.toContain('us');
+  });
+});
