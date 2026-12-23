@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { cityOptionMatcher, looksLikeApplication, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, looksLikeApplication, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -208,6 +208,51 @@ export function directFormUrl(url: string): string {
 }
 
 // ---------------------------------------------------------------- filling
+/** Ticks or unticks a checkbox or radio, and checks it took. */
+async function setBox(box: Locator, on: boolean): Promise<void> {
+  // Custom-styled checkboxes hide the real input under a drawing: try a normal
+  // click briefly, then its <label> (what a person clicks), then force it.
+  try {
+    await box.setChecked(on, { timeout: 3000 });
+  } catch {
+    if ((await box.isChecked()) !== on) {
+      const id = await box.getAttribute('id');
+      const label = id ? box.page().locator(`label[for="${id}"]`) : box.locator('xpath=ancestor::label[1]');
+      if (await label.count()) await label.first().click({ timeout: 3000 }).catch(() => {});
+      if ((await box.isChecked()) !== on) await box.setChecked(on, { force: true, timeout: 3000 }).catch(() => {});
+      // Last resort for a box Playwright can't reach (inside a clipped scroll area): the DOM's own click.
+      if ((await box.isChecked()) !== on) await box.evaluate((el) => (el as HTMLInputElement).click());
+    }
+  }
+  if ((await box.isChecked()) !== on) throw new Error('checkbox did not change');
+}
+
+/** Presses a Yes/No button and checks the page took it. Pressing a chosen one again would clear it. */
+async function chooseButton(button: Locator): Promise<void> {
+  if (await button.evaluate(buttonChosen)) return;
+  if (await button.evaluate((b) => Boolean((b as HTMLButtonElement).form) && (b as HTMLButtonElement).type === 'submit')) {
+    throw new Error('pressing this button could send the form');
+  }
+  await button.click({ timeout: 3000 });
+  for (let i = 0; i < 10; i++) {
+    if (await button.evaluate(buttonChosen)) return;
+    await button.page().waitForTimeout(50);
+  }
+  throw new Error('the button did not stay chosen');
+}
+
+/** Picks the radio, checkbox or Yes/No button carrying exactly this text. */
+async function chooseLabelled(target: Locator, value: string): Promise<void> {
+  for (const el of await target.all()) {
+    const [text, isButton] = await el.evaluate((e) => {
+      const button = e.tagName === 'BUTTON';
+      return [(button ? e.textContent : (e as HTMLInputElement).labels?.[0]?.textContent) ?? (e as HTMLInputElement).value, button] as const;
+    });
+    if (text.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim() === value) return isButton ? chooseButton(el) : setBox(el, true);
+  }
+  throw new Error(`option "${value}" not found`);
+}
+
 async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise<void> {
   const target = page.locator(`[data-aab-id="${field.id}"]`);
   if (field.combobox) {
@@ -228,47 +273,18 @@ async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise
   if (field.group) {
     if (answer.kind === 'check' && !answer.value) return; // "leave it unticked": nothing to do
     if (answer.kind !== 'option') throw new Error('a "select all that apply" question needs a person');
-    const boxes = await target.all();
-    for (const b of boxes) {
-      const label = (await b.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? (el as HTMLInputElement).value)).replace(/[*✱]/g, '').trim();
-      if (label === answer.value) return void (await b.check({ force: true }));
-    }
-    throw new Error(`option "${answer.value}" not found`);
+    return chooseLabelled(target, answer.value);
   }
   switch (answer.kind) {
     case 'text':
       await target.first().fill(answer.value);
       return;
     case 'option':
-      if (field.type === 'radio') {
-        const radios = await target.all();
-        for (const r of radios) {
-          const label = (await r.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? (el as HTMLInputElement).value)).replace(/[*✱]/g, '').trim();
-          if (label === answer.value) return void (await r.check());
-        }
-        throw new Error(`radio option "${answer.value}" not found`);
-      }
+      if (field.type === 'radio') return chooseLabelled(target, answer.value);
       await target.first().selectOption({ label: answer.value });
       return;
-    case 'check': {
-      // Custom-styled checkboxes hide the real input under a drawing: try a normal
-      // click briefly, then its <label> (what a person clicks), then force it.
-      const box = target.first();
-      try {
-        await box.setChecked(answer.value, { timeout: 3000 });
-      } catch {
-        if ((await box.isChecked()) !== answer.value) {
-          const id = await box.getAttribute('id');
-          const label = id ? page.locator(`label[for="${id}"]`) : box.locator('xpath=ancestor::label[1]');
-          if (await label.count()) await label.first().click({ timeout: 3000 }).catch(() => {});
-          if ((await box.isChecked()) !== answer.value) await box.setChecked(answer.value, { force: true, timeout: 3000 }).catch(() => {});
-          // Last resort for a box Playwright can't reach (inside a clipped scroll area): the DOM's own click.
-          if ((await box.isChecked()) !== answer.value) await box.evaluate((el) => (el as HTMLInputElement).click());
-        }
-      }
-      if ((await box.isChecked()) !== answer.value) throw new Error('checkbox did not change');
-      return;
-    }
+    case 'check':
+      return setBox(target.first(), answer.value);
     case 'file':
       await target.first().setInputFiles(answer.path);
       return;

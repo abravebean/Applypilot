@@ -207,6 +207,35 @@ describe('applyToForm (dry run)', () => {
     expect(values['5cb1f42e__systemfield_eeoc_gender']).toBe('Decline');
   }, 60_000);
 
+  it('answers Yes/No buttons by pressing them, and reads a radio question written in a label (Ashby)', async () => {
+    const page = await browser.newPage();
+    try {
+      const ctx = { config, resumePath, source: 'ashby' as const };
+      const result = await applyToForm(page, { url: form('ashby-yesno.html'), mode: 'dry', ctx, outDir });
+      expect(result.unanswered).toEqual([]);
+      expect(result.outcome).toBe('ready');
+      expect(result.answers.map((a) => [a.label, a.value])).toEqual(
+        expect.arrayContaining([
+          ['Are you legally authorized to work in the United States?', 'Yes'],
+          ['Will you now or in the future require visa sponsorship?', 'No'],
+          ['Gender', 'Decline to self-identify'],
+        ]),
+      );
+      expect(await page.locator('[data-field-path="aa-1"] [aria-pressed="true"]').textContent()).toBe('Yes');
+      expect(await page.locator('[data-field-path="aa-2"] [aria-pressed="true"]').textContent()).toBe('No');
+      expect(await page.locator('#bb-1-2').isChecked()).toBe(true);
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+
+  it('lists required questions marked only by a class on their title, one entry per question (Ashby)', async () => {
+    const { result, submitted } = await run('ashby-unknown.html');
+    expect(result.outcome).toBe('needs_review');
+    expect(result.unanswered.map((u) => u.label)).toEqual(['Have you ever kept bees?', 'Which hives have you used?', 'Do you hold a beekeeping license?']);
+    expect(submitted).toBe(false);
+  }, 60_000);
+
   it('recognizes a closed posting', async () => {
     const { result } = await run('closed.html');
     expect(result).toMatchObject({ outcome: 'closed', reason: expect.stringMatching(/no longer available/i) });

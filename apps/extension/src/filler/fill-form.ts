@@ -1,5 +1,5 @@
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { cityOptionMatcher, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -28,7 +28,7 @@ const MARK = 'data-applypilot-left';
 /** A field marked "needs you" so the person can find it. */
 function markForPerson(field: ScannedField): void {
   for (const el of document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)) {
-    const box = (el.type === 'radio' || el.type === 'checkbox' ? el.closest<HTMLElement>('fieldset, [role="radiogroup"], [role="group"]') : null) ?? el;
+    const box = (el.type === 'radio' || el.type === 'checkbox' ? el.closest<HTMLElement>('fieldset, [role="radiogroup"], [role="group"]') : el instanceof HTMLButtonElement ? el.parentElement : null) ?? el;
     box.setAttribute(MARK, '1');
     box.style.outline = '3px solid #f59e0b';
     box.style.outlineOffset = '2px';
@@ -65,6 +65,18 @@ export function watchPerson(): void {
   };
   document.addEventListener('input', changed, true);
   document.addEventListener('change', changed, true);
+  // Yes/No buttons send a click, not a change.
+  document.addEventListener(
+    'click',
+    (e) => {
+      const button = e.isTrusted && e.target instanceof Element ? e.target.closest('button') : null;
+      if (!button) return;
+      touched.add(button);
+      const box = button.closest<HTMLElement>(`[${MARK}]`);
+      if (box) clearMark(box);
+    },
+    true,
+  );
   const pickedOption = (e: Event) => {
     const input = document.activeElement;
     if (!e.isTrusted || !input) return;
@@ -84,7 +96,7 @@ function answeredByPerson(field: ScannedField): boolean {
   if (!els.some((el) => touched.has(el))) return false;
   // One box alone: unticking it is an answer too.
   if (els.length === 1 && els[0]!.type === 'checkbox') return true;
-  return els.some((el) => (el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
+  return els.some((el) => (el instanceof HTMLButtonElement ? buttonChosen(el) : el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
 }
 
 /** Sets a value so page frameworks (React and others) see it, as if typed. */
@@ -107,7 +119,16 @@ function setChecked(el: HTMLInputElement, on: boolean): void {
   if (el.checked !== on) throw new Error('checkbox did not change');
 }
 
-const optionText = (el: HTMLInputElement) => (el.labels?.[0]?.textContent ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+/** Presses a Yes/No button and checks the page took it. Pressing a chosen one again would clear it. */
+async function chooseButton(b: HTMLButtonElement): Promise<void> {
+  if (buttonChosen(b)) return;
+  if (b.form && b.type === 'submit') throw new Error('pressing this button could send the form');
+  b.click();
+  for (let i = 0; i < 10 && !buttonChosen(b); i++) await sleep(50);
+  if (!buttonChosen(b)) throw new Error('the button did not stay chosen');
+}
+
+const optionText = (el: HTMLInputElement | HTMLButtonElement) => ((el instanceof HTMLButtonElement ? el.textContent : el.labels?.[0]?.textContent) ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function visibleOptions(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) => o.getClientRects().length > 0);
@@ -175,6 +196,7 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
     if (answer.kind !== 'option') throw new Error('needs a person');
     const box = els.find((b) => optionText(b) === answer.value);
     if (!box) throw new Error(`option "${answer.value}" not found`);
+    if (box instanceof HTMLButtonElement) return chooseButton(box);
     return setChecked(box, true);
   }
   switch (answer.kind) {

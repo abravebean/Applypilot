@@ -50,11 +50,40 @@ export function scanForm(): ScannedField[] {
       while (box && !inputs.every((r) => box!.contains(r))) box = box.parentElement;
       if (box) {
         const clone = box.cloneNode(true) as Element;
-        clone.querySelectorAll('input, label, script, style').forEach((n) => n.remove());
+        clone.querySelectorAll('input, script, style').forEach((n) => n.remove());
+        // Only the options' labels go: Ashby writes the question itself in a <label> too.
+        const own = [...box.querySelectorAll('label')];
+        [...clone.querySelectorAll('label')].forEach((l, i) => {
+          if (own[i]!.control) l.remove();
+        });
         questionText = clone.textContent ?? '';
       }
     }
     return questionText;
+  };
+
+  // Ashby draws the "required" star with CSS, so only a class on the question's title says so.
+  const REQUIRED_CLASS = /(^|\s)_?required(_|\s|$)/i;
+  const requiredTitle = (el: Element): boolean => {
+    const entry = el.closest('[data-field-path]') ?? el.closest('fieldset');
+    const titles = entry ? [...entry.querySelectorAll('label')].filter((l) => !l.control) : [];
+    return [...((el as HTMLInputElement).labels ?? []), ...titles].some((l) => REQUIRED_CLASS.test(l.className));
+  };
+
+  // A Yes and a No button over a hidden checkbox (Ashby). The checkbox alone can't tell "No" from "not answered".
+  const yesNoButtons = (box: Element): HTMLButtonElement[] | null => {
+    const parent = box.parentElement;
+    if (!parent || parent.querySelectorAll('input, select, textarea').length !== 1) return null;
+    const buttons = [...parent.querySelectorAll('button')];
+    return buttons.length === 2 && /^yes$/i.test(clean(buttons[0]!.textContent ?? '')) && /^no$/i.test(clean(buttons[1]!.textContent ?? '')) && buttons.every(visible) ? buttons : null;
+  };
+  /** The nearest text around a Yes/No pair that holds no other question. */
+  const yesNoQuestion = (el: Element): string => {
+    for (let box = el.parentElement; box && box.querySelectorAll('input, select, textarea').length === 1; box = box.parentElement) {
+      const text = textOf(box);
+      if (clean(text)) return text;
+    }
+    return '';
   };
 
   const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; group?: boolean }> = [];
@@ -67,10 +96,28 @@ export function scanForm(): ScannedField[] {
     // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && !clean(labelFor(el as HTMLElement))) continue;
 
-    // "Select all that apply": checkboxes sharing a name like question_1[] are one question, not one per box.
-    if (type === 'checkbox' && /\[\]$/.test(el.getAttribute('name') ?? '')) {
-      const name = el.getAttribute('name')!;
-      const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${CSS.escape(name)}"]`)];
+    const buttons = type === 'checkbox' ? yesNoButtons(el) : null;
+    if (buttons) {
+      const question = yesNoQuestion(el);
+      const rawLabel = question || labelFor(el);
+      const id = `aab${n++}`;
+      buttons.forEach((b) => (b.dataset['aabId'] = id));
+      fields.push({
+        id,
+        label: clean(rawLabel),
+        type: 'radio',
+        required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel) || requiredTitle(el),
+        options: buttons.map((b) => clean(b.textContent ?? '')),
+      });
+      continue;
+    }
+
+    // "Select all that apply" is one question, not one per box: checkboxes sharing a name like question_1[], or
+    // the boxes of an Ashby group, where each is named after its own option.
+    const ashbyGroup = type === 'checkbox' ? el.closest('[data-field-path] fieldset') : null;
+    if (type === 'checkbox' && (ashbyGroup || /\[\]$/.test(el.getAttribute('name') ?? ''))) {
+      const name = ashbyGroup?.closest('[data-field-path]')?.getAttribute('data-field-path') || el.getAttribute('name')!;
+      const boxes = [...(ashbyGroup ?? document).querySelectorAll<HTMLInputElement>(ashbyGroup ? 'input[type="checkbox"]' : `input[type="checkbox"][name="${CSS.escape(name)}"]`)];
       if (boxes.length > 1) {
         if (seenGroups.has(name)) continue;
         seenGroups.add(name);
@@ -83,7 +130,7 @@ export function scanForm(): ScannedField[] {
           label: clean(rawLabel),
           type: 'checkbox',
           group: true,
-          required: boxes.some((b) => b.required) || starred(rawLabel),
+          required: boxes.some((b) => b.required) || starred(rawLabel) || requiredTitle(el),
           options: boxes.map((b) => clean(textOf(b.labels?.[0] ?? null)) || b.value),
         });
         continue;
@@ -103,7 +150,7 @@ export function scanForm(): ScannedField[] {
         id,
         label: clean(rawLabel),
         type: 'radio',
-        required: radios.some((r) => r.required) || starred(rawLabel),
+        required: radios.some((r) => r.required) || starred(rawLabel) || requiredTitle(el),
         options: radios.map((r) => clean(textOf(r.labels?.[0] ?? null)) || r.value),
       });
       continue;
@@ -114,14 +161,14 @@ export function scanForm(): ScannedField[] {
     el.dataset['aabId'] = id;
     if (el.getAttribute('role') === 'combobox' && el instanceof HTMLInputElement) {
       // Options load when it opens; discoverFields' caller reads them.
-      fields.push({ id, label: clean(rawLabel), type: 'select', combobox: true, required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel), options: [] });
+      fields.push({ id, label: clean(rawLabel), type: 'select', combobox: true, required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel) || requiredTitle(el), options: [] });
       continue;
     }
     fields.push({
       id,
       label: clean(rawLabel),
       type: ['text', 'email', 'tel', 'url', 'number', 'date', 'file', 'checkbox', 'select', 'textarea'].includes(type) ? type : 'text',
-      required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel),
+      required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel) || requiredTitle(el),
       options:
         el instanceof HTMLSelectElement
           ? [...el.options].filter((o) => o.value !== '' && !/^(please )?select|^--|^choose/i.test(o.text.trim())).map((o) => o.text.trim())
@@ -129,6 +176,15 @@ export function scanForm(): ScannedField[] {
     });
   }
   return fields as ScannedField[];
+}
+
+/**
+ * Whether a Yes/No button is the chosen one. Self-contained: the runner sends it into the page too.
+ * Older forms mark it only with a class such as "_active_1svni_57".
+ */
+export function buttonChosen(b: Element): boolean {
+  const pressed = b.getAttribute('aria-pressed');
+  return pressed !== null ? pressed === 'true' : /(^|[\s_-])(active|selected)/i.test(b.getAttribute('class') ?? '');
 }
 
 /** For a city answer ("Dallas, TX"): an option naming that city in that state ("Dallas, Texas, United States"). */
