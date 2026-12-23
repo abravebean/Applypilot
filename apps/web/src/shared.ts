@@ -356,6 +356,9 @@ const haystack = (j: Job) => {
   return h;
 };
 
+/** Gets a job's search text ready ahead of time, so the first search isn't the slow one. */
+export const readyToSearch = (j: Job): void => void haystack(j);
+
 type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'states' | 'roles' | 'posted' | 'kinds' | 'terms';
 
 const SENIORITY = /^(?:(?:senior|sr\.?|staff|principal|lead|junior|jr\.?|associate|entry[- ]level|mid[- ]level|experienced|new grad(?:uate)?)\s+)+/i;
@@ -383,10 +386,11 @@ const roleRe = (r: string) => {
   return re;
 };
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim()} `;
+const normQuery = memo(norm);
 /** How closely a title matches the search as a phrase: 0 same title, 1 starts with it, 2 holds it, -1 not at all. */
 export function titleRank(title: string, q: string): number {
   const t = norm(title);
-  const n = norm(q);
+  const n = normQuery(q);
   if (n === '  ') return -1;
   if (t === n) return 0;
   if (t.startsWith(n)) return 1;
@@ -409,9 +413,13 @@ for (const [skill, implied] of Object.entries(IMPLIED_SKILLS)) for (const name o
  * in the map.
  */
 type NamedSkills = { named: Set<string>; including: Set<string> };
-let lastQuery: { q: string; words: string[]; skills: Map<string, NamedSkills> } = { q: '', words: [], skills: new Map() };
-function readQuery(q: string) {
-  if (lastQuery.q === q) return lastQuery;
+interface Query { q: string; words: string[]; skills: Map<string, NamedSkills>; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+const NOT_FOUND = 0;
+/** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
+let queries: Query[] = [];
+function readQuery(q: string): Query {
+  const known = queries.find((x) => x.q === q);
+  if (known) return known;
   const qw = words(q);
   const skills = new Map<string, NamedSkills>();
   const add = (name: string, covered: string[]) => {
@@ -431,7 +439,9 @@ function readQuery(q: string) {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  return (lastQuery = { q, words: qw, skills });
+  const read: Query = { q, words: qw, skills, found: new WeakMap() };
+  queries = [read, ...queries.slice(0, 1)];
+  return read;
 }
 
 /**
@@ -440,16 +450,26 @@ function readQuery(q: string) {
  * itself, or when the job doesn't match at all.
  */
 export function skillsFoundBy(j: Job, q: string): string[] {
-  const { words: qw, skills } = readQuery(q);
+  return foundBy(j, readQuery(q)) || [];
+}
+/** How a search finds a job: [] by its listing alone, else the skills it took; NOT_FOUND when it doesn't match. */
+function foundBy(j: Job, query: Query): string[] | typeof NOT_FOUND {
+  let hit = query.found.get(j);
+  if (hit === undefined) query.found.set(j, (hit = findIn(j, query)));
+  return hit;
+}
+const BY_LISTING: string[] = [];
+function findIn(j: Job, { words: qw, skills }: Query): string[] | typeof NOT_FOUND {
+  if (qw.every((w) => inListing(j, w))) return BY_LISTING;
   const found = new Set<string>();
   for (const w of qw) {
     if (inListing(j, w)) continue;
     const hit = skills.get(w);
-    if (!hit) return [];
+    if (!hit) return NOT_FOUND;
     // The skill the search names when the posting asks for it; otherwise one that includes it.
     const named = j.skills.filter((s) => hit.named.has(s));
     const has = named.length ? named : j.skills.filter((s) => hit.including.has(s));
-    if (!has.length) return [];
+    if (!has.length) return NOT_FOUND;
     for (const s of has) found.add(s);
   }
   return [...found];
@@ -461,7 +481,7 @@ const queryOk = (j: Job, f: Filters, qw: string[]) => {
   if (!qw.length) return false;
   if (f.exact) return titleRank(j.title, f.q) >= 0;
   // Every word is in the listing, or names a skill the posting asks for.
-  return qw.every((w) => inListing(j, w)) || skillsFoundBy(j, f.q).length > 0;
+  return foundBy(j, readQuery(f.q)) !== NOT_FOUND;
 };
 /** Short forms people search by, and what titles write out ("rn" finds "Registered Nurse"). */
 export const SYNONYMS: Record<string, string[]> = {
@@ -679,11 +699,12 @@ export const COMPANY_REPEAT_PENALTY = 0.12;
 
 export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Job[] {
   let out = [...jobs];
+  const highest = (a: { s: number; day: number }, b: { s: number; day: number }) => b.s - a.s || b.day - a.day;
   /** Highest score first, newest among equals. Each score is worked out once and carried with its job. */
   const byScore = (list: Job[], score: (j: Job) => number) =>
     list
-      .map((j) => ({ j, s: score(j) }))
-      .sort((a, b) => b.s - a.s || newestFirst(a.j, b.j));
+      .map((j) => ({ j, s: score(j), day: dayNum(j.posted) })) // the day as a number: undated is -1, so last
+      .sort(highest);
   if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || byTitle(a.title, b.title));
   else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b));
   else if (f.sort === 'match' && matchOf) {
@@ -699,7 +720,7 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
       seen.set(x.j.company, n + 1);
       x.s -= COMPANY_REPEAT_PENALTY * n;
     }
-    out = ranked.sort((a, b) => b.s - a.s || newestFirst(a.j, b.j)).map((x) => x.j);
+    out = ranked.sort(highest).map((x) => x.j);
   }
   // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
   // the chosen sort orders jobs within each step. Stable sort keeps that order.

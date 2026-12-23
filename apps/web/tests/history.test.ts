@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Tracked, TrackState } from '../src/client/local.ts';
 import { appliedBefore, MIN_APPLIED, resultsOf } from '../src/history.ts';
 import { linkedinPeopleUrl } from '../src/interview.ts';
-import { decodeIndex, DEFAULT_FILTERS, encodeIndex, sortJobs, type Job } from '../src/shared.ts';
+import { decodeIndex, DEFAULT_FILTERS, encodeIndex, matches, skillsFoundBy, sortJobs, type Job } from '../src/shared.ts';
 
 const t = (id: string, title: string, company: string, state: TrackState, day: string, extra: Partial<Tracked> = {}): [string, Tracked] => [id, { state, day, job: { id, title, company, location: '' }, ...extra }];
 
@@ -61,6 +61,17 @@ describe('long job lists', () => {
   it('read in steps, the list is the same as read at once', () => {
     const file = JSON.parse(JSON.stringify(encodeIndex(Array.from({ length: 25 }, (_, i) => job(i, { posted: i % 3 ? '2026-12-10' : '' })), '2026-12-20')));
     expect([...decodeIndex(file, 0, 10), ...decodeIndex(file, 10, 20), ...decodeIndex(file, 20, 30)]).toEqual(decodeIndex(file));
+  });
+
+  it('a job’s answer to one search is never given for another', () => {
+    const jobs = [job(1, { skills: ['forklift'] }), job(2, { title: 'Forklift Operator' }), job(3)];
+    const found = (q: string) => jobs.filter((j) => matches(j, { ...DEFAULT_FILTERS, q }, '2026-12-20')).map((j) => [j.id.at(-1), ...skillsFoundBy(j, q)]);
+    for (let i = 0; i < 2; i++) {
+      expect(found('forklift')).toEqual([['1', 'forklift'], ['2']]);
+      expect(found('cook')).toEqual([['1'], ['3']]);
+      expect(found('operator')).toEqual([['2']]);
+      expect(found('cook operator')).toEqual([]);
+    }
   });
 
   it('newest first puts undated jobs last and sorts a day by title; Relevant spreads a company’s jobs out', () => {
