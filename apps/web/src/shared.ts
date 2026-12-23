@@ -2,7 +2,7 @@
  * The jobs index the site ships to browsers, and everything the jobs page does with it: decode, filter,
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
-import { MILES, milesBetween, spotOf, type Spot } from './near.ts';
+import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
@@ -383,6 +383,29 @@ export function roleOf(title: string): string {
   else r = r.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
   ROLE_OF.set(title, r);
   return r;
+}
+/**
+ * A rank without the work: "Director, Cyber Defense" and "Director, Events" are both the role "Director", and have
+ * nothing else in common.
+ */
+const RANK_ONLY = /^(?:(?:senior|sr\.?|junior|associate|assistant|executive|managing|regional|area|general|deputy|group|global|district|branch|division|department|shift|team|store|staff|principal|lead|vice|field|technical|corporate)\s+)*(?:director|manager|president|vp|svp|evp|avp|head|chief|associate|assistant|analyst|specialist|coordinator|consultant|advisor|administrator|supervisor|lead(?:er)?|partner|intern(?:ship)?|trainee|engineer|technician|representative|officer|scientist|fellow|staff|member|professional|expert)$/i;
+export const isRankOnly = (role: string): boolean => RANK_ONLY.test(role);
+
+/** Onward from one job: the list of others like it, by title (or by category when the title is only a rank), around the same city. */
+export function moreLike(j: Pick<Job, 'title' | 'field' | 'place' | 'states' | 'workplace' | 'country'>): { label: string; query: string } {
+  const role = roleOf(j.title);
+  const byRole = role && !isRankOnly(role);
+  const p = new URLSearchParams(byRole ? { role } : j.field === 'other' ? {} : { field: j.field });
+  const jobs = byRole ? `${role} jobs` : j.field === 'other' ? 'jobs' : `${FIELD_LABELS[j.field]} jobs`;
+  p.set('sort', 'new');
+  if (j.country === 'intl') p.set('region', 'any');
+  if (j.workplace === 'remote') p.set('workplace', 'remote');
+  else if (j.place) {
+    p.set('place', j.place);
+    p.set('within', String(NEARBY));
+  } else if (j.states.length === 1) p.set('state', j.states[0]!);
+  const where = j.workplace === 'remote' ? '' : j.place ? ` near ${j.place}` : j.states.length === 1 ? ` in ${STATE_NAMES[j.states[0]!] ?? j.states[0]}` : '';
+  return { label: `More ${j.workplace === 'remote' ? 'remote ' : ''}${jobs}${where}`, query: `?${p.toString()}` };
 }
 const ROLE_RE = new Map<string, RegExp>();
 const roleRe = (r: string) => {

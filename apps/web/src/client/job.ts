@@ -2,7 +2,7 @@ import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
-import { atsScan, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, jobType, LEVEL_LABELS, moreLike, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -358,6 +358,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <h2 id="about-h">About the role</h2>
 ${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : `<p class="no-text"><strong>Full description on ${esc(d.company)}’s page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
+<p><a href="${esc(base + moreLike(d).query)}" data-more>${esc(moreLike(d).label)} →</a></p>
 ${referBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
 </section>

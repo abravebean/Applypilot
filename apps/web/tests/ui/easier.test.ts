@@ -154,9 +154,10 @@ describe('easier to use', () => {
     for (const id of ids) if ((await page.request.get(`${base()}/j/${id}/`)).ok()) { found = id; break; }
     expect(found).not.toBe('');
     await page.goto(`${base()}/j/${found}/`);
-    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!) as { '@type': string; datePosted: string; title: string };
+    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!) as { '@type': string; datePosted: string; title: string; jobLocation?: Array<{ address: Record<string, string> }> };
     expect(ld['@type']).toBe('JobPosting');
     expect(ld.datePosted).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    for (const l of ld.jobLocation ?? []) expect(l.address).toMatchObject({ addressLocality: expect.not.stringMatching(/remote|,/i), addressRegion: expect.stringMatching(/^[A-Z]{2}$/) });
     expect(await page.locator('h1').textContent()).toBe(ld.title);
     expect(await page.locator(`a[href*="job/?id=${found}"]`).count()).toBe(1);
     expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();

@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Keep looking from any job.** Each job page links to more jobs like it, such as "More Registered Nurse jobs near Dallas, TX".
 - **See what similar jobs pay.** A job page now shows what companies hiring for the same title and level say they pay, in that state when enough of them do. It also helps on jobs that don't list pay.
 - **Your first visit asks "Where do you want to work?"** Type a city ("Dallas") or a state ("Texas"). A city includes the towns within 25 miles. A misspelled city now says it can't be found.
 - **Find jobs in the towns around your city.** Type a city and the list includes places within 25 miles; change it to 10, 50, 100 or the city only. Each job shows how far away it is. Searches like "nurse near Dallas" and "within 10 miles of Austin" work too.

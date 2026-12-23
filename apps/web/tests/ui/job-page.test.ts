@@ -22,6 +22,7 @@ describe('job page', () => {
     );
     expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80k', Field: 'Finance & accounting' });
     expect(await page.locator('.desc').textContent()).toContain('QuickBooks');
+    expect(await page.locator('[data-more]').textContent()).toBe('More Staff Accountant jobs near Phoenix, AZ →');
     const apply = page.locator('.job-actions a.btn.solid');
     expect(await apply.getAttribute('href')).toBe('https://apply.workable.com/ledger/j/acct');
     expect(await apply.getAttribute('target')).toBe('_blank');
