@@ -1,7 +1,7 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { payFromField } from '@applypilot/core/discovery/pay.ts';
-import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
+import { decodeEntities, htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
 import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sources/lever.ts';
@@ -266,7 +266,7 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
 }
 
 /** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
-export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10 } as const;
+export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10, oracle: 12 } as const;
 
 /**
  * Fills in what a board's list leaves out from each job's own public page: once per job, a few per visit. `queue`
@@ -827,6 +827,173 @@ async function paylocity(seed: Seed, context: ReadContext): Promise<BoardRead> {
   return read;
 }
 
+const ORACLE_PAGE = 200;
+const ORACLE_MAX_PAGES = 10;
+const oracleApi = (slug: string) => `https://${slug}.oraclecloud.com/hcmRestApi/resources/latest`;
+/** One page of an Oracle careers site's jobs, newest first: the same public list the site itself loads. */
+export const oracleList = (slug: string, site: string, page = 0): string =>
+  `${oracleApi(slug)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=${encodeURIComponent(site)},limit=${ORACLE_PAGE},offset=${page * ORACLE_PAGE},sortBy=POSTING_DATES_DESC`;
+
+interface OracleList {
+  items?: Array<{
+    TotalJobsCount?: number;
+    requisitionList?: Array<{
+      Id?: string;
+      Title?: string;
+      PostedDate?: string | null;
+      PrimaryLocation?: string | null;
+      PrimaryLocationCountry?: string | null;
+      /** "Remote", "Hybrid", "On-site" or "". */
+      WorkplaceType?: string | null;
+      secondaryLocations?: Array<{ Name?: string | null; CountryCode?: string | null }> | null;
+    }>;
+  }>;
+}
+
+/** The US jobs on one page of an Oracle list. Most of these employers hire worldwide; jobs abroad are left out. */
+export function parseOracle(data: OracleList, slug: string, site: string): { postings: Posting[]; total: number; listed: number; oldest: string } {
+  const list = data.items?.[0]?.requisitionList ?? [];
+  const postings: Posting[] = [];
+  for (const j of list) {
+    if (!j.Id || !j.Title) continue;
+    const places = [
+      { name: j.PrimaryLocation, country: j.PrimaryLocationCountry },
+      ...(j.secondaryLocations ?? []).map((l) => ({ name: l.Name, country: l.CountryCode })),
+    ].flatMap((p) => (p.country === 'US' && p.name?.trim() ? [p.name.trim()] : []));
+    if (!places.length) continue;
+    const remote = j.WorkplaceType === 'Remote';
+    const locations = [...new Set(places)];
+    postings.push({
+      sourceJobId: j.Id,
+      title: j.Title.trim(),
+      locations: remote ? ['Remote (United States)', ...locations.filter((l) => l !== 'United States')] : j.WorkplaceType === 'Hybrid' ? locations.map((l) => `${l} (hybrid)`) : locations,
+      description: '',
+      url: `https://${slug}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${encodeURIComponent(site)}/job/${encodeURIComponent(j.Id)}`,
+      listOnly: true,
+      postedAt: /^\d{4}-\d{2}-\d{2}/.exec(j.PostedDate ?? '')?.[0] ?? null,
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return { postings, total: data.items?.[0]?.TotalJobsCount ?? 0, listed: list.length, oldest: list.at(-1)?.PostedDate ?? '' };
+}
+
+interface OracleDetail {
+  items?: Array<{
+    JobSchedule?: string | null;
+    JobShift?: string | null;
+    ExternalDescriptionStr?: string | null;
+    ExternalResponsibilitiesStr?: string | null;
+    ExternalQualificationsStr?: string | null;
+    OrganizationDescriptionStr?: string | null;
+    CorporateDescriptionStr?: string | null;
+    /** The employer's own extra facts, shown beside the job: "Salary Range: $20 - $24", "FTE: 0.9". */
+    requisitionFlexFields?: Array<{ Prompt?: string | null; Value?: string | null }> | null;
+  }>;
+}
+
+/** A job's own record: its text in the order the page shows it, its extra facts, and its type. Null when it has closed. */
+export function parseOracleJob(data: OracleDetail): Partial<Posting> | null {
+  const j = data.items?.[0];
+  if (!j) return null;
+  const facts = [
+    ...(j.JobShift?.trim() ? [`Shift: ${j.JobShift.trim()}`] : []),
+    ...(j.requisitionFlexFields ?? []).flatMap((f) => (f.Prompt?.trim() && f.Value?.trim() ? [`${f.Prompt.trim().replace(/:$/, '')}: ${f.Value.trim()}`] : [])),
+  ];
+  const sections: Array<[string, string | null | undefined]> = [
+    ['', j.ExternalDescriptionStr],
+    ['Responsibilities', j.ExternalResponsibilitiesStr],
+    ['Qualifications', j.ExternalQualificationsStr],
+    ['', j.OrganizationDescriptionStr],
+    ['', j.CorporateDescriptionStr],
+  ];
+  const text = sections.flatMap(([head, html]) => {
+    const body = htmlToText(html ?? '').trim();
+    return body ? [head && !body.toLowerCase().startsWith(head.toLowerCase()) ? `${head}\n${body}` : body] : [];
+  });
+  return { description: text.length ? [...facts, ...text].join('\n') : '', ...(j.JobSchedule?.trim() ? { workType: j.JobSchedule.trim() } : {}) };
+}
+
+/** Words a careers site adds around its employer's name: "Guthrie Careers", "Job Listings at Acme Inc.". */
+const SITE_WORDS_BEFORE = /^(careers?|jobs|job listings|job openings|search jobs|opportunities)(\s+(at|with|for|in))?\s*[-–:|]?\s+/i;
+const SITE_WORDS_AFTER =
+  /(^|[\s\-–|:,]+)(careers?(\s+(site|section|portal|page|center|opportunities|search))?|candidate(\s+experience)?(\s+site)?|external|internal|orc|jobs?|job\s+(listings|openings|opportunities|search|board|portal)(\s*[-–]\s*global)?|([-–]\s*)?[a-z ]*\bopenings|interns?|internships?|talent acquisition|recruiting|recruitment|(web)?site|portal|opportunities|employment|20\d\d|minimal(\s+\d+)?)$/i;
+/** What is left when a site was never given its employer's name, or is for one group of its people. */
+const NO_EMPLOYER = /^(the|our|new|students?|faculty|staff|intern|service center|company|corporate|welcome|home|default|test|demo|global|us|usa|cx[\s_]?\d*|professional|hourly)$/i;
+
+/** The employer in the name of an Oracle careers site, or null when it has none ("Candidate Experience site"). */
+export function oracleEmployer(site: string): string | null {
+  for (const part of decodeEntities(site).replace(/_/g, ' ').split(' | ')) {
+    let name = part.replace(/\s+/g, ' ').trim();
+    if (/^the .*\bsite$/i.test(name)) name = name.slice(4);
+    for (let last = ''; last !== name; ) {
+      last = name;
+      name = name.replace(SITE_WORDS_AFTER, '').replace(SITE_WORDS_BEFORE, '').replace(/[\s\-–|:,]+$/, '').trim();
+    }
+    if (name.length > 1 && !NO_EMPLOYER.test(name)) return name;
+  }
+  return null;
+}
+
+/**
+ * Oracle's public careers sites (`<code>.fa.<region>.oraclecloud.com`). One employer often has several that list the
+ * same jobs, so the one with the most is read. The address says nothing about who the employer is: only the site's
+ * own name does, and a site without one is left out rather than listed under a guess.
+ */
+async function oracle(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const { http } = context;
+  const read = async (site: string, page = 0) => parseOracle(await http.json<OracleList>(oracleList(seed.slug, site, page)), seed.slug, site);
+  const sites: Array<{ site: string; first: ReturnType<typeof parseOracle> }> = [];
+  let failed: unknown;
+  for (const site of seed.sites ?? ['CX_1']) {
+    try {
+      sites.push({ site, first: await read(site) });
+    } catch (err) {
+      // One of the sites is gone: the others still count. Asked to slow down: stop.
+      if (!(err instanceof HttpError) || err.status === 429) throw err;
+      failed = err;
+    }
+  }
+  if (!sites.length) throw failed;
+  const most = Math.max(...sites.map((s) => s.first.total));
+  const full = sites.filter((s) => s.first.total === most);
+  const { site, first } = full[0]!;
+  if (!first.listed) return { postings: [] };
+
+  const cutoff = new Date(context.now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const postings = [...first.postings];
+  let page = first;
+  let truncated = false;
+  for (let n = 1; page.listed === ORACLE_PAGE && n * ORACLE_PAGE < most && page.oldest >= cutoff; n++) {
+    if (n === ORACLE_MAX_PAGES) {
+      truncated = true;
+      break;
+    }
+    page = await read(site, n);
+    postings.push(...page.postings);
+  }
+  const recent = postings.filter((p) => !p.postedAt || p.postedAt >= cutoff);
+  if (!recent.length) return { postings: [] };
+
+  // A board saved before its employer was known carries the address's code as its name ("Abcd.Fa.Us2").
+  const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let company = context.knownCompany && plain(context.knownCompany) !== plain(seed.slug) ? context.knownCompany : undefined;
+  if (!company) {
+    // A chain's homes can each have a site that lists the whole chain's jobs: with no name shared, whose job it is can't be told.
+    const names = new Map<string, number>();
+    for (const s of full) {
+      const html = await (await http.request(`https://${seed.slug}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${encodeURIComponent(s.site)}`, { headers: { Accept: 'text/html' } })).text();
+      const name = oracleEmployer(/<meta property="og:site_name" content="([^"]*)"/.exec(html)?.[1] ?? '');
+      if (name) names.set(name, (names.get(name) ?? 0) + 1);
+    }
+    const [best] = [...names].sort((a, b) => b[1] - a[1]);
+    if (!best || (names.size > 2 && best[1] === 1)) return { postings: [] };
+    company = best[0];
+  }
+  const api = (p: Posting) => `${oracleApi(seed.slug)}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${encodeURIComponent(p.sourceJobId)}%22,siteNumber=${encodeURIComponent(site)}`;
+  await readPages(seed, recent, context, api, async (url) => parseOracleJob(await http.json<OracleDetail>(url)));
+  return { company, postings: recent, ...(truncated ? { truncated } : {}) };
+}
+
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
   greenhouse,
   lever,
@@ -842,6 +1009,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   jazzhr,
   hireology,
   paylocity,
+  oracle,
   workday,
 };
 
@@ -877,6 +1045,8 @@ export function hostOf(seed: Seed): string {
       return 'api.hireology.com';
     case 'paylocity':
       return 'recruiting.paylocity.com';
+    case 'oracle':
+      return 'oraclecloud.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }

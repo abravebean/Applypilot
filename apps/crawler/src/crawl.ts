@@ -5,7 +5,7 @@ import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, statesIn, workplaceFrom } from './classify.ts';
 import type { Robots } from './robots.ts';
-import { hostOf, READERS } from './sources/index.ts';
+import { hostOf, oracleList, READERS } from './sources/index.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
 import { seedKey, type BoardRead, type BoardState, type Exclusions, type IndexedJob, type Seed } from './types.ts';
 
@@ -226,6 +226,8 @@ export function probeUrl(seed: Seed): string {
       return `https://api.hireology.com/v2/public/careers/${s}?page_size=100&page=1`;
     case 'paylocity':
       return `https://recruiting.paylocity.com/recruiting/jobs/All/${s}`;
+    case 'oracle':
+      return oracleList(seed.slug, seed.sites?.[0] ?? 'CX_1');
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
