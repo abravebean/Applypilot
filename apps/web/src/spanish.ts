@@ -6,7 +6,7 @@
 /** Words for jobs and workplaces, without accents, and what an English posting calls them. */
 const WORDS: Record<string, string[]> = {
   'cajero cajera cajeros cajeras': ['cashier'], 'cocinero cocinera cocineros cocineras': ['cook'], cocina: ['kitchen', 'cook'],
-  'mesero mesera meseros meseras camarero camarera': ['server', 'waiter', 'waitress'], lavaplatos: ['dishwasher'], 'panadero panadera': ['baker', 'bakery'], 'carnicero carnicera': ['butcher', 'meat cutter'],
+  'mesero mesera meseros meseras camarero camarera': ['@server', 'waiter', 'waitress'], lavaplatos: ['dishwasher'], 'panadero panadera': ['baker', 'bakery'], 'carnicero carnicera': ['butcher', 'meat cutter'],
   restaurante: ['restaurant'], 'tienda tiendas': ['store', 'retail'], limpieza: ['cleaner', 'cleaning', 'janitor', 'custodian', 'housekeep'], 'mucama camarista': ['housekeep', 'room attendant'], conserje: ['janitor', 'custodian'],
   'chofer choferes conductor conductora conductores': ['driver'], 'camionero camioneros camion camiones': ['truck driver', 'cdl', 'truck'], 'repartidor repartidora entregas': ['delivery'], montacargas: ['forklift'],
   'almacen bodega': ['warehouse'], 'empacador empacadora empaque': ['packer', 'packag'], 'operador operadora': ['operator'], 'ensamblador ensambladora': ['assembl'], 'fabrica produccion': ['production', 'manufacturing', 'factory'],

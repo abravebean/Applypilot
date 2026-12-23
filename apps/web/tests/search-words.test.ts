@@ -39,6 +39,23 @@ describe('search words', () => {
     expect(found('node.js', ['Node.js Engineer', 'Cook'])).toEqual(['Node.js Engineer']);
   });
 
+  it('an everyday job name finds what employers call it, the name as typed first', () => {
+    const titles = ['Warehouse Associate', 'Order Selector', 'Warehouse Worker', 'Warehouse Manager', 'Teller - Full Time', 'Paraprofessional', 'School Counselor', 'Corporate Counsel', 'Security Officer', 'Security Engineer'];
+    expect(found('warehouse worker', titles)[0]).toBe('Warehouse Worker');
+    expect(found('warehouse workers', titles).sort()).toEqual(['Order Selector', 'Warehouse Associate', 'Warehouse Worker']);
+    expect(found('warehouse worker jobs in Dallas', titles)).toHaveLength(3);
+    expect(found('bank teller', titles)).toEqual(['Teller - Full Time']);
+    expect(found("teacher's aide", titles)).toEqual(['Paraprofessional']);
+    expect(found('lawyer', titles)).toEqual(['Corporate Counsel']);
+    expect(found('security guard', titles)).toEqual(['Security Officer']);
+    const f = { ...DEFAULT_FILTERS, q: 'waitress' };
+    expect(matches(job('Server', { field: 'hospitality' }), f, TODAY)).toBe(true);
+    expect(matches(job('Server Engineer', { field: 'software' }), f, TODAY)).toBe(false);
+    // The words in another order still count, as before.
+    expect(found('delivery driver', ['Driver, Home Delivery', 'Nurse'])).toEqual(['Driver, Home Delivery']);
+    expect(found('warehouse', titles)).toHaveLength(3);
+  });
+
   it('Spanish words find the English postings, and the words between them are not looked for', () => {
     const titles = ['Cashier', 'Janitor', 'House Cleaner', 'Registered Nurse', 'CDL Truck Driver', 'Software Engineer'];
     expect(found('cajera', titles)).toEqual(['Cashier']);

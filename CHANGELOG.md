@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Search by the name you use.** "Warehouse worker", "bank teller" or "teacher's aide" also find what employers call the job.
 - **Share a job** from its page, and add the site to your phone's home screen like an app.
 - Fewer jobs from other countries slip into the US list.
 - **City searches find far more jobs.** 71,000 jobs whose place was written like "Austin, Texas" were missing from searches for that city.
