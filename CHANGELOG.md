@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More different jobs on every page.** When a company hires for the same job in many cities, it takes one row. Press "Same job in 12 more places" to see them all.
 - **See when a job pays only commission.** The job page says so next to the pay, and that the figure is what you could earn, not a wage.
 - **Remote search is no longer flooded.** One company had posted eight work-from-home jobs over 3,000 times under different names. Each now shows once.
 - **No more "get paid to take surveys" ads.** About 1,250 of them were posing as remote data entry and customer service jobs.

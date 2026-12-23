@@ -362,7 +362,26 @@ const haystack = (j: Job) => {
 };
 
 /** Gets a job's search text ready ahead of time, so the first search isn't the slow one. */
-export const readyToSearch = (j: Job): void => void haystack(j);
+export const readyToSearch = (j: Job): void => {
+  haystack(j);
+  sameAs(j);
+};
+
+const SAME = new WeakMap<Job, number>();
+const TITLES_AT = new Map<string, Map<string, number>>();
+let sameCount = 0;
+/** One number for each company and title, worked out once a job: comparing the words again on every filter is slow on a phone. */
+function sameAs(j: Job): number {
+  let n = SAME.get(j);
+  if (n === undefined) {
+    let titles = TITLES_AT.get(j.company);
+    if (!titles) TITLES_AT.set(j.company, (titles = new Map()));
+    n = titles.get(j.title);
+    if (n === undefined) titles.set(j.title, (n = sameCount++));
+    SAME.set(j, n);
+  }
+  return n;
+}
 
 type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'states' | 'roles' | 'posted' | 'kinds' | 'terms';
 
@@ -786,6 +805,26 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
     out.sort((a, b) => key.get(a.id)! - key.get(b.id)!);
   }
   return out;
+}
+
+/** A sorted list with each job that a company posts in many places taking one row: `more` holds the rest, by the first one's id. */
+export function foldRepeats(sorted: readonly Job[]): { rows: Job[]; more: Map<string, Job[]> } {
+  const rows: Job[] = [];
+  const more = new Map<string, Job[]>();
+  const firsts = new Map<number, Job>();
+  for (const j of sorted) {
+    const n = sameAs(j);
+    const first = firsts.get(n);
+    if (!first) {
+      firsts.set(n, j);
+      rows.push(j);
+    } else {
+      const rest = more.get(first.id);
+      if (rest) rest.push(j);
+      else more.set(first.id, [j]);
+    }
+  }
+  return { rows, more };
 }
 
 // ------------------------------------------------------------------ display

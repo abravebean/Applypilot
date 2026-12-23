@@ -17,7 +17,7 @@ import { FileStore, liveJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/c
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { hue, initials, rowHtml } from './render.ts';
+import { hue, initials, moreHtml, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
@@ -39,6 +39,8 @@ import {
   roleOf,
   DEGREE_KEYS,
   DEGREE_LABELS,
+  type Job,
+  foldRepeats,
   sortJobs,
   WORKPLACE_LABELS,
   formatPay,
@@ -171,7 +173,17 @@ function write(path: string, html: string) {
 // before any script runs; the script then takes over with the full index.
 const f = DEFAULT_FILTERS;
 const counts = facetCounts(jobs, f, today);
-const firstRows = sortJobs(jobs.filter((j) => j.country !== 'intl'), f, today).slice(0, 50);
+/** The first 50 rows of a sorted list, a job posted in many places on one row, as the list page draws them. */
+const rowsHtml = (sorted: Job[], buttons?: 'wait') => {
+  const { rows, more } = foldRepeats(sorted);
+  return rows
+    .slice(0, 50)
+    .map((j) => `${rowHtml(j, today, BASE, undefined, undefined, [], buttons)}${more.has(j.id) ? moreHtml(j, more.get(j.id)!.length, buttons ?? 'text') : ''}`)
+    .join('');
+};
+const firstList = sortJobs(jobs.filter((j) => j.country !== 'intl'), f, today);
+const firstRows = rowsHtml(firstList, 'wait');
+const different = foldRepeats(firstList).rows.length;
 const topPlaces = [...counts.places.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 const opt = (name: string, value: string, label: string, n: number | undefined) =>
   `<label class="opt"><input type="checkbox" name="${name}" value="${esc(value)}"><span>${esc(label)}</span><span class="n">${fmt(n ?? 0)}</span></label>`;
@@ -236,8 +248,8 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <div class="results-head"><p id="count" aria-live="polite" tabindex="-1"><strong>${fmt(usJobs)}</strong> roles</p>
 <label class="sort">Sort <select id="sort" name="sort"><option value="rel">Relevant</option><option value="new">Newest</option><option value="pay">Highest pay</option></select></label></div>
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
-<ol class="rows" id="rows">${firstRows.map((j) => rowHtml(j, today, BASE, undefined, undefined, [], 'wait')).join('')}</ol>
-<p class="showing muted" id="showing">Showing 1 to ${Math.min(50, firstRows.length)} of ${fmt(usJobs)}</p>
+<ol class="rows" id="rows">${firstRows}</ol>
+<p class="showing muted" id="showing">Showing 1 to ${Math.min(50, different)} of ${fmt(different)}${different < firstList.length ? ' different jobs' : ''}</p>
 <nav class="pager" id="pager" aria-label="Pages of roles" hidden><button class="btn ghost" id="prev" type="button">← Previous</button><span id="page-no" class="mono"></span><button class="btn solid" id="next" type="button">Next 50 →</button></nav>
 </div></div>
 </section>
@@ -320,7 +332,7 @@ for (const j of staticJobs) {
 // Landing pages per common role and per role in a city, for search engines: the newest 50 roles, rendered now.
 for (const l of pages) {
   const title = landingTitle(l);
-  const rows = sortJobs(l.jobs, { ...f, sort: 'new' }, today).slice(0, 50);
+  const rows = rowsHtml(sortJobs(l.jobs, { ...f, sort: 'new' }, today));
   const parent = l.place ? pages.find((x) => x.role === l.role && !x.place) : undefined;
   const cities = l.place ? [] : pages.filter((x) => x.role === l.role && x.place).slice(0, 30);
   const companiesHere = new Set(l.jobs.map((j) => j.company)).size;
@@ -336,14 +348,14 @@ for (const l of pages) {
 <p class="hero-links"><a class="btn solid" href="${BASE}resume/">Add my resume to rank these jobs</a><a href="${BASE}${landingQuery(l).replace(/&/g, '&amp;')}">Filter all ${fmt(l.jobs.length)} →</a></p>
 ${cities.length ? `<p class="browse-grid"><span>By city:</span> ${cities.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(c.place)}</a>`).join(' ')}</p>` : ''}
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
-<ol class="rows">${rows.map((j) => rowHtml(j, today, BASE)).join('')}</ol></section>`,
+<ol class="rows">${rows}</ol></section>`,
     }),
   );
 }
 
 // One page per US state with jobs: the newest 50 roles in it, and honest counts (see states.ts).
 for (const st of statePgs) {
-  const rows = sortJobs(st.jobs, { ...f, sort: 'new' }, today).slice(0, 50);
+  const rows = rowsHtml(sortJobs(st.jobs, { ...f, sort: 'new' }, today));
   const q = `?state=${st.code}&amp;sort=new`;
   const onsite = st.jobs.length - st.remote;
   const fieldsHere = new Map<string, number>();
@@ -363,7 +375,7 @@ for (const st of statePgs) {
 ${st.cities.length ? `<div class="browse"><h3>Cities in ${esc(st.name)}</h3><p>${st.cities.slice(0, 20).map(([p, n]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=new">${esc(p)} <span class="n">${fmt(n)}</span></a>`).join('')}</p></div>` : ''}
 <div class="browse"><h3>Fields in ${esc(st.name)}</h3><p>${topFields.map(([x, n]) => `<a href="${BASE}${q}&amp;field=${esc(x)}">${esc(FIELD_LABELS[x as keyof typeof FIELD_LABELS] ?? x)} <span class="n">${fmt(n)}</span></a>`).join('')}</p></div>
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
-<ol class="rows">${rows.map((j) => rowHtml(j, today, BASE)).join('')}</ol></section>`,
+<ol class="rows">${rows}</ol></section>`,
     }),
   );
 }
