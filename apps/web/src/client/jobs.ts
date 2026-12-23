@@ -2,7 +2,7 @@ import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
 import { NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { readPlain } from '../plain-search.ts';
 import { learnWords, respell } from '../spelling.ts';
-import { hiddenRowHtml, rowHtml } from '../render.ts';
+import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
 import {
   decodeIndex,
   jobCount,
@@ -10,6 +10,7 @@ import {
   type PackedIndex,
   esc,
   facetCounts,
+  foldRepeats,
   foundNear,
   useCities,
   DEGREE_LABELS,
@@ -268,6 +269,9 @@ const matchOf = (j: Job) => {
 };
 
 let current: Job[] = [];
+/** The same list with a job posted in many places on one row, and the ones the visitor opened out. */
+let folded = foldRepeats([]);
+const opened = new Set<string>();
 let lastCounts: ReturnType<typeof facetCounts> | null = null;
 let knownPlaces: string[] = [];
 
@@ -281,18 +285,26 @@ function rowOf(j: Job, state?: TrackState): string {
 
 function renderRows() {
   const tracked = getTracked();
-  const pages = Math.max(1, Math.ceil(current.length / PAGE));
+  const pages = Math.max(1, Math.ceil(folded.rows.length / PAGE));
   pageNo = Math.min(pageNo, pages - 1);
   const from = pageNo * PAGE;
-  const slice = current.slice(from, from + PAGE);
+  const slice = folded.rows.slice(from, from + PAGE);
+  const one = (j: Job) => (hiddenJobs.has(j.id) ? hiddenRowHtml(j) : rowOf(j, tracked[j.id]?.state));
   rowsEl.innerHTML = slice.length
-    ? slice.map((j) => (hiddenJobs.has(j.id) ? hiddenRowHtml(j) : rowOf(j, tracked[j.id]?.state))).join('')
+    ? slice
+        .map((j) => {
+          const rest = folded.more.get(j.id);
+          if (!rest) return one(j);
+          const open = opened.has(j.id);
+          return `${one(j)}${moreHtml(j, rest.length, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
+        })
+        .join('')
     : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
-  showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(current.length)}` : '';
+  showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
   pagerEl.hidden = pages < 2;
   prevBtn.disabled = pageNo === 0;
   nextBtn.disabled = pageNo >= pages - 1;
-  nextBtn.textContent = `Next ${Math.min(PAGE, current.length - from - slice.length) || PAGE} →`;
+  nextBtn.textContent = `Next ${Math.min(PAGE, folded.rows.length - from - slice.length) || PAGE} →`;
   pageNoEl.textContent = `Page ${fmt(pageNo + 1)} of ${fmt(pages)}`;
   markViewed();
 }
@@ -326,6 +338,7 @@ function apply(pushUrl: boolean) {
   pageNo = 0;
   const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
+  folded = foldRepeats(current);
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
   countsSoon();
@@ -453,6 +466,15 @@ quickEl.addEventListener('click', (e) => {
     (quickEl.querySelector('.resumed') as HTMLElement | null)?.remove();
   } else QUICK.find((q) => q.id === id)!.toggle();
   apply(true);
+});
+
+// "Same job in 12 more places": lists them under the row, or puts them away again.
+rowsEl.addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-same]')?.dataset.same;
+  if (!id || !loaded) return;
+  if (!opened.delete(id)) opened.add(id);
+  renderRows();
+  rowsEl.querySelector<HTMLElement>(`[data-same="${id}"]`)?.focus({ preventScroll: true });
 });
 
 // Save and "Not for me" on each row. Both stay in this browser.

@@ -49,6 +49,13 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
 </a>${acts}</li>`;
 }
 
+/** Under a job the company also posts elsewhere: how many more, and a button that lists them ('wait': before the list is in). */
+export const moreHtml = (j: Job, n: number, state: 'open' | 'shut' | 'wait' | 'text'): string => {
+  const label = `Same job in ${n.toLocaleString('en-US')} more ${n === 1 ? 'place' : 'places'}`;
+  if (state === 'text') return `<li class="row-more">${label}</li>`;
+  return `<li class="row-more"><button type="button" data-same="${esc(j.id)}" aria-expanded="${state === 'open'}"${state === 'wait' ? ' disabled' : ''}>${label}<span class="sr">: ${esc(j.title)} at ${esc(j.company)}</span></button></li>`;
+};
+
 /** Where a job was that the visitor just hid: says so, with the way back. */
 export const hiddenRowHtml = (j: Job): string =>
   `<li class="row row-hidden"><span>Hidden: ${esc(j.title)} at ${esc(j.company)}</span> <button type="button" class="linkish" data-unhide="${esc(j.id)}">Undo</button></li>`;
