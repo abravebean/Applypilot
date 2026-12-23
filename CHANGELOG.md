@@ -10,6 +10,8 @@ What changed for people using ApplyPilot, newest first.
 - On a phone, long job titles now take two lines instead of being cut off.
 - Fixed: **some skills were read from words that meant something else.** An ad cost ("lower our CPA") counted as the accountant's license, a sales-qualified lead ("MQL to SQL") as the database language, and "an agile thinker" as Agile. They no longer count, for or against you.
 - **More skills are recognized**, such as treatment planning, medical records, cloud infrastructure, data engineering, EDR, GRC, corporate finance and total rewards. Visa types ("F-1 OPT") and state codes are no longer suggested as resume keywords.
+- **More jobs left "Other".** Case managers, personal trainers, shift leads, service advisors, partner managers and more now show under their kind of work. A job that was already under one stays there.
+- Fixed: a salary was missed when the words just before it were about deals or a bonus, and a monthly ad budget could be shown as pay.
 - **More jobs show pay.** Companies on Lever and Ashby can give the salary as its own field beside the text. That field is read now, unless the company keeps it off its posting.
 - **Pay, visa and degree lines at the very end of a long posting are read now.** Postings over 8,000 characters were cut there, so a salary stated last was missed.
 - Fixed: when a company's job board went down for a day and came back, all its jobs were marked as new. They aren't now.
