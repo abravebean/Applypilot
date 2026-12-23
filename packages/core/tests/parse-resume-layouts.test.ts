@@ -137,3 +137,51 @@ describe('a job on one line with only commas', () => {
     expect(d.master.experience[0]!.company).toBe('Hope Hospital');
   });
 });
+
+describe('jobs that stand in unusual places', () => {
+  it('jobs with no heading over them, in a resume that has other headings', () => {
+    const d = read('Linda Park\nOrlando, FL\nlinda@example.com\nHOME HEALTH AIDE\nCaring Hands Home Care, Orlando, FL\n2019 to present\nBathe, dress and feed 4 clients\nGive medicine reminders\nCNA\nSunrise Nursing Home, Orlando, FL\n2015 to 2019\nTook vital signs\nEDUCATION\nCNA Certificate, Valencia College, 2015');
+    expect(d.name).toBe('Linda Park');
+    expect(d.location).toBe('Orlando, FL');
+    expect(d.master.experience.map((e) => [e.title, e.company, e.start, e.end, e.bullets.length])).toEqual([
+      ['HOME HEALTH AIDE', 'Caring Hands Home Care', '2019', 'present', 2],
+      ['CNA', 'Sunrise Nursing Home', '2015', '2019', 1],
+    ]);
+    expect(d.master.education.length + d.master.certifications.length).toBe(1);
+  });
+
+  it('a paragraph above them is still the summary', () => {
+    const d = read('Linda Park\nOrlando, FL | linda@example.com\nCaring aide with nine years of home care and a clean driving record.\nHome Health Aide | Caring Hands | Orlando, FL | 2019 to present\n- Bathe 4 clients\nEDUCATION\nCNA Certificate, Valencia College, 2015');
+    expect(d.master.summaries[0]!.text).toContain('nine years');
+    expect(d.master.experience.map((e) => e.title)).toEqual(['Home Health Aide']);
+  });
+
+  it('a profile copied from LinkedIn: "Skills:" under a job belongs to it, and the next job is read', () => {
+    const d = read('Emily Chen\nemily@example.com · Seattle, WA\nExperience\nProduct Designer\nBright Apps · Full-time\nJan 2022 - Present · 3 yrs\nSeattle, Washington, United States\nDesigned onboarding used by 2M people\nSkills: Figma · User Research\nUX Design Intern\nZeta Labs · Internship\nJun 2021 - Aug 2021 · 3 mos\nRemote\nRan 12 usability tests\nEducation\nUniversity of Washington');
+    expect(d.master.experience.map((e) => [e.title, e.company, e.bullets.map((b) => b.text)])).toEqual([
+      ['Product Designer', 'Bright Apps', ['Designed onboarding used by 2M people', 'Skills: Figma · User Research']],
+      ['UX Design Intern', 'Zeta Labs', ['Ran 12 usability tests']],
+    ]);
+  });
+
+  it('a heading that only says "Work"', () => {
+    const d = read('Aisha Khan\nChicago, IL · aisha@example.com\nWork\nTeacher Aide\nLincoln Elementary School\nSeptember 2021 - June 2024\nHelped 22 second graders with reading.\nSupervised lunch and recess.\nBabysitter\nSelf-employed\n2018 - 2021\nCared for 3 children after school.');
+    expect(d.master.experience.map((e) => [e.title, e.company, e.bullets.length])).toEqual([['Teacher Aide', 'Lincoln Elementary School', 2], ['Babysitter', 'Self-employed', 1]]);
+  });
+
+  it('the same season in several years is one job’s dates', () => {
+    const [e] = read('Lee P\nEXPERIENCE\nLifeguard, City Pool, Austin, TX   Summers 2021, 2022 & 2023\n- Watched a pool').master.experience;
+    expect([e!.title, e!.company, e!.start, e!.end, e!.dates]).toEqual(['Lifeguard', 'City Pool', '2021', '2023', 'Summers 2021, 2022 & 2023']);
+  });
+
+  it('"Skills: ..." after the last job is still the skills section', () => {
+    expect(read('Lee P\nEXPERIENCE\nCashier | Fresh Mart | 2019 - 2021\n- Ran a register\nSkills: Excel, Spanish').master.skills[0]!.items).toEqual(['Excel', 'Spanish']);
+  });
+
+  it('a business named for its trade is an employer; a department with "Services" is not', () => {
+    const title = (line: string) => read(`Lee P\nEXPERIENCE\n${line}, Atlanta, GA\n2015 - Present\n- Repaired units`).master.experience.map((e) => [e.title, e.company])[0];
+    expect(title('Lead HVAC Technician, Cool Air Services')).toEqual(['Lead HVAC Technician', 'Cool Air Services']);
+    expect(title('HVAC Helper, Peach Mechanical')).toEqual(['HVAC Helper', 'Peach Mechanical']);
+    expect(title('Manager, Food Services')).toEqual(['Manager, Food Services', '']);
+  });
+});

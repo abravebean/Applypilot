@@ -78,6 +78,7 @@ const clean = (s: string) =>
     .trim();
 
 /** The dates in a job's or project's header text; null when it gives none. The last range wins (an employer's own span comes first). */
+const SEASONS = new RegExp(`\\b${SEASON}s?\\s+(${YEAR})(?:\\s*(?:,|&|and|/)\\s*(?:${SEASON}s?\\s+)?${YEAR})*\\s*(?:,|&|and|/)+\\s*(?:${SEASON}s?\\s+)?(${YEAR})\\b`, 'i');
 export function findDates(text: string): FoundDates | null {
   const without = (m: RegExpMatchArray) => clean(`${text.slice(0, m.index)} | ${text.slice(m.index! + m[0].length)}`.replace(/\s*\|\s*(?:\|\s*)+/g, ' | '));
   const range = text.match(RANGE);
@@ -85,6 +86,9 @@ export function findDates(text: string): FoundDates | null {
     const seasonal = new RegExp(SEASON, 'i').test(range[0]);
     return { start: toYearMonth(range[1]!), end: toYearMonth(range[2]!), ...(seasonal ? { words: range[0].trim() } : {}), rest: without(range) };
   }
+  // "Summers 2022, 2023": the same season in several years.
+  const seasons = text.match(SEASONS);
+  if (seasons) return { start: seasons[1]!, end: seasons[2]!, words: seasons[0], rest: without(seasons) };
   const short = text.match(SHORT_END);
   // "2018–19" is two years; "2018-05" is a month.
   if (short && Number(short[2]) > 12 && Number(short[2]) > Number(short[1]!.slice(2))) {

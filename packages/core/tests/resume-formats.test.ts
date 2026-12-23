@@ -172,7 +172,8 @@ describe('cases that once lost or mixed up a job', () => {
     const text = 'Riley Quinn\nWork\nAcme Software — Account Executive — Jan 2021 – Present\n• Sold\nExperience\nAcme Software — Account Executive — Jan 2021 – Present\n• Sold\nBeta Inc — Clerk — 2019 – 2021\n• Booked';
     const { sections: _, ...m } = read(text);
     const saved = { ...m, experience: m.experience.map((e, i) => ({ ...e, id: `old-${i}` })) };
-    expect(withOwnSections(saved, text).sections!.find((s) => s.kind === 'experience')!.items).toEqual(saved.experience.map((e) => e.id));
+    // "Work" is a heading of its own, so the job written under both headings is there twice, each time once.
+    expect(withOwnSections(saved, text).sections!.filter((s) => s.kind === 'experience').map((s) => s.items)).toEqual([['old-0'], ['old-1', 'old-2']]);
   });
 });
 

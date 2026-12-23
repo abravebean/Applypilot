@@ -1,6 +1,6 @@
 import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
-import { DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
+import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
 import { COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
@@ -297,7 +297,9 @@ function sectionsOf(lines: ResumeLine[]): { head: ResumeLine[]; runs: Run[] } {
     }
     // "Skills: SQL, Excel" is a section on one line, when the resume has no such heading on a line of its own.
     const one = BULLET.test(line.text) || (current?.kind === 'skills' && !inline) ? null : inlineHeading(line.text);
-    if (one && !standing.has(one.kind) && !runs.some((r) => r.kind === one.kind)) {
+    // LinkedIn puts such a line under each job; with another job still to come, it is part of this one.
+    const ofThisJob = one?.kind === 'skills' && current?.kind === 'experience' && rules.jobBelow(i);
+    if (one && !ofThisJob && !standing.has(one.kind) && !runs.some((r) => r.kind === one.kind)) {
       runs.push({ heading: one.heading, kind: one.kind, lines: [{ ...line, text: one.rest, cells: undefined }] });
       inline = true;
       contact = false;
@@ -316,11 +318,14 @@ function sectionsOf(lines: ResumeLine[]): { head: ResumeLine[]; runs: Run[] } {
   for (const r of runs) {
     if (r.kind === 'other' && /\b(military|army|navy|air force|marines?)\b/i.test(r.heading) && r.lines.length && entriesOf(r.lines).entries.some((e) => e.dates && e.points.length)) r.kind = 'experience';
   }
-  // No heading at all: everything under the contact details that starts with a dated job is the work experience.
-  if (!runs.length) {
+  // Jobs right under the contact details with no heading over them, in a resume with other headings or none at all.
+  if (!runs.some((r) => r.kind === 'experience')) {
     const reach = head.findLastIndex((l) => EMAIL.test(l.text) || PHONE.test(l.text));
-    const body = head.slice(reach + 1);
-    if (reach >= 0 && body.length && entriesOf(body).entries.some((e) => e.dates && e.points.length)) runs.push({ heading: 'Work Experience', kind: 'experience', lines: head.splice(reach + 1) });
+    // A paragraph above the first job is the summary, not part of it.
+    const dated = head.findIndex((l, i) => i > reach && findDates(l.cells?.join(' | ') ?? l.text));
+    const from = runs.length ? Math.max(reach, head.findLastIndex((l, i) => i > reach && i < dated && l.text.length > 60)) + 1 : reach + 1;
+    const body = head.slice(from);
+    if (reach >= 0 && body.length && entriesOf(body).entries.some((e) => e.dates && e.points.length && (!runs.length || looksLikeTitle(e.header.join(' '))))) runs.unshift({ heading: 'Work Experience', kind: 'experience', lines: head.splice(from) });
   }
   return { head, runs };
 }
@@ -637,9 +642,14 @@ export function withOwnSections(m: MasterResume, text: string): MasterResume {
   const read = parseResume(textLines(text)).master;
   if (!read.sections?.length) return m;
   // The text read again may name a job differently: each one is found by its lines, and keeps its saved id and place.
+  const found = new Set<string>();
   const savedId = (kind: 'experience' | 'projects', id: string) => {
     const lines = new Set(read[kind].find((x) => x.id === id)?.bullets.map((b) => b.text));
-    return (m[kind].find((x) => x.id === id && x.bullets.some((b) => lines.has(b.text))) ?? m[kind].find((x) => x.bullets.some((b) => lines.has(b.text))))?.id;
+    // Two sections can hold the same job word for word: each finds its own.
+    const same = m[kind].filter((x) => !found.has(x.id) && x.bullets.some((b) => lines.has(b.text)));
+    const one = (same.find((x) => x.id === id) ?? same[0])?.id;
+    if (one) found.add(one);
+    return one;
   };
   const sections = read.sections.map((s) => {
     if (s.kind !== 'experience' && s.kind !== 'projects') return s;

@@ -13,7 +13,7 @@ export const BULLET = /^(?:[•●▪◦‣∙·*\-–—■□◆◇❖➢➤�
 const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement|overview)( of qualifications| statement)?$|^(about( me)?|who i am|introduction|career objective|summary of qualifications|qualifications (summary|profile)|research interests?|professional background summary)$/, 'summary'],
   [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise|strengths)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests|strengths))?$|^(areas of (expertise|strength)|(what i('m| am) )?good at|what i know|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
-  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) (worked|been)|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
+  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(work|my work|jobs|employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) (worked|been)|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
   [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|project experience|(things|what) i('ve| have) (built|made))$/, 'projects'],
   [/^((licenses?|licensure|certificates?|certifications?)( (and|&|,) (licenses?|licensure|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
   [/^((formal |higher |academic |educational )?education(al background)?|where i studied|schooling|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
@@ -99,6 +99,8 @@ const lookOf = (l: ResumeLine) => (l.size || l.style ? `${l.size}|${l.style ?? '
 export interface HeadingRules {
   /** The kind of section this line starts, or null. `job` = the section it stands in lists jobs or projects. */
   kindAt(i: number, current: SectionKind | null): SectionKind | null;
+  /** Another dated job comes before the next heading. */
+  jobBelow(i: number): boolean;
 }
 
 /** Reads how this resume writes its headings, then answers for each line. */
@@ -121,6 +123,7 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
   const looksDecide = count >= 2 && strangers.every((l) => plain(l) && !opts.namesJobOrEmployer(l.text));
 
   return {
+    jobBelow,
     kindAt(i, current) {
       const line = lines[i]!;
       const kind = kinds[i];
@@ -166,7 +169,7 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
 
   /** Another dated job comes before the next heading. */
   function jobBelow(i: number): boolean {
-    for (let j = i + 1; j < lines.length && (!kinds[j] || NESTED.test(wordsOf(lines[j]!.text))); j++) if (hasRange(lines[j]!.text) && opts.namesJobOrEmployer([lines[j - 1]!.text, lines[j]!.text].join(' '))) return true;
+    for (let j = i + 1; j < lines.length && (!kinds[j] || NESTED.test(wordsOf(lines[j]!.text))); j++) if (hasRange(lines[j]!.text) && opts.namesJobOrEmployer([j - 2 > i ? lines[j - 2]!.text : '', lines[j - 1]!.text, lines[j]!.text].join(' '))) return true;
     return false;
   }
 }
