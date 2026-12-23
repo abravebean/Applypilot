@@ -236,6 +236,14 @@ describe('applyToForm (dry run)', () => {
     expect(submitted).toBe(false);
   }, 60_000);
 
+  it('reads Lever questions written beside their answers, picks the city, and waits for the resume to be read', async () => {
+    const { result, values, submitted } = await run('lever-cards.html');
+    expect(result.unanswered.map((u) => u.label)).toEqual(['Have you ever kept bees?']);
+    expect(result.answers.map((a) => a.label)).toEqual(['Resume/CV', 'Full name', 'Email', 'Current location', 'Are you legally authorized to work in the United States?', 'Do you require visa sponsorship?']);
+    expect(values).toMatchObject({ name: 'Jordan Example', location: 'Austin, TX, USA', selectedLocation: '{"name":"Austin, TX, USA"}', 'cards[aa][field0]': 'Yes', 'cards[aa][field1]': 'No', 'cards[aa][field2]': '' });
+    expect(submitted).toBe(false);
+  }, 60_000);
+
   it('recognizes a closed posting', async () => {
     const { result } = await run('closed.html');
     expect(result).toMatchObject({ outcome: 'closed', reason: expect.stringMatching(/no longer available/i) });

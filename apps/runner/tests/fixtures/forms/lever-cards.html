@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Acme - SDET</title>
+<style>ul{list-style:none}.dropdown-container{display:none}.dropdown-container.open{display:block}.resume-upload-working{display:none}.busy .resume-upload-working{display:block}</style></head>
+<body><!-- Lever's real markup: the question sits beside the answers, not in a legend, and the label holds helper text. -->
+<form id="application-form" method="post"><ul>
+<li class="application-question resume"><label><div class="application-label">Resume/CV <span class="required">✱</span></div><div class="application-field"><a href="#"><span class="default-label">ATTACH RESUME/CV</span><input id="resume-upload-input" name="resume" type="file"></a><span class="resume-upload-working">Analyzing resume...</span></div></label></li>
+<li class="application-question"><label><div class="application-label">Full name<span class="required">✱</span></div><div class="application-field"><input type="text" name="name" required></div></label></li>
+<li class="application-question"><label><div class="application-label">Email<span class="required">✱</span></div><div class="application-field"><input type="email" name="email" required></div></label></li>
+<li class="application-question"><label><div class="application-label">Current location <span class="required">✱</span></div><div class="application-field"><input class="location-input" id="location-input" type="text" name="location" required><input id="selected-location" type="hidden" name="selectedLocation"><div class="dropdown-container"><div class="dropdown-results"></div><div class="dropdown-no-results">No location found. Try entering a different location</div><div class="dropdown-loading-results"><span>Loading</span></div></div></div></label></li>
+</ul><ul>
+<li class="application-question custom-question"><div><div class="application-label full-width multiple-choice"><div class="text">Are you legally authorized to work in the United States?<span class="required">✱</span></div></div><div class="application-field full-width required-field"><ul data-qa="multiple-choice"><li><label><input type="radio" name="cards[aa][field0]" value="Yes" required><span class="application-answer-alternative">Yes</span></label></li><li><label><input type="radio" name="cards[aa][field0]" value="No" required><span class="application-answer-alternative">No</span></label></li></ul></div></div></li>
+<li class="application-question custom-question"><div><div class="application-label full-width multiple-select"><div class="text">Do you require visa sponsorship?<span class="required">✱</span></div></div><div class="application-field full-width required-field"><ul data-qa="checkboxes"><li><label><input type="checkbox" name="cards[aa][field1]" value="Yes"><span class="application-answer-alternative">Yes</span></label></li><li><label><input type="checkbox" name="cards[aa][field1]" value="No"><span class="application-answer-alternative">No</span></label></li></ul></div></div></li>
+<li class="application-question custom-question"><div><div class="application-label full-width multiple-choice"><div class="text">Have you ever kept bees?<span class="required">✱</span></div></div><div class="application-field full-width required-field"><ul data-qa="multiple-choice"><li><label><input type="radio" name="cards[aa][field2]" value="Yes" required><span class="application-answer-alternative">Yes</span></label></li><li><label><input type="radio" name="cards[aa][field2]" value="No" required><span class="application-answer-alternative">No</span></label></li></ul></div></div></li>
+</ul><button type="submit">Submit application</button></form>
+<script>
+// Lever's location box: a key press searches after a pause, pressing on a place picks it, and text that was not picked is wiped on leaving.
+const input = document.getElementById('location-input'), picked = document.getElementById('selected-location');
+const box = document.querySelector('.dropdown-container'), results = document.querySelector('.dropdown-results');
+let timer;
+input.addEventListener('keydown', () => { picked.value = ''; clearTimeout(timer); timer = setTimeout(() => {
+  results.replaceChildren(...['Austin, MN, USA', 'Austin, TX, USA', 'Denver, CO, USA', 'Houston, TX, USA'].filter((p) => p.toLowerCase().startsWith(input.value.toLowerCase())).map((p) => {
+    const d = document.createElement('div'); d.className = 'dropdown-location'; d.textContent = p;
+    d.addEventListener('mousedown', () => { input.value = p; picked.value = JSON.stringify({ name: p }); box.classList.remove('open'); });
+    return d;
+  }));
+  box.classList.add('open');
+}, 100); });
+input.addEventListener('blur', () => { if (!picked.value) input.value = ''; box.classList.remove('open'); });
+// Attaching a resume makes Lever read it and write what it read over the other boxes.
+document.getElementById('resume-upload-input').addEventListener('change', () => { document.body.classList.add('busy'); setTimeout(() => {
+  document.querySelector('[name=name]').value = 'RESUME NAME'; document.body.classList.remove('busy');
+}, 400); });
+</script><script src="_guard.js"></script></body></html>
