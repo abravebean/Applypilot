@@ -1,6 +1,6 @@
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
-import { countryOf, namesUs } from '../config/places.ts';
+import { countryOf, namesUs, statesIn } from '../config/places.ts';
 import { STATE_NAMES } from '../config/states.ts';
 
 /**
@@ -274,6 +274,20 @@ const RULES: Rule[] = [
   },
   // contact
   {
+    key: 'how_did_you_hear',
+    // Before the contact rules: "How did you hear about us? (LinkedIn, our website, a friend…)" is not asking for their LinkedIn.
+    test: /how did you (first )?(hear|find out|find (us|this|the|our)|learn (about|of))|where did you (first )?(hear|find|learn) |referral source|^source$/i,
+    answer: (f, c) => {
+      const h = answersOf(c.config).how_did_you_hear;
+      const bucket = c.source === 'google_jobs' ? 'google_jobs' : c.source === 'gmail_alert' ? 'linkedin_alert' : c.source === 'manual' ? 'default' : 'ats_board';
+      const wanted = h?.by_source?.[bucket] ?? h?.default;
+      if (!wanted) return { kind: 'unknown', reason: 'no how_did_you_hear in answers.yaml', key: 'how_did_you_hear' };
+      if (f.type !== 'select' && f.type !== 'radio') return { kind: 'text', value: wanted, key: 'how_did_you_hear' };
+      const match = hearOption(wanted, f.options ?? []);
+      return match ? { kind: 'option', value: match, key: 'how_did_you_hear' } : { kind: 'unknown', reason: `no option like "${wanted}"`, key: 'how_did_you_hear' };
+    },
+  },
+  {
     // "First and last name" in one box, before the rules for either name alone.
     key: 'full_name',
     test: /\bfirst (name )?(and|&|\+|\/) (legal )?last\b/i,
@@ -284,7 +298,7 @@ const RULES: Rule[] = [
   { key: 'preferred_name', test: /preferred (first )?name|nickname/i, answer: (f, c) => text(c.config.profile.contact.preferred_name, 'preferred_name', f) },
   {
     key: 'full_name',
-    test: /^\s*(full |legal )?name\b|your name|full (legal )?name|legal name/i,
+    test: /^\s*(full |legal )?name\b(?! of (?!(the )?(applicant|candidate)\b))|your name|full (legal )?name|legal name/i,
     answer: (f, c) => text(`${c.config.profile.contact.legal_first_name} ${c.config.profile.contact.legal_last_name}`, 'full_name', f),
   },
   { key: 'email', test: /e-?mail/i, answer: (f, c) => text(c.config.profile.contact.email, 'email', f) },
@@ -329,7 +343,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'location',
-    test: /^(current )?location( \(city\))?$|^(current )?city$|^city,? state$|where are you (currently )?(located|based)|(what|which) city( and state)? (do )?you (currently )?(reside|live)|city and state (do )?you (currently )?(reside|live)/i,
+    test: /^(current )?location( \(city(, state)?\))?$|^(what is |please (list|enter|provide) )?your current (location|city( and state|, state)?)\s*\??$|^where do you (currently )?(live|reside)\s*\??$|^(current )?city$|^city,? state$|where are you (currently )?(located|based)|(what|which) city( and state)? (do )?you (currently )?(reside|live)|city and state (do )?you (currently )?(reside|live)/i,
     // A plain "City" box usually has "State" beside it. A type-to-search one needs the state to tell cities apart.
     answer: (f, c) => {
       const { city, state } = c.config.profile.current_location;
@@ -379,7 +393,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'onsite',
-    test: /(work|commute|report).{0,40}(on-?site|in (the |our )?office|hybrid)|(on-?site|hybrid).{0,30}(work|schedule|days)/i,
+    test: /(work|commute|report).{0,40}(on-?site|\bin (the |our )?office|hybrid)|\b(able|willing|comfortable|can|could|will)\b.{0,30}\b(commute|report) to (our|the) ([\w.,' ]{0,40} )?office\b|(on-?site|hybrid).{0,30}(work|schedule|days)/i,
     answer: (f, c) => {
       const accepts = answersOf(c.config).work_arrangement?.accepts;
       // Accepting hybrid is not accepting every day on site.
@@ -476,19 +490,6 @@ const RULES: Rule[] = [
       return text(e?.years_qa_text, 'years_experience', f);
     },
   },
-  {
-    key: 'how_did_you_hear',
-    test: /how did you (first )?(hear|find|learn)|where did you (hear|find)|referral source|^source$/i,
-    answer: (f, c) => {
-      const h = answersOf(c.config).how_did_you_hear;
-      const bucket = c.source === 'google_jobs' ? 'google_jobs' : c.source === 'gmail_alert' ? 'linkedin_alert' : c.source === 'manual' ? 'default' : 'ats_board';
-      const wanted = h?.by_source?.[bucket] ?? h?.default;
-      if (!wanted) return { kind: 'unknown', reason: 'no how_did_you_hear in answers.yaml', key: 'how_did_you_hear' };
-      if (f.type !== 'select' && f.type !== 'radio') return { kind: 'text', value: wanted, key: 'how_did_you_hear' };
-      const match = hearOption(wanted, f.options ?? []);
-      return match ? { kind: 'option', value: match, key: 'how_did_you_hear' } : { kind: 'unknown', reason: `no option like "${wanted}"`, key: 'how_did_you_hear' };
-    },
-  },
   // education: only what answers.yaml says, which is copied from the resume
   { key: 'school', test: /^(school|university|college|school name|name of (school|university|college))$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.school, 'school') },
   { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(degree|education)( level)?( (you have |you['’]ve )?(earned|completed|obtained|achieved|attained))?)\s*\??$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
@@ -525,6 +526,10 @@ const RULES: Rule[] = [
 /** Someone else's details, or a question about a skill that happens to use the word ("email marketing", "cell culture"). */
 const NOT_THEIR_CONTACT =
   /\b(manager|supervisor|references?|referr\w*|referred|emergency|spouse|parents?|guardian|maiden|former|previous|experience|campaigns?|marketing|describe|tell us|testing|culture|projects?)\b/i;
+/** How a name is said, or the name of a company or school: not what they are called. */
+const NOT_THEIR_NAME = new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(pronounc\\w*|pronunciation|phonetic\\w*|company|employer|business|organi[sz]ation|school|university|college)\\b`, 'i');
+/** About the phone, not its number. A number asked "with country code" is still the number. */
+const NOT_THEIR_NUMBER = new RegExp(`${NOT_THEIR_CONTACT.source}|\\bext(ension)?\\b|\\bcarrier\\b|\\bprovider\\b|\\b(best|preferred) (time|day)|\\btime to (call|reach)|\\b(phone|mobile|cell) (country|area) code`, 'i');
 const OTHER_COUNTRY =
   /\b(canada|canadian|united kingdom|u\.?k\.?|britain|england|scotland|ireland|e\.?u\.?|european?|europe|germany|france|spain|portugal|italy|netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|poland|romania|ukraine|israel|india|pakistan|philippines|singapore|japan|korea|china|hong kong|taiwan|vietnam|thailand|indonesia|malaysia|australia|new zealand|mexico|brazil|argentina|colombia|chile|costa rica|south africa|nigeria|kenya|egypt|turkey|uae|united arab emirates|saudi arabia|schengen)\b/i;
 
@@ -534,12 +539,14 @@ const OTHER_COUNTRY =
  * an answer to another one, so a pattern that is too wide costs a question, not a false statement.
  */
 const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
-  first_name: NOT_THEIR_CONTACT,
-  last_name: NOT_THEIR_CONTACT,
-  full_name: NOT_THEIR_CONTACT,
+  // Whether a phone gets texts, not whether they want them.
+  marketing_opt_in: /\b(phone|device|number)\b.{0,20}\b(able|capable|can)\b.{0,10}\breceive/i,
+  first_name: NOT_THEIR_NAME,
+  last_name: NOT_THEIR_NAME,
+  full_name: NOT_THEIR_NAME,
   email: NOT_THEIR_CONTACT,
-  phone: NOT_THEIR_CONTACT,
-  linkedin: NOT_THEIR_CONTACT,
+  phone: NOT_THEIR_NUMBER,
+  linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter)\\b`, 'i'),
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
   website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
   // They were asked about their job, not for its name.
@@ -564,7 +571,7 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   previously_employed: /\b(for|at|by) (a|an|another)\b|\b(competitors?|government|federal|start-?up)\b/i,
   previously_applied: /\bapplied\b(?!\s*\??$)(?! (to|at|with|here|before|in the past|previously|(or|and) (interviewed|worked)|for (\w+ ){0,3}(jobs?|positions?|roles?|employment|openings?|opportunit\w*|internships?|work))\b)/i,
   salary: /\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
-  start_date: /\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\bschool\b|\bdegree\b/i,
+  start_date: /\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\b(shifts?|weekends?|evenings?|nights?|overtime|holidays?|hours|schedule|travel)\b|\bschool\b|\bdegree\b/i,
 };
 
 /** "I have never been employed by…", "I do not require…": the usual answer would say the opposite. Only about the person ("we do not sponsor" is fine). */
@@ -587,6 +594,31 @@ function asksAboutAnotherCountry(key: string, label: string, places: string[] | 
   return (job === 'intl' || job === 'mixed') && !namesUs(label);
 }
 
+/** "in our Austin office", "to Denver": a place named in a question. Days and the office itself aren't places. */
+const NAMED_PLACE = /\b(?:in|at|to|from|near|our|the|of)\s+(?!(?:The|Our|Office|Headquarters|Person|Company|Mon|Tues?|Wed|Thu|Thurs?|Fri|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?)\b)[A-Z][a-z]+|\b(?:NYC|SF|DC)\b/;
+/** A posting's place that gives no city to travel to. */
+const NO_CITY = /^\W*((fully |100% )?remote|hybrid|on-?site|in[- ]office|anywhere|nationwide|multiple locations|full[- ]time|united states( of america)?|usa?|u\.s\.(a\.)?|[-–—,()/\s])+\W*$/i;
+
+/**
+ * Setup's "accepts on-site or hybrid" is about work they can get to. Is this question about an office somewhere
+ * else, going by the place it names, or else by where the posting says the job is?
+ */
+function awayFromHome(label: string, places: string[] | undefined, c: BotConfig): boolean {
+  const { city, state } = c.profile.current_location;
+  const metro = c.targets.locations.metro;
+  const cities = [city, ...metro.cities].map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const near = (place: string) => {
+    const states = statesIn(place);
+    if (states.length && !states.includes(state.trim().toUpperCase())) return false;
+    const words = ` ${place.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+    return cities.some((x) => words.includes(` ${x.replace(/[^\p{L}\p{N}]+/gu, ' ')} `));
+  };
+  if (near(label)) return false;
+  if (statesIn(label).length || NAMED_PLACE.test(label)) return true;
+  const offices = (places ?? []).flatMap((p) => p.split(/[;|•\n]| \/ | or /)).filter((p) => p.trim() && !NO_CITY.test(p));
+  return offices.length > 0 && !offices.some(near);
+}
+
 /** Every option is a plain Yes or No, so a name, a title or a number can't be the answer. */
 const onlyYesNo = (f: FormField) => !!f.options?.length && f.options.every((o) => YES.test(o) || NO.test(o));
 
@@ -607,6 +639,11 @@ export function answerField(field: FormField, ctx: AnswerContext): Answer {
   const staysNo = rule.key === 'relocate' && 'value' in answer && NO.test(String(answer.value));
   if ('value' in answer && !staysNo && asksAboutAnotherCountry(rule.key, label, ctx.places)) {
     const reason = 'about work outside the US, and your answers are for the US';
+    return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
+  // Someone who would move can say Yes to an office anywhere; a No to on-site work is a No everywhere.
+  if (rule.key === 'onsite' && 'value' in answer && !NO.test(String(answer.value)) && answer.value !== false && answersOf(ctx.config).relocation?.willing_to_relocate !== true && awayFromHome(label, ctx.places, ctx.config)) {
+    const reason = 'about on-site work away from your area';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
   if (answer.kind === 'text' && pickable(field) && onlyYesNo(field)) {

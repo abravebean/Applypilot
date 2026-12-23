@@ -215,3 +215,77 @@ describe('jobs outside the US', () => {
     expect(answered('Are you willing to relocate?', ['London, UK'], { willingToRelocate: false })).toBe(true);
   });
 });
+
+describe('on-site work away from home', () => {
+  // Lives in Houston, accepts hybrid.
+  const said = (label: string, places?: string[], over: object = { willingToRelocate: false }) => {
+    const a = answerField(yn(label), { ...contextOf(over as Record<string, unknown>), ...(places ? { places } : {}) });
+    return 'value' in a ? a.value : a.kind;
+  };
+  const DAYS = 'Are you able to work on-site 3 days a week?';
+
+  it('is answered only when the office is near them', () => {
+    expect(said(DAYS, ['Houston, TX'])).toBe('Yes');
+    expect(said(DAYS, ['Denver, CO', 'Houston, Texas, United States'])).toBe('Yes');
+    expect(said(DAYS, ['Denver, CO'])).toBe('unknown');
+    expect(said(DAYS, ['Houston, MS'])).toBe('unknown');
+    expect(said(DAYS, ['Austin, TX / Hybrid'])).toBe('unknown');
+    // The page doesn't say, or names no city.
+    expect(said(DAYS)).toBe('Yes');
+    expect(said(DAYS, ['Remote - US', 'United States'])).toBe('Yes');
+  });
+
+  it('the place in the question comes first', () => {
+    expect(said('Are you able to commute to our Austin office?')).toBe('unknown');
+    expect(said('Are you able to commute to our Plano office?', ['Houston, TX'])).toBe('unknown');
+    expect(said('This is a hybrid role in New York. Are you able to work in office 3 days a week?')).toBe('unknown');
+    expect(said('Are you able to work onsite in Houston, TX 3 days per week?', ['Denver, CO'])).toBe('Yes');
+    expect(said('Are you able to commute to our Houston office?')).toBe('Yes');
+    expect(said('Are you able to commute to our Denver office?')).toBe('unknown');
+    expect(said('Are you able to work in the office Monday to Thursday?')).toBe('Yes');
+    expect(said('Are you able to commute to the Company office?')).toBe('Yes');
+  });
+
+  it('someone who would move, or who only takes remote work, has one answer everywhere', () => {
+    expect(said('Are you able to commute to our Austin office?', ['Austin, TX'], { willingToRelocate: true })).toBe('Yes');
+    expect(said(DAYS, ['Denver, CO'], { willingToRelocate: false, arrangements: ['remote'] })).toBe('No');
+  });
+
+  it('nearby cities count as home', () => {
+    const c = contextOf({ willingToRelocate: false });
+    c.config.targets.locations.metro.cities.push('The Woodlands');
+    expect(answerField(yn(DAYS), { ...c, places: ['The Woodlands, TX'] })).toMatchObject({ value: 'Yes' });
+  });
+});
+
+describe('a contact rule never answers a question about something else', () => {
+  const open = (label: string) => {
+    const c = contextOf();
+    (c.config.answers as unknown as Record<string, unknown>)['how_did_you_hear'] = { default: 'Company website' };
+    const a = answerField(box(label), c);
+    return 'value' in a ? a.value : a.kind;
+  };
+  it.each([
+    'Phone Extension', 'Phone Country Code', 'Mobile carrier', 'Best time to call your phone', 'Name pronunciation',
+    'How do you pronounce your name?', 'First name (phonetic)', 'Legal name of your business', 'Name of your emergency contact',
+    'What is your weekend availability?', 'What is your shift availability?', 'Which LinkedIn Learning courses have you taken?', 'How did you learn SQL?',
+  ])('%s', (label) => expect(open(label)).toBe('unknown'));
+
+  it('whether a phone gets texts is not whether they want them', () => {
+    expect(answerField(yn('Is your phone able to receive text messages?'), ctx).kind).toBe('unknown');
+    expect(answerField(yn('Do you agree to receive text messages?'), ctx)).toMatchObject({ value: 'No' });
+  });
+
+  it.each([
+    ['How did you hear about us? (LinkedIn, Indeed, our website, a friend)', 'Company website'],
+    ['How did you find this job?', 'Company website'],
+    ['Name of current employer', 'Acme Health'],
+    ['Name of applicant', 'Pat Example'],
+    ['Name', 'Pat Example'],
+    ['Phone number (with country code)', '555-010-0199'],
+    ['What is your current location?', 'Houston, TX'],
+    ['Where do you currently live?', 'Houston, TX'],
+    ['Current location (city, state)', 'Houston, TX'],
+    ['Please list your current city and state', 'Houston, TX'],
+  ])('still answered: %s', (label, value) => expect(open(label)).toBe(value));
+});
