@@ -22,7 +22,7 @@ export interface Seed {
 
 export const seedKey = (s: Seed) => `${s.ats}:${s.slug}`.toLowerCase();
 
-/** Companies and jobs taken out at an employer's request; the crawler skips them and the site never lists them. */
+/** Companies and jobs taken out at an employer's request, or because a board only recruits agents (seeds/excluded.json); the crawler skips them and the site never lists them. */
 export interface Exclusions {
   /** Board keys, e.g. "greenhouse:acme". */
   boards: string[];
