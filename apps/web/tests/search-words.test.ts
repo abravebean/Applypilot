@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { readPlain } from '../src/plain-search.ts';
+import { DEFAULT_FILTERS, matches, sortJobs, type Job } from '../src/shared.ts';
+
+const TODAY = '2026-12-23';
+const job = (title: string, o: Partial<Job> = {}): Job => ({
+  id: title, title, company: 'Acme', location: 'Dallas, TX', moreLocations: 0, states: ['TX'], country: 'us', workplace: 'onsite', field: 'other', level: 'mid',
+  pay: null, posted: TODAY, skills: [], yearsMin: null, place: 'Dallas, TX', otherPlaces: [], firstSeen: TODAY, ...o,
+});
+const found = (q: string, titles: string[]) => {
+  const f = { ...DEFAULT_FILTERS, q };
+  return sortJobs(titles.map((t) => job(t)).filter((j) => matches(j, f, TODAY)), f, TODAY).map((j) => j.title);
+};
+
+describe('search words', () => {
+  it('a short form is that word only', () => {
+    expect(found('ux', ['Luxury Concierge', 'Linux Engineer', 'UX/UI Designer'])).toEqual(['UX/UI Designer']);
+    expect(found('it', ['Item Planner', 'IT Support'])).toEqual(['IT Support']);
+    expect(found('hr', ['Plant Operator $23/hr', 'Picker, $19 per hr', 'HR Generalist', 'Human Resources Lead'])).toEqual(['HR Generalist', 'Human Resources Lead']);
+    expect(found('dev', ['DevOps Engineer', 'Web Developer', 'Nurse'])).toHaveLength(2);
+  });
+
+  it('other words match from their start, as they are typed; long ones inside a word too', () => {
+    expect(found('dog', ['Datadog Engineer', 'Dog Walker'])).toEqual(['Dog Walker']);
+    expect(found('mecha', ['Auto Mechanic', 'Nurse'])).toEqual(['Auto Mechanic']);
+    expect(found('sitter', ['Babysitter', 'Nurse'])).toEqual(['Babysitter']);
+  });
+
+  it('the word itself comes before a part of a word, and before what it is short for', () => {
+    expect(found('mechanic', ['Mechanical Engineer', 'Diesel Mechanic'])).toEqual(['Diesel Mechanic', 'Mechanical Engineer']);
+    expect(found('writer', ['Insurance Underwriter', 'Grant Writers'])).toEqual(['Grant Writers', 'Insurance Underwriter']);
+    expect(found('qa', ['Quality Manager', 'QA Engineer'])).toEqual(['QA Engineer', 'Quality Manager']);
+  });
+
+  it('small words don’t get in the way, and .net is not a network', () => {
+    expect(found('nurse jobs in dallas', ['Nurse', 'Cook'])).toEqual(['Nurse']);
+    expect(found('.net', ['Network Engineer', 'High Net Worth Advisor', '.NET Developer'])).toEqual(['.NET Developer']);
+    expect(found('c++', ['C++ Engineer', 'Cook'])).toEqual(['C++ Engineer']);
+    expect(found('node.js', ['Node.js Engineer', 'Cook'])).toEqual(['Node.js Engineer']);
+  });
+
+  it('"high paying" offers a pay filter the person can change', () => {
+    expect(readPlain('high paying sales jobs', [])).toMatchObject({ payMin: 100_000 });
+  });
+});
