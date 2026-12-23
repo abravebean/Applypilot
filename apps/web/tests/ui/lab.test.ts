@@ -245,6 +245,18 @@ describe('mission control', () => {
     await clean();
   });
 
+  it('on a phone, the step bar never covers the site menu, and the score stays on one line', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0&autorun=1', 'phone');
+    await done(page);
+    // Just past where the bar sits, where it would stick.
+    await page.evaluate(() => scrollTo({ top: document.querySelector('#lab-progress')!.getBoundingClientRect().top + scrollY + 60, behavior: 'instant' }));
+    const onTop = await page.locator('header.top').evaluate((h) => h.contains(document.elementFromPoint(120, h.getBoundingClientRect().bottom - 20)));
+    expect(onTop, 'the menu is what you can tap there').toBe(true);
+    const lines = await page.locator('.kpis .kv').first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    expect(lines).toBe(1);
+    await clean();
+  });
+
   it('fits a phone screen after a full mission', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=0&autorun=1', 'phone');
     await done(page);

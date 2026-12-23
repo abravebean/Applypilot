@@ -285,12 +285,20 @@ describe('site icon', () => {
     await clean();
   });
 
+  it('a shared link has a title and a description for its preview card', async () => {
+    const { page, clean } = await open(browser, '/');
+    const og = (p: string) => page.locator(`meta[property="og:${p}"]`).getAttribute('content');
+    expect(await og('title')).toBe(await page.title());
+    expect(await og('description')).toBe(await page.locator('meta[name=description]').getAttribute('content'));
+    await clean();
+  });
+
   it('the feedback form is linked from the header and posts by email, with no script, and the privacy page says so', async () => {
     const { page, clean } = await open(browser, '/');
     await page.locator('header nav a', { hasText: 'Feedback' }).click();
     await page.waitForURL(/\/feedback\/$/);
     const form = page.locator('form.feedback');
-    expect(await form.getAttribute('action')).toMatch(/^https:\/\/formsubmit\.co\//);
+    expect(await form.getAttribute('action')).toMatch(/^https:\/\/formsubmit\.co\/[0-9a-f]{32}$/); // the alias, never an email address
     expect(await form.getAttribute('method')).toBe('POST');
     expect(await page.locator('#fb-msg').getAttribute('required')).not.toBeNull();
     expect(await page.locator('script[src*="formsubmit"]').count()).toBe(0);
