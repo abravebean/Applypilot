@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Links with a plain search work**: a link that says "warehouse near Dallas" opens those jobs instead of an empty list.
 - **About 1,100 "work from home" ads that aren't real jobs are gone**: paid survey panels and mass ads for insurance or travel agents.
 - Links to the site show a proper title and description when you share them.
 - On phones, the job fit report no longer covers the site menu.

@@ -614,11 +614,13 @@ function renderPlain() {
   const n = jobs.filter((j) => matches(j, g, day)).length;
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
 }
-function usePlain() {
+function usePlain(typed = true) {
   const p = plainNow();
   if (!p) return;
   f = { ...f, ...p };
-  apply(true);
+  apply(typed);
+  // A link someone opened is not their own last search: only the address changes.
+  if (!typed) history.replaceState(null, '', filtersToQuery(f));
   renderGroups(true);
 }
 plainEl.addEventListener('click', (e) => {
@@ -736,6 +738,8 @@ async function load() {
   if (startNear && !touched) f = { ...f, ...(await placeFilters()) };
   startNear = false;
   apply(!touched && Boolean(resumed));
+  // A link with a sentence in it ("?q=warehouse near Dallas") does what Enter does with the same words.
+  if (!touched && !resumed && !current.length) usePlain(false);
   renderSearches();
   if (page || (!touched && startPage)) {
     pageNo = page || startPage;
