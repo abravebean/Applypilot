@@ -22,7 +22,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['admin', /\bdata entry\b/i],
   ['trades', /\bbus driver\b/i],
   ['education', /\btest prep\w*\b/i],
-  ['healthcare', /^(?!.*\bsales\b).*\b(speech(-| )language|(speech|occupational|physical) therap\w*|dentist|psychotherap\w*|mental health|audiolog\w*|dermatolog\w*|gynecolog\w*|obstetric\w*|pediatric\w*|endocrinolog\w*|cardiolog\w*|neurolog\w*|direct support professional|community health worker|endodont\w*|fnp|auxiliaire de vie|aide aux personnes|personal care (aide|specialist|assistant)|home care aide|advanced practice provider|hearing instrument)\b/i],
+  ['healthcare', /^(?!.*\bsales\b).*\b(behaviou?r analyst|bcba|speech(-| )language|(speech|occupational|physical) therap\w*|dentist|psychotherap\w*|mental health|audiolog\w*|dermatolog\w*|gynecolog\w*|obstetric\w*|pediatric\w*|endocrinolog\w*|cardiolog\w*|neurolog\w*|direct support professional|community health worker|endodont\w*|fnp|auxiliaire de vie|aide aux personnes|personal care (aide|specialist|assistant)|home care aide|advanced practice provider|hearing instrument)\b/i],
   ['trades', /^(?!.*\bsales\b).*\b((automotive|auto|service|diesel|tire) technician|material handler|mover|groundskeeper|handyman|roof(ers?|ing)|concrete|superintendent|foreman|estimator|production (supervisor|manager)|site manager|porter)\b/i],
   ['software', /\b(founding engineer|forward deployed engineer|ai engineer|ml engineer|mts|member of technical staff|full[- ]?stack)\b/i],
   ['engineering', /\b(mechanical|electrical|civil|structural|aerospace|manufacturing|hardware|optical|avionics|propulsion|fluids?|thermal|rf|controls?|mechanisms|turbomachinery|flight dynamics|materials|process|chemical|industrial|reliability|systems) (design )?engineer/i],

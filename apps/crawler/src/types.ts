@@ -5,14 +5,14 @@
 
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'workday';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday';
 
 /** One company job board to read. */
 export interface Seed {
   ats: Ats;
-  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, or a Personio subdomain) or Workday "tenant/site". */
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, the first part of an iSolved careers host, or a Personio subdomain) or Workday "tenant/site". */
   slug: string;
-  /** Workday and Personio: the career site's host, e.g. acme.wd5.myworkdayjobs.com or acme.jobs.personio.de. */
+  /** Workday, Personio and iSolved: the career site's host, e.g. acme.wd5.myworkdayjobs.com, acme.jobs.personio.de or acme.isolvedhire.com. */
   host?: string;
   /** Oracle: the career sites seen on that host. One employer often has several, listing the same jobs. */
   sites?: string[];
@@ -63,6 +63,8 @@ export interface BoardRead {
   /** Name the board reports for the company, when it reports one. */
   company?: string;
   postings: Posting[];
+  /** iSolved: the number its job list is asked for by, so the careers page is read only once. */
+  siteId?: string;
   /** True when the board has more jobs than one night's page cap reads. */
   truncated?: boolean;
 }
@@ -148,6 +150,7 @@ export interface BoardState {
   lastRead: string | null;
   /** First successful read (yyyy-mm-dd). */
   since?: string | null;
+  siteId?: string;
   /** Last failure, kept to stop retrying dead boards every day. */
   lastError: { day: string; status: number | null; message: string; count: number } | null;
   jobs: IndexedJob[];

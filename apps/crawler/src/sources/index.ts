@@ -1,6 +1,6 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { payFromField } from '@applypilot/core/discovery/pay.ts';
+import { parsePay, payFromField, type Pay } from '@applypilot/core/discovery/pay.ts';
 import { decodeEntities, htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
@@ -25,6 +25,8 @@ export interface ReadContext {
   now: Date;
   /** Company name already known (seed list or an earlier read); saves Greenhouse's separate name request. */
   knownCompany?: string;
+  /** The board's number, when an earlier read had to find it out (iSolved). */
+  siteId?: string;
   /** True when this job's own page was read on an earlier night, so it isn't asked for again. */
   known?: (sourceJobId: string, title: string) => boolean;
   /** Whether robots.txt allows a page beyond the board's list. */
@@ -266,7 +268,7 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
 }
 
 /** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
-export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10, oracle: 12 } as const;
+export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10, oracle: 12, isolved: 20 } as const;
 
 /**
  * Fills in what a board's list leaves out from each job's own public page: once per job, a few per visit. `queue`
@@ -350,7 +352,7 @@ function divInside(html: string, open: RegExp): string {
 }
 
 /**
- * A job's own page on JazzHR or Breezy HR. Both put schema.org JobPosting data in it for machines to read (the text,
+ * A job's own page on JazzHR, Breezy HR or iSolved. All put schema.org JobPosting data in it for machines to read (the text,
  * posting day, job type and, when the company gives it, pay). A page without that still shows its text to visitors.
  */
 export function parseJobPage(html: string, visible = ''): Partial<Posting> {
@@ -368,7 +370,10 @@ export function parseJobPage(html: string, visible = ''): Partial<Posting> {
   const type = [data?.employmentType ?? []].flat()[0]?.toLowerCase().replace(/_/g, '-');
   const v = data?.baseSalary?.value;
   const [min, max, unit] = typeof v === 'object' && v ? [v.minValue ?? v.value, v.maxValue ?? v.value, v.unitText] : [v, v, undefined];
-  const usd = (n: number | string | undefined) => (Number(n) > 0 ? `$${Number(n).toLocaleString('en-US')}` : '');
+  const usd = (n: number | string | undefined) => {
+    const amount = Number(String(n ?? '').replace(/,/g, ''));
+    return amount > 0 ? `$${amount.toLocaleString('en-US')}` : '';
+  };
   const range = usd(max) && usd(max) !== usd(min) ? `${usd(min)} - ${usd(max)}` : usd(min);
   const pay = data?.baseSalary?.currency === 'USD' && usd(min) ? `${range}${unit ? ` per ${unit.toLowerCase()}` : ''}` : '';
   const facts = [...(pay ? [`Compensation: ${pay}`] : []), ...(type && type !== 'other' ? [`Job type: ${type}`] : [])];
@@ -376,7 +381,7 @@ export function parseJobPage(html: string, visible = ''): Partial<Posting> {
   return { description: text ? [...facts, text].join('\n') : '', ...(day ? { postedAt: day } : {}) };
 }
 
-/** Reads the job pages of a JazzHR or Breezy HR board. */
+/** Reads the job pages of a JazzHR, Breezy HR or iSolved board. */
 async function readJobPages(seed: Seed, queue: Posting[], context: ReadContext, parse: (html: string) => Partial<Posting> = parseJobPage): Promise<void> {
   const get = async (url: string) => {
     const res = await context.http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' });
@@ -994,6 +999,133 @@ async function oracle(seed: Seed, context: ReadContext): Promise<BoardRead> {
   return { company, postings: recent, ...(truncated ? { truncated } : {}) };
 }
 
+interface IsolvedList {
+  success?: boolean;
+  data?: {
+    jobCount?: number | string;
+    jobs?: Array<{
+      id?: number | string;
+      title?: string | null;
+      city?: string | null;
+      /** The state's letters, and its name. */
+      abbreviation?: string | null;
+      stateName?: string | null;
+      iso3?: string | null;
+      jobLocation?: string | null;
+      /** "Dec 15, 2026" */
+      startDateRef?: string | null;
+      /** "Onsite", "Fully remote", "Work from home flexibility" or null. */
+      workplaceType?: string | null;
+      employmentType?: string | null;
+      /** "Hourly", "Salary", "Base + Tips"… */
+      payType?: string | null;
+      /** "per hour", "per year", "per week", "other" or null. */
+      payTypeFrame?: string | null;
+      /** "85,000", "19.75" or "". */
+      minSalary?: string | null;
+      maxSalary?: string | null;
+      payRate?: string | null;
+      payDetails?: string | null;
+    }>;
+  };
+}
+type IsolvedJob = NonNullable<NonNullable<IsolvedList['data']>['jobs']>[number];
+
+/** The pay an iSolved job states in its own fields; an amount with no unit takes it from "Hourly" or "Salary". */
+export function isolvedPay(j: IsolvedJob): Pay | null {
+  const words = [j.payRate, j.payDetails].map((s) => s?.trim() ?? '').filter(Boolean);
+  if (j.iso3 !== 'USA' || words.some((w) => /\b(CAD|canadian)\b/i.test(w))) return null;
+  const amount = (s: string | null | undefined) => Number((s ?? '').replace(/[$,\s]/g, '')) || 0;
+  const [min, max] = [amount(j.minSalary), amount(j.maxSalary)];
+  // Only a top amount is "up to": not what the job pays.
+  if (min) return payFromField({ min, max: max || min, currency: 'USD', interval: (j.payTypeFrame ?? '').replace(' ', '-') });
+  if (max) return null;
+  const unit = j.payType === 'Hourly' ? ' per hour' : j.payType === 'Salary' ? ' per year' : '';
+  for (const w of words) {
+    const pay = parsePay(/^\$[\d,.]+(\s*(-|–|to)\s*\$?[\d,.]+)?$/i.test(w) ? w + unit : w);
+    if (pay) return pay;
+  }
+  return null;
+}
+
+/** Countries as the site's place rules know them; most jobs abroad here are at US bases. */
+const COUNTRY_NAMES: Record<string, string> = { CAN: 'Canada', MEX: 'Mexico', GBR: 'United Kingdom', IRL: 'Ireland', DEU: 'Germany', FRA: 'France', ITA: 'Italy', ESP: 'Spain', NLD: 'Netherlands', BEL: 'Belgium', POL: 'Poland', JPN: 'Japan', KOR: 'South Korea', IND: 'India', PHL: 'Philippines', AUS: 'Australia', SGP: 'Singapore', ARE: 'United Arab Emirates', PRI: 'Puerto Rico', GUM: 'Guam', VIR: 'US Virgin Islands' };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** An iSolved careers site's jobs, from the list its own page loads. */
+export function parseIsolved(data: IsolvedList, host: string): Posting[] {
+  const postings: Posting[] = [];
+  for (const j of data.data?.jobs ?? []) {
+    const title = decodeEntities(j.title ?? '').trim();
+    if (!j.id || !title) continue;
+    const us = j.iso3 === 'USA';
+    const city = decodeEntities(j.city ?? '').trim();
+    const state = (us ? j.abbreviation : j.stateName)?.trim() ?? '';
+    const country = us ? '' : (COUNTRY_NAMES[j.iso3 ?? ''] ?? j.iso3?.trim() ?? '');
+    const place = city ? [city, state, country].filter(Boolean).join(', ') : j.jobLocation?.trim().replace(/^USA$/, '') || j.stateName?.trim() || (us ? 'United States' : country);
+    const remote = j.workplaceType === 'Fully remote';
+    const day = /^([A-Z][a-z]{2}) (\d{2}), (\d{4})$/.exec(j.startDateRef ?? '');
+    const month = MONTHS.indexOf(day?.[1] ?? '') + 1;
+    postings.push({
+      sourceJobId: String(j.id),
+      title,
+      locations: place ? [j.workplaceType === 'Work from home flexibility' ? `${place} (hybrid)` : place] : [],
+      description: '',
+      url: `https://${host}/jobs/${j.id}`,
+      listOnly: true,
+      postedAt: day && month ? `${day[3]}-${String(month).padStart(2, '0')}-${day[2]}` : null,
+      pay: isolvedPay(j),
+      ...(j.employmentType?.trim() ? { workType: j.employmentType.trim() } : {}),
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return postings;
+}
+
+/**
+ * iSolved's careers sites (`<company>.isolvedhire.com`, or `.applicantpro.com` from before it had that name), used by
+ * small US employers. The page every visitor opens loads its list by the site's number, which only that page tells:
+ * it is kept with the board, so later visits ask for the list alone.
+ */
+async function isolved(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const { http } = context;
+  const host = seed.host ?? `${seed.slug}.isolvedhire.com`;
+  const list = (id: string) => http.json<IsolvedList>(`https://${host}/core/jobs/${id}?getParams=%7B%7D`, { redirect: 'manual' });
+  let siteId = context.siteId;
+  let company: string | undefined;
+  let data: IsolvedList | undefined;
+  if (siteId) {
+    try {
+      data = await list(siteId);
+    } catch (err) {
+      // Asked to slow down, or an outage: next time. Anything else: the site may have closed or moved, which its page says.
+      if (!(err instanceof SyntaxError) && !(err instanceof HttpError && err.status < 500 && err.status !== 429)) throw err;
+    }
+  }
+  if (!data?.data?.jobs) {
+    const url = `https://${host}/jobs/`;
+    const html = await (await http.request(url, { headers: { Accept: 'text/html' } })).text();
+    // A closed site sends visitors to a page that says "This career site has been disabled."
+    siteId = /"domain_id":\s*"?(\d+)/.exec(html)?.[1];
+    if (!siteId) throw new HttpError(404, url, 'no iSolved careers site here');
+    company = decodeEntities(/<meta property="og:title" content="Current Career Opportunities at ([^"]+)"/i.exec(html)?.[1] ?? '').trim() || undefined;
+    try {
+      data = await list(siteId);
+    } catch (err) {
+      if (err instanceof SyntaxError) throw new HttpError(500, url, 'its job list is not a list');
+      throw err;
+    }
+  }
+  const all = parseIsolved(data, host);
+  const cutoff = new Date(context.now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const postings = all.filter((p) => !p.postedAt || p.postedAt >= cutoff);
+  // Job numbers count up, so the highest is the newest.
+  await readJobPages(seed, [...postings].sort((a, b) => Number(b.sourceJobId) - Number(a.sourceJobId)), context);
+  // The list stops at 300 jobs.
+  return { ...(company ? { company } : {}), siteId, postings, ...(Number(data.data?.jobCount) > all.length ? { truncated: true } : {}) };
+}
+
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
   greenhouse,
   lever,
@@ -1010,6 +1142,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   hireology,
   paylocity,
   oracle,
+  isolved,
   workday,
 };
 
@@ -1047,6 +1180,8 @@ export function hostOf(seed: Seed): string {
       return 'recruiting.paylocity.com';
     case 'oracle':
       return 'oraclecloud.com';
+    case 'isolved':
+      return seed.host?.endsWith('.applicantpro.com') ? 'applicantpro.com' : 'isolvedhire.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }

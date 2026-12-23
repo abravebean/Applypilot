@@ -55,7 +55,7 @@ if (ccOnly) {
     }
   }
 }
-if (!ccOnly && !fromDir) lists.push(await jazzHrSeeds(), await hireologySitemap());
+if (!ccOnly && !fromDir) lists.push(await jazzHrSeeds(), await hireologySitemap(), await isolvedSitemap());
 
 /**
  * JazzHR publishes its own sitemap of every open job (linked from the robots.txt of app.jazz.co and of each
@@ -77,6 +77,20 @@ async function jazzHrSeeds(): Promise<Seed[]> {
     }
   }
   console.log(`JazzHR sitemap: ${new Set(out.map(seedKey)).size} boards`);
+  return out;
+}
+
+/** iSolved lists every employer's careers site in the sitemap their robots.txt files name. */
+async function isolvedSitemap(): Promise<Seed[]> {
+  let out: Seed[] = [];
+  try {
+    const res = await fetch('https://feeds.isolvedhire.com/site_map_index.xml', { signal: AbortSignal.timeout(120_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    out = seedsFromText(await res.text());
+  } catch (err) {
+    console.warn(`skipped iSolved sitemap: ${(err as Error).message}`);
+  }
+  console.log(`iSolved sitemap: ${out.length} boards`);
   return out;
 }
 
@@ -112,6 +126,7 @@ if (backfillCrawls > 0) {
   } catch {}
   // Its boards come from its sitemap, not Common Crawl: read right away when there are none, not only on Mondays.
   if (!known.some((k) => k.ats === 'hireology')) lists.push(await hireologySitemap());
+  if (!known.some((k) => k.ats === 'isolved')) lists.push(await isolvedSitemap());
   backfilled = missingCcSystems(known, tried);
   if (backfilled.length === 0 && lists.length === 0) {
     console.log('Common Crawl backfill: every system already has boards or was looked for; nothing to do.');
