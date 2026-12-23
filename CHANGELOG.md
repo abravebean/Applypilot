@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Tailored resumes lead with the right current job** when you have two at once.
 - **New pages you can share or find on Google:** jobs in your city, part-time jobs, jobs with no experience needed, and more.
 - **Fewer jobs lost when your resume is read:** resumes with no "Experience" heading, and profiles pasted from LinkedIn, now come out whole.
 - **Your match score is at the top of each job page**, and long lists of missing keywords are folded.

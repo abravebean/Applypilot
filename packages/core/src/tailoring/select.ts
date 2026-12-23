@@ -169,22 +169,30 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
       .map((x) => x.item),
   }));
 
+  const roles = master.experience.map((e) => ({
+    id: e.id,
+    title: e.title,
+    company: e.company,
+    location: e.location,
+    start: e.start,
+    end: e.end,
+    ...(e.dates ? { dates: e.dates } : {}),
+    ...(e.detail ? { detail: e.detail } : {}),
+    bullets: pick(e.id, e.bullets, (opts.coreRole ?? isCoreRole)(e.title) ? opts.maxBulletsPerRole : 1),
+  }));
+  // Jobs held at the same time have no newer or older one: the one that shows more of what the posting asks for leads
+  // (research before the coffee shop, for a data internship). Every other job keeps the resume's order.
+  const current = roles.findIndex((e) => e.end !== 'present');
+  const now = current < 0 ? roles.length : current;
+  const shows = (e: (typeof roles)[number]) => [...findSkills(e.bullets.map((b) => b.text).join('\n'))].reduce((n, skill) => n + (asked.get(skill) ?? 0), 0);
+  const experience = [...roles.slice(0, now).sort((a, b) => shows(b) - shows(a)), ...roles.slice(now)];
+
   return {
     resume: {
       contact: { ...master.contact },
       summary: { id: summary.id, text: summary.text },
       skills,
-      experience: master.experience.map((e) => ({
-        id: e.id,
-        title: e.title,
-        company: e.company,
-        location: e.location,
-        start: e.start,
-        end: e.end,
-        ...(e.dates ? { dates: e.dates } : {}),
-        ...(e.detail ? { detail: e.detail } : {}),
-        bullets: pick(e.id, e.bullets, (opts.coreRole ?? isCoreRole)(e.title) ? opts.maxBulletsPerRole : 1),
-      })),
+      experience,
       projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, ...(p.detail ? { detail: p.detail } : {}), bullets: pick(p.id, p.bullets, 2) })),
       certifications: [...master.certifications],
       education: master.education.map((e) => e.line),
