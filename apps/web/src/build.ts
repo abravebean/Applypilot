@@ -13,19 +13,16 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
-import { FileStore, liveJobs, MAX_AGE_DAYS, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
-import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
-import { countryOf, fieldOf, isPlaceholder, levelFor, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { FileStore, liveJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
+import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
-import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
-import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
+import { toJobs } from './to-job.ts';
 import {
   DEFAULT_FILTERS,
   encodeIndex,
@@ -34,18 +31,14 @@ import {
   facetCounts,
   FIELD_LABELS,
   FIELDS,
-  hubOf,
   KIND_LABELS,
   LEVEL_LABELS,
   TERM_LABELS,
   roleOf,
-  postingFlags,
-  FLAG,
   DEGREE_KEYS,
   DEGREE_LABELS,
   sortJobs,
   WORKPLACE_LABELS,
-  type Job,
   formatPay,
   safeUrl,
 } from './shared.ts';
@@ -70,58 +63,6 @@ const FEEDBACK_ACTION = `https://formsubmit.co/${process.env.FEEDBACK_ID || 'kod
 const GOOGLE_CLIENT_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID ?? '') ? process.env.GOOGLE_CLIENT_ID! : '';
 const EXTENSION_URL = /^https:\/\/chromewebstore\.google\.com\//.test(process.env.EXTENSION_URL ?? '') ? process.env.EXTENSION_URL! : '';
 
-/** A job's skills are read once per build (the index and the job's own file both carry them). */
-const SKILLS_OF = new Map<string, string[]>();
-function skillsOf(raw: IndexedJob): string[] {
-  let found = SKILLS_OF.get(raw.id);
-  if (!found) {
-    // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
-    // The index keeps only the first few kinds of work (encodeIndex); the job's own file keeps all.
-    const weight = askedSkills(raw.title, raw.description, [], raw.company);
-    const rank = (s: string) => (SKILL_KIND.get(s) === 'practice' ? 0 : 2) + (weight.get(s) ?? 0);
-    found = postingSkills(raw.title, raw.description, raw.company).sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
-    SKILLS_OF.set(raw.id, found);
-  }
-  return found;
-}
-
-export function toJob(raw: IndexedJob, day: string): Job {
-  // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
-  // not when its board is next read.
-  const locations = raw.locations.map(cleanLocation).filter(Boolean);
-  const country = countryOf(locations);
-  // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
-  const states = [...new Set(locations.flatMap(statesIn))].sort();
-  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
-  // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
-  const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
-  const place = hubOf(location, j.states);
-  // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
-  const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
-  // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
-  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0);
-  return {
-    id: j.id,
-    title: j.title,
-    company: j.company,
-    location,
-    moreLocations: Math.max(0, j.locations.length - 1),
-    states: j.states,
-    country: j.country,
-    workplace: j.workplace,
-    field: j.field,
-    level: levelFor(raw.title, j.yearsMin, noExperience),
-    pay: j.pay,
-    posted: postedDay(j, day) ?? '',
-    skills: skillsOf(raw),
-    yearsMin: j.yearsMin,
-    place,
-    otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
-    firstSeen: j.firstSeen,
-    ...(flags ? { flags } : {}),
-  };
-}
-
 // ------------------------------------------------------------------ data
 
 const store = new FileStore(stateDir);
@@ -134,7 +75,8 @@ const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) &
 // Board placeholders ("Default Job Template", "General Application") are not jobs.
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
 const indexed = dedupeJobs(all.filter((j) => !isPlaceholder(j.title)));
-const jobs = indexed.map((j) => toJob(j, today));
+const jobs = await toJobs(indexed, today);
+const jobOf = new Map(jobs.map((j) => [j.id, j]));
 const usedLogos = new Set<string>();
 // Company logos saved by scripts/fetch-logos.ts from each company's own job board, served from this site.
 {
@@ -178,7 +120,7 @@ writeFileSync(
 for (const j of indexed) {
   writeFileSync(
     join(out, 'd', `${j.id}.json`),
-    JSON.stringify({ ...toJob(j, today), locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen }),
+    JSON.stringify({ ...jobOf.get(j.id)!, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen }),
   );
 }
 
@@ -333,11 +275,11 @@ write(
 // One static page per recent US job with a stated date, for search engines (the /job/ page is built in the browser and
 // not indexed). Google's job listings read the JobPosting data; nothing here is invented: no date, no page.
 const staticJobs = indexed
-  .filter((j) => j.postedAt && j.description && toJob(j, today).country !== 'intl')
+  .filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl')
   .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''))
   .slice(0, 3000);
 for (const j of staticJobs) {
-  const job = toJob(j, today);
+  const job = jobOf.get(j.id)!;
   const locs = j.locations.map(cleanLocation).filter(Boolean);
   const text = j.description.length > 1500 ? `${j.description.slice(0, 1500).replace(/\s+\S*$/, '')} …` : j.description;
   const ld = {
@@ -680,7 +622,7 @@ writeFileSync(
   [secContact && `Contact: ${secContact}`, `Expires: ${Number(today.slice(0, 4)) + 1}${today.slice(4)}T00:00:00.000Z`, SITE_URL && `Canonical: ${SITE_URL}/.well-known/security.txt`, 'Preferred-Languages: en'].filter(Boolean).join('\n') + '\n',
 );
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${toJob(j, today).id}/`)];
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${j.id}/`)];
   writeFileSync(
     join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,

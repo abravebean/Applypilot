@@ -22,7 +22,7 @@ the symbol and read that range, never the whole file.
 |---|---|---|
 | `packages/core` | Pure rules, no fs/db/env. Import as `@applypilot/core/<dir>/<file>.ts` | `ranking/` score, skills, blockers · `tailoring/` select, fit, validator, resume-pdf, tone · `discovery/` sources (greenhouse/lever/ashby), pay, catalog · `onboard/` parse-resume (+ headings, dates, entries), setup · `apply/` questions, approval, ledger, run-log, application-id |
 | `apps/crawler` | Nightly crawl into per-board JSON state | `crawl.ts`, `classify.ts` (field/level rules; place rules are in `core/config/places.ts`), `robots.ts`, `seeds.ts`, `store.ts`, `cli.ts` |
-| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `build.ts` (pages + legal text + esbuild of `client/*.ts`), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
+| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `build.ts` (pages + legal text + esbuild of `client/*.ts`), `to-job.ts` (posting → listed job, in worker threads), `near.ts` (miles around a city), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
 | `apps/extension` | Chrome MV3 (resume scan popup + form filler only; its page is just Fill setup; finding jobs is the website's job) | `src/popup/popup.ts`, `src/app/app.ts` (setup), `content/filler.ts` + `filler/`, `site-fill.ts` |
 | `apps/runner` | Local form filler: dry runs with evidence; submits only approved values | `engine.ts`, `batch.ts`, `cli.ts`; skill `verify-dry-run` |
 
