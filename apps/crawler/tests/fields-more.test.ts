@@ -68,8 +68,8 @@ describe('categories for titles that used to be misfiled', () => {
 });
 
 describe('postings that are not a job', () => {
-  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
-  it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
+  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'Summer Internship 2027- Interest Form', 'WISE Waitlist'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
+  it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner', 'Talent Community Experience Manager', 'Director of Talent Pipeline', 'Join Our Team in Spring, TX: Part Time Behavior Technician', 'Senior Software Engineer (Data Pipeline Team)', 'Cloud Engineer (2 Open Positions)', 'Security Officer - Evergreen', 'Open Porter Position', 'Pipeline Integrity Engineer'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
 });
 
 describe('the level a job is shown at', () => {

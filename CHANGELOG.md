@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **No more posts that aren't real openings.** "Join our talent pool", "Don't see a role that fits?" and "Future openings" posts are out of the list.
 - **Thousands of jobs abroad are out of the US list.** Jobs in places like Cairo, Vienna or Manchester, England were shown because they didn't name a country. They now appear only under "Everywhere".
 - **Search sooner on a slow connection.** Jobs from the last two weeks load first and you can filter them right away; older jobs join a moment later.
 - **About 88,000 more jobs at big employers.** Hospitals, universities, stores, hotels, cities and counties that hire through Oracle are now included, such as AutoZone, Staples, Northwell and Texas Children's. About half show their pay once their pages are read.
