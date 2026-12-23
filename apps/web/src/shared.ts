@@ -47,8 +47,8 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32 } as const;
-/** The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512 } as const;
+/** Bit 9 (noExperience) is set by the build, which knows the title and the years asked. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
 export type DegreeKey = 'none' | 'associate' | 'bachelor' | 'master' | 'phd';
 export const DEGREE_KEYS: readonly DegreeKey[] = ['none', 'associate', 'bachelor', 'master', 'phd'];
@@ -237,6 +237,8 @@ export interface Filters {
   visa?: '' | 'ok' | 'yes';
   /** Only postings that say no degree is required. */
   noDegree?: boolean;
+  /** Only postings that say no experience is needed, or ask for "0-2 years". */
+  noExperience?: boolean;
   /** "I have this degree": jobs asking for this or less. '' = off. */
   degree?: '' | DegreeKey;
   /** With a degree chosen, keep jobs whose requirement can't be read (on by default; never hidden silently). */
@@ -274,6 +276,7 @@ export function filtersFromQuery(search: string): Filters {
     sort: sort === 'new' || sort === 'pay' || sort === 'match' ? sort : 'rel',
     visa: p.get('visa') === 'ok' || p.get('visa') === 'yes' ? (p.get('visa') as 'ok' | 'yes') : '',
     noDegree: p.get('nodegree') === '1',
+    noExperience: p.get('noexp') === '1',
     degree: DEGREE_KEYS.includes(p.get('degree') as DegreeKey) ? (p.get('degree') as DegreeKey) : '',
     degreeUnknown: p.get('degreeunk') !== '0',
   };
@@ -298,6 +301,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.region !== 'us') p.set('region', f.region);
   if (f.visa) p.set('visa', f.visa);
   if (f.noDegree) p.set('nodegree', '1');
+  if (f.noExperience) p.set('noexp', '1');
   if (f.degree) {
     p.set('degree', f.degree);
     if (f.degreeUnknown === false) p.set('degreeunk', '0');
@@ -448,6 +452,7 @@ const postingOk = (j: Job, f: Filters) => {
   if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;
   if (f.visa === 'yes' && !(fl & FLAG.sponsors)) return false;
   if (f.noDegree && !(fl & FLAG.noDegree)) return false;
+  if (f.noExperience && !(fl & FLAG.noExperience)) return false;
   if (f.degree) {
     const need = degreeOf(j);
     if (need === null ? f.degreeUnknown === false : need > DEGREE_KEYS.indexOf(f.degree)) return false;

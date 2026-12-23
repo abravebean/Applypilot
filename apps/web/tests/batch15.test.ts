@@ -42,6 +42,15 @@ describe('filters', () => {
     expect(pass('?nodegree=1')).toEqual(['a2']);
     expect(filtersToQuery({ ...DEFAULT_FILTERS, visa: 'ok', noDegree: true })).toContain('visa=ok&nodegree=1');
   });
+  it('no experience required: only postings that say so, in the URL and through the index', () => {
+    const says = job({ id: 'x1', flags: FLAG.noExperience | FLAG.noDegree });
+    const quiet = job({ id: 'x2' });
+    const back = decodeIndex(JSON.parse(JSON.stringify(encodeIndex([says, quiet], today))));
+    expect(back.filter((j) => matches(j, filtersFromQuery('?noexp=1'), today)).map((j) => j.id)).toEqual(['x1']);
+    expect(degreeOf({ flags: FLAG.noExperience })).toBeNull(); // its bit is no degree level
+    expect(filtersToQuery({ ...DEFAULT_FILTERS, noExperience: true })).toContain('noexp=1');
+    expect(filtersToQuery(DEFAULT_FILTERS)).not.toContain('noexp');
+  });
   it('degree filter: at or below the level, unreadable kept unless hidden, in the URL', () => {
     const none = job({ id: 'd0', flags: postingFlags('No degree required.') });
     const assoc = job({ id: 'd1', flags: postingFlags("Requirements:\n- Associate degree required.") });

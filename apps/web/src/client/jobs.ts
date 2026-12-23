@@ -103,6 +103,7 @@ function syncControls() {
     if (input.name === 'term') input.checked = f.terms.includes(v as never);
     if (input.name === 'orRemote') input.checked = f.orRemote;
     if (input.name === 'visa') input.checked = (f.visa ?? '') === v;
+    if (input.name === 'noexp') input.checked = Boolean(f.noExperience);
     if (input.name === 'nodegree') input.checked = Boolean(f.noDegree);
     if (input.name === 'degree') input.checked = (f.degree ?? '') === v;
     if (input.name === 'degreeunk') input.checked = f.degreeUnknown !== false;
@@ -134,6 +135,7 @@ function readControls(): Filters {
     payMin: Number(filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!.value) || 0,
     visa: (checked('visa')[0] ?? '') as Filters['visa'],
     noDegree: checked('nodegree').length > 0,
+    noExperience: checked('noexp').length > 0,
     degree: (checked('degree')[0] ?? '') as Filters['degree'],
     degreeUnknown: checked('degreeunk').length > 0,
   };
@@ -171,6 +173,7 @@ function renderChips() {
   if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
+  if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
   if (f.noDegree) chipsEl.append(chip('No degree required', () => (f.noDegree = false)));
   if (f.degree) chipsEl.append(chip(f.degree === 'none' ? 'Degree: none required' : `Degree: up to ${DEGREE_LABELS[f.degree]}`, () => (f.degree = '')));
   if (f.degree && f.degreeUnknown === false) chipsEl.append(chip('Hiding jobs with no stated degree', () => (f.degreeUnknown = true)));
@@ -218,7 +221,7 @@ function renderGroups(openActive: boolean) {
     role: f.roles.length,
     workplace: f.workplaces.length,
     kind: f.kinds.length,
-    level: f.levels.length,
+    level: f.levels.length + (f.noExperience ? 1 : 0),
     term: f.terms.length,
     posted: f.posted ? 1 : 0,
     pay: f.payMin ? 1 : 0,
@@ -300,7 +303,7 @@ function apply(pushUrl: boolean) {
 const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
 /** A short name for a saved search, from what it filters on. */
 function searchName() {
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places, f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places, f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
@@ -359,6 +362,7 @@ function pageToUrl() {
 const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () => void }> = [
   { id: 'remote', label: 'Remote', on: () => f.workplaces.includes('remote'), toggle: () => (f.workplaces = f.workplaces.includes('remote') ? f.workplaces.filter((x) => x !== 'remote') : [...f.workplaces, 'remote']) },
   { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
+  { id: 'noexp', label: 'No experience', on: () => Boolean(f.noExperience), toggle: () => (f.noExperience = !f.noExperience) },
   { id: 'intern', label: 'Internships', on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
   { id: 'contract', label: 'Contract / temp', on: () => f.kinds.includes('contract'), toggle: () => (f.kinds = f.kinds.includes('contract') ? f.kinds.filter((x) => x !== 'contract') : [...f.kinds, 'contract']) },
   { id: 'fresh', label: 'Last 3 days', on: () => f.posted === '3', toggle: () => (f.posted = f.posted === '3' ? '' : '3') },
@@ -466,6 +470,7 @@ function renderPlain() {
     p.posted && { '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[p.posted],
     p.visa && 'Sponsors visas',
     p.noDegree && 'No degree required',
+    p.noExperience && 'No experience required',
   ].filter(Boolean);
   const n = jobs.filter((j) => matches(j, g, day)).length;
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;

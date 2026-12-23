@@ -1,7 +1,7 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
-import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -326,7 +326,7 @@ function render(d: Detail) {
   const summary = [
     pay ? `💰 ${pay}` : null,
     `📍 ${d.workplace === 'remote' ? 'Remote' : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${d.locations[0]}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
-    d.yearsMin !== null && d.yearsMin !== undefined ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
+    (d.flags ?? 0) & FLAG.noExperience ? '🎓 No experience required' : d.yearsMin ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
     `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,
   ].filter(Boolean) as string[];
   // When the company's own board last listed it: the nightly read, not when this page was built.

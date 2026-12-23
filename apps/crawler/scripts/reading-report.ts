@@ -7,7 +7,7 @@
  * Each list shows what the rules could NOT read, or read in a way worth checking by eye, most common first.
  * A line that is wrong becomes a row in tests/places.test.ts, labeled.test.ts or core's wording tests.
  */
-import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
+import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
@@ -74,6 +74,8 @@ const wideOrOdd = new Quotes();
 const highYears = new Quotes(30);
 const yearsUnread = new Quotes(60);
 const highYearsRole = new Quotes(40);
+const noExperience = new Quotes(80);
+const noExperienceUnread = new Quotes(60);
 const workplaces = new Tally();
 const noVisa = new Quotes();
 const degreeUnread = new Quotes();
@@ -118,6 +120,10 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
     const at = [...text.matchAll(/\b\w+\)?\s*(\+|plus|or more)?[^.\n]{0,12}(years?|yrs?)[^.\n]{0,60}experience/gi)].find((m) => m[0].toLowerCase().startsWith(String(y)));
     highYearsRole.add(j.company, text, at?.index ?? 0, `[${y}] ${j.title}: `);
   }
+  const none = /\bno [^.\n]{0,40}experience|\bexperience (is )?not (required|necessary|needed)|\b0\s*(-|–|to)\s*\d+ (years?|yrs?)/i.exec(text);
+  const level = levelOf(j.title);
+  if (needsNoExperience(text, y) && level !== 'senior' && level !== 'lead') noExperience.add(j.company, text, none?.index ?? 0, `[${y ?? '-'}] ${j.title}: `);
+  else if (none && y === null) noExperienceUnread.add(j.company, text, none.index, `${j.title}: `);
   workplaces.add(j.workplace);
   if (y !== null && y >= 10) highYears.add(j.company, text, text.search(/\b(1\d|ten)\)?\s*(\+|plus|or more)?[^.\n]{0,12}(years?|yrs?)/i), `[${y}] `);
 
@@ -146,6 +152,8 @@ wideOrOdd.print('Pay that looks odd');
 highYears.print('Ten or more years');
 yearsUnread.print('Years are named, but none read');
 highYearsRole.print('Five or more years for a junior-sounding title');
+noExperience.print('Read as needing no experience');
+noExperienceUnread.print('"No … experience" is named, but not read as needing none');
 workplaces.print('Workplace');
 degreeUnread.print('A degree is named, but none read');
 noVisa.print('Read as not sponsoring visas');

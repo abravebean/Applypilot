@@ -405,6 +405,23 @@ describe('jobs list', () => {
     }
   });
 
+  it('"No experience" shows only jobs that say so: quick button, Level box, chip, link and job page', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.click('[data-quick="noexp"]');
+    await expect.poll(async () => (await rows(page)).length).toBe(1);
+    expect((await rows(page))[0]).toContain('Warehouse Associate');
+    expect(page.url()).toContain('noexp=1');
+    expect(await page.locator('input[name="noexp"]').isChecked()).toBe(true);
+    expect(await page.locator('#chips').textContent()).toContain('No experience required');
+    await page.reload();
+    await listReady(page);
+    expect(await rows(page)).toHaveLength(1);
+    await page.click('#rows a');
+    await expect.poll(() => page.locator('main').textContent()).toContain('🎓 No experience required');
+    await clean();
+  });
+
   it('Degree filter: "I have this degree" shows jobs asking for that or less, and keeps unreadable ones under a labeled box', async () => {
     const { page, clean } = await open(browser, '/');
     const all = await listReady(page);

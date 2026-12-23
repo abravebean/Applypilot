@@ -128,7 +128,7 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
 
   // ---- years and level
   if (job.yearsMin !== null) {
-    const line = `Asks for ${job.yearsMin}+ years; your resume shows about ${p.years}`;
+    const line = job.yearsMin === 0 ? 'Open to people with no experience' : `Asks for ${job.yearsMin}+ years; your resume shows about ${p.years}`;
     (job.yearsMin <= p.years ? reasons : gaps).push(line);
   }
   if (job.level === 'lead' && p.years < 5) gaps.push(`Lead-level role; your resume shows about ${p.years} years`);
