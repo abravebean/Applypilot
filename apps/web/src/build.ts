@@ -477,7 +477,7 @@ write(
     scripts: ['assets/resume.js'],
     google: true,
     body: `<section class="wrap narrow" id="resume-app"><h1>Add my resume</h1>
-<p class="lede">Pick your resume PDF. ${NAME} reads it <strong>in this browser</strong>, ranks every job by fit, and can build a one-page resume for any job from your own lines. Nothing is uploaded: there is no account and no server that sees your resume.</p>
+<p class="lede">Pick your resume (PDF or Word). ${NAME} reads it <strong>in this browser</strong>, ranks every job by fit, and can build a one-page resume for any job from your own lines. Nothing is uploaded: there is no account and no server that sees your resume.</p>
 <noscript><p>Resume matching needs JavaScript.</p></noscript><div id="resume-root"></div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(GOOGLE_CLIENT_ID ? { google: GOOGLE_CLIENT_ID } : {}) })}</script>`,
   }),
@@ -509,7 +509,7 @@ write(
 <li><strong>Real companies only.</strong> Jobs come from the public job boards of real employers. Every listing links to the company's own posting, never a third-party site.</li>
 <li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down.</li>
 <li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li>
-<li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, "unpaid until funding comes in" offers, and "get paid to take surveys" ads.</li>
+<li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, "unpaid until funding comes in" offers, and "get paid to take surveys" ads. We also leave out a few companies whose board is one ad for sales or travel agents, repeated in dozens of cities with no pay stated.</li>
 <li><strong>One job, one listing.</strong> When a company posts the same work-from-home job under ten or more titles, we list it once.</li></ul>
 <p>No filter is perfect. If a job asks for money or feels off, stop and <a href="${BASE}feedback/">let us know</a>. We'll remove it.</p>
 <h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts. (The only thing we receive is feedback you choose to send.)</li><li>Use ad trackers, analytics cookies or third-party scripts${GOOGLE_CLIENT_ID ? ' (except Google’s sign-in, on Add my resume, only after you press “Continue with Google”)' : ''}.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>

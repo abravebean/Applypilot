@@ -79,10 +79,16 @@ describe('"get paid to take surveys" ads', () => {
     ['Remote Data Entry Clerk', 'We are looking for people nationwide.\nEarn at Home by Taking Polls - Data Entry Clerk'],
     ['Customer Service Rep', '<p>Make extra income by completing online surveys.</p>'],
     ['Client Support Representative - Remote Data Entry Clerk', 'We are seeking people across the country to join paid surveys - Apply ASAP!'],
+    ['Work From Home - Remote Data Entry Clerk', 'Work at home and take surveys to earn Money. There are many payment options.'],
+    ['Data Entry Clerk', 'Join this Work from Home Market Research Panel Today. You have two options when it comes to paid research : you can take part online.'],
+    ['Customer Service Rep', 'We need on-line support in our work at home Panelist Program.'],
+    ['Data Entry Clerk', 'You are the person we want. APPLY AT : https://5o6x7a.ttrk.example/5de57100'],
+    ['Data Entry Clerk', 'Visit this link to APPLY : http://track.example.com/5ea98'],
   ])('left out: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(true));
   it.each([
     ['Survey Technician', 'Take land surveys with a total station. Earn $30 an hour.'],
     ['Field Interviewer', 'Conduct surveys door to door. You will be paid hourly.'],
+    ['Panel Manager', 'Run our market research panel and keep panelists happy. Apply at https://jobs.example.com/tracks/12.'],
     ['UX Researcher', 'Design surveys and polls, and recruit people for paid surveys.'],
     ['Instrument Person', 'You will be taking surveys of road beds and earn your license.'],
   ])('kept: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(false));
@@ -91,4 +97,12 @@ describe('"get paid to take surveys" ads', () => {
 it('a job type of "Volunteer" is unpaid; a full-time one that thanks volunteers is not', () => {
   expect(looksUnpaid('Firefighter', 'Job type: Volunteer\nJoin us.')).toBe(true);
   expect(looksUnpaid('Coordinator', 'Job type: Full-Time\nYou will thank our volunteers.')).toBe(false);
+});
+
+describe('boards that are one recruiting ad for agents', () => {
+  it('are left out like companies that asked to be removed', async () => {
+    const { readExclusions } = await import('../src/store.ts');
+    const { companies } = await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname);
+    expect(companies).toEqual(expect.arrayContaining(['Meron Financial Agency', 'Destinationknot']));
+  });
 });

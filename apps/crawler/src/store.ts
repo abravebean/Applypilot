@@ -96,8 +96,8 @@ export function postedDay(job: IndexedJob, today: string): string | null {
 /** Previously saved exclusions; a missing file means none. */
 export async function readExclusions(path: string): Promise<Exclusions> {
   try {
-    const e = JSON.parse(await readFile(path, 'utf8')) as Partial<Exclusions>;
-    return { boards: e.boards ?? [], companies: e.companies ?? [], jobs: e.jobs ?? [] };
+    const e = JSON.parse(await readFile(path, 'utf8')) as Partial<Exclusions & { recruitingAds: string[] }>;
+    return { boards: e.boards ?? [], companies: [...(e.companies ?? []), ...(e.recruitingAds ?? [])], jobs: e.jobs ?? [] };
   } catch {
     return { boards: [], companies: [], jobs: [] };
   }
