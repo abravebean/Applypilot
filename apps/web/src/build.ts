@@ -28,6 +28,7 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import {
   DEFAULT_FILTERS,
   encodeIndex,
+  packIndex,
   esc,
   facetCounts,
   FIELD_LABELS,
@@ -163,7 +164,9 @@ mkdirSync(join(out, 'data'), { recursive: true });
 mkdirSync(join(out, 'd'), { recursive: true });
 // Jobs only outside the US go in their own file, loaded only when someone picks "Everywhere": the default
 // list (US + remote) downloads about a fifth less.
-writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(encodeIndex(jobs.filter((j) => j.country !== 'intl'), today)));
+const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl'), today);
+writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(usIndex)); // read by Auto-Apply-Bot
+writeFileSync(join(out, 'data', 'list.json'), JSON.stringify(packIndex(usIndex))); // the same jobs, smaller, for the site's pages
 writeFileSync(join(out, 'data', 'index-intl.json'), JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
 writeFileSync(
   join(out, 'data', 'stats.json'),
@@ -192,7 +195,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<link rel="preload" href="${BASE}data/index.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
+${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">

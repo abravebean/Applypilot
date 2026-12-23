@@ -5,7 +5,7 @@
  * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
  * or sent anywhere.
  */
-import { decodeIndex, esc, postedLabel, safeUrl, type IndexFile, type Job } from '../shared.ts';
+import { decodeIndex, esc, postedLabel, safeUrl, type PackedIndex, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
@@ -155,9 +155,9 @@ const fromDetail = (d: Detail): LabJob => ({ id: d.id, title: d.title, company: 
 let indexCache: Job[] | null = null;
 async function liveIndex(): Promise<Job[]> {
   if (indexCache) return indexCache;
-  const res = await fetch(`${base}data/index.json`);
+  const res = await fetch(`${base}data/list.json`);
   if (!res.ok) throw new Error('index');
-  indexCache = decodeIndex((await res.json()) as IndexFile);
+  indexCache = decodeIndex((await res.json()) as PackedIndex);
   return indexCache;
 }
 

@@ -6,7 +6,7 @@ import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isAllowed, parseRobots } from '@applypilot/core/discovery/robots.ts';
-import { encodeIndex, type IndexFile, type Job } from '../src/shared.ts';
+import { decodeIndex, encodeIndex, packIndex, type IndexFile, type Job, type PackedIndex } from '../src/shared.ts';
 import { buildFixtureSite } from './ui/fixture.ts';
 
 let out: string;
@@ -46,10 +46,19 @@ describe('data other programs read', () => {
     });
   });
 
+  it('list.json, which the site’s pages download, holds the same jobs as index.json', async () => {
+    const index = (await json('data/index.json')) as IndexFile;
+    const list = (await json('data/list.json')) as PackedIndex;
+    expect(index.jobs.length).toBeGreaterThan(0);
+    expect(decodeIndex(list)).toEqual(decodeIndex(index));
+    expect([...decodeIndex(list, 0, 2), ...decodeIndex(list, 2, 1e6)]).toEqual(decodeIndex(index));
+    expect(decodeIndex(packIndex(encodeIndex([], '2026-12-20')))).toEqual([]);
+  });
+
   it('robots.txt lets the bot read the US index and single jobs, and keeps every other crawler out of the data', async () => {
     const robots = await readFile(join(out, 'robots.txt'), 'utf8');
     const may = (token: string, path: string) => isAllowed(parseRobots(robots, token), path);
-    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/data/index-intl.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, false]);
-    expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false]);
+    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/data/index-intl.json', '/data/list.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, false, false]);
+    expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json', '/data/list.json'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false, false]);
   });
 });
