@@ -39,6 +39,27 @@ describe('search words', () => {
     expect(found('node.js', ['Node.js Engineer', 'Cook'])).toEqual(['Node.js Engineer']);
   });
 
+  it('Spanish words find the English postings, and the words between them are not looked for', () => {
+    const titles = ['Cashier', 'Janitor', 'House Cleaner', 'Registered Nurse', 'CDL Truck Driver', 'Software Engineer'];
+    expect(found('cajera', titles)).toEqual(['Cashier']);
+    expect(found('trabajo de limpieza', titles).sort()).toEqual(['House Cleaner', 'Janitor']);
+    expect(found('Enfermería', titles)).toEqual(['Registered Nurse']);
+    expect(found('chofer de camión en Dallas', titles)).toEqual(['CDL Truck Driver']);
+    // A posting written in Spanish is found by its own words.
+    expect(found('cajero', ['Cajero bilingüe', 'Cook'])).toEqual(['Cajero bilingüe']);
+  });
+
+  it('Spanish sentences become filters', () => {
+    const at = ['Dallas, TX', 'Houston, TX'];
+    expect(readPlain('trabajo de limpieza medio tiempo en Dallas', at)).toEqual({ q: 'limpieza', kinds: ['part'], places: ['Dallas, TX'] });
+    expect(readPlain('cajero sin experiencia', at)).toEqual({ q: 'cajero', noExperience: true });
+    expect(readPlain('chofer cerca de Houston', at)).toEqual({ q: 'chofer', places: ['Houston, TX'], within: 25 });
+    expect(readPlain('empleos desde casa', at)).toEqual({ q: '', workplaces: ['remote'] });
+    // English that happens to share a word is left alone.
+    expect(readPlain('la nurse', at)).toBeNull();
+    expect(readPlain('conductor', at)).toBeNull();
+  });
+
   it('"high paying" offers a pay filter the person can change', () => {
     expect(readPlain('high paying sales jobs', [])).toMatchObject({ payMin: 100_000 });
   });

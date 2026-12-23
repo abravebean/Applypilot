@@ -5,6 +5,7 @@
  */
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES, NEARBY } from './near.ts';
+import { readSpanish } from './spanish.ts';
 import { PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
@@ -15,7 +16,7 @@ const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** What a sentence asks for, or null when it holds nothing but search words. `places` are the site's cities, busiest first. */
 export function readPlain(text: string, places: readonly string[]): Plain | null {
-  let t = ` ${text.replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()} `;
+  let t = ` ${(readSpanish(text) ?? text).replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()} `;
   const out: Plain = { q: '' };
   /** Takes a phrase out of the text; true when it was there. */
   const take = (re: RegExp): RegExpExecArray | null => {

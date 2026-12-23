@@ -1,0 +1,64 @@
+/**
+ * Searches typed in Spanish. The postings are nearly all in English, so "cajero" looks for a cashier and "medio tiempo"
+ * is the part-time filter. A fixed word list in the page: no translation service, and nothing typed leaves the browser.
+ */
+
+/** Words for jobs and workplaces, without accents, and what an English posting calls them. */
+const WORDS: Record<string, string[]> = {
+  'cajero cajera cajeros cajeras': ['cashier'], 'cocinero cocinera cocineros cocineras': ['cook'], cocina: ['kitchen', 'cook'],
+  'mesero mesera meseros meseras camarero camarera': ['server', 'waiter', 'waitress'], lavaplatos: ['dishwasher'], 'panadero panadera': ['baker', 'bakery'], 'carnicero carnicera': ['butcher', 'meat cutter'],
+  restaurante: ['restaurant'], 'tienda tiendas': ['store', 'retail'], limpieza: ['cleaner', 'cleaning', 'janitor', 'custodian', 'housekeep'], 'mucama camarista': ['housekeep', 'room attendant'], conserje: ['janitor', 'custodian'],
+  'chofer choferes conductor conductora conductores': ['driver'], 'camionero camioneros camion camiones': ['truck driver', 'cdl', 'truck'], 'repartidor repartidora entregas': ['delivery'], montacargas: ['forklift'],
+  'almacen bodega': ['warehouse'], 'empacador empacadora empaque': ['packer', 'packag'], 'operador operadora': ['operator'], 'ensamblador ensambladora': ['assembl'], 'fabrica produccion': ['production', 'manufacturing', 'factory'],
+  construccion: ['construction'], 'obrero obrera obreros peon': ['laborer', 'labor'], albanil: ['mason', 'concrete'], 'carpintero carpintera': ['carpenter'], electricista: ['electrician'], 'plomero plomeros fontanero': ['plumber'],
+  'pintor pintora': ['painter'], 'soldador soldadora soldadores': ['welder'], 'mecanico mecanica mecanicos': ['mechanic'], 'jardinero jardineria jardineros': ['landscap', 'groundskeep'], mantenimiento: ['maintenance'],
+  'enfermero enfermera enfermeros enfermeras enfermeria': ['nurse', 'nursing'], 'cuidador cuidadora cuidadores': ['caregiver', 'home health aide', 'home care'], medico: ['medical', 'physician'], farmacia: ['pharmacy'], dentista: ['dentist', 'dental'],
+  'maestro maestra maestros maestras profesor profesora': ['teacher'], 'ninera nineras': ['nanny', 'babysitter', 'child care', 'childcare'], escuela: ['school'],
+  recepcionista: ['receptionist', 'front desk'], secretaria: ['secretary', 'administrative assistant'], oficina: ['office', 'administrative'], asistente: ['assistant'], 'ayudante ayudantes': ['helper', 'assistant'], 'gerente gerentes': ['manager'],
+  'vendedor vendedora vendedores ventas': ['sales'], 'contador contadora contable contabilidad': ['accountant', 'accounting'], 'abogado abogada': ['attorney', 'lawyer'], 'ingeniero ingeniera': ['engineer'], 'programador programadora': ['software', 'developer'],
+  'guardia guardias': ['security guard', 'security officer', 'guard'], seguridad: ['security'], servicio: ['service'], 'cliente clientes': ['customer', 'client'], 'traductor traductora': ['translator'], interprete: ['interpreter'],
+  'peluquero peluquera estilista': ['stylist', 'barber'], 'costurera costurero': ['sewing', 'seamstress'], 'bilingue bilingues': ['bilingual', 'spanish'], espanol: ['spanish', 'bilingual'],
+};
+const ENGLISH = new Map(Object.entries(WORDS).flatMap(([es, en]) => es.split(' ').map((w) => [w, en] as const)));
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** What an English posting says for a Spanish word; undefined for any other word. */
+export const englishFor = (word: string): string[] | undefined => ENGLISH.get(plain(word));
+
+/** Little words of a Spanish search, never what is looked for. "de" and "en" count only beside a Spanish word: DE is Delaware. */
+export const SPANISH_SMALL = new Set(['a', 'al', 'busco', 'cerca', 'con', 'de', 'del', 'el', 'empleo', 'empleos', 'en', 'la', 'las', 'los', 'mi', 'para', 'por', 'que', 'trabajo', 'trabajos', 'un', 'una', 'y']);
+
+/** Phrases the filters know, in the words the sentence reader reads. */
+const PHRASES: Array<[RegExp, string]> = [
+  [/\b(?:de |a )?(?:medio tiempo|tiempo parcial|media jornada)\b/g, 'part-time'],
+  [/\b(?:de |a )?(?:tiempo completo|jornada completa)\b/g, 'full-time'],
+  [/\bsin (?:ninguna )?experiencia\b/g, 'no experience'],
+  [/\bsin (?:titulo|estudios|diploma)\b/g, 'no degree'],
+  [/\b(?:remotos?|remotas?|desde (?:mi |la )?casa)\b/g, 'remote'],
+  [/\b(?:bien pagad[oa]s?|mejor pagad[oa]s?)\b/g, 'high paying'],
+  [/\bcerca de\b/g, 'near'],
+];
+const MARKERS = /\b(?:trabajos?|empleos?|busco)\b/;
+
+/**
+ * A Spanish search with its filter phrases in English and its little words gone, for the sentence reader. The job words
+ * stay as typed: the search knows them. Null when the text isn't Spanish.
+ */
+export function readSpanish(text: string): string | null {
+  // Accents off, letter for letter, so what is left keeps the person's own capitals ("Dallas", "TX").
+  let t = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  let spanish = MARKERS.test(t.toLowerCase()) || t.split(/[^\p{L}]+/u).some((w) => englishFor(w));
+  for (const [re, en] of PHRASES) {
+    t = t.replace(new RegExp(re.source, 'gi'), () => {
+      spanish ||= en !== 'near' && en !== 'remote';
+      return en;
+    });
+  }
+  if (!spanish) return null;
+  return t
+    .replace(/\ben (?=\p{L})/giu, 'in ')
+    .replace(/\b(?:trabajos?|empleos?|busco|de|del|el|la|las|los|para|con|un|una|y)\b(?= )/g, ' ')
+    .replace(/\b(?:trabajos?|empleos?|busco)$/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
