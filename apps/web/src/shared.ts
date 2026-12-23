@@ -218,14 +218,6 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
   }));
 }
 
-/** "Austin, TX, United States" → "Austin, TX" when the location names a US city and state. */
-export function hubOf(location: string, states: string[]): string {
-  if (states.length !== 1) return '';
-  const m = /^\s*([A-Za-z .'-]{2,40}?),\s*([A-Z]{2})\b/.exec(location);
-  if (m && m[2] === states[0] && !/remote|^\s*(us|usa|united states)$/i.test(m[1]!)) return `${m[1]!.trim()}, ${m[2]}`;
-  return '';
-}
-
 // ------------------------------------------------------------------ filters
 
 /** 'match' ranks by the resume match alone (only offered once a resume is saved; without one it acts like 'rel'). */
