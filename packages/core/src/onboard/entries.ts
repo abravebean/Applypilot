@@ -36,6 +36,28 @@ const PLAIN_EMPLOYER = /^(?:university of\b.*|.+\s(?:university|college|hospital
 const plainEmployer = (s: string) => LEGAL.test(s) || (PLAIN_EMPLOYER.test(s) && !endsInTitle(s));
 export const namesJobOrEmployer = (s: string) => looksLikeTitle(s) || EMPLOYER_WORD.test(s);
 
+// A department, a subject, a shift or a grade: "Registered Nurse, Telemetry", "Manager, Customer Service", "Cashier, Part-time".
+const DEPARTMENT =
+  /\b(?:accounts?|accounting|acute|algebra|art|arts|athletics|audio|audit|backend|back[- ]?end|bar|brand|breakfast|admissions|advertising|analytics|apparel|applications?|assembly|automotive|behavioral|benefits|billing|biology|branding|business|cardiac|cardiology|case|chemistry|class|clinical|cloud|collections|commercial|communications?|compensation|compliance|construction|consumer|content|contract|corporate|cosmetics|creative|critical|customer|client|dairy|data|day|days|deli|dermatology|dialysis|dinner|eastern|economics|endoscopy|delivery|department|dept|design|development|devops|digital|distribution|division|e-?commerce|editorial|education|electronics|emergency|energy|engineering|english|enterprise|environmental|evenings?|events|facilities|field|finance|financial|fitting|floor|freight|front|front[- ]?end|frontend|full[- ]?stack|fulfillment|full[- ]?time|fundraising|geography|geriatrics?|global|government|grade|grocery|grounds|growth|history|hospice|icu|nicu|human|imaging|infant|informatics|information|infrastructure|innovation|inpatient|intensive|international|inventory|investments?|kindergarten|kitchen|labor|language|learning|legal|level|lending|lunch|literacy|logistics|machine|maintenance|manufacturing|marketing|maternity|math|mathematics|mechanical|med[- ]?surg|media|mobile|mortgage|music|national|neonatal|neuro|neurology|nights?|north|northeast|northwest|nursing|obstetrics|oncology|operating|operations|orthopedics?|outpatient|overnight|partnerships|part[- ]?time|payments|payroll|pediatrics?|people|per diem|performance|perioperative|philosophy|physics|political|psychology|planning|platform|policy|pre-?k|preschool|procurement|produce|products?|production|programs?|projects?|prn|psychiatric|psychiatry|purchasing|quality|radiology|reading|receiving|recruiting|region|regional|regulatory|rehab|rehabilitation|reliability|relations|remote|research|resources|retail|risk|safety|sales|science|seasonal|security|services?|shift|shipping|social|sports|software|spanish|special|step[- ]?down|strategy|success|supply|support|surgery|surgical|systems|talent|tax|team|technical|technology|telemetry|temp|temporary|territory|toddler|tooling|training|trauma|treasury|unit|urgent|volunteer|warehouse|weekends?|web|western|wellness|wholesale|women['’]?s|men['’]?s|writing)\b/i;
+const ONE_WORD_KIND = /^(?:elementary|middle|secondary|high|home|medical|health|adult|infants?|east|west|south|central|senior|junior|level|grade)$/i;
+/** Whether the words could be an employer's name: not a department, not a job, not a short set of capitals ("ER", "FP&A"), not a number. */
+const mayBeEmployer = (s: string) =>
+  /^[A-Z0-9\u00C0-\u00DE]/.test(s) && /[a-z]{2}/.test(s) && s.length <= 60 && !/^(?:[A-Z&]{1,5}|I{1,3}|IV|V)\b[^a-z]*$/.test(s) && !DEPARTMENT.test(s) && !ONE_WORD_KIND.test(s) && !endsInTitle(s);
+
+/**
+ * "Cashier, Fresh Mart, Phoenix, AZ": the most common way to write a job on one line. With the city read off the end, what
+ * follows the title is the employer, unless it could be a department ("Registered Nurse, Telemetry, Dallas, TX"), which is
+ * left for the person. Only for a job whose employer isn't named anywhere else.
+ */
+export function splitAtComma(title: string): { title: string; company: string } | null {
+  const c = title.lastIndexOf(',');
+  if (c < 1) return null;
+  const [before, after] = [title.slice(0, c).trim(), title.slice(c + 1).trim()];
+  if (endsInTitle(before) && mayBeEmployer(after)) return { title: before, company: after };
+  if (endsInTitle(after) && !before.includes(',') && mayBeEmployer(before)) return { title: after, company: before };
+  return null;
+}
+
 const REMOTE = /^(remote|hybrid|on-?site)$/i;
 const CITY_ST = `[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+(?: [A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+)*,\\s*(?:[A-Z]{2}|D\\.C\\.|${REGION_NAMES}|${COUNTRIES})(?:,\\s*(?:${COUNTRIES}|U\\.S\\.A?\\.?))?`;
 const IS_CITY = new RegExp(`^${CITY_ST}(?:\\s*\\((?:[Rr]emote|[Hh]ybrid|[Oo]n-?site)\\))?$`);
@@ -88,6 +110,8 @@ export function roleHeader(header: string): RoleHeader {
       parts[i] = m[1]!.trim();
     }
   }
+  // "Hope Hospital, Dallas, TX" over "Registered Nurse, Dallas, TX": the same city is named twice, and it is part of neither name.
+  if (location) parts.forEach((p, i) => p.endsWith(`, ${location}`) && (parts[i] = p.slice(0, -location!.length - 2).trim()));
   if (location === null) {
     const i = parts.findLastIndex((p) => RUNS_INTO_CITY.test(p) && !looksLikeTitle(p));
     if (i >= 0) {
