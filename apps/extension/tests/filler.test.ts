@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
+import { scanForm } from '@applypilot/core/apply/form-scan.ts';
 import { remember } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
@@ -69,6 +70,49 @@ describe('form filler on mock forms', () => {
     expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.size)).toBeGreaterThan(1000);
     expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await expect.poll(() => page.getByText(/never submits/).count()).toBe(1);
+    await page.close();
+  });
+
+  /** The questions the filler sees: label, type, required. */
+  const seen = (page: Page) => page.evaluate(scanForm).then((l) => l.map((f) => `${f.label} | ${f.type}${f.required ? ' | required' : ''}`));
+
+  it('finds the resume box on BambooHR by the words above it, and leaves the other file boxes', async () => {
+    const page = await open('bamboohr.html', ready);
+    expect(await seen(page)).toEqual(['First Name | text | required', 'Last Name | text | required', 'Cover Letter | file', 'Resume | file | required', 'Date Available | date', 'Please upload your college transcript. | file | required']);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText(/need(s)? you/).count()).toBe(1);
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    expect(await page.$eval('#transcript', (i: HTMLInputElement) => i.files?.length)).toBe(0);
+    expect(await page.inputValue('#avail')).toBe('');
+    await page.close();
+  });
+
+  it('reads Breezy questions from the heading, without hidden stars and error messages', async () => {
+    const page = await open('breezy.html', ready);
+    expect(await seen(page)).toEqual([
+      'Full Name | text | required', 'Resume | file | required', 'Experience Summary | textarea', 'Are you authorized to work in the United States? | radio | required',
+      'Which stations have you run? | text | required', 'I agree to receive text messages from Acme | checkbox',
+    ]);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText(/need(s)? you/).count()).toBe(1);
+    expect(await page.isChecked('input[value="Yes"]')).toBe(true);
+    expect(await page.inputValue('#stations')).toBe('');
+    expect(await page.isChecked('#sms')).toBe(false);
+    await page.close();
+  });
+
+  it('reads JazzHR, Recruitee and Teamtailor questions', async () => {
+    const page = await open('jazzhr.html', ready);
+    expect(await seen(page)).toEqual([
+      'First Name | text | required', 'Will you now or in the future require sponsorship for employment visa status? | select | required', 'Are you legally eligible for employment in the U.S.? | select | required',
+      'How did you find out about this job? | checkbox | required', 'Do you like honey? | radio | required', 'Email | email | required',
+    ]);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText(/need(s)? you/).count()).toBe(1);
+    expect(await page.$eval('#q1', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe('No');
+    expect(await page.$eval('#q2', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe('Yes');
+    expect(await page.isChecked('#c0')).toBe(false);
+    expect(await page.inputValue('#em')).toBe('maria.lopez@example.com');
     await page.close();
   });
 

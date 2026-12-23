@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The Chrome extension fills more forms.** It now finds the resume box on BambooHR forms and reads more questions on JazzHR, Breezy, Recruitee and Teamtailor forms. It still never guesses and never submits.
 - **Easier job titles.** Titles in ALL CAPS, with job numbers, emoji or rows of stars now read like normal titles. The words are still the company's.
 - **About 19,000 more jobs at small US employers.** Shops, clinics, restaurants, home care, factories, towns and schools that hire through iSolved (also called ApplicantPro) are now included. About two in three state their pay.
 - **No more posts that aren't real openings.** "Join our talent pool", "Don't see a role that fits?" and "Future openings" posts are out of the list.

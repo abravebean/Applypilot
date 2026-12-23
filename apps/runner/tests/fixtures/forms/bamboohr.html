@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Community Manager - Acme</title><style>.off{opacity:0;position:absolute}</style></head>
+<body><!-- BambooHR's markup: a file box says only "file-input"; what it is for is plain text above it. -->
+<form id="job-application-form" novalidate>
+<div class="grid"><label for="fn">First Name *</label><input id="fn" type="text" required></div>
+<div class="grid"><label for="ln">Last Name *</label><input id="ln" type="text" required></div>
+<div class="grid">
+  <div class="flex"><p>Cover Letter</p><div data-fabric-component="FileUpload"><div data-fabric-component="FileUploadInput"><input id="letter" type="file" aria-label="file-input" class="off" tabindex="-1"><button type="button">Choose File</button><span>No file selected</span></div><input type="hidden" name="coverLetterFileId"></div></div>
+  <div class="flex"><p>Resume<span>*</span></p><div data-fabric-component="FileUpload"><div data-fabric-component="FileUploadInput"><input id="resume" type="file" aria-label="file-input" class="off" required tabindex="-1"><button type="button">Choose File</button><span>*</span><span>No file selected</span></div><input type="hidden" name="resumeFileId"></div></div>
+  <div class="flex"><label for="avail">Date Available</label><input id="avail" type="text" placeholder="mm/dd/yyyy"></div>
+</div>
+<div class="flex"><p>Please upload your college transcript.<span>*</span></p><div><input id="transcript" type="file" multiple aria-label="file-input" class="off" required tabindex="-1"><button type="button">Choose Files</button><span>No files selected</span></div></div>
+<button type="submit">Submit Application</button></form><script src="_guard.js"></script></body></html>
