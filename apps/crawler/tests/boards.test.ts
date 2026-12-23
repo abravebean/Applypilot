@@ -83,16 +83,18 @@ describe('bamboohr', () => {
       const states = new Map<string, BoardState>(prev ? [[prev.key, prev]] : []);
       const store = { readBoard: async (k: string) => states.get(k) ?? null, writeBoard: async (s: BoardState) => void states.set(s.key, s) };
       const robots = { check: async (url: string) => (allow || !url.endsWith('/detail') ? 'allowed' : 'disallowed') } as unknown as Robots;
-      await crawl({ seeds: [seed], store, http, robots, now: new Date(`${day}T12:00:00Z`), budgetMs: 60_000 });
-      return { asked, state: states.get('bamboohr:northwind')! };
+      const report = await crawl({ seeds: [seed], store, http, robots, now: new Date(`${day}T12:00:00Z`), budgetMs: 60_000 });
+      return { asked, state: states.get('bamboohr:northwind')!, pages: report.bySource.bamboohr };
     };
 
     it('reads the newest few, once each, and keeps what they said on later nights', async () => {
       const list = Array.from({ length: PAGES + 3 }, (_, i) => listed(i + 1));
       const first = await night(list, null, '2026-12-20');
       expect(first.asked).toEqual(Array.from({ length: PAGES }, (_, i) => String(PAGES + 3 - i)));
+      expect(first.pages).toMatchObject({ pagesRead: PAGES, pagesWaiting: 3 });
       const second = await night(list, first.state, '2026-12-21');
       expect(second.asked).toEqual(['3', '2', '1']);
+      expect(second.pages).toMatchObject({ pagesRead: 3, pagesWaiting: 0 });
       const third = await night(list, second.state, '2026-12-22');
       expect(third.asked).toEqual([]);
       expect(third.state.jobs).toHaveLength(list.length);

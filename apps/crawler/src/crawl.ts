@@ -85,6 +85,9 @@ export interface SourceCounts {
   gone: number;
   failed: number;
   blockedByRobots: number;
+  /** On systems whose list has no text: job pages read tonight, and jobs on the boards read that still wait for theirs. */
+  pagesRead?: number;
+  pagesWaiting?: number;
 }
 
 const DAY = 86_400_000;
@@ -329,6 +332,11 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       }
       report.boardsRead++;
       count(seed.ats).read++;
+      if (read.postings.some((p) => p.listOnly !== undefined)) {
+        const c = count(seed.ats);
+        c.pagesRead = (c.pagesRead ?? 0) + indexed.jobs.filter((j) => j.pageRead === today).length;
+        c.pagesWaiting = (c.pagesWaiting ?? 0) + indexed.jobs.filter((j) => !j.pageRead && j.country !== 'intl').length;
+      }
       report.jobsSeen += indexed.jobs.length;
       report.jobsFiltered += indexed.filtered;
       report.newJobs += indexed.newCount;
@@ -385,7 +393,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       `${report.boardsNotReached} not reached (kept for next run), ${report.boardsBackedOff} backed off, ${report.boardsTruncated} capped; ${report.requests} requests in ${Math.round(report.elapsedMs / 1000)}s`,
   );
   for (const [ats, c] of Object.entries(report.bySource).sort()) {
-    log(`  source ${ats}: read ${c.read}/${c.planned}, not reached ${c.notReached}, gone ${c.gone}, failed ${c.failed}, blocked by robots.txt ${c.blockedByRobots}`);
+    log(`  source ${ats}: read ${c.read}/${c.planned}, not reached ${c.notReached}, gone ${c.gone}, failed ${c.failed}, blocked by robots.txt ${c.blockedByRobots}${c.pagesRead === undefined ? '' : `; job pages read ${c.pagesRead}, still waiting ${c.pagesWaiting}`}`);
   }
   log(`  time: ${Math.round(report.elapsedMs / 60_000)} of ${Math.round(opts.budgetMs / 60_000)} minutes used`);
   return report;
