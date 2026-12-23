@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- A certificate course on a resume keeps its dates, and skills in a table keep their groups.
 - **A page in Spanish** with the most wanted jobs, linked from the bottom of every page.
 - **Resumes saved as PDF from Word read right.** Their bullet points were not recognized, which mixed up the jobs.
 - **More resume designs read right**: section names in the margin, spaced-out letters, tables, icons and side-by-side sections.
