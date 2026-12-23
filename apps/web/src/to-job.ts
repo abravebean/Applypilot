@@ -4,7 +4,7 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import { countryOf, fieldOf, levelFor, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
@@ -52,7 +52,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     moreLocations: Math.max(0, j.locations.length - 1),
     states: j.states,
     country: j.country,
-    workplace: j.workplace,
+    workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
     level: levelFor(raw.title, j.yearsMin, noExperience),
     pay: j.pay,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryOf, fieldOf, levelOf, statesIn, workplaceFrom } from '../src/classify.ts';
+import { countryOf, fieldOf, levelOf, settleWorkplace, statesIn, workplaceFrom } from '../src/classify.ts';
 
 // Location strings the way boards write them. Add a row whenever a job lands in the wrong state or country.
 const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
@@ -118,6 +118,28 @@ const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
   ['Remote', '', 'unknown'],
   ['CA - Remote', '', 'unknown'],
 ];
+
+describe('where the work is done, settled by the title or a plain sentence', () => {
+  const T: Array<[title: string, text: string, was: 'remote' | 'hybrid' | 'onsite', is: string]> = [
+    ['Senior Manager, Strategic Accounts (Hybrid)', '', 'onsite', 'hybrid'],
+    ['Account Manager - Remote', '', 'onsite', 'remote'],
+    ['Remote Sensing Engineer', '', 'onsite', 'onsite'],
+    ['Engineer, Hybrid Cloud', '', 'onsite', 'onsite'],
+    ['Hybrid Vehicle Technician', '', 'onsite', 'onsite'],
+    ['AI Agent Engineer', 'Location: New York, NY - Hybrid: 3 days per week in office (M, T, Th)', 'onsite', 'hybrid'],
+    ['Staff Engineer', 'This role requires 3 - 4 days per week in the office, with regular meetings.', 'onsite', 'hybrid'],
+    ['Buyer', 'We work in our Dallas office two days a week.', 'onsite', 'hybrid'],
+    ['Buyer', 'This role requires 5 days per week in the office.', 'onsite', 'onsite'],
+    ['Hygienist', 'You will be in our dental office 4 days a week.', 'onsite', 'onsite'],
+    ['Sr Phlebotomist', '****This is an onsite position in Hamilton, OH****', 'remote', 'onsite'],
+    ['Inventory Specialist', 'This is a 100% onsite role at one of our data centers.', 'remote', 'onsite'],
+    ['Recruiter', 'This is an on-site or fully remote role.', 'remote', 'remote'],
+    ['Sales Manager', 'This is an on-site (Austin) or remote (anywhere in the US) role.', 'remote', 'remote'],
+    ['Project Manager (Remote/Hybrid)', '', 'remote', 'remote'],
+    ['Lead Recruiter', 'Hybrid work environment.', 'remote', 'remote'],
+  ];
+  it.each(T)('%s: %s (%s) → %s', (title, text, was, is) => expect(settleWorkplace(title, text, was)).toBe(is));
+});
 
 describe('locations as boards write them', () => {
   it.each(PLACES)('%s → %s (%s)', (place, states, country) => {

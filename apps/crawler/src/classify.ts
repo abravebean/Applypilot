@@ -227,6 +227,35 @@ export function workplaceFrom(locations: string[], text: string, boardSaysRemote
   return 'onsite';
 }
 
+const TITLE_HYBRID = /[(\[–—|,/-]\s*hybrid\s*(?:$|[()\[\]/|,–—-]|role\b|position\b|remote\b)|^\s*hybrid\s*[-–—:|]/i;
+const TITLE_REMOTE = /[(\[]\s*(?:(?:fully|100%|us|usa) )?remote(?:[ ,/-]+(?:us|usa|u\.s\.|nationwide|united states))?\s*[)\]]|\s[-–—|]\s*(?:fully |100% )?remote\s*$|^\s*remote\s*[-–—:|]\s/i;
+const N = '(\\d|one|two|three|four|five)';
+const IN_OFFICE = "\\bin[- ](?:the |our |an? )?(?:[A-Z][\\w.]* ){0,3}office\\b";
+/** "3 days per week in the office", "in our Dallas office 2-3 days a week". */
+const OFFICE_DAYS = [
+  new RegExp(`\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*(?:\\+\\s*)?days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly),?\\s*${IN_OFFICE}`),
+  new RegExp(`${IN_OFFICE}\\s*(?:for |at least |a minimum of |approximately )?${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*(?:\\+\\s*)?days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly)`),
+];
+const ALL_WEEK = /\b(?:5|five)\b/;
+const SAYS_ONSITE = /\bthis (?:is an? |position is |role is |job is )(?:fully |100% |full-time,? |strictly )*(?:on-?site|in-person)(?![^.\n]{0,40}\bor (?:\w+ )?remote\b)(?: (?:position|role|job|opportunity)\b|\s*[,.(]| (?:in|at)\b)/i;
+const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|role|opportunity|job|work)\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b/i;
+
+/**
+ * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
+ * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
+ */
+export function settleWorkplace(title: string, text: string, workplace: Workplace): Workplace {
+  // "(Remote/Hybrid)" offers both: what the board says stands.
+  if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
+  if (workplace === 'onsite') {
+    if (TITLE_REMOTE.test(title)) return 'remote';
+    const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
+    return days ? 'hybrid' : 'onsite';
+  }
+  if (workplace === 'remote' && !TITLE_REMOTE.test(title) && SAYS_ONSITE.test(text) && !SAYS_REMOTE.test(text)) return 'onsite';
+  return workplace;
+}
+
 /** Short, stable, URL-safe id from a posting's identity (FNV-1a, 2×32 bits, base36). */
 export function jobId(boardKey: string, sourceJobId: string): string {
   const s = `${boardKey}#${sourceJobId}`;

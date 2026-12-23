@@ -3,7 +3,7 @@ import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, statesIn, workplaceFrom } from './classify.ts';
+import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, workplaceFrom } from './classify.ts';
 import type { Robots } from './robots.ts';
 import { hostOf, oracleList, READERS } from './sources/index.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
@@ -164,7 +164,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       locations,
       states: [...new Set(locations.flatMap(statesIn))].sort(),
       country: countryOf(locations),
-      workplace: workplaceFrom(locations, description, p.remote),
+      workplace: settleWorkplace(title, description, workplaceFrom(locations, description, p.remote)),
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
