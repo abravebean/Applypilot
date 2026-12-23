@@ -52,6 +52,7 @@ import {
   isNewest,
   LIST_FILES,
 } from './shared.ts';
+import { postingHtml } from './posting-text.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -319,7 +320,6 @@ const staticJobs = indexed
 for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
   const locs = j.locations.map(cleanLocation).filter(Boolean);
-  const text = j.description.length > 1500 ? `${j.description.slice(0, 1500).replace(/\s+\S*$/, '')} …` : j.description;
   // City and state as search engines want them; "Remote - US" is not a city, and a place we can't split goes as written.
   const hubs = [job.place, ...job.otherPlaces].filter(Boolean).map((p) => ({ addressLocality: p.slice(0, -4), addressRegion: p.slice(-2) }));
   const spots = hubs.length ? hubs : locs.filter((l) => !/\bremote\b/i.test(l)).map((l) => ({ addressLocality: l.split(',')[0]!.trim() }));
@@ -346,7 +346,7 @@ for (const j of staticJobs) {
       body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
 <h1>${esc(j.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
-<div class="desc">${esc(text)}</div>
+<h2>About the role</h2><div class="desc">${postingHtml(j.description, j.company)}</div>
 <p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></section>`,
     }),

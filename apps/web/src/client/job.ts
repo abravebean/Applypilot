@@ -2,6 +2,7 @@ import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
+import { postingHtml } from '../posting-text.ts';
 import { atsScan, canUnpack, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
@@ -18,17 +19,6 @@ const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
 type Detail = Job & { locations: string[]; description: string; url: string; ats: string; lastSeen?: string; typical?: TypicalPay };
-
-/** A summary, not the whole posting: the full text belongs to the employer, on their site. */
-const EXCERPT = 1400;
-
-function excerpt(text: string): string {
-  if (text.length <= EXCERPT) return text;
-  const cut = text.slice(0, EXCERPT);
-  const end = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf('. '));
-  return `${cut.slice(0, end > EXCERPT * 0.6 ? end + 1 : EXCERPT).trim()} …`;
-}
-
 
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
@@ -360,7 +350,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
-${d.description ? `<div class="desc">${esc(excerpt(d.description))}</div>` : `<p class="no-text"><strong>Full description on ${esc(d.company)}’s page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
+${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(d.company)}’s page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
 <p><a href="${esc(base + moreLike(d).query)}" data-more>${esc(moreLike(d).label)} →</a></p>
 ${referBox(d)}

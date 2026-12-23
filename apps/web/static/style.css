@@ -126,7 +126,12 @@ a:hover { color: var(--accent-ink); }
 .job-head .lede { margin: 2px 0 0; }
 .job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
 .job-grid { display: grid; grid-template-columns: 1fr 300px; gap: 32px; }
-.desc { white-space: pre-wrap; color: var(--ink-2); font-size: 14px; }
+.desc { color: var(--ink-2); font-size: 14px; }
+.desc h3 { margin: 18px 0 6px; font-size: 15px; color: var(--ink); }
+.desc h3:first-child, .desc p:first-child { margin-top: 0; }
+.desc p { margin: 0 0 10px; }
+.desc ul { margin: 0 0 10px; padding-left: 20px; }
+.desc li { margin: 4px 0; }
 .facts { margin: 0 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .facts div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .facts div:last-child { border-bottom: 0; }
