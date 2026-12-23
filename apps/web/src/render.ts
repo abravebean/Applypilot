@@ -22,7 +22,7 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
   return `<span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
 }
 
-export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; have?: number; of?: number }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait'): string {
+export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; have?: number; of?: number }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
   const pay = formatPay(j.pay);
   const badge = match
     ? `<span class="match ${match.score >= 70 ? 'hi' : match.score >= 50 ? 'mid' : 'lo'}" title="${match.full ? 'Match from the full posting' : 'Quick estimate from the title and listed skills'}">${match.score}%</span>`
@@ -42,7 +42,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   return `<li class="row${buttons ? ' has-acts' : ''}"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
 <span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${fit}${why}${note}</span></span></span>
 <span class="c-company">${esc(j.company)}</span>
-<span class="c-loc">${esc(locationLabel(j))}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
+<span class="c-loc">${esc(locationLabel(j, near?.place))}${near && near.miles >= 1 ? ` <span class="away">${Math.round(near.miles)} mi away</span>` : ''}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
 <span class="c-type">${jobType(j)}</span>
 <span class="c-pay">${pay ? esc(pay) : '<span class="none">—</span>'}</span>
 <span class="c-posted">${postedLabel(j.posted, today)}${badge}</span>

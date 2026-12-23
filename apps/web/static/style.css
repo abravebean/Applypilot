@@ -86,6 +86,7 @@ a:hover { color: var(--accent-ink); }
 .c-posted { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
 .none { color: var(--ink-3); }
 .wp { font-size: 11px; border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.away { color: var(--ink-2); margin-left: 6px; }
 .logo { flex: none; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--mono); background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); }
 .logo.big { width: 56px; height: 56px; font-size: 18px; border-radius: 12px; }
 .match { font: 700 12px var(--mono); padding: 2px 6px; border-radius: 6px; }

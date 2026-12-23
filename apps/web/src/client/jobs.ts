@@ -9,6 +9,7 @@ import {
   type PackedIndex,
   esc,
   facetCounts,
+  foundNear,
   useCities,
   DEGREE_LABELS,
   FIELD_LABELS,
@@ -274,7 +275,7 @@ const askedFor = (j: Job) => (f.q && !f.exact ? skillsFoundBy(j, f.q) : []);
 
 function rowOf(j: Job, state?: TrackState): string {
   const m = profile ? matchCache.get(j.id) : undefined;
-  return rowHtml(j, day, base, m && { score: m.score, full: m.full, ...listedSkills(j, profile!) }, state, askedFor(j), 'on');
+  return rowHtml(j, day, base, m && { score: m.score, full: m.full, ...listedSkills(j, profile!) }, state, askedFor(j), 'on', foundNear(j, f));
 }
 
 function renderRows() {
