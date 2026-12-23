@@ -83,7 +83,7 @@ describe('My jobs', () => {
     await store(page, { closed0001: { state: 'saved', day: '2026-12-01', job: { id: 'closed0001', title: 'Line Cook', company: 'Diner Inc', location: '' } } });
     let go = () => {};
     const held = new Promise<void>((r) => (go = r));
-    await page.route('**/data/index.json', async (r) => (await held, r.continue()));
+    await page.route('**/data/list.json', async (r) => (await held, r.continue()));
     await page.reload();
     await page.click('.notes summary');
     await page.locator('[data-notes]').pressSequentially('Call Da');

@@ -97,6 +97,33 @@ export interface IndexFile {
   jobs: Row[];
 }
 
+/**
+ * The same index turned on its side for the site's own pages (data/list.json): all ids, then all titles, and so on.
+ * Alike values sit together, so it downloads about a fifth smaller. Other programs read index.json, which keeps its rows.
+ */
+export interface PackedIndex extends Omit<IndexFile, 'v' | 'jobs'> {
+  v: 2;
+  /** One list per column, in Row order; every list is as long as the first. */
+  cols: unknown[][];
+}
+const COLUMNS = 20;
+/** What a row that ends early means by its missing columns: no other places, no first-seen day, no flags. */
+const BLANK: Record<number, number> = { 17: 0, 18: -1, 19: 0 };
+
+export function packIndex({ jobs, ...rest }: IndexFile): PackedIndex {
+  return { ...rest, v: 2, cols: Array.from({ length: COLUMNS }, (_, c) => jobs.map((r) => r[c] ?? BLANK[c])) };
+}
+
+export const jobCount = (file: IndexFile | PackedIndex): number => ('cols' in file ? (file.cols[0]?.length ?? 0) : file.jobs.length);
+
+/** Rows of either file; `from` and `to` as in slice. */
+export function indexRows(file: IndexFile | PackedIndex, from = 0, to = jobCount(file)): Row[] {
+  if (!('cols' in file)) return file.jobs.slice(from, to);
+  const rows: Row[] = [];
+  for (let i = from; i < Math.min(to, jobCount(file)); i++) rows.push(file.cols.map((c) => c[i]) as Row);
+  return rows;
+}
+
 /** Kinds of work kept per job in the index (tools and licenses are all kept): keeps the list page small. */
 export const INDEX_PRACTICES = 8;
 
@@ -165,8 +192,8 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
 }
 
 /** The index's jobs; `from` and `to` read part of them, so a page can take a long list in steps. */
-export function decodeIndex(file: IndexFile, from = 0, to = file.jobs.length): Job[] {
-  return file.jobs.slice(from, to).map((r) => ({
+export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCount(file)): Job[] {
+  return indexRows(file, from, to).map((r) => ({
     id: r[0],
     title: r[1],
     company: file.companies[r[2]] ?? '',

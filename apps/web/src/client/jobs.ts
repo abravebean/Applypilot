@@ -3,6 +3,8 @@ import { readPlain } from '../plain-search.ts';
 import { hiddenRowHtml, rowHtml } from '../render.ts';
 import {
   decodeIndex,
+  jobCount,
+  type PackedIndex,
   esc,
   facetCounts,
   DEGREE_LABELS,
@@ -508,9 +510,9 @@ const STEP = 15_000;
 const breathe = () => new Promise<void>((r) => setTimeout(r));
 
 /** Reads an index file in steps, scoring each job for the resume on the way when there is one. */
-async function decodeInSteps(file: IndexFile): Promise<Job[]> {
+async function decodeInSteps(file: IndexFile | PackedIndex): Promise<Job[]> {
   const out: Job[] = [];
-  for (let from = 0; from < file.jobs.length; from += STEP) {
+  for (let from = 0; from < jobCount(file); from += STEP) {
     await breathe();
     for (const j of decodeIndex(file, from, from + STEP)) {
       matchOf(j);
@@ -525,9 +527,9 @@ async function load() {
   syncControls();
   personalBanner();
   try {
-    const res = await fetch(`${base}data/index.json`);
+    const res = await fetch(`${base}data/list.json`);
     if (!res.ok) throw new Error(String(res.status));
-    jobs = await decodeInSteps((await res.json()) as IndexFile);
+    jobs = await decodeInSteps((await res.json()) as PackedIndex);
     if (f.region === 'any') await loadIntl();
     // Every US city any job lists, most jobs first: the city box suggests from these.
     const n = new Map<string, number>();

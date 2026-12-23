@@ -12,7 +12,7 @@ afterAll(() => browser?.close());
 describe('edge cases', () => {
   it('choices made while the job list is still loading are kept and applied once it arrives', async () => {
     const { page, clean } = await open(browser, '');
-    await page.route('**/data/index.json', async (r) => {
+    await page.route('**/data/list.json', async (r) => {
       await new Promise((res) => setTimeout(res, 1500));
       await r.continue();
     });
@@ -31,7 +31,7 @@ describe('edge cases', () => {
 
   it('if the job list can\'t load, the page says so and turns search and filters off instead of showing "no roles"', async () => {
     const { page } = await open(browser, '');
-    await page.route('**/data/index.json', (r) => r.abort());
+    await page.route('**/data/list.json', (r) => r.abort());
     await page.goto(`${base()}/`);
     await page.waitForSelector('body[data-ready="error"]', { state: 'attached' });
     expect(await page.locator('#count').textContent()).toMatch(/Couldn.t load/);
