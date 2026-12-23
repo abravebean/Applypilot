@@ -1,7 +1,7 @@
 import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
-import { COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitParts } from './entries.ts';
+import { COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
 
@@ -461,6 +461,8 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
   for (const { h } of [...read.values()].flatMap((r) => r.jobs)) {
     if (!h.sure && employerFirst) [h.title, h.company] = [h.company, h.title];
   }
+  /** Employers told from the title by a comma alone: named once for the person to check. */
+  const atComma: string[] = [];
   const roles = (run: Run): string[] => {
     const ids: string[] = [];
     // The employer written once on its own line ("Acme Corp | Austin, TX") over several of its roles, each a title and dates.
@@ -469,8 +471,8 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     const { jobs, unmarked } = read.get(run) ?? { jobs: [], unmarked: false };
     if (unmarked) warnings.push('Your jobs have no bullet marks, so each line under a job was read as one point. Check that every line is under the right job.');
     for (const [n, { entry, h }] of jobs.entries()) {
-      const { title, runTogether } = h;
-      let { company, location: loc } = h;
+      const { runTogether } = h;
+      let { title, company, location: loc } = h;
       // An employer with its own dates over its roles: "Acme Corp, 2016 – Present", then each title.
       const next = jobs[n + 1]?.h;
       if (!entry.points.length && title && !company && !runTogether && !looksLikeTitle(title) && next && next.title && !next.company) {
@@ -484,6 +486,12 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
       else if (!company && !runTogether && title && employer && !/\b(freelance|self[- ]employed|independent)\b/i.test(title) && !apart(above, entry.dates)) {
         company = employer.company;
         loc ??= employer.location;
+      }
+      // The city is needed: "Barista, Boston" names a place, "Barista, Cafe Uno, Boston, MA" an employer.
+      const split = !company && !runTogether && h.location?.includes(',') ? splitAtComma(title) : null;
+      if (split) {
+        ({ title, company } = split);
+        atComma.push(company);
       }
       above = entry.dates;
       const label = `${title || '?'} at ${company || '?'}`;
@@ -586,6 +594,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     }
   }
   if (!skills.length && !runs.some((r) => r.kind === 'skills')) warnings.push('No skills section found.');
+  if (atComma.length) warnings.push(`Check that ${atComma.length > 1 ? 'these are' : 'this is'} where you worked: ${[...new Set(atComma)].join(', ')}.`);
   if (!experience.length) warnings.push('No work experience with bullet points found.');
 
   return {

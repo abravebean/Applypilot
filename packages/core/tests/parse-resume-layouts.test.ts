@@ -112,3 +112,28 @@ describe('name and contact details on one line', () => {
     expect(read('Dallas, TX | dana@example.com\nSUMMARY\nClerk.').name).toBe('');
   });
 });
+
+describe('a job on one line with only commas', () => {
+  const one = (line: string) => read(`Lee P\nEXPERIENCE\n${line}\nJan 2023 - Present\n- Ran a register`);
+  const split = (line: string) => one(line).master.experience.map((e) => [e.title, e.company, e.location])[0];
+
+  it('"Cashier, Fresh Mart, Phoenix, AZ": what stands between the title and the city is the employer', () => {
+    expect(split('Cashier, Fresh Mart, Phoenix, AZ')).toEqual(['Cashier', 'Fresh Mart', 'Phoenix, AZ']);
+    expect(split('Fresh Mart, Cashier, Phoenix, AZ')).toEqual(['Cashier', 'Fresh Mart', 'Phoenix, AZ']);
+    expect(split('Director, Marketing, Acme, Dallas, TX')).toEqual(['Director, Marketing', 'Acme', 'Dallas, TX']);
+    expect(one('Cashier, Fresh Mart, Phoenix, AZ').warnings).toContain('Check that this is where you worked: Fresh Mart.');
+  });
+
+  it('a department, a shift or a short set of capitals is left for the person', () => {
+    for (const t of ['Registered Nurse, Telemetry', 'Registered Nurse, ER', 'Manager, Customer Service', 'Cashier, Part-time', 'Teacher, Art', 'Analyst, FP&A']) expect(split(`${t}, Dallas, TX`)).toEqual([t, '', 'Dallas, TX']);
+  });
+
+  it('with no city, the last word could be one', () => {
+    expect(split('Barista, Boston')).toEqual(['Barista, Boston', '', null]);
+  });
+
+  it('an employer named above its roles stays the employer', () => {
+    const d = read('Lee P\nEXPERIENCE\nHope Hospital, Dallas, TX\nRegistered Nurse, Float Pool, Dallas, TX\nJan 2023 - Present\n- Cared for patients');
+    expect(d.master.experience[0]!.company).toBe('Hope Hospital');
+  });
+});

@@ -74,7 +74,8 @@ describe('every page', () => {
     const { page, clean } = await open(browser, '/about/');
     const img = page.locator('.demo img');
     await img.scrollIntoViewIfNeeded();
-    expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(800);
+    // It loads only once it is near the screen.
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 10_000 }).toBe(800);
     expect(await page.locator('.flow li').count()).toBe(5);
     // The long answers open one at a time.
     const matching = page.locator('details.more', { hasText: 'How matching works' });
