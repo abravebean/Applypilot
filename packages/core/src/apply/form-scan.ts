@@ -219,6 +219,13 @@ export function buttonChosen(b: Element): boolean {
   return pressed !== null ? pressed === 'true' : /(^|[\s_-])(active|selected)/i.test(b.getAttribute('class') ?? '');
 }
 
+const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** Whether a box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…"). */
+export function sameText(type: string, now: string, written: string): boolean {
+  const [a, b] = [letters(now), letters(written)];
+  return a === b || (type === 'tel' && a !== '' && (a.endsWith(b) || b.endsWith(a)));
+}
+
 /** For a city answer ("Dallas, TX"): an option naming that city in that state ("Dallas, Texas, United States"). */
 export function cityOptionMatcher(value: string): (options: string[]) => string | undefined {
   const [city = '', state = ''] = value.split(',').map((p) => p.trim());

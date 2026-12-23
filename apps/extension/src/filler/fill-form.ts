@@ -1,5 +1,5 @@
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, OPTION_SELECTOR, READING_RESUME, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -237,12 +237,7 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
 }
 
-const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-/** The box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…"). */
-function holds(el: HTMLInputElement, value: string): boolean {
-  const [now, want] = [letters(el.value), letters(value)];
-  return now === want || (el.type === 'tel' && now !== '' && (now.endsWith(want) || want.endsWith(now)));
-}
+const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.value, value);
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();

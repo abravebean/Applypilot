@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, looksLikeApplication, OPTION_SELECTOR, READING_RESUME, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, looksLikeApplication, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -298,12 +298,42 @@ async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise
   }
 }
 
+type Written = { field: DiscoveredField; answer: Answer };
+
+/** The filled questions whose answer is no longer on the page: it was wiped or replaced after filling. */
+async function lostAnswers(page: Page, written: Written[]): Promise<Written[]> {
+  const lost: Written[] = [];
+  for (const w of written) {
+    if (w.field.combobox || w.answer.kind === 'file' || !('value' in w.answer)) continue;
+    const target = page.locator(`[data-aab-id="${w.field.id}"]`);
+    const now = await target.evaluateAll((els) =>
+      els.map((e) => {
+        const el = e as HTMLInputElement;
+        const text = (el.tagName === 'BUTTON' ? el.textContent : el.labels?.[0]?.textContent) ?? el.value;
+        const select = el.tagName === 'SELECT' ? (el as unknown as HTMLSelectElement).selectedOptions[0]?.text.trim() : undefined;
+        return { type: el.type, value: select ?? el.value, checked: el.checked, button: el.tagName === 'BUTTON', text };
+      }),
+    );
+    const value = w.answer.value;
+    let kept = true;
+    if (now.length === 0) kept = true; // the page moved on from this question (its box is gone)
+    else if (typeof value === 'boolean') kept = now[0]!.checked === value;
+    else if (w.field.type === 'radio' || w.field.group) {
+      const i = now.findIndex((n) => sameText('text', n.text, value));
+      kept = i >= 0 && (now[i]!.button ? await target.nth(i).evaluate(buttonChosen) : now[i]!.checked);
+    } else kept = sameText(now[0]!.type, now[0]!.value, value);
+    if (!kept) lost.push(w);
+  }
+  return lost;
+}
+
 /** Answers and fills the given fields; unknown required questions are listed, never guessed. */
 async function fillFields(
   page: Page,
   fields: DiscoveredField[],
   ctx: AnswerContext,
-): Promise<Pick<ApplyResult, 'answers' | 'unanswered' | 'tone'>> {
+): Promise<Pick<ApplyResult, 'answers' | 'unanswered' | 'tone'> & { written: Written[] }> {
+  const written: Written[] = [];
   const out: Required<Pick<ApplyResult, 'answers' | 'unanswered' | 'tone'>> = { answers: [], unanswered: [], tone: [] };
   for (const field of fields) {
     const answer = answerField(field, ctx);
@@ -326,6 +356,7 @@ async function fillFields(
     }
     try {
       await fill(page, field, answer);
+      written.push({ field, answer });
       out.answers.push({
         label: field.label,
         key: answer.key,
@@ -338,7 +369,14 @@ async function fillFields(
       if (field.required) out.unanswered.push({ label: field.label, reason: `could not fill: ${(err as Error).message.split('\n')[0]}` });
     }
   }
-  return out;
+  // The values below are what gets approved, so they must be what the form holds. A page can wipe or replace an
+  // answer (a board reading the resume does): fill it once more, then leave the application for the person.
+  await page.waitForTimeout(300);
+  const lost = await lostAnswers(page, written);
+  for (const { field, answer } of lost) await fill(page, field, answer).catch(() => {});
+  if (lost.length) await page.waitForTimeout(300);
+  for (const { field } of await lostAnswers(page, lost)) out.unanswered.push({ label: field.label, reason: 'the page changed what was filled in' });
+  return { ...out, written };
 }
 
 /**
@@ -584,6 +622,10 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
       now: opts.approval.now,
     });
     if (!check.ok) return { ...result, outcome: 'awaiting_approval', reason: `Not submitted: ${check.reason}` };
+    const changed = await lostAnswers(page, filled.written);
+    if (changed.length) {
+      return { ...result, outcome: 'needs_review', reason: `Not submitted: the page changed "${changed[0]!.field.label}" after it was filled` };
+    }
     return await submitAndConfirm(page, result, shoot, check.permit, {
       applicationId: opts.applicationId,
       valuesHash: result.valuesHash,
