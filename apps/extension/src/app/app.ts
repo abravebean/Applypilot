@@ -1,4 +1,5 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
+import { cityList } from '@applypilot/core/onboard/setup.ts';
 import type { RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
@@ -46,6 +47,9 @@ const yesNo = (name: string, label: string, value: unknown, optional = false) =>
     <label><input type="radio" name="${name}" value="no"${value === false ? ' checked' : ''}> No</label>${
       optional ? `\n    <label><input type="radio" name="${name}" value=""${typeof value !== 'boolean' ? ' checked' : ''}> Leave for me</label>` : ''
     }</fieldset>`;
+
+/** On-site and hybrid questions are answered Yes only for offices in these cities or the person's own. */
+const nearbyField = (value: unknown) => field('nearby', 'Other cities you could commute to (optional, e.g. Aurora, Lakewood)', value, 'maxlength="600"');
 
 /** Every yes/no answer: the form field, where it's saved, and its question. Setup and the Fill page both use this list. */
 const YES_NO = [
@@ -134,6 +138,7 @@ function viewSetup(): string {
         <fieldset class="field yn"><legend>Work arrangements you accept</legend>
           ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
         </fieldset>
+        ${nearbyField(v['nearby'])}
         ${field('notice', 'Notice period (weeks)', v['notice'] ?? 2, 'type="number" min="0" max="26" required')}
         ${field('salary', 'Expected base salary per year (USD, optional; left blank on a form if empty)', v['salary'] ?? '', 'type="number" min="0" step="1000"')}
         ${field('hear', 'How did you hear about the job? (optional, e.g. Company website or Job board; left blank on a form if empty)', v['hear'] ?? '', 'maxlength="80"')}
@@ -177,7 +182,7 @@ async function finishSetup() {
     experienceYears: Number(v['years']),
     master,
     // The extension no longer searches for jobs; these only label the jobs sent from the website's "Fill with extension".
-    targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: [], remoteUs: true, industries: [], qaPreset: false, employers: [] },
+    targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: cityList(String(v['nearby'] ?? '')), remoteUs: true, industries: [], qaPreset: false, employers: [] },
     answers: {
       ...v['yesNo'], salaryUsd: v['salary'] ? Number(v['salary']) : null, howDidYouHear: String(v['hear'] ?? '').trim() || null,
       noticeWeeks: Number(v['notice']), arrangements: v['arrangements'], consentDataProcessing: v['consent'],
@@ -211,7 +216,7 @@ async function wizardSubmit(form: HTMLFormElement) {
   } else if (step === 3) {
     Object.assign(wiz.v, {
       yesNo: readYesNo(f),
-      arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), hear: f.get('hear'), consent: f.get('consent') === 'on',
+      arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), hear: f.get('hear'), nearby: f.get('nearby'), consent: f.get('consent') === 'on',
     });
     btn.disabled = true;
     btn.textContent = 'Saving…';
@@ -252,6 +257,7 @@ async function viewSettings(): Promise<string> {
     <p class="subtle">The Fill button answers these questions for you. "Leave for me" means it leaves that question for you to answer on the form.</p>
     <div class="form-grid">
         ${yesNoFields((q) => (s.answers as Record<string, unknown>)[q.key])}
+        ${nearbyField(s.targets.nearbyCities.join('; '))}
     </div>
     <button class="btn btn-primary" type="submit">Save answers</button>
   </form>
@@ -271,7 +277,8 @@ async function viewSettings(): Promise<string> {
 async function saveAnswers(form: HTMLFormElement) {
   const s = (await getSetup(kv))!;
   const kept = Object.fromEntries(Object.entries(s.answers).filter(([k]) => !YES_NO.some((q) => q.key === k)));
-  await saveSetup(kv, { ...s, answers: { ...kept, ...readYesNo(new FormData(form)) } });
+  const f = new FormData(form);
+  await saveSetup(kv, { ...s, targets: { ...s.targets, nearbyCities: cityList(String(f.get('nearby') ?? '')) }, answers: { ...kept, ...readYesNo(f) } });
   toast('Answers saved');
 }
 

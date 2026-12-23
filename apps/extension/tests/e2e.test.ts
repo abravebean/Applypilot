@@ -87,6 +87,7 @@ describe('extension, end to end', () => {
     expect(await page.textContent('form[data-wiz="3"] button[type=submit]')).toBe('Finish setup');
     for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['relative', 'no'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
     await page.check('[name=arr][value=onsite]');
+    await page.fill('[name=nearby]', 'Fort Worth, Shreveport LA');
     await page.check('[name=consent]');
     await shot('answers');
     await page.click('form[data-wiz="3"] button[type=submit]');
@@ -108,12 +109,15 @@ describe('extension, end to end', () => {
     expect(await page.isChecked('[data-answers] [name=relative][value=no]')).toBe(true);
     await page.check('[data-answers] [name=clearance][value=no]');
     await page.check('[data-answers] [name=license][value=yes]');
+    expect(await page.inputValue('[data-answers] [name=nearby]')).toBe('Fort Worth; Shreveport, LA');
+    await page.fill('[data-answers] [name=nearby]', 'Fort Worth; Shreveport, LA; Plano');
     await page.click('[data-answers] button[type=submit]');
     await page.waitForSelector('text=Answers saved');
-    const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { answers: Record<string, unknown>; contact: { firstName: string } } };
+    const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { targets: { nearbyCities: string[] }; answers: Record<string, unknown>; contact: { firstName: string } } };
     expect(setup.answers).toMatchObject({ activeClearance: false, driversLicense: true, relativeAtCompany: false, over18: true });
     expect(setup.answers).not.toHaveProperty('willingToTravel');
     expect(setup.contact.firstName).toBe('Maria');
+    expect(setup.targets.nearbyCities).toEqual(['Fort Worth', 'Shreveport, LA', 'Plano']);
   });
 
   it('on the company form, "Fill with ApplyPilot" fills her answers, and never submits', async () => {

@@ -229,3 +229,16 @@ export function configFromSetup(s: PersonSetup): BotConfig {
     answers: AnswersSchema.parse(files['answers.yaml']),
   };
 }
+
+/** "Aurora, Lakewood; Hoboken NJ, Jersey City, NJ" → the cities as listed, each with its state only when one is typed. */
+export function cityList(typed: string): string[] {
+  const out: string[] = [];
+  for (const part of typed.split(/[,;\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    const own = /^(?:(.+?) )?([A-Z]{2})$/.exec(part) ?? /^()([A-Za-z]{2})$/.exec(part);
+    const state = own?.[2]?.toUpperCase();
+    if (!state || !(state in STATE_NAMES)) out.push(part.slice(0, 60));
+    else if (own![1]) out.push(`${own![1].slice(0, 60)}, ${state}`);
+    else if (out.length && !/, [A-Z]{2}$/.test(out.at(-1)!)) out[out.length - 1] += `, ${state}`;
+  }
+  return [...new Set(out)].slice(0, 20);
+}
