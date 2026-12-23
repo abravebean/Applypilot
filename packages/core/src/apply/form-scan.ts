@@ -32,7 +32,8 @@ export function scanForm(): ScannedField[] {
   const starred = (t: string) => /[*✱]/.test(t);
   const labelFor = (el: HTMLElement): string => {
     const labels = (el as HTMLInputElement).labels;
-    if (labels && labels.length) return textOf(labels[0]!);
+    // Lever's label also wraps helper text ("No location found…"); its question is in .application-label.
+    if (labels && labels.length) return textOf(labels[0]!.querySelector('.application-label') ?? labels[0]!);
     const by = el.getAttribute('aria-labelledby');
     if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
     return el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.getAttribute('name') ?? '';
@@ -48,7 +49,9 @@ export function scanForm(): ScannedField[] {
     if (!questionText.trim()) {
       let box: Element | null = el.parentElement;
       while (box && !inputs.every((r) => box!.contains(r))) box = box.parentElement;
-      if (box) {
+      // Lever puts the question beside the list of answers: look further out, up to the next question.
+      const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>('input, select, textarea')].some((i) => i.type !== 'hidden' && !inputs.includes(i));
+      for (; box && !questionText.trim() && !others(box); box = box.parentElement) {
         const clone = box.cloneNode(true) as Element;
         clone.querySelectorAll('input, script, style').forEach((n) => n.remove());
         // Only the options' labels go: Ashby writes the question itself in a <label> too.
@@ -112,10 +115,10 @@ export function scanForm(): ScannedField[] {
       continue;
     }
 
-    // "Select all that apply" is one question, not one per box: checkboxes sharing a name like question_1[], or
-    // the boxes of an Ashby group, where each is named after its own option.
+    // "Select all that apply" is one question, not one per box: checkboxes sharing a name (question_1[] on
+    // Greenhouse, cards[…][field0] on Lever), or the boxes of an Ashby group, each named after its own option.
     const ashbyGroup = type === 'checkbox' ? el.closest('[data-field-path] fieldset') : null;
-    if (type === 'checkbox' && (ashbyGroup || /\[\]$/.test(el.getAttribute('name') ?? ''))) {
+    if (type === 'checkbox' && (ashbyGroup || /\]$/.test(el.getAttribute('name') ?? ''))) {
       const name = ashbyGroup?.closest('[data-field-path]')?.getAttribute('data-field-path') || el.getAttribute('name')!;
       const boxes = [...(ashbyGroup ?? document).querySelectorAll<HTMLInputElement>(ashbyGroup ? 'input[type="checkbox"]' : `input[type="checkbox"][name="${CSS.escape(name)}"]`)];
       if (boxes.length > 1) {
@@ -159,7 +162,8 @@ export function scanForm(): ScannedField[] {
     const rawLabel = labelFor(el);
     const id = `aab${n++}`;
     el.dataset['aabId'] = id;
-    if (el.getAttribute('role') === 'combobox' && el instanceof HTMLInputElement) {
+    // Lever's location box is a type-to-search one too, without saying so.
+    if ((el.getAttribute('role') === 'combobox' || el.matches('.location-input')) && el instanceof HTMLInputElement) {
       // Options load when it opens; discoverFields' caller reads them.
       fields.push({ id, label: clean(rawLabel), type: 'select', combobox: true, required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel) || requiredTitle(el), options: [] });
       continue;
@@ -177,6 +181,11 @@ export function scanForm(): ScannedField[] {
   }
   return fields as ScannedField[];
 }
+
+/** The choices of an open type-to-search drop-down; Lever's places carry a class, not a role. */
+export const OPTION_SELECTOR = '[role="option"], .dropdown-results .dropdown-location';
+/** Lever showing "Analyzing resume": when it finishes, it writes what it read over the other boxes. */
+export const READING_RESUME = '.resume-upload-working';
 
 /**
  * Whether a Yes/No button is the chosen one. Self-contained: the runner sends it into the page too.

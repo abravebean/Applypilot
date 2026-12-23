@@ -1,5 +1,5 @@
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, OPTION_SELECTOR, READING_RESUME, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -80,7 +80,7 @@ export function watchPerson(): void {
   const pickedOption = (e: Event) => {
     const input = document.activeElement;
     if (!e.isTrusted || !input) return;
-    const byMouse = e.type === 'mousedown' && e.target instanceof Element && e.target.closest('[role="option"]');
+    const byMouse = e.type === 'mousedown' && e.target instanceof Element && e.target.closest(OPTION_SELECTOR);
     const byKey = e instanceof KeyboardEvent && e.key === 'Enter' && input.getAttribute('aria-expanded') === 'true';
     if (byMouse || byKey) picked.add(input);
   };
@@ -131,7 +131,7 @@ async function chooseButton(b: HTMLButtonElement): Promise<void> {
 const optionText = (el: HTMLInputElement | HTMLButtonElement) => ((el instanceof HTMLButtonElement ? el.textContent : el.labels?.[0]?.textContent) ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function visibleOptions(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) => o.getClientRects().length > 0);
+  return [...document.querySelectorAll<HTMLElement>(OPTION_SELECTOR)].filter((o) => o.getClientRects().length > 0);
 }
 const textOf = (o: HTMLElement) => (o.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -160,6 +160,8 @@ async function pickFromCombo(input: HTMLInputElement, search: string, choose: (o
   input.focus();
   press(input);
   setValue(input, search);
+  // Lever searches on a key press, not on a changed value.
+  if (input.matches('.location-input')) input.dispatchEvent(new KeyboardEvent('keydown', { key: search.slice(-1), bubbles: true }));
   const deadline = Date.now() + 4000;
   while (Date.now() < deadline) {
     await sleep(200);
@@ -174,6 +176,13 @@ async function pickFromCombo(input: HTMLInputElement, search: string, choose: (o
   setValue(input, '');
   escape(input);
   throw new Error(`no option matching "${search}"`);
+}
+
+/** Waits while the page reads the attached resume, so its guesses don't land on top of the person's answers. */
+async function resumeRead(): Promise<void> {
+  await sleep(150);
+  const reading = () => [...document.querySelectorAll(READING_RESUME)].some((e) => e.getClientRects().length > 0);
+  for (let i = 0; i < 75 && reading(); i++) await sleep(200);
 }
 
 async function fill(field: ScannedField, answer: Answer, files: FillInput['files']): Promise<void> {
@@ -218,6 +227,7 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
       el.files = dt.files;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
+      await resumeRead();
       return;
     }
     default:

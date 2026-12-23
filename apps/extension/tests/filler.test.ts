@@ -250,6 +250,19 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('fills Lever questions written beside their answers, its location box, and waits for Lever to read the resume', async () => {
+    const page = await open('lever-cards.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 10_000 }).toBe(1);
+    expect(await page.inputValue('[name="name"]')).toBe('Maria Lopez');
+    expect(await page.inputValue('#selected-location')).toBe('{"name":"Denver, CO, USA"}');
+    expect(await page.locator('[name="cards[aa][field0]"][value="Yes"]').isChecked()).toBe(true);
+    expect(await page.locator('[name="cards[aa][field1]"][value="No"]').isChecked()).toBe(true);
+    expect(await page.locator('[name="cards[aa][field1]"][value="Yes"]').isChecked()).toBe(false);
+    expect(await page.getByText(/^Have you ever kept bees\?:/).count()).toBe(1);
+    await page.close();
+  });
+
   it('fills nothing on a job she already applied to', async () => {
     const page = await open('greenhouse.html', applied);
     await fillButton(page).click();

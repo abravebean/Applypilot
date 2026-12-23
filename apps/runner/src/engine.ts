@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, looksLikeApplication, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, looksLikeApplication, OPTION_SELECTOR, READING_RESUME, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -133,7 +133,7 @@ export async function discoverFields(page: Page): Promise<DiscoveredField[]> {
 }
 
 const visibleOptions = async (page: Page): Promise<string[]> =>
-  (await page.locator('[role="option"]').filter({ visible: true }).allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  (await page.locator(OPTION_SELECTOR).filter({ visible: true }).allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
 
 /** Opens a type-to-search drop-down to read its options, then closes it. Search-as-you-type ones have none yet. */
 async function comboOptions(page: Page, field: DiscoveredField): Promise<string[]> {
@@ -148,6 +148,8 @@ async function comboOptions(page: Page, field: DiscoveredField): Promise<string[
     await input.press('Escape').catch(() => {});
   }
 }
+
+const exactly = (text: string) => new RegExp(`^\\s*${text.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}\\s*$`);
 
 /**
  * Picks an option in a type-to-search drop-down: types `search`, waits for options, and clicks the first one
@@ -166,7 +168,7 @@ async function pickFromCombo(page: Page, field: DiscoveredField, search: string,
     const pick = choose(options);
     if (pick !== undefined) {
       // The exact option, not the first one containing the text ("No" must not click "I'd prefer not to say").
-      await page.getByRole('option', { name: pick, exact: true }).filter({ visible: true }).first().click({ timeout: 3000 });
+      await page.locator(OPTION_SELECTOR).filter({ visible: true }).filter({ hasText: exactly(pick) }).first().click({ timeout: 3000 });
       return pick;
     }
   }
@@ -287,6 +289,9 @@ async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise
       return setBox(target.first(), answer.value);
     case 'file':
       await target.first().setInputFiles(answer.path);
+      // The page may read the resume and write its guesses over other boxes: let it finish first.
+      await page.waitForTimeout(150);
+      await page.locator(READING_RESUME).filter({ visible: true }).first().waitFor({ state: 'hidden', timeout: wait(15_000) }).catch(() => {});
       return;
     default:
       return;
