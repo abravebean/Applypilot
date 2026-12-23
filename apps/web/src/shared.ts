@@ -2,6 +2,7 @@
  * The jobs index the site ships to browsers, and everything the jobs page does with it: decode, filter,
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
+import { titlesFor, withNames } from './everyday.ts';
 import { englishFor, SPANISH_SMALL } from './spanish.ts';
 import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
@@ -447,15 +448,19 @@ export function titleRank(title: string, q: string): number {
   if (t.startsWith(n)) return 1;
   return t.includes(n) ? 2 : -1;
 }
-/** Other words for a search word: what a short form stands for, or the English for a Spanish one ("cajero": cashier). */
-const alsoCalled = memo((w: string): string[] | undefined => SYNONYMS[w] ?? englishFor(w));
+/** Other words for a search word: what a short form stands for, the English for a Spanish one ("cajero": cashier), or what titles call the job. */
+const alsoCalled = memo((w: string): string[] | undefined => SYNONYMS[w] ?? englishFor(w) ?? titlesFor(w));
+/** Where a listing says one of those; "@server" counts among restaurant and hotel jobs only. */
+const named = (j: Job, text: string, s: string): number => (s[0] !== '@' ? text.indexOf(` ${s}`) : j.field === 'hospitality' ? text.indexOf(` ${s.slice(1)}`) : -1);
+/** The words of a job name read as one ("warehouse worker"); null for a single word. */
+const partsOf = memo((w: string): string[] | null => (w.includes(' ') ? w.split(' ') : null));
 /** The word is in the job's title, company or place (or is a short form of words there). */
-const inListing = (j: Job, w: string) => {
+const inListing = (j: Job, w: string): boolean => {
   const { text } = haystack(j);
   // A short form is that word only ("ux" is not in "Luxury", "it" not in "Item"). Other words match from their start,
   // as they are typed; a long one also inside another ("sitter" in "Babysitter", but not "dog" in "Datadog").
   const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : text.includes(` ${w}`) || (w.length >= 5 && text.includes(w));
-  return own || (alsoCalled(w)?.some((s) => text.includes(` ${s}`)) ?? false);
+  return own || (alsoCalled(w)?.some((s) => named(j, text, s) >= 0) ?? false) || (partsOf(w)?.every((p) => inListing(j, p)) ?? false);
 };
 /** How well a word matches the job's title: 1 as a word of its own, less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
 const inTitle = (j: Job, w: string): number => {
@@ -465,8 +470,10 @@ const inTitle = (j: Job, w: string): number => {
     return i >= 0 && i < title;
   };
   if (at(` ${w} `) || at(` ${w}s `) || (w.endsWith('s') && at(` ${w.slice(0, -1)} `))) return 1;
-  if (alsoCalled(w)?.some((s) => at(` ${s}`))) return 0.6;
-  return at(` ${w}`) ? 0.4 : at(w) ? 0.25 : 0;
+  if (alsoCalled(w)?.some((s) => { const i = named(j, text, s); return i >= 0 && i < title; })) return 0.6;
+  if (at(` ${w}`)) return 0.4;
+  const parts = partsOf(w);
+  return parts ? Math.min(...parts.map((p) => inTitle(j, p))) : at(w) ? 0.25 : 0;
 };
 
 /** For each skill, the skills that count as having it: a posting asking for a Class A CDL asks for a CDL. */
@@ -492,10 +499,10 @@ function readQuery(q: string): Query {
   const all = words(q);
   const spanish = all.some((w) => englishFor(w));
   const said = all.filter((w) => !SMALL_WORDS.has(w) && !(spanish && SPANISH_SMALL.has(w)));
-  const qw = said.length ? said : all;
+  const qw = withNames(said.length ? said : all);
   const skills = new Map<string, NamedSkills>();
   const add = (name: string, covered: string[]) => {
-    for (const w of covered) {
+    for (const w of new Set([...covered, ...qw.filter((x) => x.includes(' ') && x.split(' ').every((p) => covered.includes(p)))])) {
       let hit = skills.get(w);
       if (!hit) skills.set(w, (hit = { named: new Set(), including: new Set() }));
       hit.named.add(name);
