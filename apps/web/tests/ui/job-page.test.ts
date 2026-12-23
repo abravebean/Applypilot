@@ -1,7 +1,7 @@
 /** A job's own page: facts, apply link, save / applied tracking, and every way it can fail to load. */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { base, launch, listReady, open } from './browser.ts';
+import { base, changeJobs, launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -66,10 +66,7 @@ describe('job page', () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);
     let over: Record<string, unknown> = { description: 'Sell windows.\nCompensation: 100% commission, uncapped.', pay: { min: 90_000, max: 130_000, period: 'year' } };
-    await page.route('**/d/*.json', async (r) => {
-      const res = await r.fetch();
-      await r.fulfill({ response: res, json: { ...(await res.json()), ...over } });
-    });
+    await changeJobs(page, () => over);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toMatch(/\$90k - \$130k \(commission only\)/);
@@ -89,10 +86,7 @@ describe('job page', () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);
     let typical: unknown = { min: 52_000, max: 68_000, period: 'year', companies: 12, where: 'Washington' };
-    await page.route('**/d/*.json', async (r) => {
-      const res = await r.fetch();
-      await r.fulfill({ response: res, json: { ...(await res.json()), typical } });
-    });
+    await changeJobs(page, () => ({ typical }));
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     const facts = page.locator('.facts');
@@ -130,9 +124,13 @@ describe('job page', () => {
     expect(await page.locator('#job').textContent()).toContain('Night Baker at Crumb Co');
     await clean();
     const offline = await open(browser, '');
-    await offline.page.route('**/d/*.json', (r) => r.abort());
+    await offline.page.route('**/d/*.gz', (r) => r.abort());
     await offline.page.goto(`${base()}/job/?id=abcdef123`);
     await expect.poll(() => offline.page.locator('h1').textContent()).toBe('Couldn’t load this job');
+    const old = await open(browser, '');
+    await old.page.addInitScript(() => delete (window as Partial<typeof window & { DecompressionStream: unknown }>).DecompressionStream);
+    await old.page.goto(`${base()}/job/?id=abcdef123`);
+    await expect.poll(() => old.page.locator('h1').textContent()).toBe('This browser is too old to show jobs');
   });
 
   it('"Fill with extension": a note without the extension, the button once it is there, and only for forms it fills', async () => {

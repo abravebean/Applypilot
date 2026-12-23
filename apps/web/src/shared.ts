@@ -891,8 +891,27 @@ export function locationLabel(j: Job, here = ''): string {
   return j.moreLocations ? `${where} +${j.moreLocations}` : where;
 }
 
-/** A job's id on the site (`/job/?id=`, `d/<id>.json`). */
+/** A job's id on the site (`/job/?id=`). */
 export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
+
+/**
+ * The file that holds a job's full text: a gzip of `{ "<id>": job }` for every job whose id ends in the same three
+ * characters (ids are hashes, so a handful each). Zipped together they take about a third of the space.
+ */
+export const packOf = (id: string) => `d/${id.slice(-3)}.gz`;
+
+/** Can this browser unzip a job's file? (Safari from 16.4, Firefox from 113, Chrome from 80.) */
+export const canUnpack = () => typeof DecompressionStream === 'function';
+
+/** The job `id` from a downloaded pack, or null when it isn't in it (the job has closed). */
+export async function fromPack<T>(file: Response, id: string): Promise<T | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // A server between here and the site may have unzipped it already.
+  const zipped = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const text = zipped ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes);
+  const pack = JSON.parse(text) as Record<string, T>;
+  return Object.hasOwn(pack, id) ? pack[id]! : null;
+}
 
 /** Application-form hosts the ApplyPilot extension fills (its manifest's content script matches; a test keeps them in step). */
 export const FILLABLE_HOSTS: readonly string[] = ['job-boards.greenhouse.io', 'boards.greenhouse.io', 'jobs.lever.co', 'jobs.ashbyhq.com'];

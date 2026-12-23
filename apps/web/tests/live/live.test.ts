@@ -5,6 +5,7 @@
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { a11y, addResume, base, launch, listReady, open } from '../ui/browser.ts';
+import { fromPack, packOf } from '../../src/shared.ts';
 
 if (!process.env.LIVE_URL) throw new Error('Set LIVE_URL to the site to check, e.g. https://applypilot.kevinvtran.dev');
 
@@ -56,7 +57,8 @@ describe('live site', () => {
     const ids = await page.locator('.row-link').evaluateAll((els) => els.slice(0, 20).map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('id')));
     let pick: string | null = null;
     for (const id of ids) {
-      const d = (await (await page.request.get(`${base()}/d/${id}.json`)).json()) as { url: string };
+      const file = await page.request.get(`${base()}/${packOf(id!)}`);
+      const d = (await fromPack<{ url: string }>(new Response(new Uint8Array(await file.body())), id!))!;
       if (/^https:\/\/(job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\//.test(d.url)) {
         pick = id;
         break;

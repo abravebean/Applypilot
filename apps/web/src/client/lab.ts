@@ -5,7 +5,7 @@
  * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
  * or sent anywhere.
  */
-import { decodeIndex, esc, postedLabel, safeUrl, type PackedIndex, type Job } from '../shared.ts';
+import { decodeIndex, esc, fromPack, packOf, postedLabel, safeUrl, type PackedIndex, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
@@ -143,8 +143,8 @@ async function basePerson(choice: string): Promise<LabPerson | null> {
 async function jobFile(id: string): Promise<Detail | null> {
   if (!/^[a-z0-9]{1,32}$/i.test(id)) return null;
   try {
-    const res = await fetch(`${base}d/${id}.json`);
-    return res.ok ? ((await res.json()) as Detail) : null;
+    const res = await fetch(`${base}${packOf(id)}`);
+    return res.ok ? await fromPack<Detail>(res, id) : null;
   } catch {
     return null;
   }

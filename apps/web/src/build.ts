@@ -6,6 +6,7 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
+import { gzipSync } from 'node:zlib';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
 import { createHash } from 'node:crypto';
@@ -14,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { FileStore, liveJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
+import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
@@ -46,8 +48,7 @@ import {
   sortJobs,
   WORKPLACE_LABELS,
   formatPay,
-  safeUrl,
-} from './shared.ts';
+  safeUrl, packOf } from './shared.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -124,13 +125,25 @@ writeFileSync(
   JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID }),
 );
 const typicalOf = typicalPay(jobs);
+const packs = new Map<string, IndexedJob[]>();
 for (const j of indexed) {
-  const typical = typicalOf(jobOf.get(j.id)!);
-  writeFileSync(
-    join(out, 'd', `${j.id}.json`),
-    JSON.stringify({ ...jobOf.get(j.id)!, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) }),
-  );
+  const file = packOf(j.id);
+  const pack = packs.get(file);
+  if (pack) pack.push(j);
+  else packs.set(file, [j]);
 }
+for (const [file, pack] of packs) {
+  const files = pack.map((j) => {
+    const job = jobOf.get(j.id)!;
+    const typical = typicalOf(job);
+    const text = JSON.stringify({ ...job, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+    // Auto-Apply-Bot still reads one file per US job; these go once it reads the packs (they are most of the site's size).
+    if (job.country !== 'intl') writeFileSync(join(out, 'd', `${j.id}.json`), text);
+    return `${JSON.stringify(j.id)}:${text}`;
+  });
+  writeFileSync(join(out, file), gzipSync(`{${files.join(',')}}`));
+}
+console.log(`job files: ${packs.size} packs of ${indexed.length} jobs`);
 
 // ------------------------------------------------------------------ pages
 

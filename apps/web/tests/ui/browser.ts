@@ -4,6 +4,7 @@
  * host but the site itself, and no job-board text ever ran as code.
  */
 import { readFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { chromium, devices, firefox, webkit, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 import { afterEach, expect, inject } from 'vitest';
@@ -24,6 +25,15 @@ export function launch(): Promise<Browser> {
   if (engine === 'webkit') return webkit.launch();
   return chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 }
+
+/** Changes every job a page opens: `over` is laid on top of what the site has. */
+export const changeJobs = (page: Page, over: () => Record<string, unknown>) =>
+  page.route('**/d/*.gz', async (r) => {
+    const res = await r.fetch();
+    if (!res.ok()) return r.fulfill({ response: res });
+    const pack = JSON.parse(gunzipSync(await res.body()).toString('utf8')) as Record<string, object>;
+    await r.fulfill({ status: 200, contentType: 'application/gzip', body: gzipSync(JSON.stringify(Object.fromEntries(Object.entries(pack).map(([id, j]) => [id, { ...j, ...over() }])))) });
+  });
 
 /** Phone and desktop sizes the suite checks. Phone emulation is Chromium/WebKit only (Firefox has no isMobile). */
 export const VIEWPORTS: Record<'desktop' | 'phone', BrowserContextOptions> = {
