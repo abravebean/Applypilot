@@ -279,6 +279,15 @@ describe('applyToForm (dry run)', () => {
     expect(always.r.unanswered).toEqual([{ label: 'First Name', reason: 'the page changed what was filled in' }]);
   }, 60_000);
 
+  it('counts a drop-down as answered only when the page shows the choice', async () => {
+    const { result } = await run('greenhouse-select.html');
+    expect(result.answers.map((a) => a.label)).toEqual(['First Name', 'Last Name', 'Are you legally authorized to work in the United States?']);
+    expect(result.unanswered).toEqual([
+      { label: 'Will you require visa sponsorship?', reason: 'could not fill: the list did not keep the choice' },
+      { label: 'Have you ever kept bees?', reason: expect.any(String) },
+    ]);
+  }, 60_000);
+
   it('recognizes a closed posting', async () => {
     const { result } = await run('closed.html');
     expect(result).toMatchObject({ outcome: 'closed', reason: expect.stringMatching(/no longer available/i) });

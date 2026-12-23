@@ -1,6 +1,6 @@
 import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -113,9 +113,7 @@ export function personAnswer(field: ScannedField): string | null {
   const el = els[0]!;
   let value: string | null | undefined;
   if (field.combobox) {
-    // The page shows the pick beside the box and empties the box itself (react-select), or leaves it in the box.
-    const shown = el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="singleValue"]');
-    value = shown?.textContent ?? el.value;
+    value = el.matches('.location-input') ? el.value : (comboChoice(el) ?? el.value);
   } else if (field.type === 'radio') {
     const chosen = els.find((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
     value = chosen && optionText(chosen);
@@ -195,6 +193,8 @@ async function pickFromCombo(input: HTMLInputElement, search: string, choose: (o
     if (pick !== undefined) {
       // The exact option, not the first containing the text ("No" must not pick "I'd prefer not to say").
       press(options.find((o) => textOf(o) === pick)!);
+      for (let i = 0; i < 10 && comboChoice(input) === ''; i++) await sleep(50);
+      if (comboChoice(input) === '') throw new Error('the list did not keep the choice');
       return;
     }
   }

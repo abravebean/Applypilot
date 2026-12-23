@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Job Application for Data Analyst at Acme</title></head>
+<body><!-- Greenhouse's drop-downs (react-select): the choice is shown beside the box, and the box itself is emptied. -->
+<form id="application-form">
+<label for="first_name">First Name*</label><input id="first_name" aria-required="true">
+<label for="last_name">Last Name*</label><input id="last_name" aria-required="true">
+<div class="combo" data-options="Yes|No"><label for="q_auth">Are you legally authorized to work in the United States?*</label>
+  <div class="select__control"><div class="select__value-container"><div class="select__input-container"><input id="q_auth" class="select__input" role="combobox" aria-required="true" autocomplete="off"></div></div></div></div>
+<div class="combo" data-options="Yes|No" data-forgets><label for="q_spon">Will you require visa sponsorship?*</label>
+  <div class="select__control"><div class="select__value-container"><div class="select__input-container"><input id="q_spon" class="select__input" role="combobox" aria-required="true" autocomplete="off"></div></div></div></div>
+<div class="combo" data-options="Yes|No"><label for="q_bees">Have you ever kept bees?*</label>
+  <div class="select__control"><div class="select__value-container"><div class="select__input-container"><input id="q_bees" class="select__input" role="combobox" aria-required="true" autocomplete="off"></div></div></div></div>
+<button type="submit">Submit application</button></form>
+<script>
+for (const box of document.querySelectorAll('.combo')) {
+  const input = box.querySelector('input'), holder = box.querySelector('.select__value-container');
+  let menu = null;
+  const close = () => { menu?.remove(); menu = null; input.setAttribute('aria-expanded', 'false'); };
+  const open = () => {
+    close();
+    menu = document.createElement('div'); menu.className = 'select__menu';
+    for (const o of box.dataset.options.split('|').filter((o) => o.toLowerCase().includes(input.value.toLowerCase()))) {
+      const d = document.createElement('div'); d.className = 'select__option'; d.setAttribute('role', 'option'); d.textContent = o;
+      d.addEventListener('click', () => {
+        input.value = ''; holder.querySelector('.select__single-value')?.remove(); close();
+        if (box.dataset.forgets !== undefined) return; // a page that drops the choice
+        const v = document.createElement('div'); v.className = 'select__single-value'; v.textContent = o; holder.prepend(v);
+      });
+      menu.append(d);
+    }
+    box.append(menu); input.setAttribute('aria-expanded', 'true');
+  };
+  input.addEventListener('mousedown', open); input.addEventListener('input', open);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+</script><script src="_guard.js"></script></body></html>

@@ -327,6 +327,19 @@ describe('form filler on mock forms', () => {
     await next.close();
   });
 
+  it('checks that a drop-down kept the choice, and remembers one she picked herself', async () => {
+    const page = await open('greenhouse-select.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.getByText(/^Will you require visa sponsorship\?: .*did not keep the choice/).count()).toBe(1);
+    await page.locator('#q_bees').click();
+    await page.getByRole('option', { name: 'No' }).click();
+    await page.getByRole('button', { name: 'Remember my answers' }).click();
+    await page.getByText('Saved on this computer').waitFor();
+    expect(page.sent.at(-1)).toEqual({ type: 'ap-remember', answers: [{ label: 'Have you ever kept bees?', value: 'No' }] });
+    await page.close();
+  });
+
   it('fills nothing on a job she already applied to', async () => {
     const page = await open('greenhouse.html', applied);
     await fillButton(page).click();

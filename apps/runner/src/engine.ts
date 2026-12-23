@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, looksLikeApplication, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -169,6 +169,8 @@ async function pickFromCombo(page: Page, field: DiscoveredField, search: string,
     if (pick !== undefined) {
       // The exact option, not the first one containing the text ("No" must not click "I'd prefer not to say").
       await page.locator(OPTION_SELECTOR).filter({ visible: true }).filter({ hasText: exactly(pick) }).first().click({ timeout: 3000 });
+      for (let i = 0; i < 10 && (await input.evaluate(comboChoice)) === ''; i++) await page.waitForTimeout(50);
+      if ((await input.evaluate(comboChoice)) === '') throw new Error('the list did not keep the choice');
       return pick;
     }
   }
@@ -304,8 +306,12 @@ type Written = { field: DiscoveredField; answer: Answer };
 async function lostAnswers(page: Page, written: Written[]): Promise<Written[]> {
   const lost: Written[] = [];
   for (const w of written) {
-    if (w.field.combobox || w.answer.kind === 'file' || !('value' in w.answer)) continue;
+    if (w.answer.kind === 'file' || !('value' in w.answer)) continue;
     const target = page.locator(`[data-aab-id="${w.field.id}"]`);
+    if (w.field.combobox) {
+      if ((await target.count()) && (await target.first().evaluate(comboChoice)) === '') lost.push(w);
+      continue;
+    }
     const now = await target.evaluateAll((els) =>
       els.map((e) => {
         const el = e as HTMLInputElement;
