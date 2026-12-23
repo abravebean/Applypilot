@@ -429,7 +429,7 @@ describe('jobs list', () => {
     await page.locator('[data-quick="pay"]').scrollIntoViewIfNeeded();
     const at = await row.evaluate((e) => e.scrollLeft);
     expect(at).toBeGreaterThan(50);
-    await page.locator('[data-quick="pay"]').tap();
+    await page.locator('[data-quick="pay"]').click();
     await expect.poll(() => page.locator('[data-quick="pay"]').getAttribute('aria-pressed')).toBe('true');
     expect(Math.abs((await row.evaluate((e) => e.scrollLeft)) - at)).toBeLessThan(5);
     await clean();
