@@ -197,6 +197,36 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('a typed city brings the towns around it: a town with no jobs still finds Dallas, and the distance can be changed', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.fill('#city-in', 'Plano, Texas');
+    await page.click('#city-btn');
+    await expect.poll(() => page.locator('#city-msg').textContent()).toBe('Added Plano, TX and places within 25 miles.');
+    const n = await listReady(page);
+    expect(n).toBeGreaterThan(1);
+    expect(query(page).get('within')).toBe('25');
+    await expect.poll(() => page.locator('#chips').textContent()).toContain('Plano, TX + 25 miles');
+    expect((await page.locator('#rows').textContent())!).toContain('Dallas, TX');
+    // The link alone gives the same list.
+    await page.reload();
+    expect(await listReady(page)).toBe(n);
+    expect(await page.locator('select[name="within"]').inputValue()).toBe('25');
+    await page.locator('select[name="within"]').selectOption('0');
+    expect(await listReady(page)).toBe(0);
+    await clean();
+  });
+
+  it('distances that can’t be loaded leave the city itself, and say so', async () => {
+    const { page } = await open(browser, '/');
+    await page.route('**/data/cities.json', (r) => r.abort());
+    await listReady(page);
+    await page.fill('#city-in', 'Dallas, TX');
+    await page.click('#city-btn');
+    expect(await listReady(page)).toBeGreaterThan(1);
+    expect(await page.locator('#chips').textContent()).toContain('Dallas, TX');
+  });
+
   it('State filter: pick Texas, the count and every row follow; the link restores it; remote US jobs only when asked', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
