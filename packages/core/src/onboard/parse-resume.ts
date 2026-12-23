@@ -1,9 +1,11 @@
-import { STATE_NAMES } from '../config/states.ts';
-import type { MasterResume } from '../config/schema.ts';
+import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
+import { DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
+import { COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitParts } from './entries.ts';
+import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
 
-export { yearsOfExperience };
+export { toYearMonth, yearsOfExperience };
 
 /**
  * Turns a resume (PDF text with positions, or pasted plain text) into a DRAFT master resume.
@@ -24,6 +26,12 @@ export interface ResumeLine {
    * spaces in pasted text). Only header lines use them; `text` stays the line's words, joined by one space.
    */
   cells?: string[];
+  /** The line's look beyond its size (font name, or a Word style with bold or italic). Same look, same string. */
+  style?: string;
+  /** Its level when the file itself marks it as a heading (Word). */
+  heading?: number;
+  /** The line above ran out of room and carries on here, so the two are one sentence. */
+  continues?: boolean;
 }
 
 export interface ResumeDraft {
@@ -46,45 +54,54 @@ interface PdfItem {
   str: string;
   size: number;
   width: number;
+  font: string;
 }
 
 /**
  * Groups a PDF's positioned text items into lines, top to bottom, page by page. On a two-column page (a sidebar
- * beside the main column) the left column is read before the right one, so a row never mixes the two.
+ * beside the main column) each column is read whole, so a row never mixes the two: the left one first, unless the
+ * person's name stands over the right one.
  */
 export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   const { getDocumentProxy } = await import('unpdf');
   const doc = await getDocumentProxy(pdf);
   const lines: ResumeLine[] = [];
+  let left: PdfLine[] = [];
+  let right: PdfLine[] = [];
+  const flush = () => {
+    const biggest = (ls: PdfLine[]) => Math.max(0, ...ls.map((l) => l.size));
+    const columns = !lines.length && biggest(right) > biggest(left) ? [right, left] : [left, right];
+    lines.push(...columns.flatMap(joined));
+    left = [];
+    right = [];
+  };
+  let split: number | null = null;
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
     const byY = new Map<number, PdfItem[]>();
-    for (const item of content.items as Array<{ str?: string; transform?: number[]; height?: number; width?: number }>) {
+    for (const item of content.items as Array<{ str?: string; transform?: number[]; height?: number; width?: number; fontName?: string }>) {
       if (!item.str?.trim() || !item.transform) continue;
       const y = Math.round(item.transform[5]! / 2) * 2; // items on one baseline differ by a fraction of a point
       const row = byY.get(y) ?? [];
-      row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0, width: item.width ?? 0 });
+      row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0, width: item.width ?? 0, font: item.fontName ?? '' });
       byY.set(y, row);
     }
     const rows = [...byY.keys()].sort((a, b) => b - a).map((y) => byY.get(y)!.sort((a, b) => a.x - b.x));
-    const g = gutter(rows);
-    if (g === null) {
-      lines.push(...rows.map(lineOf));
+    // A later page keeps the columns of the one before when nothing on it crosses them, so each column carries on.
+    const before: number | null = split;
+    split = gutter(rows) ?? (before !== null && !rows.some((row) => row.some((r) => crosses(r, before))) ? before : null);
+    if (split === null || before === null || Math.abs(split - before) > 12) flush();
+    if (split === null) {
+      lines.push(...joined(rows.map(lineOf)));
       continue;
     }
+    const g = split;
     // Rows that span the gutter (the name, a contact line) end a two-column stretch and are read in place.
-    let left: ResumeLine[] = [];
-    let right: ResumeLine[] = [];
-    const flush = () => {
-      lines.push(...left, ...right);
-      left = [];
-      right = [];
-    };
     for (const row of rows) {
       if (row.some((r) => crosses(r, g))) {
         flush();
-        lines.push(lineOf(row));
+        lines.push(...joined([lineOf(row)]));
         continue;
       }
       const l = row.filter((r) => r.x < g);
@@ -92,8 +109,8 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
       if (l.length) left.push(lineOf(l));
       if (r.length) right.push(lineOf(r));
     }
-    flush();
   }
+  flush();
   return lines;
 }
 
@@ -102,26 +119,52 @@ const crosses = (r: PdfItem, g: number) => r.x < g && r.x + r.width > g;
 const breaksAfter = (before: PdfItem, next: PdfItem) => before.width > 0 && next.x - (before.x + before.width) > 1.5 * Math.max(before.size, 6);
 
 /**
- * Where a two-column page splits: the gap between columns that the fewest rows cross, with a section heading on
- * each side of it. A right-aligned date or city column has no headings, so a one-column page has no split.
+ * Where a two-column page splits: just left of where some lines start, at the place the fewest rows cross, with a
+ * section heading on each side of it. A right-aligned date or city column has no headings, so a one-column page has
+ * no split.
  */
 function gutter(rows: PdfItem[][]): number | null {
-  const candidates = rows.flatMap((row) => row.slice(1).flatMap((r, i) => (breaksAfter(row[i]!, r) ? [(row[i]!.x + row[i]!.width + r.x) / 2] : [])));
+  const starts = new Set(rows.flatMap((row) => row.flatMap((r, i) => (i === 0 || breaksAfter(row[i - 1]!, r) ? [Math.round(r.x) - 2] : []))));
   let best: { g: number; crossed: number } | null = null;
-  for (const g of new Set(candidates)) {
+  for (const g of [...starts].sort((a, b) => a - b)) {
     const split = rows.filter((row) => !row.some((r) => crosses(r, g)));
     const headed = (side: (r: PdfItem) => boolean) =>
       split.some((row) => {
         const part = row.filter(side);
-        return part.length > 0 && headingOf(lineOf(part)) !== null;
+        return part.length > 0 && (headingOf(lineOf(part)) !== null || isContactHeading(lineOf(part).text));
       });
     const crossed = rows.length - split.length;
-    if ((!best || crossed < best.crossed) && headed((r) => r.x < g) && headed((r) => r.x >= g)) best = { g, crossed };
+    // A real gutter is crossed by a few rows at the top, never by most of the page.
+    if (crossed <= rows.length / 3 && (!best || crossed < best.crossed) && headed((r) => r.x < g) && headed((r) => r.x >= g)) best = { g, crossed };
   }
   return best?.g ?? null;
 }
 
-function lineOf(row: PdfItem[]): ResumeLine {
+interface PdfLine extends ResumeLine {
+  end: number;
+}
+
+/**
+ * Marks the lines that carry on the one above. A line wrapped when its next word would not have fitted before the
+ * column's right edge; a line that stopped short ended on purpose. Columns (a date on the right) never wrap.
+ */
+function joined(lines: PdfLine[]): ResumeLine[] {
+  const edge = Math.max(0, ...lines.map((l) => l.end));
+  // One long line alone doesn't show where the column ends: in a sidebar's list it is only the longest entry.
+  const known = lines.filter((l) => !l.cells && l.end > edge - 20).length > 1;
+  return lines.map(({ end: _, ...line }, i) => {
+    const before = lines[i - 1];
+    if (!before || before.cells || line.cells || before.size !== line.size || BULLET.test(line.text) || before.text.length < 25 || headingOf(line)) return line;
+    // Further right than a line that is no bullet: a point under it, not the rest of it.
+    if (!BULLET.test(before.text) && line.x > before.x + 4) return line;
+    const letter = (before.end - before.x) / before.text.length;
+    const word = line.text.split(' ')[0]!.length + 1;
+    const nearlyFull = before.end - before.x > 0.7 * (edge - before.x);
+    return (known || /^[a-z]/.test(line.text)) && nearlyFull && before.end + word * letter > edge ? { ...line, continues: true } : line;
+  });
+}
+
+function lineOf(row: PdfItem[]): PdfLine {
   const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
   const text = collapse(row.map((r) => r.str).join(' '));
   const cells: string[] = [];
@@ -136,7 +179,11 @@ function lineOf(row: PdfItem[]): ResumeLine {
   });
   cells.push(collapse(cell));
   const size = Math.round(Math.max(...row.map((r) => r.size)));
-  return { text, x: Math.round(row[0]!.x), size, ...withCells(cells) };
+  // Its look is the fonts it uses, leaving out a bullet glyph's own and, on a line with columns, those after the first.
+  const upTo = row.findIndex((r, i) => i > 0 && breaksAfter(row[i - 1]!, r));
+  const style = [...new Set((upTo < 0 ? row : row.slice(0, upTo)).filter((r) => /[\p{L}\d]/u.test(r.str)).map((r) => r.font))].join('+');
+  const last = row.at(-1)!;
+  return { text, x: Math.round(row[0]!.x), size, end: last.x + last.width, ...(style ? { style } : {}), ...withCells(cells) };
 }
 
 export function textLines(text: string): ResumeLine[] {
@@ -155,123 +202,24 @@ function withCells(cells: string[]): { cells?: string[] } {
 // ------------------------------------------------------------------ patterns
 
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
-const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
+const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/;
+const PHONE_ABROAD = /\+\d[\d\s().-]{7,17}\d/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
 const GITHUB = /(https?:\/\/)?(www\.)?github\.com\/[\w-]+\/?/i;
 // "rileyquinn.dev", "https://www.sam-park.com/work": a web address, never part of an email ("@" before it).
 const WEBSITE = /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|net|org|app|site|page|co|xyz|tech|ai|info|design|portfolio|us)(?:\/[\w./%-]*)?(?![\w@])/gi;
 // "Dallas, TX", "Toronto, ON", "Vancouver, British Columbia", "Toronto, Ontario, Canada". The region is kept as
 // the resume gives it: a Canadian province is never turned into a US state.
-const REGION_NAMES =
-  'Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Qu[eé]bec|Saskatchewan|Yukon|Northwest Territories|Nunavut|' +
-  'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
 const CITY_NAME = "[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*(?: (?:[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*|de|du|la|st\\.?))*";
 const CITY_REGION = new RegExp(
-  `(?<![\\w\\u00C0-\\u024F])(${CITY_NAME}),\\s*([A-Z]{2}|${REGION_NAMES})(?:,\\s*(Canada|USA|U\\.S\\.A?\\.?|United States(?: of America)?))?(?![\\w\\u00C0-\\u024F])`,
+  `(?<![\\w\\u00C0-\\u024F])(${CITY_NAME}),\\s*([A-Z]{2}|${REGION_NAMES}|${COUNTRIES})(?:,\\s*(Canada|USA|U\\.S\\.A?\\.?|United States(?: of America)?))?(?![\\w\\u00C0-\\u024F])`,
   'g',
 );
 const CITY_CODE_ONLY = new RegExp(`^(${CITY_NAME}) ([A-Z]{2})(?: \\d{5}(?:-\\d{4})?)?$`);
-const REGION_CODES = new Set([...Object.keys(STATE_NAMES), 'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
-// Word's "o" and numbered points ("1.", "2)") are bullets too; "o" only before a space, a number only before a word.
-const BULLET = /^(?:[•●▪◦‣∙·*\-–—■□◆◇❖➢➤►▸▹→⁃✓✔★]|o(?= )|\d{1,2}[.)](?= +[A-Za-z]))\s*/;
-
-const MONTHS: Record<string, string> = {
-  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12',
-};
-const MONTH_WORD = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
-const DATE = `(?:${MONTH_WORD}\\s+\\d{4}|\\d{1,2}/\\d{4}|\\d{4})`;
-// Short years ("06/19 - 08/21", "May '19") count only as part of a range, where they can't be a day of the month or a version.
-const SHORT_DATE = `(?:${MONTH_WORD}\\s*['’]\\d{2}|(?:0?[1-9]|1[0-2])/\\d{2}(?!\\d))`;
-const RANGE = new RegExp(`(${DATE}|${SHORT_DATE})\\s*(?:–|—|-|to|until)\\s*(?:until )?(${DATE}|${SHORT_DATE}|present|current|now|today)`, 'i');
-
-type Section = 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications' | 'other';
-const HEADINGS: Array<[RegExp, Section]> = [
-  [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement)( of qualifications| statement)?$|^(about( me)?|career objective|summary of qualifications|qualifications summary|research interests?)$/, 'summary'],
-  [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests))?$|^(areas of expertise|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
-  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(employment( history)?|work history|career history|professional background|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience)$/, 'experience'],
-  [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|project experience)$/, 'projects'],
-  [/^((licenses?|certificates?|certifications?)( (and|&|,) (licenses?|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
-  [/^((formal |higher |academic |educational )?education(al background)?|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
-  [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
-  // Clubs, activities and the like: each is a section of its own, never part of the one above it.
-  [/^((student |campus |professional )?(clubs?|organizations?|involvement)( (and|&) (organizations|activities|clubs|leadership|involvement|societies))?|extra[- ]?curriculars?( activities)?|(relevant )?coursework|leadership( experience| roles)?( (and|&) (activities|involvement|service|volunteering))?|activities( (and|&) (honou?rs|interests|leadership|clubs|organizations|involvement|awards))?|honou?rs( (and|&) (activities|achievements))?|awards( (and|&) (activities|achievements))?|volunteer (experience (and|&) )?(leadership|activities|service)|community (engagement|outreach)|sports|athletics|interests( (and|&) activities)?)$/, 'other'],
-];
-
-/** Case, trailing colons, numbering ("1."), surrounding punctuation and "&" vs "and" never decide whether a line is a heading. */
-function headingOf(line: ResumeLine): Section | null {
-  const t = line.text
-    .replace(/^[\s\d.)#*•\-–—_=]+(?=[A-Za-z])/, '')
-    .replace(/[\s:.\-–—_=*]+$/, '')
-    .replace(/\s+/g, ' ')
-    // Letters spread out by spaces ("E X P E R I E N C E") are one word.
-    .replace(/^(?:[A-Za-z] )+[A-Za-z]$/, (w) => w.replace(/ /g, ''))
-    .toLowerCase();
-  if (t.length > 48 || t.length < 4) return null;
-  for (const [re, section] of HEADINGS) {
-    // "Languages:" on its own line is usually a skills category, not a new section.
-    if (re.test(t)) return section === 'other' && /:\s*$/.test(line.text) ? null : section;
-  }
-  return null;
-}
-
-/** A heading as the resume words it, without numbering or a trailing colon ("2. Work Experience:" → "Work Experience"). */
-function headingText(text: string): string {
-  return text
-    .replace(/^[\s\d.)#*•\-–—_=]+(?=[A-Za-z])/, '')
-    .replace(/[\s:.\-–—_=*]+$/, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-const isCaps = (s: string) => /[A-Z]/.test(s) && s === s.toUpperCase();
-
-/** How this resume writes its headings: all in capitals or not, and at what font size (0 when unknown or mixed). */
-function headingStyle(lines: ResumeLine[]): { caps: boolean; size: number } {
-  const known = lines.filter((l) => headingOf(l));
-  const sizes = new Set(known.map((l) => l.size));
-  return { caps: known.length >= 2 && known.every((l) => isCaps(headingText(l.text))), size: sizes.size === 1 ? [...sizes][0]! : 0 };
-}
-
-/**
- * A heading the list above doesn't know ("SCHOLARSHIPS", "MILITARY SERVICE"), so its lines aren't read as part of
- * the section before it. Only on a resume whose headings are all in capitals, for a short line in capitals at the
- * headings' size that names no job or employer. Never inside experience or projects, where an employer in capitals
- * ("NASA") would otherwise take its bullets away from the job.
- */
-function looksLikeHeading(line: ResumeLine, style: { caps: boolean; size: number }): boolean {
-  if (!style.caps || BULLET.test(line.text)) return false;
-  const t = headingText(line.text);
-  if (/:\s*$/.test(line.text)) return false; // "LANGUAGES:" over a list is a skills category
-  if (!/^[A-Z][A-Z &/'-]{3,32}$/.test(t) || t.split(/\s+/).length > 4) return false;
-  if (looksLikeTitle(t) || EMPLOYER_WORD.test(t)) return false;
-  return !style.size || line.size === style.size;
-}
-
 // A document title at the top of a CV: never a person's name.
 const DOC_TITLE = /^(curriculum vitae|curriculum vit[aä]e|c\.?v\.?|r[eé]sum[eé]|academic cv|professional (cv|r[eé]sum[eé]))(\s+(of|for)\s+(.+))?$/i;
 
-/**
- * "Jun 2024" → "2024-06"; "03/2021" → "2021-03"; "Present" → "present". A year with no month stays a year
- * ("2023" → "2023"): a month the resume doesn't give is never made up, because it would print on a resume.
- */
-export function toYearMonth(s: string): string {
-  // "05/19", "May '19": this century, unless that is more than a few years off (an internship can start next summer).
-  const t = s
-    .trim()
-    .toLowerCase()
-    .replace(/^([a-z]+\.?\s*|\d{1,2}\/)['’]?(\d{2})$/, (_, month: string, yy: string) => `${month.trim().replace(/([a-z.])$/, '$1 ')}${2000 + Number(yy) > new Date().getFullYear() + 5 ? 19 : 20}${yy}`);
-  if (/^(present|current|now|today)$/.test(t)) return 'present';
-  let m = t.match(/^([a-z]+)\.?\s+(\d{4})$/);
-  if (m) {
-    const month = MONTHS[m[1]!.slice(0, 4) === 'sept' ? 'sept' : m[1]!.slice(0, 3)];
-    return month ? `${m[2]}-${month}` : m[2]!;
-  }
-  m = t.match(/^(\d{1,2})\/(\d{4})$/);
-  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12) return `${m[2]}-${m[1]!.padStart(2, '0')}`;
-  m = t.match(/^(\d{4})-(\d{1,2})$/);
-  if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return `${m[1]}-${m[2]!.padStart(2, '0')}`;
-  return t;
-}
+const STANDARD_SUMMARY = 'Professional Summary';
 
 const slug = (s: string) =>
   s
@@ -281,78 +229,6 @@ const slug = (s: string) =>
     .slice(0, 24) || 'item';
 
 // ------------------------------------------------------------------ parsing
-
-interface Block {
-  header: string[];
-  bullets: string[];
-}
-
-/**
- * Splits a section into entries: header lines (title, company, dates) followed by bullets. A line is a
- * bullet when it starts with a bullet glyph or sits further right than the section's left edge. A bullet
- * line that starts lowercase right after a full-width line is a wrapped continuation of that bullet.
- */
-function blocks(lines: ResumeLine[]): Block[] {
-  const left = Math.min(...lines.map((l) => l.x));
-  // With bullet glyphs, an indented line without one is a wrapped bullet. Without glyphs (CSS-drawn
-  // bullets), only a line that starts in lowercase can safely be called a continuation.
-  const usesGlyphs = lines.some((l) => BULLET.test(l.text));
-  const out: Block[] = [];
-  let cur: Block | null = null;
-  let prev: ResumeLine | null = null;
-  for (const line of lines) {
-    const glyph = BULLET.test(line.text);
-    const indented = line.x > left + 6;
-    const text = line.text.replace(BULLET, '').trim();
-    // Header lines keep their columns apart ("Acme Corp | San Francisco, CA"); bullets keep their words.
-    const headerText = line.cells && !glyph ? line.cells.join(' | ') : text;
-    const continues =
-      prev !== null && cur !== null && cur.bullets.length > 0 && !glyph && indented && (usesGlyphs || /^[a-z0-9(,&]/.test(text));
-    if (continues) {
-      cur!.bullets[cur!.bullets.length - 1] += ` ${text}`;
-    } else if (glyph || (indented && cur && (cur.bullets.length > 0 || cur.header.length > 0))) {
-      cur ??= { header: [], bullets: [] };
-      cur.bullets.push(text);
-    } else {
-      if (!cur || cur.bullets.length > 0) {
-        cur = { header: [], bullets: [] };
-        out.push(cur);
-      }
-      cur.header.push(headerText);
-    }
-    prev = line;
-  }
-  return out.filter((b) => b.header.length || b.bullets.length);
-}
-
-/**
- * Jobs pasted with no bullet marks and no indent, where nothing says which lines are bullets. Each job's date line is
- * the anchor: the first job shows how many lines come before its dates (title, employer), and the others are read the
- * same way. Null when the lines don't fit that, so they are reported rather than guessed at.
- */
-function unmarkedBlocks(lines: ResumeLine[]): Block[] | null {
-  const left = Math.min(...lines.map((l) => l.x));
-  if (lines.some((l) => BULLET.test(l.text) || l.x > left + 6)) return null;
-  const dated = lines.flatMap((l, i) => (RANGE.test(l.text) && l.text.length <= 100 ? [i] : []));
-  const before = dated[0];
-  if (before === undefined || before > 2) return null;
-  const out: Block[] = [];
-  for (const [n, at] of dated.entries()) {
-    const start = at - before;
-    const end = (dated[n + 1] ?? lines.length + before) - before;
-    // Dates first ("2019 - 2021", then the title and employer): those lines name the job too.
-    let body = at + 1;
-    while (before === 0 && body < end && body <= at + 2 && !looksLikeTitle(lines[at]!.text) && lines[body]!.text.length <= 60 && (looksLikeTitle(lines[body]!.text) || EMPLOYER_WORD.test(lines[body]!.text) || ENDS_WITH_CITY.test(lines[body]!.text))) body++;
-    if (body >= end) return null;
-    const bullets: string[] = [];
-    for (const l of lines.slice(body, end)) {
-      if (bullets.length && /^[a-z(,&]/.test(l.text)) bullets[bullets.length - 1] += ` ${l.text}`;
-      else bullets.push(l.text);
-    }
-    out.push({ header: lines.slice(start, body).map((l) => l.cells?.join(' | ') ?? l.text), bullets });
-  }
-  return out;
-}
 
 /** Splits a list on commas, semicolons, bars and bullets that are outside brackets, so "Office (Word, Excel)" stays whole. */
 export function splitOutsideParens(s: string): string[] {
@@ -369,78 +245,6 @@ export function splitOutsideParens(s: string): string[] {
   }
   out.push(cur);
   return out.map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
-}
-
-function splitParts(s: string): string[] {
-  return s
-    .split(/\s*[|•·]\s*|\s+[–—-]\s+|\s{2,}/)
-    .map((p) => p.trim().replace(/[,;]$/, ''))
-    .filter(Boolean);
-}
-
-// Words that name a job. Used only to tell which of two header parts is the title and which the employer.
-const TITLE_WORD =
-  /\b(engineer|developer|programmer|analyst|manager|director|lead|head|chief|officer|president|vp|nurse|rn|lpn|cna|physician|therapist|pharmacist|technician|technologist|tech|assistant|associate|aide|specialist|coordinator|consultant|administrator|architect|scientist|researcher|designer|writer|editor|teacher|tutor|instructor|professor|intern|apprentice|representative|rep|agent|advisor|counselor|supervisor|foreman|operator|driver|mechanic|electrician|plumber|carpenter|welder|cashier|clerk|barista|server|cook|chef|bartender|host|hostess|receptionist|accountant|bookkeeper|auditor|recruiter|planner|buyer|owner|founder|volunteer|tester|sdet|qa|attendant|caregiver|paralegal|attorney|lawyer|secretary|dispatcher|worker|laborer|teller|janitor|custodian|housekeeper|nanny|hygienist|phlebotomist|paramedic|emt|merchandiser|stylist|dishwasher|installer|machinist|roofer|courier|librarian|translator|interpreter|underwriter)s?\b/i;
-const looksLikeTitle = (s: string) => TITLE_WORD.test(s);
-/** "Assistant Store Manager", "Bank Manager, Retail": what the words before any comma end in is a job, whatever is named on the way. */
-const ENDS_IN_TITLE = new RegExp(`${TITLE_WORD.source}\\W*$`, 'i');
-const endsInTitle = (s: string) => ENDS_IN_TITLE.test(s.split(',')[0]!);
-
-const REMOTE = /^(remote|hybrid)$/i;
-const CITY_ST = '[A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\\s*[A-Z]{2}';
-const IS_CITY = new RegExp(`^${CITY_ST}$`);
-const ENDS_WITH_CITY = new RegExp(`^(.+?),\\s*(${CITY_ST}|[Rr]emote|REMOTE|[Hh]ybrid|HYBRID)$`);
-const ENDS_WITH_REMOTE = /^(.+?)\s*\((remote|hybrid)\)$/i;
-const RUNS_INTO_CITY = new RegExp(`\\s(${CITY_ST})$`);
-// Words that end employer names, never city names.
-const EMPLOYER_WORD =
-  /\b(inc|llc|llp|ltd|corp|corporation|company|co|group|hospital|clinic|health|healthcare|medical|center|bank|labs?|university|college|school|academy|store|stores|cafe|restaurant|bakery|pharmacy|systems|solutions|technologies|services|partners|agency|foundation|studios?)\b\.?/i;
-// "Registered Nurse, ER" and "Acme Corp Austin, TX" have the shape of "San Francisco, CA" but are not cities.
-const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(",")[0]!);
-
-/**
- * Splits an experience header (dates already removed) into title, employer and location. Only separators
- * the resume itself uses count: "|", " – ", a wide gap, ", " before a city, "(Remote)", " at ", " @ ".
- * When an employer runs straight into a city ("Acme Corp Austin, TX") the split is unknowable, so the
- * employer is left empty and `runTogether` names the text for the person to fix.
- */
-function roleHeader(header: string): { title: string; company: string; location: string | null; runTogether?: string } {
-  const parts = splitParts(header).filter((p) => !/^(\d{4}|present)$/i.test(p));
-  let location: string | null = null;
-  let runTogether: string | undefined;
-  // The location is usually the last thing named, so look from the end.
-  for (let i = parts.length - 1; i >= 0 && location === null; i--) {
-    const p = parts[i]!;
-    if (REMOTE.test(p) || isCity(p)) {
-      location = p;
-      parts.splice(i, 1);
-      continue;
-    }
-    const m = p.match(ENDS_WITH_REMOTE) ?? p.match(ENDS_WITH_CITY);
-    if (m && (REMOTE.test(m[2]!) || isCity(m[2]!))) {
-      location = m[2]!;
-      parts[i] = m[1]!.trim();
-    }
-  }
-  if (location === null) {
-    const i = parts.findLastIndex((p) => RUNS_INTO_CITY.test(p) && !looksLikeTitle(p));
-    if (i >= 0) {
-      location = runTogether = parts[i]!;
-      parts.splice(i, 1);
-    }
-  }
-  if (parts.length === 1) {
-    const m = parts[0]!.match(/^(.+?)\s+(?:@|at)\s+(.+)$/);
-    // "Truck Driver, Example Freight LLC": a comma is enough only when what follows is plainly a company's legal name.
-    const legal = parts[0]!.match(/^([^,]+),\s*(.+\b(?:inc|llc|llp|ltd|corp|corporation)\.?)$/i);
-    if (m && looksLikeTitle(m[1]!)) parts.splice(0, 1, m[1]!, m[2]!);
-    else if (legal && endsInTitle(legal[1]!)) parts.splice(0, 1, legal[1]!, legal[2]!);
-  }
-  // "Acme Corp" then "QA Analyst": the part that names a job is the title.
-  const isTitle = (s: string) => looksLikeTitle(s) && (!EMPLOYER_WORD.test(s) || endsInTitle(s));
-  if (parts.length >= 2 && !looksLikeTitle(parts[0]!) && isTitle(parts[1]!)) parts.splice(0, 2, parts[1]!, parts[0]!);
-  const [title = '', company = ''] = parts;
-  return { title, company, location, ...(runTogether ? { runTogether } : {}) };
 }
 
 /** The first "City, ST" / "City, Province[, Country]" in the header text that isn't a job title or employer. */
@@ -461,31 +265,91 @@ export function headerLocation(text: string): string {
   return '';
 }
 
-export function parseResume(lines: ResumeLine[]): ResumeDraft {
-  const warnings: string[] = [];
-  const all = lines.map((l) => l.text).join('\n');
-  const email = all.match(EMAIL)?.[0] ?? '';
-  const phone = all.match(PHONE)?.[0]?.trim() ?? '';
-  const linkedin = all.match(LINKEDIN)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
-  const github = all.match(GITHUB)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
+type Run = { heading: string; kind: SectionKind; lines: ResumeLine[] };
 
-  // Split into sections, each under its own heading and in the resume's order; everything before the first heading is
-  // the header (name + contact). Two headings of one kind ("Work Experience", "Research Experience") stay two sections.
-  const runs: Array<{ heading: string; kind: Section; lines: ResumeLine[] }> = [];
+/**
+ * Splits the resume into sections, each under its own heading and in the resume's order; everything before the first
+ * heading is the header (name + contact). Two headings of one kind ("Work Experience", "Research Experience") stay two
+ * sections; "Experience (continued)" on the next page carries on the first.
+ */
+function sectionsOf(lines: ResumeLine[]): { head: ResumeLine[]; runs: Run[] } {
   const head: ResumeLine[] = [];
-  const style = headingStyle(lines);
-  for (const line of lines) {
-    const current = runs.at(-1);
-    const h = headingOf(line) ?? (current && current.kind !== 'experience' && current.kind !== 'projects' && looksLikeHeading(line, style) ? 'other' : null);
-    if (h) {
-      runs.push({ heading: headingText(line.text), kind: h, lines: [] });
+  const runs: Run[] = [];
+  const rules = headingRules(lines, { namesJobOrEmployer });
+  const standing = new Set(lines.map(headingOf));
+  let inline = false;
+  let contact = false;
+  for (const [i, line] of lines.entries()) {
+    // "Contact" over an email and a city, often in a sidebar: they belong with the name at the top.
+    if (isContactHeading(line.text)) {
+      contact = true;
       continue;
     }
-    if (current) current.lines.push(line);
+    const current = runs.at(-1);
+    const kind = rules.kindAt(i, current?.kind ?? null);
+    if (kind) {
+      const heading = headingText(line.text);
+      const same = runs.find((r) => r.kind === kind && r.heading.toLowerCase() === heading.toLowerCase());
+      if (same && isContinued(line.text)) runs.push(...runs.splice(runs.indexOf(same), 1));
+      else runs.push({ heading, kind, lines: [] });
+      inline = contact = false;
+      continue;
+    }
+    // "Skills: SQL, Excel" is a section on one line, when the resume has no such heading on a line of its own.
+    const one = BULLET.test(line.text) || (current?.kind === 'skills' && !inline) ? null : inlineHeading(line.text);
+    if (one && !standing.has(one.kind) && !runs.some((r) => r.kind === one.kind)) {
+      runs.push({ heading: one.heading, kind: one.kind, lines: [{ ...line, text: one.rest, cells: undefined }] });
+      inline = true;
+      contact = false;
+      continue;
+    }
+    if (current && !contact) current.lines.push(line);
     else head.push(line);
   }
-  const sections = new Map<Section, ResumeLine[]>();
-  for (const run of runs) sections.set(run.kind, [...(sections.get(run.kind) ?? []), ...run.lines]);
+  // A resume whose jobs stand under a heading nobody could place ("My Journey"), or whose only entries are volunteer or
+  // campus roles: dated entries with points under them are that person's experience.
+  if (!runs.some((r) => r.kind === 'experience')) {
+    const jobs = runs.find((r) => r.kind === 'other' && r.lines.length > 1 && entriesOf(r.lines).entries.some((e) => e.dates && e.points.length && looksLikeTitle(e.header.join(' '))));
+    if (jobs) jobs.kind = 'experience';
+  }
+  // Service with a rank, dates and points is a job like any other.
+  for (const r of runs) {
+    if (r.kind === 'other' && /\b(military|army|navy|air force|marines?)\b/i.test(r.heading) && r.lines.length && entriesOf(r.lines).entries.some((e) => e.dates && e.points.length)) r.kind = 'experience';
+  }
+  // No heading at all: everything under the contact details that starts with a dated job is the work experience.
+  if (!runs.length) {
+    const reach = head.findLastIndex((l) => EMAIL.test(l.text) || PHONE.test(l.text));
+    const body = head.slice(reach + 1);
+    if (reach >= 0 && body.length && entriesOf(body).entries.some((e) => e.dates && e.points.length)) runs.push({ heading: 'Work Experience', kind: 'experience', lines: head.splice(reach + 1) });
+  }
+  return { head, runs };
+}
+
+/** More than a year between two roles, the later one listed first. Unknown dates decide nothing. */
+function apart(later: FoundDates | null, earlier: FoundDates | null): boolean {
+  if (!later?.start || !earlier?.end || earlier.end === 'present') return false;
+  const months = (ym: string, end: boolean) => Number(ym.slice(0, 4)) * 12 + (ym.length > 4 ? Number(ym.slice(5, 7)) : end ? 12 : 1);
+  return months(later.start, false) - months(earlier.end, true) > 12;
+}
+
+export function parseResume(input: ResumeLine[]): ResumeDraft {
+  const warnings: string[] = [];
+  const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
+  const seen = new Set<string>();
+  const lines = input.filter((l) => {
+    // A page number, or the name and contact line printed again at the top of the next page.
+    if (isPageMark(l.text, first.split(/\s*[|•·,]\s*/)[0]!)) return false;
+    const contact = l.text === first || EMAIL.test(l.text);
+    if (contact && seen.has(l.text)) return false;
+    seen.add(l.text);
+    return true;
+  });
+  const all = lines.map((l) => l.text).join('\n');
+  const email = all.match(EMAIL)?.[0] ?? '';
+  const phone = (all.match(PHONE_ABROAD) ?? all.match(PHONE))?.[0]?.trim() ?? '';
+  const linkedin = all.match(LINKEDIN)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
+  const github = all.match(GITHUB)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
+  const { head, runs } = sectionsOf(lines);
   const layout: NonNullable<MasterResume['sections']> = [];
 
   // The name is the biggest line of the header that isn't a document title ("Curriculum Vitae"), contact line or link.
@@ -500,7 +364,7 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const name = nameLine ? nameParts[0]! : (titled ?? '');
   if (!name) warnings.push('Could not find the name at the top of the resume.');
   // The location comes only from the header block at the very top (the name and contact lines), never from a job below.
-  const headerLines = head.filter((l) => l !== nameLine).slice(0, 6);
+  const headerLines = head.filter((l) => l !== nameLine).slice(0, 9);
   const headerText = [...nameParts.slice(1), ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
   const location = headerLocation(headerText) || (/\bremote\b/i.test(headerText) ? 'Remote' : '');
   // A personal site or portfolio: a web address in the header that isn't the email's, LinkedIn or GitHub.
@@ -508,25 +372,55 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     [...headerText.matchAll(WEBSITE)]
       .map((m) => m[0].replace(/^https?:\/\/(www\.)?/i, '').replace(/[/.,;]+$/, ''))
       .find((u) => !/(^|\.)(linkedin|github)\.com/i.test(u) && !(email && email.toLowerCase().endsWith(`@${u.toLowerCase()}`)) && !email.includes(u)) ?? '';
+  // The line right under the name when it says what the person does, not how to reach them.
+  const below = nameLine && !/[|•·]/.test(nameLine.text) ? head[head.indexOf(nameLine) + 1] : undefined;
+  const reach = (t: string) => EMAIL.test(t) || PHONE.test(t) || PHONE_ABROAD.test(t) || new RegExp(WEBSITE.source, 'i').test(t) || /^\d+\s/.test(t);
+  const headline = below && !below.cells && below.text.length <= 140 && !/[.!]$/.test(below.text) && !reach(below.text) && looksLikeTitle(below.text) ? below.text : '';
   if (!email) warnings.push('No email address found.');
   if (!phone) warnings.push('No phone number found.');
   if (!location) warnings.push('No "City, State" or "City, Province" location found in the header.');
 
-  // Summary: the section's text as one paragraph.
-  const summaryText = (sections.get('summary') ?? []).map((l) => l.text).join(' ').trim();
-  if (!summaryText) warnings.push('No summary section: add one before tailoring (it is used at the top of every resume).');
+  // Summary: the section's text as one paragraph. Its bullets, if it has any, stay bullets under the same heading.
+  const summaryRun = runs.find((r) => r.kind === 'summary');
+  const summaryItems = summaryRun?.lines.length ? itemsOf(summaryRun.lines) : [];
+  const bulleted = summaryItems.filter((i) => i.bullet).length > 1;
+  // A paragraph above the first heading, with no heading of its own, is a summary too.
+  const loose = summaryRun ? [] : head.filter((l) => l !== nameLine && !EMAIL.test(l.text));
+  const opening = loose.findIndex((l) => l.text.length > 60 && !/[|•·]/.test(l.text) && !headerLocation(l.text));
+  const summaryText = (bulleted ? summaryItems.filter((i) => !i.bullet).map((i) => i.text) : summaryRun ? summaryRun.lines.map((l) => l.text.replace(BULLET, '')) : opening >= 0 ? loose.slice(opening).map((l) => l.text) : []).reduce(rejoin, '').trim();
+  if (!summaryText && !bulleted) warnings.push('No summary section: adding one or two sentences is a good idea (it goes at the top of every tailored resume).');
 
-  // Skills: "Category: a, b, c" lines; a line without a category continues the previous one (it wrapped).
-  // Items split on commas/semicolons outside parentheses, so "mobile testing (iOS, Android)" stays whole.
+  // Skills: "Category: a, b, c" lines, a category on a line of its own over its list, or a plain list.
   const skills: MasterResume['skills'] = [];
   const skillCategories = (run: ResumeLine[]): string[] => {
     const rawSkills: Array<{ category: string; text: string }> = [];
-    for (const line of run) {
-      const text = line.text.replace(BULLET, '');
-      const m = text.match(/^([^:,()]{2,40}):\s*(.+)$/);
-      if (m) rawSkills.push({ category: m[1]!.trim(), text: m[2]! });
-      else if (rawSkills.length && !BULLET.test(line.text)) rawSkills[rawSkills.length - 1]!.text += ` ${text}`;
-      else rawSkills.push({ category: 'Skills', text });
+    const texts = run.map((l) => l.text.replace(BULLET, ''));
+    const isList = (i: number) => i < run.length && (BULLET.test(run[i]!.text) || /[,;|•·]/.test(texts[i]!));
+    // "Languages" over "Python, Java": a category line has no list of its own and always has one below it.
+    const lone = run.flatMap((l, i) => (!BULLET.test(l.text) && !l.cells && !l.continues && !/[,;|•·]|:\s*\S/.test(texts[i]!) && texts[i]!.length <= 40 ? [i] : []));
+    const over = new Set(lone.length && lone[0] === 0 && lone.every((i) => isList(i + 1)) ? lone : lone.filter((i) => /:\s*$/.test(texts[i]!) || (SKILL_GROUP.test(texts[i]!) && i + 1 < run.length && !lone.every((n) => SKILL_GROUP.test(texts[n]!)))));
+    for (const [i, line] of run.entries()) {
+      const text = texts[i]!;
+      const last = rawSkills.at(-1);
+      if (over.has(i)) {
+        rawSkills.push({ category: text.replace(/[\s:]+$/, ''), text: '' });
+        continue;
+      }
+      const m = text.match(/^([^:,()]{2,40}):\s*(.+)$/) ?? text.match(/^([^:,()–—]{2,40})\s+[–—-]\s+(.+,.+)$/);
+      const [label, ...columns] = line.cells ?? [];
+      if (m) rawSkills.push({ category: m[1]!.replace(BULLET, '').trim(), text: m[2]! });
+      // "Languages      Python, Java": the category in a column of its own.
+      else if (label && columns.length === 1 && !/,/.test(label) && /,/.test(columns[0]!)) rawSkills.push({ category: label.replace(BULLET, '').trim(), text: columns[0]! });
+      else {
+        const own = line.cells ? line.cells.map((c) => c.replace(BULLET, '')).join(', ') : text;
+        if (!last) rawSkills.push({ category: 'Skills', text: own });
+        else {
+          // A line wraps when the file says so, or when the list above it was cut off mid-way on a full line.
+          const above = run[i - 1]!;
+          const wraps = !BULLET.test(line.text) && !line.cells && ((line.continues && (/,/.test(above.text) || /^[a-z]/.test(text))) || (!above.style && !over.has(i - 1) && /,/.test(above.text) && above.text.length >= 50 && /[,;]|^[a-z]/.test(text)));
+          last.text += last.text ? `${wraps || /[,;|•·]\s*$/.test(last.text) ? ' ' : ', '}${own}` : own;
+        }
+      }
     }
     const categories: string[] = [];
     for (const { category, text } of rawSkills) {
@@ -539,9 +433,12 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     }
     return categories;
   };
+  /** A skills section written as sentences ("Answered 60 calls a day") rather than a list: kept as it stands. */
+  const isFunctional = (run: ResumeLine[]) => {
+    const points = run.length ? itemsOf(run).filter((i) => i.bullet) : [];
+    return points.length > 1 && points.filter((p) => p.text.split(' ').length >= 6 && !/^[^:,()]{2,40}:\s/.test(p.text) && (p.text.match(/,/g)?.length ?? 0) < 3).length > points.length / 2;
+  };
 
-  // Experience: header lines carry title / company / location / dates.
-  const experience: MasterResume['experience'] = [];
   const usedIds = new Set<string>();
   const uniqueId = (base: string) => {
     let id = slug(base);
@@ -549,33 +446,51 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     usedIds.add(id);
     return id;
   };
-  const roles = (run: ResumeLine[]): string[] => {
+
+  // Experience: header lines carry title / company / location / dates.
+  const experience: MasterResume['experience'] = [];
+  const read = new Map<Run, { jobs: Array<{ entry: Entry; h: RoleHeader }>; unmarked: boolean }>();
+  for (const run of runs) {
+    if (run.kind !== 'experience' || !run.lines.length) continue;
+    const { entries, unmarked } = entriesOf(run.lines);
+    read.set(run, { jobs: entries.map((entry) => ({ entry, h: roleHeader(entry.header.join(' | ')) })), unmarked });
+  }
+  // When the words don't tell a title from an employer, the order the rest of this resume uses does.
+  const told = [...read.values()].flatMap((r) => r.jobs).filter(({ h }) => h.sure && h.title && h.company);
+  const employerFirst = told.filter(({ h }) => h.swapped).length > told.length / 2;
+  for (const { h } of [...read.values()].flatMap((r) => r.jobs)) {
+    if (!h.sure && employerFirst) [h.title, h.company] = [h.company, h.title];
+  }
+  const roles = (run: Run): string[] => {
     const ids: string[] = [];
     // The employer written once on its own line ("Acme Corp | Austin, TX") over several of its roles, each a title and dates.
     let employer: { company: string; location: string | null } | null = null;
-    const unmarked = run.length ? unmarkedBlocks(run) : null;
+    let above: FoundDates | null = null;
+    const { jobs, unmarked } = read.get(run) ?? { jobs: [], unmarked: false };
     if (unmarked) warnings.push('Your jobs have no bullet marks, so each line under a job was read as one point. Check that every line is under the right job.');
-    for (const b of unmarked ?? blocks(run)) {
-      const headerText = b.header.join(' | ');
-      const range = headerText.match(RANGE);
-      // Dates written in brackets ("(Jun 2017 - Aug 2017)") take their brackets with them.
-      const parsed = roleHeader(headerText.replace(RANGE, ' ').replace(/\s*[([]\s*[)\]]/g, ' ').trim());
-      const { title, runTogether } = parsed;
-      let { company, location: loc } = parsed;
-      const employerLine = b.header.length > 1 && !RANGE.test(b.header[0]!) && !looksLikeTitle(b.header[0]!);
+    for (const [n, { entry, h }] of jobs.entries()) {
+      const { title, runTogether } = h;
+      let { company, location: loc } = h;
+      // An employer with its own dates over its roles: "Acme Corp, 2016 – Present", then each title.
+      const next = jobs[n + 1]?.h;
+      if (!entry.points.length && title && !company && !runTogether && !looksLikeTitle(title) && next && next.title && !next.company) {
+        employer = { company: title, location: loc };
+        above = null;
+        continue;
+      }
+      const employerLine = entry.header.length > 1 && !looksLikeTitle(entry.header[0]!);
       if (company && !runTogether) employer = employerLine ? { company, location: loc } : null;
-      else if (!company && !runTogether && title && employer) {
+      // A role far from the one above in time, or freelance, was not at that employer.
+      else if (!company && !runTogether && title && employer && !/\b(freelance|self[- ]employed|independent)\b/i.test(title) && !apart(above, entry.dates)) {
         company = employer.company;
         loc ??= employer.location;
       }
+      above = entry.dates;
       const label = `${title || '?'} at ${company || '?'}`;
-      if (!range) warnings.push(`${label}: no date range found; enter its start and end below.`);
+      if (!entry.dates) warnings.push(`${label}: no date range found; enter its start and end below.`);
       if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
       else if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
-      if (!b.bullets.length) {
-        warnings.push(`${label}: no bullet points found under this role; it was left out.`);
-        continue;
-      }
+      if (!entry.points.length) warnings.push(`${label}: no points under this job. Add one or two things you did.`);
       const id = uniqueId(company || title);
       ids.push(id);
       experience.push({
@@ -584,9 +499,11 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
         company,
         location: loc,
         // Left empty when the resume has no dates: the setup page asks for them instead of inventing any.
-        start: range ? toYearMonth(range[1]!) : '',
-        end: range ? toYearMonth(range[2]!) : '',
-        bullets: b.bullets.map((text, i) => ({ id: `${id}-${i + 1}`, text })),
+        start: entry.dates?.start ?? '',
+        end: entry.dates?.end ?? '',
+        ...(entry.dates?.words ? { dates: entry.dates.words } : {}),
+        ...(h.detail ? { detail: h.detail } : {}),
+        bullets: entry.points.map((p, i) => ({ id: `${id}-${i + 1}`, ...p })),
       });
     }
     return ids;
@@ -595,13 +512,21 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const projects: MasterResume['projects'] = [];
   const projectsOf = (run: ResumeLine[]): string[] => {
     const ids: string[] = [];
-    for (const b of blocks(run)) {
-      const nameText = splitParts(b.header.join(' | '))[0] ?? 'Project';
-      const url = b.header.join(' ').match(/https?:\/\/\S+|(?:github\.com|gitlab\.com)\/\S+/)?.[0];
-      if (!b.bullets.length) continue;
-      const id = uniqueId(nameText);
+    if (!run.length) return ids;
+    // "Project: Trail Finder" is a project's name here, not a subheading inside one.
+    const named = run.map((l) => (/^projects?(?: name)?\s*:\s*\S/i.test(l.text) && !l.cells ? { ...l, text: l.text.replace(/^[^:]*:\s*/, '') } : l));
+    for (const b of entriesOf(named, 'projects').entries) {
+      const header = b.header.join(' | ');
+      const url = header.match(/https?:\/\/[^\s)|]+|(?:github\.com|gitlab\.com)\/[^\s)|]+/)?.[0];
+      const [title = '', ...rest] = splitParts(header);
+      // The link prints beside the name, so it is not repeated in the name or the details.
+      const bare = (s: string) => (url ? s.replace(url, '').replace(/\s*[([]\s*[)\]]/g, '').trim() : s);
+      const words = b.dates && (b.dates.words ?? [b.dates.start, b.dates.end].map(formatMonth).join(' – '));
+      const detail = [...rest.map(bare), words].filter(Boolean).join(' | ');
+      const name = bare(title) || title || 'Project';
+      const id = uniqueId(name);
       ids.push(id);
-      projects.push({ id, name: nameText, ...(url ? { url } : {}), bullets: b.bullets.map((text, i) => ({ id: `${id}-${i + 1}`, text })) });
+      projects.push({ id, name, ...(url ? { url } : {}), ...(detail ? { detail } : {}), bullets: b.points.map((p, i) => ({ id: `${id}-${i + 1}`, ...p })) });
     }
     return ids;
   };
@@ -612,14 +537,14 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
   const certifications: string[] = [];
   const education: MasterResume['education'] = [];
   // A line that only carries dates, a GPA or an honor belongs to the school or degree line above it.
-  const EDU_DETAIL = new RegExp(`^(?:\\(?(?:expected|anticipated|class of|graduat\\w*)?[:\\s]*(?:${DATE})(?:\\s*(?:–|—|-|to)\\s*(?:${DATE}|present|current))?\\)?|gpa[:\\s].*|(?:cum laude|magna cum laude|summa cum laude|dean.s list.*|honors.*))$`, 'i');
+  const EDU_DETAIL = new RegExp(`^(?:\\(?(?:expected|anticipated|class of|graduat\\w*)?[:\\s]*${DATE}(?:\\s*(?:–|—|-|to)\\s*(?:${DATE}|present|current))?\\)?|gpa[:\\s].*|(?:cum laude|magna cum laude|summa cum laude|dean.s list.*|honors.*))$`, 'i');
   const schooling = (section: 'education' | 'certifications', run: ResumeLine[]): string[] => {
     const items: string[] = [];
     // Dates or a GPA join the school line above them in this section, never one in another section.
     let last: MasterResume['education'][number] | null = null;
-    for (const line of run) {
+    for (const item of run.length ? itemsOf(run) : []) {
       // Columns ("State University | 2019") stay apart, as in the resume's own layout.
-      const text = (line.cells && !BULLET.test(line.text) ? line.cells.join(' | ') : line.text.replace(BULLET, '')).trim();
+      const text = item.header;
       if (section === 'education' && last && EDU_DETAIL.test(text)) {
         last.detail = last.detail ? `${last.detail} | ${text}` : text;
         continue;
@@ -632,30 +557,35 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
         !isSchool &&
         (section === 'certifications' || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);
-      else education.push((last = { line: text }));
+      else {
+        const entry: MasterResume['education'][number] = { line: text, ...(item.bullet && last ? { bullet: true } : {}) };
+        education.push(entry);
+        if (!entry.bullet) last = entry;
+      }
       items.push(text);
     }
     return items;
   };
 
   // Clubs, Volunteering, Activities and the like: their lines word for word, bullets marked, under their own heading.
-  const ownLines = (run: ResumeLine[]): Array<{ text: string; bullet?: boolean }> =>
-    blocks(run).flatMap((b) => [...b.header.map((text) => ({ text })), ...b.bullets.map((text) => ({ text, bullet: true }))]).filter((l) => l.text);
+  const ownLines = (run: ResumeLine[]): Array<{ text: string; bullet?: boolean }> => (run.length ? itemsOf(run).map((i) => (i.bullet ? { text: i.text, bullet: true } : { text: i.header })) : []);
 
+  if (summaryText && !summaryRun) layout.push({ heading: STANDARD_SUMMARY, kind: 'summary' });
   for (const run of runs) {
     const { heading, kind } = run;
-    if (kind === 'summary') {
-      if (!layout.some((s) => s.kind === 'summary')) layout.push({ heading, kind });
-    } else if (kind === 'skills') layout.push({ heading, kind, items: skillCategories(run.lines) });
-    else if (kind === 'experience') layout.push({ heading, kind, items: roles(run.lines) });
+    if (kind === 'summary' && run === summaryRun) {
+      if (summaryText || !bulleted) layout.push({ heading, kind });
+      if (bulleted) layout.push({ heading, kind: 'other', lines: summaryItems.filter((i) => i.bullet).map((i) => ({ text: i.text, bullet: true })) });
+    } else if (kind === 'skills' && !isFunctional(run.lines)) layout.push({ heading, kind, items: skillCategories(run.lines) });
+    else if (kind === 'experience') layout.push({ heading, kind, items: roles(run) });
     else if (kind === 'projects') layout.push({ heading, kind, items: projectsOf(run.lines) });
     else if (kind === 'education' || kind === 'certifications') layout.push({ heading, kind, items: schooling(kind, run.lines) });
     else {
-      const own = run.lines.length ? ownLines(run.lines) : [];
-      if (own.length) layout.push({ heading, kind, lines: own });
+      const own = ownLines(run.lines);
+      if (own.length) layout.push({ heading, kind: 'other', lines: own });
     }
   }
-  if (!skills.length) warnings.push('No skills section found.');
+  if (!skills.length && !runs.some((r) => r.kind === 'skills')) warnings.push('No skills section found.');
   if (!experience.length) warnings.push('No work experience with bullet points found.');
 
   return {
@@ -670,6 +600,7 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
     master: {
       contact: {
         name,
+        ...(headline ? { headline } : {}),
         location,
         phone,
         email,
@@ -694,6 +625,19 @@ export function parseResume(lines: ResumeLine[]): ResumeDraft {
  */
 export function withOwnSections(m: MasterResume, text: string): MasterResume {
   if (m.sections || !text.trim()) return m;
-  const { sections } = parseResume(textLines(text)).master;
-  return sections?.length ? { ...m, sections } : m;
+  const read = parseResume(textLines(text)).master;
+  if (!read.sections?.length) return m;
+  // The text read again may name a job differently: each one is found by its lines, and keeps its saved id and place.
+  const savedId = (kind: 'experience' | 'projects', id: string) => {
+    const lines = new Set(read[kind].find((x) => x.id === id)?.bullets.map((b) => b.text));
+    return (m[kind].find((x) => x.id === id && x.bullets.some((b) => lines.has(b.text))) ?? m[kind].find((x) => x.bullets.some((b) => lines.has(b.text))))?.id;
+  };
+  const sections = read.sections.map((s) => {
+    if (s.kind !== 'experience' && s.kind !== 'projects') return s;
+    const kind = s.kind;
+    const only = read.sections!.filter((x) => x.kind === kind).length === 1;
+    const ids = new Set((s.items ?? []).map((id) => savedId(kind, id)));
+    return { ...s, items: m[kind].map((x) => x.id).filter((id) => only || ids.has(id)) };
+  });
+  return { ...m, sections };
 }

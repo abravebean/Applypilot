@@ -90,7 +90,7 @@ describe('your resume: quick fixes, edit, download', () => {
       'PROFESSIONAL SUMMARY',
       'Friendly cashier who likes busy shifts.',
       'SKILLS',
-      'Skills: Cash handling, Microsoft Office (Word, Excel)',
+      'Cash handling, Microsoft Office (Word, Excel)',
       'WORK EXPERIENCE',
       'Cashier',
       'Corner Mart | Mar 2022 – Present',

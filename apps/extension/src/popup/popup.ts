@@ -113,7 +113,7 @@ async function tailor() {
     const base = await baseConfig(resume);
     const config = { ...base, master: applyAdds(base.master, await getAdds()) };
     const fit = await tailorForJob(config, { title: lastJob.title, descriptionText: lastJob.text }, renderResumePdf);
-    if (!fit.ok || !fit.pdf) throw new Error(`Couldn't build a one-page resume: ${fit.violations.map((v) => v.detail).join('; ')}`);
+    if (!fit.ok || !fit.pdf) throw new Error(`Couldn't build a resume: ${fit.violations.map((v) => v.detail).join('; ')}`);
     lastPdf = { pdf: fit.pdf, name: resumeFileName(config.master.contact.name || 'Tailored') };
     download();
     $('done').hidden = false;

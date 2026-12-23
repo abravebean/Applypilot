@@ -10,7 +10,7 @@
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { findSkills, withImplied, type SkillDef } from '@applypilot/core/ranking/skills.ts';
 import { pageSections } from '@applypilot/core/tailoring/layout.ts';
-import { leadWord } from '@applypilot/core/tailoring/select.ts';
+import { bySubheading, leadWord } from '@applypilot/core/tailoring/select.ts';
 import type { TailoredResume } from '@applypilot/core/tailoring/types.ts';
 
 export interface Lexicon { asked: Map<string, number>; total: number; extra: readonly SkillDef[]; titleWords: Set<string> }
@@ -197,12 +197,14 @@ export function optimize(master: MasterResume, lex: Lexicon, budget: number, for
   const win = best as { score: number; summary: number; picks: Line[][] } | null;
   if (!win) return null;
   const summary = summaries[win.summary]!;
+  const chosen = (own: MasterResume['experience'][number]['bullets'], picked: Line[]) => bySubheading(picked.map((l) => ({ ...own.find((b) => b.id === l.id)! })));
   const resume: TailoredResume = {
     contact: { ...master.contact },
     summary: { id: summary.id, text: summary.text },
     skills: master.skills.map((g) => ({ category: g.category, items: [...g.items].sort((a, b) => lineValue(b, lex) - lineValue(a, lex)) })),
-    experience: master.experience.map((e, i) => ({ id: e.id, title: e.title, company: e.company, location: e.location, start: e.start, end: e.end, bullets: win.picks[i]!.map((l) => ({ id: l.id, text: l.text })) })),
-    projects: master.projects.map((p, j) => ({ id: p.id, name: p.name, url: p.url, bullets: win.picks[nRoles + j]!.map((l) => ({ id: l.id, text: l.text })) })),
+    experience: master.experience.map((e, i) => ({ ...e, bullets: chosen(e.bullets, win.picks[i]!) })),
+    // A project left with none of its lines is off the page; one the resume only names stays.
+    projects: master.projects.map((p, j) => ({ ...p, bullets: chosen(p.bullets, win.picks[nRoles + j]!) })).filter((p, j) => p.bullets.length > 0 || !master.projects[j]!.bullets.length),
     certifications: [...master.certifications],
     education: master.education.map((e) => e.line),
     sections: pageSections(master),

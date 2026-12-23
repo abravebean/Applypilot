@@ -26,6 +26,9 @@ export interface MatchProfile {
 
 export const profileFromDraft = (d: ResumeDraft): MatchProfile => profileFromMaster(d.master, d.experienceYears);
 
+/** The lines only a section of the resume's own holds. */
+export const ownLines = (m: MasterResume): string[] => (m.sections ?? []).flatMap((s) => (s.kind === 'other' ? (s.lines ?? []).map((l) => l.text) : []));
+
 /** The profile a resume gives by itself, before the person changes anything on the review screen. */
 export function profileFromMaster(m: MasterResume, years: number): MatchProfile {
   const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
@@ -33,8 +36,10 @@ export function profileFromMaster(m: MasterResume, years: number): MatchProfile 
     ...m.summaries.map((s) => s.text),
     ...skillItems,
     ...m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]),
-    ...m.projects.flatMap((p) => p.bullets.map((b) => b.text)),
+    ...m.projects.flatMap((p) => [p.detail ?? '', ...p.bullets.map((b) => b.text)]),
     ...m.certifications,
+    // A skills section written as sentences, volunteering, coursework: the resume names those skills too.
+    ...ownLines(m),
   ].join('\n');
   // Only skills the resume itself names. Implied ones (PostgreSQL → SQL) are added at scoring time, never shown as "on your resume".
   const skills = findSkills(text, resumeSkillDefs(skillItems));
@@ -61,7 +66,7 @@ export function skillSources(m: MasterResume): Map<string, Set<SkillSource>> {
   const parts: Array<[SkillSource, string]> = [
     ['skills', items.join('\n')],
     ['experience', m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]).join('\n')],
-    ['projects', m.projects.flatMap((p) => [p.name, ...p.bullets.map((b) => b.text)]).join('\n')],
+    ['projects', m.projects.flatMap((p) => [p.name, p.detail ?? '', ...p.bullets.map((b) => b.text)]).join('\n')],
   ];
   const out = new Map<string, Set<SkillSource>>();
   for (const [source, text] of parts) {

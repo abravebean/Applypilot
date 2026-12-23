@@ -3,6 +3,8 @@ import type { MasterResume, SectionKind } from '../config/schema.ts';
 export interface Bullet {
   id: string;
   text: string;
+  /** The subheading it sits under on the resume. */
+  under?: string | undefined;
 }
 
 /** A one-page resume for one job. Every field must trace back to the master. */
@@ -17,9 +19,11 @@ export interface TailoredResume {
     location: string | null;
     start: string;
     end: string;
+    dates?: string | undefined;
+    detail?: string | undefined;
     bullets: Bullet[];
   }>;
-  projects: Array<{ id: string; name: string; url?: string | undefined; bullets: Bullet[] }>;
+  projects: Array<{ id: string; name: string; url?: string | undefined; detail?: string | undefined; bullets: Bullet[] }>;
   certifications: string[];
   education: string[];
   /**

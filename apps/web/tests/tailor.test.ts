@@ -1,5 +1,6 @@
 import { parseResume, textLines, toYearMonth } from '@applypilot/core/onboard/parse-resume.ts';
-import { formatMonth, renderResumePdf } from '@applypilot/core/tailoring/resume-pdf.ts';
+import { formatMonth } from '@applypilot/core/onboard/dates.ts';
+import { renderResumePdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { isStoredResume } from '../src/client/local.ts';
@@ -48,14 +49,15 @@ describe('tailored resume on the website', () => {
 
   it('says what is missing instead of guessing it', () => {
     const noSummary = stored(RESUME.replace(/SUMMARY\n.*\n/, ''));
-    expect(resumeProblems(noSummary.master)).toEqual(['Add a short summary: it goes at the top of every tailored resume.']);
+    // Many resumes have no summary: that is a tip, never a reason to make no tailored page.
+    expect(resumeProblems(noSummary.master)).toEqual([]);
     const noDates = stored(RESUME.replace(' | Jun 2015 - Dec 2018', ''));
     expect(resumeProblems(noDates.master).join(' ')).toMatch(/Barista.*start and end dates/);
   });
 
   it('refuses a resume that would not validate rather than drawing a broken PDF', async () => {
     const s = stored();
-    s.master.experience[1]!.start = '';
+    s.master.experience[1]!.start = '14/2020';
     await expect(tailorResume(s, [], { title: 'Nurse', description: '' }, renderResumePdf)).rejects.toThrow();
   });
 
@@ -63,7 +65,7 @@ describe('tailored resume on the website', () => {
     expect(isStoredResume(stored())).toBe(true);
     expect(isStoredResume({ v: 2 })).toBe(false);
     expect(isStoredResume(null)).toBe(false);
-    expect(explainViolation({ rule: 'page_limit', detail: '2 pages' })).toMatch(/one page/);
+    expect(explainViolation({ rule: 'page_limit', detail: '3 pages' })).toMatch(/two pages/);
   });
 
   it('never makes up a month: a year alone stays a year on the page', async () => {
