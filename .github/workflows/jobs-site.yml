@@ -192,7 +192,7 @@ jobs:
           EXTENSION_URL: ${{ vars.EXTENSION_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: node apps/web/src/build.ts --state "$STATE" --out apps/web/dist
+        run: node --max-old-space-size=6144 apps/web/src/build.ts --state "$STATE" --out apps/web/dist
 
       - name: Refuse to publish a broken or shrunken site
         env:
