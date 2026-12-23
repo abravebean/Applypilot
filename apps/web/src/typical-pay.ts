@@ -23,6 +23,12 @@ export const MIN_COMPANIES = 5;
 /** A title whose pay spreads wider than this covers different jobs ("Associate", "Consultant"). */
 const MAX_SPREAD = 2.5;
 
+/**
+ * A rank without the work: "Director, Cyber Defense" and "Director, Events" are both the role "Director", and have
+ * nothing else in common.
+ */
+const RANK_ONLY = /^(?:(?:senior|sr\.?|junior|associate|assistant|executive|managing|regional|area|general|deputy|group|global|district|branch|division|department|shift|team|store|staff|principal|lead|vice|field|technical|corporate)\s+)*(?:director|manager|president|vp|svp|evp|avp|head|chief|associate|assistant|analyst|specialist|coordinator|consultant|advisor|administrator|supervisor|lead(?:er)?|partner|intern(?:ship)?|trainee|engineer|technician|representative|officer|scientist|fellow|staff|member|professional|expert)$/i;
+
 const at = (sorted: number[], q: number) => {
   const i = (sorted.length - 1) * q;
   const lo = sorted[Math.floor(i)]!;
@@ -32,7 +38,7 @@ const add = <K, V>(m: Map<K, V[]>, k: K, v: V) => void (m.get(k)?.push(v) ?? m.s
 
 const keyOf = (j: Job, state: string) => {
   const role = roleOf(j.title);
-  return role && `${role.toLowerCase()}|${j.level}|${state}`;
+  return role && !RANK_ONLY.test(role) && `${role.toLowerCase()}|${j.level}|${state}`;
 };
 
 /** Reads every posting once; the function it returns gives a job's figure, or null. */

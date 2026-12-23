@@ -22,6 +22,12 @@ describe('what similar jobs pay', () => {
     expect(typicalPay(five)(ask({ title: 'Dental Hygienist' }))).toBeNull();
     expect(typicalPay([job('A', 15, 15), job('B', 18, 18), job('C', 60, 60), job('D', 90, 90), job('E', 95, 95)])(ask())).toBeNull();
   });
+  it('says nothing for a rank with no kind of work in it', () => {
+    for (const title of ['Director, Cyber Defense Center', 'Senior Vice President, People', 'Manager - Marketing', 'Associate Director, Statistics', 'Branch Manager', 'Staff Engineer, Fluid Systems', 'Intern']) {
+      expect(typicalPay(five.map((j) => ({ ...j, title })))(ask({ title })), title).toBeNull();
+    }
+    for (const title of ['Product Manager, Payments', 'Software Engineer', 'Director of Sales', 'Physical Therapist Assistant']) expect(typicalPay(five.map((j) => ({ ...j, title })))(ask({ title })), title).not.toBeNull();
+  });
   it('uses the whole country for a state with too few, for remote jobs and for jobs in several states', () => {
     const typical = typicalPay(five);
     for (const over of [{ states: ['CO'] }, { workplace: 'remote' as const }, { states: ['TX', 'CO'] }]) expect(typical(ask(over))?.where).toBe('the US');
