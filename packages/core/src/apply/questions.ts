@@ -603,6 +603,8 @@ export function answerField(field: FormField, ctx: AnswerContext): Answer {
   if (answer.kind === 'text' && field.type === 'checkbox') {
     answer = field.required ? { kind: 'unknown', reason: 'checkbox, not a text question', key: rule.key } : { kind: 'skip', reason: 'checkbox, not a text question', key: rule.key };
   }
+  // A box that must be ticked can't be "left unticked": whether to tick it is theirs to decide.
+  if (answer.kind === 'check' && !answer.value && field.required) return { kind: 'unknown', reason: 'must be ticked, and their answer is no', key: rule.key };
   // A rule may produce an option for a select; make sure it exists verbatim.
   if (answer.kind === 'option' && !field.options?.includes(answer.value)) {
     return { kind: 'unknown', reason: `option "${answer.value}" not offered`, key: rule.key };
