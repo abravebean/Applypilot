@@ -163,8 +163,9 @@ describe('every page', () => {
   it('on a phone, the main menu fits on screen at the top, the job fit report as a plain link', async () => {
     const { page, clean } = await open(browser, '/', 'phone');
     await listReady(page);
-    const width = page.viewportSize()!.width;
-    for (const name of ['Jobs', 'Companies', 'My jobs', 'Job fit report']) {
+    const width = 360; // a small Android phone
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of ['Jobs', 'Companies', 'My jobs', 'Job fit report', 'Feedback']) {
       const box = (await page.locator('header.top nav a', { hasText: name }).first().boundingBox())!;
       expect(box.y, name).toBeLessThan(140);
       expect(box.x, name).toBeGreaterThanOrEqual(0);
@@ -293,7 +294,7 @@ describe('site icon', () => {
     await clean();
   });
 
-  it('the feedback form is linked from the header and posts by email, with no script, and the privacy page says so', async () => {
+  it('the feedback form is linked from the header and posts by email, with no outside script, and the privacy page says so', async () => {
     const { page, clean } = await open(browser, '/');
     await page.locator('header nav a', { hasText: 'Feedback' }).click();
     await page.waitForURL(/\/feedback\/$/);
@@ -305,5 +306,36 @@ describe('site icon', () => {
     await page.goto(`${base()}/privacy/`);
     expect((await page.locator('#feedback + p').textContent()) ?? '').toContain('FormSubmit');
     await clean();
+  });
+
+  it('feedback thanks you at once, says "Sent" only when it is, and falls back to the plain form post', async () => {
+    for (const works of [true, false]) {
+      const { page } = await open(browser, '/feedback/', 'phone');
+      let answer = () => {};
+      const held = new Promise<void>((r) => (answer = r));
+      let sent: Record<string, string> = {};
+      let posts = 0;
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      await page.route('https://formsubmit.co/**', async (route) => {
+        const q = route.request();
+        if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+        if (!q.url().includes('/ajax/')) {
+          posts++;
+          return route.fulfill({ contentType: 'text/html', body: 'plain post' });
+        }
+        sent = q.postDataJSON() as Record<string, string>;
+        await held;
+        return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ success: String(works) }) });
+      });
+      await page.fill('#fb-msg', 'The menu is great');
+      await page.click('form.feedback button');
+      expect(await page.locator('#fb-done').isVisible()).toBe(true); // before the service has answered
+      expect(await page.locator('#fb-status').textContent()).not.toContain('Sent');
+      answer();
+      if (works) await expect.poll(() => page.locator('#fb-status').textContent()).toContain('Sent');
+      else await expect.poll(() => page.locator('body').textContent()).toBe('plain post');
+      expect(sent['message']).toBe('The menu is great');
+      expect(posts).toBe(works ? 0 : 1);
+    }
   });
 });
