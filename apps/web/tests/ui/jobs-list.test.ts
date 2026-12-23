@@ -422,6 +422,29 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('phone: a quick filter far along the row works, and the row stays where it was swiped', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    const row = page.locator('.qchips');
+    await page.locator('[data-quick="pay"]').scrollIntoViewIfNeeded();
+    const at = await row.evaluate((e) => e.scrollLeft);
+    expect(at).toBeGreaterThan(50);
+    await page.locator('[data-quick="pay"]').tap();
+    await expect.poll(() => page.locator('[data-quick="pay"]').getAttribute('aria-pressed')).toBe('true');
+    expect(Math.abs((await row.evaluate((e) => e.scrollLeft)) - at)).toBeLessThan(5);
+    await clean();
+  });
+
+  it('keyboard: focus stays on the quick filter just pressed', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.focus('[data-quick="remote"]');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.locator('[data-quick="remote"]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.quick)).toBe('remote');
+    await clean();
+  });
+
   it('Degree filter: "I have this degree" shows jobs asking for that or less, and keeps unreadable ones under a labeled box', async () => {
     const { page, clean } = await open(browser, '/');
     const all = await listReady(page);

@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Quick filters on phones.** Remote, Entry level, No experience and the others are now one row you can swipe under the search box. Search takes less room, so jobs still start on the first screen.
 - **About 14,000 jobs are now in the right category.** Behavior, MRI and other healthcare technicians were listed under Engineering, and thousands of jobs such as general manager, pipe layer, nanny and photographer were under Other. Financial analysts are now under Finance.
 - "General application" and "expression of interest" posts are no longer listed as jobs.
 - **Pay shows on about 3,000 more jobs.** Many hourly jobs write "Pay range: $20 – $24" without saying "per hour". Those now show as hourly pay. When it could mean thousands ("$55 – $65"), the job still says pay isn't listed.

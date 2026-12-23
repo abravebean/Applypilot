@@ -166,8 +166,11 @@ describe('every page', () => {
     }
     const lab = page.locator('header.top nav a.nav-lab');
     expect(await lab.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
-    // Search comes first; quick filters wait behind the Filters button, and the first job is on the first screen.
-    expect(await page.locator('.qchip').first().isVisible()).toBe(false);
+    // Search, then quick filters in one row to swipe, and the first job is still on the first screen.
+    const tops = await page.locator('.qchip').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThan(5);
+    expect(new Set(tops).size).toBe(1);
+    expect(await overflowsX(page)).toBe(false);
     expect((await page.locator('.row-link').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
     await lab.click();
     await page.waitForURL(/\/lab\//);
