@@ -23,6 +23,7 @@ import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
 import { toJobs } from './to-job.ts';
+import { typicalPay } from './typical-pay.ts';
 import {
   DEFAULT_FILTERS,
   encodeIndex,
@@ -117,10 +118,12 @@ writeFileSync(
   // `build` lets the post-deploy check wait until Pages serves this build's files.
   JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID }),
 );
+const typicalOf = typicalPay(jobs);
 for (const j of indexed) {
+  const typical = typicalOf(jobOf.get(j.id)!);
   writeFileSync(
     join(out, 'd', `${j.id}.json`),
-    JSON.stringify({ ...jobOf.get(j.id)!, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen }),
+    JSON.stringify({ ...jobOf.get(j.id)!, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) }),
   );
 }
 
@@ -427,7 +430,7 @@ write(
 <p><b>Problem.</b> Job seekers spend hours copying the same answers into forms and rewriting resumes, and AI tools that “tailor” a resume often invent experience. Job sites also collect a lot of personal data. ${NAME} set out to cut the busywork without inventing anything or collecting anyone's data.</p>
 <p><b>Architecture.</b> A nightly crawler on GitHub Actions reads public company job boards (respecting robots.txt and rate limits) and builds this static site on GitHub Pages behind Cloudflare. Resume matching, tailored PDFs and cover letters run in the visitor's browser in TypeScript, with a small language model (MiniLM, ONNX) running on the device; the list page never asks the server for per-job files, so the host can't learn who fits what. A Chrome extension (Manifest V3) fills company forms for the person to review. A separate local agent, packaged with Docker, ranks jobs, keeps a SQLite history, learns interview odds from logged results with a Beta-Binomial model, and uses Claude only as an advisor whose quotes must match the resume word for word.</p>
 <p><b>Results.</b> ${fmt(jobs.length)} open jobs from ${fmt(companies.size)} companies, refreshed daily; no accounts and no personal data stored. Every tailored line traces word for word to the person's resume, and a check refuses any line that doesn't. Measured honestly: on 45 held-out pairs labelled by a person, the on-device proof matcher scored 0.50 AUC (a coin flip on look-alikes), so it only suggests and never decides. A Claude-based judge in the local agent scored 0.99 AUC (43 of 45 right) on the same pairs; it advises and never changes what is sent.</p></section>
-<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR, Breezy HR, Personio, Gem, Teamtailor, JazzHR and Workday) and lists open roles posted in the last ${MAX_AGE_DAYS} days, leaving out older listings the company keeps up, template or test postings, postings that link anywhere but the company's own job system, postings with common scam signs (such as asking you to message on WhatsApp, pay a fee or for training, buy gift cards, reship packages, take pay in crypto, or send a resume to a personal Gmail address), and unpaid or volunteer roles. The list of companies comes from public, community-kept job lists and Common Crawl's free public web index. A job disappears from ${NAME} once the company takes it down, or once it's more than ${MAX_AGE_DAYS} days old. Each listing links to the company's own posting, and you always apply on the company's site. City locations, used for “within 25 miles”, come from <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and US ZIP codes; distances are in a straight line and worked out in your browser.</p>
+<h2>Where the jobs come from</h2><p>Every day ${NAME} reads the public job boards of ${fmt(companies.size)} companies (on Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR, Breezy HR, Personio, Gem, Teamtailor, JazzHR and Workday) and lists open roles posted in the last ${MAX_AGE_DAYS} days, leaving out older listings the company keeps up, template or test postings, postings that link anywhere but the company's own job system, postings with common scam signs (such as asking you to message on WhatsApp, pay a fee or for training, buy gift cards, reship packages, take pay in crypto, or send a resume to a personal Gmail address), and unpaid or volunteer roles. The list of companies comes from public, community-kept job lists and Common Crawl's free public web index. A job disappears from ${NAME} once the company takes it down, or once it's more than ${MAX_AGE_DAYS} days old. Each listing links to the company's own posting, and you always apply on the company's site. City locations, used for “within 25 miles”, come from <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and US ZIP codes; distances are in a straight line and worked out in your browser. “Similar jobs pay” on a job page is the middle half of what companies state for the same title and level, one figure per company, and is shown only when at least five say.</p>
 <h2 id="scams">How we keep scams out</h2><p>We work hard to keep fake jobs off ${NAME}:</p><ul>
 <li><strong>Real companies only.</strong> Jobs come from the public job boards of real employers. Every listing links to the company's own posting, never a third-party site.</li>
 <li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down.</li>
@@ -566,7 +569,7 @@ write(
     path: '/terms/',
     body: `<article class="wrap narrow prose"><h1>Terms</h1><p class="muted">Effective ${esc(today)}</p>
 <h2>The service</h2><p>${NAME} lists job openings that companies publish on their public job boards and links to each company's own posting. ${NAME} is not the employer, is not an employment agency, does not make hiring decisions, and does not decide who sees which job. Rankings are computed in your browser from the resume you give it, to help you sort jobs; they are suggestions, not judgments about you. Tailored resumes and cover letters are built in your browser only from lines on the resume you give it; check them before you send them, since you are responsible for what you submit to an employer.</p>
-<h2>Accuracy</h2><p>Listings are refreshed daily but can be out of date. Pay, location and other details are what the employer posted; always check the company's posting before applying. ${NAME} is provided “as is” without warranties of any kind.</p>
+<h2>Accuracy</h2><p>Listings are refreshed daily but can be out of date. Pay, location and other details are what the employer posted; “Similar jobs pay” is what other companies’ postings for the same title and level state, not this employer’s offer; always check the company's posting before applying. ${NAME} is provided “as is” without warranties of any kind.</p>
 <h2>Acceptable use</h2><p>Don't use ${NAME} to scrape, resell or bulk-download the listings, to overload the site, or for any unlawful purpose.</p>
 <h2>Employers and content owners</h2><p>Each listing remains the property of its employer. To have a listing corrected or removed, see <a href="${BASE}bot/#removal">removal requests</a>.</p>
 <h2>Liability</h2><p>To the extent the law allows, ${NAME} is not liable for any loss arising from use of the site or reliance on any listing.</p>
