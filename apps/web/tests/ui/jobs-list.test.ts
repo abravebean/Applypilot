@@ -227,6 +227,25 @@ describe('jobs list', () => {
     expect(await page.locator('#chips').textContent()).toContain('Dallas, TX');
   });
 
+  it('a misspelled search is offered put right, typed or from a link, and only when that finds something', async () => {
+    const { page, clean } = await open(browser, '/?q=softwear+enginer');
+    expect(await listReady(page)).toBe(0);
+    const offer = page.locator('[data-respell]');
+    expect(await offer.textContent()).toBe('software engineer');
+    await offer.click();
+    expect(await listReady(page)).toBeGreaterThan(20);
+    expect(await page.locator('#q').inputValue()).toBe('software engineer');
+    expect(await offer.count()).toBe(0);
+    await page.fill('#q', 'regsitered nurse');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => offer.textContent()).toBe('registered nurse');
+    await page.fill('#q', 'zzzzqqq');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => offer.count()).toBe(0);
+    expect(await listReady(page)).toBe(0);
+    await clean();
+  });
+
   it('State filter: pick Texas, the count and every row follow; the link restores it; remote US jobs only when asked', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);

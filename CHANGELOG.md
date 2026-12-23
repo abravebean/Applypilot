@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Misspelled searches get a "Did you mean".** "softwear enginer" finds nothing, so the site offers "software engineer" with its number of jobs.
 - **Keep looking from any job.** Each job page links to more jobs like it, such as "More Registered Nurse jobs near Dallas, TX".
 - **See what similar jobs pay.** A job page now shows what companies hiring for the same title and level say they pay, in that state when enough of them do. It also helps on jobs that don't list pay.
 - **Your first visit asks "Where do you want to work?"** Type a city ("Dallas") or a state ("Texas"). A city includes the towns within 25 miles. A misspelled city now says it can't be found.
