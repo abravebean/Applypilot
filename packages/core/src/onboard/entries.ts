@@ -65,6 +65,7 @@ const CITY_ST = `[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+(?: [A-Z\\u00C0-
 const IS_CITY = new RegExp(`^${CITY_ST}(?:\\s*\\((?:[Rr]emote|[Hh]ybrid|[Oo]n-?site)\\))?$`);
 const ENDS_WITH_CITY = new RegExp(`^(.+?),\\s*(${CITY_ST}|[Rr]emote|REMOTE|[Hh]ybrid|HYBRID)$`);
 const ENDS_WITH_REMOTE = /^(.+?)\s*\((remote|hybrid)\)$/i;
+const ENDS_WITH_BRACKET = /^(.+?)\s*\(([^()]+)\)$/;
 const RUNS_INTO_CITY = /\s([A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\s*[A-Z]{2})$/;
 // "Registered Nurse, ER" and "Acme Corp Austin, TX" have the shape of "San Francisco, CA" but are not cities.
 const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(',')[0]!);
@@ -109,7 +110,7 @@ export function roleHeader(header: string): RoleHeader {
       parts.splice(i, 1);
       continue;
     }
-    const m = p.match(ENDS_WITH_REMOTE) ?? p.match(ENDS_WITH_CITY);
+    const m = p.match(ENDS_WITH_REMOTE) ?? p.match(ENDS_WITH_CITY) ?? p.match(ENDS_WITH_BRACKET);
     if (m && (REMOTE.test(m[2]!) || isCity(m[2]!))) {
       location = m[2]!;
       parts[i] = m[1]!.trim();

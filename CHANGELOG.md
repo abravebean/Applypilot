@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Resumes saved as PDF from Word read right.** Their bullet points were not recognized, which mixed up the jobs.
 - **More resume designs read right**: section names in the margin, spaced-out letters, tables, icons and side-by-side sections.
 - **Search by the name you use.** "Warehouse worker", "bank teller" or "teacher's aide" also find what employers call the job.
 - **Share a job** from its page, and add the site to your phone's home screen like an app.

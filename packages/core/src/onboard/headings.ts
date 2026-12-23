@@ -8,7 +8,8 @@ import { findDates, hasRange } from './dates.ts';
  */
 
 // Word's "o" and numbered points ("1.", "2)") are bullets too; "o" only before a space, a number only before a word.
-export const BULLET = /^(?:[•●▪◦‣∙·*\-–—■□◆◇❖➢➤►▸▹→⁃✓✔★○◉➔»]|o(?= )|\d{1,2}[.)](?= +[A-Za-z]))\s*/;
+/** The marks lists use. The last few are Word's own bullets, which a PDF made by Word gives as private characters. */
+export const BULLET = /^(?:[\uF0B7\uF0A7\uF0D8\uF0FC\uF076\uF0A8\uF071\uF06E\uF06C•●▪◦‣∙·*\-–—■□◆◇❖➢➤►▸▹→⁃✓✔★○◉➔»]|o(?= )|\d{1,2}[.)](?= +[A-Za-z]))\s*/;
 
 const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement|overview)( of qualifications| statement)?$|^(about( me)?|who i am|introduction|career objective|summary of qualifications|qualifications (summary|profile)|research interests?|professional background summary)$/, 'summary'],

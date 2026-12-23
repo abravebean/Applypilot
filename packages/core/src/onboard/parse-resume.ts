@@ -100,6 +100,11 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
     const ys = [...byY.keys()].sort((a, b) => b - a);
     const rows = datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys);
     // "Education | Skills | Languages" side by side at the foot of the page: each is read whole, after what stands above.
+    for (const mark of WINGDINGS) {
+      // Older Word PDFs give the bullet as the letter its symbol font draws it from ("§", "Ø"): the same one alone at the start of several lines.
+      const marked = rows.filter((row) => row.length > 1 && row[0]!.str.trim() === mark);
+      if (marked.length > 1) for (const row of marked) row[0] = { ...row[0]!, str: '•' };
+    }
     const foot = sideBySide(rows);
     if (foot) {
       flush();
@@ -143,6 +148,7 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
 /** Little pictures beside contact details and dates (an envelope, a pin, a calendar). Icon fonts use the private range; Word's own bullets there stay. */
 const ICON = /(?:[\u{1F000}-\u{1FAFF}\u2302\u2706\u2709\u260E\u260F\u{E000}-\u{F075}\u{F077}-\u{F0A6}\u{F0A9}-\u{F0B6}\u{F0B8}-\u{F0D7}\u{F0D9}-\u{F0FB}\u{F0FD}-\u{F8FF}]\uFE0F?\s*)+/gu;
 
+const WINGDINGS = ['§', 'Ø', 'ü', 'Ÿ', '¨', 'v', 'q', 'n', 'l'];
 const MONTH_YEAR = '(?:[A-Z][a-z]{2,8}\\.? \\d{4}|\\d{1,2}/\\d{2,4}|\\d{4})';
 const OPEN_DATES = new RegExp(`^${MONTH_YEAR}\\s*[–—-](?:\\s*[A-Z][a-z]{2,8}\\.?)?$`);
 const DATES_ALONE = new RegExp(`^${MONTH_YEAR}\\s*[–—-]\\s*(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow)$`);
@@ -289,8 +295,13 @@ function joined(lines: PdfLine[]): ResumeLine[] {
   const edge = Math.max(0, ...lines.map((l) => l.end));
   // One long line alone doesn't show where the column ends: in a sidebar's list it is only the longest entry.
   const known = lines.filter((l) => !l.cells && l.end > edge - 20).length > 1;
+  // Where the rest of a point stands under its first word, a line back at the bullet's own edge is something new.
+  const rest = (l: PdfLine, next?: PdfLine) => !!next && BULLET.test(l.text) && !BULLET.test(next.text) && next.x > l.x + 4 && next.x < l.x + 45;
+  const hangs = lines.some((l, i) => rest(l, lines[i + 1]));
   return lines.map(({ end: _, ...line }, i) => {
     const before = lines[i - 1];
+    if (before && DATES_ALONE.test(line.text)) return line;
+    if (before && hangs && line.x < (BULLET.test(before.text) ? before.x + 4 : before.x - 4)) return line;
     if (!before || before.cells || line.cells || before.size !== line.size || BULLET.test(line.text) || before.text.length < 25 || headingOf(line)) return line;
     // Further right than a line that is no bullet: a point under it, not the rest of it.
     if (!BULLET.test(before.text) && line.x > before.x + 4) return line;
@@ -308,7 +319,12 @@ function lineOf(row: PdfItem[]): PdfLine {
     const bare = row.map((r, i) => (i ? r : { ...r, str: r.str.replace(/^[★☆✦✪⭐]\s*/, '') })).filter((r) => r.str.trim());
     if (bare.length && headingOf({ text: collapse(bare.map((r) => r.str).join(' ')) })) return lineOf(bare);
   }
-  const text = collapse(row.map((r) => r.str).join(' '));
+  // Small capitals ("E" + "XPERIENCE") and a word half in bold are drawn in pieces that touch: no space goes between.
+  const touches = (r: PdfItem, i: number) => {
+    const before = row[i - 1];
+    return !!before && before.width > 0 && Math.abs(r.x - (before.x + before.width)) < 0.1 * Math.max(before.size, r.size);
+  };
+  const text = collapse(row.map((r, i) => (touches(r, i) ? r.str : ` ${r.str}`)).join(''));
   const cells: string[] = [];
   let cell = '';
   row.forEach((r, i) => {
@@ -317,7 +333,7 @@ function lineOf(row: PdfItem[]): PdfLine {
       cells.push(collapse(cell));
       cell = '';
     }
-    cell += ` ${r.str}`;
+    cell += touches(r, i) ? r.str : ` ${r.str}`;
   });
   cells.push(collapse(cell));
   const size = Math.round(Math.max(...row.map((r) => r.size)));
@@ -373,6 +389,14 @@ const slug = (s: string) =>
     .slice(0, 24) || 'item';
 
 // ------------------------------------------------------------------ parsing
+
+/** A name that isn't on top (a sidebar read first, a table's second cell) is still by far the biggest line: it goes first. */
+function nameFirst(lines: ResumeLine[]): ResumeLine[] {
+  const top = lines.reduce<ResumeLine | null>((a, l) => (l.size > (a?.size ?? 0) ? l : a), null);
+  if (!top || lines[0] === top || lines.some((l) => l !== top && l.size * 1.25 > top.size)) return lines;
+  if (!/^\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,3}$/u.test(top.text) || headingOf(top) || looksLikeTitle(top.text) || DOC_TITLE.test(top.text)) return lines;
+  return [top, ...lines.filter((l) => l !== top)];
+}
 
 /** Splits a list on commas, semicolons, bars and bullets (or spaced slashes, when there are only those) that are outside brackets, so "Office (Word, Excel)" stays whole. */
 export function splitOutsideParens(s: string): string[] {
@@ -500,7 +524,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
   const phone = (all.match(PHONE_ABROAD) ?? all.match(PHONE))?.[0]?.trim() ?? '';
   const linkedin = all.match(LINKEDIN)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
   const github = all.match(GITHUB)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
-  const { head, runs } = sectionsOf(lines);
+  const { head, runs } = sectionsOf(nameFirst(lines));
   const layout: NonNullable<MasterResume['sections']> = [];
 
   // The name is the biggest line of the header that isn't a document title ("Curriculum Vitae"), contact line or link.
