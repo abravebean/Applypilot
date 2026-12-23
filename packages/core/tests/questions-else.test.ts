@@ -179,3 +179,39 @@ describe('answers that depend on the options or on how the question is turned', 
     expect(answerField(box('Expected annual salary (USD)'), ctx)).toMatchObject({ value: '70000' });
   });
 });
+
+describe('jobs outside the US', () => {
+  const answered = (label: string, places?: string[], over = {}) => answerField(yn(label), places ? { ...contextOf(over), places } : contextOf(over)).kind === 'option';
+  const HERE = 'Are you legally authorized to work in the country where the job is located?';
+
+  it('answers "this country" only for a job in the US', () => {
+    expect(answered(HERE)).toBe(true); // the page doesn't say where
+    expect(answered(HERE, ['Remote'])).toBe(true);
+    expect(answered(HERE, ['Austin, TX'])).toBe(true);
+    expect(answered(HERE, ['Remote, US or Canada'])).toBe(true);
+    expect(answered(HERE, ['Toronto, Ontario, Canada'])).toBe(false);
+    expect(answered(HERE, ['London, UK'])).toBe(false);
+    expect(answered(HERE, ['San Francisco, CA; Toronto, Canada'])).toBe(false);
+    expect(answered(HERE, ['San Francisco, CA', 'Berlin, Germany'])).toBe(false);
+    expect(answered('Do you require visa sponsorship?', ['Lahore, Pakistan'])).toBe(false);
+    expect(answered('Are you authorized to work in the US?', ['London, UK'])).toBe(true);
+    expect(answered('Are you at least 18 years old?', ['London, UK'])).toBe(true);
+  });
+
+  it('a dollar salary is not an answer in another currency', () => {
+    const pay = (label: string, places: string[]) => answerField(box(label), { ...ctx, places }).kind;
+    expect(pay('What are your salary expectations?', ['Austin, TX'])).toBe('text');
+    expect(pay('What are your salary expectations?', ['Bangalore, India'])).toBe('unknown');
+    expect(pay('What are your salary expectations (USD)?', ['Bangalore, India'])).toBe('text');
+  });
+
+  it('a question naming another country is never answered from the US answer', () => {
+    expect(answered('Are you legally authorized to work in Czechia?')).toBe(false);
+    expect(answered('Are you willing to relocate to China?')).toBe(false);
+    expect(answered('This role is based in China. If you are outside of China now, are you open to relocate?')).toBe(false);
+    expect(answered('Are you willing to relocate to Austin, TX?')).toBe(true);
+    expect(answered('Are you willing to relocate?', ['London, UK'])).toBe(false);
+    // Not willing to move at all covers moving abroad too.
+    expect(answered('Are you willing to relocate?', ['London, UK'], { willingToRelocate: false })).toBe(true);
+  });
+});

@@ -77,7 +77,7 @@ export type FillPayload =
       ok: true;
       config: BotConfig;
       source: SourceName;
-      job: { id: string; title: string; company: string } | null;
+      job: { id: string; title: string; company: string; places: string[] } | null;
       appliedAt: string | null;
       resume: PayloadFile | null;
       coverLetter: { text: string; body: string; file: PayloadFile } | null;
@@ -115,7 +115,7 @@ export async function fillPayload(kv: KV, pageUrl: string): Promise<FillPayload>
   const url = greenhouseEmbed(pageUrl) ?? pageUrl;
   const matches = Object.values(await getJobs(kv)).filter((j) => samePosting(url, j.applyUrl) || samePosting(url, j.listingUrl));
   const job = matches.length === 1 ? matches[0]! : null;
-  const base = { ok: true as const, config, source: sourceOf(url, job), job: job && { id: job.id, title: job.title, company: job.company } };
+  const base = { ok: true as const, config, source: sourceOf(url, job), job: job && { id: job.id, title: job.title, company: job.company, places: job.locations } };
   const applied = job ? (await getApplications(kv))[job.id] : undefined;
   if (applied) return { ...base, appliedAt: applied.appliedAt, resume: null, coverLetter: null };
   let resume: PayloadFile | null = null;

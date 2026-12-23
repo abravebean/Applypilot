@@ -1,6 +1,6 @@
 import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, OPTION_SELECTOR, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -271,9 +271,11 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     return false;
   });
   for (const f of fields) if (f.combobox) f.options = await comboOptions(document.querySelector<HTMLInputElement>(`[data-aab-id="${f.id}"]`)!);
+  const shown = postedPlaces();
+  const ctx: AnswerContext = shown.length ? { ...input.ctx, places: shown } : input.ctx;
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
   for (const field of fields) {
-    let answer = answerField(field, input.ctx);
+    let answer = answerField(field, ctx);
     // Not covered by setup: what they answered to this same question before, if they asked to keep it.
     if (answer.kind === 'unknown' || (answer.kind === 'skip' && !answer.key)) answer = rememberedAnswer(field, input.remembered) ?? answer;
     if (answer.kind === 'skip') continue;

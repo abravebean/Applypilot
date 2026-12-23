@@ -288,6 +288,16 @@ describe('applyToForm (dry run)', () => {
     ]);
   }, 60_000);
 
+  it('leaves "the country where this job is located" to the person when the job is outside the US', async () => {
+    const { result } = await run('greenhouse-abroad.html');
+    expect(result.answers.map((a) => a.label)).toEqual(['First Name', 'Last Name', 'Are you legally authorized to work in the United States?']);
+    const reason = 'about work outside the US, and your answers are for the US';
+    expect(result.unanswered).toEqual([
+      { label: 'Are you legally authorized to work in the country where this job is located?', reason },
+      { label: 'Will you now or in the future require visa sponsorship?', reason },
+    ]);
+  }, 60_000);
+
   it('recognizes a closed posting', async () => {
     const { result } = await run('closed.html');
     expect(result).toMatchObject({ outcome: 'closed', reason: expect.stringMatching(/no longer available/i) });

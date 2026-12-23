@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -559,6 +559,7 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
 
     let wall = await detectWall(page);
     let fields = wall ? [] : await discoverFields(page);
+    let places = await page.evaluate(postedPlaces);
 
     // Job pages often show the description first, with an "Apply" link to the form.
     if (!wall && !looksLikeApplication(fields)) {
@@ -577,6 +578,8 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
         await declineCookies(page);
         wall = await detectWall(page);
         fields = wall ? [] : await discoverFields(page);
+        // The form page may not repeat where the job is; the posting it came from did.
+        places = [...new Set([...places, ...(await page.evaluate(postedPlaces))])];
       }
     }
     if (wall) {
@@ -589,7 +592,7 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
     }
 
     filling = true; // from here on, nothing the page tries to send leaves the machine (dry run)
-    const filled = await fillFields(page, fields, opts.ctx);
+    const filled = await fillFields(page, fields, { ...opts.ctx, places });
     result.answers.push(...filled.answers);
     result.unanswered.push(...filled.unanswered);
     result.tone = filled.tone ?? [];
