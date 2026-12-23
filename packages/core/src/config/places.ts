@@ -40,6 +40,7 @@ const ABROAD: Record<string, RegExp> = {
   AL: /\btirana\b/i,
   MD: /\bchisinau\b/i,
   MT: /\b(valletta|sliema)\b/i,
+  WA: /\b(perth|western australia|australia)\b/i,
 };
 
 /** Big cities boards often write with no state. Only names that mean one place to a US job seeker. */
@@ -91,7 +92,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function statesInPlace(place: string): string[] {
   if (REMOTE_IN.test(place)) return [];
-  if (/\bwashington,?\s*(d\.?\s?c\b|district of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|district of columbia)/gi, ', DC');
+  if (/\bwashington,?\s*(d\.?\s?c\b|dist(?:rict|\.) of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|dist(?:rict|\.) of columbia)/gi, ', DC');
   const saysUs = US_WORDS.test(place) || US_CODE.test(place);
   const byCode = STATES.filter(({ code, code1, code2 }) => {
     if (!saysUs && ABROAD[code]?.test(place)) return false;

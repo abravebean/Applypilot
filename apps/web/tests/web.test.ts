@@ -11,7 +11,6 @@ import {
   filtersFromQuery,
   filtersToQuery,
   formatPay,
-  hubOf,
   FLAG,
   jobType,
   noCounts,
@@ -59,13 +58,6 @@ describe('index file', () => {
     expect(file.companies).toEqual(['Hope Hospital', 'Acme']);
   });
 
-  it('city hubs only for one US state with a city in front', () => {
-    expect(hubOf('Austin, TX, United States', ['TX'])).toBe('Austin, TX');
-    expect(hubOf('Remote, TX', ['TX'])).toBe('');
-    expect(hubOf('US, TX, Austin', ['TX'])).toBe('');
-    expect(hubOf('Austin, TX; Dallas, TX', ['TX'])).toBe('Austin, TX');
-    expect(hubOf('Texas', ['TX'])).toBe('');
-  });
 });
 
 describe('filters', () => {

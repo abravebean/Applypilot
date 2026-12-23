@@ -14,7 +14,8 @@ import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByText, settleAbroad } from './abroad.ts';
-import { FLAG, hubOf, postingFlags, type Job } from './shared.ts';
+import { citiesIn } from './place.ts';
+import { FLAG, postingFlags, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -35,7 +36,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
   const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
-  const place = hubOf(location, j.states);
+  const place = citiesIn(location)[0] ?? '';
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
@@ -59,7 +60,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     skills: skillsOf(raw),
     yearsMin: j.yearsMin,
     place,
-    otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
+    otherPlaces: [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))],
     firstSeen: j.firstSeen,
     ...(flags | typeFlags ? { flags: flags | typeFlags } : {}),
   };
