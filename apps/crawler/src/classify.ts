@@ -134,7 +134,30 @@ export function fieldOf(title: string): Field {
 /** Not a job: a board's template, or an open invitation to send a resume ("General Application", "Expression of Interest"). */
 const PLACEHOLDER =
   /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community))\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions)\W*$/i;
-export const isPlaceholder = (title: string): boolean => PLACEHOLDER.test(title);
+/** The same invitation anywhere in a title ("Clinical Roles - Join Our Talent Community", "Electrician - Future Openings"). */
+const INVITATION = new RegExp(
+  [
+    String.raw`\btalent (pool|community|network|pipeline|bank)\b`,
+    String.raw`\b(candidate|applicant|hiring) pool\b`,
+    String.raw`\b(general|open|spontaneous|speculative|unsolicited) (job |employment |interest |candidate |internship |resume )?(applications?|submissions?)\b`,
+    String.raw`\bgeneral (employment|(career )?interest|consideration|inquir(y|ies))\b`,
+    String.raw`\bexpressions? of interest\b`,
+    String.raw`\bfuture ((job|career|employment|teaching|open|role) )?(opportunit(y|ies)|openings?|positions?|roles?|consideration|interest|hiring|vacanc(y|ies))\b`,
+    String.raw`\b(don.?t|do not|didn.?t|cannot|can.?t|not) (see|find|seeing|finding)\b.*\b(roles?|jobs?|positions?|openings?|opportunit(y|ies)|vacanc(y|ies)|fits?|looking for|seat)\b`,
+    String.raw`\b(submit|send|share|upload|drop)( us)?( a copy of)? your (resume|cv)\b`,
+    String.raw`\bresume (drop|bank|submission)\b`,
+    String.raw`\bregister your interest\b`,
+    String.raw`\binterest form\b`,
+    String.raw`\bwait ?list\b`,
+  ].join('|'),
+  'i',
+);
+/** Someone who runs a talent pool or a waitlist has a real job. */
+const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
+/** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
+const ONLY_A_WAVE = /^\W*((come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?))\W*$/i;
+export const isPlaceholder = (title: string): boolean =>
+  ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 
 export const FIELD_LABELS: Record<Field, string> = {
   software: 'Software engineering',
