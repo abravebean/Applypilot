@@ -103,6 +103,8 @@ export function trustedUrl(seed: Seed, p: Posting): string | null {
     case 'hireology':
       // A dealer group's board links each job to the store's own page: the job's number is what must match.
       return h === 'careers.hireology.com' && u.pathname.split('/')[2] === p.sourceJobId ? u.href : null;
+    case 'paylocity':
+      return h === 'recruiting.paylocity.com' && u.pathname === `/recruiting/jobs/Details/${p.sourceJobId}` ? u.href : null;
     case 'workday':
       return h === seed.host?.toLowerCase() ? u.href : null;
   }

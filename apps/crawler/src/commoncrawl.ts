@@ -9,11 +9,24 @@ import { seedKey, type Seed } from './types.ts';
  */
 export const CC_DATA = 'https://data.commoncrawl.org';
 
-/** Index keys are hosts written backwards (SURT): "io,greenhouse,job-boards)/acme/jobs/1". */
-export const CC_PREFIXES = ['io,greenhouse,', 'co,lever,', 'com,ashbyhq,', 'com,workable,', 'com,recruitee,', 'com,bamboohr,', 'hr,breezy,', 'de,personio,jobs,', 'com,personio,jobs,', 'com,gem,jobs)', 'com,teamtailor,', 'com,applytojob,'];
-
-/** The board systems those prefixes stand for, as the crawler names them. */
-export const CC_SYSTEMS = ['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio', 'gem', 'teamtailor', 'jazzhr'] as const;
+/** Index keys are hosts written backwards (SURT): "io,greenhouse,job-boards)/acme/jobs/1". Per board system, as the crawler names it. */
+const PREFIXES_OF = {
+  greenhouse: ['io,greenhouse,'],
+  lever: ['co,lever,'],
+  ashby: ['com,ashbyhq,'],
+  workable: ['com,workable,'],
+  recruitee: ['com,recruitee,'],
+  bamboohr: ['com,bamboohr,'],
+  breezy: ['hr,breezy,'],
+  personio: ['de,personio,jobs,', 'com,personio,jobs,'],
+  gem: ['com,gem,jobs)'],
+  teamtailor: ['com,teamtailor,'],
+  jazzhr: ['com,applytojob,'],
+  paylocity: ['com,paylocity,recruiting)'],
+};
+export const CC_SYSTEMS = Object.keys(PREFIXES_OF) as Array<keyof typeof PREFIXES_OF>;
+export const ccPrefixes = (systems: readonly string[]): string[] => CC_SYSTEMS.filter((s) => systems.includes(s)).flatMap((s) => PREFIXES_OF[s]);
+export const CC_PREFIXES = ccPrefixes(CC_SYSTEMS);
 
 /**
  * Systems Common Crawl covers that have no board in the list yet and were not already looked for (`tried`), so a

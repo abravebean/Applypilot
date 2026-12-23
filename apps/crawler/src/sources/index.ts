@@ -266,7 +266,7 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
 }
 
 /** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
-export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60 } as const;
+export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10 } as const;
 
 /**
  * Fills in what a board's list leaves out from each job's own public page: once per job, a few per visit. `queue`
@@ -353,7 +353,7 @@ function divInside(html: string, open: RegExp): string {
  * A job's own page on JazzHR or Breezy HR. Both put schema.org JobPosting data in it for machines to read (the text,
  * posting day, job type and, when the company gives it, pay). A page without that still shows its text to visitors.
  */
-export function parseJobPage(html: string): Partial<Posting> {
+export function parseJobPage(html: string, visible = ''): Partial<Posting> {
   let data: JobPostingData | undefined;
   for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
@@ -364,7 +364,7 @@ export function parseJobPage(html: string): Partial<Posting> {
     }
   }
   const shown = () => divInside(html, /<div[^>]*(?:\bid=["']job-description["']|\bclass=["']description["'])[^>]*>/i);
-  const text = htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
+  const text = visible || htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
   const type = [data?.employmentType ?? []].flat()[0]?.toLowerCase().replace(/_/g, '-');
   const v = data?.baseSalary?.value;
   const [min, max, unit] = typeof v === 'object' && v ? [v.minValue ?? v.value, v.maxValue ?? v.value, v.unitText] : [v, v, undefined];
@@ -377,10 +377,10 @@ export function parseJobPage(html: string): Partial<Posting> {
 }
 
 /** Reads the job pages of a JazzHR or Breezy HR board. */
-async function readJobPages(seed: Seed, queue: Posting[], context: ReadContext): Promise<void> {
+async function readJobPages(seed: Seed, queue: Posting[], context: ReadContext, parse: (html: string) => Partial<Posting> = parseJobPage): Promise<void> {
   const get = async (url: string) => {
     const res = await context.http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' });
-    return parseJobPage(await res.text());
+    return parse(await res.text());
   };
   await readPages(seed, queue, context, (p) => p.url, get);
 }
@@ -754,6 +754,79 @@ async function hireology(seed: Seed, { http }: ReadContext): Promise<BoardRead> 
   return parseHireology({ data: all });
 }
 
+interface PaylocityList {
+  ModuleTitle?: string | null;
+  Jobs?: Array<{
+    JobId?: number;
+    JobTitle?: string;
+    LocationName?: string | null;
+    PublishedDate?: string | null;
+    IsInternal?: boolean | null;
+    IsRemote?: boolean | null;
+    /** For a remote job: 1 hybrid ("Hybrid Remote" on the page), otherwise fully remote. */
+    IndeedRemoteType?: number | null;
+    JobLocation?: { City?: string | null; State?: string | null; Country?: string | null } | null;
+  }>;
+}
+
+/**
+ * Paylocity's public careers page (`recruiting.paylocity.com/recruiting/jobs/All/<id>`): the page carries its list of
+ * jobs as data, with title, place, publishing date and link. The text is on each job's own page.
+ */
+export function parsePaylocity(html: string): BoardRead | null {
+  const raw = /window\.pageData\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/.exec(html)?.[1];
+  if (!raw) return null;
+  const data = JSON.parse(raw) as PaylocityList;
+  const postings: Posting[] = [];
+  for (const j of data.Jobs ?? []) {
+    if (!j.JobId || !j.JobTitle || j.IsInternal) continue;
+    const l = j.JobLocation ?? {};
+    const country = !l.Country || /^USA?$/i.test(l.Country) ? '' : l.Country;
+    const hybrid = j.IsRemote === true && j.IndeedRemoteType === 1;
+    const remote = j.IsRemote === true && !hybrid;
+    // A remote job's place is often a made-up one ("Remote Worker - N/A"): only its city and state count.
+    const place = [l.City?.trim(), l.State?.trim(), country].filter(Boolean).join(', ') || (remote ? '' : (j.LocationName?.trim() ?? ''));
+    const locations = [...(place ? [hybrid ? `${place} (hybrid)` : place] : hybrid ? ['United States (hybrid)'] : []), ...(remote ? [`Remote (${country || 'United States'})`] : [])];
+    const date = j.PublishedDate ? new Date(j.PublishedDate) : null;
+    postings.push({
+      sourceJobId: String(j.JobId),
+      title: j.JobTitle,
+      locations,
+      description: '',
+      url: `https://recruiting.paylocity.com/recruiting/jobs/Details/${j.JobId}`,
+      listOnly: true,
+      postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+      ...(remote ? { remote: true } : {}),
+    });
+  }
+  return { company: data.ModuleTitle?.trim() || undefined, postings };
+}
+
+/** A job's own page: every section it shows (job type, description, requirements, pay notes), and the pay from its schema.org data. */
+export function parsePaylocityJob(html: string): Partial<Posting> {
+  const shown = divInside(html, /<div[^>]*\bclass=["']job-preview-details["'][^>]*>/i).replace(/<a\b[^>]*apply-link-marker[\s\S]*?<\/a>/gi, '');
+  return parseJobPage(html, htmlToText(shown).trim());
+}
+
+async function paylocity(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const url = `https://recruiting.paylocity.com/recruiting/jobs/All/${encodeURIComponent(seed.slug)}`;
+  let html: string;
+  try {
+    html = await (await context.http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' })).text();
+  } catch (err) {
+    // A careers page that is gone sends visitors to "job not found".
+    if (err instanceof HttpError && err.status >= 300 && err.status < 400) throw new HttpError(404, url, 'no such Paylocity careers page');
+    throw err;
+  }
+  const read = parsePaylocity(html);
+  if (!read) throw new HttpError(404, url, 'not a Paylocity careers page');
+  const cutoff = new Date(context.now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString();
+  // Newest first, and none for listings too old to show, which are not kept either.
+  read.postings = read.postings.filter((p) => !p.postedAt || p.postedAt >= cutoff).sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
+  await readJobPages(seed, read.postings, context, parsePaylocityJob);
+  return read;
+}
+
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
   greenhouse,
   lever,
@@ -768,6 +841,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   teamtailor,
   jazzhr,
   hireology,
+  paylocity,
   workday,
 };
 
@@ -801,6 +875,8 @@ export function hostOf(seed: Seed): string {
       return 'applytojob.com';
     case 'hireology':
       return 'api.hireology.com';
+    case 'paylocity':
+      return 'recruiting.paylocity.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }

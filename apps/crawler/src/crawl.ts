@@ -224,6 +224,8 @@ export function probeUrl(seed: Seed): string {
       return `https://${s}.applytojob.com/apply`;
     case 'hireology':
       return `https://api.hireology.com/v2/public/careers/${s}?page_size=100&page=1`;
+    case 'paylocity':
+      return `https://recruiting.paylocity.com/recruiting/jobs/All/${s}`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
