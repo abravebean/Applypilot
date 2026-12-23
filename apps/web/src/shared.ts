@@ -348,14 +348,20 @@ export const daysAgo = (posted: string, today: string) => (posted ? Math.max(0, 
 
 /** Lower-case words of a query; a job matches when every word is in its title, company, location or the skills it asks for. */
 // Letters and digits in any script, so "日本語" or "café" is searched for, not dropped.
-const words = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+|\.+$/g, '')).filter((w) => w.length > 0);
-/** Search text, lower-cased once per job and remembered (filtering runs on every keystroke). */
-const HAY = new WeakMap<Job, string>();
+const words = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+(?!net$)|\.+$/g, '')).filter((w) => w.length > 0);
+/** "$23/hr" is pay, not the HR department. */
+const HOURLY = /(?:\/|\bper )\s?hrs?\b|\d\s?hrs?\b/gi;
+/**
+ * Search text, made once per job and remembered (filtering runs on every keystroke): its words with one space before
+ * and after each, the title's first. `title` is where the title's end.
+ */
+const HAY = new WeakMap<Job, { text: string; title: number }>();
 const haystack = (j: Job) => {
   let h = HAY.get(j);
   if (h === undefined) {
     // State names too, so "nurse dallas texas" finds "Dallas, TX".
-    h = `${j.title} ${j.company} ${j.location} ${j.otherPlaces.join(' ')} ${j.states.map((s) => `${s} ${STATE_NAMES[s] ?? ''}`).join(' ')}`.toLowerCase();
+    const title = ` ${words(j.title.replace(HOURLY, ' ')).join(' ')} `;
+    h = { title: title.length - 1, text: `${title}${words(`${j.company} ${j.location} ${j.otherPlaces.join(' ')} ${j.states.map((s) => `${s} ${STATE_NAMES[s] ?? ''}`).join(' ')}`).join(' ')} ` };
     HAY.set(j, h);
   }
   return h;
@@ -450,8 +456,22 @@ export function titleRank(title: string, q: string): number {
 }
 /** The word is in the job's title, company or place (or is a short form of words there). */
 const inListing = (j: Job, w: string) => {
-  const h = haystack(j);
-  return h.includes(w) || (SYNONYMS[w]?.some((s) => h.includes(s)) ?? false);
+  const { text } = haystack(j);
+  // A short form is that word only ("ux" is not in "Luxury", "it" not in "Item"). Other words match from their start,
+  // as they are typed; a long one also inside another ("sitter" in "Babysitter", but not "dog" in "Datadog").
+  const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : text.includes(` ${w}`) || (w.length >= 5 && text.includes(w));
+  return own || (SYNONYMS[w]?.some((s) => text.includes(` ${s}`)) ?? false);
+};
+/** How well a word matches the job's title: 1 as a word of its own, less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
+const inTitle = (j: Job, w: string): number => {
+  const { text, title } = haystack(j);
+  const at = (s: string) => {
+    const i = text.indexOf(s);
+    return i >= 0 && i < title;
+  };
+  if (at(` ${w} `) || at(` ${w}s `) || (w.endsWith('s') && at(` ${w.slice(0, -1)} `))) return 1;
+  if (SYNONYMS[w]?.some((s) => at(` ${s}`))) return 0.6;
+  return at(` ${w}`) ? 0.4 : at(w) ? 0.25 : 0;
 };
 
 /** For each skill, the skills that count as having it: a posting asking for a Class A CDL asks for a CDL. */
@@ -469,10 +489,14 @@ interface Query { q: string; words: string[]; skills: Map<string, NamedSkills>; 
 const NOT_FOUND = 0;
 /** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'job', 'jobs', 'near', 'of', 'or', 'position', 'positions', 'the', 'to', 'with']);
 function readQuery(q: string): Query {
   const known = queries.find((x) => x.q === q);
   if (known) return known;
-  const qw = words(q);
+  // "Nurse jobs in Dallas" asks for a nurse and Dallas: the small words are in no listing's way.
+  const all = words(q);
+  const said = all.filter((w) => !SMALL_WORDS.has(w));
+  const qw = said.length ? said : all;
   const skills = new Map<string, NamedSkills>();
   const add = (name: string, covered: string[]) => {
     for (const w of covered) {
@@ -539,7 +563,7 @@ const queryOk = (j: Job, f: Filters, qw: string[]) => {
 export const SYNONYMS: Record<string, string[]> = {
   rn: ['registered nurse'], lpn: ['licensed practical nurse'], lvn: ['licensed vocational nurse'], cna: ['nursing assistant', 'nurse aide'],
   np: ['nurse practitioner'], pa: ['physician assistant'], ma: ['medical assistant'], cnc: ['machinist'],
-  swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer'],
+  swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer', 'devops', 'development'],
   pm: ['product manager', 'project manager', 'program manager'], qa: ['quality assurance', 'test', 'quality'], sdet: ['test', 'quality'],
   ux: ['user experience', 'product design'], ui: ['user interface'], hr: ['human resources', 'people'], it: ['information technology'],
   ml: ['machine learning'], ai: ['artificial intelligence', 'machine learning'], sre: ['site reliability'], devops: ['site reliability', 'platform engineer'],
@@ -783,7 +807,7 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   const age = daysAgo(j.posted, today);
   // No date, no freshness credit: an undated posting may be months old.
   const fresh = Number.isFinite(age) ? Math.max(0, 30 - age) / 30 : 0;
-  const titleHit = f.q && readQuery(f.q).words.every((w) => j.title.toLowerCase().includes(w)) ? 0.4 : 0;
+  const titleHit = f.q ? 0.4 * Math.min(...readQuery(f.q).words.map((w) => inTitle(j, w)), 1) : 0;
   // A job found only by a skill it asks for sits below every job whose title, company or place matched.
   const bySkill = f.q && !f.exact && skillsFoundBy(j, f.q).length > 0 ? -1.2 : 0;
   const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill;

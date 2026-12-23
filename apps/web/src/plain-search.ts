@@ -33,6 +33,9 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
     if (step) out.payMin = step;
   } else if (pay) return null; // "under $50k" has no filter: leave the whole search as typed
 
+  // "High paying jobs" with no number: $100k and up, shown as a filter the person can change.
+  if (!out.payMin && take(/ (?:high(?:est|er)?|well|good|best)[- ](?:pay(?:ing)?|paid)(?= )/i)) out.payMin = 100_000;
+
   if (take(/ (?:fully |100% )?(?:remote(?:ly)?|work(?:ing)? from home|wfh)(?= )/i)) out.workplaces = ['remote'];
   else if (take(/ hybrid(?= )/i)) out.workplaces = ['hybrid'];
   else if (take(/ (?:on-?site|in[- ]person)(?= )/i)) out.workplaces = ['onsite'];

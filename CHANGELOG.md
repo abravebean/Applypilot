@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Better search results.** "Dog" no longer finds Datadog, "ux" no longer finds Luxury, and "mechanic" shows mechanics first. "High paying" works too.
 - **A shorter "How it works".** Five steps, how we keep scams out and what we never do. The long answers fold open.
 - **Job pages that are quick to read.** You now see what the work is and what it asks for, with headings and lists, instead of a block of text about the company.
 - **"Fill with extension" on many more jobs.** Jobs on BambooHR, JazzHR, Breezy, Recruitee and Teamtailor now have the button too, with a resume tailored to the job.
