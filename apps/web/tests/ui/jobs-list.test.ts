@@ -129,6 +129,26 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('clearing the filters brings back the first list, order and numbers; a hidden job stays out of it', async () => {
+    const { page, clean } = await open(browser, '/');
+    const total = await listReady(page);
+    const numbers = () => page.locator('#filters label.opt:has(input[name="field"]) .n').allTextContents();
+    const [first, counts] = [await titles(page), await numbers()];
+    await page.click('[data-quick=remote]');
+    expect(await listReady(page)).toBeLessThan(total);
+    await expect.poll(numbers).not.toEqual(counts);
+    await page.click('[data-quick=remote]');
+    expect(await listReady(page)).toBe(total);
+    expect(await titles(page)).toEqual(first);
+    await expect.poll(numbers).toEqual(counts);
+    await page.locator('#rows [data-hide]').first().click();
+    await page.click('[data-quick=remote]');
+    await listReady(page);
+    await page.click('[data-quick=remote]');
+    expect(await listReady(page)).toBe(total - 1);
+    await clean();
+  });
+
   it('places, posted date and pay filters; "Clear all" resets them but keeps the sort', async () => {
     const { page, clean } = await open(browser, '/?sort=pay');
     const total = await listReady(page);
