@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- Fewer jobs from other countries slip into the US list.
 - **City searches find far more jobs.** 71,000 jobs whose place was written like "Austin, Texas" were missing from searches for that city.
 - **Search in Spanish.** "Cajero", "limpieza" or "chofer cerca de Houston" find the English postings.
 - Jobs should show up better in Google’s job search.
