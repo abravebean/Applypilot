@@ -1,0 +1,87 @@
+/**
+ * A crawled posting → the job the site shows. Reading a posting (its skills, flags and level) takes about 2 ms, and
+ * there are 260,000 of them, so the build reads each one once and shares the work between the machine's processors.
+ */
+import { availableParallelism } from 'node:os';
+import { Worker } from 'node:worker_threads';
+import { countryOf, fieldOf, levelFor, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { postedDay } from '@applypilot/crawler/src/store.ts';
+import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
+import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
+import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
+import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
+import { FLAG, hubOf, postingFlags, type Job } from './shared.ts';
+
+function skillsOf(raw: IndexedJob): string[] {
+  // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
+  // The index keeps only the first few kinds of work (encodeIndex); the job's own file keeps all.
+  const weight = askedSkills(raw.title, raw.description, [], raw.company);
+  const rank = (s: string) => (SKILL_KIND.get(s) === 'practice' ? 0 : 2) + (weight.get(s) ?? 0);
+  return postingSkills(raw.title, raw.description, raw.company).sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
+}
+
+export function toJob(raw: IndexedJob, day: string): Job {
+  // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
+  // not when its board is next read.
+  const locations = raw.locations.map(cleanLocation).filter(Boolean);
+  const country = countryOf(locations);
+  // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
+  const states = [...new Set(locations.flatMap(statesIn))].sort();
+  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
+  // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
+  const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
+  const place = hubOf(location, j.states);
+  // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
+  const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
+  // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
+  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0);
+  return {
+    id: j.id,
+    title: j.title,
+    company: j.company,
+    location,
+    moreLocations: Math.max(0, j.locations.length - 1),
+    states: j.states,
+    country: j.country,
+    workplace: j.workplace,
+    field: j.field,
+    level: levelFor(raw.title, j.yearsMin, noExperience),
+    pay: j.pay,
+    posted: postedDay(j, day) ?? '',
+    skills: skillsOf(raw),
+    yearsMin: j.yearsMin,
+    place,
+    otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
+    firstSeen: j.firstSeen,
+    ...(flags ? { flags } : {}),
+  };
+}
+
+/** Jobs handed to a worker at a time: few enough that only a small part of the postings is copied at once. */
+const BATCH = 1_000;
+
+/** `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that. */
+export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism()): Promise<Job[]> {
+  if (workers < 2) return raws.map((r) => toJob(r, day));
+  const batches: Job[][] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(workers, Math.ceil(raws.length / BATCH)) }, async () => {
+      const worker = new Worker(new URL('./to-job.worker.ts', import.meta.url));
+      try {
+        while (next * BATCH < raws.length) {
+          const n = next++;
+          batches[n] = await new Promise<Job[]>((done, failed) => {
+            worker.once('message', done).once('error', failed);
+            worker.postMessage({ raws: raws.slice(n * BATCH, (n + 1) * BATCH), day });
+          });
+          worker.removeAllListeners('error');
+        }
+      } finally {
+        await worker.terminate();
+      }
+    }),
+  );
+  return batches.flat();
+}

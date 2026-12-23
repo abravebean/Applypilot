@@ -55,14 +55,25 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function isCompanyBlurb(text: string, company = ''): boolean {
   if (/^[-•*·]/.test(text) || BLURB_HIRING.test(text)) return false;
   if (BLURB_START.test(text)) return true;
+  return aboutCompany(company).some((re) => re.test(text));
+}
+
+/** How a sentence about this employer starts. Kept for the last company asked about: a posting asks once per sentence. */
+let lastCompany: { company: string; starts: RegExp[] } | null = null;
+function aboutCompany(company: string): RegExp[] {
+  if (lastCompany?.company !== company) lastCompany = { company, starts: companyStarts(company) };
+  return lastCompany.starts;
+}
+function companyStarts(company: string): RegExp[] {
   let name = company.trim();
   while (COMPANY_SUFFIX.test(name)) name = name.replace(COMPANY_SUFFIX, '');
-  if (name.length < 3) return false;
+  if (name.length < 3) return [];
   const first = name.split(/\s+/)[0]!;
   const lead = String.raw`^(?:at |about |we(?:’|')re |we are )?`;
   // The whole name, with up to two more capitalised words ("Anduril Industries is ..."), or its first word alone.
-  if (new RegExp(`${lead}${escapeRe(name)}(?: [A-Z][\\w&.-]*){0,2}${BLURB_VERB}`, 'i').test(text)) return true;
-  return first.length >= 4 && new RegExp(`${lead}${escapeRe(first)}${BLURB_VERB}`, 'i').test(text);
+  const starts = [new RegExp(`${lead}${escapeRe(name)}(?: [A-Z][\\w&.-]*){0,2}${BLURB_VERB}`, 'i')];
+  if (first.length >= 4) starts.push(new RegExp(`${lead}${escapeRe(first)}${BLURB_VERB}`, 'i'));
+  return starts;
 }
 
 /**
