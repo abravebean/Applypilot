@@ -235,6 +235,11 @@ describe('site icon', () => {
     const text = await svg.text();
     expect(text).toContain('#2563eb');
     expect(text).toMatch(/<path[^>]*fill="#fff"/);
+    // On a phone's home screen: a name, a start page and icons that exist.
+    const manifest = await (await w.page.request.get(new URL((await w.page.locator('link[rel="manifest"]').getAttribute('href'))!, base()).href)).json();
+    expect(manifest).toMatchObject({ short_name: 'ApplyPilot', display: 'standalone', start_url: './' });
+    for (const i of manifest.icons) expect((await w.page.request.get(`${base()}/${i.src}`)).status(), i.src).toBe(200);
+    for (const s of manifest.shortcuts) expect((await w.page.request.get(`${base()}/${s.url}`)).status(), s.url).toBe(200);
     for (const [f, type] of [['favicon.ico', /icon/], ['apple-touch-icon.png', /png/]] as const) {
       const res = await w.page.request.get(`${base()}/${f}`);
       expect(res.status(), f).toBe(200);
