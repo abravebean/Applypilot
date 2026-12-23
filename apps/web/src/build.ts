@@ -69,8 +69,9 @@ const CONTACT = process.env.CONTACT_EMAIL ?? '';
 const REPO = process.env.REPO_URL ?? '';
 const NAME = 'ApplyPilot';
 // Feedback goes by email through FormSubmit (a plain form post, no script). After the first message
-// activates it, FormSubmit gives a random alias; set FEEDBACK_ID to it so the address leaves the page.
-const FEEDBACK_ACTION = `https://formsubmit.co/${process.env.FEEDBACK_ID || 'kodytran854@gmail.com'}`;
+// activated it, FormSubmit gave this alias for the owner's inbox: use it, never the address, which spam bots would read
+// off the page. FEEDBACK_ID replaces it.
+const FEEDBACK_ACTION = `https://formsubmit.co/${process.env.FEEDBACK_ID || '7482f4b73e53f73eed977befd6855980'}`;
 // The Chrome Web Store address of the extension, once it is listed.
 /** Optional "Continue with Google" on Add my resume: a Google OAuth web client ID. Unset = no Google anywhere. */
 const GOOGLE_CLIENT_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID ?? '') ? process.env.GOOGLE_CLIENT_ID! : '';
@@ -169,7 +170,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
+${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
