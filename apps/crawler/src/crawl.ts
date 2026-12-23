@@ -159,7 +159,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       id,
       board: key,
       ats: seed.ats,
-      company,
+      company: p.company?.trim() || company,
       title,
       locations,
       states: [...new Set(locations.flatMap(statesIn))].sort(),
@@ -170,13 +170,14 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
       ...(p.workType?.trim() ? { workType: p.workType.trim().slice(0, 60) } : {}),
       yearsMin: read ? read.yearsMin : extractYearsRequired(p.description),
-      skills: postingSkills(title, description, company),
+      skills: postingSkills(title, description, p.company?.trim() || company),
       description,
       url: trustedUrl(seed, p)!,
       postedAt: p.postedAt ?? old?.postedAt ?? null,
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,
+      ...(p.numbered ? { numbered: p.numbered } : {}),
       ...(p.listOnly === false ? { pageRead: today } : read ? { pageRead: read.pageRead } : {}),
     });
     if (p.order) order.set(jobs.at(-1)!, p.order);
@@ -221,6 +222,8 @@ export function probeUrl(seed: Seed): string {
       return `https://${s}.teamtailor.com/jobs.rss`;
     case 'jazzhr':
       return `https://${s}.applytojob.com/apply`;
+    case 'hireology':
+      return `https://api.hireology.com/v2/public/careers/${s}?page_size=100&page=1`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;

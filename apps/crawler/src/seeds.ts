@@ -51,6 +51,19 @@ const PATTERNS: Array<[Seed['ats'], RegExp]> = [
 const PERSONIO = /\b([a-z0-9][a-z0-9-]{0,62})\.jobs\.personio\.(de|com)\b/gi;
 const WORKDAY = /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([a-z0-9_-]+)/gi;
 
+/**
+ * Hireology numbers its jobs in the order they are posted. Numbers below this one were posted before November 2026
+ * and are never read: about 7 in 10 of its open listings, some from 2022.
+ */
+export const HIREOLOGY_FIRST_RECENT = 2_900_000;
+
+/** Hireology's boards that have a recent job, from the sitemap its careers site publishes (named in its robots.txt). */
+export function hireologySeeds(sitemap: string): Seed[] {
+  const boards = new Set<string>();
+  for (const m of sitemap.matchAll(/\/\/careers\.hireology\.com\/([a-z0-9][a-z0-9_-]{0,99})\/(\d+)\//gi)) if (Number(m[2]) >= HIREOLOGY_FIRST_RECENT) boards.add(m[1]!.toLowerCase());
+  return [...boards].map((slug) => ({ ats: 'hireology', slug }));
+}
+
 /** Every board linked from a piece of text, with the company name when the caller knows it. */
 export function seedsFromText(text: string, name?: string): Seed[] {
   const out: Seed[] = [];

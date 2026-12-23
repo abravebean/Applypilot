@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { CATALOG } from '@applypilot/core/discovery/catalog.ts';
 import { gunzipSync } from 'node:zlib';
 import { blocksFor, CC_DATA, missingCcSystems, seedsFromCdx } from '../src/commoncrawl.ts';
-import { mergeSeeds, SEED_LISTS, seedsFromListings, seedsFromText } from '../src/seeds.ts';
+import { mergeSeeds, SEED_LISTS, hireologySeeds, seedsFromListings, seedsFromText } from '../src/seeds.ts';
 import { seedKey, type Seed } from '../src/types.ts';
 import { readExclusions } from '../src/store.ts';
 
@@ -55,7 +55,7 @@ if (ccOnly) {
     }
   }
 }
-if (!ccOnly && !fromDir) lists.push(await jazzHrSeeds());
+if (!ccOnly && !fromDir) lists.push(await jazzHrSeeds(), await hireologySitemap());
 
 /**
  * JazzHR publishes its own sitemap of every open job (linked from the robots.txt of app.jazz.co and of each
@@ -80,6 +80,23 @@ async function jazzHrSeeds(): Promise<Seed[]> {
   return out;
 }
 
+/** Hireology's careers site lists every open job in the sitemap its robots.txt names. */
+async function hireologySitemap(): Promise<Seed[]> {
+  const out: Seed[] = [];
+  try {
+    const read = async (url: string) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    };
+    for (const m of (await read('https://careers.hireology.com/sitemap_index.xml')).matchAll(/<loc>(https:\/\/careers\.hireology\.com\/[^<]+)<\/loc>/g)) out.push(...hireologySeeds(await read(m[1]!)));
+  } catch (err) {
+    console.warn(`skipped Hireology sitemap: ${(err as Error).message}`);
+  }
+  console.log(`Hireology sitemap: ${new Set(out.map(seedKey)).size} boards with a recent job`);
+  return out;
+}
+
 let ccCrawls = Number(process.argv.includes('--commoncrawl') ? process.argv[process.argv.indexOf('--commoncrawl') + 1] : '1');
 let backfilled: string[] = [];
 if (backfillCrawls > 0) {
@@ -93,13 +110,15 @@ if (backfillCrawls > 0) {
   try {
     tried = JSON.parse(await readFile(markerFile ?? '', 'utf8')) as string[];
   } catch {}
+  // Its boards come from its sitemap, not Common Crawl: read right away when there are none, not only on Mondays.
+  if (!known.some((k) => k.ats === 'hireology')) lists.push(await hireologySitemap());
   backfilled = missingCcSystems(known, tried);
-  if (backfilled.length === 0) {
+  if (backfilled.length === 0 && lists.length === 0) {
     console.log('Common Crawl backfill: every system already has boards or was looked for; nothing to do.');
     process.exit(0);
   }
-  console.log(`Common Crawl backfill for: ${backfilled.join(', ')} (${backfillCrawls} crawls)`);
-  ccCrawls = backfillCrawls;
+  if (backfilled.length > 0) console.log(`Common Crawl backfill for: ${backfilled.join(', ')} (${backfillCrawls} crawls)`);
+  ccCrawls = backfilled.length > 0 ? backfillCrawls : 0;
 }
 if (!fromDir && ccCrawls > 0) lists.push(await commonCrawlSeeds(ccCrawls));
 
