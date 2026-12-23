@@ -328,13 +328,14 @@ describe('jobs list', () => {
     await clean();
   });
 
-  it('first visit asks "Which state?" once; the choice filters the list and stays in this browser', async () => {
+  it('first visit asks where once; the choice filters the list and stays in this browser', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     expect(await page.locator('#state-pick').isVisible()).toBe(true);
     const opts = await page.locator('#state-pick-list option').evaluateAll((os) => os.map((o) => [o.getAttribute('value'), o.getAttribute('label')]));
     expect(opts.length).toBeGreaterThan(5);
-    expect(opts.every(([, l]) => /\d[\d,]* jobs$/.test(l ?? ''))).toBe(true);
+    expect(opts.find(([v]) => v === 'Texas')?.[1]).toMatch(/^TX · \d[\d,]* jobs$/);
+    expect(opts.map(([v]) => v)).toContain('Dallas, TX'); // the busiest cities too
     await page.fill('#state-pick-in', 'tex'); // part of a name is enough when only one state fits
     await page.press('#state-pick-in', 'Enter');
     await page.waitForFunction(() => new URLSearchParams(location.search).has('state'));
@@ -389,12 +390,27 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('first-visit picker takes a city: the towns around it count, and a slip is caught', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    await page.fill('#state-pick-in', 'Dalas, TX');
+    await page.press('#state-pick-in', 'Enter');
+    await expect.poll(() => page.locator('#state-pick-msg').textContent()).toContain('couldn’t find “Dalas, TX”');
+    await page.fill('#state-pick-in', 'plano tx');
+    await page.press('#state-pick-in', 'Enter');
+    await page.waitForFunction(() => new URLSearchParams(location.search).has('place'));
+    expect([query(page).get('place'), query(page).get('within'), query(page).get('state')]).toEqual(['Plano, TX', '25', null]);
+    expect(await listReady(page)).toBeGreaterThan(1);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false);
+    await clean();
+  });
+
   it('first-visit picker: a code works, an unclear or unknown entry says so and keeps the question', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     await page.fill('#state-pick-in', 'new'); // New York, New Jersey, ...: more than one
     await page.press('#state-pick-in', 'Enter');
-    expect(await page.locator('#state-pick-msg').textContent()).toContain('No single state matches');
+    expect(await page.locator('#state-pick-msg').textContent()).toContain('couldn’t find “new”');
     expect(await page.locator('#state-pick').isVisible()).toBe(true);
     await page.fill('#state-pick-in', 'zzz');
     await page.click('#state-pick button[type=submit]');

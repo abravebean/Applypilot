@@ -1,5 +1,5 @@
 import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
-import { NEARBY, readCities, type CityFile } from '../near.ts';
+import { NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { readPlain } from '../plain-search.ts';
 import { hiddenRowHtml, rowHtml } from '../render.ts';
 import {
@@ -296,14 +296,15 @@ function renderRows() {
 }
 
 /** Where cities are: one file, the same for everyone, fetched the first time a distance is used. */
-let citiesIn = false;
+let cities: ReturnType<typeof readCities> | null = null;
 let citiesDue: Promise<boolean> | null = null;
 function readCitiesOnce(): Promise<boolean> {
   citiesDue ??= fetch(`${base}data/cities.json`)
     .then(async (r) => {
       if (!r.ok) throw new Error(String(r.status));
-      useCities(readCities((await r.json()) as CityFile));
-      return (citiesIn = true);
+      cities = readCities((await r.json()) as CityFile);
+      useCities(cities);
+      return true;
     })
     .catch(() => {
       citiesDue = null; // the next change tries again
@@ -319,7 +320,7 @@ function apply(pushUrl: boolean) {
     if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
     return;
   }
-  if (f.within && f.places.length && !citiesIn) void readCitiesOnce().then((ok) => ok && apply(false));
+  if (f.within && f.places.length && !cities) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
   const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
@@ -503,7 +504,7 @@ function renderPlain() {
     plainEl.replaceChildren();
     return;
   }
-  if (p.within && !citiesIn) void readCitiesOnce().then((ok) => ok && renderPlain());
+  if (p.within && !cities) void readCitiesOnce().then((ok) => ok && renderPlain());
   const g = { ...f, ...p };
   const parts = [
     p.q && `“${p.q}”`,
@@ -616,29 +617,39 @@ async function suggestTitles() {
   document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
 }
 
-/** First visit with nothing chosen yet: ask "Which state?" once. A phone shows its own picker for the list. */
+/** Typed cities that are real: ones with jobs, or on the list of US cities. "Dalas, TX" is a slip, not a town with no jobs. */
+const realCities = (found: string[]) => found.filter((p) => knownPlaces.includes(p) || !cities || spotOf(cities, p));
+
+/** First visit with nothing chosen yet: ask where, once. A state, or a city with the towns around it. A phone shows its own picker for the list. */
 function askState() {
   const box = document.querySelector<HTMLFormElement>('#state-pick');
   if (!box || location.search || resumed || stateAsked()) return;
   const input = box.querySelector<HTMLInputElement>('#state-pick-in')!;
   const msg = box.querySelector<HTMLElement>('#state-pick-msg')!;
+  // The states are in the page already; the busiest cities join them now that the list is in.
+  document.getElementById('state-pick-list')!.insertAdjacentHTML('beforeend', knownPlaces.slice(0, 100).map((p) => `<option value="${esc(p)}"></option>`).join(''));
   box.hidden = false;
   const close = () => {
     setStateAsked();
     box.hidden = true;
   };
-  box.addEventListener('submit', (e) => {
+  box.addEventListener('submit', async (e) => {
     e.preventDefault();
-    // A full name or code, or any part of a name that fits exactly one state ("tex").
     const text = input.value.trim();
     const named = Object.entries(STATE_NAMES).find(([, n]) => n === stateNamed(text))?.[0];
-    const code = named ?? (statesMatching(text).length === 1 ? statesMatching(text)[0] : undefined);
-    if (!text || !code) {
-      msg.textContent = text ? `No single state matches “${text}”. Try the full name or the two-letter code.` : 'Type a state, or press Not now.';
+    // A state's full name or code, then a city, then any part of a name that fits exactly one state ("tex").
+    let places = named ? [] : placesFor(text, knownPlaces);
+    if (places.length) {
+      await readCitiesOnce();
+      places = realCities(places);
+    }
+    const code = named ?? (!places.length && statesMatching(text).length === 1 ? statesMatching(text)[0] : undefined);
+    if (!text || (!code && !places.length)) {
+      msg.textContent = text ? `We couldn’t find “${text}”. Try a city with its state, like “Dallas, TX”, or a state’s full name.` : 'Type a city or state, or press Not now.';
       input.focus();
       return;
     }
-    f = { ...readControls(), states: [code] };
+    f = code ? { ...readControls(), states: [code] } : { ...readControls(), places, within: NEARBY };
     close();
     apply(true);
   });
@@ -757,19 +768,22 @@ async function addCity() {
   // A state on its own ("Texas", "tx"): every job there. (A city that shares the name, like New York, wins above.)
   const state = !found.length ? stateNamed(text) : '';
   if (state) found = [STATEWIDE(state)];
+  if (!state && found.length) {
+    await readCitiesOnce();
+    found = realCities(found);
+  }
   if (!found.length) {
     cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”, or type just a state, like “Texas”, for every job there.`;
     return;
   }
   // The first city typed starts with the towns around it, as most people would drive there; the box below changes that.
   const within = state ? f.within : f.places.length ? f.within : f.within || NEARBY;
-  if (within) await readCitiesOnce();
   f = { ...readControls(), places: [...new Set([...f.places, ...found])], within };
   apply(true);
   cityIn.value = '';
   countsNow(); // the message below says how many jobs the city has
   const n = state || within ? current.length : found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
-  cityMsg.textContent = n ? `Added ${found.join(' and ')}${within && citiesIn && !state ? ` and places within ${within} miles` : ''}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
+  cityMsg.textContent = n ? `Added ${found.join(' and ')}${within && cities && !state ? ` and places within ${within} miles` : ''}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }
 $('#city-btn').addEventListener('click', addCity);
 

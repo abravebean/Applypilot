@@ -76,7 +76,7 @@ export function setTracked(id: string, t: Tracked | null): boolean {
 export const getLastSearch = () => read<string>(KEYS.search);
 export const saveLastSearch = (q: string | null) => (q ? write(KEYS.search, q) : (localStorage.removeItem(KEYS.search), true));
 
-/** Whether the "Which state?" question on the jobs list was answered or dismissed, so it is asked once. */
+/** Whether the "Where do you want to work?" question on the jobs list was answered or dismissed, so it is asked once. */
 export const stateAsked = () => read<boolean>(KEYS.stateAsked) === true;
 export const setStateAsked = () => write(KEYS.stateAsked, true);
 
