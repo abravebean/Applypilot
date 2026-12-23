@@ -87,3 +87,8 @@ describe('"get paid to take surveys" ads', () => {
     ['Instrument Person', 'You will be taking surveys of road beds and earn your license.'],
   ])('kept: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(false));
 });
+
+it('a job type of "Volunteer" is unpaid; a full-time one that thanks volunteers is not', () => {
+  expect(looksUnpaid('Firefighter', 'Job type: Volunteer\nJoin us.')).toBe(true);
+  expect(looksUnpaid('Coordinator', 'Job type: Full-Time\nYou will thank our volunteers.')).toBe(false);
+});

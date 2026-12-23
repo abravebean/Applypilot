@@ -45,7 +45,7 @@ const UNPAID_NOT_THE_JOB =
 
 /** An unpaid or volunteer role, by its title or a sentence about the role's pay. */
 export function looksUnpaid(title: string, description: string): boolean {
-  if (UNPAID_TITLE.test(title)) return true;
+  if (UNPAID_TITLE.test(title) || /^Job type: (unpaid|volunteer)/im.test(description)) return true;
   const plain = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
   return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line));
 }

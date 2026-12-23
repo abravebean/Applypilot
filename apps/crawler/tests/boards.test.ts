@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { describe, expect, it } from 'vitest';
-import { indexPostings, probeUrl } from '../src/crawl.ts';
+import { crawl, indexPostings, probeUrl } from '../src/crawl.ts';
 import { dedupeJobs, MANY_TITLES } from '../src/dedupe.ts';
 import { seedsFromText } from '../src/seeds.ts';
-import { hostOf, parseBambooHr, parseBreezy, parseGem, parseJazzHr, parsePersonio, parseRecruitee, parseTeamtailor, READERS } from '../src/sources/index.ts';
+import { BAMBOO_DETAILS, hostOf, parseBambooDetail, parseBambooHr, parseBreezy, parseGem, parseJazzHr, parsePersonio, parseRecruitee, parseTeamtailor, READERS } from '../src/sources/index.ts';
 import { statesIn } from '../src/classify.ts';
 import { trustedUrl, untrustedReason } from '../src/trust.ts';
 import { zipState } from '../src/zip-state.ts';
-import type { IndexedJob, Posting, Seed } from '../src/types.ts';
+import type { Robots } from '../src/robots.ts';
+import { isLive } from '../src/store.ts';
+import type { BoardState, IndexedJob, Posting, Seed } from '../src/types.ts';
 
 const post = (over: Partial<Posting>): Posting => ({ sourceJobId: '1', title: 'Data Analyst', locations: ['Austin, TX'], description: 'Analyze data with SQL.', url: '', postedAt: null, ...over });
 
@@ -46,8 +48,98 @@ describe('bamboohr', () => {
       ['56', 'https://northwind.bamboohr.com/careers/56', ['Austin, Texas (hybrid)'], false],
       ['57', 'https://northwind.bamboohr.com/careers/57', ['Remote (unspecified)'], true],
     ]);
-    // The list has no description or posting date: like Workday, no request per job.
+    // The list has no description or posting date: each job's own page has them (below).
     expect(read.postings.every((p) => p.description === '' && p.postedAt === null)).toBe(true);
+  });
+
+  // Shape recorded from the live careers sites on 2026-12-23 (form fields left out).
+  const detail = (over: Record<string, unknown> = {}) => ({ result: { jobOpening: { jobOpeningName: 'Construction Helper', employmentStatusLabel: 'Full Time', description: '<p><span style="font-weight: bold">JOB DESCRIPTION</span></p>\n<p><br>2+ years of experience with SQL.</p>', compensation: '$20 hourly', datePosted: '2026-12-04', ...over }, formFields: {} } });
+
+  it('reads a job’s own page: text, the pay and type the company filled in, and the day it was posted', () => {
+    const d = parseBambooDetail(detail())!;
+    expect(d.postedAt).toBe('2026-12-04');
+    expect(d.description).toMatch(/^Compensation: \$20 hourly\nJob type: Full Time\nJOB DESCRIPTION/);
+    expect(parseBambooDetail(detail({ compensation: null, employmentStatusLabel: ' ' }))!.description).toMatch(/^JOB DESCRIPTION/);
+    expect(parseBambooDetail(detail({ description: '<p> </p>' }))!.description).toBe('');
+    // A 2013 posting is very old, not one with no date.
+    expect(parseBambooDetail(detail({ datePosted: '2013-07-12' }))!.postedAt).toBe('2015-01-01');
+    expect(parseBambooDetail(detail({ datePosted: null }))!.postedAt).toBeNull();
+    expect(parseBambooDetail({})).toBeNull();
+  });
+
+  describe('job pages across nights', () => {
+    const seed: Seed = { ats: 'bamboohr', slug: 'northwind', name: 'Northwind' };
+    const listed = (n: number, state = 'Texas') => ({ id: String(n), jobOpeningName: `Helper ${n}`, location: { city: 'Austin', state }, atsLocation: null, isRemote: null, locationType: '0' });
+    const night = async (list: unknown[], prev: BoardState | null, day: string, answer: (id: string) => Response | null = () => null, allow = true) => {
+      const asked: string[] = [];
+      const fetchImpl = (async (url: string) => {
+        const id = /careers\/(\d+)\/detail$/.exec(String(url))?.[1];
+        if (!id) return Response.json({ result: list });
+        asked.push(id);
+        return answer(id) ?? Response.json(detail());
+      }) as unknown as typeof fetch;
+      const http = new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, groups: [], retries: 0, fetchImpl, sleep: async () => {} });
+      const states = new Map<string, BoardState>(prev ? [[prev.key, prev]] : []);
+      const store = { readBoard: async (k: string) => states.get(k) ?? null, writeBoard: async (s: BoardState) => void states.set(s.key, s) };
+      const robots = { check: async (url: string) => (allow || !url.endsWith('/detail') ? 'allowed' : 'disallowed') } as unknown as Robots;
+      await crawl({ seeds: [seed], store, http, robots, now: new Date(`${day}T12:00:00Z`), budgetMs: 60_000 });
+      return { asked, state: states.get('bamboohr:northwind')! };
+    };
+
+    it('reads the newest few, once each, and keeps what they said on later nights', async () => {
+      const list = Array.from({ length: BAMBOO_DETAILS + 3 }, (_, i) => listed(i + 1));
+      const first = await night(list, null, '2026-12-20');
+      expect(first.asked).toEqual(Array.from({ length: BAMBOO_DETAILS }, (_, i) => String(BAMBOO_DETAILS + 3 - i)));
+      const second = await night(list, first.state, '2026-12-21');
+      expect(second.asked).toEqual(['3', '2', '1']);
+      const third = await night(list, second.state, '2026-12-22');
+      expect(third.asked).toEqual([]);
+      expect(third.state.jobs).toHaveLength(list.length);
+      for (const j of third.state.jobs) expect(j).toMatchObject({ pay: { min: 20, max: 20, period: 'hour' }, yearsMin: 2, postedAt: '2026-12-04', firstSeen: '2026-12-20', lastSeen: '2026-12-22' });
+      expect(third.state.jobs[0]!.skills).toContain('sql');
+    });
+    it('asks again when a job number gets a new title, and not at all for jobs abroad', async () => {
+      const first = await night([listed(1), listed(2, 'Ontario, Canada')], null, '2026-12-20');
+      expect(first.asked).toEqual(['1']);
+      expect((await night([{ ...listed(1), jobOpeningName: 'Foreman' }], first.state, '2026-12-21')).asked).toEqual(['1']);
+    });
+    it('goes past a closed job, stops when asked to slow down, and keeps the list either way', async () => {
+      const list = [listed(1), listed(2), listed(3)];
+      const closed = await night(list, null, '2026-12-20', (id) => (id === '3' ? new Response('', { status: 404 }) : null));
+      expect(closed.asked).toEqual(['3', '2', '1']);
+      expect(closed.state.jobs.map((j) => j.description !== '')).toEqual([true, true, false]);
+      const slow = await night(list, null, '2026-12-20', () => new Response('', { status: 429 }));
+      expect(slow.asked).toEqual(['3']);
+      expect(slow.state.jobs).toHaveLength(3);
+      expect(slow.state.lastRead).toBe('2026-12-20');
+    });
+    it('hides an unread job numbered before an old one, until its own page says otherwise', async () => {
+      const list = Array.from({ length: BAMBOO_DETAILS + 2 }, (_, i) => listed(i + 1));
+      const live = (s: BoardState, day: string) => s.jobs.filter((j) => isLive(j, day)).length;
+      const old = () => Response.json(detail({ datePosted: '2025-01-05' }));
+      const first = await night(list, null, '2026-12-20', old);
+      expect(live(first.state, '2026-12-20')).toBe(0);
+      expect(first.state.jobs.filter((j) => j.olderThan === '2025-01-05')).toHaveLength(2);
+      const second = await night(list, first.state, '2026-12-21'); // the two left turn out to be new
+      expect(second.asked).toEqual(['2', '1']);
+      expect(live(second.state, '2026-12-21')).toBe(2);
+      expect(second.state.jobs.some((j) => j.olderThan)).toBe(false);
+      const fresh = await night(list, null, '2026-12-20');
+      expect(live(fresh.state, '2026-12-20')).toBe(list.length);
+    });
+    it('leaves job pages alone when robots.txt says so', async () => {
+      const r = await night([listed(1)], null, '2026-12-20', () => null, false);
+      expect(r.asked).toEqual([]);
+      expect(r.state.jobs).toHaveLength(1);
+    });
+    it('a scam or an old posting stays hidden on later nights, when only the list is read', async () => {
+      const list = [listed(1), listed(2)];
+      const say = (id: string) => Response.json(id === '1' ? detail({ description: '<p>Text our HR on WhatsApp to set up your interview.</p>' }) : detail({ datePosted: '2024-03-06' }));
+      const first = await night(list, null, '2026-12-20', say);
+      const second = await night(list, first.state, '2026-12-21', say);
+      expect(second.asked).toEqual([]);
+      expect(second.state.jobs.map((j) => isLive(j, '2026-12-21'))).toEqual([false, false]);
+    });
   });
 
   it('treats a board BambooHR redirects to its home page as gone', async () => {

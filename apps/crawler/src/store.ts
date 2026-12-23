@@ -76,7 +76,7 @@ const daysSince = (day: string, today: string) => (Date.parse(today) - Date.pars
 export function isLive(job: IndexedJob, today: string): boolean {
   if (daysSince(job.lastSeen, today) > STALE_DAYS) return false;
   // Evergreen postings a company leaves open for months are old listings: hide them.
-  const posted = postedDay(job, today) ?? job.firstSeen;
+  const posted = postedDay(job, today) ?? job.olderThan ?? job.firstSeen;
   if (daysSince(posted, today) > MAX_AGE_DAYS) return false;
   // Scam, survey and unpaid rules added later still clear jobs saved before them.
   return !looksLikeScam(job.title, job.description) && !looksLikeSurveyAd(job.title, job.description) && !looksUnpaid(job.title, job.description);
