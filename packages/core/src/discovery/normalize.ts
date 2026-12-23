@@ -208,37 +208,70 @@ const YEARS_OF_WORK = new RegExp(
 const YEARS_ASKED = /(?:^|[\n(])[\s\-•*·▪●◦–—]*(?:[\w'’&/ -]{1,40}:\s*)?(?:about |approximately |typically |around )?$|\b(?:you|you['’]ve(?: spent)?|have|has|having|bring|minimum(?: of)?|min\.?|at least|with|requires?|required|must|tenure|proven|someone)\b[^.\n;]{0,25}$/i;
 /** The employer's own years ("our team has 10 years of experience"), or children's ages. */
 const NOT_THE_PERSON = /\bI (?:spent|have|had)\b|\bhas spent\b|\b(?:we|we['’]ve|our)\b(?!.*\b(?:look|seek|requir|need|want|ask|expect|hir|you\b|candidate|applicant|someone|join))|\b(?:ages?|aged|children|after|within|next|past|last|every|for (?:over|more than|nearly|almost))\b[^.\n;,]{0,20}$/i;
+/** "With over 11 years of experience, Acme grows…": the company talking about itself. */
+const COMPANY_AGE = /(?:^|[.!?\n]\s*)With (?:over |more than |nearly |almost |about )?$/;
+/** Highest first: "Master's or PhD" beside one amount is about the lower of the two, read last. */
+const DEGREES: ReadonlyArray<[name: string, re: RegExp]> = [
+  ['phd', /\b(?:ph\.?\s?d|doctora(?:l|te))/i],
+  ['master', /\bmaster|\b(?:post)?graduate degree|\badvanced degree|\bM\.?S\.?(?=[\s,)/]|$)/i],
+  ['bachelor', /\bbachelor|\bB\.?[SA]\.?(?=[\s,)/]|$)|\b(?:four|4)[- ]year degree/i],
+  ['associate', /\bassociate(?:['’]?s)? degree|\bassociates\b/i],
+  ['none', /\bhigh school|\bGED\b|\b(?:without a|no) degree|\bin lieu of/i],
+];
+const degreeIn = (text: string) => DEGREES.filter(([, re]) => re.test(text)).at(-1)?.[0];
 const ONLY_PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
 
 /**
  * Minimum years of experience the posting asks for. Takes the largest minimum
  * mentioned next to "experience" (a role asking "5+ years ... and 2+ years of
  * Python" is a 5-year role). A preferred amount isn't asked for, so it is left out.
+ * "Bachelor's and 7 years, or high school and 13" is one ask by degree: the
+ * bachelor's amount counts, or the smallest when none is given for a bachelor's.
  * Returns null when the posting states none.
  */
 export function extractYearsRequired(text: string): number | null {
-  let best: number | null = null;
-  const read = (part: string, re: RegExp) => {
-    for (const m of part.matchAll(re)) {
-      const raw = (m[1] ?? '').toLowerCase();
-      const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
-      if (!Number.isFinite(n) || n > 15) continue;
-      // The words of its own clause: "3+ years required, 5+ years preferred" asks for 3.
-      const lead = part.slice(Math.max(0, m.index - 60), m.index);
-      const before = /[^.\n;,]*$/.exec(lead)![0];
-      const after = /^[^.\n;,]*/.exec(part.slice(m.index + m[0].length, m.index + m[0].length + 60))![0];
-      if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after) || NOT_THE_PERSON.test(before)) continue;
-      if (re === YEARS_OF_WORK && !YEARS_ASKED.test(m.index <= 60 ? `\n${lead}` : lead)) continue;
-      if (best === null || n > best) best = n;
+  const plain: number[] = [];
+  const byDegree: Array<{ n: number; degree: string }> = [];
+  const read = (part: string) => {
+    const found = new Map<number, { n: number; end: number }>();
+    for (const re of [YEARS, YEARS_OF_WORK]) {
+      for (const m of part.matchAll(re)) {
+        const raw = (m[1] ?? '').toLowerCase();
+        const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
+        if (!Number.isFinite(n) || n > 15) continue;
+        // The words of its own clause: "3+ years required, 5+ years preferred" asks for 3.
+        const lead = part.slice(Math.max(0, m.index - 60), m.index);
+        const before = /[^.\n;,]*$/.exec(lead)![0];
+        const rest = part.slice(m.index + m[0].length, m.index + m[0].length + 60);
+        const after = /^[^.\n;,]*/.exec(rest)![0];
+        if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after) || NOT_THE_PERSON.test(before)) continue;
+        if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,30},(?! you\b)/i.test(rest)) continue;
+        if (re === YEARS_OF_WORK && !YEARS_ASKED.test(m.index <= 60 ? `\n${lead}` : lead)) continue;
+        found.set(m.index, { n, end: m.index + m[0].length });
+      }
     }
+    const asks = [...found].sort((x, y) => x[0] - y[0]);
+    let from = 0; // where the words about the next amount start
+    asks.forEach(([at, ask], i) => {
+      // The degree named since the last amount ("Bachelor's and 7 years"), or else right after it ("7 years with a Bachelor's").
+      const next = /^[^.;,\n]{0,50}/.exec(part.slice(ask.end, asks[i + 1]?.[0]))![0];
+      const named = degreeIn(part.slice(from, at));
+      const degree = named ?? degreeIn(next);
+      from = ask.end + (named || !degree ? 0 : next.length);
+      if (degree) byDegree.push({ n: ask.n, degree });
+      else plain.push(ask.n);
+    });
   };
   // A line under "Preferred qualifications" isn't asked for either, even when it doesn't say so itself.
   for (const { text: line, context } of classifyLines(text)) {
     if (context === 'preferred' && !ONLY_PREFERRED.test(line)) continue;
-    read(line, YEARS);
-    read(line, YEARS_OF_WORK);
+    read(line);
   }
-  return best;
+  if (new Set(byDegree.map((d) => d.degree)).size > 1) {
+    const bachelor = byDegree.filter((d) => d.degree === 'bachelor').map((d) => d.n);
+    plain.push(bachelor.length ? Math.max(...bachelor) : Math.min(...byDegree.map((d) => d.n)));
+  } else plain.push(...byDegree.map((d) => d.n));
+  return plain.length ? Math.max(...plain) : null;
 }
 
 /** The kinds of experience a posting can waive for the whole job; "no Kubernetes experience required" waives one skill. */
