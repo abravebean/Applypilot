@@ -75,6 +75,11 @@ describe('common wordings', () => {
     expect(value('How did you first hear about us?')).toBe('Company website');
   });
 
+  it('never reports a box that must be ticked as answered by leaving it empty', () => {
+    expect(value('I require visa sponsorship', { type: 'checkbox' })).toBe('unknown');
+    expect(value('I require visa sponsorship', { type: 'checkbox', required: false })).toBe(false);
+  });
+
   it('never puts text into a drop-down that does not offer it', () => {
     expect(value('Phone type', { options: ['Mobile', 'Home'] })).toBe('unknown');
     expect(value('When can you start?', { options: ['Now', '3 weeks after an offer'] })).toBe('3 weeks after an offer');

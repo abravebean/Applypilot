@@ -244,6 +244,17 @@ describe('applyToForm (dry run)', () => {
     expect(submitted).toBe(false);
   }, 60_000);
 
+  it('attaches the resume to a box labelled only "Attach", and reads one box under its own question (Greenhouse)', async () => {
+    const consenting = structuredClone(config);
+    (consenting.answers as Record<string, unknown>)['consent'] = { data_processing: true };
+    const { result } = await run('greenhouse-uploads.html', consenting);
+    expect(result.answers.find((a) => a.key === 'resume')?.value).toMatch(/^resume\.pdf/);
+    expect(result.answers.map((a) => a.label)).toEqual(['First Name', 'Last Name', 'Resume/CV', 'Please review our candidate privacy notice: I have read and agree']);
+    expect(result.unanswered.map((u) => u.label)).toEqual(['Which hives have you used?']);
+    // Without consent the box stays the person's.
+    expect((await run('greenhouse-uploads.html')).result.unanswered.map((u) => u.label)).toEqual(['Please review our candidate privacy notice: I have read and agree', 'Which hives have you used?']);
+  }, 60_000);
+
   it('recognizes a closed posting', async () => {
     const { result } = await run('closed.html');
     expect(result).toMatchObject({ outcome: 'closed', reason: expect.stringMatching(/no longer available/i) });

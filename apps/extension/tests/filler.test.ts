@@ -263,6 +263,15 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('attaches her resume to a box labelled only "Attach" (Greenhouse)', async () => {
+    const page = await open('greenhouse-uploads.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    expect(await page.$eval('#cover_letter', (i: HTMLInputElement) => i.files?.length)).toBe(0);
+    await page.close();
+  });
+
   it('fills nothing on a job she already applied to', async () => {
     const page = await open('greenhouse.html', applied);
     await fillButton(page).click();

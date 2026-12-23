@@ -30,12 +30,20 @@ export function scanForm(): ScannedField[] {
   };
   const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
   const starred = (t: string) => /[*✱]/.test(t);
+  // Greenhouse labels every file box "Attach"; the group around it says what to attach.
+  const uploadGroup = (el: Element) => {
+    const group = el.matches('input[type="file"]') ? el.closest('[role="group"][aria-labelledby]') : null;
+    return group && group.querySelectorAll('input[type="file"]').length === 1 ? group : null;
+  };
+  const byIds = (ids: string) => ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
   const labelFor = (el: HTMLElement): string => {
+    const upload = byIds(uploadGroup(el)?.getAttribute('aria-labelledby') ?? '');
+    if (upload.trim()) return upload;
     const labels = (el as HTMLInputElement).labels;
     // Lever's label also wraps helper text ("No location found…"); its question is in .application-label.
     if (labels && labels.length) return textOf(labels[0]!.querySelector('.application-label') ?? labels[0]!);
     const by = el.getAttribute('aria-labelledby');
-    if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    if (by) return byIds(by);
     return el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.getAttribute('name') ?? '';
   };
 
@@ -68,6 +76,9 @@ export function scanForm(): ScannedField[] {
   // Ashby draws the "required" star with CSS, so only a class on the question's title says so.
   const REQUIRED_CLASS = /(^|\s)_?required(_|\s|$)/i;
   const requiredTitle = (el: Element): boolean => {
+    // Greenhouse says it on the group around the boxes.
+    const group = el.matches('input[type="radio"], input[type="checkbox"]') ? el.closest('fieldset, [role="radiogroup"]') : uploadGroup(el);
+    if (group?.getAttribute('aria-required') === 'true') return true;
     const entry = el.closest('[data-field-path]') ?? el.closest('fieldset');
     const titles = entry ? [...entry.querySelectorAll('label')].filter((l) => !l.control) : [];
     return [...((el as HTMLInputElement).labels ?? []), ...titles].some((l) => REQUIRED_CLASS.test(l.className));
@@ -159,7 +170,19 @@ export function scanForm(): ScannedField[] {
       continue;
     }
 
-    const rawLabel = labelFor(el);
+    let rawLabel = labelFor(el);
+    // One box under its own question ("Our privacy notice": "I agree"): the box's words alone don't say to what.
+    const legend = type === 'checkbox' ? el.closest('fieldset')?.querySelector('legend') : null;
+    if (legend && clean(textOf(legend)) && legend.parentElement!.querySelectorAll('input, select, textarea').length === 1) {
+      const option = clean(rawLabel);
+      if (/^(yes|no)\b/i.test(option)) {
+        const id = `aab${n++}`;
+        el.dataset['aabId'] = id;
+        fields.push({ id, label: clean(textOf(legend)), type: 'checkbox', group: true, required: (el as HTMLInputElement).required || starred(textOf(legend)) || requiredTitle(el), options: [option] });
+        continue;
+      }
+      rawLabel = `${clean(textOf(legend))}: ${rawLabel}${starred(textOf(legend)) ? ' *' : ''}`;
+    }
     const id = `aab${n++}`;
     el.dataset['aabId'] = id;
     // Lever's location box is a type-to-search one too, without saying so.
