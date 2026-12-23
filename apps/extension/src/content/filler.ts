@@ -1,6 +1,6 @@
 import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
 import type { FillPayload, PayloadFile } from '../fill-context.ts';
-import { accountWall, fillForm, visibleCaptcha, type FillReport } from '../filler/fill-form.ts';
+import { accountWall, fillForm, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
 
 /**
  * The form filler on a company's application page (Greenhouse, Lever, Ashby; see manifest.json). It adds one
@@ -66,6 +66,7 @@ function closeButton(box: HTMLElement): HTMLButtonElement {
 
 function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
   const parts: Node[] = [el('p', `Filled ${r.filled.length} answer${r.filled.length === 1 ? '' : 's'} from your setup.`)];
+  if (r.kept.length) parts.push(el('p', `Kept ${r.kept.length} answer${r.kept.length === 1 ? '' : 's'} you had already entered: ${r.kept.join(', ')}.`));
   if (r.forYou.length) {
     parts.push(el('p', `${r.forYou.length} question${r.forYou.length === 1 ? '' : 's'} need${r.forYou.length === 1 ? 's' : ''} you (outlined in orange):`, 'warn'));
     parts.push(list(r.forYou.map((q) => `${q.label}: ${q.reason}`)));
@@ -142,6 +143,7 @@ function fillButton(box: HTMLElement): HTMLButtonElement {
 
 function start(): void {
   if (BLOCKED.test(location.hostname)) return;
+  watchPerson();
   let shown = false;
   let timer = 0;
   const check = () => {
