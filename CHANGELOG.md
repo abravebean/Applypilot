@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **No more "get paid to take surveys" ads.** About 1,250 of them were posing as remote data entry and customer service jobs.
+- **About 1,450 more jobs have a real category.** Surveyors, dog groomers, firefighters, TV producers and others are no longer under "Other".
 - **Misspelled searches get a "Did you mean".** "softwear enginer" finds nothing, so the site offers "software engineer" with its number of jobs.
 - **Keep looking from any job.** Each job page links to more jobs like it, such as "More Registered Nurse jobs near Dallas, TX".
 - **See what similar jobs pay.** A job page now shows what companies hiring for the same title and level say they pay, in that state when enough of them do. It also helps on jobs that don't list pay.
