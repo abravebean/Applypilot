@@ -155,6 +155,50 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('presses Yes/No buttons, keeps the one she pressed, and never clears its own on a second Fill (Ashby)', async () => {
+    const page = await open('ashby-yesno.html', ready);
+    const chosen = (path: string) => page.locator(`[data-field-path="${path}"] [aria-pressed="true"]`).allTextContents();
+    const done = () => expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    await fillButton(page).click();
+    await done();
+    expect(await chosen('aa-1')).toEqual(['Yes']);
+    expect(await chosen('aa-2')).toEqual(['No']);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await done();
+    expect(await chosen('aa-1')).toEqual(['Yes']);
+    expect(await chosen('aa-2')).toEqual(['No']);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.locator('[data-field-path="aa-2"]').getByRole('button', { name: 'Yes' }).click(); // her saved answer is No
+    await fillButton(page).click();
+    await done();
+    expect(await chosen('aa-2')).toEqual(['Yes']);
+    expect(await page.getByText(/^Kept 1 answer you had already entered/).count()).toBe(1);
+    await page.close();
+  });
+
+  it('outlines a required Yes/No question it cannot answer, and clears that once she presses one (Ashby)', async () => {
+    const page = await open('ashby-unknown.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText(/Have you ever kept bees\?/).count()).toBeGreaterThan(1);
+    const marked = page.locator('[data-field-path="cc-1"] [data-applypilot-left]');
+    expect(await marked.count()).toBe(1);
+    expect(await page.locator('[data-field-path="cc-1"] [aria-pressed="true"]').count()).toBe(0);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'No' }).click();
+    expect(await marked.count()).toBe(0);
+    await page.close();
+  });
+
+  it('will not press a Yes button that would send the form', async () => {
+    const page = await open('ashby-yesno.html', ready);
+    await page.evaluate(() => document.querySelectorAll('[data-field-path="aa-1"] button').forEach((b) => b.removeAttribute('type')));
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText(/could send the form/).count()).toBe(1);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
   it('clears the orange outline once she answers the question', async () => {
     const page = await open('unknown-question.html', ready);
     await fillButton(page).click();
