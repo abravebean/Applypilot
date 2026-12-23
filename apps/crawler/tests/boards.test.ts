@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { crawl, indexPostings, probeUrl } from '../src/crawl.ts';
 import { dedupeJobs, MANY_TITLES } from '../src/dedupe.ts';
 import { seedsFromText } from '../src/seeds.ts';
-import { BAMBOO_DETAILS, hostOf, parseBambooDetail, parseBambooHr, parseBreezy, parseGem, parseJazzHr, parsePersonio, parseRecruitee, parseTeamtailor, READERS } from '../src/sources/index.ts';
+import { hostOf, PAGES_A_VISIT, parseBambooDetail, parseBambooHr, parseBreezy, parseGem, parseJazzHr, parseJobPage, parsePersonio, parseRecruitee, parseTeamtailor, READERS } from '../src/sources/index.ts';
 import { statesIn } from '../src/classify.ts';
 import { trustedUrl, untrustedReason } from '../src/trust.ts';
 import { zipState } from '../src/zip-state.ts';
@@ -12,6 +12,7 @@ import type { Robots } from '../src/robots.ts';
 import { isLive } from '../src/store.ts';
 import type { BoardState, IndexedJob, Posting, Seed } from '../src/types.ts';
 
+const PAGES = PAGES_A_VISIT.bamboohr;
 const post = (over: Partial<Posting>): Posting => ({ sourceJobId: '1', title: 'Data Analyst', locations: ['Austin, TX'], description: 'Analyze data with SQL.', url: '', postedAt: null, ...over });
 
 describe('recruitee', () => {
@@ -87,9 +88,9 @@ describe('bamboohr', () => {
     };
 
     it('reads the newest few, once each, and keeps what they said on later nights', async () => {
-      const list = Array.from({ length: BAMBOO_DETAILS + 3 }, (_, i) => listed(i + 1));
+      const list = Array.from({ length: PAGES + 3 }, (_, i) => listed(i + 1));
       const first = await night(list, null, '2026-12-20');
-      expect(first.asked).toEqual(Array.from({ length: BAMBOO_DETAILS }, (_, i) => String(BAMBOO_DETAILS + 3 - i)));
+      expect(first.asked).toEqual(Array.from({ length: PAGES }, (_, i) => String(PAGES + 3 - i)));
       const second = await night(list, first.state, '2026-12-21');
       expect(second.asked).toEqual(['3', '2', '1']);
       const third = await night(list, second.state, '2026-12-22');
@@ -114,7 +115,7 @@ describe('bamboohr', () => {
       expect(slow.state.lastRead).toBe('2026-12-20');
     });
     it('hides an unread job numbered before an old one, until its own page says otherwise', async () => {
-      const list = Array.from({ length: BAMBOO_DETAILS + 2 }, (_, i) => listed(i + 1));
+      const list = Array.from({ length: PAGES + 2 }, (_, i) => listed(i + 1));
       const live = (s: BoardState, day: string) => s.jobs.filter((j) => isLive(j, day)).length;
       const old = () => Response.json(detail({ datePosted: '2025-01-05' }));
       const first = await night(list, null, '2026-12-20', old);
@@ -430,5 +431,62 @@ describe('jazzhr', () => {
   it('treats the inactive-page answer as a board that does not exist', async () => {
     const http = new PoliteHttp({ userAgent: 't', minIntervalMs: 0, fetchImpl: async () => new Response('<html><title>JazzHR - Inactive Career Page</title></html>', { status: 200 }) });
     await expect(READERS.jazzhr({ ats: 'jazzhr', slug: 'gone' }, { http, now: new Date() })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('a job’s own page on JazzHR and Breezy HR', () => {
+  // Shapes recorded from live pages on 2026-12-23, shortened.
+  const ld = (over: Record<string, unknown> = {}) =>
+    `<html><script type="application/ld+json">{"@type":"Organization","name":"Northwind"}</script><script type="application/ld+json">${JSON.stringify({ '@context': 'http://schema.org/', '@type': 'JobPosting', title: 'Nurse', description: '<p>Care for patients.</p><ul><li>3+ years of experience with Epic</li></ul>', datePosted: '2026-12-01', employmentType: 'PART_TIME', ...over })}</script></html>`;
+
+  it('reads the data the page holds for machines: text, day, job type and stated pay', () => {
+    expect(parseJobPage(ld())).toEqual({ postedAt: '2026-12-01', description: expect.stringMatching(/^Job type: part-time\nCare for patients\./) });
+    const pay = (baseSalary: unknown) => parseJobPage(ld({ baseSalary })).description!.split('\n')[0];
+    expect(pay({ currency: 'USD', value: { minValue: 52000, maxValue: 68000, unitText: 'YEAR' } })).toBe('Compensation: $52,000 - $68,000 per year');
+    expect(pay({ currency: 'USD', value: { value: '21.5', unitText: 'HOUR' } })).toBe('Compensation: $21.5 per hour');
+    for (const none of [{ currency: 'EUR', value: { minValue: 5, maxValue: 6 } }, { currency: 'USD', value: { minValue: 0, maxValue: 0 } }, {}]) expect(pay(none)).toBe('Job type: part-time');
+  });
+  it('falls back to the text visitors see, up to its own closing tag, and dates nothing by guess', () => {
+    const html = `<div class='row'><div class='col col-xs-7 description' id="job-description"><p>Prepare taxes.</p><div>For <div>small</div> firms.</div></div><div id="job-application-form">First name</div></div>`;
+    expect(parseJobPage(html)).toEqual({ description: expect.stringMatching(/^Prepare taxes\.[\s\S]*firms\.$/) });
+    expect(parseJobPage(`<script type="application/ld+json">{ broken</script><div class="description"><p>Drive.</p></div>`).description).toBe('Drive.');
+    expect(parseJobPage('<html>Closed</html>')).toEqual({ description: '' });
+  });
+
+  const night = async (seed: Seed, board: Response, prev: BoardState | null, day: string, page: (url: string) => Response = () => new Response(ld())) => {
+    const asked: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      if (/\/(json|apply)$/.test(String(url))) return board;
+      asked.push(String(url));
+      return page(String(url));
+    }) as unknown as typeof fetch;
+    const http = new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, groups: [], retries: 0, fetchImpl, sleep: async () => {} });
+    const states = new Map<string, BoardState>(prev ? [[prev.key, prev]] : []);
+    const store = { readBoard: async (k: string) => states.get(k) ?? null, writeBoard: async (s: BoardState) => void states.set(s.key, s) };
+    await crawl({ seeds: [seed], store, http, robots: { check: async () => 'allowed' } as unknown as Robots, now: new Date(`${day}T12:00:00Z`), budgetMs: 60_000 });
+    return { asked, state: [...states.values()][0]! };
+  };
+
+  it('Breezy: newest first, skips listings too old to show, and reads each once', async () => {
+    const seed: Seed = { ats: 'breezy', slug: 'northwind' };
+    const one = (id: string, day: string) => ({ id, name: `Nurse ${id}`, url: `https://northwind.breezy.hr/p/${id}`, published_date: `${day}T10:00:00.000Z`, location: { city: 'Tulsa', country: { name: 'United States' }, state: { name: 'Oklahoma' } } });
+    const list = () => Response.json([one('a', '2026-12-01'), one('b', '2026-12-15'), one('old', '2026-06-01')]);
+    const first = await night(seed, list(), null, '2026-12-20');
+    expect(first.asked).toEqual(['https://northwind.breezy.hr/p/b', 'https://northwind.breezy.hr/p/a']);
+    // Published on the list's day; the page's day is when it was first drafted.
+    expect(first.state.jobs.map((j) => j.postedAt?.slice(0, 10))).toEqual(['2026-12-01', '2026-12-15', '2026-06-01']);
+    const second = await night(seed, list(), first.state, '2026-12-21');
+    expect(second.asked).toEqual([]);
+    expect(second.state.jobs.map((j) => [j.title, j.yearsMin, j.description !== ''])).toEqual([['Nurse a', 3, true], ['Nurse b', 3, true], ['Nurse old', null, false]]);
+  });
+  it('JazzHR: takes the posting day from the page, and does not ask again for a page with no text', async () => {
+    const seed: Seed = { ats: 'jazzhr', slug: 'spruce' };
+    const list = () => new Response(fixture('jazzhr-board-spruce.html'));
+    const first = await night(seed, list(), null, '2026-12-20');
+    expect(first.asked.length).toBeGreaterThan(0);
+    expect(first.asked.every((u) => u.startsWith('https://spruce.applytojob.com/apply/'))).toBe(true);
+    expect(first.state.jobs[0]!.postedAt).toBe('2026-12-01');
+    const empty = await night(seed, list(), null, '2026-12-20', () => new Response('<html></html>'));
+    expect((await night(seed, list(), empty.state, '2026-12-21')).asked).toEqual([]);
   });
 });

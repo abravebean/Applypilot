@@ -7,6 +7,8 @@ import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sourc
 import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
 import { countryOf } from '../classify.ts';
+import { MAX_AGE_DAYS } from '../store.ts';
+import { trustedUrl } from '../trust.ts';
 import { zipState } from '../zip-state.ts';
 import type { Ats, BoardRead, Posting, Seed } from '../types.ts';
 
@@ -257,10 +259,41 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
   return { description: text ? [...facts, text].join('\n') : '', postedAt: day && day < '2015-01-01' ? '2015-01-01' : day };
 }
 
-/** Job pages read on one visit to a BambooHR board, newest first. The rest wait for the next visit. */
-export const BAMBOO_DETAILS = 8;
+/** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
+export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60 } as const;
 
-async function bamboohr(seed: Seed, { http, knownCompany, known, allowed }: ReadContext): Promise<BoardRead> {
+/**
+ * Fills in what a board's list leaves out from each job's own public page: once per job, a few per visit. `queue`
+ * is the order to read in. Jobs abroad keep the list's facts: the site is for people looking in the US.
+ */
+async function readPages(
+  seed: Seed,
+  queue: Posting[],
+  { known, allowed }: ReadContext,
+  page: (p: Posting) => string,
+  get: (url: string) => Promise<Partial<Posting> | null>,
+): Promise<void> {
+  const unread = queue
+    .filter((p) => !known?.(p.sourceJobId, p.title) && countryOf(p.locations) !== 'intl' && trustedUrl(seed, p))
+    .slice(0, PAGES_A_VISIT[seed.ats as keyof typeof PAGES_A_VISIT]);
+  if (!unread.length || (await allowed?.(page(unread[0]!))) === false) return;
+  for (const p of unread) {
+    try {
+      const read = await get(page(p));
+      // The list's own date wins: on Breezy it is when the job was published, and the page gives when it was first drafted.
+      Object.assign(p, read, { postedAt: p.postedAt ?? read?.postedAt ?? null, listOnly: false });
+    } catch (err) {
+      // Closed since the list was read: go on. Anything else (asked to slow down, an outage): the list still
+      // stands, and the next visit tries again.
+      const status = err instanceof HttpError ? err.status : 0;
+      if (status >= 300 && status < 500 && status !== 429) continue;
+      return;
+    }
+  }
+}
+
+async function bamboohr(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const { http, knownCompany } = context;
   const base = `https://${seed.slug}.bamboohr.com/careers`;
   // A name BambooHR doesn't know redirects to its home page: that board doesn't exist (or no longer does).
   let data: BambooList;
@@ -279,27 +312,71 @@ async function bamboohr(seed: Seed, { http, knownCompany, known, allowed }: Read
       // The name is a nicety; the jobs are what matter.
     }
   }
-  // Each job's own page is read once, a few per visit. Job numbers count up, so the highest is the newest.
-  // Jobs abroad keep the list's facts: the site is for people looking in the US.
-  const unread = read.postings
-    .filter((p) => !known?.(p.sourceJobId, p.title) && countryOf(p.locations) !== 'intl')
-    .sort((a, b) => b.order! - a.order!)
-    .slice(0, BAMBOO_DETAILS);
-  if (unread.length && (await allowed?.(`${base}/${unread[0]!.sourceJobId}/detail`)) !== false) {
-    for (const p of unread) {
-      try {
-        const detail = parseBambooDetail(await http.json<BambooDetail>(`${base}/${encodeURIComponent(p.sourceJobId)}/detail`, { redirect: 'manual' }));
-        if (detail) Object.assign(p, detail, { listOnly: false });
-      } catch (err) {
-        // Closed since the list was read: go on. Anything else (asked to slow down, an outage): the list still
-        // stands, and the next visit tries again.
-        const status = err instanceof HttpError ? err.status : 0;
-        if (status >= 300 && status < 500 && status !== 429) continue;
-        break;
-      }
+  // Job numbers count up, so the highest is the newest.
+  const newest = [...read.postings].sort((a, b) => b.order! - a.order!);
+  const page = (p: Posting) => `${base}/${encodeURIComponent(p.sourceJobId)}/detail`;
+  await readPages(seed, newest, context, page, async (url) => parseBambooDetail(await http.json<BambooDetail>(url, { redirect: 'manual' })));
+  return read;
+}
+
+interface JobPostingData {
+  '@type'?: string;
+  description?: string;
+  datePosted?: string;
+  employmentType?: string | string[];
+  baseSalary?: {
+    currency?: string;
+    value?: number | string | { value?: number | string; minValue?: number | string; maxValue?: number | string; unitText?: string };
+  };
+}
+
+/** The inside of the first <div> whose opening tag matches, to its own closing tag. */
+function divInside(html: string, open: RegExp): string {
+  const at = open.exec(html);
+  if (!at) return '';
+  const start = at.index + at[0].length;
+  let depth = 1;
+  for (const tag of html.slice(start).matchAll(/<(\/?)div\b/gi)) {
+    depth += tag[1] ? -1 : 1;
+    if (depth === 0) return html.slice(start, start + tag.index);
+  }
+  return '';
+}
+
+/**
+ * A job's own page on JazzHR or Breezy HR. Both put schema.org JobPosting data in it for machines to read (the text,
+ * posting day, job type and, when the company gives it, pay). A page without that still shows its text to visitors.
+ */
+export function parseJobPage(html: string): Partial<Posting> {
+  let data: JobPostingData | undefined;
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const found = JSON.parse(m[1]!) as JobPostingData | JobPostingData[];
+      data ??= [found].flat().find((x) => x?.['@type'] === 'JobPosting');
+    } catch {
+      // Broken data in one block: the page's own text is read instead.
     }
   }
-  return read;
+  const shown = () => divInside(html, /<div[^>]*(?:\bid=["']job-description["']|\bclass=["']description["'])[^>]*>/i);
+  const text = htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
+  const type = [data?.employmentType ?? []].flat()[0]?.toLowerCase().replace(/_/g, '-');
+  const v = data?.baseSalary?.value;
+  const [min, max, unit] = typeof v === 'object' && v ? [v.minValue ?? v.value, v.maxValue ?? v.value, v.unitText] : [v, v, undefined];
+  const usd = (n: number | string | undefined) => (Number(n) > 0 ? `$${Number(n).toLocaleString('en-US')}` : '');
+  const range = usd(max) && usd(max) !== usd(min) ? `${usd(min)} - ${usd(max)}` : usd(min);
+  const pay = data?.baseSalary?.currency === 'USD' && usd(min) ? `${range}${unit ? ` per ${unit.toLowerCase()}` : ''}` : '';
+  const facts = [...(pay ? [`Compensation: ${pay}`] : []), ...(type && type !== 'other' ? [`Job type: ${type}`] : [])];
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(data?.datePosted ?? '')?.[0];
+  return { description: text ? [...facts, text].join('\n') : '', ...(day ? { postedAt: day } : {}) };
+}
+
+/** Reads the job pages of a JazzHR or Breezy HR board. */
+async function readJobPages(seed: Seed, queue: Posting[], context: ReadContext): Promise<void> {
+  const get = async (url: string) => {
+    const res = await context.http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' });
+    return parseJobPage(await res.text());
+  };
+  await readPages(seed, queue, context, (p) => p.url, get);
 }
 
 interface BreezyJob {
@@ -318,7 +395,7 @@ interface BreezyJob {
   company?: { name?: string | null } | null;
 }
 
-/** Breezy HR's public job list (`<company>.breezy.hr/json`): title, place, remote flag, posting date and link; no description. */
+/** Breezy HR's public job list (`<company>.breezy.hr/json`): title, place, remote flag, posting date and link; the text is on each job's own page. */
 export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
   const jobs = Array.isArray(data) ? data : [];
   const postings: Posting[] = [];
@@ -338,6 +415,7 @@ export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
       locations,
       description: '',
       url: j.url || `https://${slug}.breezy.hr/p/${encodeURIComponent(String(id))}`,
+      listOnly: true,
       postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
       ...(remote ? { remote: true } : {}),
     });
@@ -345,8 +423,13 @@ export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
   return { company: jobs.find((j) => j.company?.name)?.company?.name || undefined, postings };
 }
 
-async function breezy(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
-  return parseBreezy(await http.json<BreezyJob[]>(`https://${seed.slug}.breezy.hr/json`), seed.slug);
+async function breezy(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const read = parseBreezy(await context.http.json<BreezyJob[]>(`https://${seed.slug}.breezy.hr/json`), seed.slug);
+  // The list gives the date: newest first, and none for listings too old to show.
+  const cutoff = new Date(context.now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString();
+  const queue = read.postings.filter((p) => !p.postedAt || p.postedAt >= cutoff).sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
+  await readJobPages(seed, queue, context);
+  return read;
 }
 
 const xmlText = (raw: string | undefined): string =>
@@ -513,7 +596,7 @@ async function teamtailor(seed: Seed, { http }: ReadContext): Promise<BoardRead>
 
 /**
  * JazzHR's public careers page (`<company>.applytojob.com/apply`): the title, place and link of every opening.
- * There is no JSON or XML feed per company, so this reads the page every visitor sees; it has no description or date.
+ * There is no JSON or XML feed per company, so this reads the page every visitor sees; the text and date are on each job's own page.
  */
 export function parseJazzHr(html: string): BoardRead {
   const attr = (re: RegExp) => htmlToText(re.exec(html)?.[1] ?? '').trim();
@@ -535,19 +618,22 @@ export function parseJazzHr(html: string): BoardRead {
       description: '',
       url: link[1]!.replace(/&amp;/g, '&'),
       postedAt: null,
+      listOnly: true,
       ...(remote ? { remote: true } : {}),
     });
   }
   return { ...(company ? { company } : {}), postings };
 }
 
-async function jazzhr(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+async function jazzhr(seed: Seed, context: ReadContext): Promise<BoardRead> {
   const url = `https://${seed.slug}.applytojob.com/apply`;
-  const res = await http.request(url, { headers: { Accept: 'text/html' } });
+  const res = await context.http.request(url, { headers: { Accept: 'text/html' } });
   const html = await res.text();
   // A name JazzHR doesn't know answers with a page that has no job list at all: no such board.
   if (!/resumator-jobboard|job-board-list/i.test(html)) throw new HttpError(404, url, 'not a JazzHR careers page');
-  return parseJazzHr(html);
+  const read = parseJazzHr(html);
+  await readJobPages(seed, read.postings, context);
+  return read;
 }
 
 interface WorkdayList {
