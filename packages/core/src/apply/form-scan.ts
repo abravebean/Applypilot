@@ -219,6 +219,18 @@ export function buttonChosen(b: Element): boolean {
   return pressed !== null ? pressed === 'true' : /(^|[\s_-])(active|selected)/i.test(b.getAttribute('class') ?? '');
 }
 
+/**
+ * What a type-to-search box shows as chosen: Greenhouse's (react-select) puts it beside the box, Lever's keeps the
+ * place in a hidden input. Empty when nothing is chosen; null for a box of another kind, which can't be told.
+ * Self-contained: the runner sends it into the page too.
+ */
+export function comboChoice(input: Element): string | null {
+  if (input.matches('.location-input')) return input.parentElement?.querySelector<HTMLInputElement>('input[name="selectedLocation"]')?.value ?? null;
+  const control = input.closest('.select__control');
+  if (!control) return null;
+  return [...control.querySelectorAll('.select__single-value, .select__multi-value')].map((e) => (e.textContent ?? '').trim()).join(', ');
+}
+
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 /** Whether a box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…"). */
 export function sameText(type: string, now: string, written: string): boolean {
