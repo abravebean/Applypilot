@@ -4,12 +4,17 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The resume rewrite works with far more resume formats.** Two columns, sidebars, tables, Word lists, subheadings inside a job, several roles at one company, and resumes with no headings are read properly now. Subheadings stay on the rewritten resume, and the page is filled with your most relevant lines. If you added your resume before, add the file again to get this.
 - **Save a job, or say "Not for me", right from the list.** Each job has a star that saves it to My jobs and an × that hides it, with Undo. Hidden jobs stay hidden on later visits, and one tap brings them all back. Both are kept only in your browser.
 - **Search in plain words.** Type "remote nurse jobs in Texas over $80k" and the site offers the filters you described. If the words alone find nothing, pressing Enter uses them. A search that already works is never changed, and nothing you type leaves your browser.
 - **See why a job matches.** With a resume added, each job shows how many of its listed skills are on your resume, such as "4 of 6 skills".
 - On a phone, long job titles now take two lines instead of being cut off.
 - Fixed: **some skills were read from words that meant something else.** An ad cost ("lower our CPA") counted as the accountant's license, a sales-qualified lead ("MQL to SQL") as the database language, and "an agile thinker" as Agile. They no longer count, for or against you.
 - **More skills are recognized**, such as treatment planning, medical records, cloud infrastructure, data engineering, EDR, GRC, corporate finance and total rewards. Visa types ("F-1 OPT") and state codes are no longer suggested as resume keywords.
+- **The form filler keeps what you typed.** If you had already answered a question on the form, or changed one after filling, pressing Fill (again) leaves your answer alone and says so. The orange outline goes away once you answer a question.
+- **More jobs left "Other".** Case managers, personal trainers, shift leads, service advisors, partner managers and more now show under their kind of work. A job that was already under one stays there.
+- Fixed: a salary was missed when the words just before it were about deals or a bonus, and a monthly ad budget could be shown as pay.
+- **More jobs show pay.** Companies on Lever and Ashby can give the salary as its own field beside the text. That field is read now, unless the company keeps it off its posting.
 - **Pay, visa and degree lines at the very end of a long posting are read now.** Postings over 8,000 characters were cut there, so a salary stated last was missed.
 - Fixed: when a company's job board went down for a day and came back, all its jobs were marked as new. They aren't now.
 - Fixed: **remote jobs open only in India or Canada were listed as Indiana and California jobs.** Up to about 1,100 listings were affected in the last crawl. Jobs in the Netherlands, Germany, New Zealand and many other countries no longer appear among US jobs either.

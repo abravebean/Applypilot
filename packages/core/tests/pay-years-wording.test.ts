@@ -86,3 +86,12 @@ describe('years of experience, however the posting writes them', () => {
     ['Must be 18 years of age or older', null],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
+
+describe('pay next to words about deals or bonuses', () => {
+  it.each([
+    ['Experience supporting partnership deals. The salary range for this role is $115,000-$135,000 per year plus equity.', 115000, 135000],
+    ['supporting enterprise partnership deals\nThe salary range for this role is $115,000-$135,000 per year', 115000, 135000],
+    ['The expected salary and bonus range for this position is $180,000 - $240,000 annually.', 180000, 240000],
+  ])('%s', (text, min, max) => expect(parsePay(text)).toMatchObject({ min, max, period: 'year' }));
+  it.each(['Personally scaling approximately $50K-$250K+ per month in paid media', 'Our deals typically land between $50,000 and $100,000', 'A signing bonus of $20,000 - $30,000'])('is not read from: %s', (text) => expect(parsePay(text)).toBeNull());
+});

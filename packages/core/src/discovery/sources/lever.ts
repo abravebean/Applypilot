@@ -1,5 +1,6 @@
 import type { Employer } from '../../config/schema.ts';
 import { htmlToText } from '../normalize.ts';
+import { payFromField } from '../pay.ts';
 import type { RawJob, SourceContext } from '../types.ts';
 
 export type LeverResponse = Array<{
@@ -14,6 +15,8 @@ export type LeverResponse = Array<{
   descriptionPlain?: string;
   lists?: Array<{ text?: string; content?: string }>;
   additionalPlain?: string;
+  salaryRange?: { currency?: string; interval?: string; min?: number; max?: number } | null;
+  salaryDescriptionPlain?: string;
 }>;
 
 export function parseLever(data: LeverResponse, employer: Employer): RawJob[] {
@@ -29,10 +32,11 @@ export function parseLever(data: LeverResponse, employer: Employer): RawJob[] {
       company: employer.name,
       title: p.text,
       locations: [...new Set(locations)],
-      descriptionText: [p.descriptionPlain, lists, p.additionalPlain].filter(Boolean).join('\n\n').trim(),
+      descriptionText: [p.descriptionPlain, lists, p.additionalPlain, p.salaryDescriptionPlain].filter(Boolean).join('\n\n').trim(),
       listingUrl: p.hostedUrl,
       applyUrl: p.applyUrl ?? `${p.hostedUrl}/apply`,
       ats: 'lever',
+      pay: p.salaryRange ? payFromField(p.salaryRange) : null,
       postedAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
     };
   });

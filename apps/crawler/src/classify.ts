@@ -50,6 +50,26 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['admin', /\b(administrative|admin|assistant|receptionist|office manager|coordinator|clerk|secretary|data entry|executive assistant|scheduler)\b/i],
 ];
 
+/**
+ * Asked only when no rule above knows the title, so a line here can never move a job out of a field it was in.
+ * Common titles from the Reading report's list of jobs filed under Other.
+ */
+const LAST_RULES: Array<[Field, RegExp]> = [
+  ['legal', /\b(personal injury|litigation) case manager\b|\b\dl summer associate\b/i],
+  ['healthcare', /\b(case manager|intervention(al)? specialist|behaviou?ral interventionist|child welfare|child autism|community support worker|bcba|direct care|athletic trainer|optician|peer (navigator|specialist|support)|health information specialist|aide [àa] domicile|ergotherapeut\w*|clinic manager|practice manager|intake specialist)\b/i],
+  ['education', /\b(instructional aide|paraprofessional|child development specialist|admissions representative)\b/i],
+  ['hospitality', /\b(shift (lead|leader|supervisor)|brewista|floor (leader|lead|supervisor)|store (supervisor|team leader|leader)|visual lead|lifeguard|makeup artist|assistente de loja|personal train(er|ing))\b/i],
+  ['trades', /\b(service advisor|painter|detailer|lube|fabricator|general labor|plant manager|preconstruction|chauffeur|manufacturing (associate|specialist))\b/i],
+  ['product', /\b((director|head|vp|vice president) of product|product specialist)\b/i],
+  ['people', /\b((director|head|vp|vice president|chief) (of )?people|chief people officer)\b/i],
+  ['finance', /\b(asset manager|portfolio manager|(property|claims?|field) adjuster|mortgage)\b/i],
+  ['marketing', /\b(paid media|paid social|reporter)\b/i],
+  ['sales', /\b(partner (development )?manager|canvass(er|ing)|event demonstrator|client executive|showing agent)\b/i],
+  ['security', /\b(asset protection|protection (services )?(associate|officer)|police officer)\b/i],
+  ['operations', /\b(safety specialist|chief operating officer|coo)\b/i],
+  ['admin', /\b(office administrator|front office)\b/i],
+];
+
 /** The role itself, without the team or product after a comma, dash or bracket: "Optical Engineer, Communications" → "Optical Engineer". */
 export function coreRole(title: string): string {
   return (title.split(/\s*,\s*|\s+[-–—|]\s+|\s*\(/)[0] ?? title).trim();
@@ -61,6 +81,7 @@ export function fieldOf(title: string): Field {
   for (const candidate of core && core !== title ? [core, title] : [title]) {
     for (const [field, re] of FIELD_RULES) if (re.test(candidate)) return field;
   }
+  for (const [field, re] of LAST_RULES) if (re.test(title)) return field;
   return 'other';
 }
 

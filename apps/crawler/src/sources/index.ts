@@ -30,6 +30,7 @@ const fromRaw = (r: RawJob, remote?: boolean): Posting => ({
   description: r.descriptionText,
   url: r.listingUrl,
   postedAt: r.postedAt,
+  pay: r.pay,
   ...(remote === undefined ? {} : { remote }),
 });
 

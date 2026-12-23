@@ -772,8 +772,8 @@ technical recruiting = technical recruiter | engineering recruiting
 interviewing: conducting interviews | interview scheduling | candidate interviews | structured interviews | interviewing candidates | interview candidates
 employee relations = workplace investigations | employee investigations | labor relations
 performance management = performance reviews | performance evaluations | performance appraisals | performance improvement plans
-compensation analysis = salary benchmarking | compensation planning | compensation programs | salary structures | designing compensation structures | job leveling
-total rewards: total rewards strategy | total rewards experience | total rewards function | experience in total rewards
+compensation analysis = salary benchmarking | compensation planning | design compensation programs | designing compensation programs | compensation program design | salary structures | designing compensation structures | job leveling
+total rewards: experience in total rewards | experience with total rewards | background in total rewards
 benefits administration = open enrollment | benefits enrollment
 employee onboarding = new hire onboarding | onboarding new hires | new hire orientation | new employee orientation | offboarding
 employment law = labor law | wage and hour
