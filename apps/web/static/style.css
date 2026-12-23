@@ -774,6 +774,7 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .job-actions + .trust-line { margin: 10px 0 14px; }
 /* Quick filters under the search box */
 .quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; min-height: 34px; }
+.qchips { display: contents; }
 .qchip { font: 600 13px var(--sans); padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
 .qchip:hover { border-color: var(--accent); }
 .qchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -907,17 +908,23 @@ details.report summary::-webkit-details-marker { display: none; }
   .top nav .n, .top nav a.nav-fb { display: none; }
   .hero-band { padding: 18px 0 0; }
   .hero h1 { font-size: 24px; }
-  .quick .qchip { display: none; }
-  .quick { min-height: 0; margin: 8px 0 0; }
-  .quick:not(:has(> :not(.qchip))) { display: none; }
+  .quick { margin: 8px 0 0; }
+  /* One row to swipe, so the first job stays on the first screen. */
+  .qchips { display: flex; flex: 1 1 100%; min-width: 0; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+  .qchips::-webkit-scrollbar { display: none; }
+  .qchips .qchip { flex: none; min-height: 40px; }
 }
 @media (max-width: 560px) {
   .hero h1 { font-size: 24px; }
   .hero .trust-line a[href$="#scams"] { display: none; }
   .search { flex-wrap: wrap; padding: 8px; gap: 8px; }
-  .search input[type=search] { flex-basis: 100%; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-  .search select { flex: 1 1 100%; min-width: 0; }
-  .search .btn { flex: 1 1 0; }
+  .search input[type=search] { flex: 1 1 60%; }
+  .search select { order: 2; flex: 1 1 60%; min-width: 0; }
+  .search input[type=search] { font-size: 16px; padding-right: 0; }
+  .search .btn { flex: 0 0 auto; justify-content: center; }
+  .search #toggle-filters { order: 3; flex: 1 0 auto; }
+  .results-head .sort { font-size: 0; }
+  .results-head .where { display: none; }
 }
 .asks.notext { color: var(--muted); }
 .no-text { border-left: 3px solid var(--line); padding: .25rem 0 .25rem .75rem; }
