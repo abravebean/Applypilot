@@ -317,7 +317,9 @@ const searchTypes = (j: Job) => (jobType(j) ? kindsOf(j).map((k) => ({ full: 'FU
 const staticJobs = indexed
   .filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl')
   .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''))
-  .slice(0, 3000);
+  .slice(0, 3000)
+  .map((j) => ({ ...j, about: postingHtml(j.description, j.company) }))
+  .filter((j) => j.about);
 for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
   const locs = j.locations.map(cleanLocation).filter(Boolean);
@@ -329,7 +331,8 @@ for (const j of staticJobs) {
     '@context': 'https://schema.org/',
     '@type': 'JobPosting',
     title: j.title,
-    description: j.description.slice(0, 5000),
+    // The same words, headings and lists the page shows: search engines want both to agree, and HTML rather than one block.
+    description: j.about,
     datePosted: j.postedAt,
     hiringOrganization: { '@type': 'Organization', name: j.company },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
@@ -347,7 +350,7 @@ for (const j of staticJobs) {
       body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
 <h1>${esc(j.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
-<h2>About the role</h2><div class="desc">${postingHtml(j.description, j.company)}</div>
+<h2>About the role</h2><div class="desc">${j.about}</div>
 <p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></section>`,
     }),
