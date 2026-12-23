@@ -1,4 +1,4 @@
-import { looksLikeScam, looksUnpaid } from './trust.ts';
+import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StateStore } from './crawl.ts';
@@ -78,8 +78,8 @@ export function isLive(job: IndexedJob, today: string): boolean {
   // Evergreen postings a company leaves open for months are old listings: hide them.
   const posted = postedDay(job, today) ?? job.firstSeen;
   if (daysSince(posted, today) > MAX_AGE_DAYS) return false;
-  // Scam and unpaid rules added later still clear jobs saved before them.
-  return !looksLikeScam(job.title, job.description) && !looksUnpaid(job.title, job.description);
+  // Scam, survey and unpaid rules added later still clear jobs saved before them.
+  return !looksLikeScam(job.title, job.description) && !looksLikeSurveyAd(job.title, job.description) && !looksUnpaid(job.title, job.description);
 }
 
 /**

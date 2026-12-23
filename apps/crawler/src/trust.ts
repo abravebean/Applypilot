@@ -17,6 +17,15 @@ const SCAM_TEXT =
 const SCAM_MORE =
   /\bgift\s?cards?\b[^.\n]{0,60}\b(buy|purchase|pay|send|reimburs)|\b(buy|purchase|pay|send)\b[^.\n]{0,40}\bgift\s?cards?\b|\b(paid|pay|payment|salary)\b[^.\n]{0,30}\b(in|with|via)\s+(bitcoin|crypto(currency)?|usdt)\b|\b(reshipp?ing|re-shipping|package\s+(forwarding|handler|inspector)|receive\s+(and\s+)?(re)?ship\s+packages)\b|\b(application|registration|processing|placement)\s+fee\b|\b(payment|money)\s+(processing|transfer)\s+(agent|representative|specialist)\b|\bmystery\s+shopper\b|\b(send|provide|share)\b[^.\n]{0,40}\b(bank\s+(login|password|account\s+details)|online\s+banking|social\s+security\s+number|ssn)\b[^.\n]{0,40}\b(to\s+apply|before|upfront|up\s+front|first)\b|\b(hr|recruiter|hiring\s+manager|resume|cv|apply)\b[^.\n]{0,40}\b[a-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|aol|proton(mail)?)\.(com|me)\b/i;
 
+/** "Survey taker" ads: small sums for opinions, dressed up as home data entry. Not a job, and common bait. */
+const SURVEY_TITLE = /\b(survey|poll) takers?\b|\b(paid|take) (online )?(surveys|polls)\b/i;
+const SURVEY_TEXT = /\b(earn|extra (income|money|cash))\b[^.\n]{0,60}\b(by )?(taking|completing|answering) (paid |online )*(surveys|polls)\b|\b(join|participate in) paid (surveys|polls)\b/i;
+
+/** Being paid for one's own opinions, not hired to do work. */
+export function looksLikeSurveyAd(title: string, description: string): boolean {
+  return SURVEY_TITLE.test(title) || SURVEY_TEXT.test(description.replace(/<[^>]+>/g, ' '));
+}
+
 /** A scam posting by its own words (title and description). Also run on saved jobs, so new rules clear old ones. */
 export function looksLikeScam(title: string, description: string): boolean {
   // Sentence by sentence, skipping the anti-scam warnings real employers add ("we will never ask for an
@@ -97,10 +106,11 @@ export function trustedUrl(seed: Seed, p: Posting): string | null {
 }
 
 /** Why a posting is left out, or null when it is a real opening with a direct company link. */
-export function untrustedReason(seed: Seed, p: Posting): 'link' | 'filler' | 'scam' | 'unpaid' | null {
+export function untrustedReason(seed: Seed, p: Posting): 'link' | 'filler' | 'scam' | 'survey' | 'unpaid' | null {
   if (!trustedUrl(seed, p)) return 'link';
   if (FILLER_TITLE.test(p.title.trim())) return 'filler';
   if (looksLikeScam(p.title, p.description)) return 'scam';
+  if (looksLikeSurveyAd(p.title, p.description)) return 'survey';
   if (looksUnpaid(p.title, p.description)) return 'unpaid';
   return null;
 }

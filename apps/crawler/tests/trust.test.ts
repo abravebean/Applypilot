@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isLive, MAX_AGE_DAYS } from '../src/store.ts';
-import { looksLikeScam, looksUnpaid } from '../src/trust.ts';
+import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from '../src/trust.ts';
 
 describe('scam postings', () => {
   it.each([
@@ -71,4 +71,19 @@ describe('old listings', () => {
   it('drops a saved job that newer scam rules catch', () => {
     expect(isLive(job({ postedAt: '2026-12-10', description: 'Salary is paid in crypto.' }), '2026-12-15')).toBe(false);
   });
+});
+
+describe('"get paid to take surveys" ads', () => {
+  it.each([
+    ['Work From Home Survey Taker - Part Time', ''],
+    ['Remote Data Entry Clerk', 'We are looking for people nationwide.\nEarn at Home by Taking Polls - Data Entry Clerk'],
+    ['Customer Service Rep', '<p>Make extra income by completing online surveys.</p>'],
+    ['Client Support Representative - Remote Data Entry Clerk', 'We are seeking people across the country to join paid surveys - Apply ASAP!'],
+  ])('left out: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(true));
+  it.each([
+    ['Survey Technician', 'Take land surveys with a total station. Earn $30 an hour.'],
+    ['Field Interviewer', 'Conduct surveys door to door. You will be paid hourly.'],
+    ['UX Researcher', 'Design surveys and polls, and recruit people for paid surveys.'],
+    ['Instrument Person', 'You will be taking surveys of road beds and earn your license.'],
+  ])('kept: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(false));
 });

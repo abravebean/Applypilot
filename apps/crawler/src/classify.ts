@@ -97,6 +97,17 @@ const LAST_RULES: Array<[Field, RegExp]> = [
   ['operations', /\b((general|branch|regional|district|area|site) manager|hse|eh&s|safety (professional|director|officer)|transportation|order management|change manager|engagement manager|bizops|community association manager|real estate manager|facility manager|service delivery|site director)\b/i],
   ['admin', /\b(office administrator|front office)\b/i],
   ['admin', /\b(document control|mailroom|office services|registration specialist|workplace (manager|associate|experience)|(executive|project) administrator)\b/i],
+  ['sales', /\b(field reps?|(personal|commercial) lines (producer|account executive)|insurance producer|(in|out)bound (& outbound )?caller|family (protection|services) (representative|specialist)|(policy|member) (enrollment|services|guidance) (representative|specialist)|specialist seller|market development (manager|representative)|commercial referral partner)\b/i],
+  ['healthcare', /\b((community|housing|care|resource) navigator|case ?worker|youth (advocate|worker)|(adult|child) protective services|resource family specialist|shared living provider|direct service (rehab|professional)|service attendant|home ?care|support worker|adaptive skills|strength and conditioning|transitional living)\b/i],
+  ['education', /\b(baby ?sitter|classroom|teach|academic advis[eo]r|(?<!\b(payer|provider|edi|employee) )enrollment (specialist|advis[eo]r|counselor)|campus director)\b/i],
+  ['hospitality', /\b(fitness (manager|specialist|associate)|personal trainer|(dog |cat |pet |mobile )?groomer|kennel|pet (care|sitter)|dog (walker|trainer|handler)|visual manager|house(hold)? manager|brew stand|key (lead|holder)|studio associate)\b/i],
+  ['trades', /\b(crew lead(er)?|print shop|foreperson|(concrete |drywall |metal )?finisher|powder coater|vehicle delivery|sub-?contractor)\b/i],
+  ['security', /\b(fire ?fighter|cleared escort)\b/i],
+  ['engineering', /\b(surveyor|gis (specialist|manager|coordinator)|job captain|automation (&|and) controls)\b/i],
+  ['operations', /\b((category|commodity|incident|duty|rental|reconditioning|licensing) manager|center (manager|administrator)|(head|director) of (manufacturing|production)|production director)\b/i],
+  ['marketing', /\b((executive|senior|associate|segment|line|field|news|content|show|podcast) producer(?!\/)|performance creative|meta ads|community (outreach|engagement|relations) (specialist|manager|representative|coordinator|associate)|creator strategist)\b/i],
+  ['people', /\b(employment specialist|career (advis[eo]r|coach))\b/i],
+  ['support', /\b(response associate|member relationship)\b/i],
 ];
 
 /** "Truck Drivers", "Real Estate Agents Wanted" → one of each, so the rules (written for one person) know them. */
