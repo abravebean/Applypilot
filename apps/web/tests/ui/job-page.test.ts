@@ -61,6 +61,25 @@ describe('job page', () => {
     await clean();
   });
 
+  it('shows what similar jobs pay under the job’s own pay, and nothing when it isn’t known', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let typical: unknown = { min: 52_000, max: 68_000, period: 'year', companies: 12, where: 'Washington' };
+    await page.route('**/d/*.json', async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), typical } });
+    });
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const facts = page.locator('.facts');
+    expect(await facts.textContent()).toMatch(/PayNot listedSimilar jobs pay\$52k - \$68kThe middle half of what 12 companies in Washington state/);
+    typical = undefined;
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await facts.textContent()).not.toContain('Similar jobs pay');
+    await clean();
+  });
+
   it('without a resume, the fit and tailor boxes point to the resume page', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);

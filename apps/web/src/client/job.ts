@@ -1,6 +1,7 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
+import type { TypicalPay } from '../typical-pay.ts';
 import { atsScan, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
@@ -15,7 +16,7 @@ const { base, day, ext } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
-type Detail = Job & { locations: string[]; description: string; url: string; ats: string; lastSeen?: string };
+type Detail = Job & { locations: string[]; description: string; url: string; ats: string; lastSeen?: string; typical?: TypicalPay };
 
 /** A summary, not the whole posting: the full text belongs to the employer, on their site. */
 const EXCERPT = 1400;
@@ -320,6 +321,7 @@ function render(d: Detail) {
     ['Level', LEVEL_LABELS[d.level]],
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || 'Not listed'],
+    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), `The middle half of what ${d.typical.companies} companies in ${d.typical.where} state for this title and level. This job may pay more or less.`]] : []),
     ['Posted', postedLabel(d.posted, day)],
   ];
   // The few things people check first, in one line under the title.
@@ -360,7 +362,7 @@ ${referBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
 </section>
 <aside class="job-side">
-<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v!)}</dd></div>`).join('')}</dl>
+<dl class="facts">${facts.map(([k, v, note]) => `<div><dt>${k}</dt><dd>${esc(v!)}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
 ${
   m
     ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${m.score >= 70 ? 'hi' : m.score >= 50 ? 'mid' : 'lo'}">${m.score}%</span></h2>

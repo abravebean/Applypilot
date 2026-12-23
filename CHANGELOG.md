@@ -4,10 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **See what similar jobs pay.** A job page now shows what companies hiring for the same title and level say they pay, in that state when enough of them do. It also helps on jobs that don't list pay.
 - **Your first visit asks "Where do you want to work?"** Type a city ("Dallas") or a state ("Texas"). A city includes the towns within 25 miles. A misspelled city now says it can't be found.
 - **Find jobs in the towns around your city.** Type a city and the list includes places within 25 miles; change it to 10, 50, 100 or the city only. Each job shows how far away it is. Searches like "nurse near Dallas" and "within 10 miles of Austin" work too.
 - **Search and filters respond about twice as fast on slower phones.** The jobs show first, and the numbers beside each filter follow a moment later.
-- **The job list loads faster.** The list your phone downloads is about 20% smaller (5.3 MB, was 6.7 MB), with the same jobs and details.
+- **The job list loads faster.** The list your phone downloads is about 17% smaller (5.7 MB, was 6.9 MB), with the same jobs and details.
 - **Tell the form filler which other cities you can commute to.** Add them in the extension's answers, such as "Aurora, Lakewood" or "Hoboken NJ", and it says Yes to on-site work there too.
 - **Work levels match the posting better.** About 2,300 jobs that need no experience now show under Entry level, and 1,800 with plain titles that ask for 8 or more years show as Senior.
 - Fixed: a posting's years were read from the company's own age ("with over 11 years experience, we…"), or from the ask for people without a degree when it gave a lower one for a bachelor's.
