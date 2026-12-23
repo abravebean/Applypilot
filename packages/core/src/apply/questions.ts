@@ -70,7 +70,7 @@ const answersOf = (c: BotConfig) => c.answers as unknown as AnswersShape;
 
 // ---------------------------------------------------------------- option helpers
 const YES = /^\s*yes\b/i;
-const NO = /^\s*no\b/i;
+const NO = /^\s*no\b(?! (answer|response|preference)\b)/i;
 const DECLINE = /decline|prefer not|don['’]?t wish|(do not|don['’]?t) want to (answer|disclose|say|share|self)|do not wish|not wish to|not to (answer|disclose|self)|choose not|rather not/i;
 
 function yesNo(field: FormField, yes: boolean | undefined, key: string): Answer {
@@ -378,7 +378,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'work_authorization',
-    test: /authori[sz]ed to work|work authori[sz]ation|eligible to work|legally (able|permitted) to work|right to work/i,
+    test: /authori[sz]ed to work|work authori[sz]ation|eligible to work|legally eligible for (employment|work)|eligible for (employment|work) in the (us|u\.s|united states)\b|legally (able|permitted) to work|right to work/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.authorized_to_work_in_us, 'work_authorization'),
   },
   {
@@ -463,7 +463,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'start_date',
-    test: /^(?!.*\b(month|year)\b)(.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks['’]?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)))?\s*\??$))/i,
+    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for work)?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks['’]?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)))?\s*\??$))/i,
     answer: (f, c) => {
       const a = answersOf(c.config).availability;
       if (f.type === 'date') return { kind: 'unknown', reason: 'start date needs a calendar date', key: 'start_date' };

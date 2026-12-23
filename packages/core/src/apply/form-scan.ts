@@ -26,8 +26,40 @@ export function scanForm(): ScannedField[] {
     if (!node) return '';
     const clone = node.cloneNode(true) as Element;
     clone.querySelectorAll('input, select, textarea, button, script, style').forEach((n) => n.remove());
+    // Teamtailor ends a label with the word "Required" in a tag of its own: that's the star, not the question.
+    for (const e of clone.querySelectorAll('*')) if (!e.children.length && REQUIRED_WORD.test(e.textContent ?? '')) e.textContent = ' *';
     return clone.textContent ?? '';
   };
+  const REQUIRED_WORD = /^\s*(required|\(required\))\s*$/i;
+  /** The words a person sees in `box`: no hidden error messages or hidden stars, and not the choices' own labels. */
+  const seenText = (box: Element): string => {
+    const words: string[] = [];
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const parent = walk.currentNode.parentElement!;
+      const text = walk.currentNode.textContent ?? '';
+      if (!text.trim() || !parent.getClientRects().length || parent.closest('select, textarea, button, script, style')) continue;
+      if (parent.closest('label')?.control) continue;
+      words.push(REQUIRED_WORD.test(text) ? '*' : text);
+    }
+    return words.join(' ');
+  };
+  /** The words beside a box that has no label of its own (BambooHR's files, Breezy): the nearest around it and no other question. */
+  const besideIt = (el: HTMLElement): string => {
+    const others = (b: Element) =>
+      [...b.querySelectorAll<HTMLInputElement>('input, select, textarea')].some((i) => i !== el && i.type !== 'hidden' && (visible(i) || ['file', 'radio', 'checkbox'].includes(i.type)));
+    for (let box = el.parentElement; box && !box.matches('form, body') && !others(box); box = box.parentElement) {
+      const text = seenText(box).replace(FILE_BUTTON, ' ');
+      if (!/[\p{L}\p{N}]/u.test(text)) continue;
+      // A box that reads a resume to fill in the form for you is not the form's resume question.
+      return text.length > 600 || (el.matches('input[type="file"]') && /auto-?\s?fill|\bparse|\bimport\b/i.test(text)) ? '' : text;
+    }
+    return '';
+  };
+  /** What a file box says about itself on every form, whatever it is for. */
+  const FILE_BUTTON = /\b(choose|upload|attach|browse|select)( an?| your)? files?\b\s*\*?|\bno files? (selected|chosen)\b|\bfile[- ]?(input|upload)\b/gi;
+  /** A box's grey hint that shows how to answer, not what is asked. */
+  const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*)?\W*$/i;
   const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
   const starred = (t: string) => /[*✱]/.test(t);
   // Greenhouse labels every file box "Attach"; the group around it says what to attach.
@@ -41,10 +73,13 @@ export function scanForm(): ScannedField[] {
     if (upload.trim()) return upload;
     const labels = (el as HTMLInputElement).labels;
     // Lever's label also wraps helper text ("No location found…"); its question is in .application-label.
-    if (labels && labels.length) return textOf(labels[0]!.querySelector('.application-label') ?? labels[0]!);
-    const by = el.getAttribute('aria-labelledby');
-    if (by) return byIds(by);
-    return el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.getAttribute('name') ?? '';
+    const named = labels && labels.length ? textOf(labels[0]!.querySelector('.application-label') ?? labels[0]!) : byIds(el.getAttribute('aria-labelledby') ?? '');
+    if (clean(named)) return named;
+    const aria = el.getAttribute('aria-label') ?? '';
+    if (clean(aria.replace(FILE_BUTTON, ' '))) return aria;
+    const hint = el.getAttribute('placeholder') ?? '';
+    const beside = besideIt(el);
+    return HINT_ONLY.test(hint) ? beside || hint || el.getAttribute('name') || '' : hint + (starred(beside) ? ' *' : '');
   };
 
   // The question for a set of inputs with no fieldset/legend (e.g. Ashby): the nearest ancestor holding all
@@ -53,7 +88,7 @@ export function scanForm(): ScannedField[] {
   // ("Voluntary Self-Identification") holding several questions, so radios use fieldset/radiogroup only.
   const questionFor = (el: Element, inputs: Element[], allowRoleGroup = false): string => {
     const group = el.closest(allowRoleGroup ? 'fieldset, [role="radiogroup"], [role="group"]' : 'fieldset, [role="radiogroup"]');
-    let questionText = group?.querySelector('legend')?.textContent ?? group?.getAttribute('aria-label') ?? '';
+    let questionText = (group?.querySelector('legend') && textOf(group.querySelector('legend'))) ?? group?.getAttribute('aria-label') ?? '';
     if (!questionText.trim()) {
       let box: Element | null = el.parentElement;
       while (box && !inputs.every((r) => box!.contains(r))) box = box.parentElement;
@@ -67,7 +102,7 @@ export function scanForm(): ScannedField[] {
         [...clone.querySelectorAll('label')].forEach((l, i) => {
           if (own[i]!.control) l.remove();
         });
-        questionText = clone.textContent ?? '';
+        questionText = seenText(box) || (clone.textContent ?? '');
       }
     }
     return questionText;
@@ -108,7 +143,7 @@ export function scanForm(): ScannedField[] {
     if (['hidden', 'submit', 'button', 'image', 'reset', 'search', 'password'].includes(type)) continue;
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && !visible(el)) continue;
     // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
-    if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && !clean(labelFor(el as HTMLElement))) continue;
+    if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && (!clean(labelFor(el as HTMLElement)) || el.tabIndex < 0)) continue;
 
     const buttons = type === 'checkbox' ? yesNoButtons(el) : null;
     if (buttons) {
@@ -129,10 +164,13 @@ export function scanForm(): ScannedField[] {
     // "Select all that apply" is one question, not one per box: checkboxes sharing a name (question_1[] on
     // Greenhouse, cards[…][field0] on Lever), or the boxes of an Ashby group, each named after its own option.
     const ashbyGroup = type === 'checkbox' ? el.closest('[data-field-path] fieldset') : null;
-    if (type === 'checkbox' && (ashbyGroup || /\]$/.test(el.getAttribute('name') ?? ''))) {
+    const inGroup = (b: Element) => b.closest('fieldset, [role="group"]');
+    if (type === 'checkbox' && (ashbyGroup || /\]$/.test(el.getAttribute('name') ?? '') || (el.getAttribute('name') && inGroup(el)))) {
       const name = ashbyGroup?.closest('[data-field-path]')?.getAttribute('data-field-path') || el.getAttribute('name')!;
       const boxes = [...(ashbyGroup ?? document).querySelectorAll<HTMLInputElement>(ashbyGroup ? 'input[type="checkbox"]' : `input[type="checkbox"][name="${CSS.escape(name)}"]`)];
-      if (boxes.length > 1) {
+      // Without the brackets (Recruitee), boxes are one question only when a fieldset of their own says so.
+      const together = ashbyGroup || /\]$/.test(name) || (boxes.every((b) => inGroup(b) === inGroup(el)) && inGroup(el)!.querySelectorAll('input, select, textarea').length === boxes.length);
+      if (together && boxes.length > 1) {
         if (seenGroups.has(name)) continue;
         seenGroups.add(name);
         const question = questionFor(el, boxes, true);
@@ -194,11 +232,11 @@ export function scanForm(): ScannedField[] {
     fields.push({
       id,
       label: clean(rawLabel),
-      type: ['text', 'email', 'tel', 'url', 'number', 'date', 'file', 'checkbox', 'select', 'textarea'].includes(type) ? type : 'text',
+      type: type === 'text' && /^\s*(mm|dd|yyyy)\s*[/.-]/i.test(el.getAttribute('placeholder') ?? '') ? 'date' : ['text', 'email', 'tel', 'url', 'number', 'date', 'file', 'checkbox', 'select', 'textarea'].includes(type) ? type : 'text',
       required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel) || requiredTitle(el),
       options:
         el instanceof HTMLSelectElement
-          ? [...el.options].filter((o) => o.value !== '' && !/^(please )?select|^--|^choose/i.test(o.text.trim())).map((o) => o.text.trim())
+          ? [...el.options].filter((o) => o.value !== '' && !/^(please )?select|^--|^[–—]|^choose|^no answer$/i.test(o.text.trim())).map((o) => o.text.trim())
           : undefined,
     });
   }
