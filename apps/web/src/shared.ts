@@ -2,6 +2,7 @@
  * The jobs index the site ships to browsers, and everything the jobs page does with it: decode, filter,
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
+import { englishFor, SPANISH_SMALL } from './spanish.ts';
 import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
@@ -454,13 +455,15 @@ export function titleRank(title: string, q: string): number {
   if (t.startsWith(n)) return 1;
   return t.includes(n) ? 2 : -1;
 }
+/** Other words for a search word: what a short form stands for, or the English for a Spanish one ("cajero": cashier). */
+const alsoCalled = memo((w: string): string[] | undefined => SYNONYMS[w] ?? englishFor(w));
 /** The word is in the job's title, company or place (or is a short form of words there). */
 const inListing = (j: Job, w: string) => {
   const { text } = haystack(j);
   // A short form is that word only ("ux" is not in "Luxury", "it" not in "Item"). Other words match from their start,
   // as they are typed; a long one also inside another ("sitter" in "Babysitter", but not "dog" in "Datadog").
   const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : text.includes(` ${w}`) || (w.length >= 5 && text.includes(w));
-  return own || (SYNONYMS[w]?.some((s) => text.includes(` ${s}`)) ?? false);
+  return own || (alsoCalled(w)?.some((s) => text.includes(` ${s}`)) ?? false);
 };
 /** How well a word matches the job's title: 1 as a word of its own, less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
 const inTitle = (j: Job, w: string): number => {
@@ -470,7 +473,7 @@ const inTitle = (j: Job, w: string): number => {
     return i >= 0 && i < title;
   };
   if (at(` ${w} `) || at(` ${w}s `) || (w.endsWith('s') && at(` ${w.slice(0, -1)} `))) return 1;
-  if (SYNONYMS[w]?.some((s) => at(` ${s}`))) return 0.6;
+  if (alsoCalled(w)?.some((s) => at(` ${s}`))) return 0.6;
   return at(` ${w}`) ? 0.4 : at(w) ? 0.25 : 0;
 };
 
@@ -495,7 +498,8 @@ function readQuery(q: string): Query {
   if (known) return known;
   // "Nurse jobs in Dallas" asks for a nurse and Dallas: the small words are in no listing's way.
   const all = words(q);
-  const said = all.filter((w) => !SMALL_WORDS.has(w));
+  const spanish = all.some((w) => englishFor(w));
+  const said = all.filter((w) => !SMALL_WORDS.has(w) && !(spanish && SPANISH_SMALL.has(w)));
   const qw = said.length ? said : all;
   const skills = new Map<string, NamedSkills>();
   const add = (name: string, covered: string[]) => {
@@ -563,7 +567,7 @@ const queryOk = (j: Job, f: Filters, qw: string[]) => {
 export const SYNONYMS: Record<string, string[]> = {
   rn: ['registered nurse'], lpn: ['licensed practical nurse'], lvn: ['licensed vocational nurse'], cna: ['nursing assistant', 'nurse aide'],
   np: ['nurse practitioner'], pa: ['physician assistant'], ma: ['medical assistant'], cnc: ['machinist'],
-  swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer', 'devops', 'development'],
+  swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer', 'devops', 'software development'],
   pm: ['product manager', 'project manager', 'program manager'], qa: ['quality assurance', 'test', 'quality'], sdet: ['test', 'quality'],
   ux: ['user experience', 'product design'], ui: ['user interface'], hr: ['human resources', 'people'], it: ['information technology'],
   ml: ['machine learning'], ai: ['artificial intelligence', 'machine learning'], sre: ['site reliability'], devops: ['site reliability', 'platform engineer'],
