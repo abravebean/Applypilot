@@ -1,6 +1,7 @@
 import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
 import { NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { readPlain } from '../plain-search.ts';
+import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, rowHtml } from '../render.ts';
 import {
   decodeIndex,
@@ -498,11 +499,30 @@ const plainEl = document.createElement('p');
 plainEl.className = 'plain small';
 plainEl.setAttribute('role', 'status');
 form.after(plainEl);
+/** Words of the listed titles and companies, for putting a misspelled search right. Read the first time a search finds nothing. */
+let titleWords: Promise<Map<string, number>> | null = null;
+async function readTitleWords() {
+  const seen = new Map<string, number>();
+  let done = 0;
+  for (const j of jobs) {
+    if (++done % 5_000 === 0) await breathe();
+    learnWords(seen, `${j.title} ${j.company}`);
+  }
+  return seen;
+}
+/** Nothing found: perhaps a slip. Offered only when the search put right does find something here. */
+async function offerRespell(q: string) {
+  const fixed = respell(q, await (titleWords ??= readTitleWords()));
+  if (!fixed || f.q !== q || current.length) return; // searched for something else meanwhile
+  const n = jobs.filter((j) => matches(j, { ...f, q: fixed }, day)).length;
+  if (n) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
+}
 const plainNow = () => (f.q && !f.exact ? readPlain(f.q, knownPlaces) : null);
 function renderPlain() {
   const p = plainNow();
   if (!p) {
     plainEl.replaceChildren();
+    if (f.q && !current.length) void offerRespell(f.q);
     return;
   }
   if (p.within && !cities) void readCitiesOnce().then((ok) => ok && renderPlain());
@@ -531,6 +551,12 @@ function usePlain() {
   renderGroups(true);
 }
 plainEl.addEventListener('click', (e) => {
+  const fixed = (e.target as HTMLElement).closest('[data-respell]')?.textContent;
+  if (fixed) {
+    f = { ...f, q: fixed };
+    apply(true);
+    return;
+  }
   if (!(e.target as HTMLElement).closest('[data-plain]')) return;
   usePlain();
   qEl.focus();
