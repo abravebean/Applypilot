@@ -130,6 +130,9 @@ async function run(box: HTMLElement): Promise<void> {
     },
   });
   if (!payload.resume) report.notes.push('No tailored resume for this page: open the job in ApplyPilot first, or attach your resume yourself.');
+  else if (!report.resumeAttached && !document.querySelector('.file-upload__filename') && ![...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length)) {
+    report.notes.push('ApplyPilot did not attach your resume: it found no resume box here. Attach it yourself if the form asks for one.');
+  }
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   showReport(box, report, payload);
 }

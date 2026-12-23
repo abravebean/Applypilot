@@ -272,6 +272,36 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('writes an answer again when the page replaces it, and says so when it will not stay', async () => {
+    const page = await open('greenhouse.html', ready);
+    await page.evaluate(() => {
+      const once = document.querySelector<HTMLInputElement>('#first_name')!;
+      once.addEventListener('change', () => setTimeout(() => (once.value = 'READ FROM RESUME'), 50), { once: true });
+      const always = document.querySelector<HTMLInputElement>('#last_name')!;
+      always.addEventListener('change', () => setTimeout(() => (always.value = ''), 50));
+    });
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.inputValue('#first_name')).toBe('Maria');
+    expect(await page.getByText(/^Last Name: the page changed what was filled in/).count()).toBe(1);
+    await page.close();
+  });
+
+  it('says so when a form had no box for the resume', async () => {
+    const note = (page: Page) => page.getByText(/^ApplyPilot did not attach your resume/).count();
+    const without = await open('ashby-yesno.html', ready);
+    await fillButton(without).click();
+    await expect.poll(() => note(without)).toBe(1);
+    await without.close();
+    const withBox = await open('greenhouse-uploads.html', ready);
+    // Greenhouse swaps the box for the file's name once it has the file.
+    await withBox.evaluate(() => document.querySelector('#resume')!.addEventListener('change', (e) => (e.target as Element).remove()));
+    await fillButton(withBox).click();
+    await expect.poll(() => withBox.getByText('Ready for your review').count()).toBe(1);
+    expect(await note(withBox)).toBe(0);
+    await withBox.close();
+  });
+
   it('fills nothing on a job she already applied to', async () => {
     const page = await open('greenhouse.html', applied);
     await fillButton(page).click();

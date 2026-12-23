@@ -20,6 +20,8 @@ export interface FillReport {
   /** Questions left for the person, with why. */
   forYou: Array<{ label: string; reason: string }>;
   notes: string[];
+  /** The resume went into a file box. (Pages often remove the box afterwards, so it can't be checked later.) */
+  resumeAttached: boolean;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -235,15 +237,23 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
 }
 
+const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** The box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…"). */
+function holds(el: HTMLInputElement, value: string): boolean {
+  const [now, want] = [letters(el.value), letters(value)];
+  return now === want || (el.type === 'tel' && now !== '' && (now.endsWith(want) || want.endsWith(now)));
+}
+
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [] };
+  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false };
   const fields = scanForm().filter((f) => {
     if (!answeredByPerson(f)) return true;
     report.kept.push(f.label);
     return false;
   });
   for (const f of fields) if (f.combobox) f.options = await comboOptions(document.querySelector<HTMLInputElement>(`[data-aab-id="${f.id}"]`)!);
+  const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
   for (const field of fields) {
     const answer = answerField(field, input.ctx);
     if (answer.kind === 'skip') continue;
@@ -269,6 +279,9 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       await fill(field, answer, input.files);
       const value = answer.kind === 'file' ? (input.files[answer.key]?.name ?? '') : answer.kind === 'check' ? (answer.value ? 'ticked' : 'left unticked') : String(answer.value);
       report.filled.push({ label: field.label, value });
+      if (answer.kind === 'file' && answer.key === 'resume') report.resumeAttached = true;
+      const el = document.querySelector<HTMLInputElement>(`[data-aab-id="${field.id}"]`);
+      if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: answer.value });
     } catch (err) {
       // Optional and not fillable: left blank. Required: the person's.
       if (field.required) {
@@ -276,6 +289,18 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
         markForPerson(field);
       }
     }
+  }
+  // Look again: a page can clear or replace what was written (a board reading the resume does). Write it once
+  // more, and if it still doesn't stay, say so instead of reporting it as filled.
+  await sleep(300);
+  const lost = written.filter((w) => w.el.isConnected && !touched.has(w.el) && !holds(w.el, w.value));
+  for (const w of lost) setValue(w.el, w.value);
+  if (lost.length) await sleep(300);
+  for (const w of lost) {
+    if (touched.has(w.el) || holds(w.el, w.value)) continue;
+    report.filled = report.filled.filter((f) => f.label !== w.field.label);
+    report.forYou.push({ label: w.field.label, reason: 'the page changed what was filled in; check this one' });
+    markForPerson(w.field);
   }
   return report;
 }
