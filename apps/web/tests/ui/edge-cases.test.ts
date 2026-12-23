@@ -122,6 +122,12 @@ describe('edge cases', () => {
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
+    // The score leads the page and goes to its reasons; the header no longer asks for a resume; a long list is folded.
+    const score = page.locator('.job-summary a.match');
+    expect(await score.textContent()).toMatch(/^\d+% match$/);
+    expect((await score.textContent())!.split('%')[0]).toBe((await page.locator('#fit-h .match').textContent())!.split('%')[0]);
+    expect(await page.locator('.top-actions a[href$="/resume/"]').textContent()).toBe('My resume');
+    expect(await page.locator('.kw-box > .chips [data-kw]').count()).toBeLessThanOrEqual(12);
     const chip = page.locator('.kw-box [data-kw]').first();
     const kw = (await chip.getAttribute('data-kw'))!;
     await chip.click();

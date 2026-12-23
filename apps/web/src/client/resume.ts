@@ -67,7 +67,15 @@ function wireGoogle() {
   });
 }
 
+/** The page's title and introduction: how to add a resume, or the one already here. */
+const intro = [...document.querySelectorAll<HTMLElement>('#resume-app > h1, #resume-app > .lede')];
+function heading(have: boolean) {
+  intro[0]!.textContent = have ? 'My resume' : 'Add my resume';
+  if (intro[1]) intro[1].hidden = have;
+}
+
 function pickView(error = '') {
+  heading(false);
   root.innerHTML = `${googleBox()}
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="btn solid">Choose your resume (PDF or Word)</span></label>
@@ -135,6 +143,7 @@ ${job ? '<button class="linkish small" type="button" data-clear-job>Remove this 
  * The same form, filled in, changes a resume that is already here (typed or read from a file).
  */
 function startView(edit?: Editing) {
+  heading(Boolean(edit));
   const g = getGoogle();
   const was = edit ? formFromMaster(edit.master) : null;
   const jobCount = edit ? limitsFor(edit.master).jobs : MAX_JOBS;
@@ -258,6 +267,7 @@ function reviewView(p: MatchProfile, saved = false, master: MasterResume | null 
   // Google's name and email fill what the resume leaves blank, here as in the fields below.
   const g = getGoogle();
   const shown = master && { ...master, contact: { ...master.contact, name: master.contact.name || g?.name || '', email: master.contact.email || g?.email || '' } };
+  heading(true);
   root.innerHTML = `
 ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match#near">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
 ${shown ? kitHtml(shown) : ''}

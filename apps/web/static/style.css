@@ -791,6 +791,8 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 /* Job page: summary line, one main action, quieter secondary actions */
 .job-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; padding: 0; }
 .job-summary span { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; color: var(--ink); }
+.job-summary a.match { padding: 6px 12px; font-size: 14px; border: 1px solid transparent; }
+.kw-more summary { cursor: pointer; padding: 8px 0; font-size: 14px; color: var(--accent-ink); }
 .btn.big { padding: 12px 20px; font-size: 16px; }
 .job-actions-2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 4px 0 14px; font-size: 14px; }
 .job-actions-2 .linkish { font-size: 14px; }

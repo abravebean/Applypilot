@@ -174,6 +174,8 @@ export const getGoogle = () => read<{ name: string; email: string }>(KEYS.google
 export const saveGoogle = (g: { name: string; email: string }) => write(KEYS.google, g);
 
 export function boot(): { base: string; day: string; ext?: string; google?: string } {
+  // The page's file is the same for everyone; someone with a resume saved here is not asked to add one.
+  if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {
     return JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
   } catch {

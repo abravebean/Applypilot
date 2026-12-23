@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Your match score is at the top of each job page**, and long lists of missing keywords are folded.
 - **Your matches start near you.** Add a resume and the list opens on jobs around your city. Change the place on the resume page, or press × to see everywhere.
 - **Students and new graduates see jobs in what they study**, not only jobs like the one they have now.
 - **More resumes read right the first time.** A job written as "Cashier, Fresh Mart, Phoenix, AZ" now fills in the title, the company and the city.

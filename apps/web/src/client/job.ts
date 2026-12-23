@@ -200,6 +200,11 @@ function resumeText(): string {
   return [...r.summaries.map((x) => x.text), ...r.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]), ...r.projects.flatMap((p) => p.bullets.map((b) => b.text)), ...r.skills.flatMap((x) => x.items), ...r.certifications].join('\n');
 }
 
+/** Keywords shown before "more": a long posting can name fifty. */
+const KW_FIRST = 12;
+const kwChip = (w: string) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}">+ ${esc(w)}</button></li>`;
+const tone = (score: number) => (score >= 70 ? 'hi' : score >= 50 ? 'mid' : 'lo');
+
 /**
  * Missing keywords, the same scan as the extension's job analytics. Each one opens "where did you use it?": the
  * person's own roles and projects, the likeliest one picked (word overlap with the posting, on this computer), and
@@ -210,7 +215,7 @@ function keywordsBox(d: Detail): string {
   if (!text || !d.description) return '';
   const k = keywordScan(text, d.description, d.title, d.company);
   return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords <span class="muted small">${k.score}% match</span></h2>
-${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.map((w) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}">+ ${esc(w)}</button></li>`).join('')}</ul>` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
+${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.slice(0, KW_FIRST).map(kwChip).join('')}</ul>${k.missing.length > KW_FIRST ? `<details class="kw-more"><summary>${k.missing.length - KW_FIRST} more</summary><ul class="chips">${k.missing.slice(KW_FIRST).map(kwChip).join('')}</ul></details>` : ''}` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
 <form class="kw-add" id="kw-form" hidden><p class="small"><strong>Where did you use <span id="kw-name"></span>?</strong></p>
 <label class="sr" for="kw-where">Where</label><select id="kw-where"></select>
 <label class="sr" for="kw-line">Line for your resume</label><input id="kw-line" type="text" autocomplete="off"><div id="kw-ex" class="kw-ex"></div>
@@ -315,7 +320,7 @@ function render(d: Detail) {
     ['Level', LEVEL_LABELS[d.level]],
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : [])],
-    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), `The middle half of what ${d.typical.companies} companies in ${d.typical.where} state for this title and level. This job may pay more or less.`]] : []),
+    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), `The middle half of the pay ${d.typical.companies} companies in ${d.typical.where} list for this title and level. This job may pay more or less.`]] : []),
     ['Posted', postedLabel(d.posted, day)],
   ];
   // The few things people check first, in one line under the title.
@@ -334,7 +339,7 @@ function render(d: Detail) {
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${base}?company=${encodeURIComponent(d.company)}&sort=new">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
 ${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
@@ -360,7 +365,7 @@ ${prepBox(d, tracked?.state === 'interview')}
 <dl class="facts">${facts.map(([k, v, note]) => `<div><dt>${k}</dt><dd>${esc(v!)}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
 ${
   m
-    ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${m.score >= 70 ? 'hi' : m.score >= 50 ? 'mid' : 'lo'}">${m.score}%</span></h2>
+    ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${tone(m.score)}">${m.score}%</span></h2>
 ${fit && fit.reasons.length ? `<h3 class="fit-h">Why it fits</h3><ul class="fit-list ok-list">${fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
 ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-list">${fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
 <p class="muted small">${m.full ? '' : d.description ? 'Estimated from the title and listed skills; the company’s posting has the full requirements. ' : 'Estimated from the job title alone: we haven’t read the posting, so requirements, years and skills it asks for are not counted. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
