@@ -31,7 +31,9 @@ const NOT_A_BOARD = new Set(['embed', 'j', 'jobs', 'v1', 'api', 'careers', 'job_
   // Breezy's and Personio's own sites.
   'developer', 'developers', 'blog', 'pricing', 'hrdocs', 'support', 'status', 'static', 'cdn',
   // Gem's, Teamtailor's and JazzHR's own sites.
-  'partner', 'partners', 'assets', 'media', 'mail', 'email', 'admin', 'login']);
+  'partner', 'partners', 'assets', 'media', 'mail', 'email', 'admin', 'login',
+  // iSolved's own.
+  'feeds', 'feed']);
 
 const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['greenhouse', /(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_app\?for=)?([a-z0-9_-]+)/gi],
@@ -50,6 +52,8 @@ const PATTERNS: Array<[Seed['ats'], RegExp]> = [
 ];
 /** Personio career sites: <company>.jobs.personio.de or .com. The host is kept, since the two are separate sites. */
 const PERSONIO = /\b([a-z0-9][a-z0-9-]{0,62})\.jobs\.personio\.(de|com)\b/gi;
+/** iSolved careers sites, on its own address or the one from when it was ApplicantPro. */
+const ISOLVED = /\b([a-z0-9][a-z0-9-]{0,62})\.(isolvedhire|applicantpro)\.com\b/gi;
 const WORKDAY = /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([a-z0-9_-]+)/gi;
 
 /**
@@ -99,6 +103,11 @@ export function seedsFromText(text: string, name?: string): Seed[] {
   for (let m = ORACLE.exec(text); m; m = ORACLE.exec(text)) {
     const slug = m[1]!.toLowerCase();
     if (!ORACLE_TEST.test(`${slug}.`)) out.push({ ats: 'oracle', slug, sites: [m[2]!], ...(name ? { name } : {}) });
+  }
+  ISOLVED.lastIndex = 0;
+  for (let m = ISOLVED.exec(text); m; m = ISOLVED.exec(text)) {
+    const slug = m[1]!.toLowerCase();
+    if (!NOT_A_BOARD.has(slug)) out.push({ ats: 'isolved', slug, host: `${slug}.${m[2]!.toLowerCase()}.com`, ...(name ? { name } : {}) });
   }
   WORKDAY.lastIndex = 0;
   for (let m = WORKDAY.exec(text); m; m = WORKDAY.exec(text)) {

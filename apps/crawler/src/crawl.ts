@@ -228,6 +228,8 @@ export function probeUrl(seed: Seed): string {
       return `https://recruiting.paylocity.com/recruiting/jobs/All/${s}`;
     case 'oracle':
       return oracleList(seed.slug, seed.sites?.[0] ?? 'CX_1');
+    case 'isolved':
+      return `https://${seed.host}/jobs/`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
@@ -292,7 +294,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   const readOne = async ({ seed, prev }: (typeof planned)[number]) => {
     const key = seedKey(seed);
     const company = prev?.company ?? seed.name ?? nameFromSlug(seed.slug.split('/')[0]!);
-    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null };
+    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null, ...(prev?.siteId ? { siteId: prev.siteId } : {}) };
     /** A real failure of this board: counted toward its back-off. */
     const fail = async (status: number | null, message: string, dropJobs: boolean) => {
       const count = (prev?.lastError?.count ?? 0) + 1;
@@ -326,6 +328,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         http: opts.http,
         now: opts.now,
         knownCompany: prev?.company ?? seed.name,
+        siteId: prev?.siteId,
         known: (sourceJobId, title) => {
           const old = saved.get(jobId(key, sourceJobId));
           return old !== undefined && old.title === title.trim() && hasDetail(old);
@@ -333,7 +336,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         allowed: async (url) => (await opts.robots.check(url)) === 'allowed',
       });
       const indexed = indexPostings(seed, read, prev, today);
-      await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, lastError: null, jobs: indexed.jobs });
+      await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs });
       if (read.truncated) {
         report.boardsTruncated++;
         log(`  ${key}: more jobs than the page cap; read the first ${read.postings.length}`);

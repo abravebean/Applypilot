@@ -182,7 +182,7 @@ describe('postings that say a job is not remote', () => {
 
 describe('titles that used to be filed under Other', () => {
   it.each([
-    ['Case Manager', 'healthcare'], ['Personal Injury Case Manager', 'legal'], ['BCBA', 'healthcare'], ['Instructional Aide', 'education'],
+    ['Case Manager', 'healthcare'], ['Personal Injury Case Manager', 'legal'], ['BCBA', 'healthcare'], ['Board Certified Behavior Analyst (BCBA) - Field Based', 'healthcare'], ['Behavior Analyst', 'healthcare'], ['Instructional Aide', 'education'],
     ['Shift Lead', 'hospitality'], ['Service Advisor', 'trades'], ['Head of Product', 'product'], ['Head of People', 'people'],
     ['Independent Property Field Adjuster', 'finance'], ['Paid Media Manager', 'marketing'], ['Entry Level Canvasser', 'sales'], ['Office Administrator', 'admin'],
   ])('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));

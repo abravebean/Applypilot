@@ -56,6 +56,9 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   { hostSuffix: 'recruiting.paylocity.com', minIntervalMs: 1000 },
   // Oracle: every employer's careers site is a subdomain of its cloud.
   { hostSuffix: 'oraclecloud.com', minIntervalMs: 1000 },
+  // iSolved: the same, on the two addresses its careers sites have.
+  { hostSuffix: 'isolvedhire.com', minIntervalMs: 1000 },
+  { hostSuffix: 'applicantpro.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {
