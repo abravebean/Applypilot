@@ -1,4 +1,5 @@
 import type { MasterResume } from '../config/schema.ts';
+import { redated } from './dates.ts';
 import { splitOutsideParens, toYearMonth, yearsOfExperience, type ResumeDraft } from './parse-resume.ts';
 
 /**
@@ -56,6 +57,8 @@ export interface FormLimits {
    * A typed line equal to one of them is kept letter for letter, even when it starts with a dash or a star.
    */
   kept?: { lines: ReadonlyMap<string, string>; schools: ReadonlyMap<string, string> };
+  /** Rows whose job had no lines on the resume, so it may stay that way. */
+  bare?: ReadonlySet<number>;
 }
 export const START_LIMITS: FormLimits = { jobs: MAX_JOBS, lines: 12, chars: 300, titleChars: 120, placeChars: 80, summaryChars: 600, education: 6, skills: 60, skillChars: 60 };
 
@@ -108,7 +111,7 @@ function build(f: StartResumeInput, now: Date, limits: FormLimits): { draft: Res
       if (company || squeeze(j.location) || squeeze(j.start) || squeeze(j.end) || j.now) warnings.push(`${company || 'A job'}: add the job title and at least one thing you did, or clear it.`);
       continue;
     }
-    if (!title || !bullets.length) {
+    if (!title || (!bullets.length && !limits.bare?.has(row))) {
       warnings.push(`${title || company || 'A job'}: add ${title ? 'at least one thing you did, or clear its title to leave it out' : 'the job title'}.`);
       continue;
     }
@@ -207,6 +210,7 @@ export function limitsFor(m: MasterResume): FormLimits {
     skills: Math.max(START_LIMITS.skills, m.skills.reduce((n, s) => n + s.items.length, 0)),
     skillChars: Math.max(START_LIMITS.skillChars, len(m.skills.flatMap((s) => s.items))),
     taken: m.projects.map((p) => p.id),
+    bare: new Set(m.experience.flatMap((e, i) => (e.bullets.length ? [] : [i]))),
     kept: { lines: byText(m.experience.flatMap((e) => e.bullets.map((b) => b.text))), schools: byText(m.education.map(eduLine)) },
   };
 }
@@ -228,6 +232,19 @@ export function draftFromEdit(prev: MasterResume, f: StartResumeInput, now = new
   const { draft: d, rows } = build(f, now, limitsFor(prev));
   const was = formFromMaster(prev);
 
+  // What the form doesn't show about a job stays with it: other header words, dates in its own words, subheadings.
+  d.master.experience = d.master.experience.map((e, i) => {
+    const was = prev.experience[rows[i]!];
+    if (!was) return e;
+    const { dates } = redated(was, e.start, e.end);
+    const under = new Map(was.bullets.map((b) => [squeeze(b.text), b.under]));
+    return {
+      ...e,
+      ...(dates ? { dates } : {}),
+      ...(was.detail ? { detail: was.detail } : {}),
+      bullets: e.bullets.map((b) => (under.get(squeeze(b.text)) ? { ...b, under: under.get(squeeze(b.text)) } : b)),
+    };
+  });
   const experience = d.master.experience.filter((_, i) => rows[i]! < prev.experience.length);
   for (const e of d.master.experience.filter((_, i) => rows[i]! >= prev.experience.length)) {
     const at = experience.findIndex((x) => newer(e, x));

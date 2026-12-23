@@ -93,7 +93,7 @@ export function pageSections(m: MasterResume): PageSection[] {
     if (s.kind === 'education' || s.kind === 'certifications') {
       const lines = (s.items ?? []).map((item) => {
         const e = schools.get(item)?.shift();
-        return { text: e?.detail ? `${e.line} | ${e.detail}` : item };
+        return { text: e?.detail ? `${e.line} | ${e.detail}` : item, ...(e?.bullet ? { bullet: true } : {}) };
       });
       return { heading: s.heading, kind: s.kind, lines };
     }

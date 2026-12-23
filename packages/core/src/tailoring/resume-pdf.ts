@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { formatMonth } from '../onboard/dates.ts';
 import { pageLayout } from './layout.ts';
 import type { TailoredResume } from './types.ts';
 
@@ -11,14 +12,8 @@ const PAGE = { w: 612, h: 792 };
 const MARGIN = { x: 39.6, y: 32.4 }; // 0.55in sides, 0.45in top and bottom
 const SIZE = { name: 18, contact: 9.5, h2: 11, body: 10 };
 const LEADING = 1.25;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-export function formatMonth(ym: string): string {
-  if (ym === 'present') return 'Present';
-  if (/^\d{4}$/.test(ym)) return ym;
-  const [y, m] = ym.split('-');
-  return `${MONTHS[Number(m) - 1] ?? ''} ${y}`.trim();
-}
+/** Slightly smaller and closer, still easy to read: used before any line of the resume is given up to fit the page. */
+const TIGHT = { body: 9.5, leading: 1.17 };
 
 /** Characters the standard PDF fonts can't draw become their closest plain-text form. */
 const REPLACE: Record<string, string> = { '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '≈': '~', ' ': ' ', '​': '' };
@@ -41,7 +36,9 @@ class Writer {
   y = 0;
   private readonly doc: PDFDocument;
   readonly f: { regular: PDFFont; bold: PDFFont; italic: PDFFont };
-  constructor(doc: PDFDocument, f: { regular: PDFFont; bold: PDFFont; italic: PDFFont }) {
+  private readonly tight: boolean;
+  constructor(doc: PDFDocument, f: { regular: PDFFont; bold: PDFFont; italic: PDFFont }, tight = false) {
+    this.tight = tight;
     this.doc = doc;
     this.f = f;
     this.newPage();
@@ -54,43 +51,49 @@ class Writer {
     if (this.y - h < MARGIN.y) this.newPage();
   }
   /** Wrapped lines of text; returns nothing, moves the cursor down. */
-  text(s: string, opts: { font?: PDFFont; size?: number; indent?: number; center?: boolean; bulletGlyph?: boolean; after?: number } = {}) {
+  text(s: string, opts: { font?: PDFFont; size?: number; indent?: number; center?: boolean; bulletGlyph?: boolean; boldLead?: string; after?: number } = {}) {
     const font = opts.font ?? this.f.regular;
-    const size = opts.size ?? SIZE.body;
+    const size = opts.size ?? (this.tight ? TIGHT.body : SIZE.body);
     const indent = opts.indent ?? 0;
     const width = PAGE.w - 2 * MARGIN.x - indent;
+    // The words a line opens with in bold ("Testing:"), so each skill group can be found at a glance.
+    const lead = opts.boldLead ? safe(this.f.bold, opts.boldLead) : '';
+    const wider = lead ? this.f.bold.widthOfTextAtSize(lead, size) - font.widthOfTextAtSize(lead, size) : 0;
     const words = safe(font, s).split(/\s+/).filter(Boolean);
     const lines: string[] = [];
     let line = '';
     for (const w of words) {
       const next = line ? `${line} ${w}` : w;
-      if (font.widthOfTextAtSize(next, size) <= width || !line) line = next;
+      if (font.widthOfTextAtSize(next, size) + (lines.length ? 0 : wider) <= width || !line) line = next;
       else {
         lines.push(line);
         line = w;
       }
     }
     if (line) lines.push(line);
-    const lh = size * LEADING;
+    const lh = size * (this.tight ? TIGHT.leading : LEADING);
     lines.forEach((l, i) => {
       this.room(lh);
       this.y -= lh;
       const x = opts.center ? (PAGE.w - font.widthOfTextAtSize(l, size)) / 2 : MARGIN.x + indent;
       if (opts.bulletGlyph && i === 0) this.page.drawText('•', { x: x - 9, y: this.y + 2, size, font: this.f.regular });
-      this.page.drawText(l, { x, y: this.y + 2, size, font, color: rgb(0, 0, 0) });
+      if (lead && i === 0 && l.startsWith(lead)) {
+        this.page.drawText(lead, { x, y: this.y + 2, size, font: this.f.bold });
+        this.page.drawText(l.slice(lead.length), { x: x + this.f.bold.widthOfTextAtSize(lead, size), y: this.y + 2, size, font });
+      } else this.page.drawText(l, { x, y: this.y + 2, size, font, color: rgb(0, 0, 0) });
     });
     this.y -= opts.after ?? 0;
   }
   heading(s: string) {
     this.room(SIZE.h2 * LEADING + 14);
-    this.y -= 8;
+    this.y -= this.tight ? 5 : 8;
     this.text(s.toUpperCase(), { font: this.f.bold, size: SIZE.h2 });
     this.page.drawLine({ start: { x: MARGIN.x, y: this.y }, end: { x: PAGE.w - MARGIN.x, y: this.y }, thickness: 0.75, color: rgb(0, 0, 0) });
     this.y -= 3;
   }
 }
 
-export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Array; pages: number }> {
+export async function renderResumePdf(r: TailoredResume, opts: { tight?: boolean } = {}): Promise<{ pdf: Uint8Array; pages: number }> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${r.contact.name} - Resume`);
   doc.setAuthor(r.contact.name);
@@ -100,52 +103,69 @@ export async function renderResumePdf(r: TailoredResume): Promise<{ pdf: Uint8Ar
     regular: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-  });
+  }, opts.tight);
   const c = r.contact;
   w.text(c.name, { font: w.f.bold, size: SIZE.name, center: true, after: 1 });
+  if (c.headline) w.text(c.headline, { size: SIZE.contact + 1, center: true });
   w.text([c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github, c.website].filter(Boolean).join(' | '), { size: SIZE.contact, center: true, after: 2 });
 
   // Each section under the resume's own heading, in its own order (tailoring/layout.ts). A part the resume doesn't
   // have gets no heading. (A tailored resume always has a summary, skills and dates; the person's whole resume,
   // downloaded as it is, may not have them yet.)
+  let above = '';
+  const heading = (s: string) => {
+    // One heading over a paragraph and its bullets, kept as two sections, prints once.
+    if (s !== above) w.heading(s);
+    above = s;
+  };
+  const points = (bullets: TailoredResume['experience'][number]['bullets']) => {
+    let under: string | undefined;
+    for (const b of bullets) {
+      if (b.under && b.under !== under) w.text(b.under, { font: w.f.italic, indent: 5 });
+      under = b.under;
+      w.text(b.text, { indent: 14, bulletGlyph: true });
+    }
+    w.y -= 3;
+  };
   for (const s of pageLayout(r)) {
     const ids = new Set(s.ids ?? []);
     if (s.kind === 'summary') {
       if (!r.summary.text.trim()) continue;
-      w.heading(s.heading);
+      heading(s.heading);
       w.text(r.summary.text);
     } else if (s.kind === 'skills') {
       const groups = r.skills.filter((g) => ids.has(g.category) && g.items.length);
       if (!groups.length) continue;
-      w.heading(s.heading);
-      for (const g of groups) w.text(`${g.category}: ${g.items.join(', ')}`);
+      heading(s.heading);
+      // A plain list has no category of its own to name.
+      if (groups.length === 1 && groups[0]!.category === 'Skills') w.text(groups[0]!.items.join(', '));
+      else for (const g of groups) w.text(`${g.category}: ${g.items.join(', ')}`, { boldLead: `${g.category}:` });
     } else if (s.kind === 'experience') {
       const jobs = r.experience.filter((e) => ids.has(e.id));
       if (!jobs.length) continue;
-      w.heading(s.heading);
+      heading(s.heading);
       for (const e of jobs) {
         w.text(e.title, { font: w.f.bold });
         // Only the dates the resume gives: both, one, or none.
-        const dates = [e.start, e.end].filter(Boolean).map(formatMonth).join(' – ');
-        const under = [e.company, e.location, dates].filter(Boolean).join(' | ');
+        const dates = e.dates ?? [e.start, e.end].filter(Boolean).map(formatMonth).join(' – ');
+        const under = [e.company, e.detail, e.location, dates].filter(Boolean).join(' | ');
         if (under) w.text(under, { font: w.f.italic });
-        for (const b of e.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
-        w.y -= 3;
+        points(e.bullets);
       }
     } else if (s.kind === 'projects') {
-      const projects = r.projects.filter((p) => ids.has(p.id) && p.bullets.length);
+      const projects = r.projects.filter((p) => ids.has(p.id));
       if (!projects.length) continue;
-      w.heading(s.heading);
+      heading(s.heading);
       for (const p of projects) {
-        w.text(p.url ? `${p.name} | ${p.url}` : p.name, { font: w.f.bold });
-        for (const b of p.bullets) w.text(b.text, { indent: 14, bulletGlyph: true });
-        w.y -= 3;
+        w.text([p.name, p.url, p.detail].filter(Boolean).join(' | '), { font: w.f.bold });
+        points(p.bullets);
       }
     } else {
       const lines = (s.lines ?? []).filter((l) => l.text.trim());
       if (!lines.length) continue;
-      w.heading(s.heading);
-      for (const l of lines) w.text(l.text, l.bullet ? { indent: 14, bulletGlyph: true } : { font: w.f.bold });
+      heading(s.heading);
+      // Names stand out; a sentence ("Quinn R. Soil carbon in dry years.") or a labelled fact ("Coursework: ...") does not.
+      for (const l of lines) w.text(l.text, l.bullet ? { indent: 14, bulletGlyph: true } : l.text.length > 90 || /[.!]$|^[^|,]{3,30}:\s/.test(l.text) ? {} : { font: w.f.bold });
     }
   }
 

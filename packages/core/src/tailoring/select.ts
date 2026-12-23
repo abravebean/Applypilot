@@ -71,6 +71,13 @@ function tokens(text: string): Set<string> {
   );
 }
 
+/** Lines under one subheading stay together: first those under none, then each subheading, its best line deciding the order. */
+export function bySubheading(bullets: Bullet[]): Bullet[] {
+  if (!bullets.some((b) => b.under)) return bullets;
+  const order = [undefined, ...new Set(bullets.flatMap((b) => (b.under ? [b.under] : [])))];
+  return order.flatMap((under) => bullets.filter((b) => (b.under || undefined) === under));
+}
+
 export interface JobText {
   title: string;
   descriptionText: string;
@@ -136,7 +143,7 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
     }
     for (const lead of leads) leadsShown.add(lead);
     for (const row of pool) relevance.set(`${ownerId}:${row.b.id}`, worth(row));
-    return out;
+    return bySubheading(out);
   };
 
   // Summary: the approved one naming the most of what the posting asks for, but
@@ -174,9 +181,11 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
         location: e.location,
         start: e.start,
         end: e.end,
+        ...(e.dates ? { dates: e.dates } : {}),
+        ...(e.detail ? { detail: e.detail } : {}),
         bullets: pick(e.id, e.bullets, (opts.coreRole ?? isCoreRole)(e.title) ? opts.maxBulletsPerRole : 1),
       })),
-      projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, bullets: pick(p.id, p.bullets, 2) })),
+      projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, ...(p.detail ? { detail: p.detail } : {}), bullets: pick(p.id, p.bullets, 2) })),
       certifications: [...master.certifications],
       education: master.education.map((e) => e.line),
       sections: pageSections(master),
@@ -226,6 +235,8 @@ export function trimOneBullet(
   const next: TailoredResume = structuredClone(resume);
   const list = drop.kind === 'project' ? next.projects[drop.owner]!.bullets : next.experience[drop.owner]!.bullets;
   list.splice(drop.idx, 1);
+  // A project none of whose lines are left goes with them; one the resume only names has none to lose.
+  if (drop.kind === 'project' && !list.length) next.projects.splice(drop.owner, 1);
   return next;
 }
 

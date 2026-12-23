@@ -1,5 +1,6 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import { redated } from '@applypilot/core/onboard/dates.ts';
 import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/onboard/parse-resume.ts';
 import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
@@ -85,7 +86,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
       const bytes = new Uint8Array(await file.arrayBuffer());
       // Word files are zips ("PK"); everything else is read as a PDF.
       const word = bytes[0] === 0x50 && bytes[1] === 0x4b;
-      const lines = word ? textLines((await (await import('../docx.ts')).docxLines(bytes)).join('\n')) : await pdfLines(bytes);
+      const lines = word ? await (await import('../docx.ts')).docxLines(bytes) : await pdfLines(bytes);
       if (lines.length < 3) return pickView(word ? 'No text found in that Word file. Paste your resume as text instead.' : 'No text found in that PDF (it may be a scanned image). Paste your resume as text instead.');
       fresh(parseResume(lines));
     } catch {
@@ -439,7 +440,7 @@ function withEdits(m: MasterResume, fd: FormData): MasterResume {
       .filter(Boolean)
       .map((l) => m.education.find((e) => eduText(e) === l) ?? { line: l }),
     experience: m.experience.map((e, i) =>
-      fd.has(`start-${i}`) ? { ...e, start: month(v(`start-${i}`)), end: fd.get(`now-${i}`) === 'on' ? 'present' : month(v(`end-${i}`)) } : e,
+      fd.has(`start-${i}`) ? redated(e, month(v(`start-${i}`)), fd.get(`now-${i}`) === 'on' ? 'present' : month(v(`end-${i}`))) : e,
     ),
   };
 }

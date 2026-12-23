@@ -1,6 +1,7 @@
 /** What a posting says about visas, degrees and contracts; search short forms; the index's new columns; Word resumes. */
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { parseResume } from '@applypilot/core/onboard/parse-resume.ts';
 import { docxLines, docxXmlLines } from '../src/docx.ts';
 import { decodeIndex, degreeOf, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
 
@@ -118,10 +119,42 @@ function docx(xml: string): Uint8Array {
 describe('Word resumes', () => {
   const xml = '<w:document><w:body><w:p><w:r><w:t>Maria Lopez</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Dental </w:t></w:r><w:r><w:t>Assistant &amp; X-ray tech</w:t></w:r></w:p><w:p></w:p><w:p><w:r><w:t>2019</w:t></w:r><w:r><w:tab/><w:t>2024</w:t></w:r></w:p></w:body></w:document>';
   it('paragraphs become lines, entities decoded, empty ones dropped', () => {
-    expect(docxXmlLines(xml)).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
+    expect(docxXmlLines(xml).map((l) => l.text)).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
   });
+  const p = (text: string, style = '', run = '') => `<w:p>${style ? `<w:pPr>${style}</w:pPr>` : ''}<w:r>${run ? `<w:rPr>${run}</w:rPr>` : ''}<w:t>${text}</w:t></w:r></w:p>`;
+  const LIST = '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>';
+  const STYLES = '<w:styles><w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style><w:style w:type="paragraph" w:styleId="Tight"><w:name w:val="Tight"/><w:basedOn w:val="ListBullet"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>';
+
+  it('list points are points, by their own mark or their style, and tabs stay columns', () => {
+    const doc = `<w:body>${p('Riley Quinn')}${p('Experience', '<w:pStyle w:val="Heading1"/>')}<w:p><w:r><w:t>Baker</w:t><w:tab/><w:t>2019 – Present</w:t></w:r></w:p>${p('Oat House, Reno, NV')}${p('Baked 90 loaves a day', LIST)}${p('Trained 4 bakers', '<w:pStyle w:val="ListBullet"/>')}${p('Kept the oven log', '<w:pStyle w:val="Tight"/>')}${p('My Side Things', '<w:pStyle w:val="Heading1"/>')}${p('Pottery')}</w:body>`;
+    const m = parseResume(docxXmlLines(doc, STYLES)).master;
+    expect(m.experience.map((e) => [e.title, e.company, e.location, e.start, e.end, e.bullets.map((b) => b.text)])).toEqual([
+      ['Baker', 'Oat House', 'Reno, NV', '2019', 'present', ['Baked 90 loaves a day', 'Trained 4 bakers', 'Kept the oven log']],
+    ]);
+    expect(m.sections!.map((s) => s.heading)).toEqual(['Experience', 'My Side Things']);
+  });
+
+  it('tables: dates beside a job are one row, and a sidebar is read apart from the main column', () => {
+    const cell = (...ps: string[]) => `<w:tc>${ps.join('')}</w:tc>`;
+    const table = (...cells: string[]) => `<w:tbl><w:tr>${cells.join('')}</w:tr></w:tbl>`;
+    const rows = `<w:body>${p('Riley Quinn')}${p('EXPERIENCE')}${table(cell(p('2019 – Present')), cell(p('Line Cook'), p('Sample Diner, Reno, NV'), p('Cooked 150 covers', LIST)))}${p('SKILLS')}${table(cell(p('Grill')), cell(p('Prep')))}</w:body>`;
+    const a = parseResume(docxXmlLines(rows)).master;
+    expect(a.experience.map((e) => [e.title, e.company, e.start, e.bullets.length])).toEqual([['Line Cook', 'Sample Diner', '2019', 1]]);
+    expect(a.skills[0]!.items).toEqual(['Grill', 'Prep']);
+    const side = `<w:body>${table(cell(p('Riley Quinn'), p('Skills'), p('Grill, Prep')), cell(p('Experience'), p('Line Cook | Sample Diner | 2019 – 2021'), p('Cooked', LIST)))}</w:body>`;
+    const b = parseResume(docxXmlLines(side)).master;
+    expect(b.sections!.map((s) => s.heading)).toEqual(['Skills', 'Experience']);
+    expect(b.contact.name).toBe('Riley Quinn');
+  });
+
+  it('a text box is read once, though Word writes it twice, and deleted words are not read', () => {
+    const box = `<w:txbxContent>${p('riley@example.com')}</w:txbxContent>`;
+    const doc = `<w:body><w:p><w:r><mc:AlternateContent><mc:Choice>${box}</mc:Choice><mc:Fallback>${box}</mc:Fallback></mc:AlternateContent></w:r><w:r><w:t>Riley Quinn</w:t></w:r><w:del w:id="1"><w:r><w:delText>Old</w:delText></w:r></w:del></w:p></w:body>`;
+    expect(docxXmlLines(doc).map((l) => l.text)).toEqual(['Riley Quinn', 'riley@example.com']);
+  });
+
   it('reads the text out of a real zip', async () => {
-    expect(await docxLines(docx(xml))).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
+    expect((await docxLines(docx(xml))).map((l) => l.text)).toEqual(['Maria Lopez', 'Dental Assistant & X-ray tech', '2019 2024']);
     await expect(docxLines(new TextEncoder().encode('%PDF-1.7'))).rejects.toThrow(/not a \.docx/);
   });
 });

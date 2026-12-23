@@ -1,7 +1,11 @@
 /**
  * Reads the text of a Word (.docx) resume in the browser, with no library: a .docx is a zip file, and its text is
- * in word/document.xml. Paragraphs become lines; formatting is dropped.
+ * in word/document.xml. Paragraphs become lines. What a reader sees but the text doesn't say is kept with them: list
+ * points get their mark back, tabs and table cells stay columns, and each line knows its style, so a heading is known
+ * by its look.
  */
+import { headingOf } from '@applypilot/core/onboard/headings.ts';
+import { textLines, type ResumeLine } from '@applypilot/core/onboard/parse-resume.ts';
 
 const u16 = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
 const u32 = (b: Uint8Array, i: number) => (u16(b, i) | (u16(b, i + 2) << 16)) >>> 0;
@@ -49,20 +53,132 @@ async function unzipOne(zip: Uint8Array, name: string): Promise<Uint8Array | nul
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENT[e] ?? m)));
 
-/** The document's paragraphs as plain text lines (empty paragraphs dropped). */
-export function docxXmlLines(xml: string): string[] {
-  const body = xml.replace(/<w:tab\/>/g, '\t').replace(/<w:br\/>/g, '\n');
-  return body
-    .split(/<\/w:p>/)
-    .map((p) => decode([...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|(\t)|(\n)/g)].map((m) => m[1] ?? (m[2] ? ' ' : '\n')).join('')))
-    .flatMap((t) => t.split('\n'))
-    .map((t) => t.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+/** An on/off property ("<w:b/>", "<w:b w:val="0"/>"). */
+const on = (xml: string, name: string) => {
+  const tag = new RegExp(`<${name}(?:\\s[^>]*)?/?>`).exec(xml)?.[0];
+  return !!tag && !/^(?:0|false|none)$/.test(attr(tag, 'w:val') ?? '');
+};
+
+interface Style {
+  /** Its paragraphs are list points, though they hold no mark of their own. */
+  list: boolean;
+  heading?: number;
 }
 
-export async function docxLines(bytes: Uint8Array): Promise<string[]> {
+/** What each paragraph style means for reading: a list, a heading, both possibly taken from the style it is based on. */
+function stylesOf(xml: string): Map<string, Style> {
+  const raw = new Map<string, { list: boolean; heading?: number; from?: string }>();
+  for (const m of xml.matchAll(/<w:style\s[^>]*>[\s\S]*?<\/w:style>/g)) {
+    const id = attr(m[0].slice(0, m[0].indexOf('>') + 1), 'w:styleId');
+    if (!id) continue;
+    const named = /<w:name\s+w:val="heading (\d)"/i.exec(m[0])?.[1];
+    const outline = /<w:outlineLvl\s+w:val="(\d)"/.exec(m[0])?.[1];
+    const heading = named ? Number(named) : outline && Number(outline) < 9 ? Number(outline) + 1 : undefined;
+    const from = /<w:basedOn\s+w:val="([^"]*)"/.exec(m[0])?.[1];
+    raw.set(id, { list: /<w:numPr>/.test(m[0]), ...(heading ? { heading } : {}), ...(from ? { from } : {}) });
+  }
+  const out = new Map<string, Style>();
+  for (const id of raw.keys()) {
+    let list = false;
+    let heading: number | undefined;
+    for (let at: string | undefined = id, n = 0; at && n < 10; at = raw.get(at)?.from, n++) {
+      list ||= raw.get(at)?.list ?? false;
+      heading ??= raw.get(at)?.heading;
+    }
+    out.set(id, { list: list && !heading, ...(heading ? { heading } : {}) });
+  }
+  return out;
+}
+
+/** One paragraph as resume lines: a list point gets its mark back, tabs keep their columns, a line break starts a new line. */
+function paragraph(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine[] {
+  const props = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(xml)?.[0] ?? '';
+  const styleId = /<w:pStyle\s+w:val="([^"]*)"/.exec(props)?.[1] ?? '';
+  const style = styles.get(styleId);
+  const num = /<w:numId\s+w:val="(\d+)"/.exec(props)?.[1];
+  const list = !style?.heading && (num ? num !== '0' : (style?.list ?? false));
+  const runs = xml.slice(xml.indexOf(props) + props.length);
+  const words = [...runs.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr|noBreakHyphen)(?:\s[^>]*)?\/>/g)]
+    .map((m) => (m[2] === 'tab' ? '\t' : m[2] === 'noBreakHyphen' ? '-' : m[2] ? '\n' : decode(m[1]!)))
+    .join('');
+  // The look of its first words, enough to tell this resume's headings from its other lines.
+  const run = [...runs.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].find((m) => /<w:t[\s>]/.test(m[0]))?.[0] ?? '';
+  const size = Number(/<w:sz\s+w:val="(\d+)"/.exec(run)?.[1] ?? 0) / 2;
+  const look = [styleId, on(run, 'w:b') ? 'b' : '', on(run, 'w:i') ? 'i' : '', on(run, 'w:caps') || on(run, 'w:smallCaps') ? 'c' : '', /<w:color\s+w:val="([^"]*)"/.exec(run)?.[1] ?? ''].join('/');
+  return words.split('\n').flatMap((text, i) => {
+    const [line] = textLines(list && i === 0 && text.trim() ? `• ${text.trim()}` : text.trim());
+    return line ? [{ ...line, x: 0, size, style: look, ...(style?.heading ? { heading: style.heading } : {}) }] : [];
+  });
+}
+
+/** The pieces directly inside a block of the document: paragraphs, and tables with their rows and cells. */
+function blocksOf(xml: string, names: string): string[] {
+  const out: string[] = [];
+  const re = new RegExp(`<(/?)(w:(?:${names}))(?=[\\s>/])[^>]*?(/?)>`, 'g');
+  let depth = 0;
+  let start = 0;
+  let open = '';
+  for (const m of xml.matchAll(re)) {
+    if (m[3]) continue;
+    if (!m[1]) {
+      if (depth === 0) {
+        start = m.index;
+        open = m[2]!;
+      }
+      if (m[2] === open) depth++;
+    } else if (m[2] === open && --depth === 0) out.push(xml.slice(start, m.index + m[0].length));
+  }
+  return out;
+}
+
+const inside = (xml: string) => xml.slice(xml.indexOf('>') + 1, xml.lastIndexOf('<'));
+
+function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine[] {
+  return blocksOf(xml, 'p|tbl').flatMap((block) => {
+    if (!block.startsWith('<w:tbl')) {
+      // Text boxes sit inside a paragraph: their own paragraphs are read after its words.
+      const boxes = blocksOf(block, 'txbxContent');
+      const own = boxes.reduce((s, b) => s.replace(b, ''), block);
+      return [...paragraph(own, styles), ...boxes.flatMap((b) => blockLines(inside(b), styles))];
+    }
+    return blocksOf(inside(block), 'tr').flatMap((row) => {
+      const cells = blocksOf(inside(row), 'tc').map((c) => blockLines(inside(c), styles)).filter((c) => c.length);
+      // A sidebar beside the main column: one column after the other.
+      if (cells.filter((c) => c.some((l) => l.heading || headingOf(l))).length > 1 || cells.length < 2) return cells.flat();
+      // Dates or a city beside a job: the first lines are one row, and the rest follow it.
+      const first = cells.map((c) => c[0]!);
+      const texts = first.flatMap((l) => l.cells ?? [l.text]);
+      return [{ ...first[0]!, text: texts.join(' '), cells: texts }, ...cells.flatMap((c) => c.slice(1))];
+    });
+  });
+}
+
+/** The document's text as resume lines, top to bottom (empty paragraphs dropped). */
+export function docxXmlLines(xml: string, stylesXml = ''): ResumeLine[] {
+  // A drawing is written twice, the second time for old versions of Word; deleted text is still in the file.
+  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:del\s[\s\S]*?<\/w:del>/g, '');
+  return blockLines(body, stylesOf(stylesXml));
+}
+
+export async function docxLines(bytes: Uint8Array): Promise<ResumeLine[]> {
   if (u32(bytes, 0) !== 0x04034b50) throw new Error('not a .docx file');
-  const xml = await unzipOne(bytes, 'word/document.xml');
+  const text = async (name: string) => {
+    const file = await unzipOne(bytes, name);
+    return file ? new TextDecoder().decode(file) : '';
+  };
+  const xml = await text('word/document.xml');
   if (!xml) throw new Error('no document text in this file');
-  return docxXmlLines(new TextDecoder().decode(xml));
+  const styles = await text('word/styles.xml');
+  const lines = docxXmlLines(xml, styles);
+  // Many templates put the name and contact details in the page header.
+  const have = new Set(lines.map((l) => l.text));
+  const top: ResumeLine[] = [];
+  for (const n of [1, 2, 3]) {
+    for (const l of docxXmlLines(await text(`word/header${n}.xml`), styles)) {
+      if (!have.has(l.text)) top.push(l);
+      have.add(l.text);
+    }
+  }
+  return [...top, ...lines];
 }

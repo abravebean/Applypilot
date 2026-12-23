@@ -17,8 +17,7 @@ const roleLabel = (e: { title: string; company: string }) => [e.title, e.company
 export function resumeProblems(m: MasterResume): string[] {
   const out: string[] = [];
   if (!m.contact.name.trim()) out.push('Add your name.');
-  if (!m.summaries.some((s) => s.text.trim())) out.push('Add a short summary: it goes at the top of every tailored resume.');
-  if (!m.experience.length) out.push('No work experience with bullet points was found. Try the PDF, or paste the text with each role’s bullets under it.');
+  if (!m.experience.length && !m.projects.some((p) => p.bullets.length)) out.push('No jobs or projects were found. Try the PDF, or paste the text with each role’s bullets under it.');
   for (const e of m.experience) {
     if (!DATE.test(e.start) || !DATE.test(e.end)) out.push(`${roleLabel(e)}: add its start and end dates, like Jun 2015 (or just the year if that’s what your resume says).`);
     if (!e.title.trim()) out.push(`A role at ${e.company || 'one employer'} has no job title.`);

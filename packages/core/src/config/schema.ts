@@ -31,6 +31,7 @@ const yearMonth = z.union([
   z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM'),
   z.string().regex(/^\d{4}$/, 'expected YYYY'), // a year alone, when that is all the resume gives
   z.literal('present'),
+  z.literal(''), // the resume gives no date; the page prints none
 ]);
 
 // ---------------------------------------------------------------- profile.yaml
@@ -231,7 +232,12 @@ export const AnswersSchema = z
 export type Answers = z.infer<typeof AnswersSchema>;
 
 // ---------------------------------------------------------------- master-resume.yaml
-const BulletSchema = z.object({ id: z.string(), text: z.string().min(1) });
+const BulletSchema = z.object({
+  id: z.string(),
+  text: z.string().min(1),
+  /** The subheading the line sits under on the resume ("Key Achievements"), as written there. */
+  under: z.string().optional(),
+});
 
 /** What a resume section holds; the heading is the person's own words. */
 export const SECTION_KINDS = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'other'] as const;
@@ -255,6 +261,8 @@ export const MasterResumeSchema = z.object({
   contact: z.object({
     name: z.string(),
     location: z.string(),
+    /** The line under the name ("QA Analyst | Manual and Automated Testing"), as written there. */
+    headline: z.string().optional(),
     availability_note: z.string().optional(),
     phone: z.string(),
     email: z.string(),
@@ -275,7 +283,12 @@ export const MasterResumeSchema = z.object({
       location: z.string().nullable(),
       start: yearMonth,
       end: yearMonth,
-      bullets: z.array(BulletSchema).min(1),
+      /** The dates in the resume's own words, when a month or year can't hold them ("Summer 2022"). */
+      dates: z.string().optional(),
+      /** What else the job's header says ("Full-time", "Payments team"). */
+      detail: z.string().optional(),
+      /** Empty for a job the resume only names. */
+      bullets: z.array(BulletSchema),
     }),
   ),
   projects: z
@@ -284,12 +297,14 @@ export const MasterResumeSchema = z.object({
         id: z.string(),
         name: z.string(),
         url: z.string().optional(),
+        /** What stands beside the name: tools used, dates. */
+        detail: z.string().optional(),
         bullets: z.array(BulletSchema),
       }),
     )
     .default([]),
   certifications: z.array(z.string()).default([]),
-  education: z.array(z.object({ line: z.string(), detail: z.string().optional() })),
+  education: z.array(z.object({ line: z.string(), detail: z.string().optional(), bullet: z.boolean().optional() })),
   /** The resume's sections in its own order and words. Absent on resumes saved before it existed. */
   sections: z.array(ResumeSectionSchema).optional(),
 });

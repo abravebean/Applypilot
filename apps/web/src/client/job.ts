@@ -1,5 +1,5 @@
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
-import { fullMatch, quickMatch } from '../match.ts';
+import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import { atsScan, esc, FIELD_LABELS, fillableByExtension, formatPay, jobType, LEVEL_LABELS, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
@@ -105,10 +105,10 @@ async function drawTailored() {
   const r = out.resume;
   const list = (items: Array<{ title: string; bullets: Array<{ text: string }> }>) =>
     items.filter((x) => x.bullets.length).map((x) => `<p class="small"><strong>${esc(x.title)}</strong></p><ul class="small">${x.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul>`).join('');
-  box.innerHTML = `<p class="ok small" role="status">Ready: one page, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
+  box.innerHTML = `<p class="ok small" role="status">Ready: ${out.pages > 1 ? 'two pages (one could not hold every job)' : 'one page'}, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
 <a class="btn solid" id="resume-pdf" href="${esc(url)}" download="${esc(file)}">Download resume PDF</a>
 <details class="tailored"><summary class="small">What’s on it</summary>
-<p class="small">${esc(r.summary.text)}</p>
+${r.summary.text ? `<p class="small">${esc(r.summary.text)}</p>` : ''}
 ${list(r.experience.map((e) => ({ title: [e.title, e.company].filter(Boolean).join(", "), bullets: e.bullets })))}
 ${list(r.projects.map((p) => ({ title: p.name, bullets: p.bullets })))}
 </details>
@@ -186,7 +186,7 @@ document.addEventListener('applypilot-extension', showExtension);
 function resumeFacts(): ResumeFacts | undefined {
   const r = getResume()?.master;
   if (!r) return undefined;
-  const text = [...r.summaries.map((x) => x.text), ...r.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]), ...r.skills.flatMap((x) => x.items), ...r.certifications].join('\n');
+  const text = [...r.summaries.map((x) => x.text), ...r.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]), ...r.skills.flatMap((x) => x.items), ...r.certifications, ...ownLines(r)].join('\n');
   return { education: r.education.map((e) => [e.line, e.detail].filter(Boolean).join(', ')), text };
 }
 
