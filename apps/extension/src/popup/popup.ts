@@ -1,8 +1,9 @@
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
-import { parseResume, pdfLines, textLines, withOwnSections } from '@applypilot/core/onboard/parse-resume.ts';
+import { parseResume, textLines, withOwnSections } from '@applypilot/core/onboard/parse-resume.ts';
 import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.ts';
 import { getConfig } from '../profile.ts';
+import { resumeFileLines } from '../read-resume.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
 import { highlightTerms, readPostingText, scan } from '../scan.ts';
 import { chromeKV, SCAN_KEYS } from '../store.ts';
@@ -45,12 +46,8 @@ function say(text: string) {
 async function onFile(file: File) {
   say('');
   try {
-    if (file.size > 5_000_000) throw new Error('That file is over 5 MB.');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const isPdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
-    const lines = isPdf ? await pdfLines(bytes) : textLines(new TextDecoder().decode(bytes));
+    const lines = await resumeFileLines(file);
     const text = lines.map((l) => l.text).join('\n');
-    if (text.trim().length < 100) throw new Error("Couldn't read text from that file. Try another PDF.");
     await chrome.storage.local.set({ [KEY]: { name: file.name, text, master: parseResume(lines).master } satisfies ScanResume, [ADDS]: [] });
     await loadResume();
   } catch (e) {
