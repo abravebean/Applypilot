@@ -891,6 +891,21 @@ export function locationLabel(j: Job, here = ''): string {
   return j.moreLocations ? `${where} +${j.moreLocations}` : where;
 }
 
+/**
+ * The site's list is two files: jobs posted in the last two weeks, about a quarter of the download, so a phone can
+ * filter those at once, and every other job, read right after. Together they are the whole list, in its order.
+ */
+export const LIST_FILES = ['data/list.json', 'data/list-older.json'] as const;
+export const NEWEST_DAYS = 14;
+export const isNewest = (j: Job, today: string): boolean => !!j.posted && (Date.parse(today) - Date.parse(j.posted)) / 86_400_000 <= NEWEST_DAYS;
+
+/** One of the list's files; throws when it can't be read. */
+export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}): Promise<PackedIndex> {
+  const res = await fetch(base + file, init);
+  if (!res.ok) throw new Error(`${file} ${res.status}`);
+  return (await res.json()) as PackedIndex;
+}
+
 /** A job's id on the site (`/job/?id=`). */
 export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
 

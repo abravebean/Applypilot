@@ -64,19 +64,24 @@ describe('data other programs read', () => {
     expect(await fromPack(new Response('{}'), 'constructor')).toBeNull();
   });
 
-  it('list.json, which the site’s pages download, holds the same jobs as index.json', async () => {
+  it('list.json and list-older.json, which the site’s pages download, hold the same jobs as index.json, newest first', async () => {
     const index = (await json('data/index.json')) as IndexFile;
     const list = (await json('data/list.json')) as PackedIndex;
-    expect(index.jobs.length).toBeGreaterThan(0);
-    expect(decodeIndex(list)).toEqual(decodeIndex(index));
-    expect([...decodeIndex(list, 0, 2), ...decodeIndex(list, 2, 1e6)]).toEqual(decodeIndex(index));
+    const older = decodeIndex((await json('data/list-older.json')) as PackedIndex);
+    const newest = decodeIndex(list);
+    expect([newest.length > 0, older.length > 0]).toEqual([true, true]);
+    expect([...newest, ...older]).toEqual(decodeIndex(index));
+    expect([...decodeIndex(list, 0, 2), ...decodeIndex(list, 2, 1e6)]).toEqual(newest);
+    // Two weeks back from the 20th; a job with no date is with the older ones.
+    expect(newest.every((j) => j.posted >= '2026-12-06')).toBe(true);
+    expect(older.every((j) => !j.posted || j.posted < '2026-12-06')).toBe(true);
     expect(decodeIndex(packIndex(encodeIndex([], '2026-12-20')))).toEqual([]);
   });
 
   it('robots.txt lets the bot read the US index and single jobs, and keeps every other crawler out of the data', async () => {
     const robots = await readFile(join(out, 'robots.txt'), 'utf8');
     const may = (token: string, path: string) => isAllowed(parseRobots(robots, token), path);
-    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/index-intl.json', '/data/list.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, true, false, false]);
+    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/index-intl.json', '/data/list.json', '/data/list-older.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, true, false, false, false]);
     expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/list.json'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false, false, false]);
   });
 });

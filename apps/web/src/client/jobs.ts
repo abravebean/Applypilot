@@ -29,6 +29,7 @@ import {
   TERM_LABELS,
   noCounts,
   rank,
+  readList,
   readyToList,
   sortJobs,
   spread,
@@ -65,6 +66,12 @@ const exactEl = $<HTMLInputElement>('#exact');
 let jobs: Job[] = [];
 /** False until the full index is in: until then the page shows the rows built ahead of time, and changes wait. */
 let loaded = false;
+/** The newest jobs are in and the rest are on their way: a filter works on those at once, and again when all are in. */
+let newestIn = false;
+/** What the count says while older jobs are missing: still coming, or not loaded at all. */
+let olderNote = '';
+/** The visitor chose something while older jobs were still coming. */
+let touched = false;
 // No search in the link: start where the visitor left off last time (with a way back to everything).
 const resumed = !location.search && getLastSearch();
 let f: Filters = filtersFromQuery(resumed || location.search);
@@ -311,7 +318,9 @@ function renderRows() {
           return `${one(j)}${moreHtml(j, rest.length, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
         })
         .join('')
-    : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
+    : newestIn
+      ? `<li class="empty"><p><strong>Nothing in the last two weeks.</strong></p><p class="muted">Looking through older jobs…</p></li>`
+      : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
   pagerEl.hidden = pages < 2;
   prevBtn.disabled = pageNo === 0;
@@ -361,6 +370,9 @@ async function makeStartView() {
 }
 
 function apply(pushUrl: boolean) {
+  // With nothing chosen, the rows built ahead of time are already the whole list's: they stay until it is in.
+  if (newestIn && pushUrl) touched = true;
+  if (newestIn && !isStartView()) loaded = true;
   if (!loaded) {
     // Too early to filter: keep the choice (controls and URL) and apply it once the list arrives.
     if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
@@ -374,7 +386,7 @@ function apply(pushUrl: boolean) {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
     folded = foldRepeats(current);
   }
-  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
+  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
   countsSoon();
   renderGroups(!pushUrl);
@@ -479,7 +491,7 @@ function renderQuick() {
 }
 quickEl.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-quick]');
-  if (!b || !loaded) return;
+  if (!b || !(loaded || newestIn)) return;
   const id = b.dataset.quick!;
   if (id === 'new') onlyNew = !onlyNew;
   else if (id === 'seen') hideSeen = !hideSeen;
@@ -579,7 +591,7 @@ function renderPlain() {
   const p = plainNow();
   if (!p) {
     plainEl.replaceChildren();
-    if (f.q && !current.length) void offerRespell(f.q);
+    if (f.q && !current.length && !newestIn) void offerRespell(f.q);
     return;
   }
   if (p.within && !cities) void readCitiesOnce().then((ok) => ok && renderPlain());
@@ -646,45 +658,68 @@ async function decodeInSteps(file: IndexFile | PackedIndex): Promise<Job[]> {
   return out;
 }
 
+/** Jobs only outside the US, once asked for. */
+let abroad: Job[] = [];
+
+/** What the filters need to know about the jobs that are in: every city any of them lists, and the fields by size. */
+function learnJobs() {
+  const n = new Map<string, number>();
+  for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
+  knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
+  // The 300 busiest cities are suggested; any other city still works when typed.
+  document.getElementById('city-list')!.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
+  const perField = new Map<string, number>();
+  for (const j of jobs) perField.set(j.field, (perField.get(j.field) ?? 0) + 1);
+  fieldOrder = FIELDS.filter((x) => perField.has(x)).sort((a, b) => perField.get(b)! - perField.get(a)!);
+}
+
 async function load() {
   syncControls();
   personalBanner();
+  // Asked for at once, after the newest: a failure is dealt with when its turn comes.
+  const older = readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
   try {
-    const res = await fetch(`${base}data/list.json`);
-    if (!res.ok) throw new Error(String(res.status));
-    jobs = await decodeInSteps((await res.json()) as PackedIndex);
+    const newest = await decodeInSteps(await readList(base, 'data/list.json'));
+    jobs = newest;
     if (f.region === 'any') await loadIntl();
     if ((f.within && f.places.length) || getSearches().some((s) => /[?&]within=/.test(s.query))) await readCitiesOnce();
-    // Every US city any job lists, most jobs first: the city box suggests from these.
-    const n = new Map<string, number>();
-    for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
-    knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
-    const dl = document.getElementById('city-list')!;
-    // The 300 busiest cities are suggested; any other city still works when typed.
-    dl.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
-    const perField = new Map<string, number>();
-    for (const j of jobs) perField.set(j.field, (perField.get(j.field) ?? 0) + 1);
-    fieldOrder = FIELDS.filter((x) => perField.has(x)).sort((a, b) => perField.get(b)! - perField.get(a)!);
+    learnJobs();
     await breathe();
     guideBtn.hidden = false;
+    newestIn = true;
+    olderNote = '<span class="where"> so far, loading older ones…</span>';
+    f = readControls(); // anything changed while the list was loading (already in the URL)
+    apply(false);
+    document.body.dataset.newest = '1';
+
+    const rest = await older;
+    const more = rest && (await decodeInSteps(rest));
+    olderNote = more ? '' : `<span class="where"> from the last two weeks. Refresh to load older ones.</span>`;
+    jobs = [...newest, ...(more ?? []), ...abroad];
+    learnJobs();
+    await breathe();
   } catch {
     countEl.textContent = 'Couldn’t load the full job list. Showing the newest roles; refresh to try again.';
-    // Search and filters need the full list: turn them off rather than show "no roles match".
+    // Search and filters need the list: turn them off rather than show "no roles match".
     for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('#search input, #search select, #search button, #filters input, #filters select, #filters button')) el.disabled = true;
     document.body.dataset.ready = 'error';
     return;
   }
-  f = readControls();
   await makeStartView();
+  // Someone already using the newest jobs keeps their page and their place in the list.
+  const page = loaded ? pageNo : 0;
+  const link = loaded && document.activeElement?.closest<HTMLAnchorElement>('#rows a')?.href;
+  newestIn = false;
   loaded = true;
-  f = readControls(); // anything changed while the list was loading (already in the URL)
-  apply(Boolean(resumed));
+  f = readControls();
+  apply(!touched && Boolean(resumed));
   renderSearches();
-  if (startPage) {
-    pageNo = startPage;
+  if (page || (!touched && startPage)) {
+    pageNo = page || startPage;
     renderRows();
     pageToUrl();
   }
+  if (link) [...rowsEl.querySelectorAll('a')].find((a) => a.href === link)?.focus({ preventScroll: true });
   askState();
   await breathe();
   await suggestTitles();
@@ -788,7 +823,7 @@ form.addEventListener('submit', (e) => {
   f = readControls();
   apply(true);
   // A sentence that finds nothing as words is read as filters; a search that works is left alone.
-  if (loaded && !current.length) usePlain();
+  if (loaded && !newestIn && !current.length) usePlain();
 });
 qEl.addEventListener('input', () => {
   clearTimeout(typing);
@@ -826,6 +861,7 @@ function loadIntl(): Promise<void> {
     .then(async (file) => {
       if (file) {
         const more = await decodeInSteps(file);
+        abroad = more;
         jobs = [...jobs, ...more];
       }
     })
@@ -848,7 +884,7 @@ const cityMsg = $<HTMLElement>('#city-msg');
 async function addCity() {
   const text = cityIn.value.trim();
   if (!text) return;
-  if (!loaded) {
+  if (!loaded && !newestIn) {
     cityMsg.textContent = 'Still loading the job list. Try again in a moment.';
     return;
   }

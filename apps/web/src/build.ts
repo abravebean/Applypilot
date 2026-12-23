@@ -48,7 +48,10 @@ import {
   sortJobs,
   WORKPLACE_LABELS,
   formatPay,
-  safeUrl, packOf } from './shared.ts';
+  safeUrl, packOf,
+  isNewest,
+  LIST_FILES,
+} from './shared.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -82,7 +85,9 @@ const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) &
 // Board placeholders ("Default Job Template", "General Application") are not jobs.
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
 const indexed = dedupeJobs(all.filter((j) => !isPlaceholder(j.title)));
-const jobs = await toJobs(indexed, today);
+const read = await toJobs(indexed, today);
+// The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
+const jobs = [...read.filter((j) => isNewest(j, today)), ...read.filter((j) => !isNewest(j, today))];
 const jobOf = new Map(jobs.map((j) => [j.id, j]));
 const usedLogos = new Set<string>();
 // Company logos saved by scripts/fetch-logos.ts from each company's own job board, served from this site.
@@ -116,7 +121,8 @@ mkdirSync(join(out, 'd'), { recursive: true });
 // list (US + remote) downloads about a fifth less.
 const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl'), today);
 writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(usIndex)); // read by Auto-Apply-Bot
-writeFileSync(join(out, 'data', 'list.json'), JSON.stringify(packIndex(usIndex))); // the same jobs, smaller, for the site's pages
+// The same jobs, smaller, for the site's pages: the newest, then the rest.
+for (const [i, file] of LIST_FILES.entries()) writeFileSync(join(out, file), JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today) === (i === 0)), today))));
 cpSync(join(here, '../data/us-cities.json'), join(out, 'data', 'cities.json')); // read when someone asks for a distance around a city
 writeFileSync(join(out, 'data', 'index-intl.json'), JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
 writeFileSync(

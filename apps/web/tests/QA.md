@@ -27,7 +27,7 @@ browser like a visitor would; none of them check internals.
 
 | Area | What is checked | File |
 |---|---|---|
-| Jobs list | loads all US + remote jobs, 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
+| Jobs list | loads all US + remote jobs, the last two weeks' first (filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; title, company, city; empty state | `ui/jobs-list` |
 | Search by skill | "forklift", "bls" find jobs asking for it; "Asks for …" note; title matches first | `ui/skill-search`, `skills.test.ts` |
 | Save, hide and plain words | star saves to My jobs and takes off again; × hides one job with Undo in place, kept after reload, "Show it again"; hiding skips no job on the next page; 44 px buttons and no sideways scroll on a phone; "4 of 6 skills" only with a resume; a typed sentence offers its filters, Enter uses them only when the words find nothing | `ui/row-actions`, `plain-search.test.ts` |
@@ -63,7 +63,7 @@ browser like a visitor would; none of them check internals.
 | Static job pages (/j/<id>/) | newest 3000 dated US jobs: h1, JobPosting JSON-LD, link to the full job page, no script injection | `ui/easier` |
 | My jobs history | job page: same title at the company already applied to under another listing warns above Apply, other applications there mentioned, LinkedIn people link (new tab, never fetched); My jobs: saved jobs no longer listed are marked only when both index files loaded, never by asking for single jobs; interviews per application and per role from 10 applications; a note being typed survives the list redrawing | `ui/history`, `history.test.ts` |
 | Distance around a city | a typed city includes towns within 25 miles, a town with no jobs finds its neighbours, the link restores it, a failed download keeps the city itself; miles, spellings and counts | `jobs-list.test.ts`, `near.test.ts` |
-| Data other programs read | index.json row order and version, list.json holding the same jobs, fields of `/d/<id>.json` and the zipped packs `/d/<last 3 of id>.gz` holding the same, robots.txt rules for the bot and everyone else | `data-contract.test.ts` |
+| Data other programs read | index.json row order and version, list.json and list-older.json holding the same jobs, fields of `/d/<id>.json` and the zipped packs `/d/<last 3 of id>.gz` holding the same, robots.txt rules for the bot and everyone else | `data-contract.test.ts` |
 | Every page | one h1, title, `lang`, no sideways scroll at desktop and phone size, screenshots | `ui/site` |
 | Accessibility | axe-core WCAG 2.1 AA, serious + critical, every page with and without a resume, and the dialog | `ui/site` |
 | Keyboard | search, reach a job, open, save, visible focus | `ui/site` |

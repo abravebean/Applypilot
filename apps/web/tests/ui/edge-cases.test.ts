@@ -29,6 +29,52 @@ describe('edge cases', () => {
     await clean();
   });
 
+  it('filters work on the last two weeks’ jobs while older ones load, then take those in, keeping the page', async () => {
+    const { page, clean } = await open(browser, '');
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    await page.route('**/data/list-older.json', async (r) => (await held, r.continue()));
+    await page.goto(`${base()}/`);
+    await page.waitForSelector('body[data-newest="1"]', { state: 'attached' });
+    // Nothing chosen: the page as built, with every job in its count.
+    const count = page.locator('#count');
+    const all = await count.locator('strong').textContent();
+    const built = await page.locator('#rows .title').allTextContents();
+    expect(await count.textContent()).not.toContain('so far');
+    await page.fill('#q', 'nurse');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => count.textContent()).toContain('so far, loading older ones');
+    const soFar = Number(await count.locator('strong').textContent());
+    expect(soFar).toBeGreaterThan(0);
+    // A search only older jobs answer says it is still looking.
+    await page.fill('#q', 'charge nurse');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => page.locator('#rows').textContent()).toContain('Looking through older jobs');
+    await page.fill('#q', 'nurse');
+    await page.press('#q', 'Enter');
+    await expect.poll(async () => Number(await count.locator('strong').textContent())).toBe(soFar);
+    go();
+    expect(await listReady(page)).toBeGreaterThan(soFar);
+    expect(await count.textContent()).not.toContain('so far');
+    await page.locator('#chips .chip').first().click();
+    await expect.poll(() => count.locator('strong').textContent()).toBe(all);
+    expect(await page.locator('#rows .title').allTextContents()).toEqual(built);
+    await clean();
+  });
+
+  it('a link to page 2 of a search opens there, and older jobs that can’t load are named, not hidden', async () => {
+    const { page, clean } = await open(browser, '/?q=nurse&page=2');
+    await listReady(page);
+    expect(await page.locator('#page-no').textContent()).toMatch(/^Page 2 /);
+    await clean();
+    const cut = await open(browser, '');
+    await cut.page.route('**/data/list-older.json', (r) => r.abort());
+    await cut.page.goto(`${base()}/?q=nurse`);
+    expect(await listReady(cut.page)).toBeGreaterThan(0);
+    expect(await cut.page.locator('#count').textContent()).toContain('from the last two weeks. Refresh to load older ones.');
+    expect(await cut.page.locator('#q').isEnabled()).toBe(true);
+  });
+
   it('if the job list can\'t load, the page says so and turns search and filters off instead of showing "no roles"', async () => {
     const { page } = await open(browser, '');
     await page.route('**/data/list.json', (r) => r.abort());

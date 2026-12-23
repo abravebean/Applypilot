@@ -1,5 +1,5 @@
 import { trackedCsv } from '../export.ts';
-import { decodeIndex, indexRows, esc, roleOf, safeUrl, type IndexFile, type PackedIndex } from '../shared.ts';
+import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, type IndexFile } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { followUpNote, needsFollowUp, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
@@ -121,11 +121,8 @@ async function loadGaps() {
   const wantsGaps = !!profile && ids.size >= 2;
   if (!saved.length && !wantsGaps) return;
   try {
-    const res = await fetch(`${base}data/list.json`);
-    if (!res.ok) return;
-    const index = (await res.json()) as PackedIndex;
-    const rows = indexRows(index);
-    const listed = new Set(rows.map((r) => r[0]));
+    const parts = await Promise.all(LIST_FILES.map((file) => readList(base, file)));
+    const listed = new Set(parts.flatMap((part) => indexRows(part).map((r) => r[0])));
     // An empty list is a broken download, not every job closing at once.
     let missing = listed.size ? saved.filter((id) => !listed.has(id)) : [];
     if (missing.length) {
@@ -141,7 +138,7 @@ async function loadGaps() {
     }
     const have = new Set([...profile.skills, ...profile.skillItems].map((s) => s.toLowerCase()));
     const n = new Map<string, number>();
-    for (const j of rows.flatMap((r, i) => (ids.has(r[0]) ? decodeIndex(index, i, i + 1) : []))) for (const s of new Set(j.skills)) if (!have.has(s.toLowerCase())) n.set(s, (n.get(s) ?? 0) + 1);
+    for (const j of parts.flatMap((part) => indexRows(part).flatMap((r, i) => (ids.has(r[0]) ? decodeIndex(part, i, i + 1) : [])))) for (const s of new Set(j.skills)) if (!have.has(s.toLowerCase())) n.set(s, (n.get(s) ?? 0) + 1);
     gaps = [...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12);
     render();
   } catch {
