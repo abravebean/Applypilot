@@ -179,3 +179,16 @@ describe('postings that say a job is not remote', () => {
     ['No experience needed. This is a remote role.', 'remote'],
   ] as const)('%s → %s', (text, want) => expect(workplaceFrom(['Austin, TX'], text, undefined)).toBe(want));
 });
+
+describe('titles that used to be filed under Other', () => {
+  it.each([
+    ['Case Manager', 'healthcare'], ['Personal Injury Case Manager', 'legal'], ['BCBA', 'healthcare'], ['Instructional Aide', 'education'],
+    ['Shift Lead', 'hospitality'], ['Service Advisor', 'trades'], ['Head of Product', 'product'], ['Head of People', 'people'],
+    ['Independent Property Field Adjuster', 'finance'], ['Paid Media Manager', 'marketing'], ['Entry Level Canvasser', 'sales'], ['Office Administrator', 'admin'],
+  ])('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+  it('never move a title another rule knows', () => {
+    expect(fieldOf('Shift Lead, Warehouse')).toBe('trades');
+    expect(fieldOf('Shift Supervisor - Security')).toBe('security');
+    expect(fieldOf('General Application')).toBe('other');
+  });
+});
