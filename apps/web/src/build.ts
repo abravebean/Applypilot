@@ -32,7 +32,9 @@ import {
   facetCounts,
   FIELD_LABELS,
   FIELDS,
+  jobType,
   KIND_LABELS,
+  kindsOf,
   LEVEL_LABELS,
   TERM_LABELS,
   moreLike,
@@ -290,6 +292,7 @@ write(
 
 // One static page per recent US job with a stated date, for search engines (the /job/ page is built in the browser and
 // not indexed). Google's job listings read the JobPosting data; nothing here is invented: no date, no page.
+const searchTypes = (j: Job) => (jobType(j) ? kindsOf(j).map((k) => ({ full: 'FULL_TIME', part: 'PART_TIME', contract: 'CONTRACTOR', intern: 'INTERN' })[k]) : []);
 const staticJobs = indexed
   .filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl')
   .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''))
@@ -301,6 +304,7 @@ for (const j of staticJobs) {
   // City and state as search engines want them; "Remote - US" is not a city, and a place we can't split goes as written.
   const hubs = [job.place, ...job.otherPlaces].filter(Boolean).map((p) => ({ addressLocality: p.slice(0, -4), addressRegion: p.slice(-2) }));
   const spots = hubs.length ? hubs : locs.filter((l) => !/\bremote\b/i.test(l)).map((l) => ({ addressLocality: l.split(',')[0]!.trim() }));
+  const types = searchTypes(job);
   const ld = {
     '@context': 'https://schema.org/',
     '@type': 'JobPosting',
@@ -311,6 +315,7 @@ for (const j of staticJobs) {
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
     ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
     ...(j.pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', minValue: j.pay.min, maxValue: j.pay.max, unitText: j.pay.period === 'hour' ? 'HOUR' : 'YEAR' } } } : {}),
+    ...(types.length ? { employmentType: types } : {}),
     directApply: false,
   };
   write(

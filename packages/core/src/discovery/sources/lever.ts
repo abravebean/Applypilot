@@ -11,7 +11,7 @@ export type LeverResponse = Array<{
   createdAt?: number;
   workplaceType?: 'remote' | 'hybrid' | 'onsite' | 'unspecified';
   country?: string;
-  categories?: { location?: string; allLocations?: string[] };
+  categories?: { location?: string; allLocations?: string[]; commitment?: string };
   descriptionPlain?: string;
   lists?: Array<{ text?: string; content?: string }>;
   additionalPlain?: string;
@@ -37,6 +37,7 @@ export function parseLever(data: LeverResponse, employer: Employer): RawJob[] {
       applyUrl: p.applyUrl ?? `${p.hostedUrl}/apply`,
       ats: 'lever',
       pay: p.salaryRange ? payFromField(p.salaryRange) : null,
+      workType: p.categories?.commitment ?? null,
       postedAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
     };
   });

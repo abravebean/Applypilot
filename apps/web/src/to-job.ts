@@ -9,6 +9,7 @@ import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
+import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { FLAG, hubOf, postingFlags, type Job } from './shared.ts';
@@ -36,6 +37,9 @@ export function toJob(raw: IndexedJob, day: string): Job {
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
   const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0);
+  // The board's own field wins; else the posting's words. Neither: the site says the type isn't stated.
+  const type = typeFromField(raw.workType) ?? typeFromText(j.description);
+  const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
   return {
     id: j.id,
     title: j.title,
@@ -54,7 +58,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     place,
     otherPlaces: [...new Set(j.locations.map((l) => hubOf(l, statesIn(l))).filter((x) => x && x !== place))],
     firstSeen: j.firstSeen,
-    ...(flags ? { flags } : {}),
+    ...(flags | typeFlags ? { flags: flags | typeFlags } : {}),
   };
 }
 

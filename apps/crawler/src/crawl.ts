@@ -168,6 +168,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
+      ...(p.workType?.trim() ? { workType: p.workType.trim().slice(0, 60) } : {}),
       yearsMin: read ? read.yearsMin : extractYearsRequired(p.description),
       skills: postingSkills(title, description, company),
       description,

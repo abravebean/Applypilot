@@ -38,6 +38,7 @@ const fromRaw = (r: RawJob, remote?: boolean): Posting => ({
   url: r.listingUrl,
   postedAt: r.postedAt,
   pay: r.pay,
+  workType: r.workType,
   ...(remote === undefined ? {} : { remote }),
 });
 
@@ -172,6 +173,8 @@ interface RecruiteeOffers {
     remote?: boolean;
     published_at?: string;
     created_at?: string;
+    /** "fulltime_permanent", "parttime_fixed_term", "contract", "freelance"… */
+    employment_type_code?: string | null;
     locations?: Array<{ city?: string; state?: string; country?: string }>;
   }>;
 }
@@ -192,6 +195,7 @@ export function parseRecruitee(data: RecruiteeOffers, slug: string): BoardRead {
         description: htmlToText(`${o.description ?? ''}\n${o.requirements ?? ''}`).trim(),
         url: `https://${slug}.recruitee.com/o/${encodeURIComponent(o.slug)}`,
         postedAt: o.published_at ?? o.created_at ?? null,
+        workType: o.employment_type_code,
         ...(o.remote ? { remote: true } : {}),
       };
     }),
@@ -385,6 +389,7 @@ interface BreezyJob {
   name?: string;
   url?: string;
   published_date?: string;
+  type?: { name?: string | null } | null;
   location?: {
     name?: string;
     city?: string | null;
@@ -416,6 +421,7 @@ export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
       description: '',
       url: j.url || `https://${slug}.breezy.hr/p/${encodeURIComponent(String(id))}`,
       listOnly: true,
+      workType: j.type?.name,
       postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
       ...(remote ? { remote: true } : {}),
     });
@@ -469,6 +475,7 @@ export function parsePersonio(xml: string, host: string): BoardRead {
       locations: office ? [office] : [],
       description: sections.join('\n\n'),
       url: `https://${host}/job/${encodeURIComponent(id)}`,
+      workType: xmlText(xmlTag(pos, 'schedule')) || null,
       postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
     });
   }
@@ -491,6 +498,8 @@ interface GemPost {
   content?: string;
   content_plain?: string;
   first_published_at?: string;
+  /** "full_time", "part_time", "contract", "temporary" or "intern". */
+  employment_type?: string | null;
   location?: { name?: string } | null;
   /** Offices carry their place as `location.name`, or as `name` on some boards. */
   offices?: Array<{ name?: string; location?: { name?: string } | null }>;
@@ -518,6 +527,7 @@ export function parseGem(data: GemPost[], slug: string): BoardRead {
       title: p.title,
       locations,
       description: p.content_plain?.trim() || htmlToText(p.content ?? ''),
+      workType: p.employment_type,
       url: p.absolute_url ?? `https://jobs.gem.com/${encodeURIComponent(slug)}/${encodeURIComponent(p.id)}`,
       postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
       ...(remote ? { remote: true } : {}),

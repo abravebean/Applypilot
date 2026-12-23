@@ -319,7 +319,7 @@ function render(d: Detail) {
   const facts = [
     ['Location', d.locations.length ? d.locations.join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed'],
     ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
-    ['Type', jobType(d)],
+    ['Type', jobType(d) || 'Not stated'],
     ['Level', LEVEL_LABELS[d.level]],
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : [])],
