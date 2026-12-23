@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Fill with extension" on many more jobs.** Jobs on BambooHR, JazzHR, Breezy, Recruitee and Teamtailor now have the button too, with a resume tailored to the job.
 - **More accurate levels.** "Kitchen Staff" or "Caregiver, Senior Living" no longer show as senior jobs, and contract jobs show under their own field instead of legal.
 - **The Chrome extension fills more forms.** It now finds the resume box on BambooHR forms and reads more questions on JazzHR, Breezy, Recruitee and Teamtailor forms. It still never guesses and never submits.
 - **Easier job titles.** Titles in ALL CAPS, with job numbers, emoji or rows of stars now read like normal titles. The words are still the company's.

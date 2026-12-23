@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 /** A job's own page: facts, apply link, save / applied tracking, and every way it can fail to load. */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -166,6 +167,26 @@ describe('job page', () => {
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.getByRole('button', { name: 'Fill with extension' }).waitFor();
+    await clean();
+  });
+
+  it('on a BambooHR job the button says to use the popup on the company\'s page', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    // The fixture's accountant, with its form on BambooHR instead.
+    await page.route('**/d/*.gz', async (route) => {
+      const raw = Buffer.from(await (await route.fetch()).body());
+      const text = (raw[0] === 0x1f ? gunzipSync(raw) : raw).toString();
+      await route.fulfill({ body: text.replaceAll('https://apply.workable.com/ledger/j/acct', 'https://ledger.bamboohr.com/careers/12') });
+    });
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#ext-h');
+    await page.evaluate(() => {
+      document.documentElement.dataset['applypilotExtension'] = '1';
+      document.dispatchEvent(new Event('applypilot-extension'));
+    });
+    await page.getByRole('button', { name: 'Fill with extension' }).waitFor();
+    expect(await page.locator('[data-ext=on]').innerText()).toContain('click the ApplyPilot icon in Chrome’s toolbar and press Fill this form');
     await clean();
   });
 

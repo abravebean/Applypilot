@@ -2,7 +2,7 @@ import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
-import { atsScan, canUnpack, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -168,11 +168,13 @@ ${tone}`;
 function extensionBox(d: Detail): string {
   // Once the extension is in the Chrome Web Store, EXTENSION_URL at build time adds an "Add to Chrome" link.
   const add = ext ? ` <a class="btn ghost sm" href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome, free</a>` : '';
-  if (!fillableByExtension(d.url))
+  const from = extensionFills(d.url);
+  if (!from)
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
 <p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It can also fill the company’s form from your answers, for you to check and submit. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
-<div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>
+<div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>${from === 'popup' ? `
+<p class="small">On the company’s page, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}">Fill with extension</button>
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
 <div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
@@ -354,7 +356,7 @@ ${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">G
 <p class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
 <details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
-${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${fillableByExtension(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
+${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
