@@ -72,6 +72,9 @@ const otherTitles = new Tally();
 const missedPay = new Quotes();
 const wideOrOdd = new Quotes();
 const highYears = new Quotes(30);
+const yearsUnread = new Quotes(60);
+const highYearsRole = new Quotes(40);
+const workplaces = new Tally();
 const noVisa = new Quotes();
 const degreeUnread = new Quotes();
 let withText = 0;
@@ -108,6 +111,14 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
 
   const y = extractYearsRequired(text);
   years.add(String(y ?? 'not stated'));
+  const YEARS_WORD = /\b(\d{1,2}|one|two|three|four|five)\)?\s*(\+|plus|or more)?\s*((-|–|to)\s*\w+\s*)?\+?\s*(years?|yrs?)\b(?!['’]?s? (old|of age)| ago|-old)/i.exec(text);
+  if (y === null && YEARS_WORD) yearsUnread.add(j.company, text, YEARS_WORD.index);
+  // Asks for a lot although its title says entry level or an assistant's job.
+  if (y !== null && y >= 5 && /\b(entry|junior|jr|assistant|associate|cashier|driver|clerk|technician|intern|representative)\b/i.test(j.title) && !/\b(director|vp|president|manager|counsel|attorney|professor|partner)\b/i.test(j.title)) {
+    const at = [...text.matchAll(/\b\w+\)?\s*(\+|plus|or more)?[^.\n]{0,12}(years?|yrs?)[^.\n]{0,60}experience/gi)].find((m) => m[0].toLowerCase().startsWith(String(y)));
+    highYearsRole.add(j.company, text, at?.index ?? 0, `[${y}] ${j.title}: `);
+  }
+  workplaces.add(j.workplace);
   if (y !== null && y >= 10) highYears.add(j.company, text, text.search(/\b(1\d|ten)\)?\s*(\+|plus|or more)?[^.\n]{0,12}(years?|yrs?)/i), `[${y}] `);
 
   const degree = requiredDegree(classifyLines(text));
@@ -133,5 +144,8 @@ otherTitles.print('Titles filed under Other', TOP * 3);
 missedPay.print('Two dollar amounts, but no pay read');
 wideOrOdd.print('Pay that looks odd');
 highYears.print('Ten or more years');
+yearsUnread.print('Years are named, but none read');
+highYearsRole.print('Five or more years for a junior-sounding title');
+workplaces.print('Workplace');
 degreeUnread.print('A degree is named, but none read');
 noVisa.print('Read as not sponsoring visas');

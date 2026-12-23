@@ -5,6 +5,7 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **The extension can fill application forms on any company site.** Open the form, click the ApplyPilot icon and press "Fill this form". It still never submits, and never runs on LinkedIn or Indeed. If you built a tailored resume on that posting, it attaches it.
+- **Years of experience are read on thousands more jobs.** "5+ years in marketing" and "3+ years building software" now count like "5+ years of experience", so fewer jobs rank high that ask for far more than you have. Years listed only as "preferred" no longer count against you.
 - Fixed: **the form filler said Yes to on-site work in cities you can't get to.** If you wouldn't relocate, it now says Yes only when the office is near you, and leaves the question to you otherwise.
 - Fixed: the form filler put your phone number, name or LinkedIn link into boxes asking for something else, such as "Phone extension", "Name pronunciation" or "How did you hear about us? (LinkedIn, Indeed…)". It also answers more ways of asking where you live.
 - Fixed: **on a job outside the US, the form filler used your US answers** for "are you authorized to work in this country?", sponsorship, relocation and salary. It now leaves those questions to you.
