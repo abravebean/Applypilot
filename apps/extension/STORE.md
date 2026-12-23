@@ -44,6 +44,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 >
 > FORMS FILLED FOR YOU TO CHECK
 > • On Greenhouse, Lever and Ashby application forms, press “Fill with ApplyPilot”: it fills your answers and attaches the tailored resume.
+> • On other companies' application forms, click the ApplyPilot icon and press “Fill this form”.
 > • On ApplyPilot's website, “Fill with extension” opens the company's form ready to fill.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
 > • It never presses Submit. You check every answer and submit it yourself.
@@ -84,7 +85,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 |---|---|
 | `storage` | Keeps the person's resume, answers, found jobs, tailored resumes and recorded applications on their computer. |
 | `alarms` | One daily alarm (8:00 local) to refresh the job list for the optional morning alert. |
-| `activeTab`, `scripting` | When the person presses Scan this job in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). Nothing runs on a page until they press it. |
+| `activeTab`, `scripting` | When the person presses Scan this job in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). When the person presses Fill this form there, adds the form filler to the current tab and fills the application form from their answers; it never submits. Nothing runs on a page until they press one of them. |
 | `notifications` | The optional morning alert listing new strong matches. |
 | Host `applypilot.kevinvtran.dev` | Reads ApplyPilot's own public job list and job files; on its job pages, shows the “Fill with extension” button. |
 | Content script on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com` | Adds the “Fill with ApplyPilot” button to application forms. Nothing is filled until the person presses it, and it never submits. |

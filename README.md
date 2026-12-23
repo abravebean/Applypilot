@@ -58,7 +58,7 @@ Jobs in an unrelated field with an unrelated title get 40% of that.
 | Scan | The toolbar popup scores the open job posting against the person's resume: keywords they have and are missing, underlined on the page | `src/popup/popup.ts`, `src/scan.ts` |
 | Setup | Only for the Fill button: resume PDF is read in the browser into a draft the person checks; then the questions only they can answer (work authorization, sponsorship, relocation, salary, consent; EEO always "decline"). The extension does not look for jobs; the website does | `src/app/app.ts`, `src/profile.ts` |
 | Resume | One page, every line verbatim from their resume, validated before and after, built in the browser with pdf-lib | `src/tailor.ts`, `src/resume-pdf.ts` |
-| Fill | The company form (Greenhouse, Lever, Ashby) is filled from their own answers for them to review and submit | `src/content/filler.ts`, `src/fill-context.ts` |
+| Fill | The company form (Greenhouse, Lever and Ashby on the page, any other site from the popup) is filled from their own answers for them to review and submit | `src/content/filler.ts`, `src/fill-context.ts` |
 | Fill with extension | A button on the website's job pages: the extension reads that job's file from the site, keeps the job, and opens the company's form; the page learns only a status line | `src/content/site.ts`, `src/site-fill.ts` |
 | Never twice | "I submitted it" on the form records the job, so it is never filled again | `src/applications.ts` |
 

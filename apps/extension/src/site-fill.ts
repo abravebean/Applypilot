@@ -21,7 +21,7 @@ export const SITE_FILL_MESSAGES = {
   setup: 'Set up the ApplyPilot extension first: it fills forms only from answers you gave it. Setup is open in a new tab.',
   'bad-id': 'That isn’t a job ApplyPilot knows.',
   unavailable: 'Couldn’t read this job just now. Refresh the page and try again.',
-  'not-fillable': 'The extension fills forms on Greenhouse, Lever and Ashby. This company uses another system: apply on its site.',
+  'not-fillable': 'This button works for Greenhouse, Lever and Ashby. On this company’s form, click the ApplyPilot icon and press Fill this form.',
 } as const;
 
 const fail = (reason: keyof typeof SITE_FILL_MESSAGES): SiteFillResult => ({ ok: false, reason, message: SITE_FILL_MESSAGES[reason] });

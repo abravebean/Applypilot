@@ -78,7 +78,7 @@ function educationNote(m: ResumeDraft['master']): string {
 }
 
 function viewSetup(): string {
-  title('Set up the Fill button', 'Three short steps, so the Fill button can fill Greenhouse, Lever and Ashby forms with your own answers. Nothing is guessed.');
+  title('Set up the Fill button', 'Three short steps, so ApplyPilot can fill application forms with your own answers. Nothing is guessed.');
   const d = wiz.draft;
   const v = wiz.v;
   const stepper = `<ol class="stepper">${STEPS.map((s, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'now' : ''}"><span>${i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
@@ -184,7 +184,7 @@ async function finishSetup() {
     },
   });
   Object.assign(wiz, { step: 1, draft: null, v: {} });
-  toast(`You're set up, ${v['firstName']}. Open a Greenhouse, Lever or Ashby application and press Fill.`);
+  toast(`You're set up, ${v['firstName']}. Open a job application and press Fill.`);
   location.hash = '#/settings';
 }
 
@@ -235,7 +235,7 @@ async function viewSettings(): Promise<string> {
   return `<div class="grid two-col">
     <div class="card card-pad">
       <div class="card-head"><h2>Ready to fill</h2></div>
-      <p>Open an application on Greenhouse, Lever or Ashby and press <b>Fill with ApplyPilot</b>. You check every answer and press Submit yourself.</p>
+      <p>On Greenhouse, Lever and Ashby forms, press <b>Fill with ApplyPilot</b> on the page. On any other form, click the ApplyPilot icon and press <b>Fill this form</b>. You check every answer and press Submit yourself.</p>
       <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
       ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Redo setup and choose your resume again so tailored resumes keep your own section headings.</p>'}
       <a class="btn btn-primary" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Find jobs on the ApplyPilot website</a>

@@ -1,13 +1,17 @@
 import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
 import type { FillPayload, PayloadFile } from '../fill-context.ts';
-import { accountWall, fillForm, personAnswer, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
+import { accountWall, applicationFields, fillForm, personAnswer, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
 
 /**
- * The form filler on a company's application page (Greenhouse, Lever, Ashby; see manifest.json). It adds one
- * button. Nothing happens until the person presses it. Then it fills what their own answers cover, marks what
+ * The form filler on a company's application page. It runs by itself on Greenhouse, Lever and Ashby (manifest.json);
+ * on any other site only when the person presses "Fill this form" in the toolbar popup, which adds it to that tab.
+ * It adds one button. Nothing happens until the person presses it. Then it fills what their own answers cover, marks what
  * it left for them, and tells them to review and press the form's Submit themselves. It never submits.
  */
 const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even if a match pattern slips
+
+/** Boards whose forms the filler was built and tested on. */
+const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
 type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-open-setup' };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -146,6 +150,7 @@ async function run(box: HTMLElement): Promise<void> {
   const report = await fillForm({
     files,
     remembered: payload.remembered,
+    oneForm: !KNOWN,
     ctx: {
       config: payload.config,
       source: payload.source,
@@ -154,10 +159,11 @@ async function run(box: HTMLElement): Promise<void> {
       ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name } } : {}),
     },
   });
-  if (!payload.resume) report.notes.push('No tailored resume for this page: open the job in ApplyPilot first, or attach your resume yourself.');
+  if (!payload.resume) report.notes.push('No resume to attach. On the job posting, press “Get tailored resume” in the ApplyPilot popup, then Fill again. Or attach yours yourself.');
   else if (!report.resumeAttached && !document.querySelector('.file-upload__filename') && ![...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length)) {
     report.notes.push('ApplyPilot did not attach your resume: it found no resume box here. Attach it yourself if the form asks for one.');
   }
+  if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   showReport(box, report, payload);
 }
@@ -169,21 +175,28 @@ function fillButton(box: HTMLElement): HTMLButtonElement {
   return b;
 }
 
+/** What the popup's "Fill this form" calls once this script is on the page. */
+export type FillNow = () => 'filling' | 'no-form' | 'blocked';
+const page = globalThis as typeof globalThis & { applypilotFill?: FillNow };
+
 function start(): void {
-  if (BLOCKED.test(location.hostname)) return;
+  if (BLOCKED.test(location.hostname)) {
+    page.applypilotFill = () => 'blocked';
+    return;
+  }
   watchPerson();
-  let shown = false;
+  let shown: HTMLElement | null = null;
   let timer = 0;
   const check = () => {
     if (shown) return;
     try {
-      if (!looksLikeApplication(scanForm())) return;
+      if (KNOWN ? !looksLikeApplication(scanForm()) : !applicationFields().length) return;
     } catch {
       return;
     }
-    shown = true;
     observer.disconnect();
     const { box, host } = ui();
+    shown = box;
     box.append(fillButton(box));
     // Greenhouse's new pages (React) can redraw the whole document after load, which drops our box.
     // Put the same box back (with whatever it was showing) whenever the page removes it.
@@ -198,6 +211,12 @@ function start(): void {
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   check();
+  page.applypilotFill = () => {
+    check();
+    if (!shown) return 'no-form';
+    void run(shown);
+    return 'filling';
+  };
 }
 
 start();

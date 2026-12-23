@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { fillContextFor, fillPayload, fromBase64, samePosting } from '../src/fill-context.ts';
+import { fillContextFor, fillPayload, fromBase64, samePosting, formOfPosting } from '../src/fill-context.ts';
 import { markApplied } from '../src/applications.ts';
 import { refreshFeed } from './seed-feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
@@ -76,4 +76,19 @@ describe('fill payload sent to the page', () => {
     const p = await fillPayload(await ready(), 'https://jobs.lever.co/acme/7a1b2c3d-0000-4000-8000-000000000000/apply');
     expect(p).toMatchObject({ ok: true, source: 'lever', job: null, resume: null, coverLetter: null });
   });
+});
+
+describe('formOfPosting', () => {
+  it.each([
+    ['https://acme.bamboohr.com/careers/123', 'https://acme.bamboohr.com/careers/123', true],
+    ['https://apply.workable.com/acme/j/A1B2C3/', 'https://apply.workable.com/acme/j/A1B2C3/apply/', true],
+    ['https://acme.recruitee.com/o/qa-engineer?utm_source=x', 'https://acme.recruitee.com/o/qa-engineer/c/new', true],
+    ['https://acme.com/careers?job=55', 'https://acme.com/careers?job=55&step=2', true],
+    ['https://acme.com/careers?job=55', 'https://acme.com/careers?job=56', false],
+    ['https://acme.com/jobs#/view/55', 'https://acme.com/jobs#/view/56', false],
+    ['https://acme.com/jobs/12', 'https://acme.com/jobs/123', false],
+    ['https://acme.com/careers', 'https://acme.com/careers/123', false], // which job was open there?
+    ['https://acme.com/jobs/12', 'https://other.com/jobs/12', false],
+    ['', 'https://acme.com/jobs/12', false],
+  ])('%s and %s: %s', (posting, form, same) => expect(formOfPosting(posting, form)).toBe(same));
 });

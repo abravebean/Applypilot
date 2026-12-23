@@ -5,6 +5,11 @@ including the embed inside an employer's site), Lever (`jobs.lever.co`) and Ashb
 `static/manifest.json`. Every `*.ts` file directly in this folder is built into `dist/content/<name>.js` as a classic
 script; helpers live in `src/filler/`.
 
+On any other site it is added to the open tab only when the person presses "Fill this form" in the toolbar popup
+(`activeTab`, no extra site access). There it fills one form only (`applicationFields`), so a newsletter box beside the
+application is left alone, and it says to look for boxes it missed. A resume built in the popup on the same posting is
+attached (`formOfPosting`).
+
 How it works:
 
 - When the page shows an application form (core `looksLikeApplication`), it adds one "Fill with ApplyPilot"

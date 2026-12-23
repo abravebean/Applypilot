@@ -1,6 +1,6 @@
 import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, OPTION_SELECTOR, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -14,6 +14,8 @@ export interface FillInput {
   files: Partial<Record<string, File>>;
   /** Answers they asked to keep, used for the same question only. */
   remembered?: RememberedAnswers | undefined;
+  /** On a site whose pages aren't known: fill the application only, not a newsletter or search box beside it. */
+  oneForm?: boolean;
 }
 
 export interface FillReport {
@@ -27,6 +29,16 @@ export interface FillReport {
   resumeAttached: boolean;
   /** Questions left for the person whose answer can be kept for the next form. */
   canRemember: ScannedField[];
+}
+
+/** The fields of the page's application: the form with the most of them. Fields outside any form count as one form. */
+export function applicationFields(): ScannedField[] {
+  const forms = new Map<Element | null, ScannedField[]>();
+  for (const f of scanForm()) {
+    const form = document.querySelector(`[data-aab-id="${f.id}"]`)?.closest('form') ?? null;
+    forms.set(form, [...(forms.get(form) ?? []), f]);
+  }
+  return [...forms.values()].filter(looksLikeApplication).sort((a, b) => b.length - a.length)[0] ?? [];
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -265,7 +277,7 @@ const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.valu
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
   const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [] };
-  const fields = scanForm().filter((f) => {
+  const fields = (input.oneForm ? applicationFields() : scanForm()).filter((f) => {
     if (!answeredByPerson(f)) return true;
     report.kept.push(f.label);
     return false;
