@@ -7,7 +7,7 @@ What changed for people using ApplyPilot, newest first.
 - **About 1,100 "work from home" ads that aren't real jobs are gone**: paid survey panels and mass ads for insurance or travel agents.
 - Links to the site show a proper title and description when you share them.
 - On phones, the job fit report no longer covers the site menu.
-- **Pay is right on about 430 more jobs**: Canadian dollars and the size of sales deals no longer pass for US pay.
+- **About 5,800 more jobs show their pay, and 2,500 wrong amounts are fixed**: Canadian dollars and the size of sales deals no longer pass for US pay.
 - **Remote, hybrid and on-site are right more often**: about 1,900 jobs were under the wrong one.
 - A certificate course on a resume keeps its dates, and skills in a table keep their groups.
 - **A page in Spanish** with the most wanted jobs, linked from the bottom of every page.
