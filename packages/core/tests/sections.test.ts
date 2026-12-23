@@ -176,3 +176,22 @@ describe('a perks label with its first perk on the same line', () => {
     expect(lines.every((l) => l.context === 'ignore')).toBe(true);
   });
 });
+
+describe('a short "preferred" line in a plain list', () => {
+  const contexts = (t: string) => classifyLines(t).map((l) => `${l.context}: ${l.text}`);
+  it('is one line, not the start of a preferred section', () => {
+    expect(contexts('Requirements\nMBA preferred\nSQL\nSpanish is a plus\nExcel')).toEqual(['preferred: MBA preferred', 'required: SQL', 'preferred: Spanish is a plus', 'required: Excel']);
+  });
+  it('still starts one when it is only heading words', () => {
+    for (const h of ['Preferred', 'Preferred Qualifications', 'Skills & Experience Preferred', 'Qualifications desired', 'Nice to have'])
+      expect(contexts(`Requirements\nSQL\n${h}\nTableau`), h).toEqual(['required: SQL', 'preferred: Tableau']);
+  });
+});
+
+it('a heading in capitals, or any "… qualifications", ends the preferred part', () => {
+  const contexts = (t: string) => classifyLines(t).map((l) => l.context);
+  expect(contexts('Nice to have\nTableau\nCORE ACCOUNTING EXPERIENCE\n- Excel')).toEqual(['preferred', 'other', 'other']);
+  expect(contexts('Bonus points\nSpanish\nLead teacher qualifications:\n- CPR')).toEqual(['preferred', 'required']);
+  // A skill in capitals is not a heading.
+  expect(contexts('Nice to have\nAWS SQL\nTableau')).toEqual(['preferred', 'preferred']);
+});

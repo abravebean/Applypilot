@@ -12,6 +12,8 @@ export interface DescriptionLine {
 
 const HEADER_PREFERRED =
   /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better if|would be (great|nice)|ideally|extra credit)\b/i;
+const PREFERRED_FACT = /^(.+?)[\s,(-]+(?:is |are |strongly |highly |but not required )*(?:preferred|desired|desirable|a plus|a bonus)\)?$/i;
+const HEADING_WORDS = /^(?:(?:job|additional|other|education(?:al)?|qualifications?|skills?|experiences?|requirements?|knowledge|abilities|attributes|background|and|or|&|\/|,)\s*)+$/i;
 const HEADER_IGNORE =
   /^(about (?!(the |this )?(role|job|team|position|you|opportunity)\b)|company (overview|description|profile|information)|who we are|our (company|mission|culture|values|story)|benefits|perks|what we offer|compensation|pay (range|transparency)|salary|base (hourly )?pay|.*\bterms of service\b|privacy|create a job alert|equal (opportunity|employment)|eeo\b|why (join|work)|life at|diversity|accommodations?)/i;
 const HEADER_REQUIRED =
@@ -125,10 +127,15 @@ function headerContext(line: string): LineContext | null {
   const words = bare.split(/\s+/).length;
   const looksLikeHeader = ending.test(line) || (words <= 5 && !/[.!?]$/.test(bare));
   if (!looksLikeHeader || bare.length > 60) return null;
-  if (HEADER_PREFERRED.test(bare)) return 'preferred';
+  if (HEADER_PREFERRED.test(bare)) {
+    // "MBA preferred" and "Spanish is a plus" are lines of a plain list, not the start of a preferred section.
+    const fact = !/[:：]\s*$/.test(line) && PREFERRED_FACT.exec(bare);
+    return fact && !HEADING_WORDS.test(fact[1]!) ? null : 'preferred';
+  }
   if (HEADER_IGNORE.test(bare)) return 'ignore';
   if (HEADER_REQUIRED.test(bare)) return 'required';
   if (HEADER_OTHER.test(bare)) return 'other';
+  if (/\b(qualifications|requirements)$/i.test(bare)) return 'required'; // "Lead teacher qualifications"
   return null;
 }
 
@@ -180,6 +187,8 @@ export function classifyLines(description: string): DescriptionLine[] {
       if (said) read(said);
       continue;
     }
+    // A heading in capitals we don't know ("CORE ACCOUNTING EXPERIENCE") still ends the preferred part.
+    if (current === 'preferred' && /^[^a-z]{8,60}$/.test(text) && /[A-Z]{3,}\W+[A-Z]{2,}/.test(text) && !/^[-•*·]/.test(text) && !/[\d,.;]/.test(text)) current = 'other';
     read(text);
   }
   return out;

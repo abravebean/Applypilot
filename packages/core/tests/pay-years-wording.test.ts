@@ -95,3 +95,40 @@ describe('pay next to words about deals or bonuses', () => {
   ])('%s', (text, min, max) => expect(parsePay(text)).toMatchObject({ min, max, period: 'year' }));
   it.each(['Personally scaling approximately $50K-$250K+ per month in paid media', 'Our deals typically land between $50,000 and $100,000', 'A signing bonus of $20,000 - $30,000'])('is not read from: %s', (text) => expect(parsePay(text)).toBeNull());
 });
+
+describe('years asked for without the word "experience"', () => {
+  it.each([
+    ['WHAT YOU’LL BRING\n- 8+ years in marketing, including 3+ years leading a marketing function.', 8],
+    ['- 5+ years of product management, including at least 2 years shipping agents', 5],
+    ['- You have 3+ years in a customer-facing role, ideally while carrying a quota.', 3],
+    ['- 2–5 years in healthcare operations, practice management or credentialing', 2],
+    ['Qualifications\n- Tenure: 15+ years in embedded or firmware engineering', 15],
+    ['- Strong engineering fundamentals: 5+ years building and operating production systems', 5],
+    ['- Customer Success track record: You have three or more years as a CSM in B2B SaaS', 3],
+    ["a related field, with 5+ years (Bachelor's) or 3+ years (Master's) designing production tooling", 5],
+    ['a strong commercial foundation (8+ years in key account management or similar roles)', 8],
+    ['- 6+ years engineering, most of it backend', 6],
+    ["You've spent 3+ years managing user acquisition campaigns", 3],
+    ['We are looking for someone with 4+ years in FP&A', 4],
+    ['We welcome applicants with 0–2 years of relevant experience', 0],
+    ['Requirements\nBachelor’s degree\nMBA preferred\n5+ years in enterprise networking\nSpanish a plus\n2+ years of retail experience', 5],
+    // Not an ask.
+    ['Ryan (CTO) spent almost ten years leading engineering at a search company', null],
+    ['Adaptive has spent four years building a platform', null],
+    ['- Valid license with at least 5 years of driving history', null],
+    ['Before joining, I spent 15 years in recruiting', null],
+    ['On the list for four years in a row and teaming up with partners', null],
+    ['- 1 month paid sabbatical after 5 years of service', null],
+    ['- Paid Sabbatical Leave after 5 years of employment.', null],
+    ['- Certified as a Great Place to Work – 3 years in a row and counting!', null],
+    ['- 10+ years in the industry!', null],
+    ['We spent 4 years building proprietary rails', null],
+    ['Starting with MSPs, we’ve spent five years perfecting accounts receivable', null],
+    ['Our founding team has 10 years of experience', null],
+    ['Supervise children ages 3 to 6 years in daily routines', null],
+    ['recent clinical practice in the US (within the last 2 years) with patients', null],
+    ['Ideally 1–2 years in operations at a startup', null],
+    ['Preferred Qualifications:\n- 5+ years previous maintenance experience in a plant', null],
+    ['Requirements:\n- 2+ years in retail\nPreferred Qualifications:\n- 5+ years in retail', 2],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});

@@ -1,4 +1,5 @@
 import { inState } from '../config/states.ts';
+import { classifyLines } from '../ranking/sections.ts';
 import type { LocationFit } from './types.ts';
 
 // ------------------------------------------------------------------ HTML → text
@@ -195,6 +196,18 @@ const YEARS = new RegExp(
   String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus|or more)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\b\.?)(?![a-z])[^.\n]{0,60}?\bexperience`,
   'gi',
 );
+/**
+ * Years asked for without the word "experience": "5+ years in healthcare operations", "3-5 years building products".
+ * Only as an ask (`YEARS_ASKED`), since a posting also says "4 years in a row" and "after 5 years of service".
+ */
+const YEARS_OF_WORK = new RegExp(
+  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\.?)['’]?(?:\s*\([^)\n]{1,30}\))?(?:\s+or\s+\d{1,2}\+?\s*years?\s*\([^)\n]{1,30}\))?\s+(?!of (?:driving|age|service|employment|tenure|growth|operations?|history|success\b|innovation|excellence|college|school|education|study)\b|in (?:a row|business|operation|the (?:industry|making|past|future|us)\b|existence|length|duration|total|service|our|college|school)\b|with (?:us|the company|our)\b|(?:running|starting|ending|beginning|including|following|depending|pending)\b)(?:of|in|as|with|[a-z]{3,}ing)\b`,
+  'gi',
+);
+/** What comes right before an ask: the start of a line or bracket, a label ("Experience:"), or "you have", "at least". */
+const YEARS_ASKED = /(?:^|[\n(])[\s\-•*·▪●◦–—]*(?:[\w'’&/ -]{1,40}:\s*)?(?:about |approximately |typically |around )?$|\b(?:you|you['’]ve(?: spent)?|have|has|having|bring|minimum(?: of)?|min\.?|at least|with|requires?|required|must|tenure|proven|someone)\b[^.\n;]{0,25}$/i;
+/** The employer's own years ("our team has 10 years of experience"), or children's ages. */
+const NOT_THE_PERSON = /\bI (?:spent|have|had)\b|\bhas spent\b|\b(?:we|we['’]ve|our)\b(?!.*\b(?:look|seek|requir|need|want|ask|expect|hir|you\b|candidate|applicant|someone|join))|\b(?:ages?|aged|children|after|within|next|past|last|every|for (?:over|more than|nearly|almost))\b[^.\n;,]{0,20}$/i;
 const ONLY_PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
 
 /**
@@ -205,15 +218,25 @@ const ONLY_PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|ideal
  */
 export function extractYearsRequired(text: string): number | null {
   let best: number | null = null;
-  for (const m of text.matchAll(YEARS)) {
-    const raw = (m[1] ?? '').toLowerCase();
-    const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
-    if (!Number.isFinite(n) || n > 15) continue;
-    // The words of its own clause: "3+ years required, 5+ years preferred" asks for 3.
-    const before = /[^.\n;,]*$/.exec(text.slice(Math.max(0, m.index - 60), m.index))![0];
-    const after = /^[^.\n;,]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 60))![0];
-    if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after)) continue;
-    if (best === null || n > best) best = n;
+  const read = (part: string, re: RegExp) => {
+    for (const m of part.matchAll(re)) {
+      const raw = (m[1] ?? '').toLowerCase();
+      const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
+      if (!Number.isFinite(n) || n > 15) continue;
+      // The words of its own clause: "3+ years required, 5+ years preferred" asks for 3.
+      const lead = part.slice(Math.max(0, m.index - 60), m.index);
+      const before = /[^.\n;,]*$/.exec(lead)![0];
+      const after = /^[^.\n;,]*/.exec(part.slice(m.index + m[0].length, m.index + m[0].length + 60))![0];
+      if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after) || NOT_THE_PERSON.test(before)) continue;
+      if (re === YEARS_OF_WORK && !YEARS_ASKED.test(m.index <= 60 ? `\n${lead}` : lead)) continue;
+      if (best === null || n > best) best = n;
+    }
+  };
+  // A line under "Preferred qualifications" isn't asked for either, even when it doesn't say so itself.
+  for (const { text: line, context } of classifyLines(text)) {
+    if (context === 'preferred' && !ONLY_PREFERRED.test(line)) continue;
+    read(line, YEARS);
+    read(line, YEARS_OF_WORK);
   }
   return best;
 }
