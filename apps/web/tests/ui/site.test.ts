@@ -70,12 +70,17 @@ describe('every page', () => {
     });
   }
 
-  it('How it works opens with the demo GIF, a five-step diagram and the case study', async () => {
+  it('How it works: five steps first, long answers folded, the demo and case study last', async () => {
     const { page, clean } = await open(browser, '/about/');
     const img = page.locator('.demo img');
     await img.scrollIntoViewIfNeeded();
     expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(800);
     expect(await page.locator('.flow li').count()).toBe(5);
+    // The long answers open one at a time.
+    const matching = page.locator('details.more', { hasText: 'How matching works' });
+    expect(await matching.locator('p').isVisible()).toBe(false);
+    await matching.locator('summary').click();
+    expect(await matching.locator('p').isVisible()).toBe(true);
     const caseStudy = page.locator('#case-study');
     for (const part of ['Problem.', 'Architecture.', 'Results.']) expect(await caseStudy.textContent()).toContain(part);
     // How we keep scams out: honest (no filter is perfect) and says how to report.
