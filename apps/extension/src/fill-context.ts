@@ -95,6 +95,34 @@ export function fromBase64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
+/** The resume last built in the popup, and the posting it was built for. Kept until Chrome closes. */
+export interface MadeResume extends PayloadFile {
+  url: string;
+}
+export const MADE_KEY = 'madeResume';
+
+/**
+ * Whether a form page belongs to the posting a resume was built on: the same page, or a step under it
+ * ("/jobs/123" and "/jobs/123/apply"). The address must name one job; a "/careers" page could show any.
+ */
+export function formOfPosting(posting: string, form: string): boolean {
+  try {
+    const [a, b] = [new URL(posting), new URL(form)];
+    const path = (u: URL) => u.pathname.replace(/\/+$/, '');
+    const own = [...a.searchParams].filter(([k]) => !/^(utm_|ref$|referrer$|source$|src$|gh_src$|lever-)/i.test(k));
+    const names = path(a) + own.map(([, v]) => ` ${v}`).join('') + a.hash;
+    if (!/\d|[a-z]+-[a-z]+/i.test(names)) return false;
+    return (
+      a.origin === b.origin &&
+      (path(b) === path(a) || path(b).startsWith(`${path(a)}/`)) &&
+      own.every(([k, v]) => b.searchParams.get(k) === v) &&
+      (!/\d/.test(a.hash) || b.hash === a.hash || b.hash.startsWith(`${a.hash}/`))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The board a form page belongs to, for "how did you hear about us?". */
 function sourceOf(pageUrl: string, job: StoredJob | null): SourceName {
   if (job) return job.source;
@@ -109,7 +137,7 @@ function sourceOf(pageUrl: string, job: StoredJob | null): SourceName {
   return 'manual';
 }
 
-export async function fillPayload(kv: KV, pageUrl: string): Promise<FillPayload> {
+export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): Promise<FillPayload> {
   const config = await getConfig(kv);
   if (!config) return { ok: false, reason: 'setup' };
   const url = greenhouseEmbed(pageUrl) ?? pageUrl;
@@ -130,5 +158,6 @@ export async function fillPayload(kv: KV, pageUrl: string): Promise<FillPayload>
       coverLetter = { ...letter, file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };
     }
   }
+  if (!resume && made && formOfPosting(made.url, pageUrl)) resume = { name: made.name, base64: made.base64 };
   return { ...base, appliedAt: null, resume, coverLetter, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {} };
 }

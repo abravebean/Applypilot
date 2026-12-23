@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type BrowserContext } from 'playwright';
+import { nurseSetup } from './helpers.ts';
 
 /**
  * The toolbar popup, in the built extension: upload a resume, open a job posting, press Scan, see the match.
@@ -29,6 +30,15 @@ Tested REST APIs and wrote SQL against PostgreSQL to set up test data.
 Wrote documentation for test plans and helped with Docker based deployment of the test suite.
 Skills: Playwright, Selenium, TypeScript, SQL, PostgreSQL, Docker, GitHub Actions, Jira`;
 
+/** A form on a board ApplyPilot has no script for, with a newsletter box and a search box beside it. */
+const FORM_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Apply, Acme</title></head><body>
+<form id="find"><label for="where">Location</label><input id="where"></form>
+<form id="apply"><h1>Senior QA Engineer</h1><label for="fn">First name *</label><input id="fn" required><label for="ln">Last name *</label><input id="ln" required>
+<label for="em">Email *</label><input id="em" type="email" required><label for="cv">Resume *</label><input id="cv" type="file" required>
+<label for="why">What is your favorite robot? *</label><input id="why" required><button type="submit">Send</button></form>
+<footer><form id="news"><label for="nl">Email</label><input id="nl" type="email"><button type="submit">Join</button></form></footer>
+<script>document.addEventListener('submit', (e) => { e.preventDefault(); document.body.dataset.sent = 'true'; });</script></body></html>`;
+
 describe('resume scan popup', () => {
   let ctx: BrowserContext;
   let extId: string;
@@ -47,6 +57,8 @@ describe('resume scan popup', () => {
     });
     await ctx.route(/^https:\/\/(?!jobs\.example\.com)/, (r) => r.fulfill({ status: 404, body: '' }));
     await ctx.route(`${JOB_URL}`, (r) => r.fulfill({ contentType: 'text/html', body: JOB_HTML }));
+    await ctx.route(`${JOB_URL}/apply`, (r) => r.fulfill({ contentType: 'text/html', body: FORM_HTML }));
+    await ctx.route('https://jobs.example.com/signup', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Join</title><label for="u">Work email</label><input id="u" type="email">' }));
     let [sw] = ctx.serviceWorkers();
     sw ??= await ctx.waitForEvent('serviceworker');
     extId = new URL(sw.url()).host;
@@ -115,5 +127,59 @@ describe('resume scan popup', () => {
       await job.waitForTimeout(200);
       await job.screenshot({ path: join(SHOTS, '0-scan.png') });
     }
+  });
+
+  it('"Fill this form" fills the application on any site, only when pressed, and attaches the resume built there', async () => {
+    const page = await ctx.newPage();
+    const press = async (url: string) => {
+      await page.goto(url);
+      const pop = await ctx.newPage();
+      await pop.goto(`chrome-extension://${extId}/popup.html`);
+      await pop.evaluate(async (u) => {
+        const [t] = await chrome.tabs.query({ url: u });
+        chrome.tabs.query = (async () => [t]) as unknown as typeof chrome.tabs.query;
+      }, url);
+      return pop;
+    };
+    // Not set up yet: setup opens and the page is left alone.
+    let pop = await press(`${JOB_URL}/apply`);
+    const [setupPage] = await Promise.all([ctx.waitForEvent('page'), pop.click('#fill').catch(() => undefined)]);
+    expect(setupPage.url()).toContain('app.html#/setup');
+    await setupPage.close();
+    expect(await page.locator('applypilot-filler').count()).toBe(0);
+
+    pop = await press('https://jobs.example.com/signup');
+    await pop.evaluate((setup) => chrome.storage.local.set({ setup }), await nurseSetup());
+    await pop.click('#fill');
+    await pop.waitForFunction(() => /No application form here yet/.test(document.getElementById('msg')?.textContent ?? ''));
+    expect(await page.inputValue('#u')).toBe('');
+    await pop.close();
+
+    // The first test built a resume on this posting; its form is the page under it.
+    pop = await press(`${JOB_URL}/apply`);
+    await Promise.all([pop.waitForEvent('close'), pop.click('#fill').catch(() => undefined)]);
+    await page.getByText('Ready for your review').waitFor();
+    expect(await page.inputValue('#fn')).toBe('Maria');
+    expect(await page.inputValue('#em')).toBe('maria.lopez@example.com');
+    expect(await page.$eval('#cv', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Jordan_Rivera_Resume.pdf');
+    expect(await page.inputValue('#why')).toBe('');
+    expect(await page.getByText(/favorite robot\?:/).count()).toBe(1);
+    // Beside the application, nothing is touched, and nothing is sent.
+    expect(await page.inputValue('#nl')).toBe('');
+    expect(await page.inputValue('#where')).toBe('');
+    expect(await page.evaluate(() => document.body.dataset['sent'])).toBeUndefined();
+    expect(await page.getByText(/Look for boxes it missed/).count()).toBe(1);
+
+    // Pressed again: the same panel, not a second one.
+    await page.bringToFront();
+    pop = await ctx.newPage();
+    await pop.goto(`chrome-extension://${extId}/popup.html`);
+    await pop.evaluate(async (u) => {
+      const [t] = await chrome.tabs.query({ url: u });
+      chrome.tabs.query = (async () => [t]) as unknown as typeof chrome.tabs.query;
+    }, `${JOB_URL}/apply`);
+    await Promise.all([pop.waitForEvent('close'), pop.click('#fill').catch(() => undefined)]);
+    await page.getByText('Ready for your review').waitFor();
+    expect(await page.locator('applypilot-filler').count()).toBe(1);
   });
 });

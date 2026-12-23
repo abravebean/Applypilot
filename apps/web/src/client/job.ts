@@ -168,7 +168,7 @@ function extensionBox(d: Detail): string {
   const add = ext ? ` <a class="btn ghost sm" href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome, free</a>` : '';
   if (!fillableByExtension(d.url))
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
-<p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
+<p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It can also fill the company’s form from your answers, for you to check and submit. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
 <div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}">Fill with extension</button>

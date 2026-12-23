@@ -101,6 +101,7 @@ export const SCAN_KEYS = { resume: 'scanResume', adds: 'scanAdds' } as const;
 /** "Delete all my data": every key the extension stores about the person, the popup's scan included. */
 export async function deleteAllData(kv: KV): Promise<void> {
   for (const k of [...Object.values(KEYS), ...Object.values(SCAN_KEYS)]) await kv.remove(k);
+  await globalThis.chrome?.storage?.session?.clear();
 }
 
 export async function getPrefs(kv: KV): Promise<Prefs> {

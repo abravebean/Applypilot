@@ -2,6 +2,8 @@ import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { parseResume, textLines, withOwnSections } from '@applypilot/core/onboard/parse-resume.ts';
 import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.ts';
+import type { FillNow } from '../content/filler.ts';
+import { MADE_KEY, toBase64, type MadeResume } from '../fill-context.ts';
 import { getConfig } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
@@ -12,7 +14,7 @@ import { addedText, applyAdds, exampleLines, placesFor, type ResumeAdd } from '.
 /** Toolbar popup: upload a resume once, open any job posting, press Analyze. Everything runs on this computer. */
 const KEY = SCAN_KEYS.resume;
 interface ScanResume { name: string; text: string; master?: MasterResume }
-let lastJob: { title: string; text: string } | null = null;
+let lastJob: { title: string; text: string; url: string } | null = null;
 let lastPdf: { pdf: Uint8Array; name: string } | null = null;
 const ADDS = SCAN_KEYS.adds;
 const getAdds = async () => ((await chrome.storage.local.get(ADDS))[ADDS] as ResumeAdd[] | undefined) ?? [];
@@ -83,7 +85,7 @@ async function analyze() {
     // Underline the keywords in the posting itself: green on the resume, red not yet.
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: highlightTerms, args: [r.matched, r.missing] }).catch(() => undefined);
     $('add').hidden = true;
-    lastJob = { title: tab.title ?? '', text: job };
+    lastJob = { title: tab.title ?? '', text: job, url: tab.url ?? '' };
     $('intro').hidden = true;
     $('result').hidden = false;
   } catch (e) {
@@ -112,6 +114,8 @@ async function tailor() {
     const fit = await tailorForJob(config, { title: lastJob.title, descriptionText: lastJob.text }, renderResumePdf);
     if (!fit.ok || !fit.pdf) throw new Error(`Couldn't build a resume: ${fit.violations.map((v) => v.detail).join('; ')}`);
     lastPdf = { pdf: fit.pdf, name: resumeFileName(config.master.contact.name || 'Tailored') };
+    // Kept until Chrome closes, so "Fill this form" can attach it on this posting's form.
+    await chrome.storage.session.set({ [MADE_KEY]: { url: lastJob.url, name: lastPdf.name, base64: toBase64(fit.pdf) } satisfies MadeResume }).catch(() => undefined);
     download();
     $('done').hidden = false;
     say('');
@@ -172,6 +176,34 @@ async function openAdd(kw: string) {
   };
 }
 
+/** "Fill this form": puts the form filler on the open page, only on this press, and starts it. */
+async function fillThisForm() {
+  say('');
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id === undefined || !/^https?:/.test(tab.url ?? '')) return say('Open an application form in this tab first.');
+    if (!(await getConfig(chromeKV))) {
+      await chrome.tabs.create({ url: chrome.runtime.getURL('app.html#/setup') });
+      return window.close();
+    }
+    const target = { tabId: tab.id };
+    const start = async () => {
+      const [r] = await chrome.scripting.executeScript({ target, func: () => (globalThis as typeof globalThis & { applypilotFill?: FillNow }).applypilotFill?.() ?? 'absent' });
+      return r?.result;
+    };
+    let state = await start();
+    if (state === 'absent') {
+      await chrome.scripting.executeScript({ target, files: ['content/filler.js'] });
+      state = await start();
+    }
+    if (state === 'filling') return window.close();
+    say(state === 'blocked' ? 'ApplyPilot never fills forms on LinkedIn or Indeed. Use the company’s own site.' : 'No application form here yet. Press Apply on the page first, then try again.');
+  } catch {
+    say("This page can't be filled. Open the company's application form.");
+  }
+}
+
+$('fill').addEventListener('click', () => void fillThisForm());
 $('analyze').addEventListener('click', () => void analyze());
 $('tailor').addEventListener('click', () => void tailor());
 $('download').addEventListener('click', download);

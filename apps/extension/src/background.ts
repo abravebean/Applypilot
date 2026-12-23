@@ -2,7 +2,7 @@ import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { remember, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { markApplied } from './applications.ts';
-import { fillPayload } from './fill-context.ts';
+import { fillPayload, MADE_KEY, type MadeResume } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
 import { chromeKV, KEYS } from './store.ts';
@@ -57,7 +57,11 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
     return true;
   }
   if (msg.type === 'ap-fill' && typeof msg.url === 'string') {
-    fillPayload(chromeKV, msg.url).then(reply, () => reply({ ok: false, reason: 'setup' }));
+    const url = msg.url;
+    chrome.storage.session
+      .get(MADE_KEY)
+      .then((s) => fillPayload(chromeKV, url, s[MADE_KEY] as MadeResume | undefined))
+      .then(reply, () => reply({ ok: false, reason: 'setup' }));
     return true;
   }
   if (msg.type === 'ap-applied' && typeof msg.jobId === 'string') {
