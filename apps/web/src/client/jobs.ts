@@ -321,7 +321,7 @@ function renderRows() {
         })
         .join('')
     : newestIn
-      ? `<li class="empty"><p><strong>Nothing in the last two weeks.</strong></p><p class="muted">Looking through older jobs…</p></li>`
+      ? `<li class="empty"><p><strong>Nothing in the newest jobs.</strong></p><p class="muted">Looking through older jobs…</p></li>`
       : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
   pagerEl.hidden = pages < 2;
@@ -717,7 +717,7 @@ async function load() {
 
     const rest = await older;
     const more = rest && (await decodeInSteps(rest));
-    olderNote = more ? '' : `<span class="where"> from the last two weeks. Refresh to load older ones.</span>`;
+    olderNote = more ? '' : `<span class="where"> among the newest jobs. Refresh to load older ones.</span>`;
     jobs = [...newest, ...(more ?? []), ...abroad];
     learnJobs();
     await breathe();

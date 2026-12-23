@@ -27,7 +27,7 @@ browser like a visitor would; none of them check internals.
 
 | Area | What is checked | File |
 |---|---|---|
-| Jobs list | loads all US + remote jobs, the last two weeks' first (filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
+| Jobs list | loads all US + remote jobs, the newest first (up to two weeks, at most about 40,000; filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; everyday and Spanish job names find the employers' titles (`search-words.test.ts`); title, company, city; empty state | `ui/jobs-list` |
 | Search by skill | "forklift", "bls" find jobs asking for it; "Asks for …" note; title matches first | `ui/skill-search`, `skills.test.ts` |
 | Save, hide and plain words | star saves to My jobs and takes off again; × hides one job with Undo in place, kept after reload, "Show it again"; hiding skips no job on the next page; 44 px buttons and no sideways scroll on a phone; "4 of 6 skills" only with a resume; a typed sentence offers its filters, Enter, or a link with the sentence in it, uses them only when the words find nothing | `ui/row-actions`, `plain-search.test.ts` |
@@ -76,7 +76,7 @@ browser like a visitor would; none of them check internals.
 | Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's flat blue square and white triangle; all three answer on the live site | `ui/site`, `live` |
 | Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) and has an extension section (what it stores, every request it makes, what a job page learns) | `ui/site` |
 | Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
-| Feedback | header link opens /feedback/; the form posts to FormSubmit with no script; the privacy page has a feedback section | `ui/site` |
+| Feedback | header link opens /feedback/; sending thanks at once and goes in the background, or as a plain form post if that fails; the link is in the phone menu; the privacy page has a feedback section | `ui/site` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 
 ## Running

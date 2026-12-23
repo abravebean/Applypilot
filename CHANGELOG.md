@@ -4,7 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The job list is ready sooner**, most of all on phones: the first part to load is much smaller.
 - **Links with a plain search work**: a link that says "warehouse near Dallas" opens those jobs instead of an empty list.
+- **Sending feedback is instant**, and Feedback is in the top menu on phones.
 - **About 1,100 "work from home" ads that aren't real jobs are gone**: paid survey panels and mass ads for insurance or travel agents.
 - Links to the site show a proper title and description when you share them.
 - On phones, the job fit report no longer covers the site menu.
