@@ -8,7 +8,7 @@ import { findBlockers, type BlockerKind } from '@applypilot/core/ranking/blocker
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { fieldsOf, studiesFor, titleFit, type MatchProfile } from './match.ts';
+import { fieldsOf, homeState, studiesFor, titleFit, type MatchProfile } from './match.ts';
 import type { Job } from './shared.ts';
 
 export interface PostingCheck {
@@ -144,6 +144,9 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
     const hit = job.states.filter((s) => p.states.includes(s));
     if (hit.length) reasons.push(`In a state you picked (${hit.join(', ')})`);
     else gaps.push(`Not in a state you picked (${job.states.join(', ') || 'location not listed'})`);
+  } else if (homeState(p)) {
+    if (job.states.includes(homeState(p))) reasons.push(`In ${homeState(p)}, where you want to work`);
+    else gaps.push(`${job.states.length ? `In ${job.states.join(', ')}` : 'Location not listed'}; you want to work near ${p.near}`);
   }
 
   return { reasons, gaps };

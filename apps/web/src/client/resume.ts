@@ -259,18 +259,19 @@ function reviewView(p: MatchProfile, saved = false, master: MasterResume | null 
   const g = getGoogle();
   const shown = master && { ...master, contact: { ...master.contact, name: master.contact.name || g?.name || '', email: master.contact.email || g?.email || '' } };
   root.innerHTML = `
-${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
+${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match#near">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
 ${shown ? kitHtml(shown) : ''}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
 <fieldset><legend>Skills on your resume</legend><p class="muted small">Grouped by where they appear on your resume. Tap a skill to remove it.</p><div class="tags" id="skills"></div>
 <div class="add"><label class="sr" for="add-skill">Add a skill</label><input id="add-skill" placeholder="Add a skill you have"><button class="btn ghost" type="button" id="add">Add</button></div></fieldset>
 <label>Years of experience<input type="number" name="years" min="0" max="60" step="0.5" value="${p.years}"></label>
-<fieldset class="states"><legend>Where would you work? <span class="muted small">(US states)</span></legend>
-<p class="muted small" id="states-hint">Tick the states you’d take a job in. Leave all unticked if anywhere is fine. <span id="states-count" role="status"></span> <button class="linkish" type="button" id="states-clear">Clear all</button></p>
+<label>Where do you want to work? <span class="muted small">(empty for anywhere)</span><input name="near" value="${esc(p.near ?? master?.contact.location ?? '')}" placeholder="Phoenix, AZ" autocomplete="address-level2"></label>
+<details class="more-states"${p.states.length ? ' open' : ''}><summary>Or pick whole states</summary><fieldset class="states"><legend class="sr">US states</legend>
+<p class="muted small" id="states-hint">Ticked states are used instead of the city. <span id="states-count" role="status"></span> <button class="linkish" type="button" id="states-clear">Clear all</button></p>
 <div class="state-grid" aria-describedby="states-hint">${Object.entries(STATE_NAMES)
     .map(([code, name]) => `<label class="state"><input type="checkbox" name="state" value="${code}"${p.states.includes(code) ? ' checked' : ''}><span>${esc(name)}</span></label>`)
-    .join('')}</div></fieldset>
+    .join('')}</div></fieldset></details>
 <label class="check"><input type="checkbox" name="remote" ${p.remoteOk ? 'checked' : ''}> Remote jobs are fine</label>
 ${tailorFields(master, saved)}
 <div class="row-actions"><button class="btn solid" type="submit">Save and see matches</button><button class="btn ghost" type="button" id="replace">Use a different resume</button></div>
@@ -301,7 +302,7 @@ ${tailorFields(master, saved)}
   const stateBoxes = [...root.querySelectorAll<HTMLInputElement>('input[name="state"]')];
   const countStates = () => {
     const n = stateBoxes.filter((b) => b.checked).length;
-    root.querySelector('#states-count')!.textContent = n ? `${n} selected.` : 'Anywhere.';
+    root.querySelector('#states-count')!.textContent = n ? `${n} selected.` : 'None.';
   };
   for (const b of stateBoxes) b.addEventListener('change', countStates);
   root.querySelector('#states-clear')!.addEventListener('click', () => {
@@ -348,6 +349,7 @@ ${tailorFields(master, saved)}
     skills,
     years: Math.max(0, Math.min(60, Number(fd.get('years')) || 0)),
     ...(p.study ? { study: p.study } : {}),
+    near: String(fd.get('near') ?? '').trim().slice(0, 80),
     states: [...new Set(fd.getAll('state').map(String).filter((s) => s in STATE_NAMES))],
     remoteOk: fd.get('remote') === 'on',
   });
@@ -375,7 +377,8 @@ ${tailorFields(master, saved)}
       return;
     }
     // The button says "Save and see matches", so it goes straight to them (ranked for this resume).
-    location.assign(`${base}?sort=match`);
+    // "#near" starts the list around the place typed above. The place itself is not in the link: links are sent to the host.
+    location.assign(`${base}?sort=match#near`);
   });
 }
 

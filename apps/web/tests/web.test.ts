@@ -340,7 +340,7 @@ describe('review fixes', () => {
   it('implied skills score but are never listed as on the resume', () => {
     const draft = {
       name: 'x', email: '', phone: '', location: '', linkedin: '', github: '', experienceYears: 3, warnings: [],
-      master: { summaries: [], skills: [{ category: 'Tools', items: ['PostgreSQL'] }], experience: [{ title: 'Data Analyst', company: 'A', location: '', start: '2023-01', end: 'present', bullets: [] }], projects: [], certifications: [], education: [] },
+      master: { contact: { name: 'x', email: '', phone: '', location: '' }, summaries: [], skills: [{ category: 'Tools', items: ['PostgreSQL'] }], experience: [{ title: 'Data Analyst', company: 'A', location: '', start: '2023-01', end: 'present', bullets: [] }], projects: [], certifications: [], education: [] },
     } as never;
     const p = profileFromDraft(draft);
     expect(p.skills).toContain('postgresql');

@@ -66,6 +66,7 @@ describe('resume', () => {
     expect(await page.locator('#skills [data-s="telemetry"]').count()).toBe(1);
     await page.fill('input[name="years"]', '6');
     // States are a grid of checkboxes with full names; the stored value stays two-letter codes.
+    await page.click('summary:has-text("whole states")');
     await page.getByLabel('Texas', { exact: true }).check();
     await page.getByLabel('Colorado', { exact: true }).check();
     await page.getByLabel('Ohio', { exact: true }).check();
@@ -73,7 +74,7 @@ describe('resume', () => {
     expect(await page.locator('#states-count').textContent()).toBe('2 selected.');
     await page.locator('input[name="remote"]').uncheck();
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=match$/);
+    await page.waitForURL(/\/\?sort=match#near$/);
     const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.profile.v1')!));
     expect(profile).toMatchObject({ years: 6, states: ['CO', 'TX'], remoteOk: false });
     expect(profile.skills).toContain('telemetry');
@@ -112,7 +113,7 @@ State University, B.S. Biology
     expect(await page.locator('#skills .skill-group h3').allTextContents()).toEqual(expect.arrayContaining(['In your Skills section', 'Used in your projects']));
     await page.fill('textarea[name="education"]', 'State University, B.S. Biology | 2012 - 2016\nColumbia College, A.A.');
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=match$/);
+    await page.waitForURL(/\/\?sort=match#near$/);
     const master = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master);
     expect(master.contact.location).toBe('Toronto, ON');
     expect(master.education).toEqual([{ line: 'State University, B.S. Biology', detail: '2012 - 2016' }, { line: 'Columbia College, A.A.' }]);
@@ -222,7 +223,7 @@ State University, B.S. Biology
     await page.fill('input[name="start-1"]', 'Jun 2015');
     await page.fill('input[name="end-1"]', '2018');
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=match$/);
+    await page.waitForURL(/\/\?sort=match#near$/);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1')!).master.experience[1])).toMatchObject({ start: '2015-06', end: '2018' });
     await clean();
   });

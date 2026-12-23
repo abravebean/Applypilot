@@ -28,6 +28,8 @@ export function profileAfterEdit(prev: MatchProfile, before: MasterResume, after
     // behind a job still held, and that must not be mistaken for a number corrected by hand.
     years: Math.max(0, Math.min(60, prev.years + is.years - was.years)),
     ...(is.study ? { study: is.study } : {}),
+    // The city follows the resume until they type another one.
+    ...(prev.near !== undefined && prev.near !== was.near ? { near: prev.near } : is.near ? { near: is.near } : {}),
     states: prev.states,
     remoteOk: prev.remoteOk,
   };
