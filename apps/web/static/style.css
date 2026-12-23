@@ -1007,3 +1007,8 @@ details.report summary::-webkit-details-marker { display: none; }
 /* Links between a landing page and its cities or roles: one line that wraps, not columns */
 p.browse-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; font-size: 14px; }
 p.browse-grid span { color: var(--ink-2); }
+/* On a phone the site menu takes two rows, so the step bar scrolls with the page instead of covering it. */
+@media (max-width: 980px) {
+  .lab-progress, .lab-jump { position: static; }
+  .lab-report .kv { font-size: 20px; white-space: nowrap; }
+}
