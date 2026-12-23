@@ -131,7 +131,8 @@ function afterLabel(line: string, header: LineContext): string {
   return headerContext(`${line.slice(0, colon)}:`) === header ? line.slice(colon + 1).trim() : '';
 }
 
-function headerContext(line: string): LineContext | null {
+/** What kind of section a heading line starts; null when it is no heading we know. */
+export function headerContext(line: string): LineContext | null {
   if (/^[-•*·]/.test(line)) return null; // bullets are never headers
   const ending = /(\.{3}|…|[:：])\s*$/; // "You’ll need to have:" / "What you’ll be doing..."
   const bare = line.replace(ending, '').trim();
