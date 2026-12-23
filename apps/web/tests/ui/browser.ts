@@ -142,4 +142,6 @@ export async function addResume(page: Page, text = RESUME_TEXT) {
   await page.waitForSelector('#review');
   await page.click('text=Save and see matches');
   await page.waitForURL(/\/\?sort=match#near$/);
+  // Leaving while the list still asks for its files is no fault, but Safari reports it as one.
+  await listReady(page);
 }
