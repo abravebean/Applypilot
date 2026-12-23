@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const PAGES = ['/', '/job/?id=JOB', '/companies/', '/resume/', '/saved/', '/lab/', '/about/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/no-such-page/'];
+const PAGES = ['/', '/job/?id=JOB', '/companies/', '/resume/', '/saved/', '/lab/', '/about/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/es/', '/no-such-page/'];
 const SCREENS = process.env.UI_SCREENS;
 
 async function firstJobId(): Promise<string> {
@@ -44,7 +44,7 @@ describe('every page', () => {
         await settle(w.page, path);
         expect(await w.page.locator('h1').count(), path).toBe(1);
         expect((await w.page.title()).length, path).toBeGreaterThan(5);
-        expect(await w.page.locator('html').getAttribute('lang'), path).toBe('en');
+        expect(await w.page.locator('html').getAttribute('lang'), path).toBe(path === '/es/' ? 'es' : 'en');
         expect(await overflowsX(w.page), `${path} scrolls sideways at ${size} size`).toBe(false);
         // One picture pixel per page pixel: WebKit refuses a picture over 32,767 pixels tall, which a phone's triple density reaches.
         if (SCREENS) await w.page.screenshot({ scale: 'css', path: join(SCREENS, `${engine}-${size}${p.replace('/job/?id=JOB', '/job').replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') || '-home'}.png`), fullPage: true });
@@ -215,6 +215,26 @@ describe('every page', () => {
     await w.page.goto(`${base()}/resume/`);
     await w.page.waitForSelector('#pdf', { state: 'attached' });
     expect(w.errors).toEqual([]);
+  });
+});
+
+describe('Spanish page', () => {
+  it('its links and search lead to the jobs they name, with the count they promise', async () => {
+    const w = await open(browser, '/');
+    await w.page.click('footer a[hreflang=es]');
+    expect(await w.page.locator('h1').textContent()).toBe('Busca trabajo en español');
+    const links = await w.page.locator('.browse a').evaluateAll((as) => as.map((a) => [(a as HTMLAnchorElement).href, a.querySelector('.n')!.textContent!]));
+    expect(links.length).toBeGreaterThan(3);
+    for (const [href, n] of links.slice(0, 4)) {
+      await w.page.goto(href!);
+      expect(await listReady(w.page), href).toBe(Number(n!.replace(/,/g, '')));
+    }
+    await w.page.goto(`${base()}/es/`);
+    await w.page.fill('#es-q', 'almacén');
+    await w.page.click('main button[type=submit]');
+    await w.page.waitForURL(/q=almac/);
+    expect(await listReady(w.page)).toBeGreaterThan(0);
+    await w.clean();
   });
 });
 

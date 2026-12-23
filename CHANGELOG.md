@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A page in Spanish** with the most wanted jobs, linked from the bottom of every page.
 - **Resumes saved as PDF from Word read right.** Their bullet points were not recognized, which mixed up the jobs.
 - **More resume designs read right**: section names in the margin, spaced-out letters, tables, icons and side-by-side sections.
 - **Search by the name you use.** "Warehouse worker", "bank teller" or "teacher's aide" also find what employers call the job.

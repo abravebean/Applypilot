@@ -27,6 +27,8 @@ import { MILES } from './near.ts';
 import { toJobs } from './to-job.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
+  filtersFromQuery,
+  matches,
   DEFAULT_FILTERS,
   encodeIndex,
   packIndex,
@@ -157,28 +159,28 @@ console.log(`job files: ${packs.size} packs of ${indexed.length} jobs`);
 const fmt = (n: number) => n.toLocaleString('en-US');
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
-function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean }): string {
+function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es' }): string {
   // Google's sign-in origins are allowed only on the page that offers it, and only when it's configured.
   const g = opts.google && GOOGLE_CLIENT_ID;
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${opts.lang ?? 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
+<title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 ${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><div class="wrap top-in">
+<header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
 <nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">My jobs</a><a class="nav-lab" href="${BASE}lab/">Job fit report</a><a class="nav-fb" href="${BASE}feedback/">Feedback</a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Add my resume</a></div>
 </div></header>
 <main id="main">${opts.body}</main>
-<footer class="foot"><div class="wrap foot-in">
+<footer class="foot"${opts.lang ? ' lang="en"' : ''}><div class="wrap foot-in">
 <div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
-<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a></nav>
+<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
 <nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
 </div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
 ${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}?v=${BUILD_ID}"></script>`).join('')}
@@ -413,6 +415,31 @@ ${st.cities.length ? `<div class="browse"><h3>Cities in ${esc(st.name)}</h3><p>$
     }),
   );
 }
+// A way in for people who search in Spanish: the jobs people ask for most, by the Spanish words the search knows (spanish.ts).
+const esLinks = (items: Array<[label: string, query: string]>) =>
+  items
+    .map(([label, query]) => [label, query, jobs.filter((j) => matches(j, filtersFromQuery(query), today)).length] as const)
+    .filter(([, , n]) => n > 0)
+    .map(([label, query, n]) => `<a href="${esc(BASE + query)}">${esc(label)} <span class="n">${fmt(n)}</span></a>`)
+    .join('');
+write(
+  'es',
+  page({
+    lang: 'es',
+    title: `Trabajos en Estados Unidos · ${NAME}`,
+    description: 'Busca trabajo en español: limpieza, almacén, cocina, construcción, chofer y más. Gratis y sin cuenta. Cada trabajo lleva a la página de la empresa.',
+    path: '/es/',
+    body: `<section class="wrap"><h1>Busca trabajo en español</h1>
+<p class="lede"><strong>${fmt(usJobs)}</strong> trabajos en Estados Unidos. Gratis y sin crear una cuenta.</p>
+<form class="search" role="search" action="${BASE}" method="get"><label class="sr" for="es-q">Buscar trabajos</label><input id="es-q" name="q" type="search" placeholder="Por ejemplo: cajero, limpieza, chofer" autocomplete="off"><button class="btn solid" type="submit">Buscar</button></form>
+<div class="browse"><h2>Trabajos más buscados</h2><p>${esLinks([['Limpieza', '?q=limpieza'], ['Almacén', '?q=almacen'], ['Cocina', '?q=cocinero'], ['Meseros', '?q=mesero'], ['Cajeros', '?q=cajero'], ['Construcción', '?q=construccion'], ['Choferes', '?q=chofer'], ['Cuidado de personas', '?q=cuidadora'], ['Enfermería', '?q=enfermera'], ['Mantenimiento', '?q=mantenimiento'], ['Jardinería', '?q=jardinero'], ['Mecánicos', '?q=mecanico'], ['Electricistas', '?q=electricista'], ['Plomeros', '?q=plomero'], ['Soldadores', '?q=soldador'], ['Seguridad', '?q=guardia'], ['Ventas', '?q=ventas'], ['Bilingüe', '?q=bilingue']])}</p>
+<h2>Como te convenga</h2><p>${esLinks([['Medio tiempo', '?type=part'], ['Sin experiencia', '?noexp=1'], ['Sin título universitario', '?nodegree=1'], ['Desde casa', '?workplace=remote'], ['Publicados esta semana', '?posted=7&sort=new']])}</p></div>
+<h2>Cómo funciona</h2>
+<ol><li>Busca con tus propias palabras. Por ejemplo: “limpieza en Dallas”.</li><li>Abre un trabajo y mira qué piden y cuánto pagan.</li><li>Presiona “Apply” para solicitarlo en la página de la empresa.</li></ol>
+<p>Casi todos los anuncios, y el resto de este sitio, están en inglés.</p>
+<p class="trust-line"><strong>Cuidado con las estafas.</strong> Una empresa de verdad nunca te pide dinero para darte trabajo.</p></section>`,
+  }),
+);
 write(
   'states',
   page({
@@ -683,7 +710,7 @@ writeFileSync(
   [secContact && `Contact: ${secContact}`, `Expires: ${Number(today.slice(0, 4)) + 1}${today.slice(4)}T00:00:00.000Z`, SITE_URL && `Canonical: ${SITE_URL}/.well-known/security.txt`, 'Preferred-Languages: en'].filter(Boolean).join('\n') + '\n',
 );
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${j.id}/`)];
+  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${j.id}/`)];
   writeFileSync(
     join(out, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,
