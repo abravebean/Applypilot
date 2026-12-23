@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { toJob, toJobs } from '../src/to-job.ts';
+import { payOf, toJob, toJobs } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
   ({
@@ -16,6 +16,18 @@ describe('reading postings for the build', () => {
     expect(alone[1]).toEqual(toJob(raws[1]!, '2026-12-20'));
     expect(alone[0]!.skills).toEqual(expect.arrayContaining(['python', 'sql']));
     expect(await toJobs(raws, '2026-12-20', 2)).toEqual(alone);
+  });
+  it('pay follows today’s rules, not those of the night the posting was read', () => {
+    const pay = (description: string, saved: IndexedJob['pay'], ats: IndexedJob['ats'] = 'greenhouse') => payOf({ ats, title: 'Clerk', description, pay: saved });
+    const year = (min: number, max = min) => ({ min, max, period: 'year' as const });
+    expect(pay('Pay Range $20—$25 USD', null)).toEqual({ min: 20, max: 25, period: 'hour' });
+    expect(pay('The salary range is $196,000 to $245,000 CAD.', year(196_000))).toBeNull();
+    expect(pay('You close deals of $100k to $500k.', year(100_000, 500_000))).toBeNull();
+    expect(pay('Base is between $70,000 and $90,000/year.', year(70_000))).toEqual(year(70_000, 90_000));
+    // Found past the part of a long posting that is saved, or given by the board as its own field: it stands.
+    expect(pay('We are a friendly team.', year(80_000))).toEqual(year(80_000));
+    expect(pay('Earn $25 an hour.', year(80_000), 'lever')).toEqual(year(80_000));
+    expect(pay('', year(80_000))).toEqual(year(80_000));
   });
   it('a posting that can’t be read fails the build instead of losing jobs', async () => {
     const raws = [...Array.from({ length: 1_500 }, (_, i) => raw(i)), { ...raw(1), locations: null } as unknown as IndexedJob];
