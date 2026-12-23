@@ -240,3 +240,26 @@ export function extractYearsRequired(text: string): number | null {
   }
   return best;
 }
+
+/** The kinds of experience a posting can waive for the whole job; "no Kubernetes experience required" waives one skill. */
+const ANY_WORK = '(?:prior|previous|formal|professional|work|job|industry|field|sales|customer service|cleaning|security|warehouse|driving|teaching|restaurant|retail|kitchen|caregiving|past)';
+/** "No prior experience required", "previous experience is not needed", "no experience? No problem". */
+const NO_EXPERIENCE = new RegExp(
+  String.raw`\bno (?:${ANY_WORK}[ ,/]+(?:or )?){0,3}experience(?:(?: (?:is|or [a-z ]{3,25}))? (?:required|necessary|needed)\b|\s*[?,!.–—-]+\s*(?:no problem|we(?:['’]ll| will) train))` +
+    String.raw`|(?:^|[\n.;:•*(-]\s*|\b(?:prior|previous) (?:${ANY_WORK} )?)experience (?:is )?not (?:required|necessary|needed)\b`,
+  'gim',
+);
+/** The waiver is about one topic: "interest in chip design (no prior experience required)", "AI tools we use. No prior experience is needed". */
+const ONE_TOPIC = /\b(?:interest(?:ed)? in|familiar(?:ity)? with|knowledge of|exposure to|understanding of|curious about|tools?|software)\b[^\n;•]*$/i;
+/** Asked for elsewhere in the same posting, so the waiver can't be about the whole job. */
+const ASKS_ELSEWHERE = /\b(?:proven|demonstrated|extensive|significant|substantial|deep) (?:[\w/-]+ ){0,3}experience\b/i;
+
+/**
+ * True when the posting says in its own words that no experience is needed, or asks for "0-2 years". Text that also
+ * asks for a year or more, or for proven experience, is not such a job.
+ */
+export function needsNoExperience(text: string, yearsMin: number | null): boolean {
+  if (yearsMin !== null) return yearsMin === 0;
+  const said = [...text.matchAll(NO_EXPERIENCE)].some((m) => !ONE_TOPIC.test(text.slice(Math.max(0, m.index - 100), m.index)));
+  return said && !ASKS_ELSEWHERE.test(text);
+}

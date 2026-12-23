@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Find jobs that need no experience.** Press "No experience" above the list, or type "with no experience" in a search. It shows only postings that say so in their own words, or that ask for 0 years.
 - **The extension can fill application forms on any company site.** Open the form, click the ApplyPilot icon and press "Fill this form". It still never submits, and never runs on LinkedIn or Indeed. If you built a tailored resume on that posting, it attaches it.
 - **Years of experience are read on thousands more jobs.** "5+ years in marketing" and "3+ years building software" now count like "5+ years of experience", so fewer jobs rank high that ask for far more than you have. Years listed only as "preferred" no longer count against you.
 - Fixed: **the form filler said Yes to on-site work in cities you can't get to.** If you wouldn't relocate, it now says Yes only when the office is near you, and leaves the question to you otherwise.

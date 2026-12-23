@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractYearsRequired } from '../src/discovery/normalize.ts';
+import { extractYearsRequired, needsNoExperience } from '../src/discovery/normalize.ts';
 import { parsePay } from '../src/discovery/pay.ts';
 
 const pay = (t: string) => {
@@ -131,4 +131,31 @@ describe('years asked for without the word "experience"', () => {
     ['Preferred Qualifications:\n- 5+ years previous maintenance experience in a plant', null],
     ['Requirements:\n- 2+ years in retail\nPreferred Qualifications:\n- 5+ years in retail', 2],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});
+
+describe('jobs that need no experience', () => {
+  const none = (text: string) => needsNoExperience(text, extractYearsRequired(text));
+  it.each([
+    'No prior experience required.',
+    'No experience necessary - we will train you.',
+    'No prior sales experience is necessary; training is provided.',
+    'No experience? No problem!',
+    'No experience or certifications required.',
+    'Requirements:\n- Experience not required',
+    'Previous experience is not required, but a good attitude is.',
+    'Prior professional experience is not required.',
+    '- 0-2 years of experience in customer service',
+    '- 0 to 1 year of laboratory experience',
+  ])('yes: %s', (text) => expect(none(text)).toBe(true));
+  it.each([
+    'We are a friendly team.',
+    'No Kubernetes experience required.',
+    'Insurance experience is not required. We teach that.',
+    '- 3+ years of sales experience\n- No management experience required',
+    '- 2+ years of experience\nNo prior industry experience required.',
+    '- Interest in hardware and chip design (no prior experience required).',
+    'Training on the AI-enabled tools we use. No prior experience is needed.',
+    'No prior industry experience required.\n- Proven track record and proven sales experience',
+    'Candidates with no experience will not be considered.',
+  ])('no: %s', (text) => expect(none(text)).toBe(false));
 });

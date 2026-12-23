@@ -7,7 +7,7 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
-export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'posted' | 'payMin' | 'visa' | 'noDegree'>> & { q: string };
+export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -36,7 +36,8 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   else if (take(/ hybrid(?= )/i)) out.workplaces = ['hybrid'];
   else if (take(/ (?:on-?site|in[- ]person)(?= )/i)) out.workplaces = ['onsite'];
 
-  const level: Level | null = take(/ (?:entry[- ]level|junior|new grad(?:uate)?s?|(?:with )?no experience(?: needed| required)?)(?= )/i) ? 'entry' : take(/ internships?(?= )/i) ? 'intern' : take(/ senior[- ]level(?= )/i) ? 'senior' : null;
+  if (take(/ (?:(?:with |needing |requiring )?no|without(?: any)?) (?:prior |previous |work )?experience(?: needed| required| necessary)?(?= )/i)) out.noExperience = true;
+  const level: Level | null = take(/ (?:entry[- ]level|junior|new grad(?:uate)?s?)(?= )/i) ? 'entry' : take(/ internships?(?= )/i) ? 'intern' : take(/ senior[- ]level(?= )/i) ? 'senior' : null;
   if (level && level in LEVEL_LABELS) out.levels = [level];
 
   const kind: Kind | null = take(/ part[- ]time(?= )/i) ? 'part' : take(/ full[- ]time(?= )/i) ? 'full' : take(/ (?:contract|temporary|temp)(?= )/i) ? 'contract' : null;

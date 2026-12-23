@@ -18,6 +18,9 @@ describe('a sentence typed in the search box', () => {
     ['work from home customer service', { q: 'customer service', workplaces: ['remote'] }],
     ['analyst in Washington DC', { q: 'analyst', states: ['DC'] }],
     ['jobs with no degree in Ohio', { q: '', noDegree: true, states: ['OH'] }],
+    ['warehouse jobs with no experience in Ohio', { q: 'warehouse', noExperience: true, states: ['OH'] }],
+    ['no experience needed remote jobs', { q: '', noExperience: true, workplaces: ['remote'] }],
+    ['entry level sales jobs without experience', { q: 'sales', levels: ['entry'], noExperience: true }],
     ['engineer jobs with visa sponsorship', { q: 'engineer', visa: 'yes' }],
     ['marketing internships in New York', { q: 'marketing', levels: ['intern'], states: ['NY'] }],
   ])('%s', (text, want) => expect(read(text)).toEqual(want));

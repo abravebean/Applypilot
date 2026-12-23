@@ -57,7 +57,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
       postings: onBoard('https://apply.workable.com/ledger/j', [
         p('acct', 'Staff Accountant', ['Phoenix, AZ'], 'Requirements: Associate degree in accounting required.\n- CPA preferred, 2+ years GAAP, Excel, QuickBooks. $65,000 - $80,000 per year', 4),
         p('teach', 'Elementary School Teacher', ['Seattle, WA'], 'Requirements:\n- Bachelor\'s degree in Education required.\n- Must be a US citizen.\n- State teaching license required. Classroom management.', 9),
-        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No degree required. Forklift a plus. $19 per hour', 0),
+        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No experience necessary. No degree required. Forklift a plus. $19 per hour', 0),
         p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year', 6),
         p('intl', 'Data Analyst', ['London, United Kingdom'], 'SQL, Python, Tableau.', 7),
       ]),
