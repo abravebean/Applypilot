@@ -19,6 +19,8 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['legal', /\b(legal|compliance|contracts?|regulatory) analysts?\b/i],
   ['software', /\b(site reliability|(solutions?|software|cloud|enterprise|technical|application|platform) architect|react( native)? (engineer|developer))\b/i],
   ['security', /\bpen(etration)? test/i],
+  ['software', /\bsmart contracts?\b/i],
+  ['trades', /\b(environmental services|evs) (&.*)?(tech(nician)?|aide|attendant|worker|associate|assistant|housekeeper)s?\b/i],
   ['admin', /\bdata entry\b/i],
   ['trades', /\bbus driver\b/i],
   ['education', /\btest prep\w*\b/i],
@@ -46,7 +48,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['sales', /\b(sales|account executive|account manag\w*|business development|bdr|sdr|partnerships?|solutions? (engineer|consultant)|pre-?sales|channel|territory|inside sales|real estate agent|leasing|renewals|client partner|account (director|supervisor)|relationship manager)\b/i],
   ['marketing', /\b(marketing|brand|content|copywrit\w*|seo|growth|communications|public relations|pr manager|social media|demand gen(eration)?|events? manager|lifecycle|community manager|editor|writer|journalist)\b/i],
   ['finance', /\b(trad(er|ing)|securities|finance|financial|accountant|accounting|account(s)? (payable|receivable)|controller|tax|audit(or)?|fp&a|treasury|payroll|bookkeep\w*|underwrit\w*|credit|loan|banker|investment|wealth|insurance|claims|billing|revenue)\b/i],
-  ['legal', /\b(legal|counsel|attorney|lawyer|paralegal|compliance|privacy|regulatory|contracts?)\b/i],
+  ['legal', /\b(legal|counsel|attorney|lawyer|paralegal|compliance|privacy|regulatory|contracts|contract(?= (&|and) )|contract (manag\w*|admin\w*|specialist|analyst|negotiat\w*|officer|lead|director|counsel|review\w*|operations|compliance|closeout))\b/i],
   ['people', /\b(people business partner|staffing|recruit(er|ing)?|talent|human resources|hr|people (partner|operations|ops)|benefits|compensation|learning and development|l&d)\b/i],
   ['education', /\b(teacher|teaching|tutor|instructor|professor|lecturer|curriculum|education|school|(assistant |vice |school )principal|faculty|coach|librarian|para ?educator)\b/i],
   ['support', /\b(customer (support|success|service|experience)|support (specialist|engineer|agent|representative)|help ?desk|call center|client (relations|retention|services?|success|experience|onboarding)|members? (services?|experience)|implementation (specialist|manager)|technical support|service desk)\b/i],
@@ -184,17 +186,31 @@ export const FIELD_LABELS: Record<Field, string> = {
   other: 'Other',
 };
 
+/** Older people as the customers ("Caregiver, Senior Living"), not a rank. */
+const FOR_SENIORS = /\bsenior(?= (living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
+/** Someone who runs an internship or apprenticeship program is not the intern. */
+const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?)( and \w+)?( programs?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b/i;
+/** "Staff Engineer" is a rank. "Kitchen Staff", "Staff Member" and "Tax Staff" are not. */
+const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|professional|attorney|counsel|pharmacist|physician|therapist|auditor))(?=.*\b(engineer(ing)?|scientist|developer|designer|researcher|architect|product|program|tpm|software|data|recruiter|technologist|tester|planner|partner|maker)\b)|\btechnical staff\b|\b(engineer|scientist|developer|designer|manager|analyst)[\s,(–-]+staff\b/i;
+/** A grade after the role ("Engineer 3"). Not a shop, a shift or ages ("Store 5", "Shift 3", "K-5", "1:1"). */
+const graded = (title: string, digits: string) =>
+  !/\b(mid|entry)[- ]level\b|\bbeginner\b/i.test(title) &&
+  [title, coreRole(title)].some((t) => new RegExp(`(?<=[\\p{L})] )(?<!\\b(site|shift|store|unit|building|location|route|zone|district|area|grade|floor|room|station|region|terminal|phase|team|ages?|post|line|bay|plant|camp|pool|language) )[${digits}]$`, 'iu').test(t.trim()));
+
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank.
-  const title = full.replace(/\blead (gen(eration)?|capture|qualification|management|development)\b/gi, ' ');
-  if (/\b(interns?(hips?)?|co-?ops?|apprentice|summer analyst|summer associate)\b/i.test(title)) return 'intern';
+  const title = full.replace(/\blead (gen(eration)?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ');
+  if (/\b(interns?(hips?)?|co-?ops?|apprentice(ship)?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
+  if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
   if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
   if (/\b(associate|assistant|deputy) general counsel\b/i.test(title)) return 'senior';
-  // Staff, principal and architect are senior individual roles.
-  if (/\b(senior|sr\.?|iii|iv|level 3|l3|expert|staff(?! (nurse|accountant|pharmacist|physician|therapist|attorney|auditor|assistant|writer|rn|lpn|accountant))|principal|architect|distinguished|fellow)\b|\b[345]$/i.test(title)) return 'senior';
-  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant( \w+)? manager|trainee|i|level 1|l1|apprentice)\b|\b1$/i.test(title)) return 'entry';
+  // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
+  if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
+  // These need a degree or license of their own, whatever "associate" means there.
+  if (!/\bnew grad/i.test(title) && /\bassociate (veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor)\b/i.test(title)) return 'mid';
+  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant( \w+)? manager|trainee|i|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }
 
@@ -234,7 +250,7 @@ export function nameFromSlug(slug: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-const SAYS_ENTRY = /\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|trainee|i|(level|tier) 1|l1|apprentice)\b|\b1$/i;
+const SAYS_ENTRY = /\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|trainee|i|(level|tier) 1|l1|apprentice)\b|[a-z] 1$/i;
 
 /**
  * The level a job is shown at. The title decides when it names one; the posting's own ask corrects it in the clear
