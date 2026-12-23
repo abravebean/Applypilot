@@ -38,7 +38,7 @@ const add = <K, V>(m: Map<K, V[]>, k: K, v: V) => void (m.get(k)?.push(v) ?? m.s
 
 const keyOf = (j: Job, state: string) => {
   const role = roleOf(j.title);
-  return role && !RANK_ONLY.test(role) && `${role.toLowerCase()}|${j.level}|${state}`;
+  return role && !RANK_ONLY.test(role) ? `${role.toLowerCase()}|${j.level}|${state}` : '';
 };
 
 /** Reads every posting once; the function it returns gives a job's figure, or null. */
