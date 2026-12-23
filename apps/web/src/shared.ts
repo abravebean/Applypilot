@@ -540,24 +540,30 @@ type Spots = ReadonlyMap<string, Spot>;
 let citySpots: Spots | null = null;
 /** Where US cities are (data/cities.json). Until a page gives it, a distance filter finds only the picked cities themselves. */
 export const useCities = (spots: Spots): void => void (citySpots = spots);
-/** The last picked cities and distance, with each place's answer: 120,000 jobs share a few thousand places. */
-interface Around { spots: Spots; places: string[]; within: number; near: (place: string) => boolean }
+/** The last picked cities, with each place's distance: 120,000 jobs share a few thousand places. */
+interface Around { spots: Spots; places: string[]; miles: (place: string) => number }
 let around: Around | undefined;
-function nearPicked(place: string, f: Filters): boolean {
-  if (!place || !f.within || !citySpots) return false;
-  if (around?.places !== f.places || around.within !== f.within || around.spots !== citySpots) {
+/** Miles from the nearest picked city; Infinity when either can't be placed. */
+function milesTo(place: string, f: Filters): number {
+  if (!place || !citySpots) return Infinity;
+  if (around?.places !== f.places || around.spots !== citySpots) {
     const spots = citySpots;
-    const within = f.within;
     const from = f.places.map((p) => spotOf(spots, p)).filter((s) => s !== undefined);
-    const near = memo((p: string) => {
+    const miles = memo((p: string) => {
       const at = spotOf(spots, p);
-      return at !== undefined && from.some((s) => milesBetween(s, at) <= within);
+      return at ? Math.min(Infinity, ...from.map((s) => milesBetween(s, at))) : Infinity;
     });
-    around = { spots, places: f.places, within, near };
+    around = { spots, places: f.places, miles };
   }
-  return around!.near(place);
+  return around!.miles(place);
 }
-const inPlace = (place: string, f: Filters) => f.places.includes(place) || nearPicked(place, f);
+const inPlace = (place: string, f: Filters) => f.places.includes(place) || (!!f.within && milesTo(place, f) <= f.within);
+/** Which of a job's places is in or nearest the picked cities, and how far; null when the city filter didn't find it by one. */
+export function foundNear(j: Job, f: Filters): { place: string; miles: number } | null {
+  if (!f.places.length) return null;
+  const near = [j.place, ...j.otherPlaces].filter((p) => p && inPlace(p, f)).map((place) => ({ place, miles: f.places.includes(place) ? 0 : milesTo(place, f) }));
+  return near.sort((a, b) => a.miles - b.miles)[0] ?? null;
+}
 const placeOk = (j: Job, f: Filters) =>
   !f.places.length || inPlace(j.place, f) || j.otherPlaces.some((x) => inPlace(x, f)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
 /** Is the job in one of the picked states? Remote jobs that name no state pass only with "also show remote". */
@@ -787,8 +793,9 @@ export function jobType(j: Pick<Job, 'title' | 'level'>): string {
   return 'Full-time';
 }
 
-export function locationLabel(j: Job): string {
-  const where = j.location || (j.workplace === 'remote' ? 'Remote' : 'Location not listed');
+export function locationLabel(j: Job, here = ''): string {
+  // Found by another of its places: lead with that one, or "Austin, TX +1" looks wrong in a search near Dallas.
+  const where = (here !== j.place && here) || j.location || (j.workplace === 'remote' ? 'Remote' : 'Location not listed');
   return j.moreLocations ? `${where} +${j.moreLocations}` : where;
 }
 

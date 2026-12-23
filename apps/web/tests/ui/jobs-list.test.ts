@@ -207,7 +207,7 @@ describe('jobs list', () => {
     expect(n).toBeGreaterThan(1);
     expect(query(page).get('within')).toBe('25');
     await expect.poll(() => page.locator('#chips').textContent()).toContain('Plano, TX + 25 miles');
-    expect((await page.locator('#rows').textContent())!).toContain('Dallas, TX');
+    expect((await page.locator('#rows').textContent())!).toMatch(/Dallas, TX\s+\d+ mi away/);
     // The link alone gives the same list.
     await page.reload();
     expect(await listReady(page)).toBe(n);

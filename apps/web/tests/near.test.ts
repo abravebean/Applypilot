@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cityKey, milesBetween, readCities, spotOf, type CityFile } from '../src/near.ts';
+import { rowHtml } from '../src/render.ts';
 import { readPlain } from '../src/plain-search.ts';
-import { DEFAULT_FILTERS, facetCounts, filtersFromQuery, filtersToQuery, matches, useCities, type Filters, type Job } from '../src/shared.ts';
+import { DEFAULT_FILTERS, facetCounts, filtersFromQuery, foundNear, filtersToQuery, matches, useCities, type Filters, type Job } from '../src/shared.ts';
 
 const spots = readCities(JSON.parse(readFileSync(new URL('../data/us-cities.json', import.meta.url), 'utf8')) as CityFile);
 const day = '2026-12-23';
@@ -41,6 +42,15 @@ describe('jobs within a distance of a city', () => {
   it('works from a town with no jobs of its own, and from a place it can’t find keeps to that place', () => {
     expect(found({ places: ['Allen, TX'], within: 10 })).toEqual(['Plano, TX']);
     expect(found({ places: ['Atlantis, TX'], within: 100 })).toEqual([]);
+  });
+  it('a row leads with the place that was found, and says how far it is', () => {
+    const f = { ...DEFAULT_FILTERS, places: ['Dallas, TX'], within: 25 };
+    const loc = (j: Job, g: Filters = f) => /<span class="c-loc">(.*)<\/span>\n/.exec(rowHtml(j, day, '/', undefined, undefined, [], 'on', foundNear(j, g)))![1]!.replace(/<[^>]+>/g, '');
+    expect(loc(jobs[0]!)).toBe('Dallas, TX');
+    expect(loc(jobs[1]!)).toMatch(/^Plano, TX 1\d mi away$/);
+    expect(loc({ ...jobs[4]!, moreLocations: 1 })).toMatch(/^Irving, TX \+1 \d+ mi away$/); // listed first under Austin
+    expect(loc({ ...jobs[4]!, moreLocations: 1 }, DEFAULT_FILTERS)).toBe('Austin, TX +1');
+    expect(foundNear(jobs[5]!, { ...f, orRemote: true })).toBeNull();
   });
   it('a distance without a city changes nothing, and the counts agree with the list', () => {
     expect(found({ within: 25 })).toHaveLength(jobs.length);
