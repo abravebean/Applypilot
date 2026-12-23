@@ -44,6 +44,10 @@ export interface Posting {
   remote?: boolean;
   /** Pay the board gives as its own field; it wins over amounts read from the text. */
   pay?: Pay | null;
+  /** True when only the board's list was read this time: the text and date saved from an earlier night still stand. */
+  listOnly?: boolean;
+  /** Where the job stands on a board that numbers its jobs in order. */
+  order?: number;
 }
 
 /** What one board read returned. */
@@ -105,6 +109,11 @@ export interface IndexedJob {
   description: string;
   url: string;
   postedAt: string | null;
+  /**
+   * For a job whose own page hasn't been read yet, on a board that numbers its jobs in order: the oldest posting day
+   * among the jobs numbered after it, so it was very likely made no later. Never shown; it only hides old listings.
+   */
+  olderThan?: string;
   /** First day this index saw the posting (yyyy-mm-dd). */
   firstSeen: string;
   /**

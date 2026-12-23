@@ -6,6 +6,7 @@ import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/disco
 import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sources/lever.ts';
 import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
+import { countryOf } from '../classify.ts';
 import { zipState } from '../zip-state.ts';
 import type { Ats, BoardRead, Posting, Seed } from '../types.ts';
 
@@ -20,6 +21,10 @@ export interface ReadContext {
   now: Date;
   /** Company name already known (seed list or an earlier read); saves Greenhouse's separate name request. */
   knownCompany?: string;
+  /** True when this job's own page was read on an earlier night, so it isn't asked for again. */
+  known?: (sourceJobId: string, title: string) => boolean;
+  /** Whether robots.txt allows a page beyond the board's list. */
+  allowed?: (url: string) => Promise<boolean>;
 }
 
 const employer = (seed: Seed) => ({ name: seed.name ?? seed.slug, ats: seed.ats as never, board: seed.slug });
@@ -207,7 +212,7 @@ interface BambooList {
   }>;
 }
 
-/** BambooHR's public job list. It has no description or posting date, and like Workday no request is made per job. */
+/** BambooHR's public job list. It has no description, pay or posting date: those are on each job's own page (below). */
 export function parseBambooHr(data: BambooList, slug: string): BoardRead {
   return {
     postings: data.result
@@ -226,13 +231,36 @@ export function parseBambooHr(data: BambooList, slug: string): BoardRead {
           description: '',
           url: `https://${slug}.bamboohr.com/careers/${encodeURIComponent(p.id)}`,
           postedAt: null,
+          listOnly: true,
+          order: Number(p.id),
           ...(remote ? { remote: true } : {}),
         };
       }),
   };
 }
 
-async function bamboohr(seed: Seed, { http, knownCompany }: ReadContext): Promise<BoardRead> {
+interface BambooDetail {
+  result?: { jobOpening?: { description?: string | null; compensation?: string | null; datePosted?: string | null; employmentStatusLabel?: string | null } };
+}
+
+/** What a BambooHR job's own page adds: its text, with the pay and job type the company filled in, and the day it was posted. */
+export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'description' | 'postedAt'> | null {
+  const o = data.result?.jobOpening;
+  if (!o) return null;
+  const facts = [
+    ['Compensation', o.compensation],
+    ['Job type', o.employmentStatusLabel],
+  ].flatMap(([label, value]) => (value?.trim() ? [`${label}: ${value.trim()}`] : []));
+  const text = htmlToText(o.description ?? '').trim();
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(o.datePosted ?? '')?.[0] ?? null;
+  // Dates before 2015 count as broken elsewhere; here they are real, and very old.
+  return { description: text ? [...facts, text].join('\n') : '', postedAt: day && day < '2015-01-01' ? '2015-01-01' : day };
+}
+
+/** Job pages read on one visit to a BambooHR board, newest first. The rest wait for the next visit. */
+export const BAMBOO_DETAILS = 8;
+
+async function bamboohr(seed: Seed, { http, knownCompany, known, allowed }: ReadContext): Promise<BoardRead> {
   const base = `https://${seed.slug}.bamboohr.com/careers`;
   // A name BambooHR doesn't know redirects to its home page: that board doesn't exist (or no longer does).
   let data: BambooList;
@@ -249,6 +277,26 @@ async function bamboohr(seed: Seed, { http, knownCompany }: ReadContext): Promis
       read.company = (await http.json<{ result?: { name?: string } }>(`${base}/company-info`)).result?.name || undefined;
     } catch {
       // The name is a nicety; the jobs are what matter.
+    }
+  }
+  // Each job's own page is read once, a few per visit. Job numbers count up, so the highest is the newest.
+  // Jobs abroad keep the list's facts: the site is for people looking in the US.
+  const unread = read.postings
+    .filter((p) => !known?.(p.sourceJobId, p.title) && countryOf(p.locations) !== 'intl')
+    .sort((a, b) => b.order! - a.order!)
+    .slice(0, BAMBOO_DETAILS);
+  if (unread.length && (await allowed?.(`${base}/${unread[0]!.sourceJobId}/detail`)) !== false) {
+    for (const p of unread) {
+      try {
+        const detail = parseBambooDetail(await http.json<BambooDetail>(`${base}/${encodeURIComponent(p.sourceJobId)}/detail`, { redirect: 'manual' }));
+        if (detail) Object.assign(p, detail, { listOnly: false });
+      } catch (err) {
+        // Closed since the list was read: go on. Anything else (asked to slow down, an outage): the list still
+        // stands, and the next visit tries again.
+        const status = err instanceof HttpError ? err.status : 0;
+        if (status >= 300 && status < 500 && status !== 429) continue;
+        break;
+      }
     }
   }
   return read;

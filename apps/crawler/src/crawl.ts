@@ -113,6 +113,9 @@ export function cleanLocation(raw: string): string {
   return out.join(', ');
 }
 
+/** The job's own page was read on some night (even one with no text gives its date). */
+const hasDetail = (j: IndexedJob) => j.description !== '' || j.postedAt !== null;
+
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number } {
   const key = seedKey(seed);
@@ -120,6 +123,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
   const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
   const seen = new Set<string>();
   const jobs: IndexedJob[] = [];
+  const order = new Map<IndexedJob, number>();
   let newCount = 0;
   let filtered = 0;
   // A board that listed nothing last time (an outage, a short 404) and now lists many has come back: its jobs
@@ -128,22 +132,26 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
   for (const p of read.postings) {
     const title = p.title?.trim();
     if (!title || !p.url) continue;
-    // Off-board links, template postings and scam asks never reach the index.
-    if (untrustedReason(seed, p)) {
+    const id = jobId(key, p.sourceJobId);
+    if (seen.has(id)) continue;
+    const old = before.get(id);
+    // Off-board links, template postings and scam asks never reach the index. A board whose list has no text would
+    // offer the same posting again tomorrow, looking clean: that one is kept, and hidden by what it says (isLive).
+    const untrusted = untrustedReason(seed, p);
+    if (untrusted && !(p.listOnly === false && (untrusted === 'scam' || untrusted === 'survey' || untrusted === 'unpaid'))) {
       filtered++;
       continue;
     }
-    const id = jobId(key, p.sourceJobId);
-    if (seen.has(id)) continue;
     seen.add(id);
-    const old = before.get(id);
     // A job is really new only if the board had been read before and didn't list it then.
     const reallyNew = !old && Boolean(prev?.since) && !cameBack;
     if (reallyNew) newCount++;
     const locations = p.locations.map(cleanLocation).filter(Boolean);
-    const description = storedDescription(p.description);
+    // Only the list was read tonight: what the job's own page said on an earlier night still stands.
+    const read = p.listOnly && old && old.title === title && hasDetail(old) ? old : null;
+    const description = read?.description ?? storedDescription(p.description);
     // Pay and years are read from the whole posting, not the stored part.
-    const pay = p.pay ?? parsePay(`${title}\n${p.description}`);
+    const pay = read ? read.pay : (p.pay ?? parsePay(`${title}\n${p.description}`));
     jobs.push({
       id,
       board: key,
@@ -157,7 +165,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
-      yearsMin: extractYearsRequired(p.description),
+      yearsMin: read ? read.yearsMin : extractYearsRequired(p.description),
       skills: postingSkills(title, description, company),
       description,
       url: trustedUrl(seed, p)!,
@@ -166,6 +174,13 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,
     });
+    if (p.order) order.set(jobs.at(-1)!, p.order);
+  }
+  // From the newest number down: a job with no date yet is at least as old as the oldest one numbered after it.
+  let oldest: string | undefined;
+  for (const [j] of [...order].sort((a, b) => b[1] - a[1])) {
+    if (j.postedAt) oldest = !oldest || j.postedAt < oldest ? j.postedAt : oldest;
+    else if (oldest && !hasDetail(j)) j.olderThan = oldest;
   }
   // A capped read (Workday and SmartRecruiters stop after a set number of pages) didn't reach every job:
   // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them.
@@ -294,7 +309,17 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       return;
     }
     try {
-      const read = await READERS[seed.ats](seed, { http: opts.http, now: opts.now, knownCompany: prev?.company ?? seed.name });
+      const saved = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
+      const read = await READERS[seed.ats](seed, {
+        http: opts.http,
+        now: opts.now,
+        knownCompany: prev?.company ?? seed.name,
+        known: (sourceJobId, title) => {
+          const old = saved.get(jobId(key, sourceJobId));
+          return old !== undefined && old.title === title.trim() && hasDetail(old);
+        },
+        allowed: async (url) => (await opts.robots.check(url)) === 'allowed',
+      });
       const indexed = indexPostings(seed, read, prev, today);
       await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, lastError: null, jobs: indexed.jobs });
       if (read.truncated) {
