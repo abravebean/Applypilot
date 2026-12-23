@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_COMPANIES, typicalPay } from '../src/typical-pay.ts';
-import type { Job } from '../src/shared.ts';
+import { filtersFromQuery, matches, moreLike, type Job } from '../src/shared.ts';
 
 let n = 0;
 const job = (company: string, min: number, max: number, over: Partial<Job> = {}): Job => ({ id: `j${n++}`, title: 'Registered Nurse - ICU', company, location: 'Dallas, TX', moreLocations: 0, states: ['TX'], country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: { min, max, period: 'hour' }, posted: '2026-12-10', skills: [], yearsMin: null, place: 'Dallas, TX', otherPlaces: [], ...over });
@@ -37,5 +37,23 @@ describe('what similar jobs pay', () => {
     expect(typicalPay(five)(ask({ country: 'intl' }))).toBeNull();
     const yearly = five.map((j) => ({ ...j, pay: { min: j.pay!.min * 2080, max: j.pay!.max * 2080, period: 'year' as const } }));
     expect(typicalPay([...yearly.slice(0, 3), ...five.slice(3)])(ask())).toEqual({ min: 75_000, max: 92_000, period: 'year', companies: 5, where: 'Texas' });
+  });
+});
+
+describe('more jobs like one', () => {
+  it('names the title and the place, and the link’s filters find the job itself', () => {
+    const cases: Array<[Partial<Job>, string]> = [
+      [{}, 'More Registered Nurse jobs near Dallas, TX'],
+      [{ workplace: 'remote', title: 'Senior Software Engineer II, Backend' }, 'More remote Software Engineer jobs'],
+      [{ title: 'Director, Events', field: 'marketing' }, 'More Marketing & content jobs near Dallas, TX'],
+      [{ title: 'Associate', field: 'other' }, 'More jobs near Dallas, TX'],
+      [{ place: '', states: ['TX'] }, 'More Registered Nurse jobs in Texas'],
+      [{ place: '', states: [], country: 'intl' }, 'More Registered Nurse jobs'],
+    ];
+    for (const [over, label] of cases) {
+      const j = job('A', 30, 34, over);
+      expect(moreLike(j).label).toBe(label);
+      expect(matches(j, filtersFromQuery(moreLike(j).query), '2026-12-20'), label).toBe(true);
+    }
   });
 });

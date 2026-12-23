@@ -35,6 +35,7 @@ import {
   KIND_LABELS,
   LEVEL_LABELS,
   TERM_LABELS,
+  moreLike,
   roleOf,
   DEGREE_KEYS,
   DEGREE_LABELS,
@@ -285,6 +286,9 @@ for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
   const locs = j.locations.map(cleanLocation).filter(Boolean);
   const text = j.description.length > 1500 ? `${j.description.slice(0, 1500).replace(/\s+\S*$/, '')} …` : j.description;
+  // City and state as search engines want them; "Remote - US" is not a city, and a place we can't split goes as written.
+  const hubs = [job.place, ...job.otherPlaces].filter(Boolean).map((p) => ({ addressLocality: p.slice(0, -4), addressRegion: p.slice(-2) }));
+  const spots = hubs.length ? hubs : locs.filter((l) => !/\bremote\b/i.test(l)).map((l) => ({ addressLocality: l.split(',')[0]!.trim() }));
   const ld = {
     '@context': 'https://schema.org/',
     '@type': 'JobPosting',
@@ -293,7 +297,7 @@ for (const j of staticJobs) {
     datePosted: j.postedAt,
     hiringOrganization: { '@type': 'Organization', name: j.company },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
-    ...(locs.length ? { jobLocation: locs.slice(0, 5).map((l) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: l.split(',')[0]!.trim(), addressCountry: 'US' } })) } : {}),
+    ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
     ...(j.pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', minValue: j.pay.min, maxValue: j.pay.max, unitText: j.pay.period === 'hour' ? 'HOUR' : 'YEAR' } } } : {}),
     directApply: false,
   };
@@ -307,6 +311,7 @@ for (const j of staticJobs) {
 <h1>${esc(j.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
 <div class="desc">${esc(text)}</div>
+<p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></section>`,
     }),
   );
