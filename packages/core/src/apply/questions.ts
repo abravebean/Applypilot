@@ -1,5 +1,6 @@
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
+import { STATE_NAMES } from '../config/states.ts';
 
 /**
  * Maps one application-form field to an answer from the user's own config.
@@ -67,7 +68,7 @@ const answersOf = (c: BotConfig) => c.answers as unknown as AnswersShape;
 // ---------------------------------------------------------------- option helpers
 const YES = /^\s*yes\b/i;
 const NO = /^\s*no\b/i;
-const DECLINE = /decline|prefer not|don['’]?t wish|do not wish|not wish to|not to (answer|disclose|self)|choose not|rather not/i;
+const DECLINE = /decline|prefer not|don['’]?t wish|(do not|don['’]?t) want to (answer|disclose|say|share|self)|do not wish|not wish to|not to (answer|disclose|self)|choose not|rather not/i;
 
 function yesNo(field: FormField, yes: boolean | undefined, key: string): Answer {
   if (yes === undefined) return { kind: 'unknown', reason: `no "${key}" in answers.yaml`, key };
@@ -162,6 +163,25 @@ function countryOption(field: FormField, country: string): Answer {
   if (!field.options?.length) return { kind: 'text', value: country, key: 'country' };
   const option = field.options?.find(wanted);
   return option ? { kind: 'option', value: option, key: 'country' } : { kind: 'unknown', reason: `no option for ${country}`, key: 'country' };
+}
+
+const isUs = (country: string) => /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i.test(country.trim());
+
+/** Their home state: the option naming it ("Texas", "TX", "TX - Texas"), or its full name typed. US only. */
+function stateAnswer(field: FormField, c: BotConfig): Answer {
+  const { state, country } = c.profile.current_location;
+  const code = state.trim().toUpperCase();
+  const name = STATE_NAMES[code];
+  if (!name || !isUs(country)) return { kind: 'unknown', reason: 'no US state on file', key: 'state' };
+  const same = (o: string) => {
+    const t = o.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    const [n, k] = [name.toLowerCase(), code.toLowerCase()];
+    return t === n || t === k || t === `${k} ${n}` || t === `${n} ${k}`;
+  };
+  const option = field.options?.find(same);
+  if (option) return { kind: 'option', value: option, key: 'state' };
+  if (pickable(field) && !field.combobox) return { kind: 'unknown', reason: `no option for ${name}`, key: 'state' };
+  return { kind: 'text', value: name, key: 'state' };
 }
 
 /** An education answer: the option that names it (e.g. "Bachelor's Degree" for "Bachelor's"), or the text. */
@@ -286,6 +306,17 @@ const RULES: Rule[] = [
     answer: (f, c) => countryOption(f, c.config.profile.current_location.country),
   },
   {
+    // The whole question, so "…in the US and within 50 miles of Dallas?" stays with the person.
+    key: 'lives_in_us',
+    test: /^(are you|do you) (currently |presently )?(physically )?(located|based|residing|living|reside|live) (in|within) the (united states( of america)?|u\.?s\.?(a\.?)?)\s*\??$/i,
+    answer: (f, c) => yesNo(f, isUs(c.config.profile.current_location.country) ? true : undefined, 'lives_in_us'),
+  },
+  {
+    key: 'state',
+    test: /^(current |home )?state( ?\/ ?(province|region))?( of residence)?$|^(in )?(what|which) (u\.?s\.? )?state (do|are) you (currently |presently )?(reside|live|located|based|residing|living)( in)?\s*\??$/i,
+    answer: (f, c) => stateAnswer(f, c.config),
+  },
+  {
     key: 'plan_remote',
     test: /(do|would) you (plan|intend|prefer|want) to work remote(ly)?|plan to work from a remote location/i,
     answer: (f, c) => {
@@ -296,7 +327,11 @@ const RULES: Rule[] = [
   {
     key: 'location',
     test: /^(current )?location( \(city\))?$|^(current )?city$|^city,? state$|where are you (currently )?(located|based)|(what|which) city( and state)? (do )?you (currently )?(reside|live)|city and state (do )?you (currently )?(reside|live)/i,
-    answer: (f, c) => text(`${c.config.profile.current_location.city}, ${c.config.profile.current_location.state}`, 'location', f),
+    // A plain "City" box usually has "State" beside it. A type-to-search one needs the state to tell cities apart.
+    answer: (f, c) => {
+      const { city, state } = c.config.profile.current_location;
+      return text(/^(current )?city$/i.test(f.label.replace(/[\s*]+$/, '')) && !f.combobox ? city : `${city}, ${state}`, 'location', f);
+    },
   },
   {
     key: 'current_company',
@@ -321,7 +356,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'sponsorship',
-    test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship/i,
+    test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship|\b(require|need)\b.{0,40}\b(visa|immigration) (support|assistance)\b/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.requires_sponsorship_now_or_future, 'sponsorship'),
   },
   {
@@ -351,7 +386,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'over_18',
-    test: /18 years|age of 18|at least 18|over 18|are you (under|younger than) 18/i,
+    test: /18 years|\b18 (or|and) (older|over|above)\b|age of 18|at least 18|over 18|are you (under|younger than) 18/i,
     answer: (f, c) => {
       const over = answersOf(c.config).legal?.over_18;
       // "Are you under 18?" asks the opposite, unless the label also asks the usual way (help text about minors).
@@ -391,7 +426,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'previously_applied',
-    test: /(previously|ever) applied/i,
+    test: /(previously|ever) applied|\bhave you applied (to|at|with) .{1,40} (before|previously|in the past)\s*\??$/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.previously_applied_to_company, 'previously_applied'),
   },
   {
@@ -411,10 +446,11 @@ const RULES: Rule[] = [
   },
   {
     key: 'start_date',
-    test: /^(?!.*\b(month|year)\b)(.*(start date|when can you start|available to start|availability|notice period))/i,
+    test: /^(?!.*\b(month|year)\b)(.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks['’]?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)))?\s*\??$))/i,
     answer: (f, c) => {
       const a = answersOf(c.config).availability;
       if (f.type === 'date') return { kind: 'unknown', reason: 'start date needs a calendar date', key: 'start_date' };
+      if (f.type === 'number') return /weeks/i.test(f.label) && /notice/i.test(f.label) && a?.notice_period_weeks !== undefined ? { kind: 'text', value: String(a.notice_period_weeks), key: 'notice_period' } : { kind: 'unknown', reason: 'asks for a number', key: 'start_date' };
       if (/notice/i.test(f.label) && a?.notice_period_weeks !== undefined) return { kind: 'text', value: `${a.notice_period_weeks} weeks`, key: 'notice_period' };
       return text(a?.start_date_answer, 'start_date', f);
     },
@@ -439,7 +475,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'how_did_you_hear',
-    test: /how did you (hear|find|learn)|where did you (hear|find)|referral source|^source$/i,
+    test: /how did you (first )?(hear|find|learn)|where did you (hear|find)|referral source|^source$/i,
     answer: (f, c) => {
       const h = answersOf(c.config).how_did_you_hear;
       const bucket = c.source === 'google_jobs' ? 'google_jobs' : c.source === 'gmail_alert' ? 'linkedin_alert' : c.source === 'manual' ? 'default' : 'ats_board';
@@ -452,7 +488,7 @@ const RULES: Rule[] = [
   },
   // education: only what answers.yaml says, which is copied from the resume
   { key: 'school', test: /^(school|university|college|school name|name of (school|university|college))$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.school, 'school') },
-  { key: 'degree', test: /^(degree|degree type|highest (level of )?(degree|education)( (earned|completed|obtained))?)$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
+  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(degree|education)( level)?( (you have |you['’]ve )?(earned|completed|obtained|achieved|attained))?)\s*\??$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
   { key: 'discipline', test: /^(discipline|major|field of study|area of study)$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.discipline, 'discipline') },
   // EEO: always decline (answers.yaml), never guessed
   { key: 'eeo_gender', test: /gender|sex\b/i, answer: (f) => decline(f, 'eeo_gender') },
@@ -509,7 +545,7 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   // answers.yaml covers the US only.
   work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(not|un)[- ]?authori[sz]ed\\b`, 'i'),
   work_without_sponsorship: OTHER_COUNTRY,
-  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
+  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
   relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated/i,
   onsite: /\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
@@ -555,6 +591,13 @@ export function answerField(field: FormField, ctx: AnswerContext): Answer {
   if (answer.kind === 'text' && pickable(field) && onlyYesNo(field)) {
     const reason = 'a yes/no question, not a text question';
     answer = field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
+  // Text in a drop-down or radio must be one of its options ("Phone type" is not the phone number).
+  if (answer.kind === 'text' && pickable(field) && !field.combobox) {
+    const wanted = answer.value.trim().toLowerCase();
+    const option = field.options?.find((o) => o.trim().toLowerCase() === wanted);
+    const reason = 'none of the options is their answer';
+    answer = option ? { kind: 'option', value: option, key: answer.key } : field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
   // A rule that produced text can't tick a box ("Current role" checkbox next to a job-title field).
   if (answer.kind === 'text' && field.type === 'checkbox') {
