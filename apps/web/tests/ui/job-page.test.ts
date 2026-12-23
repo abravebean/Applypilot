@@ -63,6 +63,31 @@ describe('job page', () => {
     await clean();
   });
 
+  it('Share gives the job\'s own link, by the phone\'s share sheet or the clipboard', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    // Each browser asks for the clipboard its own way, so the page gets a stand-in that keeps what it was given.
+    await page.addInitScript(() => {
+      const got: unknown[] = [];
+      Object.assign(window, { got });
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void got.push(t) } });
+      Object.defineProperty(navigator, 'share', { configurable: true, writable: true, value: undefined });
+    });
+    const got = () => page.evaluate(() => (window as unknown as { got: unknown[] }).got);
+    await page.reload();
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('#share');
+    await expect.poll(() => page.locator('#share-status').textContent()).toBe('Link copied.');
+    const id = new URL(page.url()).searchParams.get('id');
+    const url = `${base()}/job/?id=${id}`;
+    expect(await got()).toEqual([`Staff Accountant at Ledger & Co: ${url}`]);
+    await page.evaluate(() => Object.assign(navigator, { share: async (d: unknown) => void (window as unknown as { got: unknown[] }).got.push(d) }));
+    await page.click('#share');
+    await expect.poll(async () => (await got()).length).toBe(2);
+    expect((await got())[1]).toEqual({ title: 'Staff Accountant at Ledger & Co', url });
+    await clean();
+  });
+
   it('says when the posting’s pay is all commission, with or without a figure', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);

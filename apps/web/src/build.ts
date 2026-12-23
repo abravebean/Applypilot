@@ -167,7 +167,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
+${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap top-in">

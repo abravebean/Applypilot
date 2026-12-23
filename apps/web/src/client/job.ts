@@ -349,6 +349,7 @@ ${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">G
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
 <p class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
+<button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
 <details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
 ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
@@ -451,6 +452,21 @@ ${extensionBox(d)}
     });
   }
   void drawTailored();
+  root.querySelector('#share')!.addEventListener('click', async () => {
+    // The job and nothing else: not the search, the place or the match the page was opened with.
+    const link = { title: `${d.title} at ${d.company}`, url: `${location.origin}${base}job/?id=${encodeURIComponent(d.id)}` };
+    const say = (text: string) => (root.querySelector('#share-status')!.textContent = text);
+    try {
+      if (navigator.share) await navigator.share(link);
+      else {
+        await navigator.clipboard.writeText(`${link.title}: ${link.url}`);
+        say('Link copied.');
+      }
+    } catch (err) {
+      // Closing the phone's share sheet is not a failure.
+      if ((err as Error).name !== 'AbortError') say('Copy the address from the top of your browser.');
+    }
+  });
   root.querySelector('#refer-copy')!.addEventListener('click', () => {
     const say = (text: string) => (root.querySelector('#refer-status')!.textContent = text);
     const manual = () => say('Press Ctrl+C (or ⌘C) to copy.');

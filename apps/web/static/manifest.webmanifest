@@ -1,0 +1,20 @@
+{
+  "name": "ApplyPilot jobs",
+  "short_name": "ApplyPilot",
+  "description": "US jobs straight from the companies hiring. Free, no account.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7f8",
+  "theme_color": "#f7f7f8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "My jobs", "url": "saved/" },
+    { "name": "New this week", "url": "?posted=7&sort=new" }
+  ]
+}
