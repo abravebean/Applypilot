@@ -1,8 +1,8 @@
 /** What a posting says about visas, degrees and contracts; search short forms; the index's new columns; Word resumes. */
-import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { parseResume } from '@applypilot/core/onboard/parse-resume.ts';
 import { docxLines, docxXmlLines } from '../src/docx.ts';
+import { docx } from './make-docx.ts';
 import { decodeIndex, degreeOf, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
 
 const today = '2026-12-16';
@@ -88,33 +88,6 @@ describe('index file: first-seen day and flags', () => {
     expect(back.map((j) => [j.firstSeen, j.flags, j.otherPlaces])).toEqual([['2026-12-10', FLAG.noDegree, []], [undefined, undefined, []], ['2026-12-01', undefined, ['Austin, TX']]]);
   });
 });
-
-/** A minimal .docx: a zip holding word/document.xml, deflated like Word does. */
-function docx(xml: string): Uint8Array {
-  const name = Buffer.from('word/document.xml');
-  const data = deflateRawSync(Buffer.from(xml));
-  const local = Buffer.alloc(30);
-  local.writeUInt32LE(0x04034b50, 0);
-  local.writeUInt16LE(8, 8);
-  local.writeUInt32LE(data.length, 18);
-  local.writeUInt32LE(xml.length, 22);
-  local.writeUInt16LE(name.length, 26);
-  const central = Buffer.alloc(46);
-  central.writeUInt32LE(0x02014b50, 0);
-  central.writeUInt16LE(8, 10);
-  central.writeUInt32LE(data.length, 20);
-  central.writeUInt32LE(xml.length, 24);
-  central.writeUInt16LE(name.length, 28);
-  central.writeUInt32LE(0, 42);
-  const cdStart = local.length + name.length + data.length;
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(1, 8);
-  end.writeUInt16LE(1, 10);
-  end.writeUInt32LE(central.length + name.length, 12);
-  end.writeUInt32LE(cdStart, 16);
-  return new Uint8Array(Buffer.concat([local, name, data, central, name, end]));
-}
 
 describe('Word resumes', () => {
   const xml = '<w:document><w:body><w:p><w:r><w:t>Maria Lopez</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Dental </w:t></w:r><w:r><w:t>Assistant &amp; X-ray tech</w:t></w:r></w:p><w:p></w:p><w:p><w:r><w:t>2019</w:t></w:r><w:r><w:tab/><w:t>2024</w:t></w:r></w:p></w:body></w:document>';

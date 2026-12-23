@@ -1,6 +1,8 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
-import { parseResume, pdfLines, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
+import { educationFrom } from '@applypilot/core/onboard/education.ts';
+import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
+import { resumeFileLines } from '../read-resume.ts';
 import { chromeKV, deleteAllData, type KV } from '../store.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
@@ -67,6 +69,13 @@ function readYesNo(f: FormData): Record<string, boolean> {
 }
 
 
+/** How the Fill button will answer School, Degree and Field of study, so a wrong reading is seen before it is used. */
+function educationNote(m: ResumeDraft['master']): string {
+  const e = educationFrom(m.education);
+  const parts = [e.school && `School: ${e.school}`, e.degree && `Degree: ${e.degree}`, e.discipline && `Field of study: ${e.discipline}`].filter(Boolean);
+  return `<div class="subtle" data-education>On forms: ${parts.length ? esc(parts.join(' · ')) : 'school and degree questions are left for you'}</div>`;
+}
+
 function viewSetup(): string {
   title('Set up the Fill button', 'Three short steps, so the Fill button can fill Greenhouse, Lever and Ashby forms with your own answers. Nothing is guessed.');
   const d = wiz.draft;
@@ -76,8 +85,8 @@ function viewSetup(): string {
   if (wiz.step === 1 || !d) {
     body = `<form class="card card-pad wiz" data-wiz="1">
       <h2>Start with your resume</h2>
-      <label class="drop" id="drop"><input type="file" name="file" accept="application/pdf,.pdf" hidden>
-        <span class="ico ico-file" aria-hidden="true"></span><b>Choose your resume (PDF)</b><span class="subtle">or drop it here</span><span class="drop-name" id="drop-name"></span></label>
+      <label class="drop" id="drop"><input type="file" name="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <span class="ico ico-file" aria-hidden="true"></span><b>Choose your resume (PDF or Word)</b><span class="subtle">or drop it here</span><span class="drop-name" id="drop-name"></span></label>
       <details class="table-toggle"><summary>Or paste your resume as text</summary><textarea name="text" rows="8" placeholder="Paste the whole resume here"></textarea></details>
       <p class="subtle">Your resume is read inside this browser and stays on this computer.</p>
       <div class="wiz-actions"><span></span><button class="btn btn-primary" type="submit">Read resume</button></div>
@@ -105,12 +114,12 @@ function viewSetup(): string {
           .map(
             (e, i) => `<div><b>${esc(e.title)}</b> · ${esc(e.company)}${e.location ? ` <span class="subtle">· ${esc(e.location)}</span>` : ''}
               <div class="role-dates">
-                <label class="field"><span>Start (YYYY-MM)</span><input name="start-${i}" value="${esc(v['dates']?.[i]?.start ?? e.start)}" required pattern="\\d{4}-(0[1-9]|1[0-2])"></label>
-                <label class="field"><span>End (YYYY-MM or present)</span><input name="end-${i}" value="${esc(v['dates']?.[i]?.end ?? e.end)}" required pattern="\\d{4}-(0[1-9]|1[0-2])|[Pp]resent"></label>
+                <label class="field"><span>Start (YYYY-MM or YYYY)</span><input name="start-${i}" value="${esc(v['dates']?.[i]?.start ?? e.start)}" required pattern="\\d{4}(-(0[1-9]|1[0-2]))?"></label>
+                <label class="field"><span>End (YYYY-MM, YYYY or present)</span><input name="end-${i}" value="${esc(v['dates']?.[i]?.end ?? e.end)}" required pattern="\\d{4}(-(0[1-9]|1[0-2]))?|[Pp]resent"></label>
               </div><ul>${e.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul></div>`,
           )
           .join('')}
-        ${m.education.length ? `<div><b>Education</b>${m.education.map((x) => `<div class="subtle">${esc(x.line)}</div>`).join('')}</div>` : ''}
+        ${m.education.length ? `<div><b>Education</b>${m.education.map((x) => `<div class="subtle">${esc(x.line)}</div>`).join('')}${educationNote(m)}</div>` : ''}
       </div>
       <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Next</button></div>
     </form>`;
@@ -139,13 +148,10 @@ function viewSetup(): string {
 async function readResume(form: HTMLFormElement) {
   const file = $<HTMLInputElement>('input[type=file]', form)!.files?.[0];
   const text = String(new FormData(form).get('text') ?? '');
-  if (!file && !text.trim()) throw new Error('Choose your resume PDF, or paste the text');
+  if (!file && !text.trim()) throw new Error('Choose your resume, or paste the text');
   let draft: ResumeDraft;
   if (file) {
-    if (file.size > 5_000_000) throw new Error('That file is over 5 MB');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('That file is not a PDF');
-    draft = parseResume(await pdfLines(bytes));
+    draft = parseResume(await resumeFileLines(file));
   } else draft = parseResume(textLines(text));
   const [firstName = '', ...rest] = draft.name.split(/\s+/);
   const [city = '', state = ''] = draft.location.split(/,\s*/);

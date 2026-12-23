@@ -27,7 +27,7 @@ Every claim below matches what the code does today; if behavior changes, change 
 > ApplyPilot helps you find jobs that fit you and apply faster, without making anything up and without sending your data anywhere.
 >
 > SCAN ANY JOB IN ONE CLICK
-> • Upload your resume once (PDF). Open a job posting on any site and press Scan this job.
+> • Upload your resume once (PDF or Word). Open a job posting on any site and press Scan this job.
 > • See your resume match score, the posting's keywords your resume already has, and the ones it's missing.
 > • It reads the page only when you press Scan, on your computer. Nothing is sent anywhere.
 >

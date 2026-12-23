@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type BrowserContext, type Page } from 'playwright';
+import { docx } from '../../web/tests/make-docx.ts';
 import { boardFetch } from './helpers.ts';
 
 /**
@@ -204,6 +205,36 @@ describe('extension, end to end', () => {
     await form.getByText('Already applied').waitFor();
     expect(await form.inputValue('#first_name')).toBe('');
     await form.close();
+  });
+
+  it('redoes setup from a Word resume whose jobs give only years, without asking for months', async () => {
+    const lines = [
+      'Maria Lopez', 'Denver, CO | (555) 010-0100 | maria.lopez@example.com', 'EXPERIENCE',
+      'Registered Nurse, Acme Health, Denver, CO, 2019 - 2024', 'Cared for patients on a 30-bed unit', 'Trained new nurses on Epic EHR',
+      'EDUCATION', 'State University, B.S. Nursing, 2018', 'SKILLS', 'Epic EHR, Triage, Patient education',
+    ];
+    const xml = `<w:document><w:body>${lines.map((l) => `<w:p><w:r><w:t>${l}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`;
+    await page.bringToFront();
+    await page.click('[data-redo-setup]');
+    await page.waitForSelector('form[data-wiz="1"]');
+    await page.setInputFiles('#drop input[type=file]', { name: 'resume.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx(xml)) });
+    await page.click('form[data-wiz="1"] button[type=submit]');
+    await page.waitForSelector('form[data-wiz="2"]');
+    expect(await page.inputValue('[name=start-0]')).toBe('2019');
+    expect(await page.inputValue('[name=end-0]')).toBe('2024');
+    expect(await page.textContent('[data-education]')).toBe("On forms: School: State University · Degree: Bachelor's · Field of study: Nursing");
+    await page.click('form[data-wiz="2"] button[type=submit]');
+    await page.waitForSelector('form[data-wiz="3"]');
+  });
+
+  it('says what is wrong with a file it cannot read', async () => {
+    await page.click('[data-wiz-back]');
+    await page.waitForSelector('form[data-wiz="2"]');
+    await page.click('[data-wiz-back]');
+    await page.waitForSelector('form[data-wiz="1"]');
+    await page.setInputFiles('#drop input[type=file]', { name: 'resume.doc', mimeType: 'application/msword', buffer: Buffer.from('\u00d0\u00cf old Word file') });
+    await page.click('form[data-wiz="1"] button[type=submit]');
+    await page.getByText('That file isn’t a PDF or a Word (.docx) file').waitFor();
   });
 
   it('only ever called the ApplyPilot site, never a company job board, and threw no page errors', () => {
