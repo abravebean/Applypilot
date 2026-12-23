@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
-import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
+import { cityList, configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
 
 /**
  * Questions that share words with ones the person answered but ask something else. A made-up person who answers
@@ -256,6 +256,26 @@ describe('on-site work away from home', () => {
     c.config.targets.locations.metro.cities.push('The Woodlands');
     expect(answerField(yn(DAYS), { ...c, places: ['The Woodlands, TX'] })).toMatchObject({ value: 'Yes' });
   });
+
+  it('a nearby city can be over the state line, and only there', () => {
+    const c = contextOf({ willingToRelocate: false });
+    c.config.targets.locations.metro.cities.push('Lake Charles, LA', 'Katy');
+    expect(answerField(yn(DAYS), { ...c, places: ['Lake Charles, LA'] })).toMatchObject({ value: 'Yes' });
+    expect(answerField(yn('Are you able to commute to our Lake Charles office?'), c)).toMatchObject({ value: 'Yes' });
+    expect(answerField(yn(DAYS), { ...c, places: ['Katy, TX'] })).toMatchObject({ value: 'Yes' });
+    expect(answerField(yn(DAYS), { ...c, places: ['Houston, LA'] }).kind).toBe('unknown');
+    expect(answerField(yn(DAYS), { ...c, places: ['New Orleans, LA'] }).kind).toBe('unknown');
+  });
+
+  it.each([
+    ['Aurora, Lakewood', ['Aurora', 'Lakewood']],
+    ['Hoboken NJ, Jersey City, NJ; White Plains', ['Hoboken, NJ', 'Jersey City, NJ', 'White Plains']],
+    ['  St. Paul ,, aurora, aurora', ['St. Paul', 'aurora']],
+    ['jersey city, nj', ['jersey city, NJ']],
+    ['La Porte', ['La Porte']],
+    ['TX', []],
+    ['', []],
+  ])('cities as typed: %s', (typed, want) => expect(cityList(typed)).toEqual(want));
 });
 
 describe('a contact rule never answers a question about something else', () => {

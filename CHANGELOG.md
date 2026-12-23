@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Tell the form filler which other cities you can commute to.** Add them in the extension's answers, such as "Aurora, Lakewood" or "Hoboken NJ", and it says Yes to on-site work there too.
 - **Work levels match the posting better.** About 2,300 jobs that need no experience now show under Entry level, and 1,800 with plain titles that ask for 8 or more years show as Senior.
 - Fixed: a posting's years were read from the company's own age ("with over 11 years experience, we…"), or from the ask for people without a degree when it gave a lower one for a bachelor's.
 - **Quick filters on phones.** Remote, Entry level, No experience and the others are now one row you can swipe under the search box. Search takes less room, so jobs still start on the first screen.

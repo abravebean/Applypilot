@@ -605,13 +605,15 @@ const NO_CITY = /^\W*((fully |100% )?remote|hybrid|on-?site|in[- ]office|anywher
  */
 function awayFromHome(label: string, places: string[] | undefined, c: BotConfig): boolean {
   const { city, state } = c.profile.current_location;
-  const metro = c.targets.locations.metro;
-  const cities = [city, ...metro.cities].map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const plain = (x: string) => ` ${x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  // A nearby city is in the home state unless it names its own: "Hoboken, NJ" for someone in New York.
+  const cities = [city, ...c.targets.locations.metro.cities]
+    .map((x) => /^(.*?)(?:,\s*([A-Za-z]{2}))?\s*$/.exec(x)!)
+    .map(([, name, own]) => ({ name: plain(name!), state: (own ?? state).trim().toUpperCase() }))
+    .filter((x) => x.name.trim());
   const near = (place: string) => {
     const states = statesIn(place);
-    if (states.length && !states.includes(state.trim().toUpperCase())) return false;
-    const words = ` ${place.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
-    return cities.some((x) => words.includes(` ${x.replace(/[^\p{L}\p{N}]+/gu, ' ')} `));
+    return cities.some((x) => (!states.length || states.includes(x.state)) && plain(place).includes(x.name));
   };
   if (near(label)) return false;
   if (statesIn(label).length || NAMED_PLACE.test(label)) return true;
