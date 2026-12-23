@@ -74,7 +74,7 @@ describe('Common Crawl backfill plan', () => {
   const have = (...ats: string[]) => ats.map((a) => ({ ats: a, slug: 'acme' }) as never);
   it('names the Common Crawl systems that have no boards yet', () => {
     const missing = missingCcSystems(have('greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr'), []);
-    expect(missing).toEqual(['breezy', 'personio', 'gem', 'teamtailor', 'jazzhr', 'paylocity']);
+    expect(missing).toEqual(['breezy', 'personio', 'gem', 'teamtailor', 'jazzhr', 'paylocity', 'oracle']);
   });
   it('asks for nothing when every system has boards', () => {
     expect(missingCcSystems(have(...CC_SYSTEMS), [])).toEqual([]);

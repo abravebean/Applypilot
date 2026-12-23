@@ -53,6 +53,19 @@ const PERSONIO = /\b([a-z0-9][a-z0-9-]{0,62})\.jobs\.personio\.(de|com)\b/gi;
 const WORKDAY = /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([a-z0-9_-]+)/gi;
 
 /**
+ * Oracle's careers sites: <employer's code>.fa.<region>.oraclecloud.com/hcmUI/CandidateExperience/en/sites/<site>.
+ * Test copies of a site ("acme-test.fa…") hold old or made-up jobs.
+ */
+const ORACLE = /\b([a-z0-9-]+(?:\.[a-z0-9-]+){1,4})\.oraclecloud\.com(?::443)?\/hcmui\/candidateexperience\/[a-z-]+\/sites\/([a-z0-9_-]{1,60})/gi;
+const ORACLE_TEST = /-(dev|test|uat|stg|stage|staging|sandbox)\d*[-.]/;
+const MAX_SITES = 6;
+export const joinSites = (a: readonly string[] = [], b: readonly string[] = []): string[] => {
+  const out = [...a];
+  for (const s of b) if (out.length < MAX_SITES && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
+  return out;
+};
+
+/**
  * Hireology numbers its jobs in the order they are posted. Numbers below this one were posted before November 2026
  * and are never read: about 7 in 10 of its open listings, some from 2022.
  */
@@ -81,6 +94,11 @@ export function seedsFromText(text: string, name?: string): Seed[] {
     const slug = m[1]!.toLowerCase();
     if (NOT_A_BOARD.has(slug) || slug.length > 60) continue;
     out.push({ ats: 'personio', slug, host: `${slug}.jobs.personio.${m[2]!.toLowerCase()}`, ...(name ? { name } : {}) });
+  }
+  ORACLE.lastIndex = 0;
+  for (let m = ORACLE.exec(text); m; m = ORACLE.exec(text)) {
+    const slug = m[1]!.toLowerCase();
+    if (!ORACLE_TEST.test(`${slug}.`)) out.push({ ats: 'oracle', slug, sites: [m[2]!], ...(name ? { name } : {}) });
   }
   WORKDAY.lastIndex = 0;
   for (let m = WORKDAY.exec(text); m; m = WORKDAY.exec(text)) {
@@ -115,6 +133,7 @@ export function mergeSeeds(...lists: Seed[][]): Seed[] {
       e = { seed: { ats: s.ats, slug: s.slug, ...(s.host ? { host: s.host } : {}) }, names: new Map() };
       byKey.set(key, e);
     }
+    if (s.sites) e.seed.sites = joinSites(e.seed.sites, s.sites);
     if (s.name) e.names.set(s.name, (e.names.get(s.name) ?? 0) + 1);
   }
   return [...byKey.values()]

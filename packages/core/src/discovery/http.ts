@@ -54,6 +54,8 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   // The same for Hireology and Paylocity.
   { hostSuffix: 'api.hireology.com', minIntervalMs: 1000 },
   { hostSuffix: 'recruiting.paylocity.com', minIntervalMs: 1000 },
+  // Oracle: every employer's careers site is a subdomain of its cloud.
+  { hostSuffix: 'oraclecloud.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {

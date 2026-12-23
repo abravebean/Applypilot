@@ -1,4 +1,4 @@
-import { seedsFromText } from './seeds.ts';
+import { joinSites, seedsFromText } from './seeds.ts';
 import { seedKey, type Seed } from './types.ts';
 
 /**
@@ -23,6 +23,7 @@ const PREFIXES_OF = {
   teamtailor: ['com,teamtailor,'],
   jazzhr: ['com,applytojob,'],
   paylocity: ['com,paylocity,recruiting)'],
+  oracle: ['com,oraclecloud,'],
 };
 export const CC_SYSTEMS = Object.keys(PREFIXES_OF) as Array<keyof typeof PREFIXES_OF>;
 export const ccPrefixes = (systems: readonly string[]): string[] => CC_SYSTEMS.filter((s) => systems.includes(s)).flatMap((s) => PREFIXES_OF[s]);
@@ -89,7 +90,11 @@ export function seedsFromCdx(text: string): Seed[] {
   for (const line of text.split('\n')) {
     if (!CC_PREFIXES.some((p) => line.startsWith(p))) continue;
     const url = urlFromKey(line);
-    for (const s of url ? seedsFromText(url) : []) if (!out.has(seedKey(s))) out.set(seedKey(s), s);
+    for (const s of url ? seedsFromText(url) : []) {
+      const had = out.get(seedKey(s));
+      if (!had) out.set(seedKey(s), s);
+      else if (s.sites) had.sites = joinSites(had.sites, s.sites);
+    }
   }
   return [...out.values()];
 }

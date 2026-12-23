@@ -5,15 +5,17 @@
 
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'workday';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'workday';
 
 /** One company job board to read. */
 export interface Seed {
   ats: Ats;
-  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, or a Personio subdomain) or Workday "tenant/site". */
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, or a Personio subdomain) or Workday "tenant/site". */
   slug: string;
   /** Workday and Personio: the career site's host, e.g. acme.wd5.myworkdayjobs.com or acme.jobs.personio.de. */
   host?: string;
+  /** Oracle: the career sites seen on that host. One employer often has several, listing the same jobs. */
+  sites?: string[];
   /** Company name when a seed list gave one; otherwise the board's own name or the slug. */
   name?: string;
 }
