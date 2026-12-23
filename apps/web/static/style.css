@@ -997,3 +997,7 @@ details.report summary::-webkit-details-marker { display: none; }
 .row-more button[aria-expanded="true"]::after { content: " ▴"; }
 .row-more button:disabled { opacity: .6; cursor: default; }
 @media (max-width: 980px) { .row-more button { min-height: 44px; } }
+.more { border-bottom: 1px solid var(--line); }
+.more summary { padding: 14px 0; cursor: pointer; }
+.more summary h2 { display: inline; margin: 0; font-size: 16px; }
+.more p { margin: 0 0 16px; }

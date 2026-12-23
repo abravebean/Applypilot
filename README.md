@@ -3,7 +3,7 @@
 Find jobs in any field, see how well each one fits your resume, get a truthful one-page resume for it, and fill
 the company's application form for you to review and submit. It runs in your browser, and your data stays there.
 
-![Mission control: twelve agents check a sample job for a fictional candidate, then show the report](apps/web/static/demo.gif)
+![The job fit report: twelve helpers check a sample job for a made-up person, then show the score, the gaps and a new resume](apps/web/static/demo.gif)
 
 ```mermaid
 flowchart LR
