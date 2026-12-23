@@ -1,0 +1,69 @@
+/**
+ * Job titles as people read them: "** RN CASE MANAGER - FULL TIME - 10506 **" becomes "RN Case Manager - Full Time".
+ * Only the look changes, never a word: field, level and matching still use the title as the employer wrote it.
+ */
+
+/** Written in capitals even in a title that isn't. */
+const ACRONYMS = new Set(
+  ('RN LPN LVN CNA CMA RMA CRNA NP PA PRN MD DO DDS DMD OD PT PTA OT OTA COTA SLP CCC CF RBT BCBA ABA LCSW LMFT LMSW LPC MSW LMHC LCPC QMHP QMHA PSR DSP HHA PCA PCT CCMA EMT EMS ICU NICU PICU PACU CVICU ER ED OR OB GYN MRI CT RRT RDH RD MDS DON ADON ADL EEG EKG ECG MA HIM HIV LTC SNF IDD ' +
+    'IT HR QA QC PR UI UX AI ML AP AR FP&A CPA CFO CEO COO CTO CIO CISO VP SVP EVP AVP GM AGM PM BI SQL AWS GCP SAP ERP CRM SEO SEM PPC API SDK IOS SRE SOC NOC ISSO ISSM SDR BDR SMB B2B B2C KAM RFP PMO PMP ' +
+    'MIG TIG ASME SRNA CHHA LISW MLRO AV HVAC CDL CNC EHS HSE OTR LTL PLC CAD BIM CAM EV AC DC HV MEP NDT CWI CMM ASE NICET FT TS SCI TS/SCI ' +
+    'US USA UK EU UAE NYC LA SF DC DFW ATL NW NE SW SE EMEA APAC LATAM ' +
+    'AM CST EST PST MST UPS USPS FBI NASA TSA VA DOD KFC BMW GMC IHOP YMCA YWCA JROTC ROTC ESL ELL ESE SPED PE ELA STEM GED K12 PK MS HS ' +
+    'I II III IV V VI VII VIII').split(' '),
+);
+const STATE_CODES = new Set('AL AK AZ AR CA CO CT DE FL GA ID IL IN IA KS KY MD MA MI MN MO MT NV NH NJ NM NY NC ND OH OK PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(' '));
+const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with', 'per', 'de', 'del', 'y']);
+/** Short words that are words even alone in parentheses, where most are letters ("(DACH)"). */
+const NOT_LETTERS = new Set(['DAY', 'DAYS', 'FULL', 'PART', 'EAST', 'WEST', 'TEMP', 'EVE', 'EVES', 'LEAD', 'NEW']);
+
+function calm(word: string, first: boolean, place: boolean): string {
+  const lower = word.toLowerCase();
+  if (place && STATE_CODES.has(word)) return word;
+  // "OR" is a word far more often than an operating room or Oregon.
+  if (!first && SMALL.has(lower)) return lower;
+  if (ACRONYMS.has(word)) return word;
+  // No vowel at all: letters, not a word ("MSTC", "PSW").
+  if (word.length > 1 && word.length < 6 && !/[AEIOUY]/.test(word)) return word;
+  return word[0]! + lower.slice(1);
+}
+
+/** A title with no small letters, in normal case. One short word may be an acronym, so it stays. */
+function calmCaps(title: string): string {
+  const words = title.match(/[A-Z]+/g) ?? [];
+  if (/\p{Ll}/u.test(title) || /[^\x00-\x7F–—’‘“”•·]/.test(title) || words.filter((w) => w.length > 3).length < 1 || title.length < 8) return title;
+  let first = true;
+  return title.replace(/[A-Z]+(?:['’][A-Z]+)?|\d+(?:ST|ND|RD|TH)\b/g, (w, at: number) => {
+    // "1ST SHIFT"; a letter beside a digit is part of a code ("F16", "K-12").
+    if (/^\d/.test(w)) return w.toLowerCase();
+    if (/\d/.test(title[at - 1] ?? '') || /\d/.test(title[at + w.length] ?? '')) return w;
+    const before = title.slice(0, at);
+    const after = title.slice(at + w.length);
+    if (w.length < 5 && /\($/.test(before) && /^\)/.test(after) && !NOT_LETTERS.has(w)) return w;
+    // A state stands after a comma, or last after a dash.
+    const out = calm(w, first || /[(\-–—:/|]\s*$/.test(before), /,\s*$/.test(before) || (/\s[-–—|]\s*$/.test(before) && !after.trim()));
+    first = false;
+    return out;
+  });
+}
+
+/** A job number: "10506", "R-0012345", "JR104482", "2026-11873", "REQ#4471", but not a year, a store's short number or pay. */
+const NUMBER = String.raw`(?:(?:job|req|requisition|posting|position|ref)?\.?\s*(?:id|no|number)?\.?\s*[#:]?\s*)(?:(?!(?:19|20)\d\d\b)(?:JR|R|REQ|ID)?[-_#]?\d{5,10}|20\d\d-(?!20\d\d)\d{3,6})`;
+const TRAILING = new RegExp(String.raw`\s*(?:[-–—|:,]\s*${NUMBER}|\(\s*#?${NUMBER}\s*\)|\[\s*#?${NUMBER}\s*\]|(?:[-–—|:,]\s*)?(?:\b(?:job|req|requisition|posting|ref)\.?\s*(?:id|no)?\.?\s*)?#\s*\d{4,10})\s*$`, 'i');
+const LEADING = new RegExp(String.raw`^\s*(?:${NUMBER}\s*[-–—|:]\s*|\(\s*#?${NUMBER}\s*\)\s*|\[\s*#?${NUMBER}\s*\]\s*|#\d{4,10}\s*[-–—|:]?\s*)(?=\p{L})`, 'iu');
+/** Emoji anywhere, and stars and lines around the words. */
+const EMOJI = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\u{FE0F}|\u{FE0F}|\u{200D}|\u{200B}|[★☆●►▶⋮✨])+/gu;
+const BEFORE = /^(?:[\s_~=|•·!<>«»]|[-–—:,.](?=\s))+/;
+const AFTER = /[\s_~=|•·<>«»\-–—:,]+$/;
+
+export function tidyTitle(raw: string): string {
+  const trim = (s: string) => s.replace(BEFORE, '').replace(AFTER, '');
+  // One star between letters is German for both genders ("Projektleiter*in").
+  const signs = raw.replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
+  // "Copy of": left by the job system when someone started from an older posting.
+  let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '');
+  t = trim(trim(t.replace(LEADING, '')).replace(TRAILING, ''));
+  t = calmCaps(t.replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
+  // Nothing left but signs or numbers: the employer's own words are better than none.
+  return /\p{L}{2}/u.test(t) ? t : raw.trim();
+}

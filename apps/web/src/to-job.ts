@@ -7,6 +7,7 @@ import { Worker } from 'node:worker_threads';
 import { countryOf, fieldOf, levelFor, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
+import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
@@ -44,7 +45,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
   const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
   return {
     id: j.id,
-    title: j.title,
+    title: tidyTitle(j.title),
     company: j.company,
     location,
     moreLocations: Math.max(0, j.locations.length - 1),
