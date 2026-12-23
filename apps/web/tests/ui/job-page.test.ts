@@ -62,6 +62,29 @@ describe('job page', () => {
     await clean();
   });
 
+  it('says when the posting’s pay is all commission, with or without a figure', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let over: Record<string, unknown> = { description: 'Sell windows.\nCompensation: 100% commission, uncapped.', pay: { min: 90_000, max: 130_000, period: 'year' } };
+    await page.route('**/d/*.json', async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), ...over } });
+    });
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.job-summary').textContent()).toMatch(/\$90k - \$130k \(commission only\)/);
+    expect(await page.locator('.facts').textContent()).toContain('all commission');
+    over = { ...over, pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts').textContent()).toContain('PayCommission only');
+    over = { description: 'Base salary plus commission.', pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts').textContent()).not.toMatch(/commission/i);
+    await clean();
+  });
+
   it('shows what similar jobs pay under the job’s own pay, and nothing when it isn’t known', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);

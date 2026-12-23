@@ -9,6 +9,7 @@ import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveRe
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { referralNote } from '../follow-up.ts';
+import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
@@ -312,6 +313,7 @@ function render(d: Detail) {
   const profile = getProfile();
   const tracked = getTracked()[d.id];
   const pay = formatPay(d.pay);
+  const commission = paysOnlyCommission(d.title, d.description);
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [
@@ -320,13 +322,13 @@ function render(d: Detail) {
     ['Type', jobType(d)],
     ['Level', LEVEL_LABELS[d.level]],
     ['Field', FIELD_LABELS[d.field]],
-    ['Pay', pay || 'Not listed'],
+    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : [])],
     ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), `The middle half of what ${d.typical.companies} companies in ${d.typical.where} state for this title and level. This job may pay more or less.`]] : []),
     ['Posted', postedLabel(d.posted, day)],
   ];
   // The few things people check first, in one line under the title.
   const summary = [
-    pay ? `💰 ${pay}` : null,
+    pay ? `💰 ${pay}${commission ? ' (commission only)' : ''}` : commission ? '💰 Commission only' : null,
     `📍 ${d.workplace === 'remote' ? 'Remote' : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${d.locations[0]}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
     (d.flags ?? 0) & FLAG.noExperience ? '🎓 No experience required' : d.yearsMin ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
     `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,

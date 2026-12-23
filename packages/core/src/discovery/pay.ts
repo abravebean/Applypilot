@@ -152,3 +152,13 @@ export function workplaceOf(locations: string[], text: string): Workplace {
   if (/\b(this is a|is a|role is|position is|fully|100%)\s+remote\b|\bremote (role|position|first|-first)\b|\bwork from (anywhere|home)\b/i.test(text)) return 'remote';
   return 'onsite';
 }
+
+const ALL_COMMISSION =
+  /\b(?:100\s?%|100 percent|straight|purely|strictly|solely|entirely) commission(?:s|ed)?\b|\bcommission[- ]only\b|\b(?:full|fully) commission(?:ed)? (?:structure|only|pay|based|role|position)\b|\buncapped, full commission\b|\b1099\b[^.\n]{0,40}\bcommission[- ]based\b|\bcommission[- ]based\b[^.\n]{0,10}\b1099\b/i;
+/** One way to be paid among others, or about something else than this job's pay. */
+const NOT_ALL = /\b(?:options?|optional|or (?:salary|hourly|base)|base (?:salary )?(?:plus|\+|and|or)|experience|whichever|not (?:a )?(?:100|commission)|cycle|credit)\b/i;
+
+/** The posting says all the pay is commission, so any figure it gives is what someone might earn, not a wage. */
+export function paysOnlyCommission(title: string, description: string): boolean {
+  return `${title}\n${description}`.split(/(?<=[.!?])\s+|\n+/).some((line) => ALL_COMMISSION.test(line) && !NOT_ALL.test(line));
+}
