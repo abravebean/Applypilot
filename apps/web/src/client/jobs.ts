@@ -1,5 +1,5 @@
 import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
-import { NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
+import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { readPlain } from '../plain-search.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
@@ -99,6 +99,8 @@ if (profile) {
 }
 else if (f.sort === 'match') f = { ...f, sort: 'rel' };
 const myFields = profile ? fieldsOf(profile) : undefined;
+/** Coming from the resume page: the list starts where the person said they want to work, until they change a filter. */
+let startNear = Boolean(profile && location.hash === '#near' && (profile.near || profile.states.length));
 const matchCache = new Map<string, Match>();
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -631,6 +633,24 @@ plainEl.addEventListener('click', (e) => {
   qEl.focus();
 });
 
+/** A person with fewer jobs than this around their city sees a wider circle, and then the whole country. */
+const ENOUGH_NEAR = 20;
+/** The place on the resume page as filters, in the smallest circle that has enough jobs. */
+async function placeFilters(): Promise<Partial<Filters>> {
+  const p = profile!;
+  const none = { places: [], within: 0, states: [], orRemote: false };
+  if (p.states.length) return { ...none, states: [...p.states], orRemote: p.remoteOk };
+  const state = Object.keys(STATE_NAMES).find((c) => STATE_NAMES[c] === stateNamed(p.near ?? ''));
+  if (state) return { ...none, states: [state], orRemote: p.remoteOk };
+  const places = placesFor(p.near ?? '', knownPlaces);
+  if (!places.length || !(await readCitiesOnce())) return none;
+  for (const within of MILES.filter((m) => m >= NEARBY)) {
+    const around: Filters = { ...f, ...none, places, within };
+    if (jobs.filter((j) => matches(j, around, day)).length >= ENOUGH_NEAR) return { ...none, places, within, orRemote: p.remoteOk };
+  }
+  return none;
+}
+
 function personalBanner() {
   const hero = document.querySelector('.promo');
   if (!hero) return;
@@ -689,6 +709,7 @@ async function load() {
     newestIn = true;
     olderNote = '<span class="where"> so far, loading older ones…</span>';
     f = readControls(); // anything changed while the list was loading (already in the URL)
+    if (startNear) f = { ...f, ...(await placeFilters()) };
     apply(false);
     document.body.dataset.newest = '1';
 
@@ -712,6 +733,8 @@ async function load() {
   newestIn = false;
   loaded = true;
   f = readControls();
+  if (startNear && !touched) f = { ...f, ...(await placeFilters()) };
+  startNear = false;
   apply(!touched && Boolean(resumed));
   renderSearches();
   if (page || (!touched && startPage)) {

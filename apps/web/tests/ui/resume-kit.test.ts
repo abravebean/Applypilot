@@ -64,7 +64,7 @@ describe('your resume: quick fixes, edit, download', () => {
     // Not saved until they say so: a first resume still goes through "Save and see matches".
     expect((await stored(page)).resume).toBeNull();
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=match$/);
+    await page.waitForURL(/\/\?sort=match#near$/);
     const { resume, profile } = await stored(page);
     expect(resume.master.experience[0].bullets.map((b: { text: string }) => b.text)).toEqual(['Ran the register for 300 customers a day', 'Trained 4 new cashiers', 'Counted the drawer at close']);
     expect(resume.master.contact).toMatchObject({ name: 'Jordan Reyes', email: 'jordan@example.com', phone: '555-0100', location: 'Tulsa, OK' });
@@ -112,6 +112,7 @@ describe('your resume: quick fixes, edit, download', () => {
     await page.goto(`${base()}/resume/`);
     await page.waitForSelector('#review');
     // What they chose on this screen (not yet saved) goes along with the edit.
+    await page.click('summary:has-text("whole states")');
     await page.check('input[name="state"][value="TX"]');
     await page.fill('textarea[name="titles"]', 'Registered Nurse, ICU\nCharge Nurse');
     await page.click('#kit-edit');

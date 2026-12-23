@@ -32,7 +32,7 @@ describe('start a resume', () => {
     expect(await page.locator('textarea[name="titles"]').inputValue()).toBe('Cashier');
     expect(await page.locator('input[name="c-name"]').inputValue()).toBe('Jordan Reyes');
     await page.click('text=Save and see matches');
-    await page.waitForURL(/\/\?sort=match$/);
+    await page.waitForURL(/\/\?sort=match#near$/);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ap.resume.v1') ?? 'null'));
     expect(stored.master.experience[0].bullets.map((b: { text: string }) => b.text)).toEqual(['Handled the register for 300 customers a day', 'Trained 4 new cashiers']);
     expect(requests.slice(before).every((u) => u.startsWith(base()))).toBe(true);

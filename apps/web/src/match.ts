@@ -8,7 +8,7 @@ import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { currentSkillNames, findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
-import type { Job } from './shared.ts';
+import { placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
 
 export interface MatchProfile {
@@ -22,6 +22,8 @@ export interface MatchProfile {
   years: number;
   /** Fields a student or new graduate studies for, when none of their jobs were in them. */
   study?: Field[];
+  /** Where they want to work, as typed ("Phoenix, AZ"): the resume's own city until they change it. Empty means anywhere. */
+  near?: string;
   /** US states the person wants to work in; empty means anywhere. */
   states: string[];
   remoteOk: boolean;
@@ -55,6 +57,7 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
     skills: [...skills].sort(),
     years,
     ...(study.length ? { study } : {}),
+    ...(m.contact.location ? { near: m.contact.location } : {}),
     states: [],
     remoteOk: true,
   };
@@ -131,10 +134,21 @@ function seniorityFit(job: Pick<Job, 'yearsMin' | 'level'>, years: number): numb
   return Math.max(0, s);
 }
 
+/** The state of the place they typed, worked out once per profile. */
+const HOME = new WeakMap<MatchProfile, string>();
+export function homeState(p: MatchProfile): string {
+  let home = HOME.get(p);
+  if (home === undefined) HOME.set(p, (home = p.near ? (placesFor(p.near, [])[0]?.slice(-2) ?? '') : ''));
+  return home;
+}
+
 function locationFit(job: Pick<Job, 'workplace' | 'states' | 'country'>, p: MatchProfile): number {
   if (job.country === 'intl') return 0;
   if (job.workplace === 'remote') return p.remoteOk ? 1 : 0.5;
-  if (!p.states.length) return 0.8;
+  if (!p.states.length) {
+    const home = homeState(p);
+    return !home ? 0.8 : job.states.includes(home) ? 1 : 0.5;
+  }
   return job.states.some((s) => p.states.includes(s)) ? 1 : 0.1;
 }
 
