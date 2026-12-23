@@ -11,7 +11,7 @@ import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discov
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
-import { countryOf, fieldOf, levelOf, statesIn } from '../src/classify.ts';
+import { countryOf, fieldOf, isPlaceholder, levelOf, statesIn } from '../src/classify.ts';
 import { cleanLocation } from '../src/crawl.ts';
 import { FileStore, liveJobs } from '../src/store.ts';
 
@@ -99,7 +99,7 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
     // Read only because of the city list or a code with no comma.
     if (states.length && !/,\s*[A-Z]{2}\b/.test(p)) newlyRead.add(`${p} → ${states.join('/')}`);
   }
-  if (country === 'intl') continue;
+  if (country === 'intl' || isPlaceholder(j.title)) continue;
   const field = fieldOf(j.title);
   fields.add(field);
   levels.add(levelOf(j.title));

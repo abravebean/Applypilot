@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **About 14,000 jobs are now in the right category.** Behavior, MRI and other healthcare technicians were listed under Engineering, and thousands of jobs such as general manager, pipe layer, nanny and photographer were under Other. Financial analysts are now under Finance.
+- "General application" and "expression of interest" posts are no longer listed as jobs.
 - **Pay shows on about 3,000 more jobs.** Many hourly jobs write "Pay range: $20 – $24" without saying "per hour". Those now show as hourly pay. When it could mean thousands ("$55 – $65"), the job still says pay isn't listed.
 - **Find jobs that need no experience.** Press "No experience" above the list, or type "with no experience" in a search. It shows only postings that say so in their own words, or that ask for 0 years.
 - **The extension can fill application forms on any company site.** Open the form, click the ApplyPilot icon and press "Fill this form". It still never submits, and never runs on LinkedIn or Indeed. If you built a tailored resume on that posting, it attaches it.

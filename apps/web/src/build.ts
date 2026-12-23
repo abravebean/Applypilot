@@ -16,7 +16,7 @@ import { build as esbuild } from 'esbuild';
 import { FileStore, liveJobs, MAX_AGE_DAYS, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
-import { countryOf, fieldOf, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, isPlaceholder, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
@@ -130,9 +130,8 @@ const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
 const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
 // Board placeholders ("Default Job Template", "General Application") are not jobs.
-const PLACEHOLDER = /^\s*(default job template|job template|general application|general applications|open application|talent (pool|community))\b/i;
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
-const indexed = dedupeJobs(all.filter((j) => !PLACEHOLDER.test(j.title)));
+const indexed = dedupeJobs(all.filter((j) => !isPlaceholder(j.title)));
 const jobs = indexed.map((j) => toJob(j, today));
 const usedLogos = new Set<string>();
 // Company logos saved by scripts/fetch-logos.ts from each company's own job board, served from this site.
