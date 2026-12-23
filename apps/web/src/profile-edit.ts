@@ -27,6 +27,7 @@ export function profileAfterEdit(prev: MatchProfile, before: MasterResume, after
     // By the difference, not "the saved number if it still equals the resume's": a profile saved months ago is
     // behind a job still held, and that must not be mistaken for a number corrected by hand.
     years: Math.max(0, Math.min(60, prev.years + is.years - was.years)),
+    ...(is.study ? { study: is.study } : {}),
     states: prev.states,
     remoteOk: prev.remoteOk,
   };

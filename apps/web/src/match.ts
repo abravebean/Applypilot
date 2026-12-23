@@ -9,6 +9,7 @@ import { currentSkillNames, findSkills, resumeSkillDefs, SKILL_KIND, withImplied
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 import type { Job } from './shared.ts';
+import { studyFields } from './study.ts';
 
 export interface MatchProfile {
   v: 1;
@@ -19,6 +20,8 @@ export interface MatchProfile {
   /** Every skill found anywhere in the resume, canonical names. */
   skills: string[];
   years: number;
+  /** Fields a student or new graduate studies for, when none of their jobs were in them. */
+  study?: Field[];
   /** US states the person wants to work in; empty means anywhere. */
   states: string[];
   remoteOk: boolean;
@@ -30,7 +33,7 @@ export const profileFromDraft = (d: ResumeDraft): MatchProfile => profileFromMas
 export const ownLines = (m: MasterResume): string[] => (m.sections ?? []).flatMap((s) => (s.kind === 'other' ? (s.lines ?? []).map((l) => l.text) : []));
 
 /** The profile a resume gives by itself, before the person changes anything on the review screen. */
-export function profileFromMaster(m: MasterResume, years: number): MatchProfile {
+export function profileFromMaster(m: MasterResume, years: number, now = new Date()): MatchProfile {
   const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
   const text = [
     ...m.summaries.map((s) => s.text),
@@ -43,12 +46,15 @@ export function profileFromMaster(m: MasterResume, years: number): MatchProfile 
   ].join('\n');
   // Only skills the resume itself names. Implied ones (PostgreSQL → SQL) are added at scoring time, never shown as "on your resume".
   const skills = findSkills(text, resumeSkillDefs(skillItems));
+  const titles = [...new Set(m.experience.map((e) => e.title.trim()).filter(Boolean))].slice(0, 6);
+  const study = studyFields(m.education, now);
   return {
     v: 1,
-    titles: [...new Set(m.experience.map((e) => e.title.trim()).filter(Boolean))].slice(0, 6),
+    titles,
     skillItems,
     skills: [...skills].sort(),
     years,
+    ...(study.length ? { study } : {}),
     states: [],
     remoteOk: true,
   };
@@ -93,6 +99,8 @@ function titleWords(title: string): TitleWords {
   return w;
 }
 
+const sharedWords = (a: string, b: string) => [...titleWords(a).all].filter((w) => titleWords(b).all.has(w)).length;
+const ADVANCED = /\b(crna|(nurse )?anesthetist|nurse practitioner|aprn|[a-z]*np|nurse midwife|physician assistant|pa-c)\b/i;
 /** 0..1: how close a posting's title is to a title the person has held. */
 export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
   const overlap = (a: Set<string>, b: Set<string>) => {
@@ -107,7 +115,11 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
     const mine = titleWords(t);
     best = Math.max(best, overlap(mine.all, job.all), overlap(mine.core, job.core));
   }
-  if (best < 0.6 && myFields.has(jobField) && jobField !== 'other') best = Math.max(best, 0.6);
+  // One shared word across lines of work is a coincidence: "Retail Associate" and "Solution Architect - Retail".
+  if (best > 0.4 && jobField !== 'other' && !myFields.has(jobField) && !titles.some((t) => sharedWords(t, jobTitle) > 1 || titleWords(t).core.size === titleWords(jobTitle).core.size)) best = 0.4;
+  // A Certified Registered Nurse Anesthetist shares a registered nurse's words but needs another license.
+  if (ADVANCED.test(jobTitle) && !titles.some((t) => ADVANCED.test(t))) best = Math.min(best, 0.4);
+  else if (best < 0.6 && myFields.has(jobField) && jobField !== 'other') best = Math.max(best, 0.6);
   return Math.min(1, best);
 }
 
@@ -155,13 +167,24 @@ const skillScoreOf = (part: number, missingCount: number) => {
 };
 
 function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
-  const title = titleFit(job.title, p.titles, myFields, job.field);
-  const sum = W.skills * skillPart + W.title * title + W.seniority * seniorityFit(job, p.years) + W.location * locationFit(job, p);
-  const offField = title < 0.3 && !myFields.has(job.field);
+  let title = titleFit(job.title, p.titles, myFields, job.field);
+  let seniority = seniorityFit(job, p.years);
+  const studying = studiesFor(job, p, myFields);
+  if (studying) {
+    // Years behind a counter are not years in the field they study: they start there new, and first jobs are the fit.
+    const first = job.level === 'intern' || job.level === 'entry';
+    title = Math.max(title, first ? 0.9 : 0.6);
+    seniority = first && !job.yearsMin ? 1 : seniorityFit(job, 0);
+  }
+  const sum = W.skills * skillPart + W.title * title + W.seniority * seniority + W.location * locationFit(job, p);
+  const offField = title < 0.3 && !myFields.has(job.field) && !studying;
   return Math.round(offField ? sum * OFF_FIELD : sum);
 }
 
 export const fieldsOf = (p: MatchProfile) => new Set(p.titles.map(fieldOf));
+
+/** Whether a job is in what the person studies (or just finished) and they have not worked in that field yet. */
+export const studiesFor = (job: Pick<Job, 'field'>, p: MatchProfile, myFields: Set<Field>): boolean => !!p.study?.includes(job.field) && !myFields.has(job.field);
 
 /** The person's skills with the ones they imply, worked out once per profile (the list scores every job). */
 const MINE = new WeakMap<MatchProfile, Set<string>>();
