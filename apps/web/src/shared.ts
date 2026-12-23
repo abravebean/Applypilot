@@ -364,7 +364,12 @@ const haystack = (j: Job) => {
 /** Gets a job's search text ready ahead of time, so the first search isn't the slow one. */
 export const readyToSearch = (j: Job): void => {
   haystack(j);
+};
+/** What the first list and the filter counts ask of every job, worked out while the list is read, in steps. */
+export const readyToList = (j: Job): void => {
   sameAs(j);
+  kindsOf(j);
+  roleOf(j.title);
 };
 
 const SAME = new WeakMap<Job, number>();
@@ -722,8 +727,9 @@ export interface Counts {
  * Facet counts in one pass: a job counts toward a facet's options when it passes every other filter.
  * (A job failing two facets counts nowhere; failing one, only in that one.)
  */
-export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
-  const c: Counts = { fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), states: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() };
+export const noCounts = (): Counts => ({ fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), states: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() });
+/** Counts for every filter. A long list can be counted in parts: pass the counts so far as `c`. */
+export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: Counts = noCounts()): Counts {
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   const qWords = f.q ? words(f.q) : [];
   const company = f.company;
@@ -787,30 +793,39 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
 /** Relevance a company's 2nd, 3rd … job gives up, so results mix companies. */
 export const COMPANY_REPEAT_PENALTY = 0.12;
 
+interface Ranked { j: Job; s: number; day: number }
+/** Highest score first, newest among equals. */
+const highest = (a: Ranked, b: Ranked) => b.s - a.s || b.day - a.day;
+/** Each score is worked out once and carried with its job. */
+const byScore = (list: readonly Job[], score: (j: Job) => number): Ranked[] =>
+  list
+    .map((j) => ({ j, s: score(j), day: dayNum(j.posted) })) // the day as a number: undated is -1, so last
+    .sort(highest);
+/** The usual order takes two sorts, so a long first list can pause between them: rank, then spread. */
+export const rank = (jobs: readonly Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Ranked[] => byScore(jobs, (j) => relevance(j, f, today, matchOf?.(j)));
+/**
+ * Spreads companies out: each further job from the same company drops a little, so one company with forty fresh
+ * postings doesn't fill the first page. Filtering to one company is unaffected (same drop for all).
+ */
+export function spread(ranked: Ranked[]): Job[] {
+  const seen = new Map<string, number>();
+  for (const x of ranked) {
+    const n = seen.get(x.j.company) ?? 0;
+    seen.set(x.j.company, n + 1);
+    x.s -= COMPANY_REPEAT_PENALTY * n;
+  }
+  return ranked.sort(highest).map((x) => x.j);
+}
+
 export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Job[] {
   let out = [...jobs];
-  const highest = (a: { s: number; day: number }, b: { s: number; day: number }) => b.s - a.s || b.day - a.day;
-  /** Highest score first, newest among equals. Each score is worked out once and carried with its job. */
-  const byScore = (list: Job[], score: (j: Job) => number) =>
-    list
-      .map((j) => ({ j, s: score(j), day: dayNum(j.posted) })) // the day as a number: undated is -1, so last
-      .sort(highest);
   if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || byTitle(a.title, b.title));
   else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b));
   else if (f.sort === 'match' && matchOf) {
     // Best match: the resume match score alone, newest first among equals.
     out = byScore(out, (j) => matchOf(j) ?? -1).map((x) => x.j);
   } else {
-    const ranked = byScore(out, (j) => relevance(j, f, today, matchOf?.(j)));
-    // Spread companies out: each further job from the same company drops a little, so one company with
-    // forty fresh postings doesn't fill the first page. Filtering to one company is unaffected (same drop for all).
-    const seen = new Map<string, number>();
-    for (const x of ranked) {
-      const n = seen.get(x.j.company) ?? 0;
-      seen.set(x.j.company, n + 1);
-      x.s -= COMPANY_REPEAT_PENALTY * n;
-    }
-    out = ranked.sort(highest).map((x) => x.j);
+    out = spread(rank(out, f, today, matchOf));
   }
   // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
   // the chosen sort orders jobs within each step. Stable sort keeps that order.

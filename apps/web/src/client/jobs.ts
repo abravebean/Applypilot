@@ -27,7 +27,11 @@ import {
   statesMatching,
   STATEWIDE,
   TERM_LABELS,
+  noCounts,
+  rank,
+  readyToList,
   sortJobs,
+  spread,
   WORKPLACE_LABELS,
   type Filters,
   type IndexFile,
@@ -210,8 +214,7 @@ function renderRoleTop(c: ReturnType<typeof facetCounts>) {
 /** A typed role ("Nurse") counts every job whose title names it, not only those whose role is exactly that. */
 const roleCount = (r: string, c: ReturnType<typeof facetCounts>) => c.roles.get(r) ?? jobs.filter((j) => matches(j, f, day, 'roles') && matches(j, { ...f, roles: [r] }, day)).length;
 
-function renderCounts() {
-  const c = facetCounts(jobs, f, day);
+function showCounts(c: ReturnType<typeof facetCounts>) {
   renderRoleTop(c);
   for (const label of filtersEl.querySelectorAll<HTMLLabelElement>('label.opt')) {
     const input = label.querySelector('input');
@@ -223,15 +226,24 @@ function renderCounts() {
   lastCounts = c;
 }
 
-/** The jobs show first; the numbers beside the filters follow a moment later, as they take a slow phone as long again. */
-let countsDue = 0;
+/** The jobs show first; the numbers beside the filters follow a moment later, counted in steps: on a slow phone they take as long again. */
+let counting = 0;
+let counted: Promise<void> = Promise.resolve();
 function countsSoon() {
-  clearTimeout(countsDue);
-  countsDue = window.setTimeout(renderCounts);
+  const run = ++counting;
+  counted = (async () => {
+    const [all, chosen, c] = [jobs, f, noCounts()];
+    for (let from = 0; from < all.length; from += STEP) {
+      await breathe();
+      if (run !== counting) return; // the filters changed again: that count is on its way
+      facetCounts(all.slice(from, from + STEP), chosen, day, c);
+    }
+    showCounts(c);
+  })();
 }
 function countsNow() {
-  clearTimeout(countsDue);
-  renderCounts();
+  counting++;
+  showCounts(facetCounts(jobs, f, day));
 }
 
 /** How many options each folded group has picked, shown on its summary line. */
@@ -328,6 +340,26 @@ function readCitiesOnce(): Promise<boolean> {
   return citiesDue;
 }
 
+/**
+ * The list with nothing chosen, kept from the first time: it is every job, so it takes longest, and it is what a
+ * visit starts with and what clearing the filters goes back to. Not with a resume, or with jobs hidden.
+ */
+let startView: { current: Job[]; folded: typeof folded } | null = null;
+const isStartView = () => !profile && !onlyNew && !hideSeen && !hiddenCos.size && !hiddenJobs.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
+/** Works it out in steps, so a phone can scroll meanwhile. */
+async function makeStartView() {
+  if (!isStartView()) return;
+  const start = f; // a filter ticked meanwhile must not mix in
+  const list = jobs.filter((j) => matches(j, start, day));
+  await breathe();
+  const ranked = rank(list, start, day);
+  await breathe();
+  const sorted = spread(ranked);
+  await breathe();
+  startView = { current: sorted, folded: foldRepeats(sorted) };
+  await breathe();
+}
+
 function apply(pushUrl: boolean) {
   if (!loaded) {
     // Too early to filter: keep the choice (controls and URL) and apply it once the list arrives.
@@ -336,9 +368,12 @@ function apply(pushUrl: boolean) {
   }
   if (f.within && f.places.length && !cities) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
-  const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
-  current = sortJobs(list, f, day, profile ? matchOf : undefined);
-  folded = foldRepeats(current);
+  const list = startView && isStartView() ? [] : jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
+  if (startView && isStartView()) ({ current, folded } = startView);
+  else {
+    current = sortJobs(list, f, day, profile ? matchOf : undefined);
+    folded = foldRepeats(current);
+  }
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
   renderChips();
   countsSoon();
@@ -603,6 +638,7 @@ async function decodeInSteps(file: IndexFile | PackedIndex): Promise<Job[]> {
     await breathe();
     for (const j of decodeIndex(file, from, from + STEP)) {
       matchOf(j);
+      readyToList(j);
       out.push(j);
     }
   }
@@ -638,6 +674,8 @@ async function load() {
     document.body.dataset.ready = 'error';
     return;
   }
+  f = readControls();
+  await makeStartView();
   loaded = true;
   f = readControls(); // anything changed while the list was loading (already in the URL)
   apply(Boolean(resumed));
@@ -650,6 +688,7 @@ async function load() {
   askState();
   await breathe();
   await suggestTitles();
+  await counted;
   document.body.dataset.ready = '1';
 }
 

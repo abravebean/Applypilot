@@ -14,6 +14,7 @@ import {
   hubOf,
   FLAG,
   jobType,
+  noCounts,
   kindsOf,
   matches,
   placesFor,
@@ -317,6 +318,10 @@ describe('review fixes', () => {
         for (const j of jobs) if (matches(j, f, today, facet)) for (const k of facet === 'places' ? [j.place, ...j.otherPlaces].filter(Boolean) : [key(j)].flat()) m.set(k, (m.get(k) ?? 0) + 1);
         return m;
       };
+      // Counted in parts, as the page does with a long list, it comes to the same.
+      const inParts = noCounts();
+      for (let from = 0; from < jobs.length; from += 70) facetCounts(jobs.slice(from, from + 70), f, today, inParts);
+      expect(inParts).toEqual(fast);
       expect(fast.fields).toEqual(slow('fields', (j) => j.field));
       expect(fast.workplaces).toEqual(slow('workplaces', (j) => wpOf(j)));
       expect(fast.levels).toEqual(slow('levels', (j) => j.level));
