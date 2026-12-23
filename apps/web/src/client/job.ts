@@ -2,7 +2,7 @@ import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
-import { atsScan, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, jobType, LEVEL_LABELS, moreLike, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, esc, FIELD_LABELS, fillableByExtension, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -495,8 +495,14 @@ async function load() {
     return;
   }
   try {
-    const res = await fetch(`${base}d/${id}.json`);
-    if (res.status === 404) {
+    if (!canUnpack()) {
+      root.innerHTML = `<h1>This browser is too old to show jobs</h1><p>Update it, or open this page in another browser.</p>`;
+      return;
+    }
+    const res = await fetch(`${base}${packOf(id)}`);
+    if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    const job = res.ok ? await fromPack<Detail>(res, id) : null;
+    if (!job) {
       const t = getTracked()[id];
       // Only a job this visitor tracked is known to have existed; any other id may just be mistyped.
       root.innerHTML = t
@@ -505,8 +511,7 @@ async function load() {
       if (!t) document.title = 'Job not found · ApplyPilot';
       return;
     }
-    if (!res.ok) throw new Error(String(res.status));
-    render((await res.json()) as Detail);
+    render(job);
     // The link from My jobs to the interview practice lands on it (this page is built after it loads).
     if (location.hash === '#prep') document.getElementById('prep')?.scrollIntoView();
   } catch {

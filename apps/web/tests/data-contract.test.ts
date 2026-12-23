@@ -1,12 +1,13 @@
 /**
- * The public job data has a second reader besides this site: Auto-Apply-Bot reads /data/index.json and /d/<id>.json.
+ * The public job data has a second reader besides this site: Auto-Apply-Bot reads /data/index.json and the job files in /d/.
  * If a test here fails, that reader breaks too: add columns at the end, or raise `v` and tell it.
  */
 import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isAllowed, parseRobots } from '@applypilot/core/discovery/robots.ts';
-import { decodeIndex, encodeIndex, packIndex, type IndexFile, type Job, type PackedIndex } from '../src/shared.ts';
+import { decodeIndex, encodeIndex, fromPack, packIndex, packOf, type IndexFile, type Job, type PackedIndex } from '../src/shared.ts';
 import { buildFixtureSite } from './ui/fixture.ts';
 
 let out: string;
@@ -46,6 +47,23 @@ describe('data other programs read', () => {
     });
   });
 
+  it('every job, abroad too, is in the zipped pack named after its last three characters, the same as its own file', async () => {
+    const rows = [...((await json('data/index.json')) as IndexFile).jobs, ...((await json('data/index-intl.json')) as IndexFile).jobs];
+    expect(rows.length).toBeGreaterThan(5);
+    const own = new Set(await readdir(join(out, 'd')));
+    for (const [id] of rows) {
+      expect(packOf(id)).toBe(`d/${id.slice(-3)}.gz`);
+      const zipped = await readFile(join(out, packOf(id)));
+      const job = await fromPack<{ id: string; url: string }>(new Response(zipped), id);
+      expect(job).toMatchObject({ id, url: expect.stringMatching(/^https:/) });
+      if (own.has(`${id}.json`)) expect(job).toEqual(await json(`d/${id}.json`));
+      // Unzipped on the way by a server, and a job that has closed.
+      expect(await fromPack(new Response(gunzipSync(zipped)), id)).toEqual(job);
+      expect(await fromPack(new Response(zipped), `zzzz${id.slice(-3)}`)).toBeNull();
+    }
+    expect(await fromPack(new Response('{}'), 'constructor')).toBeNull();
+  });
+
   it('list.json, which the site’s pages download, holds the same jobs as index.json', async () => {
     const index = (await json('data/index.json')) as IndexFile;
     const list = (await json('data/list.json')) as PackedIndex;
@@ -58,7 +76,7 @@ describe('data other programs read', () => {
   it('robots.txt lets the bot read the US index and single jobs, and keeps every other crawler out of the data', async () => {
     const robots = await readFile(join(out, 'robots.txt'), 'utf8');
     const may = (token: string, path: string) => isAllowed(parseRobots(robots, token), path);
-    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/data/index-intl.json', '/data/list.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, false, false]);
-    expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json', '/data/list.json'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false, false]);
+    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/index-intl.json', '/data/list.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, true, false, false]);
+    expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/list.json'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false, false, false]);
   });
 });

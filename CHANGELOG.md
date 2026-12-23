@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Room for many more jobs.** Job pages now load a smaller, zipped file, so the site can keep growing.
 - **Smoother on phones.** The jobs list no longer freezes for seconds while it loads or when you clear the filters, even with 100,000 more jobs.
 - **Tens of thousands more jobs at small and mid-size US employers.** Clinics, builders, repair shops, nonprofits, restaurants and banks that hire through Paylocity are being added over the next week, about half with pay.
 - **About 13,000 more local jobs.** Car dealers, senior living homes, home care, hotels, restaurants and stores that hire through Hireology are now included, and about two in three of these jobs show their pay.

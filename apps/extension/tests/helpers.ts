@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { parseResume, pdfLines } from '@applypilot/core/onboard/parse-resume.ts';
 import { encodeIndex, type Job } from '@applypilot/web/src/shared.ts';
 import { SITE } from '../src/index-feed.ts';
@@ -72,6 +73,9 @@ export interface SiteJob {
   url: string;
   ats?: string;
 }
+
+/** One of the site's zipped job files (`packOf`), holding these jobs. */
+export const packed = (jobs: Array<{ id: string }>) => new Response(gzipSync(JSON.stringify(Object.fromEntries(jobs.map((j) => [j.id, j])))), { headers: { 'content-type': 'application/gzip' } });
 
 /** The site's index.json and d/ files for these jobs, keyed by URL. */
 export function siteFiles(jobs: SiteJob[], day = '2026-12-08'): Map<string, unknown> {

@@ -14,7 +14,7 @@ function locationsOf(j: Job): string[] {
 
 const SOURCES: readonly string[] = ['greenhouse', 'lever', 'ashby'];
 
-/** A job's full-text file on the site (`d/<id>.json`): its index fields plus these. */
+/** A job's full text as the site keeps it (see `packOf`): its index fields plus these. */
 export interface Detail {
   description: string;
   url: string;

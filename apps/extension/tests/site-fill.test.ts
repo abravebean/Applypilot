@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { FILLABLE_HOSTS, SITE_JOB_ID } from '@applypilot/web/src/shared.ts';
+import { FILLABLE_HOSTS, packOf, SITE_JOB_ID } from '@applypilot/web/src/shared.ts';
 import { refreshFeed } from './seed-feed.ts';
 import { fillPayload } from '../src/fill-context.ts';
 import { SITE } from '../src/index-feed.ts';
@@ -9,7 +9,7 @@ import { getConfig, saveSetup } from '../src/profile.ts';
 import { pickFromSite } from '../src/site-fill.ts';
 import { SITE_JOB_ID as CONTENT_ID } from '../src/content/site.ts';
 import { getJobs, memoryKV } from '../src/store.ts';
-import { boardFetch, nurseSetup, type SiteJob } from './helpers.ts';
+import { boardFetch, nurseSetup, packed, type SiteJob } from './helpers.ts';
 
 const http = (f: typeof fetch) => new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, fetchImpl: f, sleep: async () => {} });
 const RN = 'Active Colorado RN license. 2+ years of acute care. BLS and ACLS. Patient assessment, IV therapy, Epic EHR.';
@@ -23,13 +23,15 @@ const SITE_JOBS: SiteJob[] = [
 // Its file only: not in the site's list, so the feed never brings it in by itself.
 const fetcher = () => {
   const f = boardFetch([]);
-  const files = new Map(SITE_JOBS.map((s) => [`${SITE}/d/${s.job.id}.json`, s]));
+  const packs = Map.groupBy(SITE_JOBS, (s) => `${SITE}/${packOf(s.job.id)}`);
   const wrapped = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    const s = files.get(url);
-    if (s) {
+    const pack = packs.get(url);
+    if (pack) {
       f.calls.push(url);
-      return Response.json({ moreLocations: 0, country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: '2026-12-08', skills: [], yearsMin: null, place: '', otherPlaces: [], ...s.job, locations: [s.job.location], description: s.description, url: s.url, ats: s.ats ?? 'greenhouse' });
+      return packed(
+        pack.map((s) => ({ moreLocations: 0, country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: '2026-12-08', skills: [], yearsMin: null, place: '', otherPlaces: [], ...s.job, locations: [s.job.location], description: s.description, url: s.url, ats: s.ats ?? 'greenhouse' })),
+      );
     }
     return f(input as string, init);
   }) as typeof fetch;

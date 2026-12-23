@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type BrowserContext, type Page } from 'playwright';
 import { docx } from '../../web/tests/make-docx.ts';
 import { boardFetch } from './helpers.ts';
+import { gzipSync } from 'node:zlib';
 
 /**
  * The built extension, loaded unpacked into Chrome, used the way a new person would: a registered nurse sets
@@ -161,10 +162,10 @@ describe('extension, end to end', () => {
       <script>const on = () => { if (document.documentElement.dataset.applypilotExtension) document.querySelector('[data-ext=on]').hidden = false; };
       on(); document.addEventListener('applypilot-extension', on);</script></main></html>`;
     await ctx.route('https://applypilot.kevinvtran.dev/job/**', (r) => r.fulfill({ contentType: 'text/html', body: sitePage }));
-    await ctx.route('https://applypilot.kevinvtran.dev/d/pct77abc.json', (r) =>
+    await ctx.route('https://applypilot.kevinvtran.dev/d/abc.gz', (r) =>
       r.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ id: 'pct77abc', title: 'Patient Care Technician', company: 'UCHealth', location: 'Aurora, CO', moreLocations: 0, states: ['CO'], country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: '2026-12-08', skills: [], yearsMin: null, place: '', otherPlaces: [], locations: ['Aurora, CO'], description: 'Patient care on a busy unit. BLS. Epic EHR.', url: 'https://job-boards.greenhouse.io/uchealth/jobs/77', ats: 'greenhouse' }),
+        contentType: 'application/gzip',
+        body: gzipSync(JSON.stringify({ pct77abc: { id: 'pct77abc', title: 'Patient Care Technician', company: 'UCHealth', location: 'Aurora, CO', moreLocations: 0, states: ['CO'], country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: '2026-12-08', skills: [], yearsMin: null, place: '', otherPlaces: [], locations: ['Aurora, CO'], description: 'Patient care on a busy unit. BLS. Epic EHR.', url: 'https://job-boards.greenhouse.io/uchealth/jobs/77', ats: 'greenhouse' } })),
       }),
     );
     const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
