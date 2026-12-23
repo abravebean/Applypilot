@@ -113,8 +113,8 @@ export function cleanLocation(raw: string): string {
   return out.join(', ');
 }
 
-/** The job's own page was read on some night (even one with no text gives its date). */
-const hasDetail = (j: IndexedJob) => j.description !== '' || j.postedAt !== null;
+/** The job's own page was read on some night (even one that turned out to hold no text). */
+const hasDetail = (j: IndexedJob) => j.pageRead !== undefined;
 
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number } {
@@ -173,6 +173,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,
+      ...(p.listOnly === false ? { pageRead: today } : read ? { pageRead: read.pageRead } : {}),
     });
     if (p.order) order.set(jobs.at(-1)!, p.order);
   }
