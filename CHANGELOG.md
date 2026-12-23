@@ -6,6 +6,7 @@ What changed for people using ApplyPilot, newest first.
 
 - Links to the site show a proper title and description when you share them.
 - On phones, the job fit report no longer covers the site menu.
+- **Pay is right on about 430 more jobs**: Canadian dollars and the size of sales deals no longer pass for US pay.
 - **Remote, hybrid and on-site are right more often**: about 1,900 jobs were under the wrong one.
 - A certificate course on a resume keeps its dates, and skills in a table keep their groups.
 - **A page in Spanish** with the most wanted jobs, linked from the bottom of every page.

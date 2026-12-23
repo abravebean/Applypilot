@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { parsePay } from '../src/discovery/pay.ts';
+
+/** Wordings met in real postings (Dec 2026), with made-up companies. */
+const said = (text: string) => {
+  const p = parsePay(text);
+  return p ? `${p.min}-${p.max}/${p.period}` : null;
+};
+
+describe('amounts a job sells, handles or gives away are not its pay', () => {
+  it.each([
+    'Typical sales will be $100k to $500k, and involve many people.',
+    'Demonstrated expertise in closing $60-100k+ opportunities.',
+    'A record of closing net-new business at $100K to $500K.',
+    'Experience selling with consistent ACVs of $80k-$150k+.',
+    'Our app helps creators earn more, paying out over $500K to creators every month.',
+    'Clients commit $250,000 to $300,000 or more, and the sale takes several talks.',
+    'Generate $35,000–$40,000 or more in new sales opportunities each week.',
+    'Life insurance (1x your annual base earnings up to a maximum of $350,000).',
+    'Manage a portfolio of customers with an estimated value of $500,000 - $1,000,000 USD.',
+    '20 employees a year, each earning a $250,000 equity grant.',
+    'With the ability to earn up to $20k in incentives.',
+  ])('none: %s', (text) => expect(said(text)).toBeNull());
+
+  it('goes on to the pay the posting does state', () => {
+    expect(said('Typical sales will be $20k to $100k. The salary range for this role is $90,000 - $120,000.')).toBe('90000-120000/year');
+  });
+
+  it.each([
+    ['Base salary $52,000 - $60,000 + equity grant', '52000-60000/year'],
+    ['Hourly Salary: $31.98 + opportunities for quarterly bonuses', '31.98-31.98/hour'],
+    ['Base Pay: $19/hr - $250 sign on bonus!', '19-19/hour'],
+    ['Therapist II - $32.19/hour - $66,955.2/year', '32.19-32.19/hour'],
+    ['Hybrid Commitment: $233,000–$288,700 USD Annually', '233000-288700/year'],
+    ['Commitment: 20-25 hours per week Rate: $150/hour', '150-150/hour'],
+    ['Strong upselling and closing abilities What’s In It For You: - $60,000 to $90,000 Annual Compensation', '60000-90000/year'],
+    ['A starting OTE of $90,000. - 40% discount on all events', '90000-90000/year'],
+  ])('still pay: %s', (text, want) => expect(said(text)).toBe(want));
+});
+
+describe('another country\'s dollars', () => {
+  it.each([
+    'The salary range for this role is $196,000 to $245,000 CAD.',
+    'Compensation for this role averages between $180,000 and $220,000 CAD base salary.',
+    'The salary range for this role is between $95,000 and $125,000 (CAD).',
+    'Salary: $109,000 to $128,000 CAD/Year',
+    'Salary Range - $160,000 - $190,000 (CAD)',
+    'Base rate: $26- $28/hour CAD',
+    'Pay Range $30/hour to $33/hour CAD',
+    'Compensation: $130,500 AUD base with an on target earnings at $217,500, plus equity',
+  ])('is not US pay: %s', (text) => expect(said(text)).toBeNull());
+
+  it('reads the US amount beside it', () => {
+    expect(said('- Canada: $383,400.00 – $431,323.65 - US: $284,000 – $319,499')).toBe('284000-319499/year');
+    expect(said('- Toronto: $170,000 - $231,840 CAD - Salt Lake City: $142,500 - $192,200')).toBe('142500-192200/year');
+  });
+});
+
+describe('both ends of a range', () => {
+  it.each([
+    ['Salary Range: $110,000 - $140,000/annually', '110000-140000/year'],
+    ['The estimated salary range is $180,000 to $260,000/annual salary + cash', '180000-260000/year'],
+    ['Salary range: $168,480 to $215,280/per year', '168480-215280/year'],
+    ['Annual Income Potential: $66,000 to $105,600 per yearcompensation model', '66000-105600/year'],
+    ['The estimated base compensation is between $225,000 & $350,000.', '225000-350000/year'],
+    ['Salaries range from $125,000 and $165,000.', '125000-165000/year'],
+  ])('%s', (text, want) => expect(said(text)).toBe(want));
+
+  it('is left out when one end is mistyped', () => expect(said('The base salary for this role ranges from $146,000 to $1243,000.')).toBeNull());
+});
