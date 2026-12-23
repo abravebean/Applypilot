@@ -12,6 +12,7 @@ import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
+import { abroadByText, settleAbroad } from './abroad.ts';
 import { FLAG, hubOf, postingFlags, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -26,7 +27,8 @@ export function toJob(raw: IndexedJob, day: string): Job {
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
   const locations = raw.locations.map(cleanLocation).filter(Boolean);
-  const country = countryOf(locations);
+  const named = countryOf(locations);
+  const country = named === 'unknown' && abroadByText(locations, raw.description) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
   const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : raw.pay, field: fieldOf(raw.title), level: levelOf(raw.title) };
@@ -65,9 +67,15 @@ export function toJob(raw: IndexedJob, day: string): Job {
 /** Jobs handed to a worker at a time: few enough that only a small part of the postings is copied at once. */
 const BATCH = 1_000;
 
+/** Some places are only settled once the employer's other jobs are read. */
+const settled = (jobs: Job[], raws: IndexedJob[]): Job[] => {
+  settleAbroad(jobs, raws);
+  return jobs;
+};
+
 /** `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that. */
 export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism()): Promise<Job[]> {
-  if (workers < 2) return raws.map((r) => toJob(r, day));
+  if (workers < 2) return settled(raws.map((r) => toJob(r, day)), raws);
   const batches: Job[][] = [];
   let next = 0;
   await Promise.all(
@@ -87,5 +95,5 @@ export async function toJobs(raws: IndexedJob[], day: string, workers = raws.len
       }
     }),
   );
-  return batches.flat();
+  return settled(batches.flat(), raws);
 }

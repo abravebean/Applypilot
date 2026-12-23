@@ -2,8 +2,10 @@ import { STATE_NAMES } from './states.ts';
 
 /** Reading the places a posting names: which US states, and whether it is in the US at all. */
 
-const US_WORDS = /\b(united states|puerto rico|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
+const US_WORDS = /\b(united states|puerto rico|guam|u\.?s\.? virgin islands|american samoa|usa|u\.s\.a?\.?|remote,? united states|americas? remote)(?![\w])/i;
 const US_CODE = /\bUS\b/;
+/** "San Juan, PR" is Puerto Rico; "Curitiba, PR" is the Brazilian state of Paraná. "Saint Thomas, Virgin Islands" is the US one. */
+const US_ISLAND = /^(?!.*\b(curitiba|londrina|maringa|ponta grossa|cascavel|pinhais|foz do iguacu|parana)\b).*,\s*PR\b|^(?!.*(british|\bBVI\b|tortola|virgin gorda)).*\bvirgin islands\b/i;
 const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united states)(?![\w])/gi;
 const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe|costa rica|guatemala|uruguay|ecuador|dominican republic|greece|hungary|budapest|bulgaria|serbia|croatia|slovakia|slovenia|lithuania|vilnius|latvia|luxembourg|iceland|cyprus|qatar|kuwait|bahrain|morocco|ghana|sri lanka|nepal|cambodia|brussels|bucharest|helsinki|oslo|sao paulo|rio de janeiro)\b/i;
 /** More countries, regions and cities, in English and as local boards write them. */
@@ -128,7 +130,7 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   for (const raw of locations) {
     // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
     const l = plain(raw).replace(NOT_US, ' ');
-    const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l);
+    const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l) || US_ISLAND.test(l);
     const isIntl = !isUs && abroad(l);
     if (isUs) us++;
     else if (isIntl) intl++;

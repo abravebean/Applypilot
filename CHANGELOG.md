@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Thousands of jobs abroad are out of the US list.** Jobs in places like Cairo, Vienna or Manchester, England were shown because they didn't name a country. They now appear only under "Everywhere".
 - **Search sooner on a slow connection.** Jobs from the last two weeks load first and you can filter them right away; older jobs join a moment later.
 - **About 88,000 more jobs at big employers.** Hospitals, universities, stores, hotels, cities and counties that hire through Oracle are now included, such as AutoZone, Staples, Northwell and Texas Children's. About half show their pay once their pages are read.
 - **Room for many more jobs.** Job pages now load a smaller, zipped file, so the site can keep growing.
