@@ -6,7 +6,11 @@
  */
 export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
 
-type Reply = { ok: boolean; message?: string } | undefined;
+type Reply = { ok: boolean; message?: string; from?: 'page' | 'popup' } | undefined;
+const OPENED = {
+  page: 'Opened the company’s form in a new tab. Press “Fill with ApplyPilot” there, check every answer, then submit it yourself.',
+  popup: 'Opened the company’s page in a new tab. Press Apply there if you see it, then click the ApplyPilot icon in Chrome’s toolbar and press “Fill this form”. Check every answer, then submit it yourself.',
+};
 
 function start(): void {
   document.documentElement.dataset['applypilotExtension'] = '1';
@@ -25,7 +29,7 @@ function start(): void {
     say('Opening the company’s form…');
     (chrome.runtime.sendMessage({ type: 'ap-site-fill', id }) as Promise<Reply>)
       .then(
-        (r) => say(r?.ok ? 'Opened the company’s form in a new tab. Press “Fill with ApplyPilot” there, check every answer, then submit it yourself.' : (r?.message ?? 'Something went wrong. Try again.')),
+        (r) => say(r?.ok ? OPENED[r.from ?? 'page'] : (r?.message ?? 'Something went wrong. Try again.')),
         () => say('ApplyPilot was just updated. Refresh this page and try again.'),
       )
       .finally(() => {

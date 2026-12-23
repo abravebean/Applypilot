@@ -9,6 +9,7 @@ export function formUrl(url: string): string {
     const parts = u.pathname.split('/').filter(Boolean);
     if (u.hostname === 'jobs.lever.co' && parts.length === 2) u.pathname = `/${parts.join('/')}/apply`;
     else if (u.hostname === 'jobs.ashbyhq.com' && parts.length === 2) u.pathname = `/${parts.join('/')}/application`;
+    else if (/\.breezy\.hr$/.test(u.hostname) && parts.length === 2 && parts[0] === 'p') u.pathname = `/${parts.join('/')}/apply`;
     return u.href;
   } catch {
     return url;

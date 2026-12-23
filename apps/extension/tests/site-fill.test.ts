@@ -17,6 +17,7 @@ const SITE_JOBS: SiteJob[] = [
   // Not one of her titles: she picked it on the website herself.
   { job: { id: 'pct77abc', title: 'Patient Care Technician', company: 'UCHealth', location: 'Aurora, CO', states: ['CO'] }, description: `${RN} Patient care technician on a busy unit.`, url: 'https://job-boards.greenhouse.io/uchealth/jobs/77' },
   { job: { id: 'wday12ab', title: 'Registered Nurse', company: 'Big Hospital', location: 'Denver, CO', states: ['CO'] }, description: RN, url: 'https://bighospital.wd1.myworkdayjobs.com/Careers/job/RN_R1', ats: 'workday' },
+  { job: { id: 'bam81abc', title: 'Medical Assistant', company: 'Acme Clinic', location: 'Denver, CO', states: ['CO'] }, description: RN, url: 'https://acmeclinic.bamboohr.com/careers/81' },
   // The same posting the feed already gave her.
   { job: { id: 'dh101abc', title: 'Registered Nurse - Telemetry', company: 'Denver Health', location: 'Denver, CO', states: ['CO'] }, description: RN, url: 'https://job-boards.greenhouse.io/denverhealth/jobs/101' },
 ];
@@ -48,7 +49,7 @@ describe('"Fill with extension" on a website job page', () => {
   it('keeps the job in her list and gives back only the company form to open', async () => {
     const kv = await setUp();
     const r = await pickFromSite(kv, http(fetcher()), 'pct77abc', new Date('2026-12-08T12:00:00Z'));
-    expect(r).toEqual({ ok: true, url: 'https://job-boards.greenhouse.io/uchealth/jobs/77', jobId: 'index:pct77abc' });
+    expect(r).toEqual({ ok: true, url: 'https://job-boards.greenhouse.io/uchealth/jobs/77', jobId: 'index:pct77abc', from: 'page' });
     const job = (await getJobs(kv))['index:pct77abc']!;
     expect(job).toMatchObject({ title: 'Patient Care Technician', company: 'UCHealth', source: 'greenhouse', status: 'new', fromSite: true });
     expect(job.ranking.score).toBeGreaterThan(0);
@@ -59,6 +60,14 @@ describe('"Fill with extension" on a website job page', () => {
     await pickFromSite(kv, http(fetcher()), 'pct77abc');
     const p = await fillPayload(kv, 'https://job-boards.greenhouse.io/uchealth/jobs/77');
     expect(p.ok && p.job).toMatchObject({ id: 'index:pct77abc', company: 'UCHealth' });
+    expect(p.ok && p.resume?.name).toBe('Maria_Lopez_Resume.pdf');
+  });
+
+  it('on BambooHR and other systems it opens the page, says to use the popup, and has her resume for it', async () => {
+    const kv = await setUp();
+    expect(await pickFromSite(kv, http(fetcher()), 'bam81abc')).toMatchObject({ ok: true, url: 'https://acmeclinic.bamboohr.com/careers/81', from: 'popup' });
+    const p = await fillPayload(kv, 'https://acmeclinic.bamboohr.com/careers/81?source=applypilot');
+    expect(p.ok && p.job).toMatchObject({ company: 'Acme Clinic' });
     expect(p.ok && p.resume?.name).toBe('Maria_Lopez_Resume.pdf');
   });
 
