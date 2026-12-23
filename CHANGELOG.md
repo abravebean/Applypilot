@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote search is no longer flooded.** One company had posted eight work-from-home jobs over 3,000 times under different names. Each now shows once.
 - **No more "get paid to take surveys" ads.** About 1,250 of them were posing as remote data entry and customer service jobs.
 - **About 1,450 more jobs have a real category.** Surveyors, dog groomers, firefighters, TV producers and others are no longer under "Other".
 - **Misspelled searches get a "Did you mean".** "softwear enginer" finds nothing, so the site offers "software engineer" with its number of jobs.
