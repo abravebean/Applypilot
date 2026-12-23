@@ -71,6 +71,10 @@ const newlyRead = new Tally();
 const otherTitles = new Tally();
 const missedPay = new Quotes();
 const wideOrOdd = new Quotes();
+const hourlyRead = new Quotes(120);
+/** Amounts labelled as pay that weren't read, by the unit the posting gives. */
+const labelled = { month: new Quotes(25), week: new Quotes(25), day: new Quotes(25), 'visit, shift or session': new Quotes(25), 'none, under $500': new Quotes(60), 'none, $500 to $20,000': new Quotes(25), 'none, over $20,000': new Quotes(60) };
+const PAY_LABELLED = /\b(?:salary|pay|compensation|wages?|hourly|rate|base|ote|earn(?:ings)?)\b[^.$]{0,40}\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?k?\b)?(?!\s?(?:[mb]\b|million|billion))\+?([^.$]{0,30})/i;
 const highYears = new Quotes(30);
 const yearsUnread = new Quotes(60);
 const highYearsRole = new Quotes(40);
@@ -108,8 +112,22 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
   const range = /\$\s?\d[\d,.]*\s?[kK]?[^.$\n]{0,25}\$\s?\d[\d,.]*/.exec(text);
   if (pay) {
     withPay++;
-    if (pay.max > pay.min * 3 || (pay.period === 'year' && pay.max > 500_000)) wideOrOdd.add(j.company, text, text.indexOf('$'), `[${pay.min}-${pay.max}/${pay.period}] `);
-  } else if (range) missedPay.add(j.company, text, range.index);
+    if (pay.period === 'hour') {
+      const n = Number.isInteger(pay.min) ? String(pay.min) : pay.min.toFixed(2);
+      const at = text.search(new RegExp(`\\$\\s?${n.replace('.', '\\.')}`));
+      // Only those whose unit isn't written right after the amount.
+      if (at >= 0 && !/\bh(ou)?r/i.test(text.slice(at, at + 40))) hourlyRead.add(j.company, text, at, `[${pay.min}-${pay.max}] `);
+    }
+    if (pay.max > pay.min * 3 || (pay.period === 'year' && pay.max > 500_000)) wideOrOdd.add(j.company, text, Math.max(0, text.indexOf(pay.min.toLocaleString('en-US'))), `[${pay.min}-${pay.max}/${pay.period}] `);
+  }
+  const label = pay ? null : PAY_LABELLED.exec(text);
+  if (label && !/bonus|equity|stipend|reimburse|401|match|fund|rais|series|revenue|relocat/i.test(label[0])) {
+    const n = Number(label[1]!.replace(/,/g, '')) * (label[2] ? 1000 : 1);
+    const unit = /\b(month|week|day|visit|shift|session)/i.exec(label[3]!)?.[1]?.toLowerCase();
+    const kind = unit === 'month' || unit === 'week' || unit === 'day' ? unit : unit ? 'visit, shift or session' : n < 500 ? 'none, under $500' : n <= 20_000 ? 'none, $500 to $20,000' : 'none, over $20,000';
+    labelled[kind].add(j.company, text, label.index);
+  }
+  if (!pay && range) missedPay.add(j.company, text, range.index);
 
   const y = extractYearsRequired(text);
   years.add(String(y ?? 'not stated'));
@@ -148,6 +166,8 @@ abroadCode.print('Abroad, ending in a two-letter code');
 newlyRead.print('States read without a comma and code');
 otherTitles.print('Titles filed under Other', TOP * 3);
 missedPay.print('Two dollar amounts, but no pay read');
+for (const [unit, q] of Object.entries(labelled)) q.print(`Labelled as pay but not read, unit: ${unit}`);
+hourlyRead.print('Read as hourly with no unit beside it');
 wideOrOdd.print('Pay that looks odd');
 highYears.print('Ten or more years');
 yearsUnread.print('Years are named, but none read');
