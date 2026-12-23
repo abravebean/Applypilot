@@ -16,7 +16,7 @@ import { build as esbuild } from 'esbuild';
 import { FileStore, liveJobs, MAX_AGE_DAYS, postedDay, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
-import { countryOf, fieldOf, isPlaceholder, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, isPlaceholder, levelFor, levelOf, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
@@ -94,9 +94,9 @@ export function toJob(raw: IndexedJob, day: string): Job {
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
   const place = hubOf(location, j.states);
-  // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
+  // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
   const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0);
   return {
     id: j.id,
@@ -108,7 +108,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     country: j.country,
     workplace: j.workplace,
     field: j.field,
-    level: j.level,
+    level: levelFor(raw.title, j.yearsMin, noExperience),
     pay: j.pay,
     posted: postedDay(j, day) ?? '',
     skills: skillsOf(raw),
@@ -270,7 +270,7 @@ const jobsBody = `
 <div class="filter-top"><button type="button" class="linkish" id="guide-open" hidden>Help me search</button><label class="opt" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1" form="search"><span>Exact title match</span></label></div>
 ${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite', 'unstated'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join(''))}
 ${group('posted', 'Posted', true, [['1', 'Past 24h'], ['3', 'Past 3 days'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
-${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join('') + '<label class="opt"><input type="checkbox" name="noexp" value="1"><span>No experience required</span></label><p class="muted small">Levels come from the title. “No experience required” shows only postings that say so, or that ask for 0 years.</p>')}
+${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join('') + '<label class="opt"><input type="checkbox" name="noexp" value="1"><span>No experience required</span></label><p class="muted small">Levels come from the title, and from the years a posting asks for when they clearly differ. “No experience required” shows only postings that say so, or that ask for 0 years.</p>')}
 ${group('field', 'Category', false, facetFields.map((x, i) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x)).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('') + (facetFields.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" data-more="field" aria-expanded="false">Show all ${facetFields.length}</button>` : ''))}
 ${group('role', 'Role', false, `<div class="city-add"><label class="sr" for="role-in">Any role</label><input id="role-in" type="text" list="role-list" placeholder="Any role, e.g. Nurse" autocomplete="off" enterkeyhint="done" maxlength="60"><button type="button" class="btn ghost sm" id="role-btn">Add</button></div><datalist id="role-list">${topRoles.slice(0, 200).map(([r]) => `<option value="${esc(r)}">`).join('')}</datalist><div id="role-top">${topRoles.slice(0, 3).map(([r, n]) => opt('role', r, r, n)).join('')}</div>`)}
 ${group('place', 'City', false, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p>${topPlaces.map(([p, n], i) => opt('place', p, p, n).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('')}${topPlaces.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" aria-expanded="false">Show all ${topPlaces.length}</button>` : ''}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}

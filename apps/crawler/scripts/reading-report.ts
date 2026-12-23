@@ -11,7 +11,7 @@ import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discov
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
-import { countryOf, fieldOf, isPlaceholder, levelOf, statesIn } from '../src/classify.ts';
+import { countryOf, fieldOf, isPlaceholder, levelOf, levelFor, statesIn } from '../src/classify.ts';
 import { cleanLocation } from '../src/crawl.ts';
 import { FileStore, liveJobs } from '../src/store.ts';
 
@@ -71,11 +71,15 @@ const newlyRead = new Tally();
 const otherTitles = new Tally();
 const missedPay = new Quotes();
 const wideOrOdd = new Quotes();
+/** Titles whose level the posting's own ask changes. */
+const relevel = new Map<string, Tally>();
 const hourlyRead = new Quotes(120);
 /** Amounts labelled as pay that weren't read, by the unit the posting gives. */
 const labelled = { month: new Quotes(25), week: new Quotes(25), day: new Quotes(25), 'visit, shift or session': new Quotes(25), 'none, under $500': new Quotes(60), 'none, $500 to $20,000': new Quotes(25), 'none, over $20,000': new Quotes(60) };
 const PAY_LABELLED = /\b(?:salary|pay|compensation|wages?|hourly|rate|base|ote|earn(?:ings)?)\b[^.$]{0,40}\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?k?\b)?(?!\s?(?:[mb]\b|million|billion))\+?([^.$]{0,30})/i;
 const highYears = new Quotes(30);
+/** 9, 11, 13 and 14 are rarely asked for: often a sign that something else was read. */
+const rareYears = new Quotes(80);
 const yearsUnread = new Quotes(60);
 const highYearsRole = new Quotes(40);
 const noExperience = new Quotes(80);
@@ -142,8 +146,16 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
   const level = levelOf(j.title);
   if (needsNoExperience(text, y) && level !== 'senior' && level !== 'lead') noExperience.add(j.company, text, none?.index ?? 0, `[${y ?? '-'}] ${j.title}: `);
   else if (none && y === null) noExperienceUnread.add(j.company, text, none.index, `${j.title}: `);
+  const shown = levelFor(j.title, y, needsNoExperience(text, y) && level !== 'senior' && level !== 'lead');
+  if (shown !== level) {
+    const key = `${level} by title, shown as ${shown}`;
+    if (!relevel.has(key)) relevel.set(key, new Tally());
+    relevel.get(key)!.add(`${j.title.slice(0, 70)} [${y ?? '-'}]`);
+  }
   workplaces.add(j.workplace);
   if (y !== null && y >= 10) highYears.add(j.company, text, text.search(/\b(1\d|ten)\)?\s*(\+|plus|or more)?[^.\n]{0,12}(years?|yrs?)/i), `[${y}] `);
+
+  if (y !== null && [9, 11, 13, 14].includes(y)) rareYears.add(j.company, text, text.search(new RegExp(`\\b(${y}|${{ 9: 'nine', 11: 'eleven', 13: 'thirteen', 14: 'fourteen' }[y]})\\)?\\s*(\\+|plus|or more)?[^.\\n]{0,12}(years?|yrs?)`, 'i')), `[${y}] ${j.title.slice(0, 40)}: `);
 
   const degree = requiredDegree(classifyLines(text));
   degrees.add(['', 'associate', 'bachelor', 'master', 'doctorate'][degree ?? 0] || 'not read');
@@ -170,10 +182,12 @@ for (const [unit, q] of Object.entries(labelled)) q.print(`Labelled as pay but n
 hourlyRead.print('Read as hourly with no unit beside it');
 wideOrOdd.print('Pay that looks odd');
 highYears.print('Ten or more years');
+rareYears.print('Years rarely asked for');
 yearsUnread.print('Years are named, but none read');
 highYearsRole.print('Five or more years for a junior-sounding title');
 noExperience.print('Read as needing no experience');
 noExperienceUnread.print('"No … experience" is named, but not read as needing none');
+for (const [key, t] of relevel) t.print(`Level changed by the posting: ${key}`);
 workplaces.print('Workplace');
 degreeUnread.print('A degree is named, but none read');
 noVisa.print('Read as not sponsoring visas');

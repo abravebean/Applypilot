@@ -159,3 +159,18 @@ describe('jobs that need no experience', () => {
     'Candidates with no experience will not be considered.',
   ])('no: %s', (text) => expect(none(text)).toBe(false));
 });
+
+describe('years by degree, and the company\'s own years', () => {
+  it.each([
+    ["- Bachelor's degree and 7+ years of relevant experience or high school diploma and 13+ years of relevant experience", 7],
+    ["- Bachelor's degree with 9 years of relevant experience OR a Master's degree with 7 years of relevant experience", 9],
+    ["- Bachelor's degree with 11 years of relevant experience\n- Associates degree with 13 years of relevant experience", 11],
+    ['- 7 years of experience with a graduate degree, or at least 13 years of related experience without a degree', 7],
+    ["- PhD and 2 years of experience, or Master's and 5 years of experience", 2],
+    // One degree beside several amounts is not a choice: the largest still counts.
+    ["- Bachelor's degree\n- 5+ years of experience in marketing\n- 2+ years of experience with SQL", 5],
+    ["- Bachelor's degree and 4+ years of experience, or a Master's and 2+ years of experience\n- 6+ years of experience leading teams", 6],
+    ['Based in Sacramento. With over 11 years experience, Acme specializes in growing. We are hiring.', null],
+    ['With 5+ years of experience, you will lead the team.', 5],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});

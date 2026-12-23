@@ -199,3 +199,18 @@ export function nameFromSlug(slug: string): string {
     .replace(/\s+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+const SAYS_ENTRY = /\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|trainee|i|(level|tier) 1|l1|apprentice)\b|\b1$/i;
+
+/**
+ * The level a job is shown at. The title decides when it names one; the posting's own ask corrects it in the clear
+ * cases only: a plain title that needs no experience is entry level, one that asks for 8+ years is senior, and
+ * "Associate" asking for 4+ years is no entry job. Any title that says its level outright ("Junior", "Entry-Level",
+ * "Engineer I", "Senior", "Manager") keeps it: there the years are more likely misread than the title is wrong.
+ */
+export function levelFor(title: string, yearsMin: number | null, noExperience: boolean): Level {
+  const named = levelOf(title);
+  if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 ? 'senior' : 'mid';
+  if (named === 'entry' && (yearsMin ?? 0) >= 4 && !SAYS_ENTRY.test(title)) return 'mid';
+  return named;
+}

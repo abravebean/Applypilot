@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldOf, isPlaceholder } from '../src/classify.ts';
+import { fieldOf, isPlaceholder, levelFor } from '../src/classify.ts';
 
 describe('categories for titles that used to be misfiled', () => {
   it.each([
@@ -55,4 +55,21 @@ describe('categories for titles that used to be misfiled', () => {
 describe('postings that are not a job', () => {
   it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
   it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
+});
+
+describe('the level a job is shown at', () => {
+  it.each([
+    ['Behavior Technician', null, true, 'entry'],
+    ['Enterprise Account Executive', 10, false, 'senior'],
+    ['Account Executive', 5, false, 'mid'],
+    ['Associate Product Manager', 5, false, 'mid'],
+    ['Warehouse Associate', 1, false, 'entry'],
+    // A title that says its level keeps it.
+    ['Entry-level Auto Technician', 5, false, 'entry'],
+    ['Scientist I, Research', 8, false, 'entry'],
+    ['Senior Accountant', 2, false, 'senior'],
+    ['Store Manager', 1, false, 'lead'],
+    ['Marketing Intern', 0, true, 'intern'],
+    ['Nurse', null, false, 'mid'],
+  ] as const)('%s, %s years, none needed: %s → %s', (title, years, none, want) => expect(levelFor(title, years, none)).toBe(want));
 });
