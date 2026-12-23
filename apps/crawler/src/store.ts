@@ -105,6 +105,26 @@ export async function readExclusions(path: string): Promise<Exclusions> {
 
 export async function liveJobs(store: FileStore, today: string): Promise<IndexedJob[]> {
   const out: IndexedJob[] = [];
-  for await (const b of store.boards()) for (const j of b.jobs) if (isLive(j, today)) out.push(j);
+  const numbered: IndexedJob[] = [];
+  for await (const b of store.boards()) for (const j of b.jobs) if (j.numbered) numbered.push(j); else if (isLive(j, today)) out.push(j);
+  for (const j of dateByNumber(numbered)) if (isLive(j, today)) out.push(j);
   return out;
+}
+
+/**
+ * Posting days on a system (Hireology) that numbers every company's jobs in one order as they are posted, but only
+ * says when each was first written up, which can be years before. A job can't be posted before it was written up, so
+ * the latest write-up day among the jobs numbered up to it is the earliest it can have been posted, and with
+ * thousands of jobs that is within a day of the real one. A job written up in those same days was posted then and
+ * keeps that date. For the others the date isn't known: they show none, and are hidden once they must be too old.
+ */
+export function dateByNumber(jobs: readonly IndexedJob[]): IndexedJob[] {
+  let latest = '';
+  return [...jobs]
+    .sort((a, b) => a.numbered!.n - b.numbered!.n)
+    .map((j) => {
+      const day = j.numbered!.written.slice(0, 10);
+      if (day > latest) latest = day;
+      return daysSince(day, latest) <= 3 ? { ...j, postedAt: j.numbered!.written } : { ...j, postedAt: null, olderThan: latest };
+    });
 }

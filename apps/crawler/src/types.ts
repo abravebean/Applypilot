@@ -5,12 +5,12 @@
 
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'workday';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'workday';
 
 /** One company job board to read. */
 export interface Seed {
   ats: Ats;
-  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem board name, or a Personio subdomain) or Workday "tenant/site". */
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, or a Personio subdomain) or Workday "tenant/site". */
   slug: string;
   /** Workday and Personio: the career site's host, e.g. acme.wd5.myworkdayjobs.com or acme.jobs.personio.de. */
   host?: string;
@@ -50,6 +50,10 @@ export interface Posting {
   listOnly?: boolean;
   /** Where the job stands on a board that numbers its jobs in order. */
   order?: number;
+  /** The employer this one job is for, on a board that several share (a dealer group's stores). */
+  company?: string;
+  /** On a system that numbers all companies' jobs in one order and dates only when a job was first written up. */
+  numbered?: { n: number; written: string };
 }
 
 /** What one board read returned. */
@@ -120,6 +124,8 @@ export interface IndexedJob {
    * among the jobs numbered after it, so it was very likely made no later. Never shown; it only hides old listings.
    */
   olderThan?: string;
+  /** On a system that numbers all companies' jobs in one order: the number, and the day the job was first written up (see dateByNumber). */
+  numbered?: { n: number; written: string };
   /** First day this index saw the posting (yyyy-mm-dd). */
   firstSeen: string;
   /**

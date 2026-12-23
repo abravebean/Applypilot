@@ -1,5 +1,6 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { payFromField } from '@applypilot/core/discovery/pay.ts';
 import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
@@ -7,6 +8,7 @@ import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sourc
 import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
 import { countryOf } from '../classify.ts';
+import { HIREOLOGY_FIRST_RECENT } from '../seeds.ts';
 import { MAX_AGE_DAYS } from '../store.ts';
 import { trustedUrl } from '../trust.ts';
 import { zipState } from '../zip-state.ts';
@@ -685,6 +687,73 @@ async function workday(seed: Seed, { http, now }: ReadContext): Promise<BoardRea
   return { postings, truncated: true };
 }
 
+interface HireologyPage {
+  data?: Array<{
+    id?: number;
+    name?: string;
+    created_at?: string;
+    status?: string;
+    /** "Full Time - hourly", "Part Time - salary", "Full Time - commission only". */
+    employment_status?: string | null;
+    job_description?: string | null;
+    locations?: Array<{ city?: string | null; state?: string | null; zip_code?: string | null }>;
+    remote?: boolean | null;
+    hybrid?: boolean | null;
+    /** The company asked not to be named. */
+    blind_posted?: boolean | null;
+    career_site_url?: string | null;
+    organization?: { name?: string | null } | null;
+    compensation?: { is_comp_range?: boolean | null; comp_single_amount?: string | null; comp_range_min?: string | null; comp_range_max?: string | null; comp_period?: string | null } | null;
+  }>;
+  count?: number;
+}
+
+/**
+ * Hireology's public careers API (`api.hireology.com/v2/public/careers/<board>`), the one its careers pages show:
+ * full text, place, pay and type in one request. A dealer group's board lists each store's jobs under the store's name.
+ */
+export function parseHireology(data: HireologyPage): BoardRead {
+  const postings: Posting[] = [];
+  for (const j of data.data ?? []) {
+    // A job whose company asked not to be named can't be listed honestly.
+    if (!j.id || !j.name || j.id < HIREOLOGY_FIRST_RECENT || j.blind_posted || (j.status && j.status !== 'Open')) continue;
+    const canada = (zip?: string | null) => /^[A-Z]\d[A-Z]/i.test(zip?.trim() ?? '');
+    const places = (j.locations ?? []).map((l) => [l.city?.trim(), l.state?.trim(), canada(l.zip_code) ? 'Canada' : ''].filter(Boolean).join(', ')).filter(Boolean);
+    const locations = [...new Set(places)].map((l) => (j.hybrid ? `${l} (hybrid)` : l));
+    if (j.remote) locations.push(`Remote (${locations.some((l) => /Canada/.test(l)) ? 'Canada' : 'United States'})`);
+    const c = j.compensation;
+    const [min, max] = (c?.is_comp_range ? [c.comp_range_min, c.comp_range_max] : [c?.comp_single_amount, c?.comp_single_amount]).map(Number);
+    const written = j.created_at ? new Date(j.created_at) : null;
+    const type = j.employment_status?.trim();
+    postings.push({
+      sourceJobId: String(j.id),
+      title: j.name,
+      ...(j.organization?.name ? { company: j.organization.name } : {}),
+      locations,
+      description: `${/commission only/i.test(type ?? '') ? `Job type: ${type}\n\n` : ''}${htmlToText(j.job_description ?? '')}`.trim(),
+      url: j.career_site_url ?? '',
+      workType: type,
+      pay: payFromField({ min, max, currency: 'USD', interval: c?.comp_period ? `1 ${c.comp_period}` : '' }),
+      postedAt: null,
+      ...(written && !Number.isNaN(written.getTime()) ? { numbered: { n: j.id, written: written.toISOString() } } : {}),
+      ...(j.remote ? { remote: true } : {}),
+    });
+  }
+  // A single store's board carries its name; a group's has none of its own.
+  const names = new Set(postings.map((p) => p.company));
+  return { company: names.size === 1 ? postings[0]!.company : undefined, postings };
+}
+
+async function hireology(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+  const all: NonNullable<HireologyPage['data']> = [];
+  for (let page = 1; page <= 5; page++) {
+    const d = await http.json<HireologyPage>(`https://api.hireology.com/v2/public/careers/${encodeURIComponent(seed.slug)}?page_size=100&page=${page}`);
+    all.push(...(d.data ?? []));
+    if (!d.data?.length || all.length >= (d.count ?? 0)) break;
+  }
+  return parseHireology({ data: all });
+}
+
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
   greenhouse,
   lever,
@@ -698,6 +767,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   gem,
   teamtailor,
   jazzhr,
+  hireology,
   workday,
 };
 
@@ -729,6 +799,8 @@ export function hostOf(seed: Seed): string {
       return 'teamtailor.com';
     case 'jazzhr':
       return 'applytojob.com';
+    case 'hireology':
+      return 'api.hireology.com';
     case 'workday':
       return 'myworkdayjobs.com';
   }
