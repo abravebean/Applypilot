@@ -63,6 +63,10 @@ describe('both ends of a range', () => {
     ['Salary range: $168,480 to $215,280/per year', '168480-215280/year'],
     ['Annual Income Potential: $66,000 to $105,600 per yearcompensation model', '66000-105600/year'],
     ['The estimated base compensation is between $225,000 & $350,000.', '225000-350000/year'],
+    ['The base salary range for this position is: 180,000 - $210,000. In addition', '180000-210000/year'],
+    ['Pay Range: 18.50-$19 hourly', '18.5-19/hour'],
+    ['Base Salary: $88,000–$115,000K (based on experience)', '88000-115000/year'],
+    ['Requisition 20,144 - $95,000 salary', null],
     ['Salaries range from $125,000 and $165,000.', '125000-165000/year'],
   ])('%s', (text, want) => expect(said(text)).toBe(want));
 

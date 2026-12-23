@@ -20,13 +20,15 @@ function amount(raw: string): number | null {
   // "$80,0000" and "$170,00" are slips: which digit is wrong can't be known.
   if (m[1]!.includes(',') && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(m[1]!)) return null;
   const n = Number(m[1]!.replace(/,/g, ''));
-  return Number.isFinite(n) ? (m[2] ? n * 1000 : n) : null;
+  // "$115,000K" is a slip for $115,000.
+  return Number.isFinite(n) ? (m[2] && n < 1000 ? n * 1000 : n) : null;
 }
 
 const MONEY = String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?\s?[kK]?`;
 /** A unit between the two ends: "$25/hr - $30/hr", "$120,000 USD - $150,000 USD". */
 const UNIT = String.raw`(\s*(?:USD|\/?\s?hr\b|\/\s?(?:hour|yr|year|h)\b|per\s+(?:hour|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
 const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and|&)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
+const ONE_SIGN = /(?<![\d.,$€£]\s?)(?<!\b(?:CAD|AUD|NZD|EUR|GBP|CA|C|A)\s?)(\d{2,3},\d{3}|\d{2}\.\d{2})(\s*(?:-|–|—|to)\s*)\$\s?(\d[\d,]*(?:\.\d+)?)/g;
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
 const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|hour)|hr\b|per\s+(?:hour|hr\b)|an\s+hour|hourly|\/h\b)/i;
 const YEARLY_WORDS = /^\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|annually|a\s+year)/i;
@@ -84,7 +86,12 @@ function period(before: string, after: string, values: number[]): 'year' | 'hour
 
 export function parsePay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
-  const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$');
+  const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+    // "86,400 - $108,000", "18.50-$19 hourly": the sign is on the second end only.
+    .replace(ONE_SIGN, (all, first: string, dash: string, second: string) => {
+      const [a, b] = [amount(first), amount(second)];
+      return a !== null && b !== null && a <= b && b <= a * 3 ? `$${first}${dash}$${second}` : all;
+    });
   const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {
     re.lastIndex = 0;
     for (let m = re.exec(t); m; m = re.exec(t)) {
