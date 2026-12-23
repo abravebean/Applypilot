@@ -103,3 +103,21 @@ describe('selectResume: which bullets a tailored resume keeps', () => {
     expect(resume.experience[0]!.bullets.map((b) => b.text)).toEqual(lines);
   });
 });
+
+describe('two jobs held now', () => {
+  const role = (id: string, end: string, ...texts: string[]) => ({ id, title: id, company: id, location: null, start: '2024-01', end, bullets: texts.map((text, i) => ({ id: `${id}-${i}`, text })) });
+  const master = {
+    contact: { name: 'Max Hill', email: 'max@example.com', phone: '', location: '' },
+    summaries: [{ id: 's', text: 'Student.', approved: true }], skills: [], projects: [], certifications: [], education: [],
+    experience: [role('Barista', 'present', 'Made 150 drinks a shift'), role('Research Assistant', 'present', 'Cleaned survey data in Python', 'Built charts in Tableau'), role('Analyst', '2023-12', 'Wrote SQL and Python reports')],
+  } as unknown as MasterResume;
+  const order = (descriptionText: string) => selectResume(master, { title: 'Analyst Intern', descriptionText }, { maxBulletsPerRole: 4 }).resume.experience.map((e) => e.id);
+
+  it('the one that shows what the posting asks for leads; past jobs stay below in their order', () => {
+    expect(order('Requirements: Python and Tableau. SQL is a plus.')).toEqual(['Research Assistant', 'Barista', 'Analyst']);
+  });
+
+  it('a posting that asks for neither keeps the resume’s order', () => {
+    expect(order('Greet guests and keep the lobby tidy.')).toEqual(['Barista', 'Research Assistant', 'Analyst']);
+  });
+});
