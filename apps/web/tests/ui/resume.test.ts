@@ -206,15 +206,15 @@ State University, B.S. Biology
   it('says what the resume is missing instead of making it up', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page, RESUME_TEXT.replace(/SUMMARY\n.*\n/, '').replace(' | 2015 - 2018', ''));
-    // The review page asked for the missing dates and summary.
+    // The review page asks for the missing dates. A missing summary is only a tip.
     await page.goto(`${base()}/resume/`);
     expect(await page.locator('input[name="start-1"]').count()).toBe(1);
-    expect(await page.locator('.note, .error').first().textContent()).toMatch(/summary/i);
+    expect(await page.locator('.note, .error').first().textContent()).toMatch(/Barista.*start and end dates/);
     await page.goto(`${base()}/?q=icu`);
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.click('#tailor');
-    await expect.poll(() => page.locator('#tailor-out [role=alert]').textContent()).toMatch(/summary/i);
+    await expect.poll(() => page.locator('#tailor-out [role=alert]').textContent()).toMatch(/start and end dates/);
     expect(await page.locator('#tailor-out a[download]').count()).toBe(0);
     // Fill them in on the resume page and tailoring works.
     await page.goto(`${base()}/resume/`);

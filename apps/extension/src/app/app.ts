@@ -1,3 +1,4 @@
+import { redated } from '@applypilot/core/onboard/dates.ts';
 import { parseResume, pdfLines, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { chromeKV, deleteAllData, type KV } from '../store.ts';
@@ -96,7 +97,7 @@ function viewSetup(): string {
         ${field('linkedin', 'LinkedIn', v['linkedin'] ?? d.linkedin)}
         ${field('years', 'Years of experience', v['years'] ?? d.experienceYears, 'type="number" min="0" max="60" step="0.5" required')}
       </div>
-      <label class="field"><span>Summary (top of every resume)</span><textarea name="summary" rows="3" required>${esc(v['summary'] ?? m.summaries[0]?.text ?? '')}</textarea></label>
+      <label class="field"><span>Summary (top of every resume, optional)</span><textarea name="summary" rows="3">${esc(v['summary'] ?? m.summaries[0]?.text ?? '')}</textarea></label>
       <h3 class="wiz-h">From your resume <span class="subtle">· used word for word, never changed or added to</span></h3>
       <div class="resume-preview">
         <div><b>Skills</b> ${m.skills.map((s) => `<div class="subtle">${esc(s.category)}: ${esc(s.items.join(', '))}</div>`).join('') || '<div class="subtle">none found</div>'}</div>
@@ -161,7 +162,7 @@ async function finishSetup() {
   const master = structuredClone(d.master);
   master.contact = { ...master.contact, name, email: v['email'], phone: v['phone'], location: `${v['city']}, ${v['state']}`, ...(v['linkedin'] ? { linkedin: v['linkedin'] } : {}) };
   master.summaries = [{ id: 'sum-resume', approved: true, text: String(v['summary']).trim() }];
-  master.experience = master.experience.map((e, i) => ({ ...e, ...(v['dates']?.[i] ?? {}) }));
+  master.experience = master.experience.map((e, i) => redated(e, v['dates']?.[i]?.start ?? e.start, v['dates']?.[i]?.end ?? e.end));
   await saveSetup(kv, {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     contact: { firstName: v['firstName'], lastName: v['lastName'], email: v['email'], phone: v['phone'], ...(v['linkedin'] ? { linkedin: v['linkedin'] } : {}) },

@@ -290,11 +290,11 @@ describe('jobs list', () => {
     const scripts = [...new Set(requests.slice(before).filter((u) => u.endsWith('.js')))];
     expect(scripts.length).toBeGreaterThan(2);
     // A sentence only the resume reader says: matching reads the saved profile and needs none of it.
-    for (const u of scripts) expect((await (await page.request.get(u)).text()).includes('no bullet points found under this role'), u).toBe(false);
+    for (const u of scripts) expect((await (await page.request.get(u)).text()).includes('no points under this job'), u).toBe(false);
     // The check itself works: the resume page does load it.
     const resumeJs = await (await page.request.get(`${base()}/assets/resume.js`)).text();
     const chunks = [resumeJs, ...(await Promise.all([...resumeJs.matchAll(/from"\.\/(chunk-[A-Z0-9]+\.js)"/g)].map(async (m) => (await page.request.get(`${base()}/assets/${m[1]}`)).text())))];
-    expect(chunks.some((t) => t.includes('no bullet points found under this role'))).toBe(true);
+    expect(chunks.some((t) => t.includes('no points under this job'))).toBe(true);
     await clean();
   });
 

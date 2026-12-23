@@ -1,0 +1,314 @@
+import { STATE_NAMES } from '../config/states.ts';
+import { findDates, type FoundDates } from './dates.ts';
+import { BULLET, isSubheading } from './headings.ts';
+import type { ResumeLine } from './parse-resume.ts';
+
+/**
+ * Splits an experience or projects section into entries, and an entry's header into title, employer and place, however
+ * the resume lays them out. Every line ends up somewhere: in a header, a point under it, or a subheading over points.
+ */
+
+// ------------------------------------------------------------------ places
+
+export const REGION_NAMES =
+  'Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Qu[eé]bec|Saskatchewan|Yukon|Northwest Territories|Nunavut|' +
+  'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
+export const COUNTRIES =
+  'Argentina|Australia|Austria|Bangladesh|Belgium|Brazil|Canada|Chile|China|Colombia|Costa Rica|Czech Republic|Denmark|Egypt|England|Ethiopia|Finland|France|Germany|Ghana|Greece|Hungary|India|Indonesia|Ireland|Israel|Italy|Jamaica|Japan|Kenya|Malaysia|Mexico|Morocco|Nepal|Netherlands|The Netherlands|New Zealand|Nigeria|Norway|Pakistan|Peru|Philippines|Poland|Portugal|Puerto Rico|Romania|Saudi Arabia|Scotland|Singapore|South Africa|South Korea|Spain|Sri Lanka|Sweden|Switzerland|Taiwan|Thailand|Turkey|UAE|UK|Ukraine|United Arab Emirates|United Kingdom|USA|United States|Venezuela|Vietnam|Wales';
+export const REGION_CODES = new Set([...Object.keys(STATE_NAMES), 'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
+
+// ------------------------------------------------------------------ titles and employers
+
+// Words that name a job. Used only to tell which of two header parts is the title and which the employer.
+const TITLE_WORD =
+  /\b(engineer|developer|programmer|analyst|manager|director|lead|head|chief|officer|president|vp|ceo|cto|cfo|coo|cio|cmo|nurse|rn|lpn|cna|physician|surgeon|dentist|therapist|pharmacist|psychologist|dietitian|nutritionist|sonographer|midwife|technician|technologist|tech|assistant|associate|aide|specialist|coordinator|consultant|administrator|architect|scientist|researcher|chemist|biologist|statistician|economist|postdoc|fellow|lecturer|designer|animator|illustrator|artist|photographer|videographer|producer|writer|copywriter|editor|proofreader|journalist|reporter|teacher|tutor|instructor|trainer|coach|professor|student|intern|trainee|apprentice|representative|rep|agent|broker|realtor|appraiser|adjuster|advisor|adviser|counselor|supervisor|superintendent|foreman|operator|driver|pilot|mechanic|electrician|plumber|carpenter|painter|landscaper|welder|cashier|clerk|barista|server|waiter|waitress|busser|runner|usher|cook|chef|bartender|host|hostess|receptionist|accountant|bookkeeper|controller|comptroller|treasurer|actuary|auditor|examiner|investigator|inspector|recruiter|strategist|planner|buyer|owner|founder|volunteer|tester|sdet|qa|attendant|caregiver|babysitter|paralegal|attorney|lawyer|secretary|dispatcher|scheduler|processor|worker|laborer|helper|handler|picker|packer|loader|stocker|assembler|fabricator|teller|janitor|custodian|housekeeper|cleaner|nanny|hygienist|phlebotomist|scribe|transcriptionist|paramedic|emt|firefighter|guard|merchandiser|marketer|stylist|dishwasher|installer|machinist|roofer|courier|librarian|archivist|curator|translator|interpreter|underwriter|facilitator|organizer|ambassador|freelancer|contractor|sergeant|lieutenant|crew member|team member|scrum master|keyholder)s?\b/i;
+export const looksLikeTitle = (s: string) => TITLE_WORD.test(s);
+/** "Assistant Store Manager", "Bank Manager, Retail": what the words before any comma end in is a job, whatever is named on the way. */
+const ENDS_IN_TITLE = new RegExp(`${TITLE_WORD.source}(?:\\s+(?:I{1,3}|IV|V|\\d))?\\W*$`, 'i');
+const endsInTitle = (s: string) => ENDS_IN_TITLE.test(s.split(',')[0]!);
+// Words that end employer names, never city names.
+export const EMPLOYER_WORD =
+  /\b(inc|llc|llp|ltd|corp|corporation|company|co|gmbh|plc|group|hospital|clinic|health|healthcare|medical|center|centre|bank|labs?|university|college|school|academy|institute|store|stores|mart|cafe|restaurant|diner|grill|bakery|hotel|pharmacy|systems|solutions|technologies|services|partners|agency|bureau|foundation|studios?|army|navy|air force)\b\.?/i;
+const LEGAL = /\b(?:inc|llc|llp|ltd|corp|corporation|gmbh|ag|plc|pty|s\.?a|b\.?v)\.?$/i;
+// "Registered Nurse, Granite Hospital": after a comma, only a name that ends in one of these is plainly an employer. "Manager,
+// Customer Service" and "Registered Nurse, ER" name a department, so the person sorts those out.
+const PLAIN_EMPLOYER = /^(?:university of\b.*|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)))$/i;
+const plainEmployer = (s: string) => LEGAL.test(s) || (PLAIN_EMPLOYER.test(s) && !endsInTitle(s));
+export const namesJobOrEmployer = (s: string) => looksLikeTitle(s) || EMPLOYER_WORD.test(s);
+
+const REMOTE = /^(remote|hybrid|on-?site)$/i;
+const CITY_ST = `[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+(?: [A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+)*,\\s*(?:[A-Z]{2}|D\\.C\\.|${REGION_NAMES}|${COUNTRIES})(?:,\\s*(?:${COUNTRIES}|U\\.S\\.A?\\.?))?`;
+const IS_CITY = new RegExp(`^${CITY_ST}(?:\\s*\\((?:[Rr]emote|[Hh]ybrid|[Oo]n-?site)\\))?$`);
+const ENDS_WITH_CITY = new RegExp(`^(.+?),\\s*(${CITY_ST}|[Rr]emote|REMOTE|[Hh]ybrid|HYBRID)$`);
+const ENDS_WITH_REMOTE = /^(.+?)\s*\((remote|hybrid)\)$/i;
+const RUNS_INTO_CITY = /\s([A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\s*[A-Z]{2})$/;
+// "Registered Nurse, ER" and "Acme Corp Austin, TX" have the shape of "San Francisco, CA" but are not cities.
+const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(',')[0]!);
+
+export function splitParts(s: string): string[] {
+  return s
+    .split(/\s*[|•·]\s*|\s+[–—-]\s+|\s{2,}/)
+    .map((p) => p.trim().replace(/[,;]$/, ''))
+    .filter(Boolean);
+}
+
+export interface RoleHeader {
+  title: string;
+  company: string;
+  location: string | null;
+  /** Anything else the header says ("Full-time", "Payments team"), word for word. */
+  detail?: string;
+  runTogether?: string;
+  /** Whether the words themselves tell the title from the employer, and which came first. */
+  sure: boolean;
+  swapped: boolean;
+}
+
+/**
+ * Splits an experience header (dates already removed) into title, employer and location. Only separators
+ * the resume itself uses count: "|", " – ", a wide gap, ", " before a city, "(Remote)", " at ", " @ ".
+ * When an employer runs straight into a city ("Acme Corp Austin, TX") the split is unknowable, so the
+ * employer is left empty and `runTogether` names the text for the person to fix.
+ */
+export function roleHeader(header: string): RoleHeader {
+  const parts = splitParts(header).filter((p) => !/^(\d{4}|present)$/i.test(p));
+  let location: string | null = null;
+  let runTogether: string | undefined;
+  // The location is usually the last thing named, so look from the end.
+  for (let i = parts.length - 1; i >= 0 && location === null; i--) {
+    const p = parts[i]!;
+    if (REMOTE.test(p) || isCity(p)) {
+      location = p;
+      parts.splice(i, 1);
+      continue;
+    }
+    const m = p.match(ENDS_WITH_REMOTE) ?? p.match(ENDS_WITH_CITY);
+    if (m && (REMOTE.test(m[2]!) || isCity(m[2]!))) {
+      location = m[2]!;
+      parts[i] = m[1]!.trim();
+    }
+  }
+  if (location === null) {
+    const i = parts.findLastIndex((p) => RUNS_INTO_CITY.test(p) && !looksLikeTitle(p));
+    if (i >= 0) {
+      location = runTogether = parts[i]!;
+      parts.splice(i, 1);
+    }
+  }
+  if (parts.length === 1) {
+    const p = parts[0]!;
+    const at = p.match(/^(.+?)\s+(?:@|at)\s+(.+)$/);
+    const comma = p.lastIndexOf(',');
+    const [before, after] = comma > 0 ? [p.slice(0, comma).trim(), p.slice(comma + 1).trim()] : ['', ''];
+    // "Truck Driver, Example Freight LLC" or "Example Freight LLC, Truck Driver": a comma is enough only when one side is plainly an employer.
+    if (at && looksLikeTitle(at[1]!)) parts.splice(0, 1, at[1]!, at[2]!);
+    else if (before && LEGAL.test(p) && /^(?:inc|llc|llp|ltd|corp)\.?$/i.test(after)) {
+      // "Truck Driver, Example Freight, LLC"
+      const c = before.lastIndexOf(',');
+      if (c > 0 && endsInTitle(before.slice(0, c))) parts.splice(0, 1, before.slice(0, c).trim(), `${before.slice(c + 1).trim()}, ${after}`);
+    } else if (before && plainEmployer(after) && endsInTitle(before)) parts.splice(0, 1, before, after);
+    else if (before && plainEmployer(before) && endsInTitle(after)) parts.splice(0, 1, before, after);
+  }
+  // "Acme Corp" then "QA Analyst": the part that names a job is the title.
+  const isTitle = (s: string) => looksLikeTitle(s) && (!EMPLOYER_WORD.test(s) || endsInTitle(s));
+  const isEmployer = (s: string) => EMPLOYER_WORD.test(s) && !isTitle(s);
+  const [a = '', b = ''] = parts;
+  const swapped = parts.length >= 2 && ((!looksLikeTitle(a) && isTitle(b)) || (isEmployer(a) && !looksLikeTitle(a) && !isEmployer(b)));
+  const sure = parts.length < 2 || swapped || looksLikeTitle(a) || isEmployer(b);
+  // Employer, then the title further on ("Acme Corp | Payments Team | QA Analyst"): the title is the part that names a job.
+  const far = parts.length > 2 && !looksLikeTitle(a) && !isTitle(b) ? parts.findIndex((p) => isTitle(p)) : -1;
+  if (far > 0) parts.splice(0, 0, ...parts.splice(far, 1));
+  else if (swapped) parts.splice(0, 2, b, a);
+  const [title = '', company = '', ...others] = parts;
+  return { title, company, location, sure: sure || far > 0, swapped: swapped || far > 0, ...(others.length ? { detail: others.join(' | ') } : {}), ...(runTogether ? { runTogether } : {}) };
+}
+
+// ------------------------------------------------------------------ entries
+
+export interface Point {
+  text: string;
+  /** The subheading this point sits under, as the resume words it. */
+  under?: string;
+}
+export interface Entry {
+  header: string[];
+  dates: FoundDates | null;
+  points: Point[];
+}
+
+interface Item {
+  bullet: boolean;
+  text: string;
+  /** The words with columns kept apart ("Acme Corp | San Francisco, CA"), for headers. */
+  header: string;
+  dates: FoundDates | null;
+}
+
+/** A wrapped line put back on the one above. A word split at its hyphen closes up ("cross-" + "functional"); "pre- and" keeps its space. */
+export const rejoin = (before: string, text: string) => (/[a-z]-$/i.test(before) && !/^(?:and|or|to)\b/i.test(text) ? `${before}${text}` : `${before} ${text}`.trim());
+
+/** A line that carries on the one above it: it starts in lowercase, or the one above stops mid-phrase. */
+const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|\b(?:and|or|the|of|to|for|with|a|an|in|by|on|from|across|at|during|before|after|through|per|via|into|its|their|our))$/.test(before);
+
+/**
+ * Lines as bullets and plain text, with wrapped lines joined back. A line is a bullet when it starts with a bullet
+ * glyph or, on a resume that draws none, sits further right than the section's left edge.
+ */
+export function itemsOf(lines: ResumeLine[]): Item[] {
+  const left = Math.min(...lines.map((l) => l.x));
+  const usesGlyphs = lines.some((l) => BULLET.test(l.text));
+  const out: Item[] = [];
+  for (const line of lines) {
+    const glyph = BULLET.test(line.text);
+    const text = line.text.replace(BULLET, '').trim();
+    if (!text) continue;
+    const prev = out.at(-1);
+    const indented = line.x > left + 6;
+    const dates = !glyph && text.length <= 130 ? findDates(line.cells?.join(' | ') ?? text) : null;
+    const header = line.cells && !glyph ? line.cells.join(' | ') : text;
+    const starts = glyph || (dates && (line.cells || !line.continues)) || isSubheading(text);
+    // "... before the deadline in" + "March 2020": a point cut off mid-phrase goes on, even with a date.
+    const cutOff = !!prev?.bullet && !glyph && !line.cells && text.split(' ').length <= 6 && carriesOn(prev.text, 'X');
+    const joins = cutOff || !!prev && !starts && !line.cells && !(prev!.dates && !prev!.bullet) && (line.continues || (prev!.bullet && (usesGlyphs ? indented || carriesOn(prev.text, text) : /^[a-z0-9(,&]/.test(text))));
+    if (joins && prev) {
+      prev.text = rejoin(prev.text, text);
+      prev.header = rejoin(prev.header, text);
+    } else out.push({ bullet: glyph || (!usesGlyphs && indented && out.length > 0 && !dates && !line.cells), text, header, dates });
+  }
+  return out;
+}
+
+/** A sentence or paragraph under a job, with no bullet mark. */
+const isProse = (i: Item) => !i.bullet && !(i.dates && (/[|•]/.test(i.header) || !/[.!]$/.test(i.text))) && !isSubheading(i.text) && (i.text.length > 100 || (i.text.split(' ').length >= 7 && /[.!]$/.test(i.text)));
+/** "Hours per week: 40", "Environment: Java, Oracle": a fact about the job, not its title or employer. */
+const isFact = (i: Item) => !i.bullet && !isSubheading(i.text) && /^[A-Z][\w/&' -]{2,34}:\s+\S/.test(i.text);
+const isHeaderLine = (i: Item) => !i.bullet && !isProse(i) && !isFact(i) && !isSubheading(i.text);
+const isDated = (i: Item) => i.dates !== null && !isProse(i) && !isFact(i);
+
+/**
+ * Jobs pasted with no bullet marks and no indent, where nothing says which lines are bullets. Each job's date line is
+ * the anchor: the first job shows how many lines come before its dates (title, employer), and the others are read the
+ * same way. Null when the lines don't fit that, so they are reported rather than guessed at.
+ */
+function unmarkedEntries(items: Item[]): Entry[] | null {
+  const dated = items.flatMap((l, i) => (isDated(l) ? [i] : []));
+  const before = dated[0];
+  if (before === undefined || before > 3) return null;
+  const out: Entry[] = [];
+  for (const [n, at] of dated.entries()) {
+    const start = at - before;
+    const end = (dated[n + 1] ?? items.length + before) - before;
+    let body = at + 1;
+    if (body > end) return null;
+    // Lines right after the dates still name the job while its title, employer or city is missing.
+    const headerText = () => items.slice(start, body).map((i) => i.dates?.rest ?? i.header).join(' | ');
+    while (body < end && body <= at + 2 && isHeaderLine(items[body]!) && items[body]!.text.length <= 70) {
+      const h = roleHeader(headerText());
+      const next = items[body]!.header;
+      const names = looksLikeTitle(next) || EMPLOYER_WORD.test(next) || roleHeader(next).location !== null;
+      if (!names || (h.title && h.company && (h.location || !isCity(next)))) break;
+      body++;
+    }
+    out.push({ ...headerOf(items.slice(start, body)), points: points(items.slice(body, end)) });
+  }
+  return out;
+}
+
+const headerOf = (items: Item[]) => {
+  // The job's own dates come last; an employer's whole span may stand above them.
+  const dated = items.findLast((i) => i.dates);
+  return { header: items.map((i) => i.dates?.rest ?? i.header).filter(Boolean), dates: dated?.dates ?? null };
+};
+
+function points(items: Item[], from?: string): Point[] {
+  const out: Point[] = [];
+  let under = from;
+  for (const i of items) {
+    if (!i.bullet && isSubheading(i.text)) under = i.text;
+    else if (!i.bullet && out.length && !i.dates && carriesOn(out.at(-1)!.text, i.text)) out.at(-1)!.text = rejoin(out.at(-1)!.text, i.text);
+    else out.push({ text: i.text, ...(under ? { under } : {}) });
+  }
+  return out;
+}
+
+/** The section's entries, in order. `unmarked` is true when nothing marked the points, so the person should check them. */
+export function entriesOf(lines: ResumeLine[], of: 'jobs' | 'projects' = 'jobs'): { entries: Entry[]; unmarked: boolean } {
+  const items = itemsOf(lines);
+  if (!items.length) return { entries: [], unmarked: false };
+  if (!items.some((i) => i.bullet)) {
+    const entries = unmarkedEntries(items);
+    if (entries) return { entries, unmarked: entries.some((e) => e.points.length > 0 && !items.some((i) => isProse(i))) };
+    if (items.some(isDated) && !items.some(isProse)) return { entries: [], unmarked: false };
+  }
+  const out: Entry[] = [];
+  let cur: Entry | null = null;
+  let under: string | undefined;
+  const open = (header: Item[]) => {
+    cur = { ...headerOf(header), points: [] };
+    under = undefined;
+    out.push(cur);
+  };
+  const add = (list: Item[]) => {
+    if (!cur) open([]);
+    for (const i of list) {
+      if (!i.bullet && isSubheading(i.text)) under = i.text;
+      else cur!.points.push(...points([i], under));
+    }
+  };
+  // How many lines this resume puts above a job's dates, read from the first job.
+  const firstDated = items.findIndex(isDated);
+  const above = firstDated >= 0 && firstDated <= 3 && items.slice(0, firstDated).every((i) => !i.bullet) ? firstDated : 1;
+  const allDated = firstDated >= 0 && items.slice(0, firstDated).every((i) => !i.bullet);
+
+  for (let i = 0; i < items.length; ) {
+    if (items[i]!.bullet) {
+      add([items[i++]!]);
+      continue;
+    }
+    let end = i;
+    while (end < items.length && !items[end]!.bullet) end++;
+    const group = items.slice(i, end);
+    i = end;
+    let at = 0;
+    while (at < group.length) {
+      const d = group.findIndex((x, n) => n >= at && isDated(x));
+      if (d < 0) {
+        const rest = group.slice(at);
+        at = group.length;
+        const first = rest.findIndex(isHeaderLine);
+        // One short line between points, on a resume that dates its jobs, that names no job or employer: a subheading.
+        // Projects are often undated, so there it is the next project.
+        const lone = of === 'jobs' && rest.length === 1 && cur && allDated && !namesJobOrEmployer(rest[0]!.text) && end < items.length;
+        if (first < 0) add(rest);
+        else if (lone) under = rest[0]!.text;
+        else if (cur && !(cur as Entry).points.length && !(cur as Entry).header.length) add(rest);
+        else {
+          add(rest.slice(0, first));
+          let h = first;
+          while (h < rest.length && isHeaderLine(rest[h]!)) h++;
+          open(rest.slice(first, h));
+          add(rest.slice(h));
+        }
+        continue;
+      }
+      // The header starts above the dates, after anything that belongs to the job before.
+      let start = d;
+      const reach = at === 0 ? 3 : above;
+      while (start > at && d - start < reach && isHeaderLine(group[start - 1]!)) start--;
+      if (start > at) {
+        if (out.length || group.slice(at, start).some((x) => !isHeaderLine(x))) add(group.slice(at, start));
+        else start = at;
+      }
+      // ...and runs below them until the first sentence, fact or subheading, or the next job's own header.
+      const next = group.findIndex((x, n) => n > d && isDated(x));
+      const limit = next < 0 ? Math.min(group.length, d + 5) : Math.max(d + 1, next - above);
+      let stop = d + 1;
+      while (stop < limit && isHeaderLine(group[stop]!)) stop++;
+      open(group.slice(start, stop));
+      const until = next < 0 ? group.length : Math.max(stop, next - above);
+      add(group.slice(stop, until));
+      at = until;
+    }
+  }
+  return { entries: out.filter((e) => e.header.length || e.points.length), unmarked: false };
+}

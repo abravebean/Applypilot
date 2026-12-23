@@ -1,6 +1,6 @@
 import type { MasterResume, Rules } from '../config/schema.ts';
 import { pageSections, resumeSections, STANDARD_HEADINGS } from './layout.ts';
-import type { TailoredResume } from './types.ts';
+import type { Bullet, TailoredResume } from './types.ts';
 
 /**
  * The no-invention guarantee, enforced in code. A tailored resume may only
@@ -51,9 +51,11 @@ export function fromMaster(master: MasterResume): TailoredResume {
       location: e.location,
       start: e.start,
       end: e.end,
+      ...(e.dates ? { dates: e.dates } : {}),
+      ...(e.detail ? { detail: e.detail } : {}),
       bullets: e.bullets.map((b) => ({ ...b })),
     })),
-    projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, bullets: p.bullets.map((b) => ({ ...b })) })),
+    projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, ...(p.detail ? { detail: p.detail } : {}), bullets: p.bullets.map((b) => ({ ...b })) })),
     certifications: [...master.certifications],
     education: master.education.map((e) => e.line),
     sections: pageSections(master),
@@ -79,13 +81,16 @@ export function resumeText(r: TailoredResume): string {
     ...Object.values(r.contact).filter((v): v is string => typeof v === 'string'),
     r.summary.text,
     ...r.skills.flatMap((s) => [s.category, ...s.items]),
-    ...r.experience.flatMap((e) => [e.title, e.company, e.location ?? '', ...e.bullets.map((b) => b.text)]),
-    ...r.projects.flatMap((p) => [p.name, p.url ?? '', ...p.bullets.map((b) => b.text)]),
+    ...r.experience.flatMap((e) => [e.title, e.company, e.detail ?? '', e.location ?? '', e.dates ?? '', ...e.bullets.flatMap((b) => [b.under ?? '', b.text])]),
+    ...r.projects.flatMap((p) => [p.name, p.url ?? '', p.detail ?? '', ...p.bullets.flatMap((b) => [b.under ?? '', b.text])]),
     ...r.certifications,
     ...r.education,
     ...(r.sections ?? []).flatMap((s) => [s.heading, ...(s.kind === 'other' ? (s.lines ?? []).map((l) => l.text) : [])]),
   ].join('\n');
 }
+
+/** The master holds this very line, under the same subheading if any. */
+const holds = (own: readonly Bullet[], b: Bullet) => own.some((x) => x.id === b.id && x.text === b.text && x.under === b.under);
 
 export function validateResume(r: TailoredResume, master: MasterResume, rules: Rules['resume_rules']): Violation[] {
   const v: Violation[] = [];
@@ -111,7 +116,7 @@ export function validateResume(r: TailoredResume, master: MasterResume, rules: R
       add('role_mismatch', `unknown role "${role.id}"`);
       continue;
     }
-    for (const field of ['title', 'company', 'location', 'start', 'end'] as const) {
+    for (const field of ['title', 'company', 'location', 'start', 'end', 'dates', 'detail'] as const) {
       if (role[field] !== m[field]) add('role_mismatch', `${role.id}.${field}: "${String(role[field])}" (master: "${String(m[field])}")`);
     }
     const locked = rules.locked_titles[role.id];
@@ -119,9 +124,8 @@ export function validateResume(r: TailoredResume, master: MasterResume, rules: R
     for (const word of rules.forbidden_titles_for[role.id] ?? []) {
       if (termRegex(word).test(role.title)) add('forbidden_title', `${role.id} titled "${role.title}"`);
     }
-    const allowed = new Map(m.bullets.map((b) => [b.id, b.text]));
     for (const b of role.bullets) {
-      if (allowed.get(b.id) !== b.text) add('untraceable_bullet', `${role.id}: "${b.text.slice(0, 80)}"`);
+      if (!holds(m.bullets, b)) add('untraceable_bullet', `${role.id}: "${b.text.slice(0, 80)}"`);
     }
   }
   const present = new Set(r.experience.map((e) => e.id));
@@ -139,12 +143,11 @@ export function validateResume(r: TailoredResume, master: MasterResume, rules: R
   const masterProjects = new Map(master.projects.map((p) => [p.id, p]));
   for (const p of r.projects) {
     const m = masterProjects.get(p.id);
-    if (!m || m.name !== p.name || m.url !== p.url) {
+    if (!m || m.name !== p.name || m.url !== p.url || m.detail !== p.detail) {
       add('untraceable_project', p.name);
       continue;
     }
-    const allowed = new Map(m.bullets.map((b) => [b.id, b.text]));
-    for (const b of p.bullets) if (allowed.get(b.id) !== b.text) add('untraceable_bullet', `${p.id}: "${b.text.slice(0, 80)}"`);
+    for (const b of p.bullets) if (!holds(m.bullets, b)) add('untraceable_bullet', `${p.id}: "${b.text.slice(0, 80)}"`);
   }
 
   // certifications and education
