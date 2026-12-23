@@ -30,13 +30,38 @@ permissions:
 concurrency:
   group: jobs-site
   cancel-in-progress: false
+  # Every waiting run keeps its place. By default a new push would cancel a nightly crawl waiting its turn.
+  queue: max
 
 env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
   STATE: ${{ github.workspace }}/.crawl-state
 
 jobs:
+  # Pushes that waited together: only the newest one builds. A crawl always runs.
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.newest.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with: { fetch-depth: 0, ref: main }
+      - id: newest
+        # Same paths as the push trigger above: a later change to them has its own run waiting.
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && git merge-base --is-ancestor "$GITHUB_SHA" HEAD &&
+             ! git diff --quiet "$GITHUB_SHA" HEAD -- apps/web apps/crawler packages/core .github/workflows/jobs-site.yml; then
+            build=false
+            echo "A newer change to the site is waiting: it will publish this one too."
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   crawl-build-deploy:
+    needs: newest
+    if: needs.newest.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     environment:
