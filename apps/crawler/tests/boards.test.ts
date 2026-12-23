@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { describe, expect, it } from 'vitest';
 import { indexPostings, probeUrl } from '../src/crawl.ts';
-import { dedupeJobs } from '../src/dedupe.ts';
+import { dedupeJobs, MANY_TITLES } from '../src/dedupe.ts';
 import { seedsFromText } from '../src/seeds.ts';
 import { hostOf, parseBambooHr, parseBreezy, parseGem, parseJazzHr, parsePersonio, parseRecruitee, parseTeamtailor, READERS } from '../src/sources/index.ts';
 import { statesIn } from '../src/classify.ts';
@@ -194,6 +194,23 @@ describe('one listing per job across boards', () => {
     ]);
     expect(out.map((j) => j.id)).toEqual(['other', 'lv', 'nyc']);
   });
+
+  const text = 'Help families choose a plan from home. '.repeat(10);
+  const many = (over: (i: number) => Partial<IndexedJob>, n = MANY_TITLES + 5) =>
+    Array.from({ length: n }, (_, i) => job({ id: `m${i}`, title: `Remote Role ${'abcdefghijklmnopqrst'[i]}x`, workplace: 'remote', locations: [`City ${i}, Texas`, 'Remote (US)'], states: ['TX'], description: text, firstSeen: i === 3 ? '2026-12-01' : '2026-12-10', ...over(i) }));
+
+  it('lists one remote job posted under many made-up titles and cities once, as a remote job', () => {
+    const out = dedupeJobs([job({ id: 'real' }), ...many(() => ({}))]);
+    expect(out.map((j) => j.id)).toEqual(['real', 'm3']);
+    expect(out[1]).toMatchObject({ locations: ['Remote (US)'], states: [] });
+  });
+  it.each([
+    ['one title for each state (a license)', () => ({ title: 'Licensed Therapist' })],
+    ['its own text for each job', (i: number) => ({ description: `${text} Team ${i}.` })],
+    ['on-site jobs', () => ({ workplace: 'onsite' as const })],
+    ['no text to compare', () => ({ description: '' })],
+  ])('keeps %s', (_, over) => expect(dedupeJobs(many(over))).toHaveLength(MANY_TITLES + 5));
+  it('keeps a few titles that share a text', () => expect(dedupeJobs(many(() => ({}), MANY_TITLES - 1))).toHaveLength(MANY_TITLES - 1));
 });
 
 /** Recorded from the live providers on 2026-12-21 (descriptions shortened); see tests/fixtures. */
