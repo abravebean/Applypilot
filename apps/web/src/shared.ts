@@ -2,6 +2,7 @@
  * The jobs index the site ships to browsers, and everything the jobs page does with it: decode, filter,
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
+import { MILES, milesBetween, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
@@ -244,6 +245,8 @@ export interface Filters {
   workplaces: WorkplaceShown[];
   levels: Level[];
   places: string[];
+  /** Miles around the picked cities that count too; 0 or absent for the cities alone. */
+  within?: number;
   /** US states picked, as two-letter codes: a job matches when a place in its posting is in one of them. */
   states: string[];
   /** Roles typed or picked ("Registered Nurse"); a job matches when its title names one, as whole words. */
@@ -291,6 +294,7 @@ export function filtersFromQuery(search: string): Filters {
     workplaces: list(p.get('workplace'), ['remote', 'hybrid', 'onsite', 'unstated'] as const),
     levels: list(p.get('level'), Object.keys(LEVEL_LABELS) as Level[]),
     places: list(p.get('place'), undefined, '|'),
+    within: MILES.find((m) => String(m) === p.get('within')) ?? 0,
     states: [...new Set(list(p.get('state')).map((x) => x.toUpperCase()).filter((x) => x in STATE_NAMES))],
     roles: list(p.get('role'), undefined, '|').map((r) => r.slice(0, 60)).slice(0, 10),
     orRemote: p.get('remote') === '1',
@@ -317,6 +321,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.workplaces.length) p.set('workplace', f.workplaces.join(','));
   if (f.levels.length) p.set('level', f.levels.join(','));
   if (f.places.length) p.set('place', f.places.join('|'));
+  if (f.places.length && f.within) p.set('within', String(f.within));
   if (f.states.length) p.set('state', f.states.join(','));
   if (f.roles.length) p.set('role', f.roles.join('|'));
   if (f.orRemote) p.set('remote', '1');
@@ -531,8 +536,30 @@ const readKind = (j: KindFacts): Kind => {
   // A title that says nothing, on a posting that calls itself a contract or temporary role.
   return k ?? ((j.flags ?? 0) & FLAG.contract ? 'contract' : 'full');
 };
+type Spots = ReadonlyMap<string, Spot>;
+let citySpots: Spots | null = null;
+/** Where US cities are (data/cities.json). Until a page gives it, a distance filter finds only the picked cities themselves. */
+export const useCities = (spots: Spots): void => void (citySpots = spots);
+/** The last picked cities and distance, with each place's answer: 120,000 jobs share a few thousand places. */
+interface Around { spots: Spots; places: string[]; within: number; near: (place: string) => boolean }
+let around: Around | undefined;
+function nearPicked(place: string, f: Filters): boolean {
+  if (!place || !f.within || !citySpots) return false;
+  if (around?.places !== f.places || around.within !== f.within || around.spots !== citySpots) {
+    const spots = citySpots;
+    const within = f.within;
+    const from = f.places.map((p) => spotOf(spots, p)).filter((s) => s !== undefined);
+    const near = memo((p: string) => {
+      const at = spotOf(spots, p);
+      return at !== undefined && from.some((s) => milesBetween(s, at) <= within);
+    });
+    around = { spots, places: f.places, within, near };
+  }
+  return around!.near(place);
+}
+const inPlace = (place: string, f: Filters) => f.places.includes(place) || nearPicked(place, f);
 const placeOk = (j: Job, f: Filters) =>
-  !f.places.length || f.places.includes(j.place) || j.otherPlaces.some((x) => f.places.includes(x)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
+  !f.places.length || inPlace(j.place, f) || j.otherPlaces.some((x) => inPlace(x, f)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
 /** Is the job in one of the picked states? Remote jobs that name no state pass only with "also show remote". */
 const stateOk = (j: Job, f: Filters) => !f.states.length || j.states.some((s) => f.states.includes(s)) || (f.orRemote && j.workplace === 'remote');
 /** "All of Texas": every job in that state, not only the cities with their own hub. */

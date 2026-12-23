@@ -2,6 +2,7 @@
  * "Help me search": a few short questions that set the jobs page's filters. Answers live only in this
  * page's memory while the dialog is open; nothing is saved or sent. The result is ordinary filters in the URL.
  */
+import { NEARBY } from '../near.ts';
 import { esc, FIELD_LABELS, KIND_LABELS, LEVEL_LABELS, placesFor, TERM_LABELS, WORKPLACE_LABELS, type Filters, type Kind, type Term } from '../shared.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 
@@ -46,7 +47,7 @@ const picked = (el: HTMLElement, name: string) => [...el.querySelectorAll<HTMLIn
 const PAY = [0, 40, 60, 80, 100, 150, 200];
 
 export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
-  let f: Filters = { ...host.start, fields: [], levels: [], noExperience: false, terms: [], places: [], states: [], orRemote: false, workplaces: [], kinds: [], payMin: 0, q: '', exact: false, company: '', region: 'us' };
+  let f: Filters = { ...host.start, fields: [], levels: [], noExperience: false, terms: [], places: [], within: 0, states: [], orRemote: false, workplaces: [], kinds: [], payMin: 0, q: '', exact: false, company: '', region: 'us' };
   let cities: string[] = [];
 
   const steps: Step[] = [
@@ -88,12 +89,12 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
     {
       key: 'where',
       question: 'Where do you want to work?',
-      help: 'Type any US city with its state, like “Dallas, Texas”. Add more than one if you like.',
+      help: 'Type any US city with its state, like “Dallas, Texas”. Towns within 25 miles are included.',
       render: (g) => `<div class="city-add"><label class="sr" for="g-city">US city</label><input id="g-city" type="text" list="city-list" placeholder="City, state" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" data-add-city>Add</button></div>
 <p class="muted small" id="g-city-msg" aria-live="polite"></p>
 <div class="g-cities">${cities.map((c) => `<button type="button" class="chip" data-drop="${esc(c)}" aria-label="Remove ${esc(c)}">${esc(c)} <span aria-hidden="true">×</span></button>`).join('')}</div>
 <label class="g-check"><input type="checkbox" name="g-remote"${g.orRemote ? ' checked' : ''}> Remote jobs are fine too</label>`,
-      read: (el, g) => ({ ...g, places: [...cities], orRemote: cities.length > 0 && picked(el, 'g-remote').length > 0 }),
+      read: (el, g) => ({ ...g, places: [...cities], within: cities.length ? NEARBY : 0, orRemote: cities.length > 0 && picked(el, 'g-remote').length > 0 }),
     },
     {
       key: 'workplace',

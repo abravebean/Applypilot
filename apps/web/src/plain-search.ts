@@ -4,10 +4,11 @@
  * read; anything else stays in the text search. The list offers the result and never swaps a search that works.
  */
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { MILES, NEARBY } from './near.ts';
 import { PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
-export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience'>> & { q: string };
+export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -55,12 +56,15 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   }
 
   // Place: a city the site knows after "in" or "near" (or "City, ST" anywhere), then a state.
-  const near = / (?:in|near|around) ([a-z .'-]+?),?(?: ([a-z]{2}))?(?= (?:over|above|for|that|with|paying|posted|or)\b| $)/i.exec(t);
+  const near = / (in|near|around|(?:within )?\d+ mi(?:les?)? (?:of|from|around)) ([a-z .'-]+?),?(?: ([a-z]{2}))?(?= (?:over|above|for|that|with|paying|posted|or)\b| $)/i.exec(t);
   const cityOf = (name: string, st?: string) => places.find((p) => (st ? p.toLowerCase() === `${name}, ${st}`.toLowerCase() : p.toLowerCase().startsWith(`${name.toLowerCase()}, `)));
-  const typed = near && !NAMES.some(([, n]) => n.toLowerCase() === near[1]!.toLowerCase()) ? near[1]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
-  const city = typed ? (cityOf(typed, near![2]) ?? (/^washington,? d\.?c\.?$/i.test(typed) ? undefined : near![2] ? undefined : cityOf(typed))) : undefined;
+  const typed = near && !NAMES.some(([, n]) => n.toLowerCase() === near[2]!.toLowerCase()) ? near[2]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
+  const city = typed ? (cityOf(typed, near![3]) ?? (/^washington,? d\.?c\.?$/i.test(typed) ? undefined : near![3] ? undefined : cityOf(typed))) : undefined;
   if (city) {
     out.places = [city];
+    // "near Dallas" and "within 30 miles of Dallas": the filter's step at or above the ask.
+    const miles = Number(/\d+/.exec(near![1]!)?.[0]) || (/^in$/i.test(near![1]!) ? 0 : NEARBY);
+    if (miles) out.within = MILES.find((m) => m >= miles) ?? MILES.at(-1)!;
     t = t.replace(near![0], ' ');
   } else {
     if (take(/ (?:in |near )?washington,? d\.?c\.?(?= )/i)) out.states = ['DC'];

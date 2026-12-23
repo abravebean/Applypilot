@@ -1,4 +1,5 @@
 import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
+import { NEARBY, readCities, type CityFile } from '../near.ts';
 import { readPlain } from '../plain-search.ts';
 import { hiddenRowHtml, rowHtml } from '../render.ts';
 import {
@@ -8,6 +9,7 @@ import {
   type PackedIndex,
   esc,
   facetCounts,
+  useCities,
   DEGREE_LABELS,
   FIELD_LABELS,
   FIELDS,
@@ -87,6 +89,7 @@ const matchCache = new Map<string, Match>();
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
+const withinEl = () => filtersEl.querySelector<HTMLSelectElement>('select[name=within]')!;
 function syncControls() {
   qEl.value = f.q;
   exactEl.checked = f.exact;
@@ -112,6 +115,7 @@ function syncControls() {
     if (input.name === 'degreeunk') input.checked = f.degreeUnknown !== false;
   }
   const pay = filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!;
+  withinEl().value = String(f.within ?? 0);
   pay.value = [...pay.options].some((o) => o.value === String(f.payMin)) ? String(f.payMin) : '0';
 }
 
@@ -128,6 +132,7 @@ function readControls(): Filters {
     levels: checked('level') as Filters['levels'],
     // Cities added by typing have no checkbox: keep them alongside the checked quick picks.
     places: [...new Set([...checked('place'), ...f.places.filter((p) => !placeBoxes().includes(p))])],
+    within: Number(withinEl().value) || 0,
     // Roles typed in, or no longer among the top boxes, stay picked too.
     roles: [...new Set([...checked('role'), ...f.roles.filter((r) => !roleBoxes().includes(r))])],
     orRemote: checked('orRemote').length > 0,
@@ -169,7 +174,7 @@ function renderChips() {
   for (const x of f.levels) chipsEl.append(chip(LEVEL_LABELS[x], () => (f.levels = f.levels.filter((y) => y !== x))));
   for (const x of f.roles) chipsEl.append(chip(x, () => (f.roles = f.roles.filter((y) => y !== x))));
   for (const x of f.states) chipsEl.append(chip(STATE_NAMES[x] ?? x, () => (f.states = f.states.filter((y) => y !== x))));
-  for (const x of f.places) chipsEl.append(chip(x, () => (f.places = f.places.filter((y) => y !== x))));
+  for (const x of f.places) chipsEl.append(chip(f.within ? `${x} + ${f.within} miles` : x, () => (f.places = f.places.filter((y) => y !== x))));
   if (f.orRemote && (f.places.length || f.states.length)) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
@@ -290,12 +295,31 @@ function renderRows() {
   markViewed();
 }
 
+/** Where cities are: one file, the same for everyone, fetched the first time a distance is used. */
+let citiesIn = false;
+let citiesDue: Promise<boolean> | null = null;
+function readCitiesOnce(): Promise<boolean> {
+  citiesDue ??= fetch(`${base}data/cities.json`)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      useCities(readCities((await r.json()) as CityFile));
+      return (citiesIn = true);
+    })
+    .catch(() => {
+      citiesDue = null; // the next change tries again
+      cityMsg.textContent = 'Couldn’t load distances. Showing jobs in the city itself.';
+      return false;
+    });
+  return citiesDue;
+}
+
 function apply(pushUrl: boolean) {
   if (!loaded) {
     // Too early to filter: keep the choice (controls and URL) and apply it once the list arrives.
     if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
     return;
   }
+  if (f.within && f.places.length && !citiesIn) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
   const list = jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
   current = sortJobs(list, f, day, profile ? matchOf : undefined);
@@ -317,7 +341,7 @@ function apply(pushUrl: boolean) {
 const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
 /** A short name for a saved search, from what it filters on. */
 function searchName() {
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places, f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
@@ -479,13 +503,14 @@ function renderPlain() {
     plainEl.replaceChildren();
     return;
   }
+  if (p.within && !citiesIn) void readCitiesOnce().then((ok) => ok && renderPlain());
   const g = { ...f, ...p };
   const parts = [
     p.q && `“${p.q}”`,
     ...(p.workplaces ?? []).map((x) => WORKPLACE_LABELS[x]),
     ...(p.levels ?? []).map((x) => LEVEL_LABELS[x]),
     ...(p.kinds ?? []).map((x) => KIND_LABELS[x]),
-    ...(p.places ?? []),
+    ...(p.places ?? []).map((x) => (p.within ? `Within ${p.within} miles of ${x}` : x)),
     ...(p.states ?? []).map((x) => STATE_NAMES[x] ?? x),
     p.payMin && `$${p.payMin / 1000}k+`,
     p.posted && { '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[p.posted],
@@ -543,6 +568,7 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     jobs = await decodeInSteps((await res.json()) as PackedIndex);
     if (f.region === 'any') await loadIntl();
+    if ((f.within && f.places.length) || getSearches().some((s) => /[?&]within=/.test(s.query))) await readCitiesOnce();
     // Every US city any job lists, most jobs first: the city box suggests from these.
     const n = new Map<string, number>();
     for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
@@ -720,7 +746,7 @@ nextBtn.addEventListener('click', () => turnPage(1));
 // Type any US city: "Dallas, Texas", "dallas tx", or just "Dallas".
 const cityIn = $<HTMLInputElement>('#city-in');
 const cityMsg = $<HTMLElement>('#city-msg');
-function addCity() {
+async function addCity() {
   const text = cityIn.value.trim();
   if (!text) return;
   if (!loaded) {
@@ -735,12 +761,15 @@ function addCity() {
     cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”, or type just a state, like “Texas”, for every job there.`;
     return;
   }
-  f = { ...readControls(), places: [...new Set([...f.places, ...found])] };
+  // The first city typed starts with the towns around it, as most people would drive there; the box below changes that.
+  const within = state ? f.within : f.places.length ? f.within : f.within || NEARBY;
+  if (within) await readCitiesOnce();
+  f = { ...readControls(), places: [...new Set([...f.places, ...found])], within };
   apply(true);
   cityIn.value = '';
   countsNow(); // the message below says how many jobs the city has
-  const n = state ? current.length : found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
-  cityMsg.textContent = n ? `Added ${found.join(' and ')}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
+  const n = state || within ? current.length : found.reduce((s, p) => s + (lastCounts?.places.get(p) ?? 0), 0);
+  cityMsg.textContent = n ? `Added ${found.join(' and ')}${within && citiesIn && !state ? ` and places within ${within} miles` : ''}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }
 $('#city-btn').addEventListener('click', addCity);
 
@@ -786,6 +815,7 @@ cityIn.addEventListener('change', (e) => e.stopPropagation());
 let fieldOrder = FIELDS;
 const guideBtn = $<HTMLButtonElement>('#guide-open');
 guideBtn.addEventListener('click', () => {
+  void readCitiesOnce();
   openGuide($<HTMLDialogElement>('#guide'), {
     start: f,
     fields: fieldOrder,
