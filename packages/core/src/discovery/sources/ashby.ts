@@ -9,6 +9,8 @@ export interface AshbyResponse {
     location?: string;
     secondaryLocations?: Array<{ location?: string }>;
     isRemote?: boolean;
+    /** "FullTime", "PartTime", "Contract", "Temporary" or "Intern". */
+    employmentType?: string;
     workplaceType?: 'OnSite' | 'Remote' | 'Hybrid' | string;
     isListed?: boolean;
     address?: { postalAddress?: { addressRegion?: string; addressCountry?: string; addressLocality?: string } };
@@ -52,6 +54,7 @@ export function parseAshby(data: AshbyResponse, employer: Employer): RawJob[] {
         applyUrl: j.applyUrl ?? `${j.jobUrl}/application`,
         ats: 'ashby',
         pay: salaryOf(j),
+        workType: j.employmentType ?? null,
         postedAt: j.publishedAt ?? null,
       } satisfies RawJob;
     });

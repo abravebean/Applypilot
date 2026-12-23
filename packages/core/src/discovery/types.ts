@@ -31,6 +31,8 @@ export interface RawJob {
   ats: Ats;
   /** Pay the source gives as its own field, beside the text. */
   pay?: Pay | null;
+  /** The source's own words for full-time, part-time or contract ("Regular Part-Time"). */
+  workType?: string | null;
   /** ISO-8601 date or datetime, when the source gives one. */
   postedAt: string | null;
 }

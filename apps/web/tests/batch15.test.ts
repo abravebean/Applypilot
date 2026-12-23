@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseResume } from '@applypilot/core/onboard/parse-resume.ts';
 import { docxLines, docxXmlLines } from '../src/docx.ts';
 import { docx } from './make-docx.ts';
-import { decodeIndex, degreeOf, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindOf, matches, postingFlags, type Job } from '../src/shared.ts';
+import { decodeIndex, degreeOf, DEFAULT_FILTERS, wpOf, stateNamed, STATEWIDE, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, kindsOf, matches, postingFlags, type Job } from '../src/shared.ts';
 
 const today = '2026-12-16';
 const job = (over: Partial<Job>): Job => ({
@@ -26,8 +26,8 @@ describe('postingFlags: only what the posting itself says', () => {
     expect(postingFlags('This is a 6-month contract position with a chance to convert.') & FLAG.contract).toBeTruthy();
     expect(postingFlags('This is a temporary assignment covering a leave.') & FLAG.contract).toBeTruthy();
     expect(postingFlags('You will review vendor contracts.') & FLAG.contract).toBe(0);
-    expect(kindOf({ title: 'Dental Assistant', level: 'mid', flags: FLAG.contract })).toBe('contract');
-    expect(kindOf({ title: 'Dental Assistant', level: 'mid' })).toBe('full');
+    expect(kindsOf({ title: 'Dental Assistant', level: 'mid', flags: FLAG.contract })).toEqual(['contract']);
+    expect(kindsOf({ title: 'Dental Assistant', level: 'mid' })).toEqual(['full']);
   });
 });
 

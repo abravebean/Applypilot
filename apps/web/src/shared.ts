@@ -48,8 +48,8 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512 } as const;
-/** Bit 9 (noExperience) is set by the build, which knows the title and the years asked. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048 } as const;
+/** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
 export type DegreeKey = 'none' | 'associate' | 'bachelor' | 'master' | 'phd';
 export const DEGREE_KEYS: readonly DegreeKey[] = ['none', 'associate', 'bachelor', 'master', 'phd'];
@@ -567,16 +567,31 @@ const jobTerms = (j: Job) => {
   return t;
 };
 type KindFacts = Pick<Job, 'title' | 'level'> & { flags?: number };
-const KIND_OF = new WeakMap<KindFacts, Kind>();
-export const kindOf = (j: KindFacts): Kind => {
-  let k = KIND_OF.get(j);
-  if (!k) KIND_OF.set(j, (k = readKind(j)));
+const KINDS_OF = new WeakMap<KindFacts, Kind[]>();
+/** Read once per job: a list of 120,000 jobs asks this on every keystroke. A job open to both hours is under both. */
+export const kindsOf = (j: KindFacts): Kind[] => {
+  let k = KINDS_OF.get(j);
+  if (!k) KINDS_OF.set(j, (k = readKinds(j)));
   return k;
 };
-const readKind = (j: KindFacts): Kind => {
-  const k = ({ Internship: 'intern', Contract: 'contract', 'Part-time': 'part' } as Record<string, Kind>)[jobType(j)];
-  // A title that says nothing, on a posting that calls itself a contract or temporary role.
-  return k ?? ((j.flags ?? 0) & FLAG.contract ? 'contract' : 'full');
+const readKinds = (j: KindFacts): Kind[] => {
+  if (j.level === 'intern') return ['intern'];
+  const { full, part, contract } = typeOf(j);
+  // Ongoing full-time work is what "Full-time" is picked for, so a contract is not under it. Most postings say
+  // nothing and are full-time: those are, and the job says its type isn't stated.
+  const kinds: Kind[] = [...(part ? ['part' as const] : []), ...(contract ? ['contract' as const] : [])];
+  return (full && !contract) || !kinds.length ? ['full', ...kinds] : kinds;
+};
+/** What the title says, with what the posting says (flags). A title's "Part-time" outranks a text that names both. */
+const typeOf = (j: KindFacts) => {
+  const fl = j.flags ?? 0;
+  const part = /\b(part[- ]time|prn|per diem)\b/i.test(j.title);
+  const full = /\bfull[- ]time\b/i.test(j.title);
+  return {
+    part: part || (!full && (fl & FLAG.partTime) !== 0),
+    full: full || (!part && (fl & FLAG.fullTime) !== 0),
+    contract: /\b(contract(or)?|temporary|temp|freelance|1099|seasonal)\b/i.test(j.title) || (fl & FLAG.contract) !== 0,
+  };
 };
 type Spots = ReadonlyMap<string, Spot>;
 let citySpots: Spots | null = null;
@@ -626,7 +641,7 @@ export function statesMatching(text: string): string[] {
     .filter(([code, name]) => !t || code.toLowerCase() === t || name.toLowerCase().includes(t))
     .map(([code]) => code);
 }
-const kindOk = (j: Job, f: Filters) => !f.kinds.length || f.kinds.includes(kindOf(j));
+const kindOk = (j: Job, f: Filters) => !f.kinds.length || kindsOf(j).some((k) => f.kinds.includes(k));
 const termOk = (j: Job, f: Filters) => !f.terms.length || jobTerms(j).some((x) => f.terms.includes(x));
 
 // Longest names first, so "West Virginia" isn't read as "West" + Virginia.
@@ -738,7 +753,7 @@ export function facetCounts(jobs: Job[], f: Filters, today: string): Counts {
       for (const x of j.otherPlaces) if (x !== j.place) bump(c.places, x);
     }
     if (!fails || failState) for (const x of j.states) bump(c.states, x);
-    if (!fails || failKind) bump(c.kinds, kindOf(j));
+    if (!fails || failKind) for (const k of kindsOf(j)) bump(c.kinds, k);
     if (!fails || failRole) {
       const r = roleOf(j.title);
       if (r) bump(c.roles, r);
@@ -847,12 +862,12 @@ export function postedLabel(posted: string, today: string): string {
   return 'over a year ago';
 }
 
-/** Employment type from the title; most postings are full-time and say nothing. */
-export function jobType(j: Pick<Job, 'title' | 'level'>): string {
+/** The job's type in words, or '' when neither its title, its posting nor its board says. */
+export function jobType(j: KindFacts): string {
   if (j.level === 'intern') return 'Internship';
-  if (/\b(contract(or)?|temporary|temp|freelance|1099)\b/i.test(j.title)) return 'Contract';
-  if (/\b(part[- ]time|prn|per diem|seasonal)\b/i.test(j.title)) return 'Part-time';
-  return 'Full-time';
+  const { full, part, contract } = typeOf(j);
+  const hours = full && part ? 'Full-time or part-time' : part ? 'Part-time' : full ? 'Full-time' : '';
+  return contract ? (hours && !(full && part) ? `${hours} contract` : 'Contract') : hours;
 }
 
 export function locationLabel(j: Job, here = ''): string {

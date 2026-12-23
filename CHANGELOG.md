@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Find thousands more part-time and contract jobs.** The Job type filter used to go by the title alone. It now also reads what the company says, and a job open to full-time or part-time shows up under both.
 - **Real descriptions, pay and dates for about 68,000 more jobs.** Jobs from companies on BambooHR, JazzHR and Breezy HR used to show only a title and a place. Over the next nights they get their full text, and the ones posted more than 60 days ago go away.
 - **More different jobs on every page.** When a company hires for the same job in many cities, it takes one row. Press "Same job in 12 more places" to see them all.
 - **See when a job pays only commission.** The job page says so next to the pay, and that the figure is what you could earn, not a wage.

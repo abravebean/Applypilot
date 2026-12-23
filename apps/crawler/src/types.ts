@@ -44,6 +44,8 @@ export interface Posting {
   remote?: boolean;
   /** Pay the board gives as its own field; it wins over amounts read from the text. */
   pay?: Pay | null;
+  /** The board's own words for full-time, part-time or contract, when it has such a field. */
+  workType?: string | null;
   /** On a board whose list has no text: true when only the list was read this time (what an earlier night read still stands), false when the job's own page was read too. */
   listOnly?: boolean;
   /** Where the job stands on a board that numbers its jobs in order. */
@@ -103,6 +105,8 @@ export interface IndexedJob {
   field: Field;
   level: Level;
   pay: { min: number; max: number; period: 'year' | 'hour' } | null;
+  /** The board's own field for full-time, part-time or contract, as it writes it. */
+  workType?: string;
   yearsMin: number | null;
   /** Built-in skill names the posting mentions (for fast matching before the full text loads). */
   skills: string[];

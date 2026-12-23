@@ -12,8 +12,9 @@ import {
   filtersToQuery,
   formatPay,
   hubOf,
+  FLAG,
   jobType,
-  kindOf,
+  kindsOf,
   matches,
   placesFor,
   roleOf,
@@ -198,9 +199,9 @@ describe('cities, job types and internship terms', () => {
   });
 
   it('job type filter', () => {
-    expect(kindOf(job({ title: 'Contract Recruiter' }))).toBe('contract');
-    expect(kindOf(job({ title: 'Nurse PRN' }))).toBe('part');
-    expect(kindOf(job({ level: 'intern' }))).toBe('intern');
+    expect(kindsOf(job({ title: 'Contract Recruiter' }))).toEqual(['contract']);
+    expect(kindsOf(job({ title: 'Nurse PRN' }))).toEqual(['part']);
+    expect(kindsOf(job({ level: 'intern' }))).toEqual(['intern']);
     expect(matches(job({}), { ...DEFAULT_FILTERS, kinds: ['part'] }, today)).toBe(false);
     expect(matches(job({}), { ...DEFAULT_FILTERS, kinds: ['full'] }, today)).toBe(true);
   });
@@ -220,6 +221,22 @@ describe('display', () => {
     expect(postedLabel('2026-11-25', today)).toBe('2w ago');
     expect(jobType({ title: 'RN - PRN', level: 'mid' })).toBe('Part-time');
     expect(jobType({ title: 'Data Intern', level: 'intern' })).toBe('Internship');
+  });
+
+  it('job type: what the title, the posting or the board says, and nothing when none does', () => {
+    const type = (title: string, flags = 0) => [jobType({ title, level: 'mid', flags }), kindsOf({ title, level: 'mid', flags }).join()];
+    const { partTime, fullTime, contract } = FLAG;
+    expect(type('Dental Assistant')).toEqual(['', 'full']);
+    expect(type('Dental Assistant', fullTime)).toEqual(['Full-time', 'full']);
+    expect(type('Dental Assistant', partTime)).toEqual(['Part-time', 'part']);
+    expect(type('Behavior Technician', partTime | fullTime)).toEqual(['Full-time or part-time', 'full,part']);
+    expect(type('Part-time Behavior Technician', partTime | fullTime)).toEqual(['Part-time', 'part']);
+    expect(type('Data Engineer', fullTime | contract)).toEqual(['Full-time contract', 'contract']);
+    expect(type('Therapist', partTime | contract)).toEqual(['Part-time contract', 'part,contract']);
+    expect(type('Seasonal Sales Associate')).toEqual(['Contract', 'contract']);
+    const both = job({ title: 'Behavior Technician', flags: partTime | fullTime });
+    expect(matches(both, { ...DEFAULT_FILTERS, kinds: ['part'] }, today)).toBe(true);
+    expect(rowHtml(job({ title: 'Cook' }), today, '/')).not.toContain('c-type');
   });
 
   it('escapes everything from job boards', () => {
@@ -292,18 +309,19 @@ describe('review fixes', () => {
       { ...DEFAULT_FILTERS, workplaces: ['remote'] as never, levels: ['mid'] as never, places: ['Dallas, TX'], q: 'nurse', payMin: 100000 },
       { ...DEFAULT_FILTERS, places: ['Plano, TX'], orRemote: true, kinds: ['full'] as never },
     ];
+    jobs.forEach((j, i) => i % 11 === 0 && (j.flags = FLAG.partTime | FLAG.fullTime));
     for (const f of filters) {
       const fast = facetCounts(jobs, f, today);
-      const slow = (facet: 'fields' | 'workplaces' | 'levels' | 'places', key: (j: Job) => string) => {
+      const slow = (facet: 'fields' | 'workplaces' | 'levels' | 'places', key: (j: Job) => string | string[]) => {
         const m = new Map<string, number>();
-        for (const j of jobs) if (matches(j, f, today, facet)) for (const k of facet === 'places' ? [j.place, ...j.otherPlaces].filter(Boolean) : [key(j)]) m.set(k, (m.get(k) ?? 0) + 1);
+        for (const j of jobs) if (matches(j, f, today, facet)) for (const k of facet === 'places' ? [j.place, ...j.otherPlaces].filter(Boolean) : [key(j)].flat()) m.set(k, (m.get(k) ?? 0) + 1);
         return m;
       };
       expect(fast.fields).toEqual(slow('fields', (j) => j.field));
       expect(fast.workplaces).toEqual(slow('workplaces', (j) => wpOf(j)));
       expect(fast.levels).toEqual(slow('levels', (j) => j.level));
       expect(fast.places).toEqual(slow('places', (j) => j.place));
-      expect(fast.kinds).toEqual(slow('kinds' as never, (j) => kindOf(j)));
+      expect(fast.kinds).toEqual(slow('kinds' as never, (j) => kindsOf(j)));
     }
   });
 
