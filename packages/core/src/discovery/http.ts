@@ -51,8 +51,9 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   { hostSuffix: 'teamtailor.com', minIntervalMs: 1000 },
   { hostSuffix: 'applytojob.com', minIntervalMs: 1000 },
   { hostSuffix: 'api.gem.com', minIntervalMs: 1000 },
-  // The same for Hireology.
+  // The same for Hireology and Paylocity.
   { hostSuffix: 'api.hireology.com', minIntervalMs: 1000 },
+  { hostSuffix: 'recruiting.paylocity.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {

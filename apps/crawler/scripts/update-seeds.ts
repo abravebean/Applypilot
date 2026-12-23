@@ -14,7 +14,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CATALOG } from '@applypilot/core/discovery/catalog.ts';
 import { gunzipSync } from 'node:zlib';
-import { blocksFor, CC_DATA, missingCcSystems, seedsFromCdx } from '../src/commoncrawl.ts';
+import { blocksFor, CC_DATA, ccPrefixes, CC_PREFIXES, missingCcSystems, seedsFromCdx } from '../src/commoncrawl.ts';
 import { mergeSeeds, SEED_LISTS, hireologySeeds, seedsFromListings, seedsFromText } from '../src/seeds.ts';
 import { seedKey, type Seed } from '../src/types.ts';
 import { readExclusions } from '../src/store.ts';
@@ -137,7 +137,7 @@ async function commonCrawlSeeds(n: number): Promise<Seed[]> {
     try {
       const idx = await fetch(`${base}/cluster.idx`, { signal: AbortSignal.timeout(600_000) });
       if (!idx.ok) throw new Error(`cluster.idx HTTP ${idx.status}`);
-      const blocks = blocksFor(await idx.text());
+      const blocks = blocksFor(await idx.text(), backfilled.length > 0 ? ccPrefixes(backfilled) : CC_PREFIXES);
       const before = out.length;
       for (const b of blocks) {
         const res = await fetch(`${base}/${b.file}`, { headers: { Range: `bytes=${b.offset}-${b.offset + b.length - 1}` }, signal: AbortSignal.timeout(120_000) });
