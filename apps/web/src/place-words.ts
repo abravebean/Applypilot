@@ -1,0 +1,162 @@
+/**
+ * Job systems add their own words to a place: "Seattle, WA, US, Washington, United States", "New York, NY (HQ), NY, USA",
+ * "US-CA-Menlo Park, California", "Denver, Colorado, United States, AMER". Here each is written the way a person would,
+ * and a line naming several towns becomes those towns.
+ */
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { citiesIn, known } from './place.ts';
+import { statesIn } from '@applypilot/core/config/places.ts';
+
+const CODE_OF = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code]));
+const COUNTRY = /^(?:united states(?: of america)?(?: \(usa?\))?|usa?|u\.s\.(?:a\.?)?|états-unis(?: d['’]amérique)?|estados unidos)$/i;
+const COUNTRY_INSIDE = /united states(?: of america)?|\bu\.?s\.?a?\b\.?/gi;
+/** Said of the office or of the kind of work, which the site shows on its own. */
+const NOTE = /\s*\((?:hybrid(?: workplace| schedule)?|on-?site|in[- ](?:person|office)|hq|headquarters|\d{3,})\)/gi;
+/** "Denver, CO - Hybrid", "Hybrid - San Francisco", "Santa Clara, CA or Remote", "Montgomery, AL - Remote". */
+const NOTE_LAST = /\s*(?:[-–—/|_]|,? or)\s*(?:hybrid|on-?site|in[- ](?:person|office)|(?:fully )?remote)(?=$|,)/gi;
+const NOTE_FIRST = /^(?:hybrid|on-?site|in[- ](?:person|office))\s*[-–—/:]\s*/i;
+/** Another way to say the work is done from home. */
+export const FROM_HOME = /^(?:virtual|virtually|work from home|wfh|home[- ]based|distributed|(?:fully )?remote anywhere|100% remote|anywhere(?: in the (?:us|u\.s\.|usa|united states))?)$/i;
+/** A sales region or an empty ZIP next to a real place. */
+const FILLER = /^(?:amer|namer|noam|na|0{5})$/i;
+const NO_TOWN = /^(?:fully )?(?:remote|hybrid|on-?site|in[- ]person|work from home|wfh)$/i;
+
+/** The state a part of a place is: "TX", "Texas", "TX.", "D.C.", "Dist. of Columbia". */
+function stateOf(part: string): string | undefined {
+  if (/^(?:d\.?c\.?|dist(?:rict|\.) of columbia)$/i.test(part)) return 'DC';
+  const plain = part.replace(/^([A-Z])\. ?([A-Z])\.?$/, '$1$2').replace(/\.$/, '');
+  return plain in STATE_NAMES ? plain : CODE_OF.get(plain.toLowerCase());
+}
+
+/** One letter missing, added or changed. */
+function oneOff(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const rest = (s: string, from: number) => s.slice(from);
+  return rest(a, i + 1) === rest(b, i + 1) || rest(a, i) === rest(b, i + 1) || rest(a, i + 1) === rest(b, i);
+}
+/** "Washinton", "Califonia": a long state name with one letter wrong. */
+const misspelled = (part: string): string | undefined =>
+  part.length < 7 ? undefined : [...CODE_OF.keys()].filter((name) => name.length > 7 && name[0] === part[0]!.toLowerCase()).find((name) => oneOff(part.toLowerCase(), name));
+
+/** "Massachusetts - Boston", "Boston - Massachusetts", "Georgia: Atlanta", "CA - San Diego": the town, then its state. */
+function wideFirst(text: string): string {
+  const [, a, b] = /^([\p{L}. '’]+?)\s*(?:\s[-–—]\s|:\s)\s*([\p{L}. '’]+)$/u.exec(text) ?? [];
+  if (!a || !b || a === 'US') return text;
+  const [state, town] = stateOf(a) && !stateOf(b) ? [stateOf(a)!, b] : stateOf(b) && !stateOf(a) ? [stateOf(b)!, a] : [];
+  return state && town && known(town, state) ? `${town}, ${state}` : text;
+}
+
+const capital = (s: string) => s.replace(/(^|[\s-])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase());
+
+/** "CA - US", "California USA", "CO Office", "California - HQ", "NV 89117": the state, with what was hung on it taken off. */
+function stateAlone(part: string): string | undefined {
+  const bare = part.replace(/\s*(?:[-–]\s*)?(?:\busa?|\boffice|\bhq|\bheadquarters|\b\d{5}(?:-\d{4})?)$/i, '');
+  return bare !== part && stateOf(bare) ? bare : undefined;
+}
+
+function onePlace(raw: string): string {
+  let text = raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim();
+  if (!text || /^(?:hq|headquarters|corporate office)$/i.test(text)) return text;
+  if (FROM_HOME.test(text)) return COUNTRY_INSIDE.test(text) || /\bus\b/i.test(text) ? 'Remote (United States)' : 'Remote';
+  // "US > Arizona > Phoenix"
+  if (/^\S.* > /.test(text)) text = text.split(/\s*>\s*/).reverse().join(', ');
+  // "541-RS-IL-Aurora": a store's number and kind before its town.
+  const store = /^\d{2,4}-[A-Z]{2}-([A-Z]{2})-(\p{L}.+)$/u.exec(text);
+  if (store && store[1]! in STATE_NAMES) return `${store[2]}, ${store[1]}`;
+  const office = /^(.{3,}?)[ -]+(?:corporate |main )?office$/i.exec(text)?.[1];
+  if (office && citiesIn(office).length) text = office;
+  text = wideFirst(text);
+  if (/^remote \([A-Z]{2}\)$/i.test(text) && !/US/.test(text) && !statesIn(text).length) return text;
+  if (/\bremote\b/i.test(text)) {
+    const left = text.replace(COUNTRY_INSIDE, '').replace(/\b(?:fully|remote|worker|employee|based|only|position|wfh|nationwide|anywhere|in|within|the|unspecified|n\/a|100%?)(?!\w)/gi, '').replace(/[^\p{L}\p{N}]+/gu, '');
+    if (!left) return text.search(COUNTRY_INSIDE) >= 0 ? 'Remote (United States)' : 'Remote';
+    // "Remote - CA", "Remote (Georgia)": the state. "Remote (IN)" is India, and `statesIn` knows.
+    const only = /^remote\s*(?:[-–—:,]\s*|\()([^()]+?)\)?$/i.exec(text)?.[1];
+    if (only && stateOf(only) && statesIn(text).length) return STATE_NAMES[stateOf(only)!]!;
+    const place = text.replace(/\s*\((?:fully )?remote\)/gi, '').replace(NOTE_LAST, '').trim();
+    if (/^(?:corporate|field|hq|headquarters)$/i.test(place)) return 'Remote';
+    if (/^(?:global|worldwide|international)$/i.test(place)) return text;
+    // "Texas, USA, Remote", "Remote, United States, California": the state, or the word alone would hide it.
+    const parts = place.split(',').map((p) => p.trim());
+    const other = parts.filter((p) => !/^remote$/i.test(p));
+    if (/\bremote\b/i.test(other.join()) || (other.length < parts.length && !other.some(stateOf))) return text;
+    text = other.join(', ');
+  }
+  text = text.replace(NOTE_FIRST, '').replace(NOTE_LAST, '').replace(/(?<=[A-Za-z]) (?:USA|United States)$/, (us, at: number, all: string) => (/,/.test(all.slice(0, at)) ? `,${us}` : us));
+  text = text.replace(/^Washington,? D\.? ?C\.?$/i, 'Washington, DC').replace(/^sf$/i, 'San Francisco');
+  // "Irving Texas", then "Olathe KS"
+  const [, town, spelledOut] = stateOf(text) ? [] : (/^(\p{Lu}[\p{L}.' -]+?) ([A-Z][a-z]+(?: [A-Z][a-z]+)?)$/u.exec(text) ?? []);
+  if (town && CODE_OF.has(spelledOut!.toLowerCase()) && known(town, stateOf(spelledOut!)!)) text = `${town}, ${stateOf(spelledOut!)}`;
+  text = text.replace(/^(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,3}),? ([A-Z]{2})$/u, (all, name: string, code: string) => (code in STATE_NAMES && known(name, code) ? `${name}, ${code}` : all));
+  let parts = text.split(/,(?![^(]*\))/).map((p) => p.trim()).filter(Boolean);
+  // A street address keeps its ZIP.
+  const street = /\d/.test(parts[0]!.replace(/^0+$/, ''));
+  const saysUs = parts.some((p) => COUNTRY.test(p));
+  // "US-CA-Menlo Park", "US - San Francisco"
+  const led = /^US\s*[-–]\s*(?:([A-Z]{2})\s*[-–]\s*)?(?=\p{Lu}\p{Ll})(?!Remote|Hybrid)(.+)$/u.exec(parts[0]!);
+  if (led && (!led[1] || led[1] in STATE_NAMES)) {
+    parts[0] = led[2]!;
+    if (led[1] && !parts.slice(1).some(stateOf)) parts.splice(1, 0, led[1]);
+  }
+  parts = parts.flatMap((p, i) => {
+    if (parts.length > 1 && (FILLER.test(p) || (!street && /^\d{5}(?:-\d{4})?$/.test(p) && parts.some(stateOf)))) return [];
+    if (i === 0) return parts.length > 1 && !/^(?:corporate|company|global|us|usa|regional|national|world|home|north america)\b/i.test(p) ? [p.replace(/\s*[-–]?\s*\b(?:HQ|headquarters)$/i, '') || p] : [p];
+    const state = street ? undefined : stateAlone(p);
+    if (state) return [state];
+    return [/^(?:[A-Z]\. ?[A-Z]\.?|[A-Z]{2}\.)$/.test(p) && stateOf(p) ? stateOf(p)! : stateOf(p) === 'DC' ? 'DC' : stateOf(p) ? p.replace(/\.$/, '') : saysUs && misspelled(p) ? STATE_NAMES[CODE_OF.get(misspelled(p)!)!]! : p];
+  });
+  const country = parts.find((p) => COUNTRY.test(p));
+  // "Atlanta, Georgia, United States, London, England": more than one place, so nothing here is said twice.
+  const after = parts.slice(parts.findIndex((p) => COUNTRY.test(p)) + 1);
+  if (new Set(parts.slice(1).map(stateOf).filter(Boolean)).size > 1 || (country && parts[0] !== country && after.some((p) => !COUNTRY.test(p) && !stateOf(p) && !/^\d{5}/.test(p)))) return text;
+  const named = parts.filter((p) => !COUNTRY.test(p));
+  if (!named.length) return country ? 'United States' : text;
+  if (/^(?:new york city|nyc)$/i.test(named[0]!)) named[0] = 'New York';
+  // "US, CA, Santa Clara" and "United States, Texas" start from the wide end.
+  if (country && COUNTRY.test(parts[0]!) && named.length === 2 && stateOf(named[0]!) && !stateOf(named[1]!) && !NO_TOWN.test(named[1]!) && !/\d|remote/i.test(named[1]!)) named.reverse();
+  // The first state counts; the same one again in other words does not. The first part is the town, even in "New York, NY".
+  const at = named.findIndex((p, i) => (i > 0 || named.length === 1) && stateOf(p));
+  const state = at < 0 ? undefined : stateOf(named[at]!);
+  const out = named.filter((p, i) => i <= at || !state || stateOf(p) !== state);
+  // "cedar rapids, Iowa", "LIncoln, NE"
+  if (state && at > 0) out[0] = /^[a-z][a-z .'’-]+$/.test(out[0]!) ? capital(out[0]!) : out[0]!.replace(/\b(\p{Lu})(\p{Lu})(?=\p{Ll}{4})/u, (_, a: string, b: string) => a + b.toLowerCase());
+  return [...out, ...(country && !(street && state) ? ['United States'] : [])].join(', ');
+}
+
+/**
+ * "Irvine, CA, Austin, TX", "New York, NY / San Francisco, CA", "Atlanta, Georgia, United States, Austin, Texas": a town
+ * and its state, over and over, is that many places. Anything else is one.
+ */
+function severalIn(text: string): string[] {
+  const parts = text.split(/,|\s\/\s|\s(?:or|and|&)\s/).map((p) => p.trim()).filter((p) => p && !COUNTRY.test(p));
+  if (parts.length < 4 || parts.length % 2) return [text];
+  const towns: string[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const [town, state] = [parts[i]!, stateOf(parts[i + 1]!)];
+    // "California, New Mexico, Florida, Texas" is a list of states.
+    if (!state || !/^\p{Lu}[\p{L} .'’-]+$/u.test(town) || (stateOf(town) && !(stateOf(town) === state || state === 'DC'))) return [text];
+    towns.push(`${town}, ${state}`);
+  }
+  return towns;
+}
+
+/** The same few thousand strings come back on every job, so each is read once. */
+const READ = new Map<string, string[]>();
+
+/** The places one line of a posting names, each as a person writes it. None for a line that names nothing. */
+export function placesIn(raw: string): string[] {
+  let found = READ.get(raw);
+  if (!found) {
+    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(cleanLocation(p))).filter(Boolean);
+    const towns = pieces.filter((p) => !NO_TOWN.test(p) && p !== 'United States');
+    const kept = towns.length ? towns : pieces.length > 1 && pieces.includes('United States') ? ['United States'] : pieces;
+    // "Chicago", "Los Angeles, United States": a city that needs no more said gets its state. In a list of states, New York is one.
+    const states = kept.some((p) => p !== 'New York' && stateOf(p.replace(/, United States$/, '')));
+    found = [...new Set(kept.map((p) => (states || !/^[^,]+(?:, United States)?$/.test(p) ? p : (citiesIn(p).find((c) => c.startsWith(`${p.split(',')[0]},`)) ?? p))))];
+    READ.set(raw, found);
+  }
+  return found;
+}

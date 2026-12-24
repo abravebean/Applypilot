@@ -40,7 +40,7 @@ function memoOf<V>(fn: (k: string) => V): (k: string) => V {
     return seen.get(k)!;
   };
 }
-const known = (city: string, state: string) => (!NOT_CITY.test(city) || /^key west$/i.test(city)) && spotOf(CITIES, `${city}, ${state}`) !== undefined;
+export const known = (city: string, state: string) => (!NOT_CITY.test(city) || /^key west$/i.test(city)) && spotOf(CITIES, `${city}, ${state}`) !== undefined;
 
 function placesInPart(part: string): string[] {
   const text = part

@@ -110,6 +110,8 @@ const NOTHING = /^(?:[-–—._*]+|blank|n\/a|any|tbd|tba|none|null|undefined|un
 
 /** "San Carlos, California, California, United States" → "San Carlos, California, United States"; trims stray spaces. */
 export function cleanLocation(raw: string): string {
+  // Several places in one line are each cleaned: "Houston, TX, US; Dallas, TX, US" names Texas twice for a reason.
+  if (raw.includes(';')) return [...new Set(raw.split(';').map(cleanLocation).filter(Boolean))].join('; ');
   // A TV station's name before its city: "WPMT-TV Harrisburg".
   raw = raw.replace(/^[KW][A-Z]{2,3}(?:[- ](?:TV|AM|FM))+ (?=\p{Lu})/u, '');
   // Some boards add the map point: "Nashville, TN 37201", then "36.164952659" and "-86.77738413".
@@ -118,6 +120,8 @@ export function cleanLocation(raw: string): string {
   for (const p of parts) {
     if (NOTHING.test(p) || (parts.length === 1 && /^(?:other|na)(?:\s*\(hybrid\))?$/i.test(p))) continue;
     const prev = out[out.length - 1];
+    // The city and the state of New York share their name; dropping one would leave only the state.
+    if (p === 'New York' && out.length === 1 && prev === 'New York') { out.push('NY'); continue; }
     // A part said again anywhere ("San Mateo, California, United States, California, United States").
     if (out.some((o) => o.toLowerCase() === p.toLowerCase())) continue;
     // "CA, California": a state code followed by its own name says it twice.

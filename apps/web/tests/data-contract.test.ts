@@ -50,7 +50,7 @@ describe('data other programs read', () => {
     expect(without.length).toBeGreaterThan(0);
     const row = index.jobs.find((r) => r[1] === 'QA Analyst')!;
     expect(await json(`d/${row[0]}.json`)).toMatchObject({
-      id: row[0], title: 'QA Analyst', company: 'Acme Software', url: 'https://jobs.lever.co/acme/qa', ats: 'lever', locations: ['Hybrid - Chicago, IL'], country: 'us', workplace: 'hybrid', description: expect.stringContaining('Playwright'),
+      id: row[0], title: 'QA Analyst', company: 'Acme Software', url: 'https://jobs.lever.co/acme/qa', ats: 'lever', locations: ['Chicago, IL'], country: 'us', workplace: 'hybrid', description: expect.stringContaining('Playwright'),
     });
   });
 

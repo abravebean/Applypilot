@@ -1,4 +1,4 @@
-import { namesUs } from '@applypilot/core/config/places.ts';
+import { countryOf, namesUs, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { cityAbroad } from './place.ts';
@@ -44,10 +44,28 @@ export function abroadByText(locations: readonly string[], description: string):
   return namesPlace(locations) && ELSEWHERE.test(description);
 }
 
+/** Counties, regions and towns with no namesake in the US, on boards that leave the country out. */
+const REGIONS_ABROAD =
+  /\b(?:(?:oxford|cambridge|buckingham|hertford|bedford|northampton|leicester|nottingham|derby|stafford|shrop|warwick|worcester|gloucester|wilt|lanca|york)shire|(?:west|east) sussex|greater manchester|merseyside|tyne and wear|viet nam|selangor|castries|gros islet|ciudad ju[aá]rez|glasgow city)\b|,\s*cornwall$|^(?:nz|apj|asia|panama)$/i;
+/** "Mapping Driver in Lasalle, France", "Product Quality Manager, Thailand": the title names the country the place leaves out. */
+const TITLE_COUNTRY = /(?:\bin [^,(]+,|,| - | – )\s*([A-Z][\p{L} ]+?)(?:\s*\([^)]*\))?\s*$/u;
+export function placesAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'description'>): boolean {
+  if (saysUs(raw.description)) return false;
+  if (raw.locations.some((l) => REGIONS_ABROAD.test(l.replace(/\s*\((?:hybrid|remote)\)$/i, '')))) return true;
+  const country = TITLE_COUNTRY.exec(raw.title.replace(/\s*\([^)]*\)\s*$/, ''))?.[1];
+  return country !== undefined && countryOf([country]) === 'intl';
+}
+
 /** "Elektriker*in (m/w/d)": the letters German law asks for in a job title. No US employer writes them. */
 const GERMAN_FORM = /\((?:[mwfdx]|gn|div)(?:\s*[/|,*]\s*(?:[mwfdx]|gn|div)){1,3}\)|\ball genders\b|\(gn\)/i;
 /** A German title over a German text, whatever the place seems to say: "Kassel (DE)" is not in Delaware. */
 export const germanJob = (raw: Pick<IndexedJob, 'title' | 'description'>): boolean => GERMAN_FORM.test(raw.title) && raw.description !== '' && !isEnglish(raw.description);
+
+/** "SDR (Contract, Remote within South Africa)" listed under "United States": remote, for people somewhere else. */
+export function remoteAbroad(title: string, locations: readonly string[]): boolean {
+  const from = /\bremote\b\s*(?:[,:–—-]|within|in|from)\s*([^()|]+)/i.exec(title)?.[1];
+  return Boolean(from) && locations.every((l) => !statesIn(l).length) && countryOf([from!]) === 'intl';
+}
 
 /** The employer's board is one country's ("JD Sports Netherlands"), or the title is, on a job whose place doesn't say. */
 const BOARD_OF = /(?:^|[\s/(])(?:the )?(?:netherlands|nederland|deutschland|germany|united kingdom|uk|ireland|france|belgium|denmark|sweden|norway|switzerland|austria|spain|italy|poland|canada|australia|new zealand|india|singapore|philippines|japan)\)?$/i;

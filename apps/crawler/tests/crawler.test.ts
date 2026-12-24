@@ -384,6 +384,8 @@ describe('real-data fixes', () => {
     expect(cleanLocation('Kansas City')).toBe('Kansas City');
     expect(cleanLocation('Nashville, TN 37201\n36.164952659\n-86.77738413')).toBe('Nashville, TN 37201');
     expect(cleanLocation('Nashville, TN 37201, 36.164952659, -86.77738413')).toBe('Nashville, TN 37201');
+    expect(cleanLocation('Houston, TX, US; Dallas, TX, US')).toBe('Houston, TX, US; Dallas, TX, US');
+    expect(cleanLocation('New York, New York, United States')).toBe('New York, NY, United States');
     expect(cleanLocation('San Francisco , California')).toBe('San Francisco, California');
     expect(cleanLocation('San Mateo, California, United States, California, United States')).toBe('San Mateo, California, United States');
     expect(cleanLocation('San Carlos, CA, California, United States')).toBe('San Carlos, CA, United States');
