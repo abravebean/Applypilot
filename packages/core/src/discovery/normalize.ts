@@ -243,6 +243,7 @@ export function extractYearsRequired(text: string): number | null {
   const plain: number[] = [];
   const byDegree: Array<{ n: number; degree: string }> = [];
   const read = (part: string) => {
+    if (!/y(?:ea)?r/i.test(part)) return; // most lines, and the three patterns below are slow
     const found = new Map<number, { n: number; end: number }>();
     for (const re of [YEARS, YEARS_OF_WORK, YEARS_AFTER]) {
       for (const m of part.matchAll(re)) {

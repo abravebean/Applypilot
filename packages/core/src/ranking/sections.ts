@@ -204,7 +204,14 @@ const OF_THE_JOB = /\b(this (role|position|job|person)|the (role|position|ideal)
  * "Requirements: ..."): a paragraph about the company stays out whole, while a one-paragraph posting keeps the
  * requirement written before its pay and benefits.
  */
-export function askLines(description: string, company = '', keep: { preferred?: boolean } = {}): AskLine[] {
+export function askLines(description: string, company = '', keep: { preferred?: boolean } = {}): readonly AskLine[] {
+  const key = `${company}\n${keep.preferred !== false}`;
+  if (lastAsked?.description !== description || lastAsked.key !== key) lastAsked = { description, key, lines: readAsks(description, company, keep) };
+  return lastAsked.lines;
+}
+let lastAsked: { description: string; key: string; lines: readonly AskLine[] } | null = null;
+
+function readAsks(description: string, company: string, keep: { preferred?: boolean }): AskLine[] {
   const lines = partLines(description);
   const has = (p: PostingPart) => lines.some((l) => l.part === p);
   const headed = has('duties') || has('required');
@@ -351,7 +358,15 @@ export function classifyLines(description: string): DescriptionLine[] {
   return partLines(description).map(({ text, context }) => ({ text, context }));
 }
 
-function partLines(description: string): PartLine[] {
+/** The last posting read: its skills, its years and its flags each start from the same lines. */
+let lastRead: { description: string; lines: readonly PartLine[] } | null = null;
+
+function partLines(description: string): readonly PartLine[] {
+  if (lastRead?.description !== description) lastRead = { description, lines: readParts(description) };
+  return lastRead.lines;
+}
+
+function readParts(description: string): PartLine[] {
   const out: PartLine[] = [];
   let part: PostingPart = 'opening';
   // The context a line has for the other readers (blockers, years): a fact about the opening keeps the one before it.

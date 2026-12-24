@@ -22,9 +22,10 @@ import { FLAG, postingFlags, type Job } from './shared.ts';
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
   // The index keeps only the first few kinds of work (encodeIndex); the job's own file keeps all.
-  const weight = askedSkills(raw.title, raw.description, [], raw.company);
+  const found = postingSkills(raw.title, raw.description, raw.company);
+  const weight = askedSkills(raw.title, raw.description, [], raw.company, new Set(found));
   const rank = (s: string) => (SKILL_KIND.get(s) === 'practice' ? 0 : 2) + (weight.get(s) ?? 0);
-  return postingSkills(raw.title, raw.description, raw.company).sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
+  return found.sort((a, b) => rank(b) - rank(a) || (a < b ? -1 : 1));
 }
 
 /** Systems that give pay as its own field, which wins over the text: what was saved from them stands. */
