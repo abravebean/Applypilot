@@ -82,9 +82,10 @@ describe('searching by a skill', () => {
   it('jobs found only by a skill come after the ones whose title matched, however fresh', () => {
     const f = { ...DEFAULT_FILTERS, q: 'forklift' };
     expect(sortJobs([asksForklift, forkliftTitle], f, today).map((j) => j.id)).toEqual(['op', 'wh']);
-    // With a resume, the match score leads: a strong fit found by skill can pass a weak title match.
+    // A resume ranks jobs within what was searched for; it does not put another job above the one asked for.
     const score = (j: Job) => (j.id === 'wh' ? 95 : 40);
-    expect(sortJobs([forkliftTitle, asksForklift], f, today, score).map((j) => j.id)).toEqual(['wh', 'op']);
+    expect(sortJobs([forkliftTitle, asksForklift], f, today, score).map((j) => j.id)).toEqual(['op', 'wh']);
+    for (const sort of ['match', 'new', 'pay'] as const) expect(sortJobs([asksForklift, forkliftTitle], { ...f, sort }, today, score).map((j) => j.id)).toEqual(['op', 'wh']);
   });
 
   it('the filter counts include them', () => {

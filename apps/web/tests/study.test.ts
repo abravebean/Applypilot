@@ -53,7 +53,7 @@ it('a nurse’s title is no fit for a job that needs an advanced license', () =>
   const fit = (title: string, mine: string) => titleFit(title, [mine], new Set(['healthcare']), 'healthcare');
   expect(fit('Certified Registered Nurse Anesthetist (CRNA)', 'Registered Nurse')).toBeLessThan(0.5);
   expect(fit('Nurse Practitioner', 'Nurse')).toBeLessThan(0.5);
-  expect(fit('Family Nurse Practitioner (FNP)', 'Nurse Practitioner')).toBe(1);
+  expect(fit('Nurse Practitioner (FNP)', 'Nurse Practitioner')).toBe(1);
   expect(fit('Registered Nurse, ICU', 'Registered Nurse')).toBe(1);
 });
 

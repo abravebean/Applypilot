@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '@applypilot/crawler/src/types.ts';
-import { fullMatch, profileFromDraft, quickMatch, titleFit, type MatchProfile } from '../src/match.ts';
+import { fullMatch, profileFromDraft, quickMatch, titleFit, whyFits, type MatchProfile } from '../src/match.ts';
 import type { Tracked } from '../src/client/local.ts';
 import { trackedCsv } from '../src/export.ts';
 import { rowHtml } from '../src/render.ts';
@@ -249,9 +249,22 @@ describe('matching', () => {
     expect(titleFit('Clinical Pharmacist', nurse.titles, new Set(['healthcare']), 'healthcare')).toBe(0.35);
     // Finance is one kind of work, healthcare many: being in the same field says more there.
     expect(titleFit('Payroll Specialist', ['Staff Accountant'], new Set(['finance']), 'finance')).toBe(0.6);
+    // The title held now counts most; a narrower job, a client's name and another line of work count less.
+    const ops = (t: string, field: Field = 'operations') => titleFit(t, ['Operations Manager'], new Set(['operations']), field);
+    expect(ops('Operations Manager')).toBe(1);
+    expect(ops('Regional Operations Manager')).toBeGreaterThan(ops('Recruiting Operations Manager', 'people'));
+    expect(ops('Manager, Benefits | Operations', 'people')).toBeLessThan(0.7);
+    expect(titleFit('Line Cook', ['Warehouse Associate', 'Line Cook'], new Set(['trades', 'hospitality']), 'hospitality')).toBeLessThan(1);
     expect(titleFit('Human Resources Generalist', ['HR Generalist'], new Set(['people']), 'people')).toBe(1);
     expect(titleFit('ICU RN', ['Registered Nurse'], new Set(['healthcare']), 'healthcare')).toBeGreaterThan(0.6);
     expect(titleFit('Software Engineer', nurse.titles, new Set(['healthcare']), 'software')).toBe(0);
+  });
+
+  it('why a job fits, in one line of true facts', () => {
+    const p: MatchProfile = { ...nurse, titles: ['Data Analyst'], skillItems: ['Excel', 'PostgreSQL'], skills: ['excel', 'postgresql'], years: 3 };
+    expect(whyFits(job({ title: 'Senior Data Analyst', field: 'data', skills: ['excel', 'sql', 'tableau'], yearsMin: 5 }), p)).toBe('Your kind of job · 1 of 3 skills: excel · wants 5+ years');
+    expect(whyFits(job({ title: 'Line Cook', field: 'hospitality', skills: ['cooking'], yearsMin: 1 }), p)).toBe('0 of 1 skill');
+    expect(whyFits(job({ title: 'Data Analyst', field: 'data', skills: [], yearsMin: null }), p)).toBe('Your kind of job');
   });
 
   it('sharing only "technician" or "worker" is not the same work; another name for the job is', () => {
