@@ -15,7 +15,7 @@ import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByText, settleAbroad } from './abroad.ts';
-import { citiesIn } from './place.ts';
+import { citiesIn, withState } from './place.ts';
 import { FLAG, postingFlags, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -44,14 +44,14 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
 export function toJob(raw: IndexedJob, day: string): Job {
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
-  const locations = raw.locations.map(cleanLocation).filter(Boolean);
+  const locations = [...new Set(raw.locations.map((l) => withState(cleanLocation(l), raw.description)).filter(Boolean))];
   const named = countryOf(locations);
   const country = named === 'unknown' && abroadByText(locations, raw.description) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
   const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : payOf(raw), field: fieldOf(raw.title), level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
-  const location = (j.country === 'mixed' ? j.locations.find((l) => statesIn(l).length > 0) : undefined) ?? j.locations[0] ?? '';
+  const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(location)[0] ?? '';
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);

@@ -32,11 +32,16 @@ describe('jobs abroad whose place names no country', () => {
     expect([['Cairo'], ['Remote', 'Wien'], ['東京都中央区']].map(namesPlace)).toEqual([true, true, true]);
   });
 
-  it('the rest of the employer’s jobs settle a bare city; one US job keeps them all', async () => {
+  it('the rest of the employer’s jobs settle a bare city', async () => {
     expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt']), raw('3', ['Remote']))).toEqual(['intl', 'intl', 'unknown']);
-    expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt']), raw('3', ['Austin, TX']))).toEqual(['unknown', 'intl', 'us']);
+    expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt']), raw('3', ['Austin, TX']))).toEqual(['intl', 'intl', 'us']);
+    // Only US jobs there: this Cairo may well be the one in Georgia. No jobs to go by: the far larger city.
+    expect(await countries(raw('1', ['Cairo']), raw('3', ['Austin, TX']))).toEqual(['unknown', 'us']);
+    expect(await countries(raw('1', ['Cairo']))).toEqual(['intl']);
+    // One US job keeps a name that is not clearly abroad.
+    expect(await countries(raw('1', ['Millfield']), raw('2', ['Giza, Egypt']), raw('3', ['Austin, TX']))).toEqual(['unknown', 'intl', 'us']);
     expect(await countries(raw('1', ['Cairo'], `${FILL} We offer a 401(k).`), raw('2', ['Giza, Egypt']))).toEqual(['unknown', 'intl']);
-    expect(await countries(raw('1', ['Cairo']), raw('2', ['Giza, Egypt'], '', { board: 'greenhouse:other' }))).toEqual(['unknown', 'intl']);
+    expect(await countries(raw('1', ['Millfield']), raw('2', ['Giza, Egypt'], '', { board: 'greenhouse:other' }))).toEqual(['unknown', 'intl']);
     const [job] = await toJobs([raw('1', ['Cairo']), raw('2', ['Giza, Egypt'])], '2026-12-23');
     expect(job!.pay).toBeNull();
   });

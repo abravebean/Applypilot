@@ -4,9 +4,9 @@
  * search for that city. Used by the build only: it reads the city list from disk.
  */
 import { readFileSync } from 'node:fs';
-import { statesIn } from '@applypilot/core/config/places.ts';
+import { countryOf, namesUs, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { cityKey, readCities, spotOf, type CityFile } from './near.ts';
+import { cityKey, milesBetween, readCities, spotOf, type CityFile } from './near.ts';
 
 const CITIES = readCities(JSON.parse(readFileSync(new URL('../data/us-cities.json', import.meta.url), 'utf8')) as CityFile);
 const CODE = new Map(Object.entries(STATE_NAMES).flatMap(([code, name]) => [[code.toLowerCase(), code], [name.toLowerCase(), code]] as Array<[string, string]>));
@@ -18,7 +18,7 @@ const NOT_CITY = /\b(?:remote|hybrid|on-?site|in-?office|home|virtual|anywhere|n
 
 /** One spelling: "AUSTIN" and "Austin", "Saint Louis" and "St. Louis", "New York City" and "New York". */
 function spelled(city: string, state: string): string {
-  const alias = state === 'NY' ? ALIAS[cityKey(city)] : undefined;
+  const alias = state === 'NY' ? ALIAS[cityKey(city)] : state === 'CA' && /^sf$/i.test(city) ? 'San Francisco, CA' : undefined;
   if (alias) return alias;
   let c = city.replace(/\s+/g, ' ').trim();
   if (c === c.toUpperCase() || c === c.toLowerCase()) c = c.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
@@ -28,12 +28,12 @@ function spelled(city: string, state: string): string {
 
 /** "1616 Camden Rd Charlotte": the city at the end of a street address. */
 function cityOf(text: string, state: string): string {
-  if (!/^\d/.test(text) || known(text, state)) return text;
+  if (!/^\d|\b(?:suite|ste|street|avenue|road|boulevard|blvd|hwy|highway)\b/i.test(text) || known(text, state)) return text;
   const words = text.split(' ');
-  return [3, 2, 1].map((n) => words.slice(-n).join(' ')).find((c) => words.length > 3 && known(c, state)) ?? text;
+  return [3, 2, 1].map((n) => words.slice(-n).join(' ')).find((c) => words.length > 2 && c !== text && known(c, state)) ?? text;
 }
 
-const known = (city: string, state: string) => !NOT_CITY.test(city) && spotOf(CITIES, `${city}, ${state}`) !== undefined;
+const known = (city: string, state: string) => (!NOT_CITY.test(city) || /^key west$/i.test(city)) && spotOf(CITIES, `${city}, ${state}`) !== undefined;
 
 function placesInPart(part: string): string[] {
   const text = part
@@ -42,8 +42,12 @@ function placesInPart(part: string): string[] {
     .replace(/\bWashington,?\s*(?:DC\b|Dist(?:rict|\.) of Columbia)/gi, 'Washington, DC')
     .replace(/^District of Columbia\b/i, 'Washington, DC')
     .replace(/\s+(?:HQ|Headquarters|Office)\b/gi, '')
+    // A region named after its city: "Greater Boston Area", "San Francisco Bay Area", "Chicago Metro Area".
+    .replace(/\bGreater (?=[A-Z])/g, '')
+    .replace(/(?<=[a-z]{2,}) (?:Bay|Metro|Metropolitan)? ?Area\b/gi, '')
     .replace(/\s*>\s*/g, ', ')
-    .replace(/\b\d{5}(?:-\d{4})?\b/g, ' ')
+    // The ZIP code; five digits at the start are a house number.
+    .replace(/(?<=\S.*)\b\d{5}(?:-\d{4})?\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const bits = text.split(',').map((b) => b.trim()).filter(Boolean);
@@ -75,11 +79,13 @@ function placesInPart(part: string): string[] {
   for (const bit of bits.flatMap((b) => [b, ...b.split(/\s*[-–—/:]\s*/)])) {
     const words = bit.split(' ');
     const city = CODE.get(words.at(-1)!.toLowerCase()) === state && words.length > 1 ? words.slice(0, -1).join(' ') : bit;
+    if (state === 'CA' && /^sf$/i.test(city)) return [spelled(city, state)];
     if (state === 'NY' && ALIAS[cityKey(city)]) return [ALIAS[cityKey(city)]!];
     // "New York" alone is the city on job boards; any other state's name alone is the state.
     if (CODE.has(city.toLowerCase()) && !(state === 'NY' && /^new york$/i.test(city))) continue;
     if (known(city, state)) return [spelled(city, state)];
   }
+  if (/\barea\b/i.test(part)) return [];
   // A place the list doesn't have, plainly written: "Research Triangle Park, NC", but not "West Texas, TX".
   const plain = /^([A-Za-z .'’-]{2,40}?),\s*([A-Za-z ]+?)(?:,|$)/.exec(text);
   if (!plain || CODE.get(plain[2]!.toLowerCase()) !== state) return [];
@@ -94,8 +100,88 @@ const READ = new Map<string, string[]>();
 export function citiesIn(location: string): string[] {
   let found = READ.get(location);
   if (!found) {
-    found = [...new Set(location.split(/[;|•]|\s\/\s|\s(?:or|and|&)\s/).flatMap(placesInPart))];
+    const read = (text: string) => [...new Set(text.split(/[;|•]|\s\/\s|\s(?:or|and|&)\s/).flatMap(placesInPart))];
+    found = read(location);
+    // The city may be only in brackets: "Hybrid (Burbank, CA)".
+    if (!found.length) found = read([...location.matchAll(/\(([^()]+, ?[A-Z]{2})\)/g)].map((m) => m[1]).join(';'));
     READ.set(location, found);
   }
   return found;
 }
+
+/** Which state a city is in when a posting leaves it out (made by scripts/city-states.cjs). */
+const STATE_OF = JSON.parse(readFileSync(new URL('../data/city-states.json', import.meta.url), 'utf8')) as { likely: CityFile; anywhere: CityFile; counties: CityFile; abroad: string };
+/** City names to the states they are in: every state with a sizable one, and the one state of a name that needs no more said. */
+const byName = (file: CityFile) => {
+  const states = new Map<string, string[]>();
+  for (const [state, names] of Object.entries(file)) for (const n of names.split(';')) states.set(n, [...(states.get(n) ?? []), state]);
+  return states;
+};
+const LIKELY = byName(STATE_OF.likely);
+const ANYWHERE = byName(STATE_OF.anywhere);
+const only = (states: string[] | undefined): string | undefined => (states?.length === 1 ? states[0] : undefined);
+const COUNTIES = readCities(STATE_OF.counties);
+/** From the middle of a county to a city in it, at most. */
+const COUNTY_MILES = 60;
+const ABROAD = new Set(STATE_OF.abroad.split(';'));
+/** Large cities whose name alone says something else on a job board. */
+const OTHER_MEANING = new Set(['mobile', 'normal', 'union', 'uptown', 'paradise', 'plantation', 'central city', 'financial district', 'south shore', 'near north side']);
+
+/** The state of "Manhasset, Nassau" (a city and its county), when only one state has both. */
+function stateWithCounty(city: string, county: string): string | undefined {
+  const name = cityKey(county.replace(/ county$/i, ''));
+  const states = Object.keys(STATE_OF.counties).filter((state) => COUNTIES.has(`${name}, ${state}`) && known(city, state));
+  if (states.length < 2) return states[0];
+  const near = states.filter((state) => milesBetween(COUNTIES.get(`${name}, ${state}`)!, spotOf(CITIES, `${city}, ${state}`)!) < COUNTY_MILES);
+  return near.length === 1 ? near[0] : undefined;
+}
+
+const NAMED_STATE = new RegExp(`\\b(${Object.values(STATE_NAMES).join('|')})\\b`, 'g');
+/** The state the posting's text gives a city: "our Columbus, OH store", or the only one of its states that is named. */
+function stateInText(city: string, text: string): string | undefined {
+  if (!text || !/^[A-Za-z][A-Za-z .'’-]{2,30}$/.test(city)) return undefined;
+  const written = new RegExp(`\\b${city.replace(/\./g, '\\.')},? ([A-Z]{2}\\b|[A-Z][a-z]+(?: [A-Z][a-z]+)?)`).exec(text)?.[1];
+  const state = written && (CODE.get(written.toLowerCase()) ?? CODE.get(written.split(' ')[0]!.toLowerCase()));
+  const likely = LIKELY.get(cityKey(city)) ?? [];
+  // "Offices in Geneva, Washington and Boston" is a list of cities.
+  if (state && known(city, state) && (likely.includes(state) || !/^(?:Washington|New York)/.test(written))) return state;
+  if (ABROAD.has(cityKey(city))) return undefined;
+  // A long list of states is the fine print on pay, not where the job is.
+  const named = [...new Set([...text.matchAll(NAMED_STATE)].map((m) => CODE.get(m[1]!.toLowerCase())!))];
+  const fit = named.length > 3 ? [] : named.filter((s) => likely.includes(s));
+  return fit.length === 1 ? fit[0] : undefined;
+}
+
+/**
+ * A US place written without its state, or with it in small letters, as "Manhasset, NY". Some job systems send
+ * "Manhasset, Nassau, United States" or "Spokane, United States", and those jobs were missing from every search for
+ * their state and city. A name that means one place is settled by itself, and "Columbus" or "Springfield" only by the
+ * posting's own words (`text`): "Columbus, Ohio" written there, or one of its states and few others.
+ */
+export function withState(location: string, text = ''): string {
+  if (location.includes(';')) return location.split(/\s*;\s*/).map((l) => withState(l, text)).join('; ');
+  if (/[|•]/.test(location) || statesIn(location).length) return location;
+  const mode = /\s\((?:hybrid|remote|on-?site)\)$/i.exec(location)?.[0] ?? '';
+  const said = location.slice(0, location.length - mode.length).trim();
+  const code = /^([A-Z]{2})(?:[ -]+(?:office|area|metro|market|hq))?$/i.exec(said)?.[1];
+  // "GA", "MD": also the codes of countries, so the posting has to say it is in the US.
+  if (code && CODE.has(code.toLowerCase()) && code === code.toUpperCase()) return namesUs(text) || new RegExp(`\\b${STATE_NAMES[code]}\\b`).test(text) ? `${code}, United States${mode}` : location;
+  // "AZ_Mesa_HQ"
+  const joined = /^([A-Z]{2})_([A-Za-z. ]+?)(?:_.*)?$/.exec(said);
+  if (joined && known(joined[2]!, joined[1]!)) return `${spelled(joined[2]!, joined[1]!)}${mode}`;
+  // "El paso tx", "Pewaukee, Wi"
+  const small = /^([A-Za-z .'’-]+?),? ([A-Za-z]{2})$/.exec(said);
+  if (small && known(small[1]!, small[2]!.toUpperCase())) return `${spelled(small[1]!.toLowerCase(), small[2]!.toUpperCase())}${mode}`;
+  const saidUs = /,\s*(?:united states(?: of america)?|usa?|u\.s\.a?\.?)$/i.exec(said);
+  const bits = (saidUs ? said.slice(0, saidUs.index) : said).split(',').map((b) => b.trim());
+  const city = bits[0]!;
+  if (!saidUs && countryOf([said]) !== 'unknown') return location;
+  if (bits.length > 2 || NOT_CITY.test(city) || CODE.has(city.toLowerCase()) || OTHER_MEANING.has(cityKey(city))) return location;
+  // "Southampton, Hampshire" is in England: a county counts only next to "United States", or called a county.
+  if (bits.length === 2 && !saidUs && !/ county$/i.test(bits[1]!)) return location;
+  const state = bits.length === 2 ? stateWithCounty(city, bits[1]!) : (stateInText(city, text) ?? only((saidUs ? LIKELY : ANYWHERE).get(cityKey(city))));
+  return state ? `${spelled(city, state)}${mode}` : location;
+}
+
+/** A place with no country whose name belongs to a much larger city abroad: "Bristol", "Oxford", "Liverpool, Merseyside". */
+export const cityAbroad = (location: string): boolean => countryOf([location]) === 'unknown' && !namesUs(location) && ABROAD.has(cityKey(location.replace(/\s*\([^)]*\)/g, '').split(',')[0]!));

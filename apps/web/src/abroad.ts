@@ -1,6 +1,7 @@
 import { namesUs } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
+import { cityAbroad } from './place.ts';
 import type { Job } from './shared.ts';
 
 /**
@@ -44,7 +45,8 @@ export function abroadByText(locations: readonly string[], description: string):
 }
 
 /**
- * An employer with jobs known to be abroad and none known to be in the US: its unplaced cities are abroad too.
+ * An employer with jobs known to be abroad and none known to be in the US: its unplaced cities are abroad too, and so
+ * is a city whose name belongs to a much larger one abroad, unless all the employer's known jobs are in the US.
  * Changes the jobs in place. A "$" on a job abroad is rarely US dollars, so its pay goes.
  */
 export function settleAbroad(jobs: readonly Job[], raws: readonly IndexedJob[]): void {
@@ -64,7 +66,8 @@ export function settleAbroad(jobs: readonly Job[], raws: readonly IndexedJob[]):
   jobs.forEach((j, i) => {
     const raw = raws[i]!;
     const n = boards.get(raw.board)!;
-    if (j.country !== 'unknown' || n.us || !n.abroad || !namesPlace(raw.locations) || saysUs(raw.description)) return;
-    abroad(i);
+    if (j.country !== 'unknown' || !namesPlace(raw.locations) || saysUs(raw.description)) return;
+    // "Oxford" at an employer with only US jobs is more likely a small US town.
+    if (n.us ? n.abroad && raw.locations.every(cityAbroad) : n.abroad || raw.locations.every(cityAbroad)) abroad(i);
   });
 }

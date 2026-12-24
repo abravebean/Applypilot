@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citiesIn } from '../src/place.ts';
+import { citiesIn, cityAbroad, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -37,12 +37,70 @@ const READ: Array<[string, string[]]> = [
   ['Mountain View, California; San Francisco, California', ['Mountain View, CA', 'San Francisco, CA']],
   ['Boston, MA, Cambridge, MA', ['Boston, MA', 'Cambridge, MA']],
   ['Austin, TX or Dallas, TX', ['Austin, TX', 'Dallas, TX']],
+  ['Key West, FL', ['Key West, FL']],
+  ['San Francisco Bay Area, California, United States', ['San Francisco, CA']],
+  ['SF Bay Area, California, United States', ['San Francisco, CA']],
+  ['Greater Boston Area', ['Boston, MA']],
+  ['Greater Houston, Texas, United States', ['Houston, TX']],
+  ['Hybrid (Burbank, CA)', ['Burbank, CA']],
+  ['The Mather (Tysons, VA)', ['Tysons, VA']],
+  ['13755 N Dale Mabry Hwy Tampa FL 33618', ['Tampa, FL']],
+  ['4 Nickerson Street, Suite 300 Seattle, WA 98109', ['Seattle, WA']],
   ['London, United Kingdom; New York, NY, United States; Singapore', ['New York, NY']],
 ];
-const NONE = ['Texas', 'Washington', 'Remote, TX', 'Remote, California, United States', 'Remote - US', 'United States, CA', 'Multiple Locations, CT', 'United States', 'All of New York State', 'West Texas, TX', 'Northern California', 'Bay Area', 'Portland', 'Kansas City', 'Athens', 'Toronto, ON', 'Paris, France', 'Tbilisi, Georgia', 'Perth, WA, Australia', 'Vancouver, British Columbia', ''];
+const NONE = ['Lakes Area, MN', 'Várzea Grande, MT, Brazil', 'Tijuana, Baja California', 'Waltham Forest', 'Texas', 'Washington', 'Remote, TX', 'Remote, California, United States', 'Remote - US', 'United States, CA', 'Multiple Locations, CT', 'United States', 'All of New York State', 'West Texas, TX', 'Northern California', 'Bay Area', 'Portland', 'Kansas City', 'Athens', 'Toronto, ON', 'Paris, France', 'Tbilisi, Georgia', 'Perth, WA, Australia', 'Vancouver, British Columbia', ''];
 
 describe('the city a posting names', () => {
   it.each(READ)('%s', (location, cities) => expect(citiesIn(location)).toEqual(cities));
   // A state, a region or a name many states have is not guessed at.
   it.each(NONE)('no city: %s', (location) => expect(citiesIn(location)).toEqual([]));
+});
+
+/** Places written without a state, and what the posting's text says. */
+const SETTLED: Array<[place: string, text: string, read: string]> = [
+  ['Manhasset, Nassau, United States', '', 'Manhasset, NY'],
+  ['Huntington, Suffolk, United States', '', 'Huntington, NY'],
+  ['Danbury, Fairfield, United States', '', 'Danbury, CT'],
+  ['Lewisburg, Union, United States', '', 'Lewisburg, PA'],
+  ['Spokane, United States', '', 'Spokane, WA'],
+  ['Boulder, United States (hybrid)', '', 'Boulder, CO (hybrid)'],
+  ['Ardmore, United States', 'Our office in Ardmore, PA is open.', 'Ardmore, PA'],
+  ['El paso tx', '', 'El Paso, TX'],
+  ['Suwanee, Ga', '', 'Suwanee, GA'],
+  ['AZ_Mesa_HQ', '', 'Mesa, AZ'],
+  ['Columbus', 'You will run our Columbus, Ohio store.', 'Columbus, OH'],
+  ['Portland', 'A store in Portland, Maine.', 'Portland, ME'],
+  ['Kansas City', 'We build homes across Missouri.', 'Kansas City, MO'],
+  ['Asheville; Headquarters', '', 'Asheville, NC; Headquarters'],
+  ['GA', 'You must be able to work in the United States.', 'GA, United States'],
+  ['NY office', 'Our New York team is growing.', 'NY, United States'],
+];
+/** Nothing certain to add. */
+const AS_WRITTEN: Array<[place: string, text: string]> = [
+  ['Columbus', ''],
+  ['Springfield, United States', ''],
+  ['Portland', 'Pay in California, Colorado, Oregon and New York: $20 to $25 an hour.'],
+  ['GA', ''],
+  ['Mobile', ''],
+  ['Remote', 'We are in Columbus, Ohio.'],
+  ['Corporate', 'We are in Texas.'],
+  ['Harford, United States', ''],
+  ['Southampton, Hampshire', ''],
+  ['Geneva', 'We have offices in Geneva, Washington and Boston.'],
+  ['Manchester', 'We are a New York company.'],
+  ['Panama', 'Pay: $20 an hour.'],
+  ['Austin, TX', ''],
+  ['Cambridge', ''],
+  ['Springfield, Building 4', ''],
+  ['Lyon, France', ''],
+];
+
+describe('a US city written without its state', () => {
+  it.each(SETTLED)('%s (%s)', (place, text, read) => expect(withState(place, text)).toBe(read));
+  it.each(AS_WRITTEN)('as written: %s (%s)', (place, text) => expect(withState(place, text)).toBe(place));
+
+  it('a name a much larger city abroad has', () => {
+    expect(['Oxford', 'Bristol', 'Liverpool, Merseyside', 'Bujumbura, BDI', 'Cotia, SP (hybrid)'].filter((p) => !cityAbroad(p))).toEqual([]);
+    expect(['Columbus', 'Cambridge', 'Remote', 'Geneva, IL', 'Bristol, United States', 'Airport West', 'HQ', ''].filter(cityAbroad)).toEqual([]);
+  });
 });
