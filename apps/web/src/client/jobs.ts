@@ -1,3 +1,4 @@
+import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
@@ -84,6 +85,9 @@ let newestIn = false;
 let olderNote = '';
 /** The visitor chose something while older jobs were still coming. */
 let touched = false;
+// Opened from a reminder: start on a saved search, and on its new jobs once the whole list is in (openReminder).
+const fromReminder = location.search === REMINDER_PATH;
+if (fromReminder) history.replaceState(null, '', getSearches()[0]?.query ?? location.pathname);
 // No search in the link: start where the visitor left off last time (with a way back to everything).
 const resumed = !location.search && getLastSearch();
 let f: Filters = filtersFromQuery(resumed || location.search);
@@ -103,7 +107,10 @@ const hiddenJobs = new Set(getHiddenJobs());
 let hiddenRoles = new Set(getHiddenRoles());
 const seen = new Set(getSeen());
 let hideSeen = false;
-const isNew = (j: Job) => since !== null && j.posted > since;
+/** A saved search just opened, as it was before: "new" then means new in it, until the search changes. */
+let newFor: SavedSearch | null = null;
+let isNewFor: (j: Job) => boolean = () => false;
+const isNew = (j: Job) => (newFor ? isNewFor(j) : since !== null && j.posted > since);
 const profile = getProfile();
 // "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
 if (profile) {
@@ -396,6 +403,10 @@ async function makeStartView() {
 }
 
 function apply(pushUrl: boolean) {
+  if (newFor && filtersToQuery({ ...f, sort: 'rel' }) !== filtersToQuery({ ...filtersFromQuery(newFor.query), sort: 'rel' })) {
+    newFor = null;
+    onlyNew = false;
+  }
   if (!isDefault() || onlyNew) showTools();
   // With nothing chosen, the rows built ahead of time are already the whole list's: they stay until it is in.
   if (newestIn && pushUrl) touched = true;
@@ -454,6 +465,36 @@ payNoteEl.addEventListener('click', (e) => {
 });
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
 const searchesEl = $<HTMLElement>('#searches');
+const newIn = (s: SavedSearch) => jobsMatching(jobs, filtersFromQuery(s.query), day).filter(isNewIn(s)).length;
+/** Marks a search as opened now, so only later jobs count as new in it. */
+const asOpened = (s: Pick<SavedSearch, 'name' | 'query'>) => openedNow(s, jobsMatching(jobs, filtersFromQuery(s.query), day), newestDay(jobs, day));
+/** Opens a saved search on its new jobs, or on all of them when none are new. */
+function openSearch(s: SavedSearch) {
+  onlyNew = newIn(s) > 0;
+  newFor = onlyNew ? s : null;
+  isNewFor = isNewIn(s);
+  f = filtersFromQuery(s.query);
+  setSearches(getSearches().map((x) => (x.query === s.query ? asOpened(x) : x)));
+  apply(true);
+  renderSearches();
+}
+/** From a reminder: the first saved search with new jobs, or a word that there are none. */
+function openReminder() {
+  const list = getSearches();
+  const s = list.find((x) => newIn(x)) ?? list[0];
+  if (s) openSearch(s);
+  if (!onlyNew) {
+    noteEl.textContent = s ? 'No new jobs in your searches yet. Here are all of them.' : 'No saved searches in this browser. Search, then press “Save this search”.';
+    noteEl.hidden = false;
+  }
+}
+/** The reminder's two choices, the phone's or computer's own calendar first. */
+let remindOpen = false;
+function reminderHtml() {
+  const google = `<a class="btn ghost sm" href="${esc(googleReminder(`${location.origin}${base}`, day))}" target="_blank" rel="noopener">Google Calendar</a>`;
+  const other = `<a class="btn ghost sm" href="${base}new-jobs.ics">Apple or other calendar</a>`;
+  return `<div class="remind" id="remind"><span class="small">Every day at 9 AM, your calendar brings you to your new jobs.</span> ${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? other + google : google + other}<span class="muted small">Change or delete it in your calendar.</span></div>`;
+}
 function renderSearches() {
   const list = getSearches();
   if (!list.length || !loaded) {
@@ -465,24 +506,25 @@ function renderSearches() {
     `<span class="muted small">Your searches:</span>` +
     list
       .map((s, i) => {
-        const g = filtersFromQuery(s.query);
-        const n = jobsMatching(jobs, g, day).filter((j) => (j.firstSeen || j.posted) > s.seen).length;
+        const n = newIn(s);
         return `<span class="saved-search"><button type="button" class="qchip" data-search="${i}">${esc(s.name)}${n ? ` <b class="new-n">${fmt(n)} new</b>` : ''}</button><button type="button" class="linkish x" data-unsave="${i}" aria-label="Delete saved search ${esc(s.name)}">×</button></span>`;
       })
-      .join('');
+      .join('') +
+    `<button type="button" class="linkish small" data-remind aria-expanded="${remindOpen}">🔔 Remind me daily</button>${remindOpen ? reminderHtml() : ''}`;
 }
 searchesEl.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
+  if (t.closest('[data-remind]')) {
+    remindOpen = !remindOpen;
+    renderSearches();
+    searchesEl.querySelector<HTMLElement>('[data-remind]')!.focus({ preventScroll: true });
+    return;
+  }
   const open_ = t.closest<HTMLElement>('[data-search]');
   const del = t.closest<HTMLElement>('[data-unsave]');
   const list = getSearches();
-  if (open_) {
-    const s = list[Number(open_.dataset.search)]!;
-    f = filtersFromQuery(s.query);
-    setSearches(list.map((x) => (x === s ? { ...x, seen: day } : x)));
-    apply(true);
-    renderSearches();
-  } else if (del) {
+  if (open_) openSearch(list[Number(open_.dataset.search)]!);
+  else if (del) {
     setSearches(list.filter((_, i) => i !== Number(del.dataset.unsave)));
     renderSearches();
   }
@@ -519,14 +561,14 @@ const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () =>
 ];
 const quickEl = $<HTMLElement>('#quick');
 function renderQuick() {
-  const fresh = since === null ? 0 : jobsMatching(jobs, f, day).filter(isNew).length;
+  const fresh = since === null && !newFor ? 0 : jobsMatching(jobs, f, day).filter(isNew).length;
   // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
   quickEl.innerHTML =
     '<span class="qchips">' +
     QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
-    (fresh || onlyNew ? `<button type="button" class="qchip new" data-quick="new" aria-pressed="${onlyNew}">✦ ${fmt(fresh)} new since your last visit</button>` : '') +
+    (fresh || onlyNew ? `<button type="button" class="qchip new" data-quick="new" aria-pressed="${onlyNew}">✦ ${fmt(fresh)} new ${newFor ? 'in this search' : 'since your last visit'}</button>` : '') +
     (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
     '</span>' +
     (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
@@ -554,7 +596,7 @@ quickEl.addEventListener('click', (e) => {
     hiddenRoles = new Set();
   } else if (id === 'save') {
     const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
-    setSearches([{ name: searchName(), query: filtersToQuery(f), seen: day }, ...all]);
+    setSearches([asOpened({ name: searchName(), query: filtersToQuery(f) }), ...all]);
     renderSearches();
     return;
   }
@@ -1060,6 +1102,7 @@ async function load() {
   // A link with a sentence in it ("?q=warehouse near Dallas") does what Enter does with the same words.
   if (!touched && !resumed && !current.length) usePlain(false);
   renderSearches();
+  if (fromReminder && !touched) openReminder();
   if (page || (!touched && startPage)) {
     pageNo = page || startPage;
     renderRows();
