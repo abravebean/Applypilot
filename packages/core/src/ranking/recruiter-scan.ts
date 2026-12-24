@@ -290,7 +290,14 @@ export function hasLiteral(normalizedText: string, term: string): boolean {
 export function coreTitle(title: string): string {
   // A browser tab's title on Greenhouse reads "Job Application for QA Analyst at Xebia": keep the role.
   const role = title.replace(/^\s*job application for\s+(.+?)\s+at\s+.+$/i, '$1');
-  const parts = role.replace(/\([^)]*\)|\[[^\]]*\]|#\s?\d+/g, ' ').split(/\s[-–—|/]\s|(?<=[a-z])[-–—]\s|,|\s@\s|:\s/).flatMap((p) => (ROLE_WORD.test(normalizeText(p.split('/')[0]!)) ? p.split('/') : [p])).map(bareRole);
+  const bare = role
+    .replace(/\([^)]*\)|\[[^\]]*\]|#\s?\d+|\$\s?\d.*$/g, ' ')
+    .replace(/\b(?:entry|junior|jr\.?|mid|senior|sr\.?)(?:\s*(?:[-–/]|to)\s*(?:mid|senior|sr\.?))?[- ]level\b|\blevel (?:\d|i{1,3}|iv|v)\b/gi, ' ')
+    .trim();
+  // "Fraud, Waste, and Abuse Operations Associate": a list inside one title, not a title and its team.
+  const list = /^([^,]+(?:,[^,]+)*),\s*(?:and|&|or)\s/i.exec(bare);
+  const whole = list && !ROLE_WORD.test(withoutLevel(list[1]!, 'lead|principal')) ? bare.replaceAll(',', ' ') : bare;
+  const parts = whole.split(/\s[-–—|/]\s|(?<=[a-z])[-–—]\s|,|\s@\s|:\s/).flatMap((p) => (ROLE_WORD.test(normalizeText(p.split('/')[0]!)) ? p.split('/') : [p])).map(bareRole);
   const first = parts.find(Boolean) ?? '';
   // "HOUSTON - Construction Manager", "MEP - Engineer": the part that names a role, when the first doesn't.
   return ROLE_WORD.test(first) ? first : (parts.find((p) => ROLE_WORD.test(p)) ?? first);
@@ -299,7 +306,7 @@ export function coreTitle(title: string): string {
 /** A word for who does the work: "engineer", "supervisor", "analyst", "assistant", "intern". */
 const ROLE_WORD = /(?:er|or|ist|yst|ant|ent|ian|ive|ect|rep|eer|man)s?\b|\b(?:intern|internship|nurse|lpn|rn|cna|cook|chef|clerk|associate|aide|tech|lead|staff|counsel|paralegal|vp|svp|ceo|cto|cfo|head|chief|fellow|apprentice|coach|host|hostess|guard|pilot|guide|barista|resident|crew|member)\b/;
 /** Terms of the job at either end of a title, not part of the role: "Remote QA Analyst", "FT", "2027 PhD Resident". */
-const TERMS_OF_JOB = String.raw`(?:20\d\d|remote|hybrid|on ?site|full time|part time|ft|pt|prn|temp to hire|temporary|temp|seasonal|freelance|urgent|urgently|now|hiring|immediate|immediately|needed|new hire|traveling|(?:spring|summer|fall|autumn|winter)(?= (?:20\d\d|intern)))`;
+const TERMS_OF_JOB = String.raw`(?:20\d\d|remote|hybrid|on ?site|full time|part time|ft|pt|prn|temp to hire|temp to perm|temporary|the(?= \w+ \w)|temp|seasonal|freelance|urgent|urgently|now|hiring|immediate|immediately|needed|new hire|traveling|(?:spring|summer|fall|autumn|winter)(?= (?:20\d\d|intern)))`;
 function bareRole(part: string): string {
   const role = withoutLevel(part, 'lead|principal');
   // "Content Lead", "School Principal": the word is the role, not a level of one.
@@ -430,8 +437,11 @@ function withoutPlaces(text: string): string {
 function spellingKey(term: string): string {
   const family = SOFT_FAMILY.find(([, re]) => re.test(term));
   if (family) return family[0];
-  const same = sameThing(term);
-  if (same.length > 1) return `=${same[0]}`;
+  // "CAPAs" and "CAPA": the group may list only one of the two.
+  for (const t of [term, term.replace(/s$/, ''), `${term}s`]) {
+    const same = sameThing(t);
+    if (same.length > 1) return `=${same[0]}`;
+  }
   const k = term.replace(/[.\s-]+/g, '');
   if (k.length > 4 && k.endsWith('js')) return k.slice(0, -2);
   // "audit" and "audits", "policy" and "policies" are one keyword; "sales", "aws" and "analysis" are not plurals.
@@ -450,15 +460,21 @@ function namesEmployer(term: string, company: string): boolean {
  * Names in capitals or with a number that say who may apply or where, not what someone can do: visa types, a few
  * state codes no trade uses, and "since 2003". A term here is already in its compared form ("F-1 OPT" is "f 1 opt").
  */
-const NEVER_A_KEYWORD = /^(?:etc|pc|st|llc|inc|ii|iii|ms|vp|po|ngo|minorities|notes?|(?:all|additional|other|quality|senior) (?:services?|management|security)|\d+ .*|[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4}|u\.s.*|lgbtq.*|sexual orientation|posted \d+|san francisco|los angeles|new york( city)?|san diego|san jose|fort worth|south korea|hands on|non exempt|exempt|cd .*|.*\d{5,}.*)$/;
+const NEVER_A_KEYWORD = /^(?:etc|pc|st|llc|inc|ii|iii|ms|vp|po|ngo|minorities|(?:fe)?males?|bipoc|gender identity|cover letters?|notes?|(?:all|additional|other|quality|senior) (?:services?|management|security)|\d+ .*|[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4}|u\.s.*|lgbtq.*|sexual orientation|posted \d+|san francisco|los angeles|new york( city)?|san diego|san jose|fort worth|south korea|hands on|non exempt|exempt|cd .*|.*\d{5,}.*)$/;
 
 /** Colleagues, not skills: "work with product managers and data analysts". One role ("notary public") may be a credential. */
 const COLLEAGUES = /\b(?:managers|engineers|designers|developers|architects|assistants|executives|directors|analysts|officers|attorneys|lawyers|accountants|administrators|coordinators|specialists|technicians|electricians|bartenders|tutors|teachers|nurses|physicians|leaders|scientists|actuaries|representatives|contractors|recruiters|consultants|cfos|ceos|ctos|cros|sres|fdes)$/;
 /** "Data engineering experience" is data engineering; "customer experience" is a thing of its own. */
 const EXPERIENCE_IN = /^(?:experience (?:in|with) )|(?<!^(?:user|customer|guest|patient|client|employee|developer|candidate|digital|member|resident|student|visitor|shopping|brand|buyer|player|product)) experience$/;
 
+/** Web addresses and pictures pasted into the text as letters ("data:image/png;base64,iVBORw0..."): nothing anyone asks for. */
+const NO_WORDS = /\bdata:[a-z]+\/[\w.+-]+;base64,[\w+/=]*|\bhttps?:\/\/[^\s)\]]+/gi;
+/** "needed test data", "all banquet service", "best rehabilitation": the first word is no part of a name. */
+const NOT_FIRST = /^(?:needed|all(?! source)|best(?! (?:practice|buy|in class)))\b/;
+
 /** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
 export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {
+  posting = posting.replace(NO_WORDS, ' ');
   const description = withoutPlaces(company.trim() ? withoutEmployer(posting, company) : posting);
   const found = new Map<string, Found>();
   let at = 0;
@@ -520,6 +536,7 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
           if (STOP.has(first) || STOP.has(last) || VERB_START.has(first)) continue;
           if (gram.some((w) => STOP.has(w)) && n === 2) continue;
           if (gram.slice(1, -1).some((w) => GLUE.has(w) || VERB_START.has(w))) continue;
+          if (NOT_FIRST.test(gram.join(' '))) continue;
           if (/ly$/.test(first)) continue; // "independently design"
           if (BOILERPLATE.test(gram.join(' ')) || !HEAD.has(last)) continue;
           bump(gram.join(' '), 'hard', context);
@@ -554,8 +571,10 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
   }
   // One keyword spelled two ways ("NodeJS", "Node.js") is one keyword: the spelling used most stands for both.
   const byKey = new Map<string, LiteralTerm>();
+  // "GPUs" beside "GPU": a plural only when the posting writes it as capitals and a small s ("AWS" is no plural).
+  const singular = new Map(kept.map((t) => [t.term, t.term.slice(0, -1)] as const).filter(([t, one]) => /^[a-z]{2,5}s$/.test(t) && found.has(one) && new RegExp(`\\b${one.toUpperCase()}s\\b`).test(posting)));
   for (const t of [...kept].sort((a, b) => b.count - a.count || b.weight - a.weight)) {
-    const key = spellingKey(t.term);
+    const key = spellingKey(singular.get(t.term) ?? t.term);
     const first = byKey.get(key);
     if (!first) byKey.set(key, t);
     else {
@@ -586,9 +605,9 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
       !kept.some((b) => b !== a && b.term.length > a.term.length && b.count >= a.count && [b.term, ...(b.variants ?? [])].some((x) => new RegExp(`(^| )${esc(a.term)}( |$)`).test(x))),
   );
   pruned.sort((a, b) => b.weight * b.count - a.weight * a.count || a.term.localeCompare(b.term));
-  const terms = pruned.slice(0, MAX_TERMS);
-
   const core = coreTitle(title);
+  // The title says "Caregiver" and the text "caregivers": one keyword.
+  const terms = pruned.filter((t) => t.term === core || !core || spellingKey(t.term) !== spellingKey(core)).slice(0, MAX_TERMS);
   if (LONE_ROLE.test(core)) return terms;
   if (core && !terms.some((t) => t.term === core)) terms.unshift({ term: core, kind: 'title', weight: KIND_WEIGHT.title, count: 1 });
   else if (core) {

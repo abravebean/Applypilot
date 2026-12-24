@@ -38,6 +38,7 @@ root cause analysis, rca
 corrective and preventive action, corrective and preventive actions, capa
 good manufacturing practices, gmp, cgmp
 customer relationship management, crm
+salesforce, salesforce.com, sfdc
 enterprise resource planning, erp
 human resources information system, hris
 applicant tracking system, applicant tracking systems, ats
