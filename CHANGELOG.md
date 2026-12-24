@@ -8,3 +8,415 @@ What changed for people using ApplyPilot, newest first.
 - **Nothing found? One tap out**: a search with no jobs now shows which filter to take off and how many jobs that brings back.
 - **Job pages on a phone** offer the Fill bookmark, which works there, instead of the Chrome extension, which doesn't.
 - **Workday's “My Experience” page**: Fill now presses Add and fills Education, Certifications and Websites, and picks your skills from Workday's list. It picks only what your resume or setup says, by the same name; the rest is listed for you. Languages: say once on your Fill page which ones you know and how well, and Fill adds those. A resume already on the page is kept, not attached twice.
+- **Fill, work history from your resume on more forms**: where a form asks for your last job in plain boxes under "Work History" (Hireology), Fill now copies the company, title, dates and the employer's city from your resume. Before, it left company and title empty and put your home city as the employer's. On forms that keep the application in a tab that isn't open yet (Recruitee), Fill no longer reports only the file boxes: open the tab, then press Fill.
+- **Fewer jobs that aren't in the US**: a job posted once for each country (Toronto, London, New York) now shows only its US copy, and a job in Finland, Egypt, Canada or the UK no longer slips in because the company also has a US office.
+- **Fewer postings with no job behind them**: about 320 that say themselves there is no opening right now ("we may not have an immediate opening", "join our talent pool") are out.
+- **Hybrid jobs lead with their town** ("Dearborn, MI +1") instead of "Remote +1".
+- **Cleaner titles**: no more titles that stop in the middle of a bonus ("Auto Body Repair (Night Shift) $4"), or that start with a town and ZIP code.
+- **Fill, checked on real forms**: Fill was tried on 28 real application forms on 14 job systems (nothing was sent). On Hireology an answer could land in the wrong box ("Yes" as the school's name); Fill now waits for the page after each choice and answers the questions a choice brings up. On some Lever forms the race question could get its first choice instead of "Decline"; each choice is now read by its own label. The Fill button no longer hides under a page's chat bubble or footer bar, and boxes meant to trap robots are never listed.
+- **Assistants get assistant jobs**: a medical assistant no longer sees "Medical Planner" or "Medical Scribe" as their own job, nor a dental assistant "Dental Hygienist".
+- **Quick start tells you sooner**: type a job we have none of and it says so on the first question. "Work from home" now shows its real count instead of 0.
+- **Closer jobs first**: a job we could only read the title of (say "Senior Director" for a medical assistant) no longer ranks above a closer job in your matches.
+- **On a phone, the reason a job was found** ("Asks for warehouse") is shown whole, on its own line.
+- **Stocker** searches and resumes also bring up grocery clerk jobs.
+- **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
+- **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
+- **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
+- **Visa notes you can trust**: "Visa Sponsorship Available: No" was shown as a job that sponsors visas. It now says it won't, and about 570 more jobs that say no in other words are marked. About 430 more that do sponsor ("We do sponsor visas!") are marked too.
+- **Degree notes**: "Bachelor's degree in Accounting; CPA preferred" was read as no degree stated, so about 4,000 jobs now say they ask for one. Internships for students ("currently pursuing a BS, MS or PhD") no longer say a PhD is required, and "Ph.D. preferred" is not a requirement.
+- **Temporary and seasonal jobs are marked**: about 1,250 jobs like "Seasonal Truck Driver" or "Avionics Technician (Contract)" now show as contract work. A "Contract Specialist" is no longer listed as a contract job.
+- **Part-time means part-time**: when the title says "Part-Time", "PRN" or "Per Diem", the job shows that, even if the employer left its form on "Full-time". About 4,700 jobs changed.
+- **Years of experience**: "fewer than two years" and "two years of undergraduate study" are no longer read as years you must have, and "3+ years (commercial preferred)" is read as 3.
+- **Closed deadlines**: "Apply by: November 30,2026" and "deadline extended to 12/16" are read, so those jobs leave the list when the day has passed.
+
+- **One job after another**: going through your saved jobs with the extension, press “I submitted it, next job” on a form. The next job's form opens in that tab, filled for you to check, and the job you finished shows as applied on My jobs.
+- **“Add another” job or school**: on forms that ask for each past job and school in boxes of their own, Fill adds each one from your resume, word for word. Dates your resume doesn't give are left for you.
+- **References stay yours**: Fill no longer puts your own name in a reference's or emergency contact's box.
+- **Jump to the next question**: after Fill, press Alt+N (Option+N on a Mac) to go to the next question that needs you.
+- **A resume made for each job, attached for you**: Fill builds it from your own lines, word for word, also for jobs you found on your own. The form says which resume is on it; one press swaps in your own file.
+- **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
+- **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
+- **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
+- **"Why do you want to work here?" never claims what your resume doesn't**: a line such as "no experience with SQL", "plan to learn Python" or "helped developers who wrote Selenium tests" is no longer read as experience with it.
+- **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
+- **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
+- **Fill offers your stories**: on a “Tell us about a time when…” question, the extension shows the stories you finished on the site. Tap one to use it.
+- **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
+- **Easier to find in search engines**: companies with a few open jobs get a page of their own, three times as many jobs do, and a job keeps its page until it closes.
+- **Lighter on phones**: a phone that saves data, is on a slow connection or has little memory gets the newest jobs first and the rest at the first search, not 10 MB up front.
+- **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
+- **Fill keeps fewer private answers**: questions about wages, age, health, tobacco, arrests, bankruptcy, family, faith, politics and ID numbers are never remembered, however a form words them.
+- **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
+- **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.
+- **Adding an old job to your resume** no longer puts it first in your matches; your newest work still leads.
+- **"Where do you want to work?"** on the jobs list starts with the city from your resume, so it takes one tap.
+- **Restore from backup** says when your resume came back too, not only your jobs.
+- **One job, one row**: when a parent company and its brand post the same opening, you see it once.
+- **More jobs show up for your state**: about 700 jobs that gave only a town, a ZIP code or a building now say which state they are in.
+- **Fewer jobs from other countries**: places like "Kingston" or "Whanganui" at employers that only hire abroad no longer show on the US list.
+- **Pay that isn't pay**: a nurse's life insurance ("up to $500,000") and student loan help are no longer read as the salary.
+- **Job fit report uses your resume**: with your resume saved, it opened on a made-up sample person, so your score could be someone else's. Yours is picked now. Notes like "location not listed" are no longer offered as something to add.
+- **Follow-ups on the right day**: My jobs goes by today's date where you are, not the day the site was last updated.
+- **No job yet? Start a resume anyway**: school or skills are enough. Years at home or in school no longer count as work or as the job you want next; you tap the work you'd like instead.
+- **Resumes with columns and tables**: points with no bullet mark in a narrow column stay apart, and a certificate stays with its school.
+- **Your own words for skills**: "cash register" shows as you wrote it, not as "pos". A resume typed all in lowercase gets a tip to add capitals.
+
+- **"Remote" that isn't for everyone**: some remote jobs only take people living in certain states, said far down in the posting. The list now says "Remote in Ohio or Michigan only", and "Also show remote jobs" leaves out the ones you couldn't take. Remote jobs only for people in another country are off the US list.
+- **Store clerks are under Retail**: online grocery, night and fuel center clerks were filed under office work.
+- **Levels that fit**: an "IV Team" nurse, a "Junior Golf" coach and a "Technician I to III" are no longer called senior or entry level by their title's letters.
+- **Resumes in Spanish**: "Experiencia laboral", "enero 2021 - presente" and "Ayudante de cocina" are read now, and you see the matching jobs in English (kitchen helper). Before, nothing was found.
+- **New nurses**: with an RN or LPN license, nurse jobs come up even if you have only worked as an aide so far.
+- **Front-end developers** no longer get web designer jobs near the top.
+- **Remote, hybrid or on-site, as the job itself says**: about 490 jobs marked on-site say "Hybrid" or "Fridays from home" in their own text, and about 40 marked remote are in an office. Both now show the right label.
+- **Holiday jobs leave with the holidays**: "Holiday Cashier" and "Christmas Lighting Installer" drop off the list after December 25.
+- **The same job, once**: an employer that posted one job ten times on one day no longer fills the page with it.
+- **The whole pay range**: "$82,477 (Minimum) - $149,471 (Maximum)" was read as $82,477.
+- **First job? You can start**: with no jobs on your resume, tap work you'd like (cashier, server, stocker...) to see matches, and get a one-page resume and letter from your education, skills and activities. Before, the page stopped you.
+- **Changing careers, part two**: when your resume says you want new work, jobs like your old one start turned off. One tap turns them back on.
+- **"SGT" isn't a first name**: a rank before your name stays off forms and letters.
+- **Plainly typed resumes read right**: with no bullet marks, something you did ("Led 25 staff") no longer shows up as your next employer, "Cashier Example Mart" is a job and an employer, and a diploma under your jobs is education, not a job.
+- **Your name without the license letters**: "Maria Lopez RN" fills forms and letters as Maria Lopez. "RN" stays on the resume, right under your name.
+- **Changing careers**: a line like "Looking to move from teaching into project coordination." at the top of your resume now brings up project coordinator jobs.
+- **“Why do you want to work here?”**: the apply kit now writes a short answer for each job, from your resume and the posting only. Copy it, or change it first. Fill uses it when a form requires that question.
+- **Fill does long forms page by page**: on Workday and other forms with several pages, press Fill once. Each time you press Next, the new page is filled too. You still sign in, press Next and press Submit.
+- **More jobs in your state**: a job that names only a town or a building now shows in its state when its employer's other jobs settle which one.
+- **Not for the US? Not on the list**: jobs whose place says "Outside of US" are off the US list.
+- **Manager trainees are entry level**: "Store Manager Trainee" and "Manager in Training" no longer count as management jobs.
+- **See how long applying takes**: jobs say "About 2 min to apply", worked out from the questions the form asks, and "Quickest to apply" puts the shortest first. Jobs whose form can't be read say nothing.
+- **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
+- **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.
+- **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.
+- **Hands-on jobs in their town**: foremen, arborists and repair technicians no longer say "Remote".
+- **US means US**: jobs in São Paulo, Toronto or Singapore that were labeled "Remote (United States)" left the US list.
+- **More jobs found by city**: about 470 jobs that named only a school, an office or "United States" now show their town.
+- **Jobs under the right type**: about 700 more, like "Python Engineer" under software and "Law Clerk" under legal.
+- **Real employer names**: about 200 employers showed as "Generic", "Closed" or words run together. They now show their real name.
+- **Apartment managers aren't marketers**: "Community Manager" jobs at apartments moved to operations.
+- **More honest recruiter ads**: about 700 more jobs say the employer isn't named.
+- **Entry-level means entry-level**: about 360 jobs that ask for 3 or more years no longer say entry level.
+- **Remote jobs you can really take**: "(LatAm Only)", "(Mexico)" and "- Canada" jobs left the US list.
+- **Pay on about 260 more jobs**: "$23 p/h" and "Pay: Starting at $20" now show as pay.
+- **No more empty posts**: "All Positions", test postings and career days that are over are gone.
+- **Job titles you can read**: "Caregiver Needed!" is now "Caregiver", and "Willing to Train!" or "NEW Gym Opening!" no longer fill the title. Pay written only in a title now shows as pay.
+- **Fewer leftovers**: jobs that started long ago or are only for current staff are out.
+- **Know who you're applying to**: about 1,500 jobs from recruiters who don't name the employer now say so, and 300 that copy the employer's own posting are gone.
+- **Better categories**: about 7,000 jobs moved to the category they belong in.
+- **Clearer places**: "USA - Portland, OR" and "New York Office, New York" read as plain towns, and more jobs abroad leave the US list.
+- **Scam ads out**: "Nominee Director" posts that ask you to open bank accounts are gone.
+- **Pay on about 1,500 more jobs**: pay by the week, month, day or visit ("$1,400 - $1,800/wk", "$80/visit") and pay written without a dollar sign ("Compensation: 80k-100k") now show.
+- **Know the catch before you apply**: jobs that only start if the company wins a contract, pay only commission, or are 1099 contractor work now say so.
+- **Fewer dead ends**: about 300 more postings are out: jobs whose last day to apply has passed, talent pools dressed up as jobs, a paid course, "start your own practice" ads and volunteer posts.
+- **Titles without the ads**: "$7500 Hiring Incentive!", "Free Employee Healthcare!" and store numbers like "3148 Dairy Manager" no longer sit in job titles.
+- **"Remote" that means it**: jobs tagged remote whose own text says they are on-site or part of the week in an office now say so.
+- **Pay you can use**: ranges too wide to mean anything ("$49,997 to $290,004") are no longer shown, and a 401(k) is no longer read as $401,000.
+- **More jobs with their description**: about 117,000 jobs still show only a title because their page hasn't been read yet. The reading of those pages is now about three times as fast, so pay, skills and a match should appear on most of them within days.
+- **No more jobs abroad among US jobs**: about 900 jobs in the UK, Canada, Chile and other countries were listed as US jobs because the employer also has a US office, or because the place didn't name its country. They now show only when you ask for jobs in other countries.
+- **The town, not the street address**: a job at "10777 Westheimer Road, Suite 400, Houston, Texas 77042" now says "Houston, TX" in the list, and the address is on the job's page. The "+1" after a place now always means another place, not the office's name or the state again.
+- **Employers under their real names**: "IHOP 3024 Bryan" is IHOP Bryan, "Bjakcareer" is BJAK, "Rice University Minimal Template" is Rice University, and "OPTCONNECT MANAGEMENT, LLC" is no longer in capitals.
+- **Not real jobs, gone**: a job system's demo jobs, unpaid seats on city boards and volunteer posts, and more jobs only current staff can get.
+- **Cleaner titles**: the last kinds of store and job numbers ("Lube Technician (612)") are out.
+- **Apprentice jobs are entry level**: "Apprentice Electrician" was listed as an internship.
+- **One job, one row**: a job posted by both a parent company and its own clinic or school (Upstream Rehabilitation and Results Physiotherapy) shows once.
+- **Fewer jobs under "Other"**: medical coders, microbiologists, casino supervisors, car salesmen, treasurers and more are in their own category. Scholarships and seats on a city's advisory committee are gone.
+- **Fresher jobs**: the reading of job boards was starting 6 to 10 hours late. It now starts on time, about twice a day.
+- **Pay means what the posting says**: "Earn up to $100 per hour" shows as "Up to $100/hr" and "starting at $22" as "From $22/hr", on about 3,500 jobs. Loan repayment, stipends and allowances no longer show as pay, and pay written as "Minimum Salary: 60,000 Maximum Salary: 85,000" is now read.
+- **Real employer names**: about 7,000 jobs listed under initials or a page's name ("RSC", "EHC", "Candidate Experience Site") now say Chili's & Maggiano's, Encompass Health, Goldman Sachs and so on.
+- **Taken jobs are gone**: titles that say "candidate under consideration", "closed to new applicants" or "on hold".
+- **Plain job titles**: "SALES ASSOCIATE in COLUMBUS OH S11851" is "Sales Associate", and store numbers and job codes are gone from about 4,000 titles.
+- **Maryland isn't a doctor**: "Sales Associate, Bethesda MD" was under Healthcare, and assistant managers were under Office. Both moved, and about 2,000 jobs left "Other".
+- **Places read cleanly**: "Seattle, WA, US, Washington, United States" is "Seattle, WA", and a job in five cities lists five cities.
+- **Remote jobs say remote**: hundreds titled "(Remote, Contract)" or "Coder - REMOTE", or listed as "Work From Home", were marked on-site.
+- **More jobs in the right category**: insurance attorneys, accounting lecturers, lab analysts and school custodians.
+- **ZIP codes work**: type yours in quick start, "Where do you want to work?", the City filter or after a job ("nurse 75201") to see jobs within 25 miles.
+- **"Anything" or "not sure" shows every job** instead of none.
+- **Companies with US jobs come first** on the Companies page; ones hiring only in other countries say "abroad".
+- **"School counselor" finds school counselors**, not after-school child care, and "techador" finds roofers.
+- **About 45,000 more US jobs**: a longer read of the job boards reached thousands of companies that were still waiting.
+- **Fewer repeats**: about 800 jobs that showed twice show once, such as one job posted for each country, or by a clinic and its parent company.
+- **Skills stay in one piece**: "NetSuite: 5 years" and "Proficient in Excel, Word, and PowerPoint" are no longer cut up in your new resume.
+- **Years of experience are right on about 600 more jobs**: "With over 15 years of success, we…" is the company's age, "1.5 to 2 years" is not 5, and "Experience: 4+ years" is read.
+- **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.
+- **Job descriptions read cleanly**: recruiters' codes ("#LI-Remote"), rows of underscores, blanks nobody filled in, raw image code and broken letters are gone, and lists show as lists on 13,000 more jobs.
+- **A new search starts fresh**: search "entry level analyst" and then "nurse", and the second one no longer keeps the entry-level filter. Filters you pick yourself stay.
+- **More Spanish searches work**: "cuidado de niños", "auxiliar de enfermería", "limpieza de casas", "ayudante general", "operador de máquina" and "trabajo en casa" find their jobs.
+- **No more red ✗ because your resume doesn't name the company you are applying to.**
+- **Your kind of job, not a namesake**: nurse practitioners no longer see nursing assistant jobs first, police officers no longer see copywriter jobs, and truck drivers, medical receptionists, school counselors, UX designers, iOS developers and construction project managers see their own work first.
+- **Searches for "personal assistant", "art teacher", "data entry clerk" and "cop"** find those jobs, not personal care, language arts or copywriting.
+- **"Jobs hiring immediately" works**: it shows the jobs posted this week.
+- **More of your own kind of job first**: supply chain analysts, claims adjusters, office managers and construction project managers see jobs that name their work before ones that only share a word.
+- **Fewer jobs abroad in US results**: jobs in Bermuda, Germany, Canada, the Philippines and more that didn't name their country are recognized, and places typed as "-", "BLANK" or "Any" are no longer shown.
+- **Fewer junk keywords**: no more cut-off job titles, codes from pasted pictures or links, "cover letter", or the same word twice ("GPU" and "GPUs").
+- **Faster on iPhone**: Safari downloaded the job list twice on the home page, and a job's details twice on its page. Now once.
+- **One job is one job**: an employer that posted the same job under hundreds of ad titles ("Help Local Kids Shine in Brooklyn, NY") now shows it once per town, under the job's real name. Paid research studies and jobs only for current employees are left out.
+- **Paste your resume from ChatGPT, Indeed or LinkedIn**: the ## and ** marks go away, and each job keeps its employer, city and dates.
+- **Same word, different job**: billing resumes no longer lead to medical assistant jobs, building architects to software ones, cyber security to guard shifts, or TV production to factory lines. A delivery driver is told when a job needs a commercial license.
+- **Job titles say the job**: "Hiring Immediately!", "$10K Sign-On Bonus", job numbers and staffing codes (a truck driver job called "RN: CDL-A Driver") are out of titles, and pay in a title goes when it is shown beside it. Hiring events that are over are gone.
+- **More Word resumes read right**: contact details in the page footer or a sidebar are found, hidden text is left out, and a zip code no longer adds a digit to your phone number.
+- **Jobs that don't list pay aren't lost**: pick a minimum pay and the list says how many more jobs don't say, with one tap to show them.
+- **Easier to read on a phone**: "Charlotte, NC" instead of "Charlotte, North Carolina, United States", job titles get the full width, and the Add my resume page is one short line.
+- **Company counts agree**: the companies list and a company's own page now show the same number of jobs.
+- **The extension fills more of each form**: your address, ZIP code, start date, hourly pay, "have you worked here before?", "may we text you?" and more. Add them once on its Fill page.
+- **Wrong answers fixed**: "authorized to work without sponsorship?" no longer says No for someone who needs none, and "If yes, name the employee" no longer gets your own name.
+- **Setup is easier to change**: fix your phone, address or any answer in one place, and a new resume keeps your answers.
+- **Quality analyst jobs are quality analyst jobs**: software testers no longer see restaurant, lab or factory "QA" as a match, and "software quality analyst" finds QA Analyst and Software Tester jobs.
+- **More resume PDFs read right**: one common design (dates in a narrow column) could not be opened at all. Phone and email in a sidebar no longer end up inside a job, and an employer or city to the left of a job goes with it.
+- **Truer facts on jobs**: pay slips like "$60,000 to $960,000" no longer top the list by pay; assistant managers and "Engineer I, 5+ years" are no longer called entry level; painters, drivers and caregivers are no longer listed as Remote; jobs under "All of New York State" show their real town.
+- **"Same job here, 3 more openings"** when a company posts one job again in the same town. It used to say "3 more places".
+- **Keywords that know two names for one thing**: "PostgreSQL" on your resume counts for "Postgres", and "SOPs" for "standard operating procedures". Each shows once.
+- **Keywords for hands-on jobs**: housekeepers, drivers, cooks and teachers now get the words their jobs really use, like "laundry", "load boards" or "lesson plans".
+- **More resumes read right**: ones with icons, dates like "01-2021", campus jobs, schools as employers, or pasted from LinkedIn.
+- **Cleaner cover letters**: "Registered Nurse (RN) - Full-Time - Days" is just "Registered Nurse (RN)" in the letter.
+- **No more staff-only boards**: jobs from boards named "Internal Job Board" or "Referral Board" are gone; the public copy stays.
+- **One job, one row, even for sister companies**: a job posted by both a company and its brand now shows once.
+- **Only jobs you can get now**: postings that say they are a "talent pool", already filled, past their deadline or for last summer are gone from the list.
+- **"Remote" means remote**: a job marked remote whose own text asks for three days a week in the office now says Hybrid.
+- **"Government jobs" finds them**: jobs at cities, counties and states come first, with a link to the federal government's own site.
+- **The name you type comes first**: "handyman" shows handyman jobs before other maintenance work, and "spa", "car wash" and "nanny" no longer find other work.
+- **Job pages open sooner**: about a fifth faster on a slow phone in our test.
+- **The Companies page opens right away on a phone.** It tried to show all 28,000 at once. Type a name to find any of them; "macys" now finds "Macy's".
+- **The front page is ready sooner on slow phones**: about a third faster in our test.
+- **Less repetition in the list.** The same job in many towns ("Veterinarian - Albuquerque, NM", "Veterinarian - Boise, ID"…) is now one row you can open.
+- **Faster search on phones.** Searching the full list of about 250,000 jobs is three to five times faster on a slow phone, with the same results.
+- **Fresher jobs, with more of their text**: we now look twice a day, and read more job pages each time.
+- **Which kind?** Search something broad like "driver" and tap the kind you mean.
+- **Why not?** Hide a job, tap why (not this kind, too senior, too far, not this company), and see fewer like it.
+- **Pick which of your past jobs you want more of**: tap a job title above the list to turn it off or on.
+- **Keywords that are really what the job wants**: they now come only from the job's summary, its duties and its required skills. No more words from the company story, perks or legal text, no filler like "data" or "performance", and no repeats.
+- **Cover letters that fit the job**: the two resume lines in the letter are ones that show what the job asks for. A data job no longer gets "Supervised 11 cashiers".
+- **Better tailored resumes**: lines are picked by what the job itself asks for, not by the company story or the perks. Lines that show a skill the job wants are no longer dropped because another line starts with the same word, newer jobs count more, and more lines fit on the page.
+- **More jobs in the right category**: about 10,000 jobs like Patrol Officer, Bar Manager and Client Associate had no category. Now they show up in one.
+- **The extension fills more forms**: press "Show the Fill button on job sites" once and it shows by itself on Workday, BambooHR, iCIMS and about 35 more systems. It picks from more kinds of lists (state, yes/no), fills forms inside another page, and on Workday it copies your past jobs from your resume.
+- **Fill missed something?** The extension can copy a form's layout (never your answers) so you can send it to us.
+- **More jobs near you**: about 4,000 jobs that didn't say their state ("Manhasset, Nassau, United States") now show up when you search their city. About 2,000 jobs in places like Bristol and Cairo no longer sit in the US list.
+- **Search shows the job you typed first**, however you sort. With a resume, other jobs that match it better no longer push yours down.
+- **No more look-alike words**: "office" doesn't find security officers, "writer" underwriters, "mechanic" mechanical engineers or "intern" internal auditors. "Butcher", "event planner", "game developer", "esthetician" and "correctional officer" find what employers call them.
+- **Quick start**: tap a job, a place and a pay, and see the jobs.
+- **Why each job fits**, in one short line: "Your kind of job · 4 of 6 skills: excel, sql, tableau · wants 5+ years".
+- **Resume matches lead with the job you have now or want next**, and your exact job ranks above narrower ones.
+- **My jobs tracks your applications**: "To do now" shows who to follow up with today, and the menu shows how many. Add jobs you applied to on other sites. After you press Apply and come back, one tap marks it applied.
+- **Apply kit**: one button on a job page gets your tailored resume, a short cover letter and your usual answers ready to copy.
+- **My answers**: type common answers once, then copy them with one tap. They stay in your browser.
+- **Quick apply filter**: only jobs whose form opens without making an account.
+- **Apply one by one**: star several jobs, then go through them in a row. "I applied, next" keeps My jobs up to date.
+- **A simpler home page**: one search box and one "Add my resume" button. Filters show up once you search, or when you press Filters. Not sure what to type? Answer a few questions instead.
+- **Swipe jobs on your phone**: right to save, left to hide. Undo is right there.
+- **Pick up where you left off**: the last jobs you opened are waiting on the home page, and your last search opens on the page you were on that day.
+- **Search by employer**: "macys", "h&m" or "jobs at Hilton" now show that company's own jobs first. For big employers we don't list, like Walmart or Amazon, you get a link to their careers page.
+- **Every company has its own page**: what it does and its size in its own words, open jobs, usual pay, where it hires, and similar companies. Open it from the Companies list or from any job.
+- **Old and repeated jobs are pointed out** on the company's page, with a fair note: some companies hire for the same job all year.
+- **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
+- **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
+- **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.
+- **Searches do what they say**: "part time jobs", "$20 an hour" and "nurse near Dallas" use the filters when that finds more; one press goes back to your words. "Driver no CDL" leaves out jobs that need a CDL. "Package handler" and "hotel front desk" find what employers call them.
+- **The first page shows a real mix of jobs**, not tech companies from A to Z.
+- **About 3,700 more jobs are under the right category**: grocery and deli clerks, delivery drivers, shipping clerks, hospital unit clerks and more. High-paid "Associate" jobs no longer show as entry level.
+- **Nightly updates keep going out as the job list grows**: the site stays under its host's size limit.
+- **One match score per job**: the job fit report shows the same number as the job's page, and says so plainly when most of what a job asks for isn't on your resume.
+- **Your skills list is truer**: "looking for warehouse work" no longer counts as a warehouse skill, and certificates aren't labeled "Added by you".
+- **Changing careers? Say so in your summary**: "moving into project coordination" puts project coordinator jobs in your matches, next to the work you've done.
+- **Matches know other names for your job**: a custodian sees janitor and day porter jobs, a help desk technician sees desktop support. Sharing only a word like "technician" or "supervisor" no longer counts.
+- **One certificate on its own line is read** in pasted resumes ("LMSW", "CISSP").
+- **Better matches for cooks, mechanics, caregivers, hotel staff and more**: jobs like yours come first, and jobs that need a license you don't have drop down.
+- **More resumes read right**: employers like "Music Inn" or "Banner Health" are no longer taken for part of the job title.
+- **More jobs are under the right category**: about 4,700 more, such as hotel night auditors, store and deli jobs, caregivers and car technicians.
+- **The job list is ready sooner**, most of all on phones: the first part to load is much smaller.
+- **Links with a plain search work**: a link that says "warehouse near Dallas" opens those jobs instead of an empty list.
+- **Sending feedback is instant**, and Feedback is in the top menu on phones.
+- **About 1,100 "work from home" ads that aren't real jobs are gone**: paid survey panels and mass ads for insurance or travel agents.
+- Links to the site show a proper title and description when you share them.
+- On phones, the job fit report no longer covers the site menu.
+- **About 5,800 more jobs show their pay, and 2,500 wrong amounts are fixed**: Canadian dollars and the size of sales deals no longer pass for US pay.
+- **Remote, hybrid and on-site are right more often**: about 1,900 jobs were under the wrong one.
+- A certificate course on a resume keeps its dates, and skills in a table keep their groups.
+- **A page in Spanish** with the most wanted jobs, linked from the bottom of every page.
+- **Resumes saved as PDF from Word read right.** Their bullet points were not recognized, which mixed up the jobs.
+- **More resume designs read right**: section names in the margin, spaced-out letters, tables, icons and side-by-side sections.
+- **Search by the name you use.** "Warehouse worker", "bank teller" or "teacher's aide" also find what employers call the job.
+- **Share a job** from its page, and add the site to your phone's home screen like an app.
+- Fewer jobs from other countries slip into the US list.
+- **City searches find far more jobs.** 71,000 jobs whose place was written like "Austin, Texas" were missing from searches for that city.
+- **Search in Spanish.** "Cajero", "limpieza" or "chofer cerca de Houston" find the English postings.
+- Jobs should show up better in Google’s job search.
+- **Tailored resumes lead with the right current job** when you have two at once.
+- **New pages you can share or find on Google:** jobs in your city, part-time jobs, jobs with no experience needed, and more.
+- **Fewer jobs lost when your resume is read:** resumes with no "Experience" heading, and profiles pasted from LinkedIn, now come out whole.
+- **Your match score is at the top of each job page**, and long lists of missing keywords are folded.
+- **Your matches start near you.** Add a resume and the list opens on jobs around your city. Change the place on the resume page, or press × to see everywhere.
+- **Students and new graduates see jobs in what they study**, not only jobs like the one they have now.
+- **More resumes read right the first time.** A job written as "Cashier, Fresh Mart, Phoenix, AZ" now fills in the title, the company and the city.
+- **Better search results.** "Dog" no longer finds Datadog, "ux" no longer finds Luxury, and "mechanic" shows mechanics first. "High paying" works too.
+- **A shorter "How it works".** Five steps, how we keep scams out and what we never do. The long answers fold open.
+- **Job pages that are quick to read.** You now see what the work is and what it asks for, with headings and lists, instead of a block of text about the company.
+- **"Fill with extension" on many more jobs.** Jobs on BambooHR, JazzHR, Breezy, Recruitee and Teamtailor now have the button too, with a resume tailored to the job.
+- **More accurate levels.** "Kitchen Staff" or "Caregiver, Senior Living" no longer show as senior jobs, and contract jobs show under their own field instead of legal.
+- **The Chrome extension fills more forms.** It now finds the resume box on BambooHR forms and reads more questions on JazzHR, Breezy, Recruitee and Teamtailor forms. It still never guesses and never submits.
+- **Easier job titles.** Titles in ALL CAPS, with job numbers, emoji or rows of stars now read like normal titles. The words are still the company's.
+- **About 19,000 more jobs at small US employers.** Shops, clinics, restaurants, home care, factories, towns and schools that hire through iSolved (also called ApplicantPro) are now included. About two in three state their pay.
+- **No more posts that aren't real openings.** "Join our talent pool", "Don't see a role that fits?" and "Future openings" posts are out of the list.
+- **Thousands of jobs abroad are out of the US list.** Jobs in places like Cairo, Vienna or Manchester, England were shown because they didn't name a country. They now appear only under "Everywhere".
+- **Search sooner on a slow connection.** Jobs from the last two weeks load first and you can filter them right away; older jobs join a moment later.
+- **About 88,000 more jobs at big employers.** Hospitals, universities, stores, hotels, cities and counties that hire through Oracle are now included, such as AutoZone, Staples, Northwell and Texas Children's. About half show their pay once their pages are read.
+- **Room for many more jobs.** Job pages now load a smaller, zipped file, so the site can keep growing.
+- **Smoother on phones.** The jobs list no longer freezes for seconds while it loads or when you clear the filters, even with 100,000 more jobs.
+- **Tens of thousands more jobs at small and mid-size US employers.** Clinics, builders, repair shops, nonprofits, restaurants and banks that hire through Paylocity are being added over the next week, about half with pay.
+- **About 13,000 more local jobs.** Car dealers, senior living homes, home care, hotels, restaurants and stores that hire through Hireology are now included, and about two in three of these jobs show their pay.
+- **Find thousands more part-time and contract jobs.** The Job type filter used to go by the title alone. It now also reads what the company says, and a job open to full-time or part-time shows up under both.
+- **Real descriptions, pay and dates for about 68,000 more jobs.** Jobs from companies on BambooHR, JazzHR and Breezy HR used to show only a title and a place. Over the next nights they get their full text, and the ones posted more than 60 days ago go away.
+- **More different jobs on every page.** When a company hires for the same job in many cities, it takes one row. Press "Same job in 12 more places" to see them all.
+- **See when a job pays only commission.** The job page says so next to the pay, and that the figure is what you could earn, not a wage.
+- **Remote search is no longer flooded.** One company had posted eight work-from-home jobs over 3,000 times under different names. Each now shows once.
+- **No more "get paid to take surveys" ads.** About 1,250 of them were posing as remote data entry and customer service jobs.
+- **About 1,450 more jobs have a real category.** Surveyors, dog groomers, firefighters, TV producers and others are no longer under "Other".
+- **Misspelled searches get a "Did you mean".** "softwear enginer" finds nothing, so the site offers "software engineer" with its number of jobs.
+- **Keep looking from any job.** Each job page links to more jobs like it, such as "More Registered Nurse jobs near Dallas, TX".
+- **See what similar jobs pay.** A job page now shows what companies hiring for the same title and level say they pay, in that state when enough of them do. It also helps on jobs that don't list pay.
+- **Your first visit asks "Where do you want to work?"** Type a city ("Dallas") or a state ("Texas"). A city includes the towns within 25 miles. A misspelled city now says it can't be found.
+- **Find jobs in the towns around your city.** Type a city and the list includes places within 25 miles; change it to 10, 50, 100 or the city only. Each job shows how far away it is. Searches like "nurse near Dallas" and "within 10 miles of Austin" work too.
+- **Search and filters respond about twice as fast on slower phones.** The jobs show first, and the numbers beside each filter follow a moment later.
+- **The job list loads faster.** The list your phone downloads is about 17% smaller (5.7 MB, was 6.9 MB), with the same jobs and details.
+- **Tell the form filler which other cities you can commute to.** Add them in the extension's answers, such as "Aurora, Lakewood" or "Hoboken NJ", and it says Yes to on-site work there too.
+- **Work levels match the posting better.** About 2,300 jobs that need no experience now show under Entry level, and 1,800 with plain titles that ask for 8 or more years show as Senior.
+- Fixed: a posting's years were read from the company's own age ("with over 11 years experience, we…"), or from the ask for people without a degree when it gave a lower one for a bachelor's.
+- **Quick filters on phones.** Remote, Entry level, No experience and the others are now one row you can swipe under the search box. Search takes less room, so jobs still start on the first screen.
+- **About 14,000 jobs are now in the right category.** Behavior, MRI and other healthcare technicians were listed under Engineering, and thousands of jobs such as general manager, pipe layer, nanny and photographer were under Other. Financial analysts are now under Finance.
+- "General application" and "expression of interest" posts are no longer listed as jobs.
+- **Pay shows on about 3,000 more jobs.** Many hourly jobs write "Pay range: $20 – $24" without saying "per hour". Those now show as hourly pay. When it could mean thousands ("$55 – $65"), the job still says pay isn't listed.
+- **Find jobs that need no experience.** Press "No experience" above the list, or type "with no experience" in a search. It shows only postings that say so in their own words, or that ask for 0 years.
+- **The extension can fill application forms on any company site.** Open the form, click the ApplyPilot icon and press "Fill this form". It still never submits, and never runs on LinkedIn or Indeed. If you built a tailored resume on that posting, it attaches it.
+- **Years of experience are read on thousands more jobs.** "5+ years in marketing" and "3+ years building software" now count like "5+ years of experience", so fewer jobs rank high that ask for far more than you have. Years listed only as "preferred" no longer count against you.
+- Fixed: **the form filler said Yes to on-site work in cities you can't get to.** If you wouldn't relocate, it now says Yes only when the office is near you, and leaves the question to you otherwise.
+- Fixed: the form filler put your phone number, name or LinkedIn link into boxes asking for something else, such as "Phone extension", "Name pronunciation" or "How did you hear about us? (LinkedIn, Indeed…)". It also answers more ways of asking where you live.
+- Fixed: **on a job outside the US, the form filler used your US answers** for "are you authorized to work in this country?", sponsorship, relocation and salary. It now leaves those questions to you.
+- **The resume rewrite works with far more resume formats.** Two columns, sidebars, tables, Word lists, subheadings inside a job, several roles at one company, and resumes with no headings are read properly now. Subheadings stay on the rewritten resume, and the page is filled with your most relevant lines. If you added your resume before, add the file again to get this.
+- **Save a job, or say "Not for me", right from the list.** Each job has a star that saves it to My jobs and an × that hides it, with Undo. Hidden jobs stay hidden on later visits, and one tap brings them all back. Both are kept only in your browser.
+- **Search in plain words.** Type "remote nurse jobs in Texas over $80k" and the site offers the filters you described. If the words alone find nothing, pressing Enter uses them. A search that already works is never changed, and nothing you type leaves your browser.
+- **See why a job matches.** With a resume added, each job shows how many of its listed skills are on your resume, such as "4 of 6 skills".
+- On a phone, long job titles now take two lines instead of being cut off.
+- Fixed: **some skills were read from words that meant something else.** An ad cost ("lower our CPA") counted as the accountant's license, a sales-qualified lead ("MQL to SQL") as the database language, and "an agile thinker" as Agile. They no longer count, for or against you.
+- **More skills are recognized**, such as treatment planning, medical records, cloud infrastructure, data engineering, EDR, GRC, corporate finance and total rewards. Visa types ("F-1 OPT") and state codes are no longer suggested as resume keywords.
+- **The form filler keeps what you typed.** If you had already answered a question on the form, or changed one after filling, pressing Fill (again) leaves your answer alone and says so. The orange outline goes away once you answer a question.
+- **Answer a question once.** When a form asks something your setup doesn't cover, answer it and press "Remember my answers". The filler uses it the next time a form asks the same question in the same words. Answers stay on your computer, and you can remove any of them on the extension's Fill page. Questions about pay, demographics, health or one company are never kept.
+- Fixed: extension setup called the summary optional but wouldn't finish without one.
+- **The extension reads Word resumes**, in setup and in the resume scan. Before, it took only PDFs.
+- Fixed: extension setup asked for a month for every job, even when your resume gives only years. A year is enough now.
+- **Setup shows how your education will be filled in**, so you can check it first.
+- **School, degree and field of study are filled from your resume.** Until now these were always left for you. If your resume isn't clear about one, such as a degree you haven't finished, it's still yours to answer.
+- **The form filler checks its own work.** After filling, it looks at each box again. If the page wiped or replaced an answer, it writes it once more, and lists it for you if it still doesn't stay. It also tells you when a form had no place for your resume. An application you approved is not sent if the page changed an answer after filling. A choice in a drop-down list counts only once the page shows it.
+- **Fewer form questions left for you.** The filler now answers more wordings of things you already told it: your state, "Are you 18 or older?", "When could you start?", "Do you live in the United States?", "Have you applied here before?" and your highest education. On the disability question it now picks "I do not want to answer", as it already did for other wordings.
+- Fixed: **the resume was not attached on Greenhouse's current forms**, and nothing told you. The filler now attaches it. An "I agree" box is shown with the question above it, and a box that must be ticked is never skipped without telling you.
+- Fixed: **a company's own questions on Lever forms were all left for you.** The filler couldn't read their wording. It now answers the ones your setup covers, picks your city from Lever's location list, and waits while Lever reads your resume so its guesses don't replace your answers.
+- Fixed: **Yes/No questions on Ashby forms were not answered.** The filler reported "left unticked" for a No while the question was still open, and required questions could be left out of your to-do list. It now presses Yes or No, and lists every required question it can't answer.
+- **More jobs left "Other".** Case managers, personal trainers, shift leads, service advisors, partner managers and more now show under their kind of work. A job that was already under one stays there.
+- Fixed: a salary was missed when the words just before it were about deals or a bonus, and a monthly ad budget could be shown as pay.
+- **More jobs show pay.** Companies on Lever and Ashby can give the salary as its own field beside the text. That field is read now, unless the company keeps it off its posting.
+- **Pay, visa and degree lines at the very end of a long posting are read now.** Postings over 8,000 characters were cut there, so a salary stated last was missed.
+- Fixed: when a company's job board went down for a day and came back, all its jobs were marked as new. They aren't now.
+- Fixed: **remote jobs open only in India or Canada were listed as Indiana and California jobs.** Up to about 1,100 listings were affected in the last crawl. Jobs in the Netherlands, Germany, New Zealand and many other countries no longer appear among US jobs either.
+- **Thousands of jobs left "Other".** Dentists, speech therapists, direct support professionals, automotive technicians, superintendents, client success and more now show under their kind of work, and "Tampa", "Charlotte" or "Baltimore" with no state now count in their state.
+- **More pay shown, and fewer wrong amounts.** "Hourly range: $30.00-$35.00" and "$170 - $190k" are now read. Deal sizes, monthly amounts and mistyped salaries like "$80,0000" are not shown as pay.
+- Fixed: **a posting that listed "employer-sponsored health insurance" could be marked as not sponsoring visas**, and "we sponsor local events" as sponsoring them. Only words about visa sponsorship count now.
+- **The Degree filter knows more postings.** "BA/BS required", "4-year degree", "BSN required" and "Masters required" are now read, and a job that asks only for a high school diploma or GED shows under "No degree required". Tuition help for a degree is no longer read as a requirement.
+- Fixed: "no clearance required" and "customs clearance" were flagged as needing a security clearance; "TS/SCI" and "U.S. persons only" were missed.
+- Fixed: **pay ranges written like "$25/hr - $30/hr" or "between $120,000 and $150,000" showed only one end**, and "US$120,000 - US$150,000" or "$120,000 USD - $150,000 USD" showed no pay at all. The full range now shows.
+- Fixed: Canadian and other foreign dollars were shown as US pay, and amounts like "manage $100,000 - $500,000 contracts" were shown as the salary. Neither is shown as pay now.
+- Fixed: a posting asking for "three to five years" counted as five, and years it only prefers counted as required. "5 yrs" and "3 or more years" are now read too.
+- **More jobs show up under their state.** Jobs listed only as "San Francisco", "Chicago", "NYC", "Austin TX" or "Washington, D.C." had no state, so the State filter and the state pages missed them. They now count in their state.
+- Fixed: jobs abroad could be listed as US jobs when a country's code looks like a state's ("Bangalore, IN" was Indiana, "Berlin, DE" was Delaware, "Toronto, CA" was California). They are now outside the US.
+- Fixed: "West Virginia" jobs also appeared under Virginia, "Kansas City, MO" under Kansas, and "Washington, PA" under Washington.
+- Fixed: some jobs were filed under the wrong kind of work or level: solutions architects and site reliability engineers are now software, bus drivers are no longer education, "Interns" and "Internships" are internships, and "Lead Generation" is no longer a leadership job.
+- Fixed: a posting that says "this is not a remote position" could be listed as remote.
+- Fixed: when a form offered two "Yes" answers ("Yes, I am a US citizen" and "Yes, on a visa"), Fill picked the first. It now leaves the choice to you. Statements turned the other way round ("I have never been employed by…", "I do not require sponsorship"), two questions in one, and salaries in another currency are left for you too.
+- Fixed: job dates with short years ("06/19 - 08/21", "May '19") were missed on your resume, and could end up as the employer's name. They are now read as dates.
+- Fixed: a resume with the name and contact details all on one line came out with no name.
+- Fixed: **the Fill button could give a wrong answer to a question that only sounded like one you had answered.** "Have you ever failed a drug test?" or "Have you ever been convicted of a crime that would appear on a background check?" could be filled with Yes because you had agreed to a drug test or a background check; "Are you authorized to work in Canada?" got your US answer; "Emergency contact phone" got your own number. Questions like these are now left for you. If you used Fill before this update, it's worth remembering whether a form asked one of these.
+- **"You may have applied to this already."** A job's page now tells you, above the Apply button, when My jobs has the same title at the same company marked as applied under another listing. Other applications at that company are mentioned too.
+- **See who you know at a company.** "Ask for a referral" on a job's page now has a link that opens LinkedIn's own people search for that company, limited to your connections and people they know. You open it yourself; this site never reads LinkedIn.
+- **My jobs marks saved jobs that are no longer listed** (closed, or posted over 60 days ago), with links to the company's page and to similar jobs.
+- **What's getting you interviews.** After ten applications, My jobs shows how many led to an interview, and which roles do best once you have at least four applications for two of them. An interview still counts if the job later says no. It's your own counts, worked out in your browser.
+- **A faster jobs list.** With about 120,000 jobs, a phone could freeze for several seconds while the list loaded. It now loads in short steps, and sorting takes about half the time. The order of the jobs is unchanged.
+- Fixed: a job title like "Assistant Store Manager" under an employer's name was swapped with the employer on your resume, and the next job then got the title as its company. Add your resume again to pick up this and the next two fixes.
+- Fixed: a pasted resume with no bullet marks lost its whole work history. Each line under a job is now kept, with a note asking you to check it.
+- Fixed: letters after your name ("Sample, RN") could be read as your city and state. "Reno NV" without the comma is now understood.
+- Fixed: on iPhone and Safari, pressing Enter (Go) after typing your state in the first-visit "Which state?" question did nothing. It now shows that state's jobs.
+- Fixed: on a phone, the first-visit "Which state?" question took so much room that the first job fell below the first screen. It is now one compact row, and the first job shows without scrolling again.
+- **More jobs: companies hiring through JazzHR, Gem and Teamtailor.** The crawler now also reads the public careers pages of companies on JazzHR (several thousand small US employers, so most of them name a state), the public job board API that Gem provides, and the public job feeds on companies' Teamtailor career sites, checking each site's robots.txt first and asking each provider one request a second. Each job links to the company's own posting. JazzHR jobs show the title, place and remote status but not the full description or a posting date until you open the posting. Teamtailor gives a US ZIP code and no state, so its US jobs get their state from the ZIP; Gem often names only a city, so many of its US jobs have no state to filter by.
+- Fixed: two jobs at one employer, with the employer written once above them, left the second job with no company on your tailored resume. Each job now keeps the employer (and its city). Add your resume again to pick it up.
+- Fixed: your graduation date, GPA and honors were left off tailored resumes and printed only on the full copy. They now stay beside your school on every resume.
+- Fixed: bullet points written with "o", "◆", "➤", "❖", "▸", "✔" or "1." (common in Word templates) could be lost or read as a job title. They now stay bullets of their job.
+- Fixed: headings like "Project Experience", "Internships", "Military Experience", "Highlights", "Qualifications", "Key Achievements", "Training" and spaced-out "E X P E R I E N C E" were read as part of the section above them. Each now starts its own section.
+- Fixed: a two-column PDF resume (a sidebar beside the main column) had each row's two columns mixed into one line. Each column is now read on its own.
+- **Resumes added before Dec 21 get their own headings.** In the extension's popup, your own section headings now come back from the resume you added, with nothing to do. On the website and in the extension's setup, a one-line note asks you to choose your resume file again to keep them.
+- Fixed: a job whose dates were written in brackets, like "Summer Intern | Pine Co. (Jun 2017 - Aug 2017)", came out with a stray "( )" in its title on your resume, and the company was lost. The brackets now go with the dates.
+- **Your website stays on your resume.** A personal site or portfolio link at the top of your resume (like yourname.dev) was dropped from tailored and downloaded resumes; only LinkedIn and GitHub were kept. It is now kept and printed with your other contact details. Add your resume again to pick it up.
+- **No city names among missing keywords, and no double keywords.** A job in "Mobile, AL" no longer lists "mobile" as a keyword you're missing. A skill the posting spells two ways ("NodeJS" and "Node.js", "React.js" and "React") is now one keyword, and your resume counts as having it whichever way you wrote it, so you're never asked to add a skill you already list.
+- **The company's own name is never offered as a keyword.** "Missing keywords" on a job page, in Mission control and in the extension could list the employer itself ("acme", "acme cloud" for a job at Acme Corp), and tapping it or "What if I had all" put the company's name in your skills. The company's name, its words and products named after it are now left out everywhere; what the posting really asks for is unchanged.
+- **Your resume keeps its own sections.** A tailored resume, and the copy you download, used to fold Education, Certifications, Clubs, Activities and the like into one "Certifications & Education" block, leave Volunteering out, and sometimes list a heading like "CLUBS" as if it were a school. Now every section stays on its own, under your own heading and in your own order, with its lines word for word. A short page drops an activity's bullet points before it gives up, never your headings. Resumes saved before this show Certifications and Education apart; add your resume again to get your own headings.
+- **A friendlier referral note.** The note to someone you know at the company now says you saw the opening and are applying, links it, and asks whether they'd be comfortable referring you or pointing you to the hiring manager, thanking them either way.
+- **Real interview questions, one tap away.** A job's "Prepare for the interview" box now links to what past candidates say they were asked at that company on Glassdoor ("Real interview questions for <Company> on Glassdoor", opens in a new tab). The questions we make from the posting are now labeled as practice questions.
+- **Filter by your degree.** A new "Degree" filter on the jobs list: pick the highest degree you have (No degree required, Associate, Bachelor's, Master's or PhD) and see jobs that ask for that degree or less. Postings that don't say, or that accept experience instead, stay in the list under a labeled box ("Also show jobs that don't say what degree they need"); untick it only if you want them gone. It's kept in the link like the other filters.
+- **Find your state by typing.** The State filter has a search box ("tex" or "TX" shows Texas), and the first-visit "Which state?" question is now a type-ahead box that suggests states with their job counts. Both work with the keyboard and on a phone.
+- **"Which state?" on your first visit.** The jobs list asks once, with a plain picker that works well on a phone (your phone's own list, each state with its job count). Pick one to see only that state's jobs; "Not now" hides it. The answer is kept in this browser only, never sent anywhere, and you can change it any time under Filters, State.
+- **"New this week" on each state page.** A state page like /jobs/texas/ now says how many of its jobs were posted in the last 7 days, and the By state list shows the same next to each state. Jobs with no posting date aren't counted, so the number is never padded.
+- **New job systems find their own companies.** When the crawler learns to read a new job system and has no company boards for it yet, the nightly run now looks them up in Common Crawl's public web index once, instead of waiting for someone to run a command. This is how Breezy HR and Personio boards start arriving. It tries again on a later night only if the index could not be reached.
+- **Gentler on Recruitee, BambooHR, Breezy and Personio too.** The crawler had been asking these four at its quick default pace by mistake, which risks them saying "slow down" and leaving boards unread. They now get one request a second, like Workable. Jobs are unchanged.
+- **More jobs: companies hiring through Breezy HR and Personio.** The crawler now also reads the public job lists on companies' Breezy HR boards and the public job feeds on Personio career sites (checking each provider's robots.txt first, one board at a time per provider). Board addresses come from the same public lists and Common Crawl as before. Each job links to the company's own posting; Breezy jobs show the title, place and date but not the full description, Personio jobs include it.
+- **Gentler on Workable, so more of its boards get read.** Workable asked us to slow down on the last crawl, and about 9,950 of its boards weren't reached. The crawler now asks Workable once a second, and if it still says slow down, rests ten minutes and continues at half the pace instead of giving up for the night.
+- **Find jobs by state.** The filters have a new State group listing all 50 states and DC with how many jobs each has, and every state has its own page, like /jobs/texas/, with honest counts: jobs whose posting names the state (on-site, hybrid and remote), how many of those are remote, and, listed apart, the remote US jobs that name no state. A job that names two states counts in both. A new By state page (/states/) lists them all. Jobs are unchanged; this only makes the ones we already have easier to reach.
+- **The nightly crawl log now says how far it got, system by system.** After each run it prints, for Greenhouse, Lever, Ashby, BambooHR and the rest, how many boards were read, not reached, gone or blocked by robots.txt, and how many of the time budget's minutes were used. It reads nothing more and asks nothing more of any site; it only reports. Jobs are unchanged.
+- **More questions filled for you, and answers you can change any time.** The Fill button can now answer drug screen, non-compete, driver's license, active security clearance and travel questions. Each starts as "Leave for me" until you answer it. All your yes/no answers are now on the extension's main page, under Your answers, so you can change them without redoing setup. "Are you able to obtain a clearance?" is a different question, and it's still left for you.
+- **One more question filled for you.** The extension's answers page asks whether a relative works at a company you apply to, and Fill now answers "Do you currently have a relative employed by our company?" for you. Set it once in the extension (Fill setup). Until you do, the question is left for you, as before.
+- **Last 3 days.** A new "Last 3 days" button under the search box, and "Past 3 days" under Posted, show only jobs posted in the last three days. Fresh postings are the ones most likely still reading applications.
+- **Jobs with no description say so.** Some companies' job lists (BambooHR, Workday) give only the title, place and link. Those rows now read "Details on company page". On the job page, a note says the full description is on the company's site, and your match score and tailored resume say they come from the title alone, not from posting text we never read.
+- **More jobs: companies hiring through BambooHR.** The jobs list now includes openings from thousands of smaller companies whose careers pages run on BambooHR. Each one links to the company's own posting. Like Workday jobs, they show the title, place and remote or hybrid, but not the full description until you open the posting.
+- **A plainer look.** The site and the Chrome extension now use neutral grays with one blue accent. The purple is gone, along with the gradients, glows, frosted-glass blur and the looping animations. The Job fit report uses the same light theme as the rest of the site, and its ninja bots, boss and penguins are flat drawings. Nothing in the report changed except how it looks.
+- **No repeated first word in a job's lines.** A tailored resume and the Job fit report's rewrite avoid two lines under one job that start with the same word, like "Ran ... Ran ...". One may repeat only when it alone shows a skill the job asks for, and the two are kept apart. Across the whole resume, a line that starts with a fresh word goes ahead of a close match that repeats one. A line you marked as proof takes the place of a picked line that starts the same way.
+- **Edit your resume any time.** On Add my resume, press Edit to change any job, line, skill or school in one simple form, or to remove a job. Your words are saved exactly as you type them.
+- **Quick fixes for your resume.** The resume page lists the few things most worth fixing, like a missing email, a job with no dates, or a line that starts with "Responsible for". Tap one to jump to that box.
+- **Download your resume as a PDF** from the resume page, any time. It is made in your browser.
+- **Your matches keep up with your resume.** Edit your resume, or add a keyword on a job page, and your match scores update right away.
+- **My jobs now goes all the way to the offer.** Mark a job as an offer or as "Not selected". After an interview, a button writes a thank-you note you can edit and copy. Jobs that didn't work out fold away, with a link to similar open jobs and a way back. On My jobs, every move, and Remove, has Undo.
+- **Ask for a referral.** Every job page has a short note you can send to someone you know at the company.
+- The Excel (CSV) download has a new "Applied on" column that stays filled in after a job moves on.
+- Fixed: marking a saved job as applied on its job page no longer clears your notes. Restoring a backup keeps jobs that have moved on since, and asks before replacing your resume. When starting a resume, a long summary or a long list of skills or lines now gets a clear message instead of being cut short.
+- **Fill button: your salary, LinkedIn and "how did you hear" answers.** Fill setup now asks for your expected yearly base salary and how you usually hear about jobs (for example "Company website" or "Job board"). The Fill button uses your own number for salary questions (also optional ones; hourly, monthly, "range" and "current salary" questions are left to you), and picks the drop-down option that means your answer ("Job board" finds "Online job board"). Leave either empty and those questions are left for you; "Other" is never picked for you. Your LinkedIn URL from setup fills LinkedIn fields as before.
+
+- **Many more companies.** ApplyPilot now finds company job boards in Common Crawl's free public web index too, not just community job lists: about 36,000 boards on Greenhouse, Lever, Ashby, Workable and Recruitee, up from about 2,300. Every job is still read from the company's own board and still goes through the scam check. New boards are added each week.
+- **No unpaid jobs.** Unpaid and volunteer roles ("unpaid until funding is secured", commission-only, for credit only) are left out, like scams.
+- **Simpler, calmer jobs page.** The search box comes first and the jobs start right under it: no purple banner, a one-line scam note, and "Add your resume" as a single line. On a phone, quick filters and the rest wait behind one **Filters** button; "Help me search" and "Exact title match" now sit at the top of the filters. **Job fit report** is a plain menu link, and job pages have a plain white header.
+- **Matching for every line of work.** Nurses, drivers, cooks, sales reps and office staff now get real skill matches, not just software jobs: about 900 skills, licenses and certifications. Search by a skill ("forklift", "BLS") and each job says what it asks for. Your saved resume picks up the new skills on its own.
+- **No resume yet? Start one here.** On Add my resume, a few short questions (your jobs, including volunteer, school or family work, what you did, school and skills) make a resume from your own words, so matching, tailored resumes and the job fit report work for you too. Stays in your browser.
+- **Prepare for the interview** on every job page: practice questions based on what the posting asks for, and for each skill it asks about, the line from your resume to talk about (or a note that nothing on it mentions that skill yet). It opens by itself once you mark the job as an interview.
+- **Follow up** on My jobs: a week after you mark a job applied, a button writes a short, polite follow-up note for that job that you can edit and copy.
+
+- Mission control: risk and odds now come first after the resume, in plain words ("about 31% more likely than a typical application to get an interview") with a weak / typical / strong scale and a list of what would raise them. Every finished bot is clickable and jumps to what it found; the section, jump link, bot or heatmap square you pick stays highlighted, and a heatmap square says in words what it compares.
+- More jobs, and only real ones: companies' Recruitee boards are now read too (alongside Greenhouse, Lever, Ashby, Workable and Workday). Every listing links straight to the company's own posting on its job system, so your application goes into the company's own tracker. Template and test postings, links that point anywhere else, and postings with common scam signs (message us on WhatsApp, pay for training, buy equipment with our check) are left out, and the same job listed on two boards shows once.
+
+- How it works now opens with a short demo GIF of Mission control and a five-step diagram.
+
+- Recruiter scan: the job page and Mission control check whether your resume names the exact role title and the company, and flag what is missing (all in your browser).
+- Mission control: one button adds every missing keyword and requirement you have and retries, for the best score (and Blade). Requirements can also be tapped one by one. Added for that run only, never saved.
+- Mission control: the derpy penguin sidekick is now called Choco, and on a good result (Ready for you, or fit 70+) Choco's cyber-ninja friend Blade slashes in to cheer you on.
+- On phones, the main menu no longer disappears: it shows as a row under the logo with Mission control first.
+- Mission control: a one-line intro to the ninja agents; tap a missing keyword you really have and retry to see the new match (it goes under "Added by you" for that run and is never saved); Waddles now gives the tips that need you.
+
+- Mission control report: calmer card layout and Waddles, a derpy penguin sidekick who sums up what your resume is missing in one line.
+
+- **Mission control** (`/lab/`): pick a sample job, a random live job, a job link (Greenhouse, Lever, Ashby or this site) or paste a posting, and watch twelve agents take it from posting to a ready application in your browser in about a tenth of a second: posting reader, skill matcher, deal-breaker scan, interview odds, an evidence matrix that pairs each requirement with the resume line that proves it, a strategy swarm, an exact optimizer that searches every page your own lines can make (with its Pareto front), a held-out check of that page with an honest confidence interval, a critic that asks for proof of any must-have it leaves out, a validator that proves every line is yours, a cover letter, a dry run of the application form that leaves unknown questions to you and never presses Submit, and a final apply / review / skip call. Try it with a fictional person or your own saved resume; download the tailored PDF or the full agent trace. Nothing you type there is stored or sent.
+- **On-device AI model in Mission control**: turn it on and a small neural sentence model (all-MiniLM-L6-v2, 23 MB, downloaded once from this site and checked against a fingerprint built into the page) runs in your browser to judge which resume line really proves each requirement, by meaning rather than shared words, and shows the words it matched. When it can't tell, it says "unsure" and leaves that pairing to you instead of guessing. A model card shows how each matcher scores on a labelled test set, with error bars and a calibration plot. It only scores; it never writes a word, and nothing leaves your device.
+- Mission control now uses the on-device model by default (turn it off, or it stays off when your browser asks to save data). Without it, the page says plainly that evidence wasn't checked, instead of trusting word overlap, which can't tell real proof from look-alikes. It runs in the background so the page stays responsive, and it keeps the standard resume page if the tailored one would prove less.
+- Mission control also shows which lines on your page hold up which requirement, how much the chosen page depends on how the screeners are weighed, and a clearer chart of every page it searched.
+- Mission control's report now leads with how many of the posting's requirements your page proves, on the standard page and on the tailored one. Pairings the model can't call go to a "Your call" list where you mark each one proof or not, and the count updates on the page. A skills line that lists every skill a short requirement names now counts as proof. Paste a posting without a location and the location check is skipped and flagged instead of skipping the job; the paste form has a location field. The model download shows a progress bar.
+- Mission control's model card now says plainly where the model is weak (lines that share a requirement's words, or say "assisted" or "read about it"), and every count of proven requirements on the page agrees. Pasted postings are read more carefully: the job title and taglines are no longer treated as requirements, work-authorization lines are left to the form, and tools like Spark, dbt and React count toward the skill match. The "Why do you want to work here?" answer no longer starts with "Dear…".
+- **Mission control is now honest that the model suggests and you decide.** Measured on held-out examples, when the on-device model said a requirement was met it pointed to the right resume line only about 1 time in 9. So it no longer calls anything proven by itself: it suggests the likeliest line for each requirement and you confirm each one under "Your call". Only a skills line that lists exactly what is asked counts as proof without you. Postings pasted as one paragraph are now split into their requirements, and the company pitch and benefits are left out.
+- Mission control's model card now gives the real miss rate: of requirements that do have a proving line, how many the model called met with that line (very few on the test set), instead of a rate over only the easy cases.
+- **Better suggested proof in Mission control (optional).** Turn on the entailment model (DeBERTa, a one-time 172 MB download checked against fingerprints built into the page) and it reads each requirement together with the resume lines most likely to prove it. On the labelled test set it puts the right line first about twice as often as the default model and is much better at spotting look-alikes and "assisted"/"read about it" lines. It still only suggests: its "met" calls aren't reliable enough to decide for you.
+- **Saved jobs in Mission control**: pick one of your saved jobs as the target, or press "Compare all saved" to see them side by side for your resume (the call, skill match, missing keywords and odds), best match first, with a Run button for the full mission. The option text is shorter too.
+- In Mission control's "Your call" list, picking Proof or Not proof throws a little kunai that sticks into the button (green or red).
+- The **Mission control** button in the top bar now stands out as a neon pill with a live dot. Hover it and its border lights up, the name flickers to Japanese and back, and a tip says "12 agents ready".
+- Mission control's report now goes: the numbers, a short list of what you're missing, then a **Rewrite my resume for this job** button. It takes you to a new Resume rewrite section with your rewritten resume (every line still yours) and the download. The Proof / Not proof buttons light up clearly when you pick one.
+- Downloaded resumes are now named **First_Last_Resume.pdf** (on the site, in Mission control and in the extension).
+- Mission control's report now starts with what you're missing: the posting's keywords that aren't on your resume and the requirements nothing on it answers, each list one click to copy. Next to them are the deal-breaker check, your interview odds and when the job was posted. The strategy swarm is now a short scoreboard (score bar and wins, with the winner marked); how it's scored is one click away.
+- **Easier filters on the jobs page**: each group reads like a small table, with names on the left and counts lined up on the right. They're in the order people use them most: Category, Role, City, Level, Posted, then Workplace. Category and City show their top 5, and "Show all" opens the rest. **New: search any role** the way you search any city ("Registered Nurse", "data analyst"); the 3 most common roles for your other filters show as boxes.
+- Once you've matched your resume, the jobs list has a **Best match** sort that puts your strongest matches first. "Save and see matches" on the resume page now goes straight to it.
+- **Mission control has a new look**: a neon radar where the twelve agents are bots (each with a code name, what it actually does in two or three words, and a health bar) firing at a cyber-ninja boss while they work. When the mission ends, the boss goes down and his visor glows blue. The animation pauses when it is off-screen and stays still if your device asks for reduced motion. The evidence matrix now shows its first five requirements (show all with one button), and the "Your call" buttons and the resume download sit right under the verdict, so you don't scroll to act.
+- Job pages have a "Run in Mission control" button.
