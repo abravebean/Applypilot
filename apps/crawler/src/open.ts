@@ -56,8 +56,8 @@ export function staffOnly(title: string, description: string): boolean {
 /** "until the position is filled", "if this role has been filled", "we are not currently accepting applications from agencies". */
 const NOT_SAID = /\b(?:until|till|once|if|when|whenever|after|unless|may|might|before|will|should|even|whether|by the time|agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
 
-/** "When a candidate is selected, their profile is activated in our talent pool": what applying gets is a place on a list. */
-const ON_A_LIST = /\btheir profiles? (?:is|are) (?:activated|added|placed) (?:in|to|into) our talent pool\b/i;
+/** "When a candidate is selected, their profile is activated in our talent pool", "Although you may not see a current opening": what applying gets is a place on a list. */
+const ON_A_LIST = /\balthough you may not see an? (?:current|open|available) (?:opening|position|job)\b|\btheir profiles? (?:is|are) (?:activated|added|placed) (?:in|to|into) our talent pool\b/i;
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
@@ -143,13 +143,17 @@ export function startedLongAgo(description: string, today: string): boolean {
 const EVENT = /\b(?:(?:hiring|job|career|recruit(?:ing|ment)) (?:event|fair|day|party|expo)|open house|open interviews?)\b/i;
 const EVENT_DAY = /\b(\d{1,2})\/(\d{1,2})(?:\/((?:20)?\d\d))?\b(?!\/)/g;
 
+/** "Open Interviews for Assistant Teachers, December 10th" */
+const EVENT_DAY_NAMED = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?\b(?:,? (20\d\d))?/gi;
+
 /** "Security Officer Hiring Event 12/2" on December 24: the event is over. A day with no year is the nearest one. */
 export function eventOver(title: string, today: string): boolean {
   if (!EVENT.test(title)) return false;
+  const named = [...title.matchAll(EVENT_DAY_NAMED)].map(([said, , year]) => (year ? dayOf(said) : closest(said, today)));
   const days = [...title.matchAll(EVENT_DAY)].map(([, m, d, y]) => {
     if (y) return dayOf(`${m}/${d}/${y}`);
     return closest(`${m}/${d}`, today);
-  });
+  }).concat(named);
   return days.length > 0 && days.every((d) => d !== null && d < today);
 }
 

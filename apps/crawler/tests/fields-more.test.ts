@@ -236,6 +236,8 @@ describe('the level a job is shown at', () => {
     ['Scientist I, Research', 8, false, 'mid'],
     ['Scientist I, Research', 2, false, 'entry'],
     ['Engineer 1', 5, false, 'mid'],
+    ['Associate Wealth Advisor', 3, false, 'mid'],
+    ['Associate Buyer', 2, false, 'entry'],
     // A title that says its level in words keeps it.
     ['Entry-level Auto Technician', 5, false, 'entry'],
     ['Senior Accountant', 2, false, 'senior'],
@@ -291,3 +293,44 @@ describe('jobs seen under the wrong category in common searches', () => {
 });
 
 it.each([['Caregiver - Help a Senior Feel at Home', 'mid'], ['Weekend Caregiver, Morning Shifts Caring for a Senior Couple', 'mid'], ['Senior Caregiver Program Analyst', 'mid'], ['FP&A Senior Analyst', 'senior']])('%s is %s', (title, level) => expect(levelFor(title, null, false)).toBe(level));
+
+describe('read among random rows of the live list (DECISIONS 233)', () => {
+  it.each([
+    ['Team Member, Experienced Fabricator / Welder (MIG / TIG)', 'trades'],
+    ['Team Member - Rio Rancho', 'hospitality'],
+    ['Assistant Professor of Marketing', 'education'],
+    ['Clinical Assistant Professor of Nursing', 'healthcare'],
+    ['Grades 9-12 Counselor', 'education'],
+    ['Litigation Support Specialist', 'legal'],
+    ['311 Call Center Analyst', 'support'],
+    ['Poultry Caretaker', 'trades'],
+    ['Senior Extractive Metallurgist', 'engineering'],
+    ['Drug Gen Mdse Dept Leader', 'hospitality'],
+    ['Documentation Specialist', 'admin'],
+    ['Clinical Documentation Specialist', 'healthcare'],
+    ['Data Miner', 'data'],
+    ['Department Leader - Land Development', 'other'],
+    ['Cheese Department Leader', 'hospitality'],
+    ['Assistant Professor of Anesthesiology', 'healthcare'],
+    ['Assistant Professor of Psychology', 'education'],
+    ['Triage Technician', 'healthcare'],
+    ['Technologist-MRI', 'healthcare'],
+    ['Specimen Technician - Hospital', 'healthcare'],
+    ['Driller/Exploration Team Member II', 'trades'],
+    ['Groundsman – Tree Care & Plant Health Care', 'trades'],
+    ['Criminal Investigator', 'security'],
+    ['2027 Spring Assurance Internship', 'finance'],
+    ['Quality Assurance Manager', 'qa'],
+    ['Outside Sales & Design Consultant', 'sales'],
+  ] as const)('%s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
+
+  it('an Associate Director is no entry job', () => {
+    expect(levelFor('AI Product Manager, Associate Director', null, false)).toBe('lead');
+    expect(levelFor('Associate Product Manager', null, false)).toBe('entry');
+  });
+
+  it('a board that lists "All Positions" lists no job', () => {
+    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Assistant Principal - Middle School (Pool Posting)']) expect(isPlaceholder(t)).toBe(true);
+    for (const t of ['Job Posting Specialist', 'General Manager', 'Sales Manager']) expect(isPlaceholder(t)).toBe(false);
+  });
+});

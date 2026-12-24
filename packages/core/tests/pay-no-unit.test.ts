@@ -43,3 +43,32 @@ describe('hourly pay written without "per hour"', () => {
     'The pay is $23.00 CAD',
   ])('not read: %s', (text) => expect(pay(text)).toBe(''));
 });
+
+describe('pay with a slip or an unusual unit', () => {
+  it.each([
+    ['Compensation: $40.00-$55.00', '40-55/hour'], // cents are never written on a salary in thousands
+    ['Compensation ranges from $23 p/h to $ 25 p/h depending on experience', '23-25/hour'],
+    ['Our Warehouse Associates earn pay of $18.50 p/hour', '18.5-18.5/hour'],
+    ['Pay range: $70/-hr to $80/-hr on W2', '70-80/hour'],
+    ['Salary: $41.02/USD/hourly', '41.02-41.02/hour'],
+    ['Pay Scale: $33.50 - $49.50 per [hour]', '33.5-49.5/hour'],
+    ['Pay: Starting at $22.76 + (Based on experience)', '22.76-22.76/hour'],
+    ['Compensation: $13 per base + tips', '13-13/hour'],
+    ['Compensation: $9.00 per hour', '9-9/hour'],
+    ['Compensation: $85,000 - $95,000 DOQ/DOE', '85000-95000/year'],
+    ['The salary range is $70,000 - $110,000 USD/CAD', '70000-110000/year'],
+    ['Compensation: $50,000 - $60,000 per other', '50000-60000/year'],
+    ['Compensation: $71, 106–$78,488 annually', '71106-78488/year'],
+    ['The salary range is $121, 000 - $150, 000', '121000-150000/year'],
+    ['Pay Range: $98.000 – $140,000 per year', '98000-140000/year'],
+  ])('%s', (text, want) => expect(pay(text)).toBe(want));
+
+  it.each([
+    'An additional $8.00 per hour is paid on weekends',
+    'Shift differential pay of $8.00 per hour',
+    'Servers earn a wage of $2.13 per hour plus tips',
+    'Compensation: $141.44 - $141.45 per other',
+    'Compensation: $800 - $1,500 per base + commission',
+    'Salary range: $160,00 to $200,000',
+  ])('not read: %s', (text) => expect(pay(text)).toBe(''));
+});

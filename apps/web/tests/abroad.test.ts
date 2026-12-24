@@ -123,3 +123,20 @@ describe('a job abroad by its title or its employer’s name', () => {
     expect(await countries(raw('40', ['Poland', 'Georgia', 'Ukraine'], FILL), raw('41', ['Georgia', 'Ontario, Canada'], FILL), raw('42', ['Georgia', 'Alabama'], FILL))).toEqual(['intl', 'mixed', 'us']);
   });
 });
+
+it('a title in other letters on a "Remote" job is for people elsewhere, unless the posting speaks of the US', async () => {
+  expect(await countries(raw('a1', ['Remote'], '', { title: 'Վարորդ' }), raw('a2', ['Remote'], '', { title: 'Αρχιτέκτων BIM Expert' }))).toEqual(['intl', 'intl']);
+  expect(await countries(raw('a3', ['Remote'], `${FILL} 401(k) match.`, { title: 'Russian Interpreter (Переводчик)' }), raw('a4', ['Remote'], '', { title: 'Μ Engineer' }))).not.toContain('intl');
+});
+
+it('work in another country is not listed in the recruiter’s own town', async () => {
+  expect(await countries(raw('c1', ['Seattle, WA'], FILL, { title: 'Licensed Clinical Social Worker in Okinawa, Japan' }))).toEqual(['intl']);
+  expect(await countries(raw('c2', ['Seattle, WA'], FILL, { title: 'Country Manager, Japan' }), raw('c3', ['Santa Fe, NM'], FILL, { title: 'Teacher in New Mexico' }))).toEqual(['us', 'us']);
+});
+
+it('a title that says where its people are settles a place that only says "Remote"', async () => {
+  const remote = (id: string, title: string, text = FILL) => raw(id, ['Remote'], text, { title });
+  expect(await countries(remote('b1', 'Staff Software Engineer (LatAm Only)'), remote('b2', 'Provider Engagement Specialist (Mexico)', `${FILL} Pay: $12 an hour.`), remote('b3', 'Principal Data Engineer - Canada'), remote('b4', 'Credentialing Analyst', `${FILL} Location: Philippines Only`))).toEqual(['intl', 'intl', 'intl', 'intl']);
+  // A region's manager may well sit in the US; "GRC" is governance, not Greece; "US and Canada" takes people here.
+  expect(await countries(remote('b5', 'Director of Growth, APAC', `${FILL} $203,000 - $285,000`), remote('b6', 'Security Engineer, GRC'), remote('b7', 'Enrollment Counselor - Remote (US and Canada)'), remote('b8', 'Account Manager - Ohio'))).not.toContain('intl');
+});

@@ -32,7 +32,7 @@ const LONE_MARKS = /^[ \t]*[-•·*][ \t]*\n\s*(?=[^\s\-•·*])/gm;
 
 const HAS_LETTERS = /\p{L}\P{L}*\p{L}\P{L}*\p{L}/u;
 /** A label and nothing after it, or a note to whoever fills the template in. */
-const SAYS_NOTHING = /^\W*(?:job type: [\w-]+|(?:job )?description|tbd|n\/?a|see (?:above|below|attached))\W*$/i;
+const SAYS_NOTHING = /^\W*(?:job type: [\w-]+|(?:enter |update )?(?:job )?description(?: here)?|test|tbd|n\/?a|see (?:above|below|attached))\W*$/i;
 
 export function readable(text: string): string {
   let s = text;

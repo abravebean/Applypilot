@@ -12,6 +12,8 @@ export interface Pay {
 
 const ANNUAL = { lo: 20_000, hi: 1_000_000 };
 const HOURLY = { lo: 10, hi: 500 };
+/** The federal minimum wage; a server's $2.13 before tips is not what the job pays. */
+const LEGAL_MINIMUM = 7.25;
 
 /** "$120,000", "$120k", "$38.50" → number; null when not a dollar amount. */
 function amount(raw: string): number | null {
@@ -73,10 +75,10 @@ const BARE_RANGE = /\b((?:salary|pay|compensation)(?:\s+(?:description|range))?\
  * by the hour. But "$55 - $65" may be thousands, so a whole-dollar amount must be small, or the posting must speak of
  * hourly pay somewhere, or it is Greenhouse's own pay field ("$47—$60 USD"), which holds full amounts. A unit it does name ("$40 per visit") is never read as an hour.
  */
-const NO_UNIT = { lo: 10, whole: 45, exact: 150 };
+const NO_UNIT = { lo: 10, whole: 45, cents: 90, exact: 150 };
 const PAY_NAMED = String.raw`\b(?:pay|salary|compensation|wages?|(?:base|hourly|starting|pay)\s+(?:rate|range))\b`;
 const RANGE_LABEL = new RegExp(String.raw`${PAY_NAMED}[^.$]{0,45}$`, 'i');
-const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-])?\s*$`, 'i');
+const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|description|starting|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-](?:\s*(?:starts|starting)(?:\s+(?:at|from))?)?)?\s*$`, 'i');
 const SAYS_HOURLY = /\b(?:hourly|per hour|an hour|non-?exempt)\b/i;
 const GREENHOUSE_FIELD = /^\$\d+(?:\.\d+)?—\$\d+(?:\.\d+)?$/;
 const NOT_AN_HOUR = /^\s?\d{3}\b|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket)|^[^.$\d]{0,25}(?:\b(?:per|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
@@ -85,12 +87,17 @@ const NOT_WAGES = /\b(?:(?:patients?|members?|customers?|clients?|you(?:['’]ll
 function hourlyWithoutUnit(before: string, said: string, after: string, a: number, b: number, single: boolean, text: string): boolean {
   if (a < NO_UNIT.lo || b < a || b > a * 3) return false;
   if (!(single ? SINGLE_LABEL : RANGE_LABEL).test(before) || NOT_WAGES.test(before) || NOT_AN_HOUR.test(after)) return false;
-  const exact = !Number.isInteger(a) || !Number.isInteger(b) || (GREENHOUSE_FIELD.test(said.trim()) && /^\s?USD\b/.test(after));
+  // "$38.00 - $58.00": nobody writes the cents of a salary in thousands. "$73.00 - $115.00" for a manager may be one.
+  const exact = !Number.isInteger(a) || !Number.isInteger(b) || (b <= NO_UNIT.cents && /\.\d\d(?!\d)/.test(said)) || (GREENHOUSE_FIELD.test(said.trim()) && /^\s?USD\b/.test(after));
   return b <= (exact || SAYS_HOURLY.test(text) ? NO_UNIT.exact : NO_UNIT.whole);
 }
 
 function period(before: string, after: string, values: number[]): 'year' | 'hour' | null {
-  if (HOURLY_WORDS.test(after)) return values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi) ? 'hour' : null;
+  if (HOURLY_WORDS.test(after)) {
+    // Under $10 an hour is a wage only where the posting calls it one: "an extra $8 per hour" is on top of it.
+    const lo = RANGE_LABEL.test(before) && !NOT_WAGES.test(before) ? LEGAL_MINIMUM : HOURLY.lo;
+    return values.every((v) => v >= lo && v <= HOURLY.hi) ? 'hour' : null;
+  }
   if (OTHER_UNIT.test(after)) return null;
   if (HOURLY_BEFORE.test(before) && values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi)) return 'hour';
   if (YEARLY_WORDS.test(after) || values.every((v) => v >= ANNUAL.lo && v <= ANNUAL.hi)) {
@@ -105,6 +112,19 @@ const endsHigher = (before: string, a: number) => (amount(/(\$[\d,.]+\s?k?)\s*\D
 export function parsePay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+    // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
+    .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
+    // "$71, 106–$78,488", "$121, 000 - $150, 000", "$98.000 – $140,000": one slip of the finger in a salary.
+    .replace(/(\$\s?\d{2,3}), (\d{3})(?=\s*(?:-|–|—|to\b)\s*\$?\s?\d{2,3}, ?\d{3}\b)/g, '$1,$2')
+    .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}), (\d{3})\b/g, '$1,$2')
+    .replace(/(\$\s?\d{2,3})\.000(?=\s*(?:-|–|—|to)\s*\$?\s?\d{2,3},\d{3}\b)/g, '$1,000')
+    .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3})\.000\b/g, '$1,000')
+    // "$85,000 - $95,000 DOQ/DOE"; "$70,000 - $110,000 USD/CAD" is the US range.
+    .replace(/\bDO[EQ]\s?\/\s?DO[EQ]\b/g, 'DOE')
+    .replace(/\bUSD\s?\/\s?CAD\b/g, 'USD')
+    // JazzHR's own unit list: "$13 per base + tips", "$50,000 - $60,000 per other".
+    .replace(/ per base \+ (?=commission|tips|bonus)/gi, ' plus ')
+    .replace(/(\$\d{2,3},\d{3}(?:\.\d\d)?) per other\b/gi, '$1')
     // "$60,000 - 401K, PTO": the retirement plan, not the top of a range.
     .replace(/\s*(?:[-–—]|\band\b|&)\s*(?=401\s?\(?k\b)/gi, ', ')
     // A posting saved cut short may be cut inside its range: "$170,000 -… $270,000".

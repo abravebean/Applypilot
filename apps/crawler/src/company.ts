@@ -13,7 +13,7 @@ const BOARD = String.raw`(?:job\s*(?:board|openings?|posts?|postings?|advertisem
 /** After a dash, a bar, a comma or a bracket, shorter words are the board's too: "First Onsite - US", "UMT - Internal". */
 const AFTER_MARK = String.raw`(?:${QUALIFIER}(?:${BOARD}|openings?|opportunities|roles|recruiting|external|internal|corporate|new|active|us|usa|united\s+states|emea|linkedin|default)(?:\s+only)?)`;
 const TAIL = new RegExp(String.raw`(?:(?:\s*[-–—|]\s*|\s*[:/,]\s+)${AFTER_MARK}|\s*\(\s*${AFTER_MARK}\s*\)|\s+${QUALIFIER}${BOARD})(?:\s*-?\s*(?:US|NEW|New))?\s*!?$`, 'i');
-const HEAD = /^(?:welcome to (?:the )?(?=.*\b(?:careers?|jobs?)\b)|(?:careers?|jobs|hiring|(?:employment|career|job) opportunities) (?:at|with) |external only \| |@ )/i;
+const HEAD = /^(?:working at (?=[A-Z])|welcome to (?:the )?(?=.*\b(?:careers?|jobs?)\b)|(?:careers?|jobs|hiring|(?:employment|career|job) opportunities) (?:at|with) |external only \| |@ )/i;
 /** Words a board adds with no mark before them. Written this way only, so "Unite Us" and "Corporate Travel" stay whole. */
 const PLAIN_TAIL = / (?:NEW|Default|Corporate|Internal Career Center!?)$/;
 /** An invitation, or the number a job system added: "Costa Farms - Come Grow With Us!", "Biotage 1708019070". */
