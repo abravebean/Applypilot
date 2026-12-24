@@ -89,6 +89,26 @@ describe('jobs site in a browser', () => {
     expect(await (await fetch(`${base}/`)).text()).toContain('href="/jobs/registered-nurse/"');
   });
 
+  it('a page names every script file it starts with, so they load together and not one after another', async () => {
+    for (const path of ['/', '/saved/', '/company/']) {
+      const html = await (await fetch(`${base}${path}`)).text();
+      const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]!).sort();
+      const needed = new Set<string>();
+      const follow = async (url: string) => {
+        const js = await (await fetch(new URL(url, base))).text();
+        for (const m of js.matchAll(/(?:^|[;}\n])(?:import|export)\s*(?:[^;"'()]*?from\s*)?"(\.\/[^"]+)"/g)) {
+          const file = `/assets/${m[1]!.slice(2)}`;
+          if (needed.has(file)) continue;
+          needed.add(file);
+          await follow(file);
+        }
+      };
+      await follow(/<script type="module" src="([^"]+)"/.exec(html)![1]!);
+      expect(needed.size).toBeGreaterThan(1);
+      expect(named).toEqual([...needed].sort());
+    }
+  });
+
   it('saved jobs download as a CSV that opens in Excel', async () => {
     const page = await browser.newPage();
     await page.goto(`${base}/?q=icu`);

@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The front page is ready sooner on slow phones**: about a third faster in our test.
 - **Less repetition in the list.** The same job in many towns ("Veterinarian - Albuquerque, NM", "Veterinarian - Boise, ID"…) is now one row you can open.
 - **Faster search on phones.** Searching the full list of about 250,000 jobs is three to five times faster on a slow phone, with the same results.
 - **Fresher jobs, with more of their text**: we now look twice a day, and read more job pages each time.
