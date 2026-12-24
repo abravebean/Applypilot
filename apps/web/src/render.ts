@@ -57,5 +57,7 @@ export const moreHtml = (j: Job, n: number, state: 'open' | 'shut' | 'wait' | 't
 };
 
 /** Where a job was that the visitor just hid: says so, with the way back. */
-export const hiddenRowHtml = (j: Job): string =>
-  `<li class="row row-hidden"><span>Hidden: ${esc(j.title)} at ${esc(j.company)}</span> <button type="button" class="linkish" data-unhide="${esc(j.id)}">Undo</button></li>`;
+export const hiddenRowHtml = (j: Job, why: ReadonlyArray<{ id: string; label: string }> = []): string =>
+  `<li class="row row-hidden"><span>Hidden: ${esc(j.title)} at ${esc(j.company)}</span> <button type="button" class="linkish" data-unhide="${esc(j.id)}">Undo</button>${
+    why.length ? `<div class="why-not" role="group" aria-label="Why not? Pick one to see fewer like it"><b>Why not?</b>${why.map((w) => ` <button type="button" class="qchip" data-why="${w.id}" data-job="${esc(j.id)}">${esc(w.label)}</button>`).join('')}</div>` : ''
+  }</li>`;

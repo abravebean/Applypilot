@@ -17,6 +17,8 @@ export interface MatchProfile {
   v: 1;
   /** Job titles from the resume, newest first, plus any the person added. */
   titles: string[];
+  /** Those of `titles` they want no more jobs like. Still held: years, skills and licenses count as before. */
+  skip?: string[];
   /** Skill items exactly as the resume lists them (used to recognise skills the built-in list lacks). */
   skillItems: string[];
   /** Every skill found anywhere in the resume, canonical names. */
@@ -272,7 +274,7 @@ const skillScoreOf = (part: number, missingCount: number) => {
 };
 
 function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
-  let title = titleFit(job.title, p.titles, myFields, job.field);
+  let title = titleFit(job.title, titlesWanted(p), myFields, job.field);
   let seniority = seniorityFit(job, p.years);
   const studying = studiesFor(job, p, myFields);
   if (studying) {
@@ -286,7 +288,18 @@ function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Fie
   return Math.round(offField ? sum * OFF_FIELD : lacksLicense(job, p) ? sum * LICENSE_CUT : sum);
 }
 
-export const fieldsOf = (p: MatchProfile) => new Set(p.titles.map(fieldOf));
+/** The job titles to match: all of them, or the ones left after the person turned some off. Worked out once per profile. */
+const WANTED = new WeakMap<MatchProfile, { skip: string[]; titles: string[] }>();
+export function titlesWanted(p: MatchProfile): string[] {
+  if (!p.skip?.length) return p.titles;
+  let w = WANTED.get(p);
+  if (w?.skip !== p.skip) {
+    const left = p.titles.filter((t) => !p.skip!.includes(t));
+    WANTED.set(p, (w = { skip: p.skip, titles: left.length ? left : p.titles }));
+  }
+  return w.titles;
+}
+export const fieldsOf = (p: MatchProfile) => new Set(titlesWanted(p).map(fieldOf));
 
 /** Whether a job is in what the person studies (or just finished) and they have not worked in that field yet. */
 export const studiesFor = (job: Pick<Job, 'field'>, p: MatchProfile, myFields: Set<Field>): boolean => !!p.study?.includes(job.field) && !myFields.has(job.field);
@@ -313,7 +326,7 @@ export function whyFits(job: Job, p: MatchProfile, myFields = fieldsOf(p)): stri
   const own = OWN.get(p)!;
   const names = job.skills.filter((s) => own.has(s)).slice(0, NAMED_SKILLS);
   const parts = [
-    titleFit(job.title, p.titles, myFields, job.field) >= SAME_JOB && !lacksLicense(job, p) ? 'Your kind of job' : studiesFor(job, p, myFields) ? 'In what you study' : '',
+    titleFit(job.title, titlesWanted(p), myFields, job.field) >= SAME_JOB && !lacksLicense(job, p) ? 'Your kind of job' : studiesFor(job, p, myFields) ? 'In what you study' : '',
     of ? `${have} of ${of} ${of === 1 ? 'skill' : 'skills'}${names.length ? `: ${names.join(', ')}` : ''}` : '',
     job.yearsMin !== null && job.yearsMin > p.years ? `wants ${job.yearsMin}+ years` : '',
   ];

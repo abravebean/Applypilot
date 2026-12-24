@@ -1,4 +1,4 @@
-import { fieldsOf, quickMatch, whyFits, type Match } from '../match.ts';
+import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
 import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { isSure, readNearMe, readPlain } from '../plain-search.ts';
 import { bigEmployer } from '../elsewhere.ts';
@@ -32,6 +32,7 @@ import {
   TERM_LABELS,
   noCounts,
   rank,
+  roleOf,
   readList,
   readyToList,
   sortJobs,
@@ -45,7 +46,8 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
 import { onSwipe } from './swipe.ts';
-import { boot, getHiddenCompanies, getHiddenJobs, getLastPage, getLastSearch, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, setApplyList, setHiddenCompanies, setHiddenJobs, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
+import { boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -92,6 +94,8 @@ let onlyNew = false;
 let hiddenCos = new Set(getHiddenCompanies());
 /** Jobs marked "Not for me". One hidden just now keeps its place, with Undo, until the list is next filtered. */
 const hiddenJobs = new Set(getHiddenJobs());
+/** Kinds of job the visitor said no to, after hiding one. */
+let hiddenRoles = new Set(getHiddenRoles());
 const seen = new Set(getSeen());
 let hideSeen = false;
 const isNew = (j: Job) => since !== null && j.posted > since;
@@ -103,7 +107,7 @@ if (profile) {
   if (!new URLSearchParams(location.search).has('sort')) f = { ...f, sort: 'match' };
 }
 else if (f.sort === 'match') f = { ...f, sort: 'rel' };
-const myFields = profile ? fieldsOf(profile) : undefined;
+let myFields = profile ? fieldsOf(profile) : undefined;
 /** Coming from the resume page: the list starts where the person said they want to work, until they change a filter. */
 let startNear = Boolean(profile && location.hash === '#near' && (profile.near || profile.states.length));
 const matchCache = new Map<string, Match>();
@@ -324,7 +328,7 @@ function renderRows() {
   pageNo = Math.min(pageNo, pages - 1);
   const from = pageNo * PAGE;
   const slice = folded.rows.slice(from, from + PAGE);
-  const one = (j: Job) => (hiddenJobs.has(j.id) ? hiddenRowHtml(j) : rowOf(j, tracked[j.id]?.state));
+  const one = (j: Job) => (hiddenJobs.has(j.id) ? hiddenRowHtml(j, whyNot(j, f)) : rowOf(j, tracked[j.id]?.state));
   rowsEl.innerHTML = slice.length
     ? slice
         .map((j) => {
@@ -370,7 +374,7 @@ function readCitiesOnce(): Promise<boolean> {
  * visit starts with and what clearing the filters goes back to. Not with a resume, or with jobs hidden.
  */
 let startView: { current: Job[]; folded: typeof folded } | null = null;
-const isStartView = () => !profile && !onlyNew && !hideSeen && !hiddenCos.size && !hiddenJobs.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
+const isStartView = () => !profile && !onlyNew && !hideSeen && !hiddenCos.size && !hiddenJobs.size && !hiddenRoles.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
 /** Works it out in steps, so a phone can scroll meanwhile. */
 async function makeStartView() {
   if (!isStartView()) return;
@@ -397,7 +401,7 @@ function apply(pushUrl: boolean) {
   }
   if (f.within && f.places.length && !cities) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
-  const list = startView && isStartView() ? [] : jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && (!hideSeen || !seen.has(j.id)));
+  const list = startView && isStartView() ? [] : jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id)));
   if (startView && isStartView()) ({ current, folded } = startView);
   else {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
@@ -412,6 +416,8 @@ function apply(pushUrl: boolean) {
   renderQuick();
   renderElsewhere();
   renderPlain();
+  renderNarrow();
+  noteEl.hidden = true;
   if (pushUrl) {
     history.replaceState(null, '', filtersToQuery(f));
     const q = filtersToQuery({ ...f, sort: filtersFromQuery('').sort });
@@ -505,6 +511,7 @@ function renderQuick() {
     '</span>' +
     (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
     (hiddenJobs.size ? `<span class="muted small hidden-jobs">${fmt(hiddenJobs.size)} ${hiddenJobs.size === 1 ? 'job' : 'jobs'} hidden · <button type="button" class="linkish" data-quick="unhide-jobs">Show ${hiddenJobs.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
+    (hiddenRoles.size ? `<span class="muted small">${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
     (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
   quickEl.querySelector('.qchips')!.scrollLeft = swiped;
@@ -522,6 +529,9 @@ quickEl.addEventListener('click', (e) => {
   } else if (id === 'unhide-jobs') {
     setHiddenJobs([]);
     hiddenJobs.clear();
+  } else if (id === 'unhide-roles') {
+    setHiddenRoles([]);
+    hiddenRoles = new Set();
   } else if (id === 'save') {
     const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
     setSearches([{ name: searchName(), query: filtersToQuery(f), seen: day }, ...all]);
@@ -571,7 +581,7 @@ function actOn(li: Element, id: string, act: RowAct): boolean {
     renderQuick();
   }
   // Only this row changes: the list keeps its place.
-  li.outerHTML = hiddenJobs.has(id) ? hiddenRowHtml(j) : rowOf(j, getTracked()[id]?.state);
+  li.outerHTML = hiddenJobs.has(id) ? hiddenRowHtml(j, whyNot(j, f)) : rowOf(j, getTracked()[id]?.state);
   markViewed();
   if (act === 'save') drawPicked();
   return true;
@@ -587,6 +597,57 @@ rowsEl.addEventListener('click', (e) => {
   const next = { save: 'save', hide: 'unhide', unhide: 'hide' }[act];
   (rowsEl.querySelector<HTMLElement>(`[data-${next}="${id}"]`) ?? rowsEl.querySelector<HTMLElement>(`[data-hide="${id}"]`))?.focus();
 });
+
+// "Why not?" on a job just hidden: one press takes the others like it off the list too, with a way back.
+rowsEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-why]');
+  const j = b && current.find((x) => x.id === b.dataset.job);
+  if (j) void notThese(j, b.dataset.why as Reason);
+});
+async function notThese(j: Job, why: Reason) {
+  const before = { f, cos: getHiddenCompanies(), roles: getHiddenRoles(), n: current.length };
+  let said = '';
+  if (why === 'role') {
+    const role = roleOf(j.title);
+    setHiddenRoles([...before.roles, role]);
+    hiddenRoles = new Set([...hiddenRoles, role]);
+    said = `No more ${role} jobs`;
+  } else if (why === 'company') {
+    setHiddenCompanies([...before.cos, j.company]);
+    hiddenCos = new Set([...hiddenCos, j.company]);
+    said = `No more jobs at ${j.company}`;
+  } else if (why === 'far') {
+    const around = profile ? await placeFilters() : {};
+    if (!around.places?.length && !around.states?.length) return askState(true);
+    f = { ...f, ...around };
+    said = `Jobs near ${around.places?.[0] ?? STATE_NAMES[around.states![0]!]}`;
+  } else {
+    f = { ...f, levels: levelsWithout(j, why, f.levels) };
+    said = why === 'senior' ? 'Senior jobs are off the list' : why === 'junior' ? 'Junior jobs are off the list' : 'Internships are off the list';
+  }
+  const page = pageNo;
+  showTools(); // where the way back is
+  apply(true);
+  // Fewer jobs in the same order: the list stays on the page it was on.
+  if (page && (why === 'role' || why === 'company')) {
+    pageNo = page;
+    renderRows();
+    pageToUrl();
+  }
+  noteEl.innerHTML = `<strong tabindex="-1">${esc(said)}</strong> <button type="button" class="linkish">Undo</button>`;
+  noteEl.hidden = false;
+  noteEl.querySelector('button')!.addEventListener('click', () => {
+    setHiddenCompanies(before.cos);
+    setHiddenRoles(before.roles);
+    hiddenCos = new Set(before.cos);
+    hiddenRoles = new Set(before.roles);
+    f = before.f;
+    apply(true);
+    countEl.focus({ preventScroll: true });
+  });
+  // The button pressed went with its row.
+  noteEl.querySelector('strong')!.focus({ preventScroll: true });
+}
 
 // On a phone: swipe a job right to save it, left to hide it. The buttons do the same.
 const tipEl = $<HTMLElement>('#swipe-tip');
@@ -605,6 +666,12 @@ onSwipe(rowsEl, {
   },
 });
 
+/** What "Why not?" just changed, until the list next changes. */
+const noteEl = document.createElement('div');
+noteEl.className = 'step-bar';
+noteEl.setAttribute('role', 'status');
+noteEl.hidden = true;
+rowsEl.closest('section')!.append(noteEl);
 /** After a star is pressed: how many jobs are saved, and the way to apply to them one after another. */
 const pickedEl = document.createElement('div');
 pickedEl.className = 'step-bar';
@@ -638,6 +705,24 @@ const elsewhereEl = document.createElement('p');
 elsewhereEl.className = 'elsewhere small';
 elsewhereEl.setAttribute('role', 'status');
 plainEl.after(elsewhereEl);
+/** "Driver" is many jobs: the most common kinds, one press away. One question at a time: not while the page asks where. */
+const narrowEl = document.createElement('div');
+narrowEl.className = 'narrow';
+elsewhereEl.after(narrowEl);
+let kinds: ReturnType<typeof narrowers> = [];
+function renderNarrow() {
+  const asking = plainEl.firstChild || document.querySelector('#state-pick:not([hidden])');
+  kinds = asking || !loaded || newestIn ? [] : narrowers(current, f);
+  narrowEl.innerHTML = kinds.length ? `<div role="group" aria-label="Which kind?"><b>Which kind?</b>${kinds.map((k, i) => ` <button type="button" class="qchip" data-kind="${i}">${esc(k.label)}</button>`).join('')}</div>` : '';
+}
+narrowEl.addEventListener('click', (e) => {
+  const k = kinds[Number((e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]')?.dataset.kind ?? -1)];
+  if (!k) return;
+  f = { ...f, ...k.set };
+  apply(true);
+  renderGroups(true);
+  countEl.focus({ preventScroll: true });
+});
 let employersHere: Set<string> | undefined;
 function renderElsewhere() {
   const big = f.q && !f.company && !newestIn ? bigEmployer(f.q, nameKey) : null;
@@ -803,9 +888,38 @@ function personalBanner() {
   if (!hero) return;
   if (profile) {
     document.body.classList.add('has-resume');
-    hero.innerHTML = `<p><strong>Ranked for your resume</strong> · ${esc(profile.titles.slice(0, 2).join(', ') || 'your experience')} · <a href="${base}resume/">Edit</a></p>`;
+    const mine = [...new Set(profile.titles)].slice(0, 6);
+    if (mine.length < 2) {
+      hero.innerHTML = `<p><strong>Ranked for your resume</strong> · ${esc(mine[0] ?? 'your experience')} · <a href="${base}resume/">Edit</a></p>`;
+      return;
+    }
+    const wanted = titlesWanted(profile);
+    hero.innerHTML = `<div class="my-titles" role="group" aria-label="Jobs you want more of"><span><strong>Ranked for your resume</strong> · tap the jobs you want</span>${mine.map((t) => ` <button type="button" class="chip" data-title="${esc(t)}" aria-pressed="${wanted.includes(t)}">${esc(t)}</button>`).join('')} <a href="${base}resume/">Edit</a></div>`;
   }
 }
+/** A press on one of the resume's job titles turns it off or on for matching. The last one stays on. */
+document.querySelector('.promo')?.addEventListener('click', async (e) => {
+  const title = (e.target as HTMLElement).closest<HTMLElement>('[data-title]')?.dataset.title;
+  if (!title || !profile || !loaded || newestIn || rescoring) return;
+  const on = titlesWanted(profile).includes(title);
+  const skip = on ? [...(profile.skip ?? []), title] : (profile.skip ?? []).filter((t) => t !== title);
+  if (profile.titles.every((t) => skip.includes(t))) return;
+  rescoring = true;
+  profile.skip = skip;
+  // Another tab may have changed the rest of the profile since.
+  saveProfile({ ...(getProfile() ?? profile), skip });
+  personalBanner();
+  document.querySelector<HTMLElement>(`[data-title="${CSS.escape(title)}"]`)?.focus({ preventScroll: true });
+  myFields = fieldsOf(profile);
+  matchCache.clear();
+  for (let i = 0; i < jobs.length; i += STEP) {
+    await breathe();
+    for (const j of jobs.slice(i, i + STEP)) matchOf(j);
+  }
+  rescoring = false;
+  apply(true);
+});
+let rescoring = false;
 
 /** Jobs handled before the page gets a turn to scroll and react: a phone would otherwise freeze for seconds. */
 const STEP = 15_000;
@@ -954,14 +1068,19 @@ function saysWhere(): boolean {
   return named(f) || (p !== null && named(p)) || Boolean(nearMe() || stateNamed(f.q) || placesFor(f.q, knownPlaces).length);
 }
 let askedBefore = false;
-function askState() {
+function askState(anyway = false) {
   const box = document.querySelector<HTMLFormElement>('#state-pick');
-  if (!box || !box.hidden || stateAsked() || saysWhere()) return;
+  if (!box || (!anyway && (!box.hidden || stateAsked() || saysWhere()))) return;
   const input = box.querySelector<HTMLInputElement>('#state-pick-in')!;
   const msg = box.querySelector<HTMLElement>('#state-pick-msg')!;
   // The states are in the page already; the busiest cities join them now that the list is in.
   if (!askedBefore) document.getElementById('state-pick-list')!.insertAdjacentHTML('beforeend', knownPlaces.slice(0, 100).map((p) => `<option value="${esc(p)}"></option>`).join(''));
   box.hidden = false;
+  renderNarrow();
+  if (anyway) {
+    box.scrollIntoView({ block: 'center' });
+    input.focus({ preventScroll: true });
+  }
   if (askedBefore) return; // its buttons already work
   askedBefore = true;
   const close = () => {
@@ -982,7 +1101,10 @@ function askState() {
     apply(true);
   });
   enterSubmits(box, input);
-  box.querySelector('#state-pick-skip')!.addEventListener('click', close);
+  box.querySelector('#state-pick-skip')!.addEventListener('click', () => {
+    close();
+    renderNarrow();
+  });
 }
 
 /** Type in the State filter to narrow its 51 boxes: "tex" shows Texas, "TX" too. Ticked states stay ticked while hidden. */
