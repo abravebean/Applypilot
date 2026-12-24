@@ -706,7 +706,7 @@ const savedIds = () =>
 function drawPicked() {
   const n = savedIds().length;
   pickedEl.hidden = !n;
-  pickedEl.innerHTML = `<strong>★ ${fmt(n)} saved</strong> <button type="button" class="btn solid sm" data-start-list>${n === 1 ? 'Apply now' : 'Apply one by one'}</button> ${SEND_BUTTON_SHORT}<span class="small" data-sent></span>`;
+  pickedEl.innerHTML = `<strong>★ ${fmt(n)}<span class="word"> saved</span></strong> <button type="button" class="btn solid sm" data-start-list>${n === 1 ? 'Apply now' : 'Apply one by one'}</button> ${SEND_BUTTON_SHORT}<span class="small" data-sent></span>`;
 }
 pickedEl.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('[data-send-list]'))
