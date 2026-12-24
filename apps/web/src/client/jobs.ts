@@ -1494,7 +1494,12 @@ const guideMe = () => {
     near: profile?.near ?? '',
     place: placeIn,
     notFound,
-    count: countOf,
+    // As the list will read it: words that find nothing but plainly name filters ("work from home") count as those.
+    count: (g) => {
+      const n = countOf(g);
+      const p = !n && g.q && !g.exact ? readPlain(g.q, knownPlaces) : null;
+      return p ? countOf({ ...g, ...p }) : n;
+    },
     done: (g) => {
       f = g;
       setStateAsked(); // one of the questions was where

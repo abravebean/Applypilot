@@ -44,6 +44,8 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
   let typedPlace = host.near;
   let remoteToo = true;
   let at = 0;
+  /** The typed job they were last told finds nothing. */
+  let noneFor = '';
   /** Counting is stopped when the question changes. */
   let drawn = 0;
 
@@ -56,6 +58,7 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
       const listed = [...mine, ...JOBS.filter((j) => !mine.some((m) => m.toLowerCase() === j.toLowerCase()))];
       const typed = f.q && !listed.includes(f.q) ? f.q : '';
       return `<div class="city-add"><label class="sr" for="g-job">Job</label><input id="g-job" type="text" list="title-list" placeholder="Type a job, or tap one" autocomplete="off" enterkeyhint="next" value="${esc(typed)}"></div>
+<p class="error small" id="g-job-msg" role="alert"></p>
 <div class="g-taps">${listed.map((j) => tap('job', j, j, f.q === j)).join('')}</div>
 <details class="g-unsure"${f.fields.length ? ' open' : ''}><summary>Not sure? Pick a kind of work</summary><div class="g-taps">${host.fields.filter((x) => x !== 'other').map((x) => tap('field', x, FIELD_LABELS[x], f.fields.includes(x))).join('')}</div></details>`;
     },
@@ -82,6 +85,14 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
     job: async () => {
       const text = dialog.querySelector<HTMLInputElement>('#g-job')!.value.trim();
       if (text) f = { ...f, q: isAnyJob(text) ? '' : text, fields: [] };
+      // Nothing by that name: said here, once, before two more questions lead to an empty list. Next again goes on.
+      const msg = dialog.querySelector<HTMLElement>('#g-job-msg')!;
+      if (text && f.q && noneFor !== text && !host.count({ ...f, payMin: 0 })) {
+        noneFor = text;
+        msg.textContent = `No “${text}” jobs right now. Try another word, or tap a job below.`;
+        dialog.querySelector<HTMLInputElement>('#g-job')!.select();
+        return false;
+      }
       return true;
     },
     place: async () => {
