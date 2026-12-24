@@ -13,7 +13,7 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-open-setup' };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-open-setup'; page?: 'answers' };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
 
 const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
@@ -98,6 +98,11 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
     parts.push(el('p', `${r.forYou.length} question${r.forYou.length === 1 ? '' : 's'} need${r.forYou.length === 1 ? 's' : ''} you (outlined in orange):`, 'warn'));
     parts.push(list(r.forYou.map((q) => `${q.label}: ${q.reason}`)));
   }
+  if (r.addInSetup.length) {
+    const add = el('button', 'Add to my setup', 'btn sec');
+    add.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
+    parts.push(el('p', `Add once and Fill answers it next time: ${r.addInSetup.join(', ')}.`), add);
+  }
   if (r.canRemember.length) parts.push(rememberPart(r));
   parts.push(...r.notes.map((n) => el('p', n, 'warn')));
   if (r.filled.length) {
@@ -155,7 +160,7 @@ async function run(box: HTMLElement): Promise<void> {
       config: payload.config,
       source: payload.source,
       resumePath: payload.resume?.name ?? '',
-      ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places } : {}),
+      ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places, page: payload.job.company } : {}),
       ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name } } : {}),
     },
   });

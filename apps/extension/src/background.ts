@@ -48,7 +48,7 @@ chrome.permissions.onRemoved.addListener(() => void syncJobSites());
 if (DEV) watchForNewBuild();
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; page?: string }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
   if (msg.type === 'ap-site-fill') {
@@ -92,6 +92,6 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
       );
     return true;
   }
-  if (msg.type === 'ap-open-setup') void openApp('#/setup');
+  if (msg.type === 'ap-open-setup') void openApp(msg.page === 'answers' ? '#/settings' : '#/setup');
   return false;
 });

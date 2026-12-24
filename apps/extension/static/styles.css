@@ -431,6 +431,9 @@ table.runs td { padding: 9px 14px; }
   color: var(--text); font: inherit; font-size: 13.5px; padding: 0 10px; }
 .field textarea, .wiz textarea { height: auto; padding: 8px 10px; line-height: 1.5; resize: vertical; width: 100%; }
 .field input:focus, .field textarea:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+[data-answers] .wiz-h { margin: 24px 0 12px; }
+.pay { display: flex; gap: 8px; }
+.pay input { flex: 1; min-width: 0; }
 .yn { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .yn legend { width: 100%; margin-bottom: 6px; padding: 0; }
 .yn label { display: flex; align-items: center; gap: 5px; color: var(--text); font-size: 13.5px; cursor: pointer; }

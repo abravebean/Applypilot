@@ -112,8 +112,19 @@ describe('extension, end to end', () => {
     await page.check('[data-answers] [name=license][value=yes]');
     expect(await page.inputValue('[data-answers] [name=nearby]')).toBe('Fort Worth; Shreveport, LA');
     await page.fill('[data-answers] [name=nearby]', 'Fort Worth; Shreveport, LA; Plano');
+    // Her address, a new phone and hourly pay go in here too.
+    expect(await page.inputValue('[data-answers] [name=email]')).toBe('maria.lopez@example.com');
+    for (const [k, v] of [['street', '12 Sample St'], ['zip', '80202'], ['phone', '303-555-0142'], ['salary', '38.5']] as const) await page.fill(`[data-answers] [name=${k}]`, v);
+    await page.selectOption('[data-answers] [name=per]', 'hour');
+    await page.check('[data-answers] [name=before][value=no]');
+    await shot('fill-answers');
     await page.click('[data-answers] button[type=submit]');
     await page.waitForSelector('text=Answers saved');
+    const kept = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: Record<'contact' | 'location' | 'answers', object> & { master: { contact: object } } };
+    expect(kept.setup.location).toEqual({ city: 'Denver', state: 'CO', street: '12 Sample St', zip: '80202' });
+    expect(kept.setup.contact).toMatchObject({ phone: '303-555-0142' });
+    expect(kept.setup.master.contact).toMatchObject({ name: 'Maria Lopez', phone: '303-555-0142', location: 'Denver, CO' });
+    expect(kept.setup.answers).toMatchObject({ salaryUsd: null, hourlyUsd: 38.5, workedForThemBefore: false });
     const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { targets: { nearbyCities: string[] }; answers: Record<string, unknown>; contact: { firstName: string } } };
     expect(setup.answers).toMatchObject({ activeClearance: false, driversLicense: true, relativeAtCompany: false, over18: true });
     expect(setup.answers).not.toHaveProperty('willingToTravel');
@@ -231,11 +242,15 @@ describe('extension, end to end', () => {
     expect(await page.inputValue('[name=summary]')).toBe(''); // optional, so setup must finish without one
     await page.click('form[data-wiz="2"] button[type=submit]');
     await page.waitForSelector('form[data-wiz="3"]');
-    for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['relative', 'no'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
-    await page.check('[name=arr][value=onsite]');
+    // A new resume keeps the answers she gave before.
+    expect(await page.isChecked('[name=authorized][value=yes]')).toBe(true);
+    expect(await page.isChecked('[name=arr][value=onsite]')).toBe(true);
+    expect(await page.inputValue('[name=salary]')).toBe('38.5');
+    expect(await page.inputValue('[name=nearby]')).toBe('Fort Worth; Shreveport, LA; Plano');
     await page.click('form[data-wiz="3"] button[type=submit]');
     await page.waitForSelector('text=Ready to fill');
-    const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { master: { experience: Array<{ start: string }> } } };
+    const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { master: { experience: Array<{ start: string }> }; location: object } };
+    expect(setup.location).toMatchObject({ street: '12 Sample St', zip: '80202' });
     expect(setup.master.experience[0]!.start).toBe('2019');
   });
 

@@ -83,7 +83,7 @@ describe('form filler on mock forms', () => {
     await expect.poll(() => page.getByText(/need(s)? you/).count()).toBe(1);
     expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
     expect(await page.$eval('#transcript', (i: HTMLInputElement) => i.files?.length)).toBe(0);
-    expect(await page.inputValue('#avail')).toBe('');
+    expect(await page.inputValue('#avail')).toMatch(/^\d\d\/\d\d\/\d{4}$/); // two weeks' notice from today
     await page.close();
   });
 
@@ -370,6 +370,40 @@ describe('form filler on mock forms', () => {
     expect(await value('#q_auth')).toBe('No');
     expect(await value('#country')).toBe('United States +1');
     await page.close();
+  });
+
+  it('fills address, ZIP, state list and calendar boxes, and says what to add in setup when it cannot', async () => {
+    const kv = memoryKV();
+    const setup = await nurseSetup();
+    const payloadFor = async (more: object, answers: object) => {
+      await saveSetup(kv, { ...setup, location: { ...setup.location, ...more }, answers: { ...setup.answers, ...answers } });
+      return { ...ready, config: (await getConfig(kv))! };
+    };
+    const page = await open('address-lists.html', await payloadFor({ street: '12 Sample St', zip: '80202' }, { workedForThemBefore: false }));
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 20_000 }).toBe(1);
+    const shown = (sel: string) => page.$eval(sel, (i) => i.closest('.box')!.querySelector('.shown')!.textContent);
+    expect(await page.inputValue('#ad')).toBe('12 Sample St');
+    expect(await page.inputValue('#ct')).toBe('Denver');
+    expect(await shown('#st')).toBe('Colorado');
+    expect(await shown('#co')).toBe('United States');
+    expect(await page.inputValue('#zp')).toBe('80202');
+    const day = await page.inputValue('#d1');
+    expect(day).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(await page.inputValue('#d2')).toBe(`${day.slice(5, 7)}/${day.slice(8)}/${day.slice(0, 4)}`);
+    expect(await page.inputValue('#wh')).toBe('No');
+    expect(await page.getByText(/need(s)? you/).count()).toBe(0);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+
+    const bare = await open('address-lists.html', await payloadFor({}, {}));
+    await fillButton(bare).click();
+    await expect.poll(() => bare.getByText('Ready for your review').count(), { timeout: 20_000 }).toBe(1);
+    expect(await bare.inputValue('#zp')).toBe('');
+    expect(await bare.getByText(/Add once and Fill answers it next time/).textContent()).toMatch(/your street address, your ZIP code/);
+    await bare.getByRole('button', { name: 'Add to my setup' }).click();
+    await expect.poll(() => bare.sent).toContainEqual({ type: 'ap-open-setup', page: 'answers' });
+    await bare.close();
   });
 
   it('picks options in type-to-search drop-downs only when one clearly is her answer', async () => {

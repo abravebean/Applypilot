@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { answerField, CITY_BOX, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -261,9 +261,22 @@ async function chooseLabelled(target: Locator, value: string): Promise<void> {
   throw new Error(`option "${value}" not found`);
 }
 
+/** What goes into the box: a calendar day in the shape the box takes. */
+async function boxValue(target: Locator, field: DiscoveredField, value: string): Promise<string> {
+  if (field.type !== 'date') return value;
+  const [type, hint] = await target.first().evaluate((e) => [(e as HTMLInputElement).type, e.getAttribute('placeholder')] as const);
+  return dateFor(type, hint, value);
+}
+
 async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise<void> {
   const target = page.locator(`[data-aab-id="${field.id}"]`);
   if (field.combobox) {
+    // Address boxes suggest places while you type, but take what is typed.
+    if (answer.kind === 'text' && answer.key === 'address') {
+      await target.first().fill(answer.value);
+      await target.first().press('Escape');
+      return;
+    }
     if (answer.kind === 'option') {
       const want = answer.value;
       await pickFromCombo(page, field, want.replace(/\s*\+\d+$/, '').slice(0, 40), (opts) => opts.find((o) => o === want));
@@ -285,7 +298,7 @@ async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise
   }
   switch (answer.kind) {
     case 'text':
-      await target.first().fill(answer.value);
+      await target.first().fill(await boxValue(target, field, answer.value));
       return;
     case 'option':
       if (field.type === 'radio') return chooseLabelled(target, answer.value);
@@ -324,7 +337,7 @@ async function lostAnswers(page: Page, written: Written[]): Promise<Written[]> {
         return { type: el.type, value: select ?? el.value, checked: el.checked, button: el.tagName === 'BUTTON', text };
       }),
     );
-    const value = w.answer.value;
+    const value = w.field.type === 'date' && now.length ? await boxValue(target, w.field, String(w.answer.value)) : w.answer.value;
     let kept = true;
     if (now.length === 0) kept = true; // the page moved on from this question (its box is gone)
     else if (typeof value === 'boolean') kept = now[0]!.checked === value;
@@ -596,7 +609,7 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
     }
 
     filling = true; // from here on, nothing the page tries to send leaves the machine (dry run)
-    const filled = await fillFields(page, fields, { ...opts.ctx, places });
+    const filled = await fillFields(page, fields, { ...opts.ctx, places, page: `${opts.ctx.page ?? ''} ${await page.title()} ${page.url()}`, cityBox: fields.some((f) => CITY_BOX.test(f.label)) });
     result.answers.push(...filled.answers);
     result.unanswered.push(...filled.unanswered);
     result.tone = filled.tone ?? [];

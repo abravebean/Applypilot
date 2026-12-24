@@ -41,6 +41,12 @@ export interface AnswerContext {
   jobTitle?: string;
   /** Where the posting says the job is, one entry per place. Setup's answers are about the US (`US_ONLY_RULES`). */
   places?: string[];
+  /** The page's title and address, to tell whether the employer is one from their resume. */
+  page?: string;
+  /** The form asks for the city in a box of its own, so "Address" is the street alone. */
+  cityBox?: boolean;
+  /** Today, for "date available". Tests set it. */
+  now?: Date;
   /**
    * A cover letter built from the person's own tailored resume (tailoring/cover-letter.ts). Used only where a
    * form requires one: a cover-letter upload or box, or a required "why are you interested" question.
@@ -51,7 +57,7 @@ export interface AnswerContext {
 // ---------------------------------------------------------------- answers.yaml access
 interface AnswersShape {
   work_authorization: { authorized_to_work_in_us: boolean; requires_sponsorship_now_or_future: boolean };
-  compensation?: { expected_annual_salary_usd?: number; answer_only_if_required?: boolean };
+  compensation?: { expected_annual_salary_usd?: number; expected_hourly_usd?: number; answer_only_if_required?: boolean };
   availability?: { start_date_answer?: string; notice_period_weeks?: number };
   relocation?: { willing_to_relocate?: boolean };
   travel?: { willing?: boolean };
@@ -62,7 +68,9 @@ interface AnswersShape {
   >>;
   how_did_you_hear?: { by_source?: Record<string, string>; default?: string };
   experience?: { years_qa_text?: string; years_qa_for_ranges?: number };
-  consent?: { data_processing?: boolean };
+  consent?: { data_processing?: boolean; text_messages?: boolean };
+  /** Their standing answers to questions most forms ask. Unset: left for the person. */
+  standing?: { worked_for_employers_before?: boolean; essential_duties_ok?: boolean; reliable_transportation?: boolean };
   /** Exactly as the resume states it; unset means education questions go to the person. */
   education?: { school?: string; degree?: string; discipline?: string };
 }
@@ -73,12 +81,17 @@ const YES = /^\s*yes\b/i;
 const NO = /^\s*no\b(?! (answer|response|preference)\b)/i;
 const DECLINE = /decline|prefer not|don['’]?t wish|(do not|don['’]?t) want to (answer|disclose|say|share|self)|do not wish|not wish to|not to (answer|disclose|self)|choose not|rather not/i;
 
+/** Of "Yes", "Yes, with sponsorship" and "No", the plain one is right for someone who needs no sponsorship. */
+const PLAIN_IS_ENOUGH = new Set(['work_without_sponsorship']);
+
 function yesNo(field: FormField, yes: boolean | undefined, key: string): Answer {
   if (yes === undefined) return { kind: 'unknown', reason: `no "${key}" in answers.yaml`, key };
   if (field.type === 'checkbox' && !field.group) return { kind: 'check', value: yes, key };
   if (pickable(field)) {
     // "Yes, I'm a citizen" and "Yes, on a visa" are different answers: which one is the person's to say.
-    const fits = (field.options ?? []).filter((o) => (yes ? YES : NO).test(o));
+    const all = (field.options ?? []).filter((o) => (yes ? YES : NO).test(o));
+    const plain = all.filter((o) => /^\s*(yes|no)\W*$/i.test(o));
+    const fits = all.length > 1 && plain.length === 1 && PLAIN_IS_ENOUGH.has(key) ? plain : all;
     if (fits.length > 1) return { kind: 'unknown', reason: `more than one ${yes ? 'Yes' : 'No'} option`, key };
     const option = fits[0];
     return option ? { kind: 'option', value: option, key } : { kind: 'unknown', reason: `no ${yes ? 'Yes' : 'No'} option`, key };
@@ -98,6 +111,8 @@ export function parseRange(option: string): [number, number] | null {
 
 /** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
 const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b/i;
+/** What they earn or earned. */
+const PAST_PAY = /current|present|previous|last (salary|job|position)|\bprior\b|\b(starting|ending)\b/i;
 /** A text box asking for a range or a minimum/maximum: one number would not answer it. */
 const SALARY_RANGE_TO_ENTER = /\brange\b|minimum|maximum|\bmin\b|\bmax\b|\bfrom\b.*\bto\b/i;
 
@@ -168,7 +183,36 @@ function countryOption(field: FormField, country: string): Answer {
   return option ? { kind: 'option', value: option, key: 'country' } : { kind: 'unknown', reason: `no option for ${country}`, key: 'country' };
 }
 
-const isUs = (country: string) => /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i.test(country.trim());
+/** A form's own box for the city. */
+export const CITY_BOX = /^\W*((current|home) )?(city|town)\b.{0,14}$/i;
+
+/** Everything a street-address box can ask for: the street alone, or the whole address in one box. */
+function addressAnswer(f: FormField, c: AnswerContext): Answer {
+  const { street, city, state, postal_code: zip } = c.config.profile.current_location;
+  if (!street) return text(undefined, 'address', f);
+  const whole = c.cityBox === false || /\bcity\b|\bzip\b|\bfull\b|\bcomplete\b/i.test(f.label);
+  return text(whole ? `${street}, ${city}, ${state}${zip ? ` ${zip}` : ''}` : street, 'address', f);
+}
+
+/** The first day they could start if hired today: their notice from now, never a weekend. */
+function firstDay(weeks: number, now: Date): Date {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weeks * 7);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+/** "Immediately", "Two weeks", "3-4 weeks notice", "More than 4 weeks", "1 month" → weeks. */
+function weeksOf(option: string): [number, number] | null {
+  const words: Record<string, string> = { one: '1', two: '2', three: '3', four: '4', six: '6' };
+  const o = option.toLowerCase().replace(/\b(one|two|three|four|six)\b/g, (w) => words[w]!);
+  if (/^\W*(immediate(ly)?( available)?|now|right away|as soon as possible|asap)\W*$/.test(o)) return [0, 0];
+  const unit = /month/.test(o) ? 4 : /week|wk/.test(o) ? 1 : 0;
+  const range = unit ? parseRange(o) : null;
+  if (!range || /day/.test(o)) return null;
+  return [range[0] * unit + (/more than|over/.test(o) ? 0.1 : 0), range[1] * unit];
+}
+
+export const isUs = (country: string) => /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i.test(country.trim());
 
 /** Their home state: the option naming it ("Texas", "TX", "TX - Texas"), or its full name typed. US only. */
 function stateAnswer(field: FormField, c: BotConfig): Answer {
@@ -224,10 +268,51 @@ export function yearsTopic(label: string): string {
   return words.join(' ');
 }
 
+/** The ways forms ask whether someone works, or has worked, at this company. */
+const WORKED_HERE = [
+  /(previously|ever|formerly|now|currently|presently) (been,? |or previously |or formerly )?,? ?(employed (for|at|by|with)|worked (for|at|by|with us))\b/,
+  /\bformer employee/,
+  /\b(are|were) you (now |currently |presently )?(or (have|were) you (ever |previously )?(been )?)?(an? )?((current|former|previous|past|active|existing|prior|present)( or |\/| and\/or |, )?)+ ([\w&'’.,()[\]+-]+ ){0,8}?(employee|team ?(member|mate)|associate|staff member)\b/,
+  /\bare you (currently|presently|now) (an? )?([\w&'’.()-]+ ){0,5}?employee\b/,
+  /\bcurrently,? or have you (ever |previously )?(been )?(an? )?([\w&'’.,()-]+ ){0,6}?(employed|employee|worked)\b/,
+  /\bhave you (ever |previously )?(worked|been employed) (for|at|by|with) (us|our|this|the) /,
+  /^have you (ever |previously )?worked (here|(for|with|at) us)\b/,
+  /\bdo you (currently|presently) work (for|at)\b/,
+];
+
+/** An employer's name without "Inc." and the like, for finding it in a question. */
+const bareName = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\b(the|inc|incorporated|llc|ltd|corp|corporation|co|company|group|plc|lp|llp)\b/g, ' ').replace(/\s+/g, ' ').trim()} `;
+
+/**
+ * "Have you ever worked here?" is No for someone who said so in setup, unless a company on their resume is named in
+ * the question or on the page: then it is theirs to answer.
+ */
+function workedHere(f: FormField, c: AnswerContext): Answer {
+  const key = 'previously_employed';
+  const known = answersOf(c.config).legal?.previously_employed_by_company;
+  const before = known ?? (answersOf(c.config).standing?.worked_for_employers_before === false ? false : undefined);
+  if (before === undefined) return yesNo(f, undefined, key);
+  if (known === undefined) {
+    if (c.page === undefined) return { kind: 'unknown', reason: 'the company is not known', key };
+    const around = `${bareName(f.label)}${bareName(c.page)}`;
+    const squeezed = around.replace(/ /g, '');
+    const own = c.config.master.experience.map((e) => bareName(e.company)).filter((n) => n.trim());
+    if (own.some((n) => around.includes(n) || (n.trim().length > 5 && squeezed.includes(n.replace(/ /g, ''))))) return { kind: 'unknown', reason: 'a company on your resume is named here', key };
+  }
+  const no = (o: string) => NO.test(o) || /^\W*(never\b|neither\b|none\b|not applicable|n\/a\b|new to\b|i (have|am|was|do) (never|not)\b)/i.test(o);
+  if (!before && pickable(f)) {
+    const fits = (f.options ?? []).filter(no);
+    if (fits.length === 1) return { kind: 'option', value: fits[0]!, key };
+  }
+  return yesNo(f, before, key);
+}
+
 // ---------------------------------------------------------------- rules (order matters)
 type Rule = { key: string; test: RegExp; answer: (f: FormField, ctx: AnswerContext) => Answer };
 
 const RULES: Rule[] = [
+  // "If yes, give their name": about an answer to another question, never about the person's own details
+  { key: 'follow_up', test: /^\W*(required )?if (you )?(answered |selected |chose )?['"]?(yes|no|so|not|other)\b/i, answer: (f) => (f.required ? { kind: 'unknown', reason: 'depends on the question before it', key: 'follow_up' } : { kind: 'skip', reason: 'depends on the question before it', key: 'follow_up' }) },
   // documents first, so "cover letter" is never mistaken for anything else
   {
     key: 'cover_letter',
@@ -261,6 +346,17 @@ const RULES: Rule[] = [
           ? { kind: 'unknown', reason: 'resume as pasted text', key: 'resume' }
           : { kind: 'skip', reason: 'optional pasted resume', key: 'resume' },
   },
+  {
+    // Texts about this application: what they said in setup, and No until they say otherwise.
+    key: 'text_messages',
+    test: /^(?!.*\b(marketing|promotion\w*|newsletter|whatsapp)\b).*(\bsms\b|\b(text|mobile)( |-|\/|\(sms\) )*(messag\w*|updates?|communications?)|\btext you\b|\b(via|by|through) text\b)/i,
+    answer: (f, c) => {
+      const ok = answersOf(c.config).consent?.text_messages === true;
+      if (f.type === 'checkbox' && !f.group) return { kind: 'check', value: ok, key: 'text_messages' };
+      if (pickable(f)) return yesNo(f, ok, 'text_messages');
+      return f.required && /^(are|do|does|may|can|would|will)\b/i.test(f.label) ? { kind: 'text', value: ok ? 'Yes' : 'No', key: 'text_messages' } : f.required ? { kind: 'unknown', reason: 'mentions texts; not a yes/no question', key: 'text_messages' } : { kind: 'skip', reason: 'optional', key: 'text_messages' };
+    },
+  },
   // marketing channels (WhatsApp, texts, newsletters): always No, the most privacy-preserving answer
   {
     key: 'marketing_opt_in',
@@ -270,6 +366,16 @@ const RULES: Rule[] = [
       if (f.type === 'select' || f.type === 'radio') return yesNo(f, false, 'marketing_opt_in');
       // A text box ("Phone number (WhatsApp)") or a channel list is a different question: never "No".
       return f.required ? { kind: 'unknown', reason: 'mentions a messaging channel; not a yes/no question', key: 'marketing_opt_in' } : { kind: 'skip', reason: 'optional', key: 'marketing_opt_in' };
+    },
+  },
+  {
+    // Heard of it on a website is the answer to "Were you referred by an employee?" too.
+    key: 'referred',
+    test: /^(were|are) you (being )?(referred|a referral)\b.{0,80}$/i,
+    answer: (f, c) => {
+      const heard = answersOf(c.config).how_did_you_hear?.default;
+      const kind = heard && hearKind(heard);
+      return yesNo(f, kind && kind !== 'referral' && kind !== 'social' ? false : undefined, 'referred');
     },
   },
   // contact
@@ -295,7 +401,12 @@ const RULES: Rule[] = [
   },
   { key: 'first_name', test: /first name|given name|legal first/i, answer: (f, c) => text(c.config.profile.contact.legal_first_name, 'first_name', f) },
   { key: 'last_name', test: /last name|surname|family name|legal last/i, answer: (f, c) => text(c.config.profile.contact.legal_last_name, 'last_name', f) },
-  { key: 'preferred_name', test: /preferred (first )?name|nickname/i, answer: (f, c) => text(c.config.profile.contact.preferred_name, 'preferred_name', f) },
+  {
+    key: 'preferred_name',
+    test: /preferred (first )?name|nickname/i,
+    // Someone who gave no other name goes by their first name.
+    answer: (f, c) => text(c.config.profile.contact.preferred_name ?? (f.required ? c.config.profile.contact.legal_first_name : undefined), 'preferred_name', f),
+  },
   {
     key: 'full_name',
     test: /^\s*(full |legal )?name\b(?! of (?!(the )?(applicant|candidate)\b))|your name|full (legal )?name|legal name/i,
@@ -329,6 +440,29 @@ const RULES: Rule[] = [
     answer: (f, c) => yesNo(f, isUs(c.config.profile.current_location.country) ? true : undefined, 'lives_in_us'),
   },
   {
+    key: 'address_2',
+    test: /^((street )?address( line)? ?(2|two)|apt\b.*|apartment\b.*|(suite|unit)( number| #)?)$/i,
+    answer: (f) => (f.required ? { kind: 'unknown', reason: 'no apartment or suite on file', key: 'address_2' } : { kind: 'skip', reason: 'no apartment or suite on file', key: 'address_2' }),
+  },
+  {
+    key: 'zip',
+    test: /^(your |current |home |mailing )?(zip|postal|post)([ -]?code)?( ?\/ ?(zip|postal)([ -]?code)?)?$|^(what is|please (enter|provide|list)) your (current |home )?(zip|postal)([ -]?code)?\s*\??$/i,
+    answer: (f, c) => text(c.config.profile.current_location.postal_code, 'zip', f),
+  },
+  {
+    key: 'city_state_zip',
+    test: /^(current )?city,? (and )?state,? (and |& )?(zip|postal)( code)?$/i,
+    answer: (f, c) => {
+      const { city, state, postal_code: zip } = c.config.profile.current_location;
+      return text(zip ? `${city}, ${state} ${zip}` : undefined, 'zip', f);
+    },
+  },
+  {
+    key: 'address',
+    test: /^((what is|please (enter|provide|list)) )?(your )?(full |complete |current |home |street |mailing |physical |residential |permanent )*(street|address)( line)?( ?(1|one))?( ?\([^)]*\)| ?[-,:]? ?(street|city)\b[^?]*)?\s*\??$/i,
+    answer: addressAnswer,
+  },
+  {
     key: 'state',
     test: /^(current |home )?state( ?\/ ?(province|region))?( of residence)?$|^(in )?(what|which) (u\.?s\.? )?state (do|are) you (currently |presently )?(reside|live|located|based|residing|living)( in)?\s*\??$/i,
     answer: (f, c) => stateAnswer(f, c.config),
@@ -343,7 +477,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'location',
-    test: /^(current )?location( \(city(, state)?\))?$|^(what is |please (list|enter|provide) )?your current (location|city( and state|, state)?)\s*\??$|^where do you (currently )?(live|reside)\s*\??$|^(current )?city$|^city,? state$|where are you (currently )?(located|based)|(what|which) city( and state)? (do )?you (currently )?(reside|live)|city and state (do )?you (currently )?(reside|live)/i,
+    test: /^(current )?location( \(city(, state)?\))?$|^(what is |please (list|enter|provide) )?your current (location|city( and state|, state)?)\s*\??$|^where do you (currently )?(live|reside)\s*\??$|^(current )?city$|^city(,| and| &|,? \/)? state$|(what|which) city (are|do) you|where are you (currently )?(located|based)|(what|which) city( and state)? (do )?you (currently )?(reside|live)|city and state (do )?you (currently )?(reside|live)/i,
     // A plain "City" box usually has "State" beside it. A type-to-search one needs the state to tell cities apart.
     answer: (f, c) => {
       const { city, state } = c.config.profile.current_location;
@@ -365,7 +499,7 @@ const RULES: Rule[] = [
     // Asked the other way round: "able to work ... WITHOUT sponsorship?" is Yes for someone who needs none.
     key: 'work_without_sponsorship',
     // Only when the question itself asks it; "require sponsorship? (select No if you can work without it)" is the usual question.
-    test: /^(?!.*\b(require|need)s?\b.{0,60}sponsor).*\b(able|authori[sz]ed|eligible|permitted|can you|could you)\b.{0,80}without (any |the )?(need (for|of) |requiring |needing )?(visa |employer |employment )?sponsorship/i,
+    test: /^(?!.*\b(do|will|would|are|does|did|may|might) (you|your)\b[^?.]{0,60}(?<!\bwithout (the |any )?)\b(require|requiring|need|needing)s?\b[^?.]{0,80}sponsor).*\b(able|authori[sz]\w*|eligible|permitted|entitled|allowed|can you|could you|right to)\b.{0,160}\bwithout\b(i\.e\.|e\.g\.|[^?.]){0,80}\bsponsor/i,
     answer: (f, c) => {
       const needs = answersOf(c.config).work_authorization.requires_sponsorship_now_or_future;
       return yesNo(f, typeof needs === 'boolean' ? !needs : undefined, 'work_without_sponsorship');
@@ -377,17 +511,39 @@ const RULES: Rule[] = [
     answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.requires_sponsorship_now_or_future, 'sponsorship'),
   },
   {
+    // "Are you over 18 and legally authorized to work?": Yes needs both.
+    key: 'over_18_and_authorized',
+    test: /\b18\b.{0,40}\band\b.{0,30}\b(authori[sz]ed|eligible)\b.{0,20}\bwork\b/i,
+    answer: (f, c) => {
+      const a = answersOf(c.config);
+      return yesNo(f, a.legal?.over_18 === undefined ? undefined : a.legal.over_18 && a.work_authorization.authorized_to_work_in_us, 'over_18_and_authorized');
+    },
+  },
+  {
     key: 'work_authorization',
-    test: /authori[sz]ed to work|work authori[sz]ation|eligible to work|legally eligible for (employment|work)|eligible for (employment|work) in the (us|u\.s|united states)\b|legally (able|permitted) to work|right to work/i,
-    answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.authorized_to_work_in_us, 'work_authorization'),
+    test: /^(?!.*\b18\b).*(authori[sz]ed to (lawfully |legally )?(work|be employed|accept employment)|authori[sz]ed (for employment|under .{0,30}immigration laws? to work)|work authori[sz]ation|(legal )?authori[sz]ation to work|eligible to (lawfully |legally )?work|legally eligible for (employment|work)|eligible for (employment|work) in the (us|u\.s|united states)\b|(legally|lawfully) (able|permitted|allowed|entitled|authori[sz]ed) to (lawfully |legally )?(work|be employed)|rights? to (live and )?work)/i,
+    answer: (f, c) => {
+      const w = answersOf(c.config).work_authorization;
+      // Someone on a visa may work, but not for anyone or for good.
+      if (w.requires_sponsorship_now_or_future && /\bunrestricted\b|\bwithout\b.{0,30}\brestriction|\bindefinite|\bpermanent(ly)?\b|\b(any|all) (u\.?s\.? )?employers?\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks about working without limits, and you need sponsorship', key: 'work_authorization' };
+      // Greenhouse's own list: "I am authorized to work in this country for any employer" / "for my present employer only" / …
+      if (w.authorized_to_work_in_us && !w.requires_sponsorship_now_or_future && pickable(f) && !f.options?.some((o) => YES.test(o))) {
+        const any = f.options?.filter((o) => /^I am (legally )?authori[sz]ed to work\b.*\bany employer/i.test(o)) ?? [];
+        if (any.length === 1) return { kind: 'option', value: any[0]!, key: 'work_authorization' };
+      }
+      // "Yes", "Yes, with sponsorship", "No": the one that asks for nothing.
+      const free = (f.options ?? []).filter((o) => YES.test(o) && !/sponsor/i.test(o));
+      if (w.authorized_to_work_in_us && !w.requires_sponsorship_now_or_future && pickable(f) && free.length === 1 && f.options!.filter((o) => YES.test(o)).length > 1) return { kind: 'option', value: free[0]!, key: 'work_authorization' };
+      return yesNo(f, w.authorized_to_work_in_us, 'work_authorization');
+    },
   },
   {
     key: 'relocate',
-    test: /relocat/i,
+    test: /\brelocat/i,
     answer: (f, c) => {
       const willing = answersOf(c.config).relocation?.willing_to_relocate;
       // "Do you live in Denver, or would you relocate?": No is wrong for someone who already lives there.
-      if (willing === false && /\b(live|living|reside|located|based|local|commut\w*)\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks where they live as well as relocating', key: 'relocate' };
+      if (willing === false && /\b(live|living|reside|located|based|local|commut\w*|able to work|on-?site)\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks where they live as well as relocating', key: 'relocate' };
       return yesNo(f, willing, 'relocate');
     },
   },
@@ -403,7 +559,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'over_18',
-    test: /18 years|\b18 (or|and) (older|over|above)\b|age of 18|at least 18|over 18|are you (under|younger than) 18/i,
+    test: /18 years|\b18 (or|and) (older|over|above)\b|age of 18|at least 18|over 18|are you (under|younger than) 18|\bage eighteen\b/i,
     answer: (f, c) => {
       const over = answersOf(c.config).legal?.over_18;
       // "Are you under 18?" asks the opposite, unless the label also asks the usual way (help text about minors).
@@ -418,6 +574,17 @@ const RULES: Rule[] = [
     test: /non-?compete|non-?solicit|restrictive covenant/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.bound_by_non_compete_or_non_solicit, 'non_compete'),
   },
+  {
+    key: 'transportation',
+    test: /\b(reliable|dependable)\b.{0,30}\btransportation\b/i,
+    answer: (f, c) => {
+      const own = answersOf(c.config).standing?.reliable_transportation;
+      if (!/licen[cs]e/i.test(f.label)) return yesNo(f, own, 'transportation');
+      // "A valid driver's license and reliable transportation": Yes needs both.
+      const licence = answersOf(c.config).legal?.drivers_license;
+      return yesNo(f, own === undefined || licence === undefined ? undefined : own && licence, 'transportation');
+    },
+  },
   { key: 'drivers_license', test: /\bdriver'?s'?\s+licen[cs]e\b/i, answer: (f, c) => yesNo(f, answersOf(c.config).legal?.drivers_license, 'drivers_license') },
   {
     key: 'security_clearance',
@@ -431,6 +598,11 @@ const RULES: Rule[] = [
     answer: (f, c) => yesNo(f, answersOf(c.config).travel?.willing, 'travel'),
   },
   {
+    key: 'essential_duties',
+    test: /\b(able|capable|can you|could you)\b.{0,40}\b(perform\w*|fulfill?|carry out|do|meet)\b.{0,60}\b(essential|job|primary|basic)( job| physical)? (functions?|dut(y|ies)|responsibilit(y|ies)|requirements?)\b/i,
+    answer: (f, c) => yesNo(f, answersOf(c.config).standing?.essential_duties_ok, 'essential_duties'),
+  },
+  {
     key: 'relative_at_company',
     // About a person ("a relative employed by", "related to anyone who works"), never "experience related to test work".
     test: /\b(relatives?|family members?)\b.{0,80}\b(employ|work)|\brelated to (anyone|someone|any(one)? (current )?employees?|an? (current )?employee)\b/i,
@@ -438,8 +610,8 @@ const RULES: Rule[] = [
   },
   {
     key: 'previously_employed',
-    test: /(previously|ever|formerly) (been )?(employed|worked) (for|at|by)|former employee/i,
-    answer: (f, c) => yesNo(f, answersOf(c.config).legal?.previously_employed_by_company, 'previously_employed'),
+    test: new RegExp(WORKED_HERE.map((r) => r.source).join('|'), 'i'),
+    answer: workedHere,
   },
   {
     key: 'previously_applied',
@@ -447,12 +619,34 @@ const RULES: Rule[] = [
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.previously_applied_to_company, 'previously_applied'),
   },
   {
+    // "Yearly" or "Hourly" beside the pay they gave.
+    key: 'salary_period',
+    test: /^(desired |expected )?(salary|compensation|pay) ?(type|period|frequency|unit)$|^$/i,
+    answer: (f, c) => {
+      const comp = answersOf(c.config).compensation;
+      const other = { kind: f.required ? 'unknown' : 'skip', reason: 'how the pay is counted', key: 'salary_period' } as const;
+      const periods = (f.options ?? []).filter((o) => /^\W*(hourly|daily|weekly|bi-?weekly|monthly|yearly|annual(ly)?|salary|per (hour|year))\W*$/i.test(o));
+      if (periods.length < 2 || (f.label === '' && periods.length !== f.options!.length)) return other;
+      const wanted = comp?.expected_annual_salary_usd ? /^\W*(yearly|annual(ly)?|per year|salary)\W*$/i : comp?.expected_hourly_usd ? /^\W*(hourly|per hour)\W*$/i : null;
+      const option = wanted && periods.find((o) => wanted.test(o));
+      return option ? { kind: 'option', value: option, key: 'salary_period' } : other;
+    },
+  },
+  {
     key: 'salary',
-    test: /salary|compensation|pay (expectation|range|requirement)|desired pay|expected (pay|wage)/i,
+    test: /salary|compensation|pay (expectation|range|requirement)|desired( annual| hourly)? (pay|wage|rate)|expected (pay|wage)|desired hourly|^hourly rate$/i,
     answer: (f, c) => {
       const comp = answersOf(c.config).compensation;
       const value = comp?.expected_annual_salary_usd;
       if (!f.required && comp?.answer_only_if_required !== false) return { kind: 'skip', reason: 'optional salary left blank', key: 'salary' };
+      const hourly = comp?.expected_hourly_usd;
+      const yearly = /\b(annual(ly)?|yearly|per year|a year|salary range)\b/i.test(f.label);
+      const byHour = /\bhour(ly)?\b/i.test(f.label);
+      if (hourly !== undefined && !yearly && (byHour ? !/\bsalary\b/i.test(f.label) : value === undefined) && !PAST_PAY.test(f.label) && !SALARY_RANGE_TO_ENTER.test(f.label)) {
+        if (f.type === 'text' || f.type === 'textarea') return { kind: 'text', value: `$${hourly} per hour`, key: 'salary' };
+        if (f.type === 'number' && byHour) return { kind: 'text', value: String(hourly), key: 'salary' };
+        return { kind: 'unknown', reason: 'does not say whether it asks per hour', key: 'salary' };
+      }
       if (value === undefined) return { kind: 'unknown', reason: 'no salary in answers.yaml', key: 'salary' };
       // Only their yearly expected salary answers this. Another pay period, a range to fill in, or a past salary is theirs to say.
       if (SALARY_OTHER_PERIOD_OR_PAST.test(f.label)) return { kind: 'unknown', reason: 'salary question is not for a yearly expected salary', key: 'salary' };
@@ -463,10 +657,22 @@ const RULES: Rule[] = [
   },
   {
     key: 'start_date',
-    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for work)?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks['’]?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)))?\s*\??$))/i,
+    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for (work|employment))?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks'?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can|are) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)|a new (role|job|position)))?\s*\??$|(soonest|earliest) (joining |possible )?date|date you (can|could|are (available|able) to) start|how soon .{0,30}\b(start|begin|join)\b|time ?frame to start|earliest joining))/i,
     answer: (f, c) => {
       const a = answersOf(c.config).availability;
-      if (f.type === 'date') return { kind: 'unknown', reason: 'start date needs a calendar date', key: 'start_date' };
+      const weeks = a?.notice_period_weeks;
+      const asDate = f.type === 'date' || /\bmm\s?\/\s?dd\b/i.test(f.label);
+      if (asDate) {
+        // "Start date" alone may be an old job's or a school's.
+        if (weeks === undefined || !/avail|earliest|soonest|desired|preferred|able to|can (you|start)/i.test(f.label)) return { kind: 'unknown', reason: 'start date needs a calendar date', key: 'start_date' };
+        const d = firstDay(weeks, c.now ?? new Date());
+        const [y, m, day] = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0'));
+        return { kind: 'text', value: f.type === 'date' ? `${y}-${m}-${day}` : `${m}/${day}/${/yyyy/i.test(f.label) ? y : y!.slice(2)}`, key: 'start_date' };
+      }
+      if (pickable(f)) {
+        const fits = weeks === undefined ? [] : (f.options ?? []).filter((o) => ((r) => r && weeks >= r[0] && weeks <= r[1])(weeksOf(o)));
+        return fits.length ? { kind: 'option', value: fits[0]!, key: 'start_date' } : { kind: 'unknown', reason: 'none of the options is their notice', key: 'start_date' };
+      }
       if (f.type === 'number') return /weeks/i.test(f.label) && /notice/i.test(f.label) && a?.notice_period_weeks !== undefined ? { kind: 'text', value: String(a.notice_period_weeks), key: 'notice_period' } : { kind: 'unknown', reason: 'asks for a number', key: 'start_date' };
       if (/notice/i.test(f.label) && a?.notice_period_weeks !== undefined) return { kind: 'text', value: `${a.notice_period_weeks} weeks`, key: 'notice_period' };
       return text(a?.start_date_answer, 'start_date', f);
@@ -491,8 +697,17 @@ const RULES: Rule[] = [
     },
   },
   // education: only what answers.yaml says, which is copied from the resume
-  { key: 'school', test: /^(school|university|college|school name|name of (school|university|college))$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.school, 'school') },
-  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(degree|education)( level)?( (you have |you['’]ve )?(earned|completed|obtained|achieved|attained))?)\s*\??$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
+  { key: 'school', test: /^(school|university|college|school name|(college|school) ?\/ ?university|name of (school|university|college))$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.school, 'school') },
+  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(completed )?(degree|education)( level)?( ((that )?you have |(that )?you['’]ve )?(earned|completed|obtained|achieved|attained))?)\s*\??$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
+  {
+    // Only a Yes the resume shows; a No is theirs to say.
+    key: 'has_degree',
+    test: /^do you (currently )?have an? (bachelor|master|associate)(['s]*)( of (arts|science))?( degree)?( or (higher|equivalent|above))?\s*\??$/i,
+    answer: (f, c) => {
+      const asked = /bachelor|master|associate/i.exec(f.label)![0].toLowerCase();
+      return yesNo(f, answersOf(c.config).education?.degree?.toLowerCase().startsWith(asked) || undefined, 'has_degree');
+    },
+  },
   { key: 'discipline', test: /^(discipline|major|field of study|area of study)$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.discipline, 'discipline') },
   // EEO: always decline (answers.yaml), never guessed
   { key: 'eeo_gender', test: /gender|sex\b/i, answer: (f) => decline(f, 'eeo_gender') },
@@ -529,7 +744,7 @@ const NOT_THEIR_CONTACT =
 /** How a name is said, or the name of a company or school: not what they are called. */
 const NOT_THEIR_NAME = new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(pronounc\\w*|pronunciation|phonetic\\w*|company|employer|business|organi[sz]ation|school|university|college)\\b`, 'i');
 /** About the phone, not its number. A number asked "with country code" is still the number. */
-const NOT_THEIR_NUMBER = new RegExp(`${NOT_THEIR_CONTACT.source}|\\bext(ension)?\\b|\\bcarrier\\b|\\bprovider\\b|\\b(best|preferred) (time|day)|\\btime to (call|reach)|\\b(phone|mobile|cell) (country|area) code`, 'i');
+const NOT_THEIR_NUMBER = new RegExp(`${NOT_THEIR_CONTACT.source}|\\bcompany\\b|\\bext(ension)?\\b|\\bcarrier\\b|\\bprovider\\b|\\b(best|preferred) (time|day)|\\btime to (call|reach)|\\b(phone|mobile|cell) (country|area) code`, 'i');
 const OTHER_COUNTRY =
   /\b(canada|canadian|united kingdom|u\.?k\.?|britain|england|scotland|ireland|e\.?u\.?|european?|europe|germany|france|spain|portugal|italy|netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|poland|romania|ukraine|israel|india|pakistan|philippines|singapore|japan|korea|china|hong kong|taiwan|vietnam|thailand|indonesia|malaysia|australia|new zealand|mexico|brazil|argentina|colombia|chile|costa rica|south africa|nigeria|kenya|egypt|turkey|uae|united arab emirates|saudi arabia|schengen)\b/i;
 
@@ -541,37 +756,42 @@ const OTHER_COUNTRY =
 const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   // Whether a phone gets texts, not whether they want them.
   marketing_opt_in: /\b(phone|device|number)\b.{0,20}\b(able|capable|can)\b.{0,10}\breceive/i,
-  first_name: NOT_THEIR_NAME,
+  text_messages: /\b(experience|device|capable|able to receive|campaigns?)\b/i,
+  first_name: new RegExp(`${NOT_THEIR_NAME.source}|\\b(alternat\\w*|other than|different)\\b`, 'i'),
   last_name: NOT_THEIR_NAME,
   full_name: NOT_THEIR_NAME,
-  email: NOT_THEIR_CONTACT,
+  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bwork e-?mail|\\bwhat was\\b`, 'i'),
   phone: NOT_THEIR_NUMBER,
   linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter)\\b`, 'i'),
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
   website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
   // They were asked about their job, not for its name.
-  current_company: /\b(leav\w*|left|reason|like|say|contact|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
-  current_title: /\b(leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
+  current_company: /\b(dates?|end(ed|ing)?|second|address|phone|location|city|leav\w*|left|reason|like|say|contact|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
+  current_title: /\b(dates?|end(ed|ing)?|second|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
   // answers.yaml covers the US only.
-  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(not|un)[- ]?authori[sz]ed\\b`, 'i'),
+  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?work authori|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
   work_without_sponsorship: OTHER_COUNTRY,
   sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
   relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated/i,
-  onsite: /\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
+  onsite: /\bexperience\b|\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
   over_18: /\b18 (years|yrs)['’]? (of )?(\w+ )?experience|\b18 months|\b(19|21)\b/i,
-  background_check: /convict|felon|misdemeanor|\bpl(ed|ead)\b|\bfail|\brefus|\b(come|show) up\b|\bappear\b|\breveal|\banything\b|\bhave you (ever )?(been|had)\b/i,
-  drug_screen: /\bfail|\brefus|\bpositive\b|\bever\b/i,
+  background_check: /\bconcerns?\b|\bobject(ion)?s?\b|convict|felon|misdemeanor|\bpl(ed|ead)\b|\bfail|\brefus|\b(come|show) up\b|\bappear\b|\breveal|\banything\b|\bhave you (ever )?(been|had)\b/i,
+  drug_screen: /\bconcerns?\b|\bobject(ion)?s?\b|\bfail|\brefus|\bpositive\b|\bever\b/i,
   non_compete: /\b(willing|comfortable|agree to|sign|free (of|from)|not (bound|subject|under))\b/i,
-  drivers_license: /\b(commercial|cdl|class [a-c]|suspend\w*|revok\w*|expired|ever|clean|record|insur\w*|transportation|vehicle|car|endorsements?)\b/i,
+  drivers_license: /\b(commercial|cdl|class [a-c]|suspend\w*|revok\w*|expired|ever|clean|good standing|record|insur\w*|transportation|vehicle|car|endorsements?)\b/i,
   security_clearance: /\b(inactive|expired|lapsed|require|ever|previous\w*|past)\b/i,
-  travel: /\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
-  relative_at_company: /\bwork(s|ing)? in (?!(our|this|the) )/i,
-  // About this company, not an employer of some kind.
-  previously_employed: /\b(for|at|by) (a|an|another)\b|\b(competitors?|government|federal|start-?up)\b/i,
+  travel: /^are there\b|^(what|which|how)\b|\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
+  relative_at_company: /^(are|have|were) you,? or\b|^have you or\b|\bwork(s|ing)? in (?!(our|this|the) )/i,
+  essential_duties: /(?<!with (or|and) |with, or |with\/)\bwithout (any |a )?(reasonable )?accommodat|\b(lift|pounds|lbs|climb|describe|if not?)\b/i,
+  preferred_name: /\b(maiden|alias(es)?|other names?)\b/i,
+  address: /\((state|province|country|zip|postal)\b|\be-?mail\b/i,
+  transportation: /\b(residency|air|vehicle|insur\w*|commut\w*|remote|comfortable)\b/i,
+  // About this company, not an employer of some kind, and not about someone they know there.
+  previously_employed: /\b(for|at|by|with) (a|an|another)\b|\brefer\w*|\brelat(ed to|ives?|ionship)\b|\b(family member|friends?|spouse|known?|applied|experience|fortune \d+|incumbent|agency|agencies)\b|\bbig (4|four)\b|\bmay we\b|\bcontact\b|\bdid you\b|\b(competitors?|government|federal|start-?up)\b/i,
   previously_applied: /\bapplied\b(?!\s*\??$)(?! (to|at|with|here|before|in the past|previously|(or|and) (interviewed|worked)|for (\w+ ){0,3}(jobs?|positions?|roles?|employment|openings?|opportunit\w*|internships?|work))\b)/i,
-  salary: /\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
-  start_date: /\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\b(shifts?|weekends?|evenings?|nights?|overtime|holidays?|hours|schedule|travel)\b|\bschool\b|\bdegree\b/i,
+  salary: /\bworkers'? comp|\b(comfortable|align|agree|acceptable)\b|\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
+  start_date: /\blicens\w*|\b(18|eighteen)\b|\bend date\b|\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\b(shifts?|weekends?|evenings?|nights?|overtime|holidays?|hours|schedule|travel)\b|\bschool\b|\bdegree\b/i,
 };
 
 /** "I have never been employed by…", "I do not require…": the usual answer would say the opposite. Only about the person ("we do not sponsor" is fine). */
@@ -579,14 +799,14 @@ const NEGATED =
   /\bnever\b|\bi (am|do|have|will|would|can) ?not\b|\b(are|do|have|will|would|can) you not\b|\bi (don|won|can|haven|wouldn)['’]t\b|\b(aren|don|won|haven|can|couldn|wouldn)['’]t you\b/i;
 const YES_NO_RULES = new Set([
   'plan_remote', 'work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'over_18', 'background_check', 'drug_screen', 'non_compete',
-  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied',
+  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied', 'over_18_and_authorized', 'referred', 'has_degree', 'essential_duties', 'transportation',
 ]);
 
 /**
  * Setup asks these about the US ("authorized to work in the US", a salary in dollars). On a job in Toronto,
  * "Are you authorized to work in the country where this job is located?" is another question.
  */
-const US_ONLY_RULES = new Set(['work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'salary']);
+const US_ONLY_RULES = new Set(['over_18_and_authorized', 'work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'salary']);
 function asksAboutAnotherCountry(key: string, label: string, places: string[] | undefined): boolean {
   if (!US_ONLY_RULES.has(key)) return false;
   if (countryOf([label]) === 'intl') return true;
@@ -621,11 +841,38 @@ function awayFromHome(label: string, places: string[] | undefined, c: BotConfig)
   return offices.length > 0 && !offices.some(near);
 }
 
+/** Answers setup can hold, as a person would name them. */
+const IN_SETUP: Record<string, string> = {
+  address: 'your street address', zip: 'your ZIP code', salary: 'the pay you expect', how_did_you_hear: 'how you heard about the job',
+  previously_employed: 'whether you worked for them before', essential_duties: 'whether you can do the essential duties', transportation: 'whether you have reliable transportation',
+  drivers_license: "whether you have a driver's license", security_clearance: 'whether you hold a clearance', travel: 'whether you would travel',
+  drug_screen: 'whether a drug screen is OK', non_compete: 'whether a non-compete binds you', relative_at_company: 'whether a relative works there', linkedin: 'your LinkedIn page',
+};
+/** What to add in setup so this question is answered next time. Null when setup has nothing for it. */
+export function addInSetup(answer: Answer): string | null {
+  return answer.kind === 'unknown' && answer.key && /^no .+ (in answers\.yaml|on file)$/.test(answer.reason) ? (IN_SETUP[answer.key] ?? null) : null;
+}
+
 /** Every option is a plain Yes or No, so a name, a title or a number can't be the answer. */
 const onlyYesNo = (f: FormField) => !!f.options?.length && f.options.every((o) => YES.test(o) || NO.test(o));
 
-export function answerField(field: FormField, ctx: AnswerContext): Answer {
-  const label = field.label.replace(/\s*\*\s*$/, '').trim();
+/** The question as it is matched: links, curly quotes, numbering and "(optional)" say nothing about what is asked. */
+function plainLabel(label: string): string {
+  return label
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[\u200b-\u200d\u2060\ufeff]/g, '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .replace(/^(legal|home|current|mailing|permanent) address - (?=\S)/i, '')
+    .replace(/^[\s*•]*(\d{1,2}[.)]\s+)?/, '')
+    .replace(/[\s*:]*(\((optional|required)\))?[\s*:]*$/i, '')
+    .trim();
+}
+
+export function answerField(asked: FormField, ctx: AnswerContext): Answer {
+  const label = plainLabel(asked.label);
+  const field = { ...asked, label };
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
     return field.required
