@@ -20,7 +20,7 @@ import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { nameCompanies } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { hue, initials, moreHtml, rowHtml } from './render.ts';
+import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
@@ -57,7 +57,6 @@ import {
   newestDays,
   LIST_FILES,
   companyPackOf,
-  companyUrl,
 } from './shared.ts';
 import { postingHtml } from './posting-text.ts';
 
@@ -609,6 +608,7 @@ write(
   }),
 );
 const companyRows = [...companies.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+writeFileSync(join(out, 'data', 'companies.json'), JSON.stringify(companyRows));
 write(
   'companies',
   page({
@@ -616,8 +616,11 @@ write(
     description: `Every company in the ${NAME} index, with its number of open roles.`,
     path: '/companies/',
     body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
-<label class="sr" for="cq">Filter companies</label><input id="cq" class="filter-box" type="search" placeholder="Filter companies">
-<ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${esc(companyUrl(BASE, c))}"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>`,
+<label class="sr" for="cq">Find a company</label><input id="cq" class="filter-box" type="search" placeholder="Find a company" autocomplete="off">
+<p id="cq-said" class="muted small" role="status">${companyRows.length > COMPANIES_AT_ONCE ? 'The ones with the most jobs first.' : ''}</p>
+<ul class="company-list" id="company-list">${companyRows.slice(0, COMPANIES_AT_ONCE).map((c) => companyRowHtml(c, BASE)).join('')}</ul>
+<p><button type="button" class="btn ghost" id="more-companies"${companyRows.length > COMPANIES_AT_ONCE ? '' : ' hidden'}>Show more</button></p></section>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
     scripts: ['assets/companies.js'],
   }),
 );
