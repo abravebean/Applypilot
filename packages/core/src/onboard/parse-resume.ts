@@ -402,8 +402,21 @@ function lineOf(row: PdfItem[]): PdfLine {
   return { text, x: Math.round(from.x), size, end: last.x + last.width, ...(style ? { style } : {}), ...withCells(cells) };
 }
 
-export function textLines(text: string): ResumeLine[] {
+/** A resume copied from a chat with an AI keeps its marks: "## Experience", "**Fresh Mart** | *2021 – Present*". The words stay, the marks go. */
+function withoutMarkdown(text: string): string {
+  if (!/^#{1,6} \S/m.test(text) && !/\*\*[^*\n]+\*\*/.test(text) && !/^\|(?:\s*:?-+:?\s*\|)+$/m.test(text)) return text;
   return text
+    .replace(/^\|(?:\s*:?-+:?\s*\|)+$/gm, '')
+    .replace(/^\|\s*(.*?)\s*\|$/gm, '$1')
+    .replace(/^[ \t]*#{1,6} +/gm, '')
+    .replace(/\[([^\]\n]+)\]\((?:https?:|mailto:|tel:)[^)\s]*\)/g, '$1')
+    .replace(/(\*\*\*|\*\*|__)(?=\S)([^\n]*?\S)\1/g, '$2')
+    .replace(/(^|[\s|(])([*_])(?=[^\s*_])([^*_\n]*[^\s*_])\2(?=$|[\s|),.;:])/gm, '$1$3')
+    .replace(/\\([-*_.#|+&])/g, '$1');
+}
+
+export function textLines(text: string): ResumeLine[] {
+  return withoutMarkdown(text)
     .split(/\r?\n/)
     // "📅 Feb 2022", "💼 EXPERIENCE": small pictures in front of words, as a PDF's are read.
     .map((l) => l.replace(BAR, '').replace(ICON, (_, at: number) => (l.slice(0, at).trim() ? ' | ' : l.slice(0, at))))
@@ -423,6 +436,10 @@ const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 /** On one line, and never starting inside another number: "OR 97201" above "503-555-0161" is no "1 503-555-0161". */
 const PHONE = /(?<!\d)(\+?1[^\S\n.]?[.-]?)?\(?\d{3}\)?[^\S\n]?[.-]?\d{3}[^\S\n]?[.-]?\d{4}(?!\d)/;
 /** The top row of a table of jobs ("Dates | Employer | Position") names its columns. */
+const namesColumns = (l: ResumeLine) => {
+  const cells = l.cells ?? l.text.split(/\s*\|\s*/);
+  return cells.length > 1 && cells.every((c) => COLUMN_NAME.test(c.replace(/:$/, '')));
+};
 const COLUMN_NAME = /^(?:dates?|years?|period|from|to|employers?|compan(?:y|ies)|company name|organi[sz]ations?|positions?|titles?|job titles?|roles?|locations?|duties|responsibilities|degrees?|schools?|institutions?|skills?|levels?|proficiency|descriptions?)$/i;
 const PHONE_ABROAD = /\+\d[\d\s().-]{7,17}\d/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
@@ -570,8 +587,36 @@ function apart(later: FoundDates | null, earlier: FoundDates | null): boolean {
 
 const REFERENCES = /^references?(?: are| will be)? (?:available|furnished|provided|given)(?: up)?(?: ?on)? request\.?$/i;
 
+/** Indeed's own resumes write "Fresh Mart-Phoenix, AZ" with the dates on the next line: a hyphen between the employer and the city. */
+const EMPLOYER_HYPHEN_CITY = /^(?!(?:Winston|Wilkes)-[^-]*$)(.+?)-((?:(?:Winston|Wilkes)-)?[A-Z][A-Za-z.'’ ]*, [A-Z]{2})$/;
+const INDEED_DATES = /^(?:[A-Z][a-z]+ )?\d{4} to (?:Present|(?:[A-Z][a-z]+ )?\d{4})$/;
+
+/**
+ * Text copied from LinkedIn's "Save to PDF" starts with its sidebar (Contact, Top Skills, Certifications); the name, headline
+ * and place come after it, right above Summary or Experience. The line that the profile's own address spells is the name.
+ */
+function linkedInFirst(lines: ResumeLine[]): ResumeLine[] {
+  if (!/^contact$/i.test(lines[0]?.text ?? '')) return lines;
+  const slug = lines.map((l) => /linkedin\.com\/in\/([\w-]+)/i.exec(l.text)?.[1]).find(Boolean)?.toLowerCase().replace(/[^a-z]/g, '');
+  const body = lines.findIndex((l, i) => i > 2 && /^(?:summary|experience)$/i.test(l.text));
+  if (!slug || body < 0) return lines;
+  const spelled = (t: string) => /^\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,3}$/u.test(t) && slug.includes(t.normalize('NFD').toLowerCase().replace(/[^a-z]/g, ''));
+  const name = lines.findIndex((l, i) => i > 0 && i < body && i >= body - 7 && spelled(l.text));
+  return name < 0 ? lines : [...lines.slice(name, body), ...lines.slice(0, name), ...lines.slice(body)];
+}
+
+/** Lines as a person would have set them: Indeed's hyphen is a separator, and points run together on one line stand apart. */
+function setApart(lines: ResumeLine[]): ResumeLine[] {
+  return lines.flatMap((l, i) => {
+    const m = INDEED_DATES.test(lines[i + 1]?.text ?? '') ? EMPLOYER_HYPHEN_CITY.exec(l.text) : null;
+    if (m && REGION_CODES.has(m[2]!.slice(-2))) return [{ ...l, text: `${m[1]!.trim()} | ${m[2]}`, cells: undefined }];
+    const points = /^[•●▪]/.test(l.text) ? l.text.split(/\s+(?=[•●▪] ?[A-Z])/) : [];
+    return points.length > 1 && points.every((p) => p.split(' ').length > 4) ? points.map((text) => ({ ...l, text, cells: undefined })) : [l];
+  });
+}
+
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = given.filter((l) => !/^[_=~*—–-]{3,}$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !((l.cells?.length ?? 0) > 1 && l.cells!.every((c) => COLUMN_NAME.test(c.replace(/:$/, '')))));
+  const input = setApart(linkedInFirst(given)).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -789,6 +834,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const education: MasterResume['education'] = [];
   // A line that only carries dates, a GPA or an honor belongs to the school or degree line above it.
   const EDU_DETAIL = new RegExp(`^(?:\\(?(?:expected|anticipated|class of|graduat\\w*)?[:\\s]*${DATE}(?:\\s*(?:–|—|-|to)\\s*(?:${DATE}|present|current))?\\)?|gpa[:\\s].*|(?:cum laude|magna cum laude|summa cum laude|dean.s list.*|honors.*))$`, 'i');
+  const ONLY_DATES = new RegExp(`^${DATE}(?:\\s*(?:–|—|-|to)\\s*(?:${DATE}|present|current))?$`, 'i');
   const schooling = (section: 'education' | 'certifications', run: ResumeLine[]): string[] => {
     const items: string[] = [];
     // Dates or a GPA join the school line above them in this section, never one in another section.
@@ -797,6 +843,11 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
     for (const [n, item] of found.entries()) {
       // Columns ("State University | 2019") stay apart, as in the resume's own layout.
       const text = item.header;
+      // "January 2020 to January 2023" under a license: the years it is good for, not another license.
+      if (section === 'certifications' && items.length && certifications.at(-1) === items.at(-1) && ONLY_DATES.test(text)) {
+        items[items.length - 1] = certifications[certifications.length - 1] = `${certifications.at(-1)} | ${text}`;
+        continue;
+      }
       if (section === 'education' && last && EDU_DETAIL.test(text)) {
         last.detail = last.detail ? `${last.detail} | ${text}` : text;
         continue;
