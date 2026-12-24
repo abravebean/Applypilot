@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOwnContractor, startsIfWon } from '../src/discovery/strings-attached.ts';
+import { employerUnnamed, isOwnContractor, startsIfWon } from '../src/discovery/strings-attached.ts';
 
 describe('a job that starts only if a contract is won', () => {
   it.each([
@@ -49,4 +49,19 @@ describe('an independent contractor', () => {
     'Manage 1099 contractors in the field.',
     'Onboard 1099 contractors.',
   ])('no: %s', (line) => expect(isOwnContractor('Therapist', `Join us.\n${line}`)).toBe(false));
+});
+
+describe('an employer the posting does not name', () => {
+  it.each([
+    ['Project Manager', 'This position is listed on behalf of a partner company, who manages all applications and next steps.'],
+    ['CDL-A Driver', 'This position is with a trucking carrier we recruit for. The carrier is named to qualified applicants.'],
+    ['Controller', 'Our client, a leading maker of medical devices, is seeking a Controller.'],
+    ['Plant Manager', 'We are recruiting on behalf of our client in Ohio.'],
+  ])('%s: %s', (title, text) => expect(employerUnnamed(title, text)).toBe(true));
+  it.each([
+    ['Caregiver', 'Our client is looking for a caregiver three mornings a week.'],
+    ['Account Manager', 'You will negotiate on behalf of our clients and keep them happy.'],
+    ['Paralegal', 'Draft letters on behalf of clients.'],
+    ['Consultant', 'We work with clients in every industry.'],
+  ])('named, or something else is meant: %s: %s', (title, text) => expect(employerUnnamed(title, text)).toBe(false));
 });

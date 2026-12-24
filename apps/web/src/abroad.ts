@@ -74,6 +74,8 @@ export function officeOnly(raw: Pick<IndexedJob, 'ats' | 'title' | 'locations' |
   return raw.ats === 'greenhouse' && countryOf([own]) === 'intl' && !here.some((l) => own.toLowerCase().includes(l.split(',')[0]!.trim().toLowerCase()));
 }
 
+/** Pay in plain dollars, a US state or what only US employers offer: the job itself is here, not just the company. */
+const worksInUs = (text: string): boolean => US_WORK.test(text) || STATE.test(text) || DOLLARS.test(text);
 export const saysUs = (text: string): boolean => namesUs(text) || US_ONLY.test(text) || STATE.test(text);
 
 /** A posting whose places don't say the country is abroad by its own words: another language, or money and terms from elsewhere. */
@@ -85,12 +87,16 @@ export function abroadByText(locations: readonly string[], description: string):
 
 /** Counties, regions and towns with no namesake in the US, on boards that leave the country out. */
 const REGIONS_ABROAD =
-  /\b(?:(?:oxford|cambridge|buckingham|hertford|bedford|northampton|leicester|nottingham|derby|stafford|shrop|warwick|worcester|gloucester|wilt|lanca|york)shire|(?:west|east) sussex|greater manchester|merseyside|tyne and wear|viet nam|selangor|castries|gros islet|ciudad ju[aá]rez|glasgow city)\b|,\s*cornwall$|^(?:nz|apj|asia|panama)$/i;
+  /\b(?:(?:oxford|cambridge|buckingham|hertford|bedford|northampton|leicester|nottingham|derby|stafford|shrop|warwick|worcester|gloucester|wilt|lanca|york)shire|(?:west|east) sussex|greater manchester|merseyside|tyne and wear|viet nam|selangor|castries|gros islet|ciudad ju[aá]rez|glasgow city|inverness, highland)\b|,\s*(?:cornwall|surrey|west lothian|new south wales|queensland|south australia|western australia|tasmania|baden-w[uü]rttemberg|jalisco|incheon|kanagawa|shizuoka|pichincha)$/i;
+const FAR_AWAY = /^(?:nz|apj|asia|northeast asia|europe)$/i;
 /** "Mapping Driver in Lasalle, France", "Product Quality Manager, Thailand": the title names the country the place leaves out. */
 const TITLE_COUNTRY = /(?:\bin [^,(]+,|,| - | – )\s*([A-Z][\p{L} ]+?)(?:\s*\([^)]*\))?\s*$/u;
 export function placesAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'description'>): boolean {
+  const bare = raw.locations.map((l) => l.replace(/\s*\((?:hybrid|remote)\)$/i, ''));
+  // An American employer's posting speaks of the US wherever the job is; "Banbury, Oxfordshire" is in England all the same.
+  if (bare.some((l) => REGIONS_ABROAD.test(l))) return true;
   if (saysUs(raw.description)) return false;
-  if (raw.locations.some((l) => REGIONS_ABROAD.test(l.replace(/\s*\((?:hybrid|remote)\)$/i, '')))) return true;
+  if (bare.some((l) => FAR_AWAY.test(l))) return true;
   const country = TITLE_COUNTRY.exec(raw.title.replace(/\s*\([^)]*\)\s*$/, ''))?.[1];
   return country !== undefined && countryOf([country]) === 'intl';
 }
@@ -123,7 +129,7 @@ export function settleAbroad(jobs: readonly Job[], raws: readonly IndexedJob[]):
   };
   const boards = new Map<string, { us: number; abroad: number }>();
   jobs.forEach((j, i) => {
-    if (j.country === 'unknown' && inOtherRegion(raws[i]!) && !saysUs(raws[i]!.description)) abroad(i);
+    if (j.country === 'unknown' && inOtherRegion(raws[i]!) && !worksInUs(raws[i]!.description)) abroad(i);
     const board = raws[i]!.board;
     let n = boards.get(board);
     if (!n) boards.set(board, (n = { us: 0, abroad: 0 }));
@@ -133,7 +139,9 @@ export function settleAbroad(jobs: readonly Job[], raws: readonly IndexedJob[]):
   jobs.forEach((j, i) => {
     const raw = raws[i]!;
     const n = boards.get(raw.board)!;
-    if (j.country !== 'unknown' || !namesPlace(raw.locations) || saysUs(raw.description)) return;
+    // "Manchester" at a British employer whose posting mentions an equal opportunity policy or a US office is still in England.
+    const likely = raw.locations.every(cityAbroad) || (n.abroad > 0 && !n.us);
+    if (j.country !== 'unknown' || !namesPlace(raw.locations) || (likely ? worksInUs : saysUs)(raw.description)) return;
     // "Oxford" at an employer with only US jobs is more likely a small US town.
     if (n.us ? n.abroad && raw.locations.every(cityAbroad) : n.abroad || raw.locations.every(cityAbroad)) abroad(i);
   });

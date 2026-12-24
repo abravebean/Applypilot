@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sameRows } from '../src/same-row.ts';
-import type { Job } from '../src/shared.ts';
+import { repostedElsewhere, sameRows } from '../src/same-row.ts';
+import { FLAG, type Job } from '../src/shared.ts';
 
 const TEXT = 'You will plan projects and keep clients informed. '.repeat(10);
 const job = (id: string, over: Partial<Job> = {}): Job => ({ id, company: 'Acme', title: 'Project Manager', location: 'US', workplace: 'remote', pay: null, firstSeen: '2026-12-01', ...over }) as Job;
@@ -26,5 +26,19 @@ describe('rows a visitor could not tell apart', () => {
     expect(on([job('a'), job('b'), job('c'), job('d')], { a: `1 ${TEXT}`, b: `2 ${TEXT}`, c: `3 ${TEXT}`, d: `${TEXT} More.` }, { a: 'x', b: 'x', c: 'x', d: 'y' })).toEqual(['d']);
     // Another pay is another job.
     expect(on([job('a', { pay: pay(20) }), job('b', { pay: pay(30) })], {}, { a: 'x', b: 'y' })).toEqual([]);
+  });
+});
+
+describe('a copy of an employer\u2019s own posting on a job site that hides its name', () => {
+  const range = { min: 96000, max: 120000, period: 'year' as const };
+  it('goes when title and pay range are the same, and stays when the employer\u2019s own is not here', () => {
+    const jobs = [
+      job('own', { company: 'Acme', title: 'Business Systems Analyst III', pay: range }),
+      job('copy', { company: 'Jobsite', title: 'Business Systems Analyst III', pay: range, flags: FLAG.unnamed }),
+      job('other-pay', { company: 'Jobsite', title: 'Business Systems Analyst III', pay: { ...range, max: 130000 }, flags: FLAG.unnamed }),
+      job('no-pay', { company: 'Jobsite', title: 'Business Systems Analyst III', pay: null, flags: FLAG.unnamed }),
+      job('named', { company: 'Beta', title: 'Business Systems Analyst III', pay: range }),
+    ];
+    expect([...repostedElsewhere(jobs)]).toEqual(['copy']);
   });
 });

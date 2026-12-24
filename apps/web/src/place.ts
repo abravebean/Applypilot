@@ -22,7 +22,7 @@ function spelled(city: string, state: string): string {
   if (alias) return alias;
   let c = city.replace(/\s+/g, ' ').trim();
   if (c === c.toUpperCase() || c === c.toLowerCase()) c = c.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
-  c = c.replace(/^(?:Saint|St\.?) (?=[A-Z])/, 'St. ').replace(/^Ft\.? /, 'Fort ').replace(/^Mt\.? /, 'Mount ');
+  c = c.replace(/^Mc([a-z])/, (_, l: string) => `Mc${l.toUpperCase()}`).replace(/^(?:Saint|St\.?) (?=[A-Z])/, 'St. ').replace(/^Ft\.? /, 'Fort ').replace(/^Mt\.? /, 'Mount ');
   return `${c}, ${state}`;
 }
 

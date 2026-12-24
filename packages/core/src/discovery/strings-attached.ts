@@ -29,3 +29,20 @@ const NOT_OWN_BOSS = /\b(?:not?|n['’]t|never|without|or|either|if|may|whether|
 /** "This is a 1099 independent contractor role": no employee, so no benefits and no taxes taken out. */
 export const isOwnContractor = (title: string, text: string): boolean =>
   /\b(?:1099|independent[- ]contractor)\b/i.test(`${title}\n${text}`) && [title, ...linesOf(text)].some((l) => (OWN_BOSS.test(l) || /\(?\b1099\b\)?\s*$/.test(l) && l === title) && !NOT_OWN_BOSS.test(l));
+
+const FOR_ANOTHER = [
+  // "This position is listed on behalf of a partner company, who manages all applications"
+  /\b(?:position|role|job|opportunity|posting)\b[^.\n]{0,40}\bon behalf of (?:an?|one of our|our) (?:[\w-]+ ){0,3}(?:partner|client|company|employer|organi[sz]ation)s?\b/i,
+  /\b(?:hiring|recruiting|searching|sourcing|looking|seeking)\b[^.\n]{0,60}\bon behalf of (?:an?|one of our|our) (?:[\w-]+ ){0,3}(?:partner|client|company|employer|organi[sz]ation)s?\b/i,
+  /\b(?:the )?(?:carrier|employer|company|client)(?:['’]s name)? is (?:named|shared|disclosed|revealed) (?:only )?(?:to|with) (?:qualified|selected|shortlisted) (?:applicants|candidates)\b/i,
+  // "Our client, a leading manufacturer, is seeking"
+  /\bour client,? (?:is (?:an? [^.\n]{0,80})?|(?:an?|the|one of) [^.\n]{3,120},? is )(?:currently |actively |now )*(?:seeking|looking for|looking to hire|hiring|searching for|recruiting)\b/i,
+];
+/** Home care speaks of the person cared for: "our client is looking for a caregiver in Easton". */
+const CARE = /\b(?:caregiver|care ?giver|aide|hha|cna|pca|companion|home ?care|nurse|rn|lpn|therapist|nanny|sitter|attorney|paralegal)\b/i;
+
+/** Posted by a recruiter or a job site for an employer it doesn't name. Read from the opening, where such a posting says so. */
+export const employerUnnamed = (title: string, text: string): boolean => {
+  const opening = text.slice(0, 1500);
+  return /\b(?:on behalf of|client|is (?:named|shared|disclosed|revealed))\b/i.test(opening) && !CARE.test(title) && FOR_ANOTHER.some((re) => re.test(opening));
+};

@@ -70,7 +70,10 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/([a-z])(?:CareerSite|CareerPage|JobBoard)$/, '$1')
     .replace(/\.(?:Com|Org|Net|Io|Ai|Co)\b(?:\.[A-Z][a-z]\b)?/g, (dot) => dot.toLowerCase())
     .replace(/\s+/g, ' ')
+    .replace(/\s+[-–|,]\s*$/, '') // "Always Best Care Senior Services -"
     .trim();
+  // "Asapp 2" from the address asapp-2: the job system numbered a second board.
+  if (/^[a-z]+-[2-9]$/i.test(slug) && name.toLowerCase().replace(' ', '-') === slug.toLowerCase()) name = name.slice(0, -2);
   for (let i = 0; i < 4 && !ONLY_BOARD.test(name); i++) {
     const less = name.replace(HEAD, '').replace(NOISE, '').replace(TAIL, '').replace(PLAIN_TAIL, '').trim();
     // "Center for Employment Opportunities" is the whole name.
