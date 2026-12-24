@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apply - Workday (made up)</title></head><body>
+<!-- Made up after Workday's markup: button lists that open on press, answers kept on leaving a box, jobs behind "Add". -->
+<header><button aria-haspopup="listbox" type="button" aria-label="Language English">English</button></header>
+<main><h2>My Information</h2>
+<div data-automation-id="formField-source"><label for="source--source">How Did You Hear About Us?<abbr>*</abbr></label><div data-automation-id="multiSelectContainer"><input id="source--source" placeholder="Search" aria-required="true"></div></div>
+<fieldset><legend>Have you previously been employed by Acme?<abbr>*</abbr></legend><input type="radio" name="prev" id="p1"><label for="p1">Yes</label><input type="radio" name="prev" id="p2"><label for="p2">No</label></fieldset>
+<div data-automation-id="formField-legalName--firstName"><label for="fn">Given Name(s)<abbr>*</abbr></label><input id="fn" name="legalName--firstName" aria-required="true" data-keep></div>
+<div data-automation-id="formField-legalName--lastName"><label for="ln">Family Name<abbr>*</abbr></label><input id="ln" name="legalName--lastName" aria-required="true" data-keep></div>
+<div data-automation-id="formField-countryRegion"><label for="st">State<abbr>*</abbr></label><div><button aria-haspopup="listbox" type="button" id="st" name="countryRegion" value="" aria-label="State Select One Required" data-list="Select One|Colorado|Texas">Select One</button></div></div>
+<div data-automation-id="formField-sponsor"><label for="sp">Will you now or in the future require sponsorship for an employment visa?<abbr>*</abbr></label><div><button aria-haspopup="listbox" type="button" id="sp" value="" aria-label="Sponsorship Select One Required" data-list="Select One|Yes|No">Select One</button></div></div>
+<div role="group" aria-labelledby="Work-Experience-section"><h3 id="Work-Experience-section">Work Experience</h3><div id="jobs"></div><button type="button" data-automation-id="add-button" id="add">Add</button></div>
+<div role="group" aria-labelledby="Education-section"><h3 id="Education-section">Education</h3><button type="button" data-automation-id="add-button" onclick="document.body.dataset.education='added'">Add</button></div>
+<button type="button" id="next" onclick="document.body.dataset.next='pressed'">Save and Continue</button></main>
+<script>
+const kept = (window.kept = {});
+document.addEventListener('focusout', (e) => { if (e.target.id) kept[e.target.id] = e.target.value; });
+let n = 0;
+add.onclick = () => setTimeout(() => {
+  const k = `workExperience-${++n}`;
+  const box = document.createElement('div');
+  box.innerHTML = `<div role="group" aria-labelledby="Work-Experience-${n}-panel"><h4 id="Work-Experience-${n}-panel">Work Experience ${n}</h4>
+  <label for="${k}--jobTitle">Job Title<abbr>*</abbr></label><input id="${k}--jobTitle" name="jobTitle"><label for="${k}--companyName">Company<abbr>*</abbr></label><input id="${k}--companyName" name="companyName">
+  <label for="${k}--location">Location</label><input id="${k}--location" name="location"><input type="checkbox" id="${k}--currentlyWorkHere" name="currentlyWorkHere"><label for="${k}--currentlyWorkHere">I currently work here</label>
+  <div data-automation-id="formField-startDate"><input id="${k}--startDate-dateSectionMonth-input" data-automation-id="dateSectionMonth-input" role="spinbutton" aria-label="Month"><input id="${k}--startDate-dateSectionYear-input" data-automation-id="dateSectionYear-input" role="spinbutton" aria-label="Year"></div>
+  <div data-automation-id="formField-endDate"><input id="${k}--endDate-dateSectionMonth-input" data-automation-id="dateSectionMonth-input" role="spinbutton" aria-label="Month"><input id="${k}--endDate-dateSectionYear-input" data-automation-id="dateSectionYear-input" role="spinbutton" aria-label="Year"></div>
+  <label for="${k}--roleDescription">Role Description</label><textarea id="${k}--roleDescription"></textarea></div>`;
+  box.querySelector('[type=checkbox]').onchange = (e) => { box.querySelector('[data-automation-id="formField-endDate"]').hidden = e.target.checked; };
+  jobs.append(box);
+  add.textContent = 'Add Another';
+}, 80);
+for (const b of document.querySelectorAll('[data-list]')) b.onmousedown = () => {
+  document.querySelector('[role=listbox]')?.remove();
+  const list = document.createElement('ul');
+  list.setAttribute('role', 'listbox');
+  list.onkeydown = (e) => { if (e.key === 'Escape') list.remove(); };
+  for (const t of b.dataset.list.split('|')) {
+    const o = document.createElement('li');
+    o.setAttribute('role', 'option');
+    o.textContent = t;
+    o.onclick = () => { b.textContent = t; list.remove(); };
+    list.append(o);
+  }
+  document.body.append(list);
+};
+</script><script src="_guard.js"></script></body></html>

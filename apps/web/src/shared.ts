@@ -1087,8 +1087,8 @@ export async function fromPack<T>(file: Response, id: string): Promise<T | null>
 
 /** Application-form hosts the ApplyPilot extension fills (its manifest's content script matches; a test keeps them in step). */
 export const FILLABLE_HOSTS: readonly string[] = ['job-boards.greenhouse.io', 'boards.greenhouse.io', 'jobs.lever.co', 'jobs.ashbyhq.com'];
-/** Systems whose forms it reads too (DECISIONS 118), but only from "Fill this form" in its popup: it asks for no access to them. */
-const POPUP_HOSTS = /\.(bamboohr\.com|applytojob\.com|breezy\.hr|recruitee\.com|teamtailor\.com)$/;
+/** Systems whose forms it reads too (DECISIONS 118), but from "Fill this form" in its popup, unless the person let its button show on job sites. */
+const POPUP_HOSTS = /\.(bamboohr\.com|applytojob\.com|breezy\.hr|recruitee\.com|teamtailor\.com|personio\.(com|de))$|^(careers\.hireology\.com|recruiting\.paylocity\.com|jobs\.gem\.com|(job-)?boards\.eu\.greenhouse\.io|jobs\.eu\.lever\.co)$/;
 /** Where the extension fills this job's form from: a button on the form itself, its popup, or not known to work (null). */
 export function extensionFills(url: string): 'page' | 'popup' | null {
   try {

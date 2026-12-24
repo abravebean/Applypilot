@@ -47,7 +47,8 @@ describe('resume scan popup', () => {
     const dist = mkdtempSync(join(tmpdir(), 'ap-dist-'));
     cpSync(resolve('dist'), dist, { recursive: true });
     const m = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
-    m.host_permissions.push('https://jobs.example.com/*');
+    // BambooHR as if she had pressed "Show the Fill button on job sites": Chrome's own question can't be answered here.
+    m.host_permissions.push('https://jobs.example.com/*', 'https://*.bamboohr.com/*');
     writeFileSync(join(dist, 'manifest.json'), JSON.stringify(m));
     ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ap-pop-')), {
       ...(process.env['CHROME_PATH'] ? { executablePath: process.env['CHROME_PATH'] } : { channel: 'chromium' }),
@@ -59,6 +60,12 @@ describe('resume scan popup', () => {
     await ctx.route(`${JOB_URL}`, (r) => r.fulfill({ contentType: 'text/html', body: JOB_HTML }));
     await ctx.route(`${JOB_URL}/apply`, (r) => r.fulfill({ contentType: 'text/html', body: FORM_HTML }));
     await ctx.route('https://jobs.example.com/signup', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Join</title><label for="u">Work email</label><input id="u" type="email">' }));
+    const inFrame = FORM_HTML.replace('Senior QA Engineer</h1>', 'In a frame</h1>');
+    await ctx.route('https://job-boards.greenhouse.io/embed/job_app?for=acme', (r) => r.fulfill({ contentType: 'text/html', body: inFrame }));
+    await ctx.route('https://careers-acme.icims.com/jobs/1/candidate', (r) => r.fulfill({ contentType: 'text/html', body: inFrame }));
+    await ctx.route('https://acme.bamboohr.com/careers/1', (r) => r.fulfill({ contentType: 'text/html', body: FORM_HTML }));
+    for (const [path, src] of [['greenhouse', 'https://job-boards.greenhouse.io/embed/job_app?for=acme'], ['icims', 'https://careers-acme.icims.com/jobs/1/candidate']])
+      await ctx.route(`https://jobs.example.com/${path}`, (r) => r.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Acme</title><h1>Careers</h1><iframe src="${src}" width="800" height="600"></iframe>` }));
     let [sw] = ctx.serviceWorkers();
     sw ??= await ctx.waitForEvent('serviceworker');
     extId = new URL(sw.url()).host;
@@ -182,5 +189,43 @@ describe('resume scan popup', () => {
     await Promise.all([pop.waitForEvent('close'), pop.click('#fill').catch(() => undefined)]);
     await page.getByText('Ready for your review').waitFor();
     expect(await page.locator('applypilot-filler').count()).toBe(1);
+  });
+
+  it('fills a form that sits in a frame, or opens it in its own tab, and shows the button by itself where allowed', async () => {
+    const popFor = async (url: string) => {
+      const page = await ctx.newPage();
+      await page.goto(url);
+      const pop = await ctx.newPage();
+      await pop.goto(`chrome-extension://${extId}/popup.html`);
+      await pop.evaluate(async (u) => {
+        const [t] = await chrome.tabs.query({ url: u });
+        chrome.tabs.query = (async () => [t]) as unknown as typeof chrome.tabs.query;
+      }, url);
+      return { page, pop };
+    };
+    // A company's own page around a Greenhouse form.
+    const a = await popFor('https://jobs.example.com/greenhouse');
+    await Promise.all([a.pop.waitForEvent('close'), a.pop.click('#fill').catch(() => undefined)]);
+    const frame = a.page.frameLocator('iframe');
+    await frame.getByText('Ready for your review').waitFor();
+    expect(await frame.locator('#fn').inputValue()).toBe('Maria');
+
+    // A frame the extension can't read: its form opens in a tab of its own, where Fill works.
+    const b = await popFor('https://jobs.example.com/icims');
+    await b.pop.click('#fill');
+    await b.pop.getByText(/frame from careers-acme\.icims\.com/).waitFor();
+    const [own] = await Promise.all([ctx.waitForEvent('page'), b.pop.click('#open-frame').catch(() => undefined)]);
+    await own.waitForURL('https://careers-acme.icims.com/jobs/1/candidate');
+
+    // Allowed on job sites: the button is there without the popup, and nothing is filled until she presses it.
+    const c = await ctx.newPage();
+    await c.goto('https://acme.bamboohr.com/careers/1');
+    await c.getByRole('button', { name: 'Fill with ApplyPilot' }).waitFor();
+    expect(await c.inputValue('#fn')).toBe('');
+    // Not allowed there: no button.
+    expect(await own.locator('applypilot-filler').count()).toBe(0);
+    const pop = await ctx.newPage();
+    await pop.goto(`chrome-extension://${extId}/popup.html`);
+    expect(await pop.isVisible('#sites')).toBe(true);
   });
 });

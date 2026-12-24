@@ -6,6 +6,7 @@ import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboa
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
 import { chromeKV, deleteAllData, KEYS, type KV } from '../store.ts';
+import { askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
 /**
@@ -236,11 +237,13 @@ async function wizardSubmit(form: HTMLFormElement) {
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
   const kept = Object.entries((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});
+  const sitesOn = await jobSitesOn();
   title('Fill button', 'Your details for filling company application forms.');
   return `<div class="grid two-col">
     <div class="card card-pad">
       <div class="card-head"><h2>Ready to fill</h2></div>
-      <p>On Greenhouse, Lever and Ashby forms, press <b>Fill with ApplyPilot</b> on the page. On any other form, click the ApplyPilot icon and press <b>Fill this form</b>. You check every answer and press Submit yourself.</p>
+      <p>Press <b>Fill with ApplyPilot</b> on the form. No button there? Click the ApplyPilot icon and press <b>Fill this form</b>. You check every answer and press Submit yourself.</p>
+      ${sitesOn ? '<p class="subtle">The Fill button shows by itself on Workday, BambooHR, iCIMS and other job sites. <button class="btn btn-ghost" type="button" data-sites="off">Turn off</button></p>' : '<p>The button shows by itself on Greenhouse, Lever and Ashby.</p><button class="btn btn-ghost" type="button" data-sites="on">Show it on Workday, BambooHR, iCIMS and more</button>'}
       <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
       ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Redo setup and choose your resume again so tailored resumes keep your own section headings.</p>'}
       <a class="btn btn-primary" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Find jobs on the ApplyPilot website</a>
@@ -303,11 +306,14 @@ async function render() {
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-sites]');
   if (!t) return;
   const d = t.dataset;
   try {
-    if (d['wizBack'] !== undefined) {
+    if (d['sites'] !== undefined) {
+      if (d['sites'] === 'on' ? !(await askForJobSites()) : !(await leaveJobSites())) return;
+      await render();
+    } else if (d['wizBack'] !== undefined) {
       wiz.step = Math.max(1, wiz.step - 1);
       await render();
     } else if (d['forget'] !== undefined) {

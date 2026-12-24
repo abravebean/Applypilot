@@ -1,6 +1,7 @@
 import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { fillWorkHistory, WORK_BLOCK } from './work-history.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -35,18 +36,37 @@ export interface FillReport {
 export function applicationFields(): ScannedField[] {
   const forms = new Map<Element | null, ScannedField[]>();
   for (const f of scanForm()) {
-    const form = document.querySelector(`[data-aab-id="${f.id}"]`)?.closest('form') ?? null;
+    const el = inputsOf(f)[0];
+    const form = el ? formOf(el) : null;
+    // "Refer a friend" and job alerts ask for a name, an email and even a resume (ApplicantPro).
+    if (form && NOT_APPLICATION.test(`${form.id} ${form.getAttribute('class') ?? ''} ${form.getAttribute('action') ?? ''}`)) continue;
     forms.set(form, [...(forms.get(form) ?? []), f]);
   }
   return [...forms.values()].filter(looksLikeApplication).sort((a, b) => b.length - a.length)[0] ?? [];
 }
+
+const NOT_APPLICATION = /\brefer(ral)?[-_]|refer-?a-?friend|newsletter|subscribe|job-?alert/i;
+/** The form around an input, also when the input sits inside web components. */
+function formOf(el: Element): Element | null {
+  for (let e: Element | null = el; e; ) {
+    const form = e.closest('form');
+    if (form) return form;
+    const root: Node = e.getRootNode();
+    e = root instanceof ShadowRoot ? root.host : null;
+  }
+  return null;
+}
+/** The inputs of a question, wherever they sit on the page. */
+const inputsOf = (field: ScannedField) => deepAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`);
+/** What was really clicked or typed in: events from inside a web component name only the component. */
+const targetOf = (e: Event) => (e.composedPath()[0] ?? e.target) as EventTarget | null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const MARK = 'data-applypilot-left';
 
 /** A field marked "needs you" so the person can find it. */
 function markForPerson(field: ScannedField): void {
-  for (const el of document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)) {
+  for (const el of inputsOf(field)) {
     const box = (el.type === 'radio' || el.type === 'checkbox' ? el.closest<HTMLElement>('fieldset, [role="radiogroup"], [role="group"]') : el instanceof HTMLButtonElement ? el.parentElement : null) ?? el;
     box.setAttribute(MARK, '1');
     box.style.outline = '3px solid #f59e0b';
@@ -61,7 +81,7 @@ function clearMark(el: HTMLElement): void {
 }
 
 function clearMarks(): void {
-  for (const el of document.querySelectorAll<HTMLElement>(`[${MARK}]`)) clearMark(el);
+  for (const el of deepAll<HTMLElement>(`[${MARK}]`)) clearMark(el);
 }
 
 /** Inputs the person changed themselves, and drop-downs they picked an option in. */
@@ -76,10 +96,11 @@ let ticking = false;
  */
 export function watchPerson(): void {
   const changed = (e: Event) => {
-    if (!e.isTrusted || ticking || !(e.target instanceof Element)) return;
-    touched.add(e.target);
+    const target = targetOf(e);
+    if (!e.isTrusted || ticking || !(target instanceof Element)) return;
+    touched.add(target);
     // Their answer clears the "needs you" outline.
-    const box = e.target.closest<HTMLElement>(`[${MARK}]`);
+    const box = target.closest<HTMLElement>(`[${MARK}]`);
     if (box) clearMark(box);
   };
   document.addEventListener('input', changed, true);
@@ -88,7 +109,8 @@ export function watchPerson(): void {
   document.addEventListener(
     'click',
     (e) => {
-      const button = e.isTrusted && e.target instanceof Element ? e.target.closest('button') : null;
+      const target = targetOf(e);
+      const button = e.isTrusted && target instanceof Element ? target.closest('button') : null;
       if (!button) return;
       touched.add(button);
       const box = button.closest<HTMLElement>(`[${MARK}]`);
@@ -96,9 +118,22 @@ export function watchPerson(): void {
     },
     true,
   );
+  /** The button drop-down that was opened last: choosing in its list moves the focus into the list. */
+  let menu: Element | null = null;
   const pickedOption = (e: Event) => {
-    const input = document.activeElement;
-    if (!e.isTrusted || !input) return;
+    if (!e.isTrusted) return;
+    const target = targetOf(e);
+    const inList = target instanceof Element && target.closest(OPTION_SELECTOR);
+    const opener = target instanceof Element ? target.closest('[aria-haspopup="listbox"], [role="combobox"]:not(input)') : null;
+    if (opener) menu = opener;
+    if (menu && inList && (e.type === 'mousedown' || (e as KeyboardEvent).key === 'Enter')) {
+      picked.add(menu);
+      const box = menu.closest<HTMLElement>(`[${MARK}]`);
+      if (box) clearMark(box);
+    }
+    let input = document.activeElement;
+    while (input?.shadowRoot?.activeElement) input = input.shadowRoot.activeElement;
+    if (!input) return;
     const byMouse = e.type === 'mousedown' && e.target instanceof Element && e.target.closest(OPTION_SELECTOR);
     const byKey = e instanceof KeyboardEvent && e.key === 'Enter' && input.getAttribute('aria-expanded') === 'true';
     if (byMouse || byKey) picked.add(input);
@@ -110,18 +145,19 @@ export function watchPerson(): void {
 
 /** The person has answered this question on the page. A box they emptied again counts as not answered. */
 function answeredByPerson(field: ScannedField): boolean {
-  const els = [...document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)];
+  const els = inputsOf(field);
   if (els.some((el) => picked.has(el))) return true;
   if (!els.some((el) => touched.has(el))) return false;
   // One box alone: unticking it is an answer too.
   if (els.length === 1 && els[0]!.type === 'checkbox') return true;
+  if (field.menu) return false; // opening it is not an answer
   return els.some((el) => (el instanceof HTMLButtonElement ? buttonChosen(el) : el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
 }
 
 /** What the person answered to this question on the page, as text. Null when they haven't. */
 export function personAnswer(field: ScannedField): string | null {
   if (!answeredByPerson(field)) return null;
-  const els = [...document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)];
+  const els = inputsOf(field);
   const el = els[0]!;
   let value: string | null | undefined;
   if (field.combobox) {
@@ -135,14 +171,19 @@ export function personAnswer(field: ScannedField): string | null {
 }
 
 /** Sets a value so page frameworks (React and others) see it, as if typed. */
-function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string): void {
+export function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string): void {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
+/** Many pages (Workday) keep an answer only once its box is left. */
+export function leave(el: HTMLElement): void {
+  el.dispatchEvent(new FocusEvent('blur'));
+  el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+}
 
-function setChecked(el: HTMLInputElement, on: boolean): void {
+export function setChecked(el: HTMLInputElement, on: boolean): void {
   if (el.checked !== on) {
     ticking = true;
     try {
@@ -166,18 +207,69 @@ async function chooseButton(b: HTMLButtonElement): Promise<void> {
 const optionText = (el: HTMLInputElement | HTMLButtonElement) => ((el instanceof HTMLButtonElement ? el.textContent : el.labels?.[0]?.textContent) ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function visibleOptions(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(OPTION_SELECTOR)].filter((o) => o.getClientRects().length > 0);
+  return deepAll<HTMLElement>(OPTION_SELECTOR).filter((o) => o.getClientRects().length > 0);
 }
 const textOf = (o: HTMLElement) => (o.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 function press(el: HTMLElement): void {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+    const init = { bubbles: true, cancelable: true, composed: true, view: window };
+    el.dispatchEvent(type.startsWith('pointer') ? new PointerEvent(type, { ...init, pointerType: 'mouse' }) : new MouseEvent(type, init));
   }
 }
 
 function escape(input: HTMLElement): void {
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
+/** Opens a button's drop-down and waits for its choices. Some open on the press, some on the click, some on a key. */
+async function openMenu(el: HTMLElement): Promise<HTMLElement[]> {
+  const ways = [() => press(el), () => el.click(), () => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true, composed: true }))];
+  if (el instanceof HTMLButtonElement && el.form && el.type === 'submit') throw new Error('pressing this button could send the form');
+  el.focus();
+  for (const open of ways) {
+    open();
+    for (let i = 0; i < 8; i++) {
+      await sleep(75);
+      const options = visibleOptions();
+      if (options.length) return options;
+    }
+  }
+  return [];
+}
+
+async function closeMenu(el: HTMLElement): Promise<void> {
+  const shut = () => !visibleOptions().length;
+  if (shut()) return;
+  // On the list, not the page: Escape on the page could close a window the form is in.
+  escape(visibleOptions()[0]?.closest<HTMLElement>('[role="listbox"]') ?? el);
+  await sleep(100);
+  if (shut()) return;
+  press(el);
+  await sleep(100);
+  if (!shut()) press(document.body);
+  await sleep(100);
+}
+
+async function menuOptions(el: HTMLElement): Promise<string[]> {
+  const out = (await openMenu(el)).map(textOf).filter((o) => o && !PLACEHOLDER_OPTION.test(o));
+  await closeMenu(el);
+  return out;
+}
+
+async function pickFromMenu(el: HTMLElement, choose: (options: string[]) => string | undefined): Promise<void> {
+  const options = await openMenu(el);
+  const pick = choose(options.map(textOf));
+  if (pick === undefined) {
+    await closeMenu(el);
+    throw new Error('none of its choices is clearly your answer');
+  }
+  if (comboChoice(el) === pick) return closeMenu(el); // the page had it chosen already
+  press(options.find((o) => textOf(o) === pick)!);
+  for (let i = 0; i < 20 && comboChoice(el) !== pick; i++) await sleep(50);
+  await closeMenu(el);
+  // Pages may shorten it ("United States (+1)" for "United States of America (+1)"), but never to nothing.
+  if (!comboChoice(el)) throw new Error('the list did not keep the choice');
 }
 
 /** Opens a type-to-search drop-down to read its options, then closes it. Search-as-you-type ones have none yet. */
@@ -215,6 +307,17 @@ async function pickFromCombo(input: HTMLInputElement, search: string, choose: (o
   throw new Error(`no option matching "${search}"`);
 }
 
+/** On a page whose "reading your resume" sign isn't known: waits until the form stops changing. */
+async function settled(): Promise<void> {
+  let last = 0;
+  const seen = new MutationObserver(() => (last = Date.now()));
+  seen.observe(document.documentElement, { childList: true, subtree: true });
+  await sleep(300);
+  // Nothing moved at all: the page doesn't read it.
+  for (let i = 0; i < 40 && last && Date.now() - last < 700; i++) await sleep(150);
+  seen.disconnect();
+}
+
 /** Waits while the page reads the attached resume, so its guesses don't land on top of the person's answers. */
 async function resumeRead(): Promise<void> {
   await sleep(150);
@@ -223,9 +326,16 @@ async function resumeRead(): Promise<void> {
 }
 
 async function fill(field: ScannedField, answer: Answer, files: FillInput['files']): Promise<void> {
-  const els = [...document.querySelectorAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`)];
+  const els = inputsOf(field);
   const el = els[0];
   if (!el) throw new Error('field is gone');
+  // Workday's search-and-pick lists drop typed words that weren't picked from the list.
+  if (el.closest('[data-automation-id="multiSelectContainer"]')) throw new Error('pick it from the list yourself');
+  if (field.menu) {
+    if (answer.kind !== 'option' && answer.kind !== 'text') throw new Error('drop-down needs an option');
+    const want = answer.value;
+    return pickFromMenu(el, answer.kind === 'option' ? (opts) => opts.find((o) => o === want) : (answer.key === 'location' ? cityOptionMatcher : textOptionMatcher)(want));
+  }
   if (field.combobox) {
     if (answer.kind === 'option') {
       const want = answer.value;
@@ -247,7 +357,8 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
   switch (answer.kind) {
     case 'text':
-      return setValue(el, answer.value);
+      setValue(el, answer.value);
+      return leave(el);
     case 'option': {
       const select = el as unknown as HTMLSelectElement;
       const opt = [...select.options].find((o) => o.text.trim() === answer.value);
@@ -272,17 +383,33 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
 }
 
+/** A page can redraw its form (after reading the resume): find the same questions on the new one. */
+function relink(fields: ScannedField[], oneForm: boolean | undefined): void {
+  const key = (f: ScannedField, among: ScannedField[]) => `${f.type}|${f.label}|${among.filter((x) => x.label === f.label && x.type === f.type).indexOf(f)}`;
+  const now = (oneForm ? applicationFields() : scanForm()).filter((f) => !inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`));
+  const fresh = new Map(now.map((f) => [key(f, now), f.id]));
+  // A question that is gone keeps no id, so nothing else can be filled in its place.
+  const ids = fields.map((f) => fresh.get(key(f, fields)) ?? 'gone');
+  fields.forEach((f, i) => (f.id = ids[i]!));
+}
+
 const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.value, value);
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
   const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [] };
+  // Jobs from the resume first: adding one draws new boxes on the page.
+  const history = await fillWorkHistory(input.ctx.config.master);
+  report.filled.push(...history.filled);
+  report.forYou.push(...history.forYou);
   const fields = (input.oneForm ? applicationFields() : scanForm()).filter((f) => {
+    if (inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`)) return false; // a past job's boxes, not questions about the person now
     if (!answeredByPerson(f)) return true;
     report.kept.push(f.label);
     return false;
   });
-  for (const f of fields) if (f.combobox) f.options = await comboOptions(document.querySelector<HTMLInputElement>(`[data-aab-id="${f.id}"]`)!);
+  for (const f of fields) if (f.menu) f.options = await menuOptions(inputsOf(f)[0]!).catch(() => []);
+  else if (f.combobox) f.options = await comboOptions(inputsOf(f)[0]!);
   const shown = postedPlaces();
   const ctx: AnswerContext = shown.length ? { ...input.ctx, places: shown } : input.ctx;
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
@@ -311,11 +438,13 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       }
     }
     try {
+      if (!inputsOf(field).length) relink(fields, input.oneForm);
       await fill(field, answer, input.files);
+      if (answer.kind === 'file' && input.oneForm) await settled();
       const value = answer.kind === 'file' ? (input.files[answer.key]?.name ?? '') : answer.kind === 'check' ? (answer.value ? 'ticked' : 'left unticked') : String(answer.value);
       report.filled.push({ label: field.label, value });
       if (answer.kind === 'file' && answer.key === 'resume') report.resumeAttached = true;
-      const el = document.querySelector<HTMLInputElement>(`[data-aab-id="${field.id}"]`);
+      const el = inputsOf(field)[0];
       if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: answer.value });
     } catch (err) {
       // Optional and not fillable: left blank. Required: the person's.
@@ -329,7 +458,10 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   // more, and if it still doesn't stay, say so instead of reporting it as filled.
   await sleep(300);
   const lost = written.filter((w) => w.el.isConnected && !touched.has(w.el) && !holds(w.el, w.value));
-  for (const w of lost) setValue(w.el, w.value);
+  for (const w of lost) {
+    setValue(w.el, w.value);
+    leave(w.el);
+  }
   if (lost.length) await sleep(300);
   for (const w of lost) {
     if (touched.has(w.el) || holds(w.el, w.value)) continue;
@@ -342,7 +474,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
 
 /** A sign-in or create-account step: ApplyPilot never types passwords or makes accounts. */
 export function accountWall(): boolean {
-  return [...document.querySelectorAll<HTMLInputElement>('input[type="password"]')].some((p) => p.getClientRects().length > 0);
+  return deepAll<HTMLInputElement>('input[type="password"]').some((p) => p.getClientRects().length > 0);
 }
 
 /** A CAPTCHA the person must solve themselves. ApplyPilot never touches it. */
