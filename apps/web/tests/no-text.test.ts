@@ -75,6 +75,10 @@ describe('jobs without a description', () => {
   it('the list row says the details are on the company page, only for such jobs', () => {
     expect(rowHtml(job({ flags: FLAG.noText }), today, '/')).toContain('Details on company page');
     expect(rowHtml(job(), today, '/')).not.toContain('Details on company page');
+    const both = rowHtml(job({ flags: FLAG.ifWon | FLAG.commission }), today, '/');
+    expect(both).toContain('Starts if a contract is won');
+    expect(both).toContain('Commission only');
+    expect(rowHtml(job(), today, '/')).not.toMatch(/contract is won|Commission only/);
   });
 
   it('the fit report says only the title was checked, and does not say the posting asks for skills', () => {

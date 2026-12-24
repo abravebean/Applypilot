@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Know the catch before you apply**: jobs that only start if the company wins a contract, pay only commission, or are 1099 contractor work now say so.
 - **Fewer dead ends**: about 300 more postings are out: jobs whose last day to apply has passed, talent pools dressed up as jobs, a paid course, "start your own practice" ads and volunteer posts.
 - **Titles without the ads**: "$7500 Hiring Incentive!", "Free Employee Healthcare!" and store numbers like "3148 Dairy Manager" no longer sit in job titles.
 - **"Remote" that means it**: jobs tagged remote whose own text says they are on-site or part of the week in an office now say so.
