@@ -152,6 +152,11 @@ describe('extension, end to end', () => {
     expect(await form.inputValue('#first_name')).toBe('Maria');
     expect(await form.inputValue('#q_spon')).toBe('No');
     expect(await form.inputValue('#q_rel')).toBe('No');
+    // The spelling check runs in the extension, from its own word list: no request leaves for it.
+    await form.evaluate(() => document.querySelector('form')!.insertAdjacentHTML('afterbegin', '<label for="more">Tell us about your telemetry work</label><textarea id="more"></textarea>'));
+    await form.locator('#more').pressSequentially('I am definately a strong telemetry nurse.');
+    await form.locator('#first_name').focus();
+    await form.getByText('spelling: “definately” → “definitely”').waitFor();
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     // This page says nothing about the job, so her own file went in, and the panel says so.
     await form.getByText('Your own resume: maria-lopez-rn.pdf').waitFor();

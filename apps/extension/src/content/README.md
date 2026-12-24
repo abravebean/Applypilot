@@ -43,6 +43,11 @@ letter, something the page put there), thick red "! Needs you" is empty or refus
 them true while the person answers: it only reads the page. The panel lists the red and yellow ones; pressing one goes
 to it, and "OK" turns a yellow one green. To mark a question, call `mark()`; never set an outline elsewhere.
 
+Spelling: once a written answer's box is left, the background checks it (`src/spell.ts`: nspell with the US English
+list copied into `dist/spell/` at build, plus `static/spell/job-words.txt`, words that 12 or more employers' postings
+use and the list lacks). Rules are core `apply/spelling.ts`: few and sure, never names. A mistake makes the question
+yellow with "Fix" (changes the box only on that press) and "OK" (the word is right). Nothing is sent or stored.
+
 Rules it keeps: fill only from the person's own answers; a required question it can't answer is left empty,
 outlined and listed (never guessed); a sign-in or create-account step stops it; a CAPTCHA is left to the person;
 a job already recorded as applied is not filled again; LinkedIn and Indeed are never touched. It never presses
