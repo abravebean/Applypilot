@@ -11,7 +11,7 @@ import { getJobs, getResumes, KEYS, type KV, type ResumeResult } from './store.t
 export async function tailorJob(kv: KV, config: BotConfig, jobId: string, now = new Date()): Promise<ResumeResult & { pdf: Uint8Array | null }> {
   const job = (await getJobs(kv))[jobId];
   if (!job) throw new Error('That job is no longer in your list');
-  const fit = await tailorForJob(config, { title: job.title, descriptionText: job.descriptionText }, renderResumePdf);
+  const fit = await tailorForJob(config, { title: job.title, descriptionText: job.descriptionText, company: job.company }, renderResumePdf);
   const result: ResumeResult = { ok: fit.ok, pages: fit.pages, violations: fit.violations, resume: fit.resume, builtAt: now.toISOString() };
   const all = await getResumes(kv);
   all[jobId] = result;
