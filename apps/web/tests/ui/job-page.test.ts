@@ -88,6 +88,22 @@ describe('job page', () => {
     await clean();
   });
 
+  it('says where one has to live for a remote job that takes people from a few states', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let over: Record<string, unknown> = { workplace: 'remote', states: ['MI', 'OH'], locations: ['Remote in Michigan or Ohio only'], flags: 16777216 };
+    await changeJobs(page, () => over);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.job-summary').textContent()).toContain('Remote, if you live in Michigan or Ohio');
+    expect(await page.locator('.facts').textContent()).toContain('The posting says you have to live in Michigan or Ohio.');
+    over = { ...over, states: ['CO', 'IN', 'MI', 'OH'], locations: ['Remote in 4 states only'] };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.job-summary').textContent()).toContain('Remote, if you live in one of 4 states');
+    expect(await page.locator('.facts').textContent()).toContain('you have to live in Colorado, Indiana, Michigan or Ohio.');
+    await clean();
+  });
   it('says when the posting’s pay is all commission, with or without a figure', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);

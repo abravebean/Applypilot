@@ -14,6 +14,11 @@ describe('level from the title', () => {
     ['Associate Veterinarian', 'mid'], ['New Grad Associate Veterinarian', 'entry'], ['Warehouse Associate', 'entry'],
     ['Medical Assistant Apprenticeship', 'entry'], ['Apprentice Electrician', 'entry'], ['Internship/Apprenticeship, Welding', 'intern'], ['Registered Nurse (RN), Inpatient - NICU Level 4', 'mid'], ['Clinical Nurse Level 4', 'senior'], ['Lead Generator', 'mid'],
     ['Store Manager Trainee', 'entry'], ['Manager in Training', 'entry'], ['Store Manager in Training (MIT)', 'entry'], ['Store Manager', 'lead'], ['Software Engineer, New Grads 2027', 'entry'],
+    ['Registered Nurse - IV Team', 'mid'], ['Infusion RN – Oncology & IV Therapy', 'mid'], ['LPN, IV Certified', 'mid'], ['Machine Operator IV', 'senior'],
+    ['Senior Home Caregiver', 'mid'], ['Experienced Caregiver for Seniors', 'mid'], ['Senior Care & Personal Support Aide', 'mid'], ['Senior Care Manager', 'senior'],
+    ['Utility Technician I to III', 'mid'], ['Electrician I, II, III, IV, or Journey Level', 'mid'], ['Mechanic 1/2/3', 'mid'], ['Technician III', 'senior'], ['Mechanical Installer I, II or III', 'mid'], ['Journeyman Electrician - Working Lead', 'lead'],
+    ['Staff Geotechnical Engineer', 'mid'], ['Staff Civil Engineer - Hydraulics', 'mid'], ['Staff Structural Engineer', 'senior'],
+    ['Junior Golf Leader', 'mid'], ['Junior High Teacher', 'mid'], ['Junior Accountant', 'entry'], ['Journeyman - Water Plant (4-Year Apprentice, Electrician)', 'mid'],
     ['Lead Product Manager', 'senior'], ['Group Product Manager', 'senior'], ['Product Manager', 'mid'], ['Medical Group Program Manager, Radiology', 'mid'],
     ['Patient Care Representative - Family Care Plaza 4', 'mid'], ['Guest Environment Expert - Turndown', 'mid'], ['Internship Coordinator', 'mid'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));

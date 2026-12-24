@@ -10,7 +10,7 @@ import { workGap } from './twins.ts';
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 import { otherNames } from './everyday.ts';
-import { placesFor, type Job } from './shared.ts';
+import { FLAG, placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
 import { englishSkills, englishTitle } from '@applypilot/core/onboard/spanish.ts';
 import { wantedTitles, withoutWishes } from './wanted.ts';
@@ -312,9 +312,16 @@ export function homeState(p: MatchProfile): string {
   return home;
 }
 
-function locationFit(job: Pick<Job, 'workplace' | 'states' | 'country'>, p: MatchProfile): number {
+/** A remote job only for people living in other states than theirs. */
+export function shutOut(job: Pick<Job, 'workplace' | 'states' | 'flags'>, p: MatchProfile): boolean {
+  if (job.workplace !== 'remote' || !((job.flags ?? 0) & FLAG.livesThere)) return false;
+  const mine = p.states.length ? p.states : [homeState(p)].filter(Boolean);
+  return mine.length > 0 && !job.states.some((s) => mine.includes(s));
+}
+
+function locationFit(job: Pick<Job, 'workplace' | 'states' | 'country' | 'flags'>, p: MatchProfile): number {
   if (job.country === 'intl') return 0;
-  if (job.workplace === 'remote') return p.remoteOk ? 1 : 0.5;
+  if (job.workplace === 'remote') return shutOut(job, p) ? 0.1 : p.remoteOk ? 1 : 0.5;
   if (!p.states.length) {
     const home = homeState(p);
     return !home ? 0.8 : job.states.includes(home) ? 1 : 0.5;

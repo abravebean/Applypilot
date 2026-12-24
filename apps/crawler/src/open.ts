@@ -48,7 +48,7 @@ const STAFF_TEXT = new RegExp(
 
 /** Only people who already work there can apply. */
 export function staffOnly(title: string, description: string): boolean {
-  if (STAFF_TITLE.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
+  if (STAFF_TITLE.test(title) || PIVOTS.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
   if (!/\b(?:current|internal|existing|returning|going out|please upload)\b/i.test(description)) return false;
   return STAFF_TEXT.test(plainOf(description));
 }
@@ -63,7 +63,7 @@ const ON_A_LIST = /\balthough you may not see an? (?:current|open|available) (?:
 export function saysNotOpen(title: string, description: string): boolean {
   if (TAKEN_TITLE.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title))) return true;
   const text = plainOf(description);
-  if (ON_A_LIST.test(text)) return true;
+  if (ON_A_LIST.test(text) || (text.length < 400 && SIGNPOST.test(text))) return true;
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
   return text
     .split(/(?<=[.!?])\s+|\n+/)
@@ -139,6 +139,11 @@ export function startedLongAgo(description: string, today: string): boolean {
   const months = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - (Number(said[2]) * 12 + MONTHS.indexOf(said[1]!.toLowerCase()) + 1);
   return months >= 6;
 }
+
+/** "Please only use this for Our Power interns", "For open positions in the United States, please visit the careers page": a note to staff or a signpost. */
+const SIGNPOST = /\bplease only use this for\b|\bfor open positions in [^.\n]{3,40}, please visit\b/i;
+/** Under a title no stranger could read ("OH ISR Pivots"): moves between a company's own teams. */
+const PIVOTS = /\bpivots\W*$/i;
 
 const EVENT = /\b(?:(?:hiring|job|career|recruit(?:ing|ment)) (?:event|fair|day|party|expo)|open house|open interviews?)\b/i;
 const EVENT_DAY = /\b(\d{1,2})\/(\d{1,2})(?:\/((?:20)?\d\d))?\b(?!\/)/g;

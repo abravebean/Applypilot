@@ -276,6 +276,11 @@ describe('only for people who work there', () => {
 });
 
 describe('leftovers', () => {
+  it('a note to a company’s own people is not a job', () => {
+    expect(saysNotOpen('Our Power', 'Please only use this for Our Power interns. Thank you.')).toBe(true);
+    expect(saysNotOpen('Acme America Positions', 'For open positions in the United States, please visit the Acme USA careers page.')).toBe(true);
+    expect(staffOnly('OH ISR Pivots', 'HRE / FM Pivots to ISR')).toBe(true);
+  });
   it('a job that began half a year ago or more', () => {
     const day = '2026-12-24';
     expect(startedLongAgo('Position Type: Full time. Start Date: June 2022. Location: Edgewood', day)).toBe(true);

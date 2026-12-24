@@ -92,6 +92,7 @@ function calm(text: string): string {
 
 function onePlace(raw: string): string {
   let text = calm(raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim());
+  text = text.replace(/美国/, 'United States');
   // "Remote (HOME)", "Remote Office, United States"
   text = text.replace(/^remote[ ,]*(?:\((?:home|home office)\)|(?:home )?office\b)/i, 'Remote');
   // "48085, Troy, United States", "77385, Texas"

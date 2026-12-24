@@ -8,8 +8,8 @@ import { findBlockers, type BlockerKind } from '@applypilot/core/ranking/blocker
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { fieldsOf, homeState, lacksLicense, jobFit, studiesFor, titlesWanted, type MatchProfile } from './match.ts';
-import type { Job } from './shared.ts';
+import { fieldsOf, homeState, lacksLicense, jobFit, shutOut, studiesFor, titlesWanted, type MatchProfile } from './match.ts';
+import { inWords, type Job } from './shared.ts';
 
 export interface PostingCheck {
   kind: BlockerKind;
@@ -140,6 +140,7 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
 
   // ---- location
   if (job.country === 'intl') gaps.push('Outside the US');
+  else if (shutOut(job, p)) gaps.push(`Remote, but only for people living in ${job.states.length > 5 ? `${job.states.length} states, and not yours` : inWords(job.states)}`);
   else if (job.workplace === 'remote') (p.remoteOk ? reasons : gaps).push(p.remoteOk ? 'Remote' : 'Remote, and you turned remote jobs off');
   else if (p.states.length) {
     const hit = job.states.filter((s) => p.states.includes(s));

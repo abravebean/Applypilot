@@ -7,10 +7,12 @@ import { Worker } from 'node:worker_threads';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { mustLiveAbroad, mustLiveIn, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { calmCaps, tidyTitle } from '@applypilot/crawler/src/title.ts';
+import { tellsNothing } from '@applypilot/crawler/src/readable.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
@@ -137,12 +139,20 @@ const STATE_AS_CITY = /^(California|Colorado|Florida|Texas|Illinois|Arizona|Virg
 /** The country and nothing else. */
 const JUST_US = /^(?:the )?(?:united states(?: of america)?|usa?)$/i;
 
+/** Where a remote job's own text says one has to live. Asked only of work that is remote. */
+const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? mustLiveIn(posting.description) : null);
+const namesState = (locations: readonly string[]): boolean => locations.some((l) => statesIn(l).length > 0);
+
 function placesRead(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
   const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => (posting.workplace === 'remote' && !towns ? l.replace(STATE_AS_CITY, '$1') : l)).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
   // A remote job's title names a territory, not where the work is.
-  if ((posting.workplace === 'remote' && !towns) || countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
+  if (posting.workplace === 'remote' && !towns) {
+    const only = namesState(listed) || countryOf(listed) === 'intl' ? null : livesIn(posting);
+    return only ? placesToLive(only) : listed;
+  }
+  if (countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
   const title = tidyTitle(posting.title);
   // "Join Our Team in Willingboro, NJ: Part Time Technician" under "All of New York State": the title names the town.
   const inWords = listed.length < 3 ? cityInWords(posting.title) : '';
@@ -189,10 +199,13 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // not when its board is next read.
   const title = tidyTitle(raw.title);
   const locations = placesShown(posting);
-  const named = countryOf(locations);
-  const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description))) || (named === 'mixed' && officeOnly(raw)) || (named !== 'intl' && (germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
+  const only = livesIn(raw);
+  const named = only && !namesState(locations) ? 'us' : countryOf(locations);
+  const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description))) || (named === 'mixed' && officeOnly(raw)) || (raw.workplace === 'remote' && named !== 'intl' && !namesState(locations) && !only && mustLiveAbroad(raw.description)) || (named !== 'intl' && (germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
-  const states = [...new Set(locations.flatMap(statesIn))].sort();
+  const listed = [...new Set(locations.flatMap(statesIn))].sort();
+  // "Remote in 18 states only": the row counts them, and the filters need to know which.
+  const states = listed.length ? listed : (only?.states ?? []);
   const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldOf(raw.title);
   const said = country === 'intl' ? null : (likely(raw.title, sanePay(payOf(raw), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
@@ -203,7 +216,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
-  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
+  const flags = postingFlags(j.description) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
   const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
   // The board's own field wins; else the posting's words. Neither: the site says the type isn't stated.
@@ -213,7 +226,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
     (startsIfWon(raw.title, raw.description) ? FLAG.ifWon : 0) |
     (employerUnnamed(raw.title, raw.description) || MATCHMAKERS.has(raw.company) ? FLAG.unnamed : 0) |
-    (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : j.pay && countsCommission(raw.description, j.pay, raw.title) ? FLAG.notAllBase : 0);
+    (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : j.pay && countsCommission(raw.description, j.pay, raw.title) ? FLAG.notAllBase : 0) |
+    (only && states.length && states.every((s) => only.states.includes(s)) ? FLAG.livesThere : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.

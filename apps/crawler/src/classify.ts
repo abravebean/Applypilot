@@ -323,7 +323,17 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['trades', /\bfire (?:alarm|sprinkler|extinguisher|suppression)\b.*\btech(?:nician)?s?\b|\boil change\b|\b(?:hotel|building|apartment|resort) maintenance (?:engineer|supervisor)\b|\bmedical courier\b/i],
   ['finance', /\bbanking center\b(?!.*\b(?:assistant to|cleaner|custodian|janitor|security)\b)|\bsales (?:(?:and|&) use )?tax\b/i],
   ['sales', /\bsales\b.*\bdesign consultants?\b|\bdesign sales (?:specialist|consultant)\b|\bconsultant\b.*\bequipment\b.*\bsales\W*$/i],
-  ['hospitality', /\bfoodservice (?:worker|aide|associate|attendant|assistant)\b|\bstore (?:night |lead )+clerk\b|\bfront end (?:utility )?clerk\b|\blounge attendant\b/i],
+  // A supermarket's clerks work on its floor: "Online Grocery Pickup Clerk", "Store/Night Clerk", "Drug/GM Clerk".
+  ['hospitality', /^(?!.*\b(?:accounting|payroll|office|invoice|data|file|human)\b)(?:.*\b(?:grocery|fuel center|drug|gm|general merchandise|beer|wine|liquor|floral|deli|bakery|dairy|produce|meat|seafood|cheese|natural foods|fine foods|store|price integrity|front end|night (?:crew|stock)|cross[- ]departmental|apparel|fireworks|nutrition center|boh|courtesy|supermarket)\b.*\bclerks?\b|\W*pick-?up clerk\b)/i],
+  ['trades', /^(?!.*\b(?:kitchen|retail|food|goodwill|store)\b).*\b(?:stock ?room|store ?room|stock|scale|block|gate|yard|tool ?room|parts room|central supply|supply|materials?|os&d) clerks?\b/i],
+  ['healthcare', /\bcrnas?\b|^\W*md pulmonary\b|\binpatient pharmacy\b|\bemergency room (?:director|manager)\b/i],
+  ['finance', /\binvestor relations\b(?!.*\b(?:assistant|counsel|attorney|recruiter)\b)/i],
+  ['engineering', /\b(?:vp|vice president|head|director),? (?:of )?engineering\b.*\bdata center\b|\bsilicon design\b/i],
+  ['admin', /\bdata input\b/i],
+  ['trades', /\b(?:auto|automotive|vehicle|car) detail(?:er|ing)? technician\b|\bpool route\b/i],
+  ['security', /\b(?:detection|incident) (?:&|and) response\b|\bundercover investigator\b/i],
+  ['education', /\bcabin (?:leader|counselor)\b/i],
+  ['hospitality', /\bfoodservice (?:worker|aide|associate|attendant|assistant)\b|\blounge attendant\b/i],
   ['security', /\blaw enforcement officers?\b(?!.*\b(?:product|manager)\b)/i],
   ['software', /\b(?:ai|business) process automation engineers?\b/i],
   ['engineering', /\b(?:controls?|plc|industrial|factory|manufacturing|process|robotics|mechanical|electrical|building|laboratory|lab|plant|scada)(?: (?:and|&))? automation engineers?\b|\bautomation (?:and|&) controls? engineers?\b|\broof observer\b/i],
@@ -354,7 +364,7 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
 ];
 
 /** Job function: the core role decides first ("Product Designer, Analytics" is design), then the whole title. */
-const MEDICAL = /medic|physician|doctor|psychiatr|surg|clinic|health|patient|ologist|hospitalist|\bDO\b|locum|an(?:a)?esth|pediatr|urgent care|family|internal|\bPA\b|\bNP\b|\bRN\b|hospital|care\b|scribe|obstetric|gyn|dermat|^\W*MD\s*(?:$|[,/(|]|[-–—] )/i;
+const MEDICAL = /medic|pulmon|physician|doctor|psychiatr|surg|clinic|health|patient|ologist|hospitalist|\bDO\b|locum|an(?:a)?esth|pediatr|urgent care|family|internal|\bPA\b|\bNP\b|\bRN\b|hospital|care\b|scribe|obstetric|gyn|dermat|^\W*MD\s*(?:$|[,/(|]|[-–—] )/i;
 /** Short forms the rules have no use for: "ASST STORE MGR", "Store Mgr", "Lead Sterile Proc Tech", "General Manager6013". */
 const LONG_FORM: Array<[RegExp, string]> = [
   [/\bmgr\b\.?/gi, 'manager'],
@@ -445,7 +455,7 @@ export const FIELD_LABELS: Record<Field, string> = {
 };
 
 /** Older people as the customers ("Caregiver, Senior Living"), not a rank. */
-const FOR_SENIORS = /(?<=\b(?:help|caring for) (?:an? )?)senior\b|\bsenior(?= (couple|neighbou?rs?|living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
+const FOR_SENIORS = /(?<=\b(?:help|caring for|caregivers? for) (?:an? )?)seniors?\b|\bsenior(?= care (?:&|and) )|\bsenior(?= (couple|neighbou?rs?|living|citizens?|(?:home |in-home |live-in )?caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
 /** Someone who runs an internship or apprenticeship program is not the intern. */
 const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?)( and \w+)?( programs?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b/i;
 /** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */
@@ -460,9 +470,22 @@ const graded = (title: string, digits: string) =>
 /** The unit's level of care, not the nurse's: "RN, NICU Level 4", "Level II Trauma Center". */
 const UNIT_LEVEL = /\b(?:nicu|neonatal|nursery|intensive care unit|icu|trauma(?: center)?),? (?:level (?:[1-4]|iv|i{1,3}))\b|\blevel (?:[1-4]|iv|i{1,3}) (?:nicu|neonatal|nursery|trauma)\b/gi;
 
+/** "RN - IV Team", "Oncology & IV Therapy", "LPN, IV Certified": the drip, not a fourth grade. */
+const IV_LINE = /\biv(?= ?(?:team|therap\w+|certif\w+|infusion|hydration|nurse|rn|room|prep\w*|compound\w*|start\w*|access|push|drip|lounge)\b)/gi;
+/** One posting for every grade, "Technician I to III", "Electrician I, II, III, IV": a beginner may apply too, so no grade is its level. */
+const EVERY_GRADE = (() => {
+  const to = String.raw`\s*(?:,|to|through|thru|-|–|\/|&|and|or)+\s*(?:(?:or|and|&) )?`;
+  const run = (a: string, b: string, c: string, d: string) => String.raw`\b${a}${to}(?:${b}${to})?${c}(?:${to}${d})?\b`;
+  return new RegExp(`${run('i', 'ii', 'iii', 'iv')}|${run('1', '2', '3', '4')}(?!['’\\d])`, 'gi');
+})();
+/** "Junior Golf Leader", "Junior High Teacher": who is taught, not how new the teacher is. */
+const FOR_JUNIORS = /\bjunior(?= (?:golf|tennis|pickleball|swim\w*|sailing|ski|high|varsity|league|achievement|olympic\w*|lifeguards?|camp\w*|kindergarten)\b)/gi;
+/** In civil engineering a "Staff Engineer" is a graduate working toward the license, not a rank above senior. */
+const CIVIL_STAFF = /\bstaff(?= (?:civil|geotechnical|environmental|transportation|traffic|water resources?|land development|roadway|geo-?environmental)(?:[ /]\w+)? engineers?\b)/gi;
+
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank.
-  const title = (RECRUITS_EARLY.test(full) ? full.replace(RECRUITS_EARLY, ' recruiter ') : full).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ');
+  const title = (RECRUITS_EARLY.test(full) ? full.replace(RECRUITS_EARLY, ' recruiter ') : full).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ').replace(IV_LINE, ' ').replace(EVERY_GRADE, ' ').replace(FOR_JUNIORS, ' ').replace(CIVIL_STAFF, ' ');
   if (/\b(interns?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
   // Hired to learn the job, not to run it yet.
   if (/\b(?:manager|director|supervisor|administrator|leader)[ -]+(?:trainee|in[ -]training)\b|^(?:manager|management) (?:trainee|in training)\b/i.test(title)) return 'entry';
@@ -478,7 +501,7 @@ export function levelOf(full: string): Level {
   if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
   if (!/\bnew grad/i.test(title) && /\bassociate (veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor)\b/i.test(title)) return 'mid';
-  if (/\bmid[- ]level\b/i.test(title)) return 'mid';
+  if (/\bmid[- ]level\b|^\W*journey(?:man|person|worker|[- ]level)\b/i.test(title)) return 'mid';
   if (/\b(new grad(uate)?s?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }

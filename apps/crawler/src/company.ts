@@ -40,7 +40,7 @@ const NOT_PUBLIC = new RegExp(
     String.raw`\b(?:employees?|staff|crew(?: members)?|associates) only\b|\bcurrent (?:employees?|crew|staff|associates|team members)\b`,
     String.raw`\breferrals?(?:\s+(?:only|board|application|job board))?\W*$`,
     String.raw`[-–—|(\[]\s*private\s*[)\]]?$|\bprivate (?:job )?board$`,
-    String.raw`\b(?:do not use|api test)\b|\bdemo$|^demo ?corp$`,
+    String.raw`\b(?:do not use|api test)\b|\bx*dnux*\b|\bdemo$|^demo ?corp$`,
   ].join('|'),
   'i',
 );

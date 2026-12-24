@@ -67,6 +67,12 @@ export function readable(text: string): string {
     .trim();
 }
 
+/** Lines a job system writes itself ("Job type: full-time"), and what recruiters leave in place of a text ("JD to be added", "x"). */
+const FACT_LINE = /^\W*(?:(?:compensation|job type|shift|schedule|allow text messages to candidate|career job type)\s*:.{0,80}|job type (?:full|part)-time|description|requirements|responsibilities|qualifications)\W*$/i;
+const NO_TEXT_YET = /^\W*(?:n\/?a|x+|none|not available|see (?:above|below|attached|description)|jd to be added|(?:enter|add|insert) (?:job )?description(?: here)?|click to view the full job description|coming soon|job description)\W*$/i;
+/** The posting tells nothing of the work: what little it has is worth showing, with a word that the rest is on the company's page. */
+export const tellsNothing = (text: string): boolean => text.length < 400 && text.split(/\n+/).every((l) => !HAS_LETTERS.test(l) || FACT_LINE.test(l) || NO_TEXT_YET.test(l) || SAYS_NOTHING.test(l));
+
 /** The text a page can show: empty when a posting says nothing at all ("TBD", "."), so the page says so and links on. */
 export function postingText(text: string): string {
   const s = readable(text);
