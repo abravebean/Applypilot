@@ -5,6 +5,8 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
+- **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
+- **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
