@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { askLines, classifyLines, isBoilerplateLine, isCompanyBlurb, sentences } from '../src/ranking/sections.ts';
+import { findBlockers } from '../src/ranking/blockers.ts';
+import { askLines, classifyLines, headingPart, isBoilerplateLine, isCompanyBlurb, sentences } from '../src/ranking/sections.ts';
 
 // A whole job page pasted in: the ad, then the pay, legal footer and the apply form.
 const PASTED_PAGE = `Mechanical Engineer Intern (Spring 2027)
@@ -107,7 +108,7 @@ describe('a posting written as one paragraph', () => {
 
   it('a pay sentence is ignored, the requirement written next to it is not', () => {
     expect(classifyLines('Requirements: 3+ years with Playwright and SQL. Salary range $90,000 - $120,000 per year.')).toEqual([
-      { text: 'Requirements: 3+ years with Playwright and SQL.', context: 'other' },
+      { text: '3+ years with Playwright and SQL.', context: 'required' },
       { text: 'Salary range $90,000 - $120,000 per year.', context: 'ignore' },
     ]);
     // A line that is only the pay stays one ignored line.
@@ -194,4 +195,35 @@ it('a heading in capitals, or any "… qualifications", ends the preferred part'
   expect(contexts('Bonus points\nSpanish\nLead teacher qualifications:\n- CPR')).toEqual(['preferred', 'required']);
   // A skill in capitals is not a heading.
   expect(contexts('Nice to have\nAWS SQL\nTableau')).toEqual(['preferred', 'preferred']);
+});
+
+describe('headings as real postings write them', () => {
+  // Each was on dozens of real postings and used to be read as plain text, so the part before it ran on.
+  it.each([
+    ["What you'll bring", 'required'], ["🎯 What We're Looking For", 'required'], ['Knowledge, Skills, and Abilities', 'required'], ["You'll thrive here if you:", 'required'],
+    ['What success looks like in your first year', 'duties'], ['Essential Duties and Responsibilities', 'duties'], ['A day in the life', 'duties'], ['Our tech stack', 'duties'],
+    ['Position Overview', 'summary'], ['Why this role matters', 'summary'], ['What will set you apart', 'preferred'], ["It'd be great if you had:", 'preferred'],
+    ["What's in it for you?", 'ignore'], ['We offer', 'ignore'], ["Why you'll love working here", 'ignore'], ['Pay & Benefits', 'ignore'], ['What sets us apart', 'ignore'],
+    ['Physical Requirements', 'aside'], ['Work Schedule', 'aside'], ['How to Apply', 'aside'], ['About the team', 'aside'],
+  ])('%s → %s', (line, part) => expect(headingPart(line)).toBe(part));
+
+  // Kinds of work, and lines of a list: not headings.
+  it.each(['Benefits Administration', 'Customer Experience', 'Project Management', 'Physical Therapist', 'Experience with CAD', '- Requirements'])('%s is no heading', (line) => expect(headingPart(line)).toBeNull());
+
+  it('a heading glued to its text, or a label before a long sentence, still starts its part', () => {
+    const at = (t: string, w: string) => askLines(t).find((l) => l.text.includes(w));
+    expect(at('Benefits\n- Gym\nJOB SUMMARY: Assist students with special needs under the direction of the lead teacher all day.', 'Assist')).toBeTruthy();
+    expect(at('Benefits\n- Gym\nPosition SummaryThe Clerk files records with SAP. Gym', 'SAP')).toBeTruthy();
+  });
+
+  it('of a line that is a plus only in part, the rest is still required', () => {
+    const asks = (l: string) => askLines(`Requirements\n- Typing\n${l}`, '', { preferred: false }).map((x) => x.text).slice(1);
+    expect(asks('- CPA preferred, 2+ years GAAP, Excel')).toEqual(['2+ years GAAP, Excel']);
+    expect(asks('- Strong SQL; Python is a plus')).toEqual(['- Strong SQL']);
+    expect(asks('- AWS, Kubernetes and Go preferred')).toEqual([]);
+  });
+
+  it('a visa rule under the perks is still a blocker', () => {
+    expect(findBlockers(classifyLines('Benefits\n- Gym\nWe are unable to sponsor visas for this role.'), { requiresSponsorship: true }).map((b) => b.kind)).toEqual(['sponsorship']);
+  });
 });

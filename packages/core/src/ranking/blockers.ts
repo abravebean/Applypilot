@@ -65,12 +65,14 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
     if (!found.has(kind)) found.set(kind, { kind, evidence });
   };
   for (const { text: line, context } of lines) {
-    if (context === 'ignore') continue;
+    // Who may be hired is often said under the pay or the benefits, so those rules are read everywhere.
+    const aside = context === 'ignore';
     const parts = sentences(line);
     // A short line is its own evidence; a run-on paragraph is quoted by sentence.
     const quote = (s: string) => (parts.length === 1 ? line : s);
     for (const text of parts) {
       if (
+        !aside &&
         DEGREE.test(text) &&
         !NOT_A_DEGREE.test(text) &&
         context !== 'preferred' &&
@@ -84,7 +86,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
       if (CLEARANCE.test(text) && !NO_CLEARANCE.test(text) && context !== 'preferred' && !PREFERRED.test(text)) add('clearance', quote(text));
       if (CITIZENSHIP.test(text)) add('citizenship', quote(text));
       if (opts.requiresSponsorship && NO_SPONSORSHIP.test(text)) add('sponsorship', quote(text));
-      if (SUSPICIOUS.test(text)) add('suspicious', quote(text));
+      if (!aside && SUSPICIOUS.test(text)) add('suspicious', quote(text));
     }
   }
   return [...found.values()];

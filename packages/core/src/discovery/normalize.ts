@@ -265,6 +265,8 @@ export function extractYearsRequired(text: string): number | null {
   // A line under "Preferred qualifications" isn't asked for either, even when it doesn't say so itself.
   for (const { text: line, context } of classifyLines(text)) {
     if (context === 'preferred' && !ONLY_PREFERRED.test(line)) continue;
+    // Under the benefits, years are a vesting plan's or the company's, unless the line speaks of experience.
+    if (context === 'ignore' && !/\bexperience\b/i.test(line)) continue;
     read(line);
   }
   if (new Set(byDegree.map((d) => d.degree)).size > 1) {

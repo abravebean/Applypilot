@@ -14,26 +14,26 @@ export interface ScanResult {
 }
 
 /**
- * Words a posting may use only once that are still worth matching: common tools, plus the business and
- * engineering terms ATS keyword tools also look for. Plain filler ("basic", "problem", "issues") is left out.
+ * Terms ATS keyword tools look for that the skill dictionary has no entry for, or knows only inside a longer phrase.
+ * Names that are also plain words (Go, React, Excel, Rust, Word) are left to the dictionary, which reads them only
+ * as names: "go above and beyond" and "react quickly" are not keywords.
  */
-const EXTRA = `react, angular, vue, node.js, next.js, python, go, golang, rust, c++, c#, .net, ruby, rails, php, swift, kotlin, scala,
-graphql, rest, kafka, spark, airflow, dbt, snowflake, terraform, ansible, linux, gitlab, figma, tableau, excel, salesforce,
-kubernetes, mongodb, elasticsearch, redis, bigquery, redshift, databricks, looker, power bi, javascript, typescript, js, html, css,
-sql, nosql, postgresql, mysql, aws, gcp, azure, docker, jenkins, git, jira, confluence, api, microservices, etl,
-ai, machine learning, ml, llm, data analysis, analysis, analytics, dataset, data, data pipelines, research,
-programming, scripting, automation, optimization, performance, infrastructure, uptime, sla, kpi, okr, ops,
-real time, standard operating procedure, sop, authorization, authentication,
+const EXTRA = `angular, vue, node.js, next.js, golang, graphql, dbt, airflow, snowflake, looker, javascript, typescript, html, css, sql, nosql,
+postgresql, mysql, gcp, docker, jira, confluence, api, microservices, llm, machine learning, data analysis, data pipelines,
+programming, scripting, automation, analytics, uptime, sla, kpi, okr, standard operating procedure, sop, authentication,
 security, fintech, finance, payments, risk, audit, compliance, regulatory, operations, logistics, supply chain,
-computer science, mathematics, statistics, engineering, product management, project management, agile, scrum,
-cross functional, stakeholders, customer success, social media, linkedin, instagram, tiktok, seo, marketing,
-communication, leadership, mentoring, troubleshooting, root cause analysis, problem solving, fast paced, startup`
+computer science, mathematics, statistics, engineering, analysis, research, infrastructure, optimization,
+product management, project management, agile, scrum,
+customer success, social media, instagram, tiktok, seo, marketing, troubleshooting, root cause analysis`
   .split(',').map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
-const extraDefs: SkillDef[] = EXTRA.map((name) => ({
-  name,
-  pattern: new RegExp(`(?<![a-z0-9.])${name.split(' ').map(esc).join('[\\s-]+')}(?:e?s)?(?![a-z0-9+#])`, 'i'),
+/** Short names read only as written in capitals: "REST", never "the rest". */
+const EXTRA_AS_WRITTEN = ['AI', 'ML', 'REST', 'GPU', 'JS'];
+const extraDef = (name: string, flags: string): SkillDef => ({
+  name: name.toLowerCase(),
+  pattern: new RegExp(`(?<![A-Za-z0-9.])${name.split(' ').map(esc).join('[\\s-]+')}(?:e?s)?(?![A-Za-z0-9+#])`, flags),
   kind: 'tool',
-}));
+});
+const extraDefs: SkillDef[] = [...EXTRA.map((name) => extraDef(name, 'i')), ...EXTRA_AS_WRITTEN.map((name) => extraDef(name, ''))];
 
 /**
  * `company` is the employer: its name, its words and a product named after it are never offered as keywords. When

@@ -94,18 +94,19 @@ describe('resume scan popup', () => {
     const matched = await pop.$$eval('#matched li', (l) => l.map((e) => e.textContent));
     const missing = await pop.$$eval('#missing li', (l) => l.map((e) => e.textContent));
     expect(matched).toEqual(expect.arrayContaining(['playwright', 'typescript', 'docker', 'documentation']));
-    expect(missing).toEqual(expect.arrayContaining(['+ aws', '+ kubernetes']));
+    expect(missing).toEqual(expect.arrayContaining(['+ cypress']));
+    expect(missing).not.toContain('+ kubernetes'); // the posting says it is only a plus
     const score = Number(await pop.textContent('#score'));
     expect(score).toBeGreaterThan(0);
     expect(score).toBeLessThan(100);
     expect(await pop.getAttribute('#site', 'href')).toBe('https://applypilot.kevinvtran.dev/');
     await shows('#analyze', 'Analyze job description');
 
-    await pop.click('#missing button:text("+ aws")');
-    await shows('#add-kw', 'aws');
+    await pop.click('#missing button:text("+ cypress")');
+    await shows('#add-kw', 'cypress');
     await pop.selectOption('#add-where', 'skills');
     await pop.click('#add-save');
-    await pop.waitForFunction(() => [...document.querySelectorAll('#matched li')].some((l) => l.textContent === 'aws'));
+    await pop.waitForFunction(() => [...document.querySelectorAll('#matched li')].some((l) => l.textContent === 'cypress'));
 
     const [dl] = await Promise.all([pop.waitForEvent('download', { timeout: 20_000 }).catch(() => null), pop.click('#tailor')]);
     await pop.waitForSelector('#done:not([hidden])');

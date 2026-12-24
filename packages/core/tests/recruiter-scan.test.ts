@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { scan } from '../src/ranking/keyword-scan.ts';
-import { extractTerms, normalizeText, recruiterScan } from '../src/ranking/recruiter-scan.ts';
+import { coreTitle, extractTerms, normalizeText, recruiterScan } from '../src/ranking/recruiter-scan.ts';
 
 const JOB = `What you bring
 - 3+ years of QA with test automation using Playwright and TypeScript
-- Experience with AWS is a plus
+- Testing on AWS
+- Experience with Terraform is a plus
 - Strong communication skills`;
 
 describe('recruiterScan', () => {
@@ -12,6 +13,7 @@ describe('recruiterScan', () => {
     const r = recruiterScan('QA Engineer II - Payments', JOB, 'QA Engineer. Playwright, TypeScript, test automation. Strong communication skills.', '');
     expect(r.matched).toEqual(expect.arrayContaining(['playwright', 'typescript']));
     expect(r.missing.map((m) => m.term)).toContain('aws');
+    expect(r.missing.map((m) => m.term)).not.toContain('terraform'); // only a plus, not a requirement
     expect(r.title).toEqual({ posting: 'qa engineer', found: true });
     expect(r.score).toBeGreaterThan(50);
   });
@@ -119,3 +121,68 @@ describe('the employer is never a keyword', () => {
   });
 });
 
+
+// A made-up posting in the shape of the real ones: the company's story first, perks and notices last.
+const CLINIC = `Harborview Clinics runs payroll software and radiology labs for 200 hospitals. Our platform uses HTML/CSS and Kubernetes.
+We are looking for a Front Desk Coordinator to greet patients.
+What You'll Do:
+- Answer phones and schedule appointments in Epic
+- Collaborate with nurses, and collaborate on insurance verification
+What you'll bring
+- Data entry and medical terminology
+- Excel in a fast-paced clinic, and go above and beyond
+It'd be great if you also had:
+- Spanish and phlebotomy
+Work Schedule
+- Monday to Friday, forklift traffic nearby
+What's in it for you?
+- Tuition help for coding and accounting courses
+How to apply
+- Send your resume through Workday`;
+
+describe('keywords come only from the summary, the duties and the required skills', () => {
+  const kw = (posting: string, title = 'Front Desk Coordinator') => scan('x', posting, title, '').missing;
+
+  it('leaves out the company, the nice-to-haves, the schedule, the perks and how to apply', () => {
+    const k = kw(CLINIC);
+    expect(k).toEqual(expect.arrayContaining(['front desk coordinator', 'epic', 'insurance verification', 'data entry', 'medical terminology']));
+    expect(k.filter((t) => /payroll|radiology|html|css|kubernetes|spanish|phlebotomy|forklift|coding|accounting|workday/.test(t))).toEqual([]);
+  });
+
+  it('plain words are not tool names, and one soft skill is listed once', () => {
+    const k = kw(CLINIC);
+    expect(k).not.toContain('excel');
+    expect(k).not.toContain('go');
+    expect(k.filter((t) => /collaborat/.test(t))).toHaveLength(1);
+  });
+
+  it('reads the job again after the perks, whatever the heading over it says', () => {
+    const k = kw(`Our benefits
+- Dental and a gym
+Responsibilities of the Front Desk Coordinator
+- Schedule appointments in Epic
+Candidate Qualifications (Knowledge, Skills and Other Abilities)
+- Medical terminology
+- Typing 50 wpm`);
+    expect(k).toEqual(expect.arrayContaining(['epic', 'medical terminology']));
+  });
+
+  it('a posting with no headings is read whole, less what is plainly not the job', () => {
+    const k = kw('We need someone who knows Salesforce and Excel. You will write SQL reports. We offer dental insurance and free Python classes.', 'Analyst');
+    expect(k).toEqual(expect.arrayContaining(['salesforce', 'excel', 'sql']));
+    expect(k).not.toContain('python');
+  });
+
+  it('names with "&" stay whole, and a general word counts only when the posting is about it', () => {
+    const lines = ['Own the P&L and FP&A', 'Work with marketing', 'Greet guests', 'Stock shelves', 'Open the store', 'Close the store', 'Count cash', 'Clean up', 'Lock doors', 'Unpack boxes'];
+    const k = kw(`Responsibilities\n${lines.map((l) => `- ${l}`).join('\n')}`, 'Store Lead');
+    expect(k.join(' | ')).not.toMatch(/\bp l\b|\bfp a\b|marketing/);
+    expect(kw(`Responsibilities\n- Plan marketing emails\n- Run marketing events\n- Report on marketing spend`, 'Store Lead')).toContain('marketing');
+  });
+
+  it('the role in a title, without what surrounds it', () => {
+    expect(['FT - Police Officer - New Hire', 'Remote QA Analyst II', 'Austin - Site Engineer', 'Member of Technical Staff', '2027 PhD Resident, Vision'].map(coreTitle)).toEqual([
+      'police officer', 'qa analyst', 'site engineer', 'member of technical staff', 'phd resident',
+    ]);
+  });
+});

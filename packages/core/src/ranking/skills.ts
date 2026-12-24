@@ -181,6 +181,8 @@ const AMBIGUOUS: Record<string, { spellings: string[]; when: RegExp; then: strin
  * vocabulary so a line there stays a plain list of spellings.
  */
 const NOT_WHEN: Record<string, { before?: RegExp; after?: RegExp }> = {
+  // "Entry-level design", "high-level design" and "downstream effects" are plain words.
+  'game design': { before: /\b(?:high|low|entry|senior|mid|executive|system|top|next|detailed?)[\s-]+$/i },
   // TikTok's ad format, and an investor.
   spark: { after: /^\s+(?:ads?|capital)\b/i },
   // How a social platform ranks posts.
