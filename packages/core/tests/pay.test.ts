@@ -64,6 +64,8 @@ describe('money that is not the pay', () => {
     ['Minimum Salary: $28,480 Maximum Salary: $52,093', 28_480, 52_093, 'year'],
     ['Starting Salary: $28,482– Maximum Earnings Potential $47,769.', 28_482, 47_769, 'year'],
     ['Shift: Day Base Salary Min: 83000 Base Salary Max: 175000 Vice President', 83_000, 175_000, 'year'],
+    ['Min Salary: $31.55/hr Mid Salary: $35.28/hr Max Salary: $39.00/hr Job', 31.55, 39, 'hour'],
+    ['Salary (Annual/Hourly): $82,477 (Minimum) - $115,974 (Midpoint) - $149,471 (Maximum)', 82_477, 149_471, 'year'],
     ['Minimum Salary: 60,000 Maximum Salary: 85,000 Worthiness', 60_000, 85_000, 'year'],
     ['Salary Description 65,000-75,000', 65_000, 75_000, 'year'],
     ['The salary range for this role is $170,000 -…\n$270,000.', 170_000, 270_000, 'year'],
@@ -92,5 +94,9 @@ describe('the most or the least a posting offers', () => {
     ['Pay: $18+ an hour', 'least'],
     ['Pay: up to $22 - $25 per hour', null],
   ])('%s', (text, want) => expect(edge(text)).toBe(want));
+  it('one figure for both ends is the pay itself', () => {
+    expect(edge('Minimum Salary: $24.00 Maximum Salary: $24.00 per hour')).toBeNull();
+    expect(edge('Minimum Salary: $24.00 per hour')).toBe('least');
+  });
   it('reads past a bonus of the same size', () => expect(payEdge('Bonus up to $50,000. Salary: $50,000 per year', { min: 50_000, max: 50_000 })).toBeNull());
 });

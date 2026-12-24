@@ -62,11 +62,14 @@ const SALARY_AFTER = /^\s*(?:(?:annual|base|yearly|starting)\s+)*salary\b(?!\s*(
 /** What a label calls pay: "Base Salary", "hourly pay rate", "Earnings Potential". */
 const PAID = String.raw`(?:(?:hourly|annual|base|pay|starting)\s+)*(?:salary|pay|rate|wages?|earnings?(?:\s+potential)?)`;
 const FIGURE = String.raw`\s*:?\s*\$?\s?(\d[\d,]*(?:\.\d+)?)`;
+const UNIT_SAID = String.raw`(?:\s*(?:per hour|\/\s?hr|annually|per year))?`;
 /** Both ends, each with its own label: "Minimum Salary: $28,480 Maximum Salary: $52,093", "Base Salary Min: 83000 Base Salary Max: 175000". */
 const LABELLED_ENDS = new RegExp(
-  String.raw`\b(?:(?:min(?:imum)?|starting)\s+${PAID}|${PAID}\s+min(?:imum)?)${FIGURE}(?:\s*(?:per hour|\/\s?hr|annually|per year))?[\s,;|–—-]*(?:max(?:imum)?\s+${PAID}|${PAID}\s+max(?:imum)?)${FIGURE}(?![\d,])`,
+  String.raw`\b(?:(?:min(?:imum)?|starting)\s+${PAID}|${PAID}\s+min(?:imum)?)${FIGURE}${UNIT_SAID}[\s,;|–—-]*(?:mid(?:point)?\s+${PAID}\s*:?\s*\$?\s?\d[\d,.]*${UNIT_SAID}[\s,;|–—-]*)?(?:max(?:imum)?\s+${PAID}|${PAID}\s+max(?:imum)?)${FIGURE}(?![\d,])`,
   'gi',
 );
+/** "$82,477 (Minimum) - $115,974 (Midpoint) - $149,471 (Maximum)". */
+const ENDS_IN_BRACKETS = /(\$\s?\d[\d,.]*)\s*\(min(?:imum)?\)[\s,;–—-]*(?:\$\s?\d[\d,.]*\s*\(mid(?:-?point)?\)[\s,;–—-]*)?(\$\s?\d[\d,.]*)\s*\(max(?:imum)?\)/gi;
 /** A salary field with no dollar sign: "Salary Description 65,000-75,000". Followed by a currency, it is that one. */
 const BARE_RANGE = /\b((?:salary|pay|compensation)(?:\s+(?:description|range))?\s*:?\s*)(\d{2,3},\d{3})\s*(?:-|–|—|to)\s*(\d{2,3},\d{3})\b(?!\s*(?:[€£¥₹]|kr\b|(?!USD)[A-Z]{3}\b))/gi;
 
@@ -140,6 +143,7 @@ export function parsePay(text: string): Pay | null {
       const [a, b] = [amount(first), amount(second)];
       return a !== null && b !== null && a <= b ? `${/hour/i.test(all) ? 'Hourly pay' : 'Salary'}: $${first} - $${second}` : all;
     })
+    .replace(ENDS_IN_BRACKETS, '$1 - $2')
     .replace(/\bmin(?:imum)?\s*:\s*(\$\s?\d[\d,.]*\d)\s*[-–—,;|]?\s*max(?:imum)?\s*:\s*(?=\$)/gi, 'Salary: $1 - ')
     .replace(BARE_RANGE, '$1$$$2 - $$$3');
   const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {
@@ -221,6 +225,8 @@ export function payEdge(text: string, pay: Pick<Pay, 'min' | 'max'>): 'most' | '
     const before = text.slice(Math.max(0, m.index - 50), m.index).replace(/\s+/g, ' ');
     const after = text.slice(m.index + m[0].length, m.index + m[0].length + 30).replace(/\s+/g, ' ');
     if (NOT_PAY.test(before)) continue;
+    // "Minimum Salary: $24.00 Maximum Salary: $24.00" is $24.
+    if (new RegExp(String.raw`^.{0,20}\bmax(?:imum)?\b.{0,20}${m[1]!.replace(/[$.]/g, '\\$&')}`, 'i').test(text.slice(m.index + m[0].length, m.index + m[0].length + 60).replace(/\s+/g, ' '))) return null;
     if (CEILING.test(before)) return 'most';
     return FLOOR.test(before) || FLOOR_AFTER.test(after) ? 'least' : null;
   }

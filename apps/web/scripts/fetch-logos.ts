@@ -96,7 +96,7 @@ async function main() {
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 
   const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
-  const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1 });
+  const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 3000 }] });
   // The same robots.txt rules as the crawler, from the same saved answers.
   const robots = new Robots(await store.readRobots(), today, async (url) => {
     try {
@@ -140,8 +140,12 @@ async function main() {
           }
           known[company] = { file, checked: today };
         } catch (err) {
-          // A failed request says nothing about the logo: try again next run.
           console.log(`logos: ${company}: ${(err as Error).message}`);
+          const status = (err as { status?: number }).status;
+          // Asked to slow down: the rest of this system waits for the next run.
+          if (status === 429) return;
+          // No page there, or not for us: look again in a month. Any other failure says nothing about the logo.
+          if (status === 404 || status === 403 || status === 410) known[company] = { file: null, checked: today };
         }
       }
     }),

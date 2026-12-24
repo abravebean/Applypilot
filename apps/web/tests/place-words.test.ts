@@ -6,6 +6,11 @@ import { shortPlace } from '../src/shared.ts';
 describe('a place as a person writes it', () => {
   it.each([
     ['Seattle, WA, US, Washington, United States', 'Seattle, WA'],
+    ['MILL VALLEY, CA', 'Mill Valley, CA'],
+    ['MCALLEN, TX, United States', 'McAllen, TX'],
+    ['NEW YORK, NY', 'New York, NY'],
+    ['77385, Texas', 'Texas'],
+    ['Remote (HOME)', 'Remote'],
     ['Seattle, WA, Washinton, United States', 'Seattle, WA'],
     ['Sunnyvale, United States, Califonia, US', 'Sunnyvale, CA'],
     ['New York, NY (HQ), NY, USA', 'New York, NY'],

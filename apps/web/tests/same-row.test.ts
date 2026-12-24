@@ -25,6 +25,15 @@ describe('rows a visitor could not tell apart', () => {
     expect(out([job('a', { pay: pay(20) }), job('b', { pay: pay(30) })], { a: '', b: '' })).toEqual([]);
   });
   it('a comma apart is the same text', () => expect(out([job('a'), job('b')], { b: TEXT.replace('projects and', 'projects, and') })).toEqual(['b']));
+  it('posted the same day with only the legal lines at the end apart is one job', () => {
+    const long = 'You will plan projects and keep clients informed every week of the year. '.repeat(60);
+    const [a, b] = [job('a', { posted: '2026-12-01' }), job('b', { posted: '2026-12-01' })];
+    expect(out([a, b], { a: `${long} Pay: $154,800 to $210,000.`, b: `${long} We follow export rules.` })).toEqual(['b']);
+    expect(out([a, job('b', { posted: '2026-12-09' })], { a: `${long} One.`, b: `${long} Two.` })).toEqual([]);
+    const some = long.slice(0, 3000);
+    expect(out([a, b], { a: `${some} at our Union Station office.`, b: `${some} at our Metro Center office.` })).toEqual([]);
+    expect(out([a, b], { a: `${long} Clinic: 718 Cherokee St, 30060`, b: `${long} Clinic: 3460 Sandy Plains Rd, 30066` })).toEqual([]);
+  });
   it('capitals make no other town', () => expect(out([job('a', { location: 'WACO, Texas' }), job('b', { location: 'Waco, Texas' })])).toEqual(['b']));
   it('one job on two boards of one employer is one row, whatever the wording', () => {
     const on = (jobs: Job[], texts: Record<string, string>, boards: Record<string, string>) => [...sameRows(jobs, (id) => texts[id] ?? TEXT, (id) => boards[id]!)].sort();

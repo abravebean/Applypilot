@@ -123,6 +123,28 @@ describe('seasons', () => {
     'Summer Camp Teacher',
     'Summer Camp 2027 Counselor',
   ])('"%s" is not', (t) => expect(seasonOver(t, TODAY)).toBe(false));
+  it.each([
+    'Holiday Seasonal Associate, Miramar - Williams Sonoma',
+    'Holiday Gift Guide Retail Sales Ambassador, Woodfield - Full Time',
+    'Seasonal Christmas Lighting Installer',
+    'Temporary Maintenance Turns Help (Christmas Break)',
+    'Holiday Cashier 2026',
+  ])('"%s" is over once the holidays are', (t) => {
+    expect(seasonOver(t, '2026-12-24')).toBe(false);
+    expect(seasonOver(t, '2026-12-26')).toBe(true);
+    expect(seasonOver(t, '2027-02-01')).toBe(true);
+    expect(seasonOver(t, '2027-09-15')).toBe(t.includes('2026'));
+  });
+  it.each([
+    'Night Auditor | State College Holiday Inn Express',
+    'Weekend and Holiday Help',
+    'Pediatric Speech Language Therapist | No Nights, Weekends Or Holidays',
+    'CDL-A Regional Delivery Driver - Holiday Bonus Offer',
+    'Make a Difference This Holiday Season – We’re Hiring Caregivers',
+    'Line Cook - Santa Fe',
+    'Holiday Cashier 2027',
+  ])('"%s" stays after the holidays', (t) => expect(seasonOver(t, '2027-01-05')).toBe(false));
+  it('a summer camp of last summer is over', () => expect(seasonOver('Engineering Instructor - One week Summer Camp - 2026', TODAY)).toBe(true));
   it('a fall job is still on in the fall', () => expect(seasonOver('Coach Fall 2026', '2026-10-01')).toBe(false));
 });
 
@@ -166,8 +188,23 @@ describe('jobs a board calls remote', () => {
     ['We are a remote-first, but not remote-only company.', 'remote'],
     ['This role is not remote-only.', 'remote'],
     ['Do you want to work remotely? You need a remote setup.', 'remote'],
+    ['Salary: $100,000 (DOE). This is an in-office position, Monday - Friday.', 'onsite'],
+    ['Benefits include health, dental and vision coverage.\nLOCATION\nOn-site in New York, New York', 'onsite'],
+    ['This role requires an active Secret security clearance and on-site work in Huntsville, Alabama.', 'onsite'],
+    ['Please Note: This is a Utah-based hybrid position which will require some regular in-office days each week.', 'hybrid'],
+    ['This role is hybrid, with 2-3 days a week onsite, so you will want to be within a reasonable commute of Des Moines.', 'hybrid'],
+    ['Location: Onsite or remote', 'remote'],
+    ['Conduct on-site or video site reviews of hospitals.', 'remote'],
   ])('%s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
   it('a title that starts with Onsite settles it', () => expect(settleWorkplace('Onsite - Medical Assistant', '3 days per week in our office', 'hybrid')).toBe('onsite'));
+  it.each([
+    ['Coppell, TX\nWork Schedule: Hybrid - Onsite: Tuesdays, Wednesdays, and Thursdays - Work from Home: Mondays and Fridays', 'hybrid'],
+    ['This position requires presence in our San Jose office location 4 days per week; our designated work from home day is currently Tuesday.', 'hybrid'],
+    ['You will work onsite at our San Francisco office Monday through Thursday with Friday being optional work from home.', 'hybrid'],
+    ['Work From Home: No. Region: West', 'onsite'],
+    ['There is no ability to work from home.', 'onsite'],
+    ['Annual work from home stipend for remote employees', 'onsite'],
+  ])('on a board that says on-site: %s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'onsite')).toBe(want));
   it('a title that says remote stands', () => expect(settleWorkplace('Analyst (Remote)', 'This is a hybrid role.', 'remote')).toBe('remote'));
   it.each([
     'Project Manager (Remote, Contract)', 'Care Review Clinician (RN) (Remote - Nevada)', 'Coder I-Remote', 'Program Manager (Payments) REMOTE',

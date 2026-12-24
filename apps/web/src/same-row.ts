@@ -7,6 +7,10 @@ import { FLAG, type Job } from './shared.ts';
 
 /** Shorter texts say too little to call two postings one. */
 const ENOUGH = 300;
+/** Posted the same day with this much of the text alike, two postings differ only in the legal lines at the end. Any less, and it can be the clinic or the sales region. */
+const SAME_START = 4_000;
+/** Numbers other than money: a clinic's street and ZIP at the end of the text make it another job. */
+const numbersIn = (text: string) => [...new Set(text.replace(/\$\s?[\d,.]+/g, ' ').match(/\b\d{3,}\b/g) ?? [])].sort().join(' ');
 
 const samePay = (a: Job, b: Job): boolean => !a.pay || !b.pay || (a.pay.min === b.pay.min && a.pay.max === b.pay.max);
 
@@ -46,8 +50,9 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (
       if (text.length < ENOUGH) continue;
       // Under one title in one town, texts of the very same words and numbers (a comma or the order apart) are one job.
       const words = [...new Set(text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [])].sort().join(' ');
-      const first = kept.get(words);
-      if (!first) kept.set(words, j);
+      const start = j.posted && text.length >= SAME_START ? `${j.posted}|${numbersIn(text)}|${text.slice(0, SAME_START)}` : words;
+      const first = kept.get(words) ?? kept.get(start);
+      if (!first) kept.set(words, j).set(start, j);
       else if (!j.pay || (first.pay && samePay(j, first))) out.add(j.id);
     }
   }

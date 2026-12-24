@@ -161,13 +161,21 @@ export function eventOver(title: string, today: string): boolean {
 const OVER_AFTER: Record<string, number> = { spring: 5, summer: 8, fall: 11, autumn: 11 };
 const SEASON = /\b(spring|summer|fall|autumn)\b\W{0,3}(?:(?:spring|summer|fall|autumn|winter)\W{0,3})?(20\d\d)\b|\b(20\d\d)\b\W{0,3}(spring|summer|fall|autumn)\b/gi;
 /** "Summer Camp 2026", "Summer (2 weeks) 2026" */
-const SEASON_SPLIT = /\b(spring|summer|fall|autumn) (?:camps?|programs?|session|season|semester|term|\([^()]*\)) (?=20\d\d\b)/gi;
+const SEASON_SPLIT = /\b(spring|summer|fall|autumn) (?:camps?|programs?|session|season|semester|term|\([^()]*\))(?: |\W{1,3})(?=20\d\d\b)/gi;
+/** "Holiday Seasonal Associate", "Holiday Gift Guide Sales Ambassador", "Christmas Lighting Installer"; not "Holiday Inn", "No Holidays" or "Christmas Tree Farm Manager". */
+const HOLIDAY_JOB = /(?<!weekends?\W{1,3}(?:and |or )?)\bholiday (?:seasonal|season associate|stock|cashier|gift|sales|retail|associate|helper|help|temp|temporary|light(?:s|ing)?|d[eé]cor\w*|pop-?up)\b|\bseasonal holiday\b|\bchristmas (?:light(?:s|ing)?|d[eé]cor\w*|break|help|helper|temp|seasonal|season)\b|\bsanta(?:'s|’s)? (?:helper|claus|photo\w*)\b/i;
 const SCHOOL_YEAR = /\b(20\d\d)\s?[-–/]\s?(?:20)?(\d\d)\b(?![-\d])/g;
 const SCHOOL = /\b(?:school|academic|teach\w*|tutor|sy|coach|educat\w*|counselor|para\w*|instruct\w*|substitute|aide)\b/i;
 
 /** "Outside Sales Intern Fall 2026" in December, "Lead Teacher (2025-2026 School Year)" once that year is over. */
 export function seasonOver(title: string, today: string): boolean {
   const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  // The holidays end with the year; stores hire for the next ones from late summer on.
+  if (HOLIDAY_JOB.test(title)) {
+    const newest = month >= 8 ? year : year - 1;
+    const theirs = Math.max(...[...title.matchAll(/\b20\d\d\b/g)].map((m) => Number(m[0])), 0) || newest;
+    if (`${theirs}-12-25` < today) return true;
+  }
   const over: boolean[] = [];
   let left = title.replace(SEASON_SPLIT, '$1 ');
   if (SCHOOL.test(title)) {

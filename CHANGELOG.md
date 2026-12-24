@@ -7,6 +7,10 @@ What changed for people using ApplyPilot, newest first.
 - **Resumes in Spanish**: "Experiencia laboral", "enero 2021 - presente" and "Ayudante de cocina" are read now, and you see the matching jobs in English (kitchen helper). Before, nothing was found.
 - **New nurses**: with an RN or LPN license, nurse jobs come up even if you have only worked as an aide so far.
 - **Front-end developers** no longer get web designer jobs near the top.
+- **Remote, hybrid or on-site, as the job itself says**: about 490 jobs marked on-site say "Hybrid" or "Fridays from home" in their own text, and about 40 marked remote are in an office. Both now show the right label.
+- **Holiday jobs leave with the holidays**: "Holiday Cashier" and "Christmas Lighting Installer" drop off the list after December 25.
+- **The same job, once**: an employer that posted one job ten times on one day no longer fills the page with it.
+- **The whole pay range**: "$82,477 (Minimum) - $149,471 (Maximum)" was read as $82,477.
 - **First job? You can start**: with no jobs on your resume, tap work you'd like (cashier, server, stocker...) to see matches, and get a one-page resume and letter from your education, skills and activities. Before, the page stopped you.
 - **Changing careers, part two**: when your resume says you want new work, jobs like your old one start turned off. One tap turns them back on.
 - **"SGT" isn't a first name**: a rank before your name stays off forms and letters.
