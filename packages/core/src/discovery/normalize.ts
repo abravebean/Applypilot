@@ -191,9 +191,9 @@ const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
 };
 
-const YEARS_NUMBER = String.raw`\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten`;
+const YEARS_NUMBER = String.raw`(?<!\d\.)\d{1,2}(?:\.\d)?|one|two|three|four|five|six|seven|eight|nine|ten`;
 const YEARS = new RegExp(
-  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus|or more)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\b\.?)(?![a-z])[^.\n]{0,60}?\bexperience`,
+  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+ or more|\+|plus|or more)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\b\.?)(?![a-z])[^.\n]{0,60}?\bexperience`,
   'gi',
 );
 /**
@@ -201,7 +201,17 @@ const YEARS = new RegExp(
  * Only as an ask (`YEARS_ASKED`), since a posting also says "4 years in a row" and "after 5 years of service".
  */
 const YEARS_OF_WORK = new RegExp(
-  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\.?)['’]?(?:\s*\([^)\n]{1,30}\))?(?:\s+or\s+\d{1,2}\+?\s*years?\s*\([^)\n]{1,30}\))?\s+(?!of (?:driving|age|service|employment|tenure|growth|operations?|history|success\b|innovation|excellence|college|school|education|study)\b|in (?:a row|business|operation|the (?:industry|making|past|future|us)\b|existence|length|duration|total|service|our|college|school)\b|with (?:us|the company|our)\b|(?:running|starting|ending|beginning|including|following|depending|pending)\b)(?:of|in|as|with|[a-z]{3,}ing)\b`,
+  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\.?)['’]?(?:\s*\([^)\n]{1,30}\))?(?:\s+or\s+\d{1,2}\+?\s*years?\s*\([^)\n]{1,30}\))?\s+(?!of (?:driving|age|service|employment|tenure|growth|operations?|history|success\b|innovation|excellence|college|school|education|study)\b|in (?:a row|business|operation|the (?:industry|making|past|future|us)\b|existence|length|duration|total|service|our|college|school)\b|with (?:us|the company|our)\b|(?:running|starting|ending|beginning|including|following|depending|pending)\b)(?:of|in|as|with|post[- ](?:under|college|bacc|bach|mba|licens|residen|qualif|certif|doc|grad)[a-z]*|[a-z]{3,}ing)\b`,
+  'gi',
+);
+/** "Experience: 4+ years", "Years of Experience: 5+", "Experience Level - 3 to 5 years". */
+const YEARS_LABELLED = new RegExp(
+  String.raw`^[^\p{L}\n]{0,6}(?:[\w/&]+ ){0,4}experience(?: (?:required|needed|level))?[*_ ]*(?::|-|–)[*_ ]*\s*(?:at least |min(?:imum|\.)?(?: of)? )?(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?\b|yrs?\b|(?=[ \t]*(?:\n|$)))[^\n]*`,
+  'gimu',
+);
+/** "Previous home care experience of 1+ years", "Proven experience (5 - 7 years)", "Caregiving: 1 year (Required)". */
+const YEARS_AFTER = new RegExp(
+  String.raw`\bexperience\s*(?:of\s|\()\s*(?:at least |min(?:imum|\.)?(?: of)? |typically |approximately )?(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?)\b|:\s*(${YEARS_NUMBER})\s*\+?\s*years?\s*\(required\)`,
   'gi',
 );
 /** What comes right before an ask: the start of a line or bracket, a label ("Experience:"), or "you have", "at least". */
@@ -234,9 +244,9 @@ export function extractYearsRequired(text: string): number | null {
   const byDegree: Array<{ n: number; degree: string }> = [];
   const read = (part: string) => {
     const found = new Map<number, { n: number; end: number }>();
-    for (const re of [YEARS, YEARS_OF_WORK]) {
+    for (const re of [YEARS, YEARS_OF_WORK, YEARS_AFTER]) {
       for (const m of part.matchAll(re)) {
-        const raw = (m[1] ?? '').toLowerCase();
+        const raw = (m[1] ?? m[2] ?? '').toLowerCase();
         const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
         if (!Number.isFinite(n) || n > 15) continue;
         // The words of its own clause: "3+ years required, 5+ years preferred" asks for 3.
@@ -245,7 +255,9 @@ export function extractYearsRequired(text: string): number | null {
         const rest = part.slice(m.index + m[0].length, m.index + m[0].length + 60);
         const after = /^[^.\n;,]*/.exec(rest)![0];
         if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after) || NOT_THE_PERSON.test(before)) continue;
-        if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,30},(?! you\b)/i.test(rest)) continue;
+        if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
+        // "many having 10+ years of experience with us": the people who work there.
+        if (/^(?: experience)? (?:with|at) (?:us|our (?:company|team|dealership|organization))\b/i.test(rest)) continue;
         if (re === YEARS_OF_WORK && !YEARS_ASKED.test(m.index <= 60 ? `\n${lead}` : lead)) continue;
         found.set(m.index, { n, end: m.index + m[0].length });
       }
@@ -268,6 +280,11 @@ export function extractYearsRequired(text: string): number | null {
     // Under the benefits, years are a vesting plan's or the company's, unless the line speaks of experience.
     if (context === 'ignore' && !/\bexperience\b/i.test(line)) continue;
     read(line);
+  }
+  for (const m of text.matchAll(YEARS_LABELLED)) {
+    const raw = m[1]!.toLowerCase();
+    const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
+    if (n <= 15 && !ONLY_PREFERRED.test(m[0])) plain.push(n);
   }
   if (new Set(byDegree.map((d) => d.degree)).size > 1) {
     const bachelor = byDegree.filter((d) => d.degree === 'bachelor').map((d) => d.n);
