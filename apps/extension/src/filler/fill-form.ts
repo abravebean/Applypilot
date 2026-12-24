@@ -190,7 +190,11 @@ export function hasAnswer(field: ScannedField, files: FillInput['files']): boole
     // Half a search in an open list is not an answer.
     return Boolean((choice ?? (el.getAttribute('aria-expanded') === 'true' ? '' : el.value))?.trim());
   }
-  if (el instanceof HTMLSelectElement) return el.selectedIndex > 0;
+  if (el instanceof HTMLSelectElement) {
+    // A first line that is a real choice ("Decline to answer", JazzHR) is an answer; "Select…" or an empty one is not.
+    const first = el.selectedOptions[0];
+    return el.selectedIndex > 0 || (!!first && first.value !== '' && first.text.trim() !== '' && !PLACEHOLDER_OPTION.test(first.text.trim()) && !/^no answer$/i.test(first.text.trim()));
+  }
   if (els.some((e) => e instanceof HTMLButtonElement || e.type === 'radio' || e.type === 'checkbox')) return els.some((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
   return el.value.trim() !== '';
 }
@@ -267,7 +271,12 @@ async function chooseButton(b: HTMLButtonElement): Promise<void> {
   if (!buttonChosen(b)) throw new Error('the button did not stay chosen');
 }
 
-const optionText = (el: HTMLInputElement | HTMLButtonElement) => ((el instanceof HTMLButtonElement ? el.textContent : el.labels?.[0]?.textContent) ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+/** The label of one choice. A label around the whole group (Lever's race question) names the question, not the choice. */
+const ownLabel = (el: HTMLInputElement) => {
+  const labels = [...(el.labels ?? [])];
+  return labels.find((l) => !labels.some((o) => o !== l && l.contains(o)));
+};
+const optionText = (el: HTMLInputElement | HTMLButtonElement) => ((el instanceof HTMLButtonElement ? el.textContent : ownLabel(el)?.textContent) ?? el.value).replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
 
 function visibleOptions(): HTMLElement[] {
   return deepAll<HTMLElement>(OPTION_SELECTOR).filter((o) => o.getClientRects().length > 0);
@@ -516,6 +525,46 @@ async function putBack(field: ScannedField, value: string, input: FillInput): Pr
   }
 }
 
+/**
+ * A choice can make the page draw more questions (a school's name once a degree is picked). Some pages put the next
+ * answer in the wrong box when it is written before they have drawn (Hireology), so wait until the page is still.
+ */
+async function pageDrew(): Promise<void> {
+  let last = 0;
+  const seen = new MutationObserver((changes) => {
+    if (changes.some((c) => [...c.addedNodes, ...c.removedNodes].some((n) => n instanceof Element && (n.matches(BOXES) || n.querySelector(BOXES))))) last = Date.now();
+  });
+  seen.observe(document.body, { childList: true, subtree: true });
+  await sleep(50);
+  for (let i = 0; i < 15 && last && Date.now() - last < 150; i++) await sleep(50);
+  seen.disconnect();
+}
+const BOXES = 'input, select, textarea';
+const isChoice = (f: ScannedField) => f.type === 'select' || f.type === 'radio' || f.type === 'checkbox';
+
+/**
+ * Reads the page again and returns the questions that were not on it before. Reading numbers every box anew, so
+ * the known questions get their new numbers, each by its own boxes.
+ */
+function newQuestions(known: ScannedField[], input: FillInput): ScannedField[] {
+  const boxes = new Map<Element, ScannedField>();
+  for (const f of known) for (const el of inputsOf(f)) boxes.set(el, f);
+  const now = fieldsOf(input);
+  const found = new Set<ScannedField>();
+  const fresh: ScannedField[] = [];
+  for (const f of now) {
+    const old = inputsOf(f).map((el) => boxes.get(el)).find(Boolean);
+    if (!old) fresh.push(f);
+    else if (!found.has(old)) {
+      found.add(old);
+      old.id = f.id;
+    }
+  }
+  // A question that is gone keeps no number, so nothing else can be filled in its place.
+  for (const f of known) if (!found.has(f)) f.id = 'gone';
+  return fresh;
+}
+
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
   const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
@@ -572,7 +621,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
   const names = new Map(all.map((f) => [f, nameOf(f, all)]));
   const theirs: ScannedField[] = [];
-  for (const field of fields) {
+  const answerOne = async (field: ScannedField): Promise<void> => {
     const before = input.place?.[names.get(field)!];
     if (before !== undefined && (await putBack(field, before, input))) {
       theirs.push(field);
@@ -580,7 +629,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       const el = inputsOf(field)[0];
       if (el && !field.combobox && !field.options) written.push({ field, el, value: before });
       keep(field, answerField(field, ctx));
-      continue;
+      return;
     }
     let answer = answerField(field, ctx);
     let from: string | undefined;
@@ -607,7 +656,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       const choices = storyChoices(field.label, input.stories);
       if (choices.length) suggested.push({ field, choices });
     }
-    if (answer.kind === 'skip') continue;
+    if (answer.kind === 'skip') return;
     if (answer.kind === 'unknown') {
       if (field.required) {
         const missing = addInSetup(answer);
@@ -615,7 +664,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
         const offered = suggested.at(-1)?.field === field;
         forPerson(field, offered ? 'tap an answer under it, or answer it yourself' : missing ? 'not in your setup yet' : answer.reason.includes('answers.yaml') ? 'only you can answer this' : answer.reason);
       }
-      continue;
+      return;
     }
     // Generated prose (cover letter, "why us") is checked for machine-sounding wording; never rewritten.
     const prose = answer.key === 'cover_letter' || answer.key === 'why_interested' ? (answer.kind === 'text' ? answer.value : input.ctx.coverLetter?.text) : undefined;
@@ -624,7 +673,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       const held = findings.filter((x) => x.severity === 'hold');
       if (held.length) {
         forPerson(field, `the letter reads machine-written (${held.map(describeFinding).join(', ')}); write this one yourself`);
-        continue;
+        return;
       }
     }
     try {
@@ -644,10 +693,29 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       if (answer.kind !== 'check' || answer.value) markField(field, why ? 'check' : 'filled', why ?? 'from your setup');
       const el = inputsOf(field)[0];
       if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: valueFor(field, el, answer.value) });
+      if (isChoice(field)) await pageDrew();
     } catch (err) {
       // Optional and not fillable: left blank. Required: the person's.
       if (field.required) forPerson(field, `couldn't fill it: ${(err as Error).message}`);
     }
+  };
+  for (const field of fields) await answerOne(field);
+  // Questions an answer brought onto the page ("School name" under a degree): theirs to get an answer too.
+  for (let round = 0; round < 3; round++) {
+    const more = newQuestions(all, input).filter((f) => {
+      const el = inputsOf(f)[0];
+      return el && !el.closest(SIGNED_ON) && !el.closest(PAST) && !aboutSomeoneElse(el) && !hasAnswer(f, input.files);
+    });
+    if (!more.length) break;
+    all.push(...more);
+    fields.push(...more);
+    labels.push(...more.map((f) => questionKey(f.label)));
+    for (const f of more) names.set(f, nameOf(f, all));
+    for (const f of more) {
+      if (f.menu) f.options = await menuOptions(inputsOf(f)[0]!).catch(() => []);
+      else if (f.combobox) f.options = await comboOptions(inputsOf(f)[0]!);
+    }
+    for (const f of more) await answerOne(f);
   }
   // Look again: a page can clear or replace what was written (a board reading the resume does). Write it once
   // more, and if it still doesn't stay, say so instead of reporting it as filled.

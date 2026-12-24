@@ -76,7 +76,8 @@ describe('form filler on mock forms', () => {
   it('fills a Greenhouse form from her answers, attaches her tailored resume, and never submits', async () => {
     const page = await open('greenhouse.html', ready);
     await fillButton(page).click();
-    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    // A moment's wait after each list (for pages that draw more questions): seven lists take over a second.
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 5000 }).toBe(1);
     expect(await page.inputValue('#first_name')).toBe('Maria');
     expect(await page.inputValue('#email')).toBe('maria.lopez@example.com');
     expect(await page.$eval('#q_auth', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe('Yes');
@@ -344,6 +345,39 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('waits for a page that draws more questions after a choice, so each answer lands in its own box, and answers the new ones (Hireology)', async () => {
+    const page = await open('redraws-after-choice.html', ready);
+    // The page's own bar is over the bottom corner: the button is above it.
+    await fillButton(page).click({ timeout: 5000 });
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.$eval('#highest_grade', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe("Associate's Degree");
+    expect(await page.inputValue('#c1')).toBe('Yes');
+    expect(await page.inputValue('#c2')).toBe('');
+    // The school came onto the page with the degree: filled from her resume, and never with the next question's "Yes".
+    expect(await page.inputValue('#school')).toBe('Community College of Denver');
+    expect(await page.inputValue('#year')).toBe('');
+    await expect.poll(() => page.getByRole('button', { name: /^Year graduated/ }).count()).toBe(1);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
+  it('reads each choice by its own label, a box by its name in the code, and never a trap box (Lever, Breezy, JazzHR)', async () => {
+    const page = await open('live-finds.html', ready);
+    expect(await seen(page)).toEqual(['Resume | file | required', 'Full Name | text | required', 'Race | radio', 'Gender | select', 'Disability | radio']);
+    expect((await page.evaluate(scanForm)).find((f) => f.label === 'Race')!.options).toEqual(['Hispanic or LatinoA person of Cuban, Mexican, Puerto Rican, South or Central American, or other Spanish culture or origin regardless of race.', 'White (Not Hispanic or Latino)A person having origins in any of the original peoples of Europe, the Middle East, or North Africa.', 'Decline to self-identify']);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.isChecked('input[value="Decline to self-identify"]')).toBe(true);
+    expect(await page.isChecked('input[value="Hispanic or Latino"]')).toBe(false);
+    expect(await page.isChecked('#d0')).toBe(true);
+    expect(await page.inputValue('#hp_7f2b')).toBe('');
+    expect(await page.inputValue('#far')).toBe('');
+    // "Decline to answer" is the list's first line and an answer: not listed as left blank.
+    expect(await page.getByText(/optional left blank/).isVisible()).toBe(false);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
   it('picks her "how did you hear" answer on the form, and leaves it when she chose none', async () => {
     const hear = async (howDidYouHear: string | null) => {
       const kv = memoryKV();
@@ -393,7 +427,7 @@ describe('form filler on mock forms', () => {
     const chosen = await page.$eval('#q_spon', (s: HTMLSelectElement) => s.selectedOptions[0]!.text);
     expect(chosen).not.toBe('No'); // her saved answer is No
     const fillAndRead = async () => {
-      await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+      await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 5000 }).toBe(1);
       expect(await page.inputValue('#first_name')).toBe('Mari');
       expect(await page.$eval('#q_spon', (s: HTMLSelectElement) => s.selectedOptions[0]!.text)).toBe(chosen);
       expect(await page.inputValue('#email')).toBe('maria.lopez@example.com');

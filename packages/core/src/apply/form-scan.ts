@@ -73,6 +73,28 @@ export function scanForm(): ScannedField[] {
   /** A box's grey hint that shows how to answer, not what is asked. */
   const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*|start typing.*|type to search.*)?\W*$/i;
   const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+  /** The label of this box alone. A label around a whole group of choices (Lever's race question) names the question. */
+  const ownLabel = (el: HTMLInputElement): HTMLLabelElement | null => {
+    const labels = [...(el.labels ?? [])];
+    return labels.find((l) => !labels.some((o) => o !== l && l.contains(o))) ?? null;
+  };
+  /**
+   * A box with nothing around it to say what it asks is called by its name in the page's code: "cResume" (Breezy)
+   * is "Resume", "resumator-eeoc_disability-value" (JazzHR) is "Disability". A name that is only a number stays.
+   */
+  const fromName = (name: string): string => {
+    const words = name
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .split(/[^A-Za-z]+/)
+      .filter((w) => w && !/^(c|resumator|eeoc?|value|field|input|question|section|custom|form|data|answers?)$/i.test(w));
+    return words.length ? words.join(' ').replace(/^./, (c) => c.toUpperCase()) : name;
+  };
+  /** A box people can't see or reach, there to catch robots: far off the page, or named as a trap. */
+  const trap = (el: HTMLElement): boolean => {
+    if (/^(hp|honey ?pot|bot-?trap)([-_]|$)/i.test(el.getAttribute('name') ?? el.id) || /^hp-/i.test(el.getAttribute('autocomplete') ?? '')) return true;
+    const r = el.getBoundingClientRect();
+    return r.right + scrollX < -200 || r.bottom + scrollY < -200;
+  };
   const starred = (t: string) => /[*✱]/.test(t);
   // Greenhouse labels every file box "Attach"; the group around it says what to attach.
   const uploadGroup = (el: Element) => {
@@ -128,7 +150,7 @@ export function scanForm(): ScannedField[] {
     if (clean(aria.replace(FILE_BUTTON, ' '))) return aria;
     const hint = el.getAttribute('placeholder') ?? '';
     const beside = besideIt(el) || hostLabel(el) || uploadButton(el);
-    return HINT_ONLY.test(hint) ? beside || AUTOCOMPLETE[el.getAttribute('autocomplete') ?? ''] || hint || el.getAttribute('name') || '' : hint + (starred(beside) ? ' *' : '');
+    return HINT_ONLY.test(hint) ? beside || AUTOCOMPLETE[el.getAttribute('autocomplete') ?? ''] || hint || fromName(el.getAttribute('name') ?? '') : hint + (starred(beside) ? ' *' : '');
   };
 
   // The question for a set of inputs with no fieldset/legend (e.g. Ashby): the nearest ancestor holding all
@@ -215,6 +237,7 @@ export function scanForm(): ScannedField[] {
 
     // A box people can't see, there to catch robots.
     if (/leave (this|it)?.{0,20}\b(blank|empty)\b|honey ?pot/i.test(labelFor(el))) continue;
+    if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && trap(el)) continue;
 
     const buttons = type === 'checkbox' ? yesNoButtons(el) : null;
     if (buttons) {
@@ -268,7 +291,7 @@ export function scanForm(): ScannedField[] {
           type: 'checkbox',
           group: true,
           required: boxes.some((b) => b.required) || starred(rawLabel) || requiredTitle(el),
-          options: boxes.map((b) => clean(textOf(b.labels?.[0] ?? null)) || b.value),
+          options: boxes.map((b) => clean(textOf(ownLabel(b))) || b.value),
         });
         continue;
       }
@@ -280,7 +303,7 @@ export function scanForm(): ScannedField[] {
       seenGroups.add(name);
       const radios = all<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(name)}"]`);
       const questionText = questionFor(el, radios);
-      const rawLabel = questionText.trim() ? questionText : name;
+      const rawLabel = questionText.trim() ? questionText : fromName(name);
       const id = `aab${n++}`;
       radios.forEach((r) => (r.dataset['aabId'] = id));
       fields.push({
@@ -288,7 +311,7 @@ export function scanForm(): ScannedField[] {
         label: clean(rawLabel),
         type: 'radio',
         required: radios.some((r) => r.required) || starred(rawLabel) || requiredTitle(el),
-        options: radios.map((r) => clean(textOf(r.labels?.[0] ?? null)) || r.value),
+        options: radios.map((r) => clean(textOf(ownLabel(r))) || r.value),
       });
       continue;
     }

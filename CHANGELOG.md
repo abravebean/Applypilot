@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fill, checked on real forms**: Fill was tried on 28 real application forms on 14 job systems (nothing was sent). On Hireology an answer could land in the wrong box ("Yes" as the school's name); Fill now waits for the page after each choice and answers the questions a choice brings up. On some Lever forms the race question could get its first choice instead of "Decline"; each choice is now read by its own label. The Fill button no longer hides under a page's chat bubble or footer bar, and boxes meant to trap robots are never listed.
 - **Closer jobs first**: a job we could only read the title of (say "Senior Director" for a medical assistant) no longer ranks above a closer job in your matches.
 - **On a phone, the reason a job was found** ("Asks for warehouse") is shown whole, on its own line.
 - **Stocker** searches and resumes also bring up grocery clerk jobs.

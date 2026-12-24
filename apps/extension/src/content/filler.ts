@@ -29,8 +29,10 @@ const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.ho
 type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-next' } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | ResumeMsg | SentMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
 
+// The host is a layer of its own above everything on the page (a sticky footer or chat bubble must not cover the
+// Fill button); inside it the tags (1) sit under the panel (2).
 const CSS = `
-:host{all:initial}
+:host{all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647}
 .ap{position:fixed;right:16px;bottom:16px;z-index:2147483647;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937}
 .btn{border:0;border-radius:999px;padding:10px 16px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#fff;background:#2563eb;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .btn.sec{background:#fff;color:#1d4ed8;border:1px solid #d1d5db;box-shadow:none}
@@ -56,7 +58,7 @@ ${TAG_CSS}
 .ap{z-index:2}
 .auto{display:block;margin-top:10px;cursor:pointer}
 .hint{color:#4b5563;font-size:12px}
-.ap.top{position:absolute;top:8px;bottom:auto}
+.ap.top{top:8px;bottom:auto}
 `;
 
 /** Where the tags on the form's boxes are drawn. */
@@ -255,7 +257,7 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
     const d = el('details');
     d.append(el('summary', 'What was filled'));
     if (r.kept.length) d.append(el('p', `Kept ${r.kept.length} answer${r.kept.length === 1 ? '' : 's'} already there: ${r.kept.join(', ')}.`));
-    d.append(list(r.filled.map((f) => `${f.label}: ${f.value}`)));
+    d.append(list(r.filled.map((f) => `${short(f.label) || 'A choice'}: ${short(f.value)}`)));
     parts.push(d);
   }
   const next = following ? nextButton() : null;

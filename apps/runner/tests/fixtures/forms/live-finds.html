@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Apply: Store Associate</title>
+<!-- Pieces of live forms read on Dec 24 2026, each as its system writes it. -->
+<h1>Store Associate</h1>
+<form onsubmit="document.body.dataset.submitted='1';return false">
+  <!-- Breezy: the resume box is hidden and named only in code; a trap box sits in the form with an empty label. -->
+  <input id="main-attachment" name="cResume" type="file" required style="display:none">
+  <h3>Full Name*</h3>
+  <input name="cName" type="text" placeholder="Full Name" required>
+  <label for="hp_7f2b"></label>
+  <input id="hp_7f2b" name="hp_7f2b" type="text" autocomplete="hp-4f3c9a" style="position:absolute;left:-9999px">
+  <input id="far" name="website_url_2" type="text" style="position:absolute;left:-9999px">
+
+  <!-- Lever: one label around the whole race question, each choice in a label of its own with its description. -->
+  <label>Race
+    <label>Hispanic or Latino<span>A person of Cuban, Mexican, Puerto Rican, South or Central American, or other Spanish culture or origin regardless of race.</span><input name="eeo[race]" type="radio" value="Hispanic or Latino"></label>
+    <label>White (Not Hispanic or Latino)<span>A person having origins in any of the original peoples of Europe, the Middle East, or North Africa.</span><input name="eeo[race]" type="radio" value="White"></label>
+    <label>Decline to self-identify<input name="eeo[race]" type="radio" value="Decline to self-identify"></label>
+  </label>
+
+  <!-- JazzHR: the first line of the list is a real choice, and the disability choices have no question beside them. -->
+  <label for="resumator-eeo_gender-value">Gender</label>
+  <select id="resumator-eeo_gender-value" name="resumator-eeo_gender-value"><option value="0">Decline to answer</option><option value="1">Female</option><option value="2">Male</option></select>
+  <div>
+    <label>YES, I HAVE A DISABILITY, OR HAVE HAD ONE IN THE PAST <input id="d1" name="resumator-eeoc_disability-value" type="radio"></label>
+    <label>NO, I DO NOT HAVE A DISABILITY AND HAVE NOT HAD ONE IN THE PAST <input id="d2" name="resumator-eeoc_disability-value" type="radio"></label>
+    <label>I DO NOT WANT TO ANSWER <input id="d0" name="resumator-eeoc_disability-value" type="radio"></label>
+  </div>
+  <button type="submit">Submit Application</button>
+</form>
