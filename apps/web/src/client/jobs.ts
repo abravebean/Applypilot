@@ -1,4 +1,5 @@
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
+import { savesData, type DeviceHints } from '../saves-data.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
@@ -352,7 +353,7 @@ function renderRows() {
           return `${one(j)}${moreHtml(j, rest, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
         })
         .join('')
-    : newestIn
+    : newestIn || olderComing
       ? `<li class="empty"><p><strong>Nothing in the newest jobs.</strong></p><p class="muted">Looking through older jobs…</p></li>`
       : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
@@ -412,6 +413,8 @@ function apply(pushUrl: boolean) {
   // With nothing chosen, the rows built ahead of time are already the whole list's: they stay until it is in.
   if (newestIn && pushUrl) touched = true;
   if (newestIn && !isStartView()) loaded = true;
+  // The first search or filter on a phone that held the older jobs back: now they are worth the download.
+  if (pushUrl && loaded && bringOlder) queueMicrotask(bringOlder);
   if (!loaded) {
     // Too early to filter: keep the choice (controls and URL) and apply it once the list arrives.
     if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
@@ -1075,12 +1078,48 @@ function learnJobs() {
   fieldOrder = FIELDS.filter((x) => perField.has(x)).sort((a, b) => perField.get(b)! - perField.get(a)!);
 }
 
+/** The older jobs were left for later (see `savesData`): what brings them in, once. */
+let bringOlder: (() => void) | null = null;
+let olderComing = false;
+const REFRESH_NOTE = `<span class="where"> among the newest jobs. Refresh to load older ones.</span>`;
+
+/** Adds the older jobs to a list that started with only the newest, keeping the visitor's page. */
+async function addOlder() {
+  olderNote = '<span class="older-note"> so far, loading older ones…</span>';
+  olderComing = true;
+  apply(false);
+  const more = await readList(base, 'data/list-older.json')
+    .then(decodeInSteps)
+    .catch(() => null);
+  olderNote = more ? '' : REFRESH_NOTE;
+  olderComing = false;
+  if (more) jobs = [...jobs, ...more];
+  learnJobs();
+  const page = pageNo;
+  f = readControls();
+  // The view with nothing chosen was worked out from the newest jobs alone.
+  if (more) {
+    startView = null;
+    await makeStartView();
+  }
+  apply(false);
+  if (page) {
+    pageNo = page;
+    renderRows();
+    pageToUrl();
+  }
+}
+
 async function load() {
   if (!isDefault() || startNear || startPage) document.body.classList.remove('home', 'simple');
   syncControls();
   personalBanner();
+  // The older jobs are ten times the newest: about 10 MB to download and a few hundred MB once read. A phone that saves
+  // data or has little memory gets them at the first search or filter, or when asked, not just for opening the page.
+  // Anyone who arrives with a search, a page number or a resume gets the whole list, so counts are never short.
+  const later = savesData(navigator as DeviceHints) && isDefault() && !resumed && !startNear && !startPage && !profile;
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
-  const older = readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
+  const older = later ? Promise.resolve(null) : readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
   try {
     const newest = await decodeInSteps(await readList(base, 'data/list.json', {}, askedEarly));
     jobs = newest;
@@ -1099,7 +1138,15 @@ async function load() {
 
     const rest = await older;
     const more = rest && (await decodeInSteps(rest));
-    olderNote = more ? '' : `<span class="where"> among the newest jobs. Refresh to load older ones.</span>`;
+    olderNote = more ? '' : later ? `<span class="older-note"> · newest only. <button type="button" class="linkish" id="all-jobs">Show all</button></span>` : REFRESH_NOTE;
+    if (later && !more) {
+      bringOlder = () => {
+        if (!bringOlder) return;
+        bringOlder = null;
+        void addOlder();
+      };
+      countEl.addEventListener('click', (e) => (e.target as Element).closest('#all-jobs') && bringOlder?.());
+    }
     jobs = [...newest, ...(more ?? []), ...abroad];
     learnJobs();
     await breathe();
