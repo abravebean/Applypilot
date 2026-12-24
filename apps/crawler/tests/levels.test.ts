@@ -21,6 +21,8 @@ describe('level from the title', () => {
     ['Junior Golf Leader', 'mid'], ['Junior High Teacher', 'mid'], ['Junior Accountant', 'entry'], ['Journeyman - Water Plant (4-Year Apprentice, Electrician)', 'mid'],
     ['Lead Product Manager', 'senior'], ['Group Product Manager', 'senior'], ['Product Manager', 'mid'], ['Medical Group Program Manager, Radiology', 'mid'],
     ['Patient Care Representative - Family Care Plaza 4', 'mid'], ['Guest Environment Expert - Turndown', 'mid'], ['Internship Coordinator', 'mid'],
+    // People who run a program for interns or co-ops are not the interns.
+    ['BSW Internship & Online Coordinator', 'mid'], ['Assistant Director, Employer Partnerships Co-op', 'lead'], ['Agriculture & Co-Op Education Director', 'lead'], ['Software Engineer Co-op', 'intern'], ['Marketing Intern', 'intern'], ['Recruiting Intern', 'intern'], ['Technical Recruiter - Interns', 'mid'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 });
 

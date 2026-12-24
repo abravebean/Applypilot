@@ -10,6 +10,13 @@ What changed for people using ApplyPilot, newest first.
 - **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
 - **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
 - **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
+- **Visa notes you can trust**: "Visa Sponsorship Available: No" was shown as a job that sponsors visas. It now says it won't, and about 570 more jobs that say no in other words are marked. About 430 more that do sponsor ("We do sponsor visas!") are marked too.
+- **Degree notes**: "Bachelor's degree in Accounting; CPA preferred" was read as no degree stated, so about 4,000 jobs now say they ask for one. Internships for students ("currently pursuing a BS, MS or PhD") no longer say a PhD is required, and "Ph.D. preferred" is not a requirement.
+- **Temporary and seasonal jobs are marked**: about 1,250 jobs like "Seasonal Truck Driver" or "Avionics Technician (Contract)" now show as contract work. A "Contract Specialist" is no longer listed as a contract job.
+- **Part-time means part-time**: when the title says "Part-Time", "PRN" or "Per Diem", the job shows that, even if the employer left its form on "Full-time". About 4,700 jobs changed.
+- **Years of experience**: "fewer than two years" and "two years of undergraduate study" are no longer read as years you must have, and "3+ years (commercial preferred)" is read as 3.
+- **Closed deadlines**: "Apply by: November 30,2026" and "deadline extended to 12/16" are read, so those jobs leave the list when the day has passed.
+
 - **One job after another**: going through your saved jobs with the extension, press “I submitted it, next job” on a form. The next job's form opens in that tab, filled for you to check, and the job you finished shows as applied on My jobs.
 - **“Add another” job or school**: on forms that ask for each past job and school in boxes of their own, Fill adds each one from your resume, word for word. Dates your resume doesn't give are left for you.
 - **References stay yours**: Fill no longer puts your own name in a reference's or emergency contact's box.

@@ -1211,3 +1211,16 @@ body:not(.simple) .not-sure { display: none; }
 .like-list a:hover { border-color: var(--accent); }
 .like-list span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .like-list small { display: block; font-size: 13px; color: var(--ink-2); }
+
+/* Fill on a phone (/phone/) */
+.phone-form label { display: block; margin: 10px 0; }
+.phone-form label > span { display: block; font-weight: 600; margin-bottom: 4px; }
+.phone-form input:not([type="radio"]) { width: 100%; box-sizing: border-box; font-size: 16px; }
+.phone-form .two { display: flex; gap: 10px; }
+.phone-form .two label { flex: 1 1 0; min-width: 0; }
+.phone-form .yn { border: 0; margin: 12px 0; padding: 0; }
+.phone-form .yn legend { font-weight: 600; padding: 0; }
+.phone-form .yn label { display: inline-flex; align-items: center; gap: 6px; margin: 6px 18px 6px 0; min-height: 44px; }
+.phone-code { width: 100%; box-sizing: border-box; margin: 10px 0; font: 12px/1.3 ui-monospace, monospace; }
+#phone-made ol { padding-left: 22px; }
+#phone-made li { margin: 6px 0; }

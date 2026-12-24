@@ -17,12 +17,17 @@ export interface Blocker {
 const DEGREE =
   /\bbachelor|\bmaster(['’]s|s degree| of (science|arts|engineering))\b|\b(bs|ms|ba|b\.\s?s\.|b\.\s?a\.|m\.\s?s\.)(?=\s+(in|or|degree)\b)|\b(college|university) degree\b|\bdegree\b/i;
 const DEGREE_EQUIVALENT =
-  /\bequivalent\b|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (work |industry )?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bor (a )?combination of education and experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
+  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bor (a )?combination of education and experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
 /** "No experience or degree required", "degree not required". */
 const DEGREE_NEGATED =
-  /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b/i;
+  /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b/i;
 /** What the employer offers, or another kind of master: not something it asks for. */
-const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b/i;
+const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b|\bscholarships?\b|\bdegree levels?\b|\bfollowed by\b|\b(?:offers?|awards?|confers?)\b[^.]{0,80}\b(?:degrees|programs)\b/i;
+/** An intern still in school: "currently pursuing a BS, MS or PhD" asks for no finished degree. */
+const APPLICANT_STUDIES = /\b(?:currently|actively|presently) (?:enrolled|pursuing|working (?:on|toward))|\bcurrent(?:ly)? (?:enrollment|a student)\b|\b(?:must be|you are|you['’]re) (?:enrolled in|pursuing|working towards?)\b/i;
+const STILL_STUDYING = /\b(?:currently|actively|presently) (?:enrolled|pursuing|working (?:on|toward))|\bcurrent(?:ly)? (?:enrollment|a student)\b|^\W*(?:must be |be )?(?:enrolled in|pursuing|working towards?)\b|\b(?:be|is|are|student|students|candidates?) (?:enrolled in|pursuing|working towards?)\b|\brising (?:sophomore|junior|senior)s?\b|\bexpected (?:graduation|to graduate)\b|\bgraduat(?:ing|ion date) (?:in|by|between)\b/i;
+/** Only a further degree or a licence is preferred: "Bachelor's degree in Accounting; CPA preferred". */
+const EXTRA_PREFERRED = /[,;(–—]\s*(?:and |but |with |an? )*(?:mba|cpa|cfa|pmp|pe|ph\.?\s?d|jd|ms|msn|bsn|advanced|graduate|post-?graduate|master|doctora|licen[sc]|certif|higher)[^,;()–—]*?\b(?:preferred|a plus|desired|desirable)\b(?! but| or)\)?/gi;
 /** "a high degree of value", "degrees of freedom": not about education. */
 const DEGREE_IDIOM = /\bdegrees? of\b/i;
 const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i;
@@ -33,8 +38,60 @@ const NO_CLEARANCE = /\bno (security )?clearance\b|\bclearance (is |are )?not (r
 const CITIZENSHIP =
   /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
 /** "Employer-sponsored health insurance" is a benefit, so only sponsor, sponsoring and sponsorship count. */
-export const NO_SPONSORSHIP =
-  /\b(unable|not able|cannot|can['’]t|will not|won['’]t|does not|doesn['’]t|do not|don['’]t|not)\b(?! limited to)[^.]{0,60}\bsponsor(ing|ship)?\b|\b(without|no)\b[^.]{0,40}\bsponsorship\b|\bsponsorship (is |are |will )?not\b/i;
+const VISA_SPONSOR = String.raw`(?<!\b(?:the|trial|study|clinical|event|executive|project|title|corporate|bank) )\bsponsor(?:ing|ship)?\b(?! (?:banks?|deals?|sales|revenue|partner\w*|packages?|activations?|brands?|events?|stud(?:y|ies))\b)`;
+export const NO_SPONSORSHIP = new RegExp(
+  [
+    String.raw`(?<!\bwhether or )\b(?:unable|not able|cannot|\w+n['’]t|will not|does not|do not|not)\b(?! limited to)[^.]{0,60}${VISA_SPONSOR}`,
+    String.raw`\b(?:without|no)\b[^.]{0,40}\bsponsorship\b`,
+    // "without the need for current or future employment-based visa sponsorship", "without requiring employer-sponsored visa support"
+    String.raw`\bwithout (?:the |any )?(?:need|requir)[^.]{0,90}\b(?:sponsorship|visa support)\b`,
+    // "not currently hiring people who now or in the future will require sponsorship"
+    String.raw`(?<!\bwhether or )\bnot\b(?! limited to)[^.]{0,110}\b(?:requir|need)\w*[^.]{0,40}\bsponsorship\b`,
+    String.raw`\bprohibited from\b[^.]{0,30}\bsponsor`,
+    String.raw`\bsponsorship (?:is |are |will )?(?:not|unavailable)\b`,
+    // "Employment-based visa sponsorship, including H-1B, is not offered"
+    String.raw`\bsponsorship\b[^.]{0,80}\b(?:is|are|will|can)(?:not| not) (?:be )?(?:offered|available|provided|supported|considered)\b`,
+    // "Visa Sponsorship Available: No"
+    String.raw`\bsponsorship\b(?: \w+){0,3}\s*[:?]\s*(?:no|none|n\/a|unavailable|not (?:available|offered|provided|eligible|supported))\b`,
+    String.raw`\b(?:not|unable|cannot|can['’]t|won['’]t|doesn['’]t|don['’]t)\b[^.]{0,40}\b(?:visa|immigration) (?:support|assistance)\b`,
+  ].join('|'),
+  'i',
+);
+/** The employer sponsors visas, in its own words. A "maybe" or a question to the applicant is not a yes. */
+const SPONSORS = new RegExp(
+  [
+    String.raw`\b(?:visas?|h-?1b|tn|green card|immigration) sponsorship(?: and relocation(?: \w+)?)? (?:is |are )?(?:available|provided|offered|where (?:applicable|needed|required))\b`,
+    String.raw`\bsponsorship available\b`,
+    String.raw`\bsponsorship\b(?: \w+){0,3}\s*[:?]\s*(?:yes|available)\b`,
+    String.raw`\b(?:will|we|can|do|does|to) sponsor (?:an? |your |the |work |employment |new )*(?:visas?|h-?1b|green cards?|immigration|(?:qualified |right |eligible |exceptional )?(?:candidates?|applicants?|person))\b`,
+    String.raw`\bsponsors (?:(?:qualified|eligible|exceptional) )?(?:(?:candidates?|applicants?|employees) for )?(?:an? |the |work )*(?:visas?|h-?1b|o-?1|green cards?)\b`,
+    String.raw`\b(?:offers?|provides?|offering|providing)\b[^.]{0,25}\b(?:visas?|h-?1b|tn|green card|immigration) sponsorship\b`,
+    String.raw`\beligible for (?:an? )?(?:visas?|h-?1b|tn|green card|immigration) sponsorship\b`,
+    String.raw`\b(?:requir|need)\w* (?:visa |h-?1b |immigration )?sponsorship (?:are|is) (?:welcome|encouraged)\b`,
+    String.raw`\bopen to sponsor`,
+  ].join('|'),
+  'i',
+);
+const NOT_ALWAYS = /\bevery\b|\balways\b|\bguarantee/i;
+const MAYBE_SPONSORS = /\bcase[- ]by[- ]case\b|\bmay\b|\bmight\b|\bdepend(?:s|ing)\b|\bwhether\b|\b(?:do|will|would|are) you\b|\b(?:not|cannot|unable|limited)\b/i;
+
+/** What a posting says about sponsoring a visa: 'no', 'yes', or null when it doesn't say. */
+export function visaSponsorship(text: string): 'yes' | 'no' | null {
+  if (!/sponsor|\b(?:visa|immigration) (?:support|assistance)/i.test(text)) return null;
+  // "U.S. work authorization" is one sentence.
+  const t = text.replace(/\bU\.\s?S\.(?:\s?A\.)?/g, 'US').replace(/\s+/g, ' ');
+  // "We aren't able to sponsor visas for every role" is no refusal.
+  for (const m of t.matchAll(new RegExp(NO_SPONSORSHIP.source, 'gi'))) {
+    if (!NOT_ALWAYS.test(m[0] + /^[^.!?;•]{0,60}/.exec(t.slice(m.index + m[0].length))![0])) return 'no';
+  }
+  for (const m of t.matchAll(new RegExp(SPONSORS.source, 'gi'))) {
+    // Its own clause: flattened lists have no full stops, so a "may" far away says nothing about this.
+    const before = /[^.!?;•]*$/.exec(t.slice(Math.max(0, m.index - 80), m.index).replace(/^.* - /, ''))![0];
+    const after = /^(?:(?! - )[^.!?;•])*/.exec(t.slice(m.index + m[0].length, m.index + m[0].length + 90))![0];
+    if (!MAYBE_SPONSORS.test(before + m[0] + after)) return 'yes';
+  }
+  return null;
+}
 
 export interface BlockerOptions {
   requiresSponsorship: boolean;
@@ -48,6 +105,7 @@ export interface BlockerOptions {
 export function sentences(text: string): string[] {
   return text
     .replace(/\b([A-Za-z])\.\s?([A-Za-z])\.(?=\s|,|$)/g, '$1$2') // "U.S." / "B.S." / "e.g." are not sentence ends
+    .replace(/\b(Ph|Pharm|Psy|Ed|M\.?Eng|D\.?Sc)\.\s?(D\.)?(?=\s|,|\)|$)/g, (_, a: string, d?: string) => a.replace('.', '') + (d ? 'D' : '')) // "Ph.D. preferred" is one sentence
     .replace(/([a-z]{3,})([A-Z][a-z]{2,})/g, '$1. $2') // "neededNo" → "needed. No"
     .split(/(?<=[.!?;])\s+|\s+[•·]\s+/)
     .map((s) => s.trim())
@@ -95,10 +153,10 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
 /** Degree levels a posting can ask for: 1 associate, 2 bachelor's, 3 master's, 4 doctorate. */
 export type DegreeLevel = 1 | 2 | 3 | 4;
 const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
-  [1, /\bassociate(['’]?s)?( degree| of (science|arts|applied science))|\bassociate['’]s\b|\b(a\.?\s?a\.?s?|a\.?\s?s\.?)\s+degree\b/i],
-  [2, /\bbachelor|\b(4|four)[- ]year (college |university )?degree\b|\bundergraduate degree\b|\b(bs|ba)\/(ba|bs)\b|\bbsn (is )?required\b|\b(bs|ba|bsn|b\.\s?s\.|b\.\s?a\.)(?=\s+(in|or|degree)\b)|\b(bs|ba|bsn)\/(ms|ma|msn)\b/i],
-  [3, /\bmaster(['’]s|s (is )?required(?! \w)|s degree| of (science|arts|engineering|business))\b|\bmba\b|\bmsn\b|\b(ms|ma|m\.\s?s\.|m\.\s?a\.)(?=\s+(in|or|degree)\b)/i],
-  [4, /\bph\.?\s?d\b|\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
+  [1, /\bassociate(['’]?s)?( degree| of (science|arts|applied science))|\bassociate(?=,? (or |and )?(an? )?(bachelor|baccalaureate|master))|\bassociate['’]s\b|\b(a\.?\s?a\.?s?|a\.?\s?s\.?)\s+degree\b/i],
+  [2, /\bbachelor|\bbaccalaureate\b|\b(4|four)[- ]year (college |university )?degree\b|\bundergraduate degree\b|\b(bs|ba)\/(ba|bs)\b|\bbsn (is )?required\b|\b(bs|ba|bsn|b\.\s?s\.|b\.\s?a\.)(?=\s+(in|or|and\/or|degree)\b)|\b(bs|ba|bsn)\/(ms|ma|msn)\b|\b(bs|ba|bsc|b\.\s?s\.|b\.\s?a\.)(?=\s*[,/]\s*(and |or )?(bs|ba|ms|ma|msc|m\.|ph\.?\s?d|master|advanced|higher))/i],
+  [3, /\bmaster(['’]s|s (is )?required(?! \w)|s degree|s? of (science|arts|engineering|business|social work|public|education|library|divinity))\b|(?<!\b(top|leading|pre) )\bmba\b(?! (program|student|candidate|intern|recruit|level|class|cohort|hire))|\bmsn\b|\b(ms|ma|m\.\s?s\.|m\.\s?a\.)(?=\s+(in|or|degree)\b)/i],
+  [4, /\bph\.?\s?d\b|(?<!\bjuris )\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
 ];
 
 /**
@@ -109,13 +167,31 @@ const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
  */
 export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
   let best: DegreeLevel | null = null;
-  for (const { text: line, context } of lines) {
-    if (context === 'ignore' || context === 'preferred') continue;
+  for (const { text: line, context, ownPlus } of lines) {
+    // Under "Preferred" nothing is asked for. A line of the requirements that says "preferred" may mean only its extra.
+    if (context === 'ignore' || (context === 'preferred' && !ownPlus)) continue;
+    if (ownPlus && DEGREE_EQUIVALENT.test(line)) continue;
+    let wished = false; // a sentence after "X is preferred" goes on about the wish
+    let asks: DegreeLevel | null = null; // what this line asks for
+    let read = 0;
     for (const text of sentences(line)) {
-      if (NOT_A_DEGREE.test(text) || PREFERRED.test(text) || DEGREE_EQUIVALENT.test(text) || DEGREE_NEGATED.test(text)) continue;
-      const named = DEGREE_LEVELS.filter(([, re]) => re.test(text)).map(([lv]) => lv);
-      if (named.length && (best === null || named[0]! < best)) best = named[0]!;
+      const first = read++ === 0;
+      if (NOT_A_DEGREE.test(text)) continue;
+      const asked = text.replace(EXTRA_PREFERRED, ' ');
+      const named = DEGREE_LEVELS.filter(([, re]) => re.test(asked)).map(([lv]) => lv);
+      // A student is asked for no finished degree, whatever else the posting names.
+      if (named.length && APPLICANT_STUDIES.test(text)) return null;
+      if (!first && /^\W*or\b/i.test(text)) {
+        // "Bachelor's and 2 years; or 4 years in lieu of a degree": experience will do, so the line asks for no degree.
+        if (!named.length && /\byears?\b|\bexperience\b|\bin lieu\b/i.test(text)) asks = null;
+        // "Two years of college; or an associate degree": another way to meet something that is no degree.
+        if (!named.length || asks === null) continue;
+      }
+      if (PREFERRED.test(asked)) wished = true;
+      if (wished || STILL_STUDYING.test(text) || DEGREE_EQUIVALENT.test(asked) || DEGREE_NEGATED.test(asked)) continue;
+      if (named.length && (asks === null || named[0]! < asks)) asks = named[0]!;
     }
+    if (asks !== null && (best === null || asks < best)) best = asks;
   }
   return best;
 }

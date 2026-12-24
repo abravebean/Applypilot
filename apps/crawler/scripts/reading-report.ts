@@ -9,7 +9,7 @@
  */
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
-import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
+import { NO_SPONSORSHIP, requiredDegree, visaSponsorship } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { countryOf, fieldOf, isPlaceholder, levelOf, levelFor, statesIn } from '../src/classify.ts';
 import { cleanLocation } from '../src/crawl.ts';
@@ -162,8 +162,8 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
   const named = /\b(bachelor|master['’]s|degree(?! of))\b/i.exec(text);
   if (degree === null && named && !/preferred|equivalent|experience|plus|desired/i.test(text.slice(named.index - 80, named.index + 120))) degreeUnread.add(j.company, text, named.index);
 
-  const visa = NO_SPONSORSHIP.exec(text.replace(/\s+/g, ' '));
-  if (visa) noVisa.add(j.company, text.replace(/\s+/g, ' '), visa.index);
+  const visa = visaSponsorship(text) === 'no' ? NO_SPONSORSHIP.exec(text.replace(/\bU\.\s?S\.(?:\s?A\.)?/g, 'US').replace(/\s+/g, ' ')) : null;
+  if (visa) noVisa.add(j.company, text.replace(/\bU\.\s?S\.(?:\s?A\.)?/g, 'US').replace(/\s+/g, ' '), visa.index);
 }
 
 countries.print('Country');

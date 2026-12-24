@@ -10,8 +10,9 @@ import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { MAX_MINUTES } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { isTemporary, typeFromTitle } from '@applypilot/core/discovery/job-type.ts';
 import type { OtherPeriod } from '@applypilot/core/discovery/pay-other.ts';
-import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
+import { requiredDegree, visaSponsorship } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 
@@ -78,8 +79,8 @@ export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & F
 export function postingFlags(text: string): number {
   let f = 0;
   const t = text.replace(/\s+/g, ' ');
-  if (NO_SPONSORSHIP.test(t)) f |= FLAG.noSponsor;
-  else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bsponsorship available\b|\b(will|we|can) sponsor (an? |your |the |work |employment )*(visas?|h-?1b|green cards?|immigration|(qualified |right )?(candidates?|applicants?|person))\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
+  const visa = visaSponsorship(text);
+  if (visa) f |= visa === 'no' ? FLAG.noSponsor : FLAG.sponsors;
   if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
   const lv = requiredDegree(classifyLines(text));
   if (lv) f |= lv << DEGREE_SHIFT;
@@ -806,12 +807,11 @@ const readKinds = (j: KindFacts): Kind[] => {
 /** What the title says, with what the posting says (flags). A title's "Part-time" outranks a text that names both. */
 const typeOf = (j: KindFacts) => {
   const fl = j.flags ?? 0;
-  const part = /\b(part[- ]time|prn|per diem)\b/i.test(j.title);
-  const full = /\bfull[- ]time\b/i.test(j.title);
+  const said = typeFromTitle(j.title);
   return {
-    part: part || (!full && (fl & FLAG.partTime) !== 0),
-    full: full || (!part && (fl & FLAG.fullTime) !== 0),
-    contract: /\b(contract(or)?|temporary|temp|freelance|1099|seasonal)\b/i.test(j.title) || (fl & FLAG.contract) !== 0,
+    part: said?.part || (!said?.full && (fl & FLAG.partTime) !== 0),
+    full: said?.full || (!said?.part && (fl & FLAG.fullTime) !== 0),
+    contract: isTemporary(j.title) || (fl & FLAG.contract) !== 0,
   };
 };
 type Spots = ReadonlyMap<string, Spot>;
