@@ -21,7 +21,7 @@ const BOUNDS: Record<OtherPeriod, readonly [lo: number, hi: number]> = {
 };
 
 const AMOUNT = String.raw`\$\s?(\d[\d,]*(?:\.\d\d?)?)`;
-const UNIT = String.raw`(?:\s*(?:USD|gross|net|DOE))?\s*(?:(?:\/\s?|per\s+|an?\s+|each\s+)(week|wk|month|mo|day|diem|visit|session|class)\b|(weekly|monthly|daily)\b)`;
+const UNIT = String.raw`(?:\s*(?:USD|gross|net|DOE))?\s*(?:(?:\/\s?|per\s+|an?\s+|each\s+)(week|wk|month|mo|day|diem|visit|session|class)\b|\/?(weekly|monthly|daily)\b)`;
 const SAID = new RegExp(String.raw`${AMOUNT}(?:\s*(?:\/\s?|per\s+)?(?:week|wk|day|month)?\s*(?:-|–|—|to)\s*\$?\s?(\d[\d,]*(?:\.\d\d?)?))?\+?${UNIT}`, 'gi');
 const PERIODS: Record<string, OtherPeriod> = { week: 'week', wk: 'week', weekly: 'week', month: 'month', mo: 'month', monthly: 'month', day: 'day', diem: 'day', daily: 'day', visit: 'visit', session: 'session', class: 'class' };
 
@@ -45,7 +45,8 @@ export function otherPay(title: string, text: string): OtherPay | null {
       // A line of its own that opens with the amount ("$1920-$2300 Weekly."), or words for pay before it.
       const starts = /^[\s\-•*·–|]*$/.test(line.slice(0, m.index));
       if (!isTitle && !starts && !PAY_BEFORE.test(before)) continue;
-      if ((NOT_PAY.test(before.split(/[,;|(]/).at(-1)!) && !LIVING.test(before)) || NOT_AFTER.test(after)) continue;
+      // "Travel - Registered Nurse - $3,226 /wk": the travel is another part of the title.
+      if ((NOT_PAY.test(before.split(isTitle ? /[,;|(–—]|\s-\s/ : /[,;|(]/).at(-1)!) && !LIVING.test(before)) || NOT_AFTER.test(after)) continue;
       const period = PERIODS[(m[3] ?? m[4])!.toLowerCase()]!;
       const [min, max] = [num(m[1]!), num(m[2] ?? m[1]!)];
       const [lo, hi] = BOUNDS[period];
@@ -61,4 +62,16 @@ export function otherPay(title: string, text: string): OtherPay | null {
     if (pay) return pay;
   }
   return null;
+}
+
+const CENTS_IN_TITLE = /(?<![\d.,$]|\d\s?[-–]\s?)\$\s?(?=\d{1,3}(?:\.\d\d|\s*(?:-|–|—|to)\s*\$?\s?\d{1,3}\.\d\d))(\d{1,3}(?:\.\d\d)?)(?:\s*(?:-|–|—|to)\s*\$?\s?(\d{1,3}(?:\.\d\d)?))?(?![\d.,]|\s?[km%]\b|\s*(?:\/|per\b|an?\b|x\b))/i;
+/**
+ * "Local Driver - $27.16 - $34.65", "Dockworker - $22.00": dollars and cents of this size in a title are an hourly wage,
+ * the only pay written that way. "Mileage Rate: $0.7071" and a bonus are not.
+ */
+export function hourlyInTitle(title: string): { min: number; max: number; period: 'hour' } | null {
+  const said = CENTS_IN_TITLE.exec(title);
+  if (!said || NOT_PAY.test(title.slice(0, said.index).split(/[,;|(–—]|\s-\s/).at(-1)!) || NOT_AFTER.test(title.slice(said.index + said[0].length)) || /\b(?:mile(?:age)?|cpm|differential|extra|copay)\b/i.test(title)) return null;
+  const [min, max] = [num(said[1]!), num(said[2] ?? said[1]!)];
+  return min >= 9 && max <= 150 && max >= min && max <= min * 2.5 ? { min, max, period: 'hour' } : null;
 }

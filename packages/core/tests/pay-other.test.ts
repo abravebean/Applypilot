@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { otherPay } from '../src/discovery/pay-other.ts';
+import { hourlyInTitle, otherPay } from '../src/discovery/pay-other.ts';
 
 const say = (text: string, title = 'Driver') => {
   const p = otherPay(title, `Join us.\n${text}\nJob type: full-time`);
@@ -43,4 +43,18 @@ describe('pay by the week, day or visit', () => {
     '- $400/mo lunch credit',
     '- $500 per month credit for waiving medical benefits',
   ])('nothing: %s', (text) => expect(say(text)).toBeNull());
+});
+
+describe('pay written in a title', () => {
+  it('a part of the title before it is not what the money is for', () => {
+    expect(otherPay('Travel - Registered Nurse - Labor & Delivery - FlexStaff - $3,226 /wk', '')).toEqual({ min: 3226, max: 3226, period: 'week' });
+    expect(otherPay('Travel Nurse - Housing Stipend $900/wk', '')).toBeNull();
+  });
+  it('dollars and cents are an hourly wage', () => {
+    expect(hourlyInTitle('Local Driver - Freight - $27.16 - $34.65')).toEqual({ min: 27.16, max: 34.65, period: 'hour' });
+    expect(hourlyInTitle('Experienced Security Officer - $24-$24.85')).toEqual({ min: 24, max: 24.85, period: 'hour' });
+    expect(otherPay('$3,943/Weekly - Travel MRI Technologist', '')).toEqual({ min: 3943, max: 3943, period: 'week' });
+    expect(hourlyInTitle('Team Member $14.00 average starting hourly rate')).toEqual({ min: 14, max: 14, period: 'hour' });
+    for (const t of ['Road Driver - Mileage Rate: $0.7071 - $0.8057', 'LPN - $5.00/hr Shift Differential', 'Nurse ($10,000.00 bonus)', 'Trader $25 Entry', 'Tutor - $25.00 / session', 'Clerk - Stipend $50.00']) expect(hourlyInTitle(t)).toBeNull();
+  });
 });

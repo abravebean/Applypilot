@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handsOnPlaces, settleWorkplace } from '../src/classify.ts';
-import { deadlineOf, deadlinePassed, eventOver, staffOnly, saysNotOpen, seasonOver } from '../src/open.ts';
+import { deadlineOf, deadlinePassed, eventOver, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
 const TODAY = '2026-12-24';
@@ -231,4 +231,21 @@ describe('only for people who work there', () => {
     ['Nurse', 'This position is open to internal and external applicants.', false],
     ['Nurse', 'The referral bonus is only for current employees. This position is open to current employees and the public.', false],
   ])('%s %s → %s', (title, text, want) => expect(staffOnly(title, text)).toBe(want));
+});
+
+describe('leftovers', () => {
+  it('a job that began half a year ago or more', () => {
+    const day = '2026-12-24';
+    expect(startedLongAgo('Position Type: Full time. Start Date: June 2022. Location: Edgewood', day)).toBe(true);
+    expect(startedLongAgo('The start date for the positions is August 2022.', day)).toBe(true);
+    expect(startedLongAgo('Start date: January 5, 2027', day)).toBe(false);
+    expect(startedLongAgo('Start Date: November 2026', day)).toBe(false);
+    expect(startedLongAgo('We began in March 2019.', day)).toBe(false);
+  });
+  it('a job only the staff may have, said in the text', () => {
+    expect(staffOnly('Track Maintainer', 'An eligibility list for the next 6 months.\nInternal Applicants ONLY\nA record check follows.')).toBe(true);
+    expect(staffOnly('Court Supervisor', '*THIS RECRUITMENT IS OPEN ONLY TO CURRENT COUNTY CLERK OF SUPERIOR COURT STAFF*')).toBe(true);
+    expect(staffOnly('Referral Specialist', '**Eligible for Internal Applicants only** We are looking for people.')).toBe(true);
+    expect(staffOnly('Recruiter', 'You help internal candidates only when asked.')).toBe(false);
+  });
 });

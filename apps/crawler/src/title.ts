@@ -30,7 +30,7 @@ function calm(word: string, first: boolean, place: boolean): string {
 }
 
 /** A title with no small letters, in normal case. One short word may be an acronym, so it stays. */
-function calmCaps(title: string): string {
+export function calmCaps(title: string): string {
   const words = title.match(/[A-Z]+/g) ?? [];
   // "DISTRICT MANAGER in CULLMAN AL"
   if (/\p{Ll}/u.test(title.replace(/\b(?:in|of|and|or|at|the|to|for|with)\b/g, '')) || /[^\x00-\x7F–—’‘“”•·]/.test(title) || words.filter((w) => w.length > 3).length < 1 || title.length < 8) return title;
@@ -87,6 +87,22 @@ const FOUR_FIRST = /^(?!10(?:31|40|99)\b|(?:19|20)\d\d\b)\d{4}\s+(?=\p{Lu}[\p{L}
 const STORE_BEFORE_PLACE = /(?<!\b[A-Z]{2})\s+0\d{4}(?=\s+\p{Lu}\p{L})|\s*-?\s*\d{4,6}#$/u;
 /** "General Manager6013": a store's number run into the last word. */
 const GLUED = /(?<=\p{Ll}{3})\d{4,6}$/u;
+/** "Job ID: 1350556", "Technical Writer - 26-038", "Janitor (41-00)" but not the school year "(27-28)", "202701_Handyman", "Podcast VA" under "P-CPT-0024". */
+const JOB_ID = /\s*(?:[-–—|(]\s*)?\bjob id\s*[:#]\s*#?\d{4,}\)?/i;
+const YEAR_DASH = /\s*(?:[-–—,]\s*)?(?:(?<=[-–—,]\s?)(\d\d)-(\d{3})\b|\((\d\d)-(\d\d)\)\s*$)/;
+const FIRST_CODE = /^\s*(?:20\d{4}_|[A-Z]{1,4}-CPT-\d{3,6}\s+)(?=\p{L})/u;
+/** "Sales Consultant_2MA", "Hourly Technician_2 (West)". */
+const UNDER_CODE = /(?<=\p{L})_[A-Z]{0,2}\d{1,4}[A-Z]{0,2}(?=$|\s|,)/gu;
+const withoutCodes = (t: string) =>
+  t
+    .replace(/\\(?=['"])/g, '')
+    .replace(/\s*[│┃]\s*/g, ' | ')
+    .replace(JOB_ID, '')
+    .replace(FIRST_CODE, '')
+    .replace(YEAR_DASH, (all: string, _a, _b, from?: string, to?: string) => (from && Number(to) === Number(from) + 1 ? all : ''))
+    .replace(UNDER_CODE, '')
+    .replace(/(?<=\p{L}{2,}|\))_\s?(?=\p{L}{2})/gu, ' - ')
+    .replace(/^\{template[^}]*\}\s*/i, '');
 /** Emoji anywhere, and stars and lines around the words. */
 const EMOJI = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\u{FE0F}|\u{FE0F}|\u{200D}|\u{200B}|[★☆●►▶⋮✨])+/gu;
 const BEFORE = /^(?:[\s_~=|•·!<>«»]|[-–—:,.](?=\s))+/;
@@ -99,6 +115,7 @@ export function tidyTitle(raw: string): string {
   // "Copy of": left by the job system when someone started from an older posting.
   // "Michigan: Forklift Operator MI-->3rd Shift", "Sales Manager_Austin, TX", "Swim Instructor - Palm Harbor^"
   let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
+  t = withoutCodes(t);
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
   const chain = CHAIN_STORE.exec(t);
   if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;

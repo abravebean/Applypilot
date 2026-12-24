@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Job titles you can read**: "Caregiver Needed!" is now "Caregiver", and "Willing to Train!" or "NEW Gym Opening!" no longer fill the title. Pay written only in a title now shows as pay.
+- **Fewer leftovers**: jobs that started long ago or are only for current staff are out.
 - **Know who you're applying to**: about 1,500 jobs from recruiters who don't name the employer now say so, and 300 that copy the employer's own posting are gone.
 - **Better categories**: about 7,000 jobs moved to the category they belong in.
 - **Clearer places**: "USA - Portland, OR" and "New York Office, New York" read as plain towns, and more jobs abroad leave the US list.

@@ -5,7 +5,7 @@
 
 /** "New York – Job Pool", "Literacy Coach (Accepting Interest Only)", "Reverse Engineer – FUTURE NEED"; not a "Talent Network Manager". */
 const POOL_TITLE =
-  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b|^future (?:[\w&]+ ){1,5}(?:opportunities|openings)\s*$/i;
+  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\bfor pooling\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b|^future (?:[\w&]+ ){1,5}(?:opportunities|openings)\s*$/i;
 
 /** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary"; and what is no job at all: a scholarship, an "Options 201 Course", a seat on a city's "Trails Advisory Committee". */
 const TAKEN_TITLE =
@@ -42,7 +42,7 @@ const ENDS_INTERNAL = /[-–—(]\s*internal\s*\)?\s*$/i;
 /** "Account Manager - Internal" works on the inside, and anyone may apply. */
 const WORKS_INSIDE = /\b(?:sales|accounts?|wholesal\w*|recruit\w*|audit\w*|comm\w*|consult\w*|market\w*|support|engineer\w*|developer|design\w*|product|counsel|events?)\b/i;
 const STAFF_TEXT = new RegExp(
-  String.raw`\b(?:(?:this )?(?:\w+ )?${JOB}(?: is| are)?|this|(?<=^|[*.!\n]\s*)open) (?:is |are )?(?:only )?(?:(?:for|to|open to)|posted for\b[^.\n]{0,40}\b(?:internal|by)) (?:all )?(?:current|existing|returning) (?:(?!and |or |external |college |students? )[\w'’]+ ){0,5}(?:employees?|staff|team members|associates) only\b|\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\b(?:do not|don['’]?t) want this job going out\b|\bplease upload (?:walk-in )?candidates?\b|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b`,
+  String.raw`\b(?:(?:this )?(?:\w+ )?${JOB}(?: is| are)?|this|(?<=^|[*.!\n]\s*)open) (?:is |are )?(?:only )?(?:(?:for|to|open to)|posted for\b[^.\n]{0,40}\b(?:internal|by)) (?:all )?(?:current|existing|returning) (?:(?!and |or |external |college |students? )[\w'’]+ ){0,5}(?:employees?|staff|team members|associates) only\b|\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\b(?:do not|don['’]?t) want this job going out\b|\bplease upload (?:walk-in )?candidates?\b|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b|(?<=^|\n)\W*(?:this (?:job|position|role) is )?(?:eligible for )?internal (?:applicants?|candidates?|employees) only\b|\bopen only to (?:all )?(?:current|internal|existing) (?:(?!and |or |external |college |students? )[\w'’]+ ){0,9}(?:employees?|staff|team members)\b`,
   'i',
 );
 
@@ -127,6 +127,17 @@ export function deadlinePassed(description: string, posted: string | null, today
   const last = deadlineOf(description, posted?.slice(0, 10));
   if (!last || last >= today) return false;
   return posted ? last >= posted.slice(0, 10) : (Date.parse(today) - Date.parse(last)) / DAY <= LONG_AGO;
+}
+
+/** "Start Date: June 2022", "The start date for the positions is August 2022". */
+const START_DATE = /\bstart date(?:s)?(?: (?:for|of) (?:the|this) \w+)?(?: is| will be)?\s*:?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?)?,? (20\d\d)\b/i;
+/** The job began half a year ago or more, so the posting is a leftover. */
+export function startedLongAgo(description: string, today: string): boolean {
+  if (!/start date/i.test(description)) return false;
+  const said = START_DATE.exec(plainOf(description));
+  if (!said) return false;
+  const months = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - (Number(said[2]) * 12 + MONTHS.indexOf(said[1]!.toLowerCase()) + 1);
+  return months >= 6;
 }
 
 const EVENT = /\b(?:(?:hiring|job|career|recruit(?:ing|ment)) (?:event|fair|day|party|expo)|open house|open interviews?)\b/i;
