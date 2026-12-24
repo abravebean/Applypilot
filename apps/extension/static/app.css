@@ -31,3 +31,8 @@ body.setup-mode .sidebar nav { display: none; }
 .pay { color: var(--text); }
 .search-summary { margin-bottom: 12px; font-size: 14px; }
 .feedback-link { display: block; margin-bottom: 8px; font-weight: 600; color: var(--accent); text-decoration: none; } .feedback-link:hover { text-decoration: underline; }
+.sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.btn { position: relative; } label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul.plain li[data-sent-row] { padding: 8px 0; border-top: 1px solid var(--border); }
+[data-sent-row] summary { cursor: pointer; overflow-wrap: anywhere; }
+.sent { margin: 10px 0; } .sent dt { color: var(--text-2); font-size: 13px; } .sent dd { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }

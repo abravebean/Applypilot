@@ -94,6 +94,57 @@ describe('your resume: quick fixes, edit, download', () => {
     await clean();
   });
 
+  it('the resume check shows three at a time, adds skills from their own lines, and a skipped fix stays away', async () => {
+    const { page, requests, clean } = await open(browser, '/resume/', 'phone');
+    const before = requests.length;
+    await page.click('#start');
+    await page.fill('input[name="name"]', 'Jordan Reyes');
+    await page.fill('input[name="email"]', 'jordan@example.com');
+    await page.fill('input[name="title-0"]', 'Office Assistant');
+    await page.fill('input[name="company-0"]', 'Corner Clinic');
+    await page.fill('textarea[name="did-0"]', 'Responsible for the front desk\nRecieved 30 calls a day\nTracked supplies in Excel');
+    await page.fill('input[name="start-0"]', '2022-03');
+    await page.check('input[name="now-0"]');
+    await page.fill('input[name="skills"]', 'Filing');
+    await page.click('button:has-text("Next: check it")');
+    await page.waitForSelector('#review');
+    expect(await page.locator('#fixes').textContent()).toBe('Resume check: 3 quick fixes');
+    expect(await tips(page)).toEqual([
+      'Add your phone number. Many employers call.',
+      'Recieved 30 calls a dayCheck the spelling: “Recieved” is usually “Received”.',
+      'Your jobs mention Excel, but your skills list doesn’t.',
+    ]);
+    expect(await page.locator('#tips-more').textContent()).toBe('3 more after these. ');
+    expect(await a11y(page)).toEqual([]);
+    expect(await overflowsX(page)).toBe(false);
+    // Skipping one brings the next, for good, until it is asked back.
+    await page.click('[data-skip="phone"]');
+    expect((await tips(page)).at(-1)).toBe('Responsible for the front deskStart with what you did, not with your duties.');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('fixes');
+    expect(await page.locator('#tips-more').textContent()).toBe('2 more after these. Show 1 skipped');
+    await page.click('#tips-back');
+    expect((await tips(page))[0]).toBe('Add your phone number. Many employers call.');
+    // The skill goes in the box for them to see; it is on the resume only once they press Done.
+    await page.click('.tip:has-text("Excel")');
+    await page.waitForSelector('#start-form');
+    expect(await page.inputValue('input[name="skills"]')).toBe('Filing, Excel');
+    expect(await page.locator('#added').textContent()).toBe('Added at the end: Excel. Take out any you don’t want, then save.');
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('name'))).toBe('skills');
+    await page.click('#back');
+    await page.waitForSelector('#review');
+    expect((await tips(page)).some((t) => t.includes('Excel'))).toBe(true);
+    await page.click('.tip:has-text("Excel")');
+    await page.click('button:has-text("Done")');
+    await page.waitForSelector('#review');
+    expect((await tips(page)).some((t) => t.includes('Excel'))).toBe(false);
+    expect(await page.locator('#skills').textContent()).toContain('Excel');
+    // With all that can be skipped skipped, it says so rather than "looks good".
+    while (await page.locator('.tip-skip').count()) await page.locator('.tip-skip').first().click();
+    expect(await page.locator('#kit-ok').textContent()).toMatch(/^✓ Nothing left to fix\. Show \d skipped$/);
+    expect(requests.slice(before).every((u) => u.startsWith(base()))).toBe(true);
+    await clean();
+  });
+
   it('downloads the whole resume as a PDF that a resume reader can read back, made in the browser', async () => {
     const { page, requests, clean } = await open(browser, '/resume/');
     await startResume(page);

@@ -96,7 +96,9 @@ describe('extension, end to end', () => {
     await shot('fill-ready');
     expect(boards.calls).toEqual([]);
     const stored = await page.evaluate(() => chrome.storage.local.get(null));
-    expect(Object.keys(stored).sort()).toEqual(['setup']);
+    // Her resume file as she chose it is kept too, so Fill can attach her own instead of one made for a job.
+    expect(Object.keys(stored).sort()).toEqual(['ownResume', 'setup']);
+    expect((stored as { ownResume: { name: string } }).ownResume.name).toBe('maria-lopez-rn.pdf');
     // Nothing she wasn't asked is assumed.
     expect((stored as { setup: { answers: object } }).setup.answers).toEqual({ authorizedToWorkInUs: true, requiresSponsorship: false, salaryUsd: null, hourlyUsd: null, howDidYouHear: null, arrangements: [], consentDataProcessing: false });
   });
@@ -156,8 +158,69 @@ describe('extension, end to end', () => {
     await form.locator('#first_name').focus();
     await form.getByText('spelling: “definately” → “definitely”').waitFor();
     expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    // This page says nothing about the job, so her own file went in, and the panel says so.
+    await form.getByText('Your own resume: maria-lopez-rn.pdf').waitFor();
+    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.size)).toBe(readFileSync('tests/fixtures/maria-lopez-rn.pdf').length);
     await form.close();
   });
+
+  it('makes a resume for a job she found herself, keeps a copy of what she sent, and deletes it when she says', async () => {
+    const posting = readFileSync(resolve('tests/fixtures/posting-and-form.html'), 'utf8').replace(/<script src="[^"]+_guard\.js"><\/script>/, `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
+    expect(posting).not.toContain('_guard.js');
+    // The posting is on its own page; the form is the page under it.
+    const formOnly = posting.replace(/<div class="job__description">[\s\S]*?<\/div>/, '');
+    const asked: string[] = [];
+    await ctx.route('https://job-boards.greenhouse.io/harborclinic/jobs/4412', (r) => (asked.push(r.request().headers()['cookie'] ?? ''), r.fulfill({ contentType: 'text/html', body: posting })));
+    await ctx.route('https://job-boards.greenhouse.io/harborclinic/jobs/4412/apply', (r) => r.fulfill({ contentType: 'text/html', body: formOnly }));
+    await ctx.addCookies([{ name: 'session', value: 'hers', url: 'https://job-boards.greenhouse.io/' }]);
+    const form = await ctx.newPage();
+    form.on('pageerror', (e) => errors.push(e.message));
+    await form.goto('https://job-boards.greenhouse.io/harborclinic/jobs/4412/apply');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByText('Resume made for this job: Night Nurse, Telemetry').waitFor();
+    if (SHOTS) await form.screenshot({ path: join(SHOTS, 'resume-made.png') });
+    expect(asked).toEqual(['']); // one request for the posting, without her cookies
+    const made = await form.$eval('#resume', async (i: HTMLInputElement) => ({ name: i.files![0]!.name, type: i.files![0]!.type, head: (await i.files![0]!.text()).slice(0, 5) }));
+    expect(made).toEqual({ name: 'Maria_Lopez_Resume.pdf', type: 'application/pdf', head: '%PDF-' });
+    await form.getByRole('button', { name: 'Use my own instead' }).click();
+    await form.getByText('Your own resume: maria-lopez-rn.pdf').waitFor();
+    await form.getByRole('button', { name: 'Use one made for this job' }).click();
+    await form.getByText('Resume made for this job').waitFor();
+    expect(await form.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    expect(((await page.evaluate(() => chrome.storage.local.get('sent'))) as { sent?: unknown[] }).sent).toBeUndefined();
+    await form.click('#submit_app');
+    await expect.poll(async () => ((await page.evaluate(() => chrome.storage.local.get('sent'))) as { sent?: unknown[] }).sent?.length).toBe(1);
+    await form.close();
+    await page.bringToFront();
+    await page.reload();
+    const card = page.locator('[data-sent]');
+    await card.getByText('Night Nurse, Telemetry · Harbor Clinic').click();
+    expect(await card.locator('dl').innerText()).toMatch(/First Name\s+Maria\s+Last Name\s+Lopez\s+Email\s+maria\.lopez@example\.com\s+Resume\/CV\s+Maria_Lopez_Resume\.pdf/);
+    expect(await card.textContent()).toContain('Resume: Maria_Lopez_Resume.pdf, made for this job');
+    if (SHOTS) await card.screenshot({ path: join(SHOTS, 'sent-answers.png') });
+    if (SHOTS) await page.locator('[data-attach]').screenshot({ path: join(SHOTS, 'resume-choice.png') });
+    // Her choice of resume for every form, on the same page.
+    await page.check('[data-attach] [value=own]');
+    await page.getByText('Fill attaches your own file').waitFor();
+    await page.check('[data-attach] [value=made]');
+    page.once('dialog', (d) => void d.accept());
+    await card.getByRole('button', { name: 'Delete: Night Nurse, Telemetry · Harbor Clinic' }).click();
+    await card.getByText('None yet.').waitFor();
+    expect(((await page.evaluate(() => chrome.storage.local.get('sent'))) as { sent: unknown[] }).sent).toEqual([]);
+    // Turned off: the next form she sends leaves no copy.
+    await card.getByLabel('Save a copy when I press Submit').uncheck();
+    await page.getByText('No copies will be saved').waitFor();
+    const again = await ctx.newPage();
+    await again.goto('https://job-boards.greenhouse.io/harborclinic/jobs/4412/apply');
+    await again.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await again.getByText('Ready for your review').waitFor();
+    await again.click('#submit_app');
+    await again.waitForTimeout(600);
+    await again.close();
+    expect(((await page.evaluate(() => chrome.storage.local.get('sent'))) as { sent: unknown[] }).sent).toEqual([]);
+    await card.getByLabel('Save a copy when I press Submit').check();
+    await page.getByText('A copy is saved when you press Submit').waitFor();
+  }, 60_000);
 
   it('goes on by itself on the next page of a form that loads each page anew, and not on another job', async () => {
     const boxes = [

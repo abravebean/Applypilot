@@ -884,8 +884,12 @@ details.report summary::-webkit-details-marker { display: none; }
 .kit #kit-note { margin: 8px 0 0; } .kit #kit-note:empty { display: none; }
 .kit-fix { font-size: 15px; margin: 14px 0 6px; }
 .kit #kit-ok { margin: 12px 0 0; }
-.tips { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.tip { width: 100%; text-align: left; font: 14px/1.4 var(--sans); padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.tips { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; counter-reset: fix; }
+.tips li { display: flex; align-items: center; gap: 4px; counter-increment: fix; }
+.tips li::before { content: counter(fix); flex: none; width: 22px; font-weight: 700; color: var(--accent); }
+.tip-skip { flex: none; min-width: 44px; min-height: 44px; }
+#fixes:focus { outline: none; }
+.tip { flex: 1; min-width: 0; min-height: 44px; text-align: left; font: 14px/1.4 var(--sans); padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 .tip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .tip q { font-style: italic; color: var(--ink-2); }
 /* My jobs: what just changed (with Undo), the folded "Not selected" group, and a later stage shown on the job page. */
