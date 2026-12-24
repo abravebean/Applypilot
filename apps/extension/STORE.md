@@ -39,6 +39,8 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 >
 > FORMS FILLED FOR YOU TO CHECK
 > • On Greenhouse, Lever and Ashby application forms, press “Fill with ApplyPilot”. Allow it, and the button also shows on Workday, BambooHR, iCIMS and other job sites.
+> • In a hurry? Turn on “fill as soon as I open one” for the sites you choose, and forms there fill when you reach them.
+> • Page closed or crashed? Open the form again and press “Put back my answers”.
 > • Long forms like Workday: press Fill once. Each time you press Next, the new page is filled too.
 > • On any other form, click the ApplyPilot icon and press “Fill this form”.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
@@ -62,7 +64,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 0. `docs/store/0-scan.png`: “Scan any job posting against your resume”
 1. `docs/store/1-form-filled.png`: “The company's form filled for you to check. ApplyPilot never submits.”
 2. `docs/store/2-resume-read.png`: “Set up from your resume, read in your browser”
-3. `docs/store/3-answers.png`: “Answer common questions once. ‘Leave for me’ keeps one for you.”
+3. `docs/store/3-answers.png`: “Confirm five things to start. Answer more only if you want to.”
 
 **Small promo tile (440×280):** `docs/store/promo-small-440x280.png`
 **Marquee (1400×560, optional):** `docs/store/promo-marquee-1400x560.png`
@@ -81,18 +83,18 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 
 | Permission | Why |
 |---|---|
-| `storage` | Keeps the person's resume, answers (with those they give on a form after pressing Fill, which they can change, remove or turn off), the jobs they sent from the website and the applications they recorded, on their computer. |
+| `storage` | Keeps the person's resume, answers (with those they give on a form after pressing Fill, which they can change, remove or turn off), what they typed on an unfinished form for two weeks so a closed page can be put back (never ID numbers, health or demographics), the sites where they turned on filling by itself, the jobs they sent from the website and the applications they recorded, on their computer. |
 | `activeTab`, `scripting` | When the person presses Analyze job description in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). When the person presses Fill this form there, adds the form filler to the current tab and fills the application form from their answers; it never submits. Nothing runs on a page until they press one of them. |
-| Optional hosts (Workday, BambooHR, iCIMS and other application systems; the full list is in the manifest) | Asked for only when the person presses “Show the Fill button on job sites”. Adds the same “Fill with ApplyPilot” button to application forms there. Nothing is filled until the person presses it, and it never submits. The Fill page gives the access back. |
+| Optional hosts (Workday, BambooHR, iCIMS and other application systems; the full list is in the manifest) | Asked for only when the person presses “Show the Fill button on job sites”. Adds the same “Fill with ApplyPilot” button to application forms there. Nothing is filled until the person presses it, or turns on “fill as soon as I open one” for that site (off by default). It never submits. The Fill page gives the access back. |
 | Host `applypilot.kevinvtran.dev` | Reads the public file of a job the person pressed “Fill with extension” on, and shows that button on the website's job pages. |
-| Content script on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com` | Adds the “Fill with ApplyPilot” button to application forms. Nothing is filled until the person presses it, and it never submits. |
+| Content script on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com` | Adds the “Fill with ApplyPilot” button to application forms. Nothing is filled until the person presses it, or turns on “fill as soon as I open one” for that site (off by default). It never submits. |
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the CSP is `script-src 'self'`.)
 
 **Data usage.** What to tick, and why:
 
 - **Personally identifiable information: yes.** The resume and setup hold name, email, phone, address (street and ZIP are optional) and links.
-  They are stored only on the device and typed into an employer's form only when the person presses Fill.
+  They are stored only on the device and typed into an employer's form only when the person presses Fill, or on a site where they turned on filling by itself.
 - **Location: yes** (address, city and state, typed into application forms that ask).
 - **Website content: yes, to be safe.** It reads the job posting when the person asks for a scan, and application forms
   to fill them; all of it stays on the device.

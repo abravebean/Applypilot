@@ -79,22 +79,17 @@ describe('extension, end to end', () => {
     expect(await page.inputValue('[name=email]')).toBe('maria.lopez@example.com');
     expect(await page.textContent('.resume-preview')).toMatch(/Epic EHR/);
     expect(await page.$('[name=titles]')).toBeNull(); // the extension doesn't look for jobs
+    // Five things to confirm, and nothing else in the way: what was read is folded up.
+    expect(await page.locator('.five h3').allTextContents()).toEqual(['1Legal name', '2Email', '3Phone', '4Where you live', '5Working in the US']);
+    expect(await page.locator('[data-read]').getAttribute('open')).toBeNull();
+    expect(await page.$('[name=over18]')).toBeNull();
     await shot('resume-read');
+  });
+
+  it('is ready to fill after those five, without looking for jobs', async () => {
+    await page.check('[name=authorized][value=yes]');
+    await page.check('[name=sponsorship][value=no]');
     await page.click('form[data-wiz="2"] button[type=submit]');
-  });
-
-  it('asks only what she can answer', async () => {
-    await page.waitForSelector('form[data-wiz="3"]');
-    expect(await page.textContent('form[data-wiz="3"] button[type=submit]')).toBe('Finish setup');
-    for (const [k, v] of [['authorized', 'yes'], ['sponsorship', 'no'], ['over18', 'yes'], ['relative', 'no'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[name=${k}][value=${v}]`);
-    await page.check('[name=arr][value=onsite]');
-    await page.fill('[name=nearby]', 'Fort Worth, Shreveport LA');
-    await page.check('[name=consent]');
-    await shot('answers');
-    await page.click('form[data-wiz="3"] button[type=submit]');
-  });
-
-  it('finishes setup in three steps and shows the Fill page, without looking for jobs', async () => {
     await page.waitForSelector('text=Ready to fill');
     expect(await page.textContent('#view')).toMatch(/Filling as Maria Lopez/);
     expect(await page.getAttribute('a:has-text("Find jobs on the ApplyPilot website")', 'href')).toBe('https://applypilot.kevinvtran.dev/');
@@ -102,16 +97,22 @@ describe('extension, end to end', () => {
     expect(boards.calls).toEqual([]);
     const stored = await page.evaluate(() => chrome.storage.local.get(null));
     expect(Object.keys(stored).sort()).toEqual(['setup']);
+    // Nothing she wasn't asked is assumed.
+    expect((stored as { setup: { answers: object } }).setup.answers).toEqual({ authorizedToWorkInUs: true, requiresSponsorship: false, salaryUsd: null, hourlyUsd: null, howDidYouHear: null, arrangements: [], consentDataProcessing: false });
   });
 
   it('changes an answer on the Fill page without redoing setup', async () => {
     // Optional questions start as "Leave for me": nothing is guessed until she answers.
     expect(await page.isChecked('[data-answers] [name=clearance][value=""]')).toBe(true);
-    expect(await page.isChecked('[data-answers] [name=relative][value=no]')).toBe(true);
+    expect(await page.isChecked('[data-answers] [name=relative][value=""]')).toBe(true);
+    await page.click('[data-more]');
+    for (const [k, v] of [['over18', 'yes'], ['relative', 'no'], ['background', 'yes'], ['relocate', 'no']] as const) await page.check(`[data-answers] [name=${k}][value=${v}]`);
+    await page.check('[data-answers] [name=arr][value=onsite]');
+    await page.fill('[data-answers] [name=notice]', '2');
+    await page.check('[data-answers] [name=consent]');
     await page.check('[data-answers] [name=clearance][value=no]');
     await page.check('[data-answers] [name=license][value=yes]');
-    expect(await page.inputValue('[data-answers] [name=nearby]')).toBe('Fort Worth; Shreveport, LA');
-    await page.fill('[data-answers] [name=nearby]', 'Fort Worth; Shreveport, LA; Plano');
+    await page.fill('[data-answers] [name=nearby]', 'Fort Worth, Shreveport LA; Plano');
     // Her address, a new phone and hourly pay go in here too.
     expect(await page.inputValue('[data-answers] [name=email]')).toBe('maria.lopez@example.com');
     for (const [k, v] of [['street', '12 Sample St'], ['zip', '80202'], ['phone', '303-555-0142'], ['salary', '38.5']] as const) await page.fill(`[data-answers] [name=${k}]`, v);
@@ -182,6 +183,70 @@ describe('extension, end to end', () => {
     expect(await other.inputValue('#first_name')).toBe('');
     await Promise.all([form.close(), other.close()]);
   }, 40_000);
+
+  it('fills a form by itself once she reaches it, only on a site she turned on, and never sends it', async () => {
+    const html = `<!doctype html><title>Nurse</title><h1>Nurse</h1><p style="height:3000px">About the job</p><form onsubmit="document.body.dataset.submitted='1';return false"><label for="first_name">First Name *</label><input id="first_name" required><label for="last_name">Last Name *</label><input id="last_name" required value="Lopez-Diaz"><button>Submit application</button></form>`;
+    await ctx.route(/job-boards\.greenhouse\.io\/denverhealth\/jobs\/(105|106)/, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const form = await ctx.newPage();
+    form.on('pageerror', (e) => errors.push(e.message));
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/105');
+    await form.locator('#first_name').scrollIntoViewIfNeeded();
+    await form.waitForTimeout(800);
+    expect(await form.inputValue('#first_name')).toBe(''); // off until she turns it on
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByLabel('Fill greenhouse.io forms as soon as I open one').check();
+    await form.getByText('Many sites upload your resume as soon as it is attached.').waitFor();
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/106');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).waitFor();
+    await form.waitForTimeout(800);
+    expect(await form.inputValue('#first_name')).toBe(''); // still reading about the job
+    await form.locator('#first_name').scrollIntoViewIfNeeded();
+    await form.getByText('Ready for your review').waitFor();
+    expect(await form.inputValue('#first_name')).toBe('Maria');
+    expect(await form.inputValue('#last_name')).toBe('Lopez-Diaz'); // already there: not hers to lose
+    expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await form.getByLabel('Fill greenhouse.io forms as soon as I open one').uncheck();
+    await expect.poll(async () => ((await page.evaluate(() => chrome.storage.local.get('prefs'))) as { prefs: { autoFillSites: string[] } }).prefs.autoFillSites).toEqual([]);
+    await form.close();
+  }, 30_000);
+
+  it('puts back what she typed when the page is closed before she sent it', async () => {
+    const html = `<!doctype html><title>Nurse</title><h1>Nurse</h1><form><label for="first_name">First Name *</label><input id="first_name" required><label for="last_name">Last Name *</label><input id="last_name" required>
+      <label for="why">Tell us about a hard shift *</label><textarea id="why" required></textarea><label for="bird">Favorite bird *</label><select id="bird" required><option value="">Select</option><option>Owl</option><option>Wren</option></select>
+      <label for="ssn">Social Security number *</label><input id="ssn" required><button>Submit application</button></form>`;
+    await ctx.route(/job-boards\.greenhouse\.io\/denverhealth\/jobs\/(107|108)/, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const first = await ctx.newPage();
+    await first.goto('https://job-boards.greenhouse.io/denverhealth/jobs/107');
+    await first.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await first.getByText('Ready for your review').waitFor();
+    await first.locator('#why').pressSequentially('A full unit and two call-outs.');
+    await first.locator('#bird').press('w'); // a real key: Chrome picks Wren
+    await first.locator('#first_name').fill('Mia');
+    await first.locator('#first_name').press('End');
+    await first.locator('#ssn').pressSequentially('123-45-6789');
+    await first.waitForTimeout(1100);
+    await first.close();
+    const places = JSON.stringify(await page.evaluate(() => chrome.storage.local.get('places')));
+    expect(places).toContain('two call-outs');
+    expect(places).not.toContain('6789');
+    // Another job's form knows nothing of it.
+    const other = await ctx.newPage();
+    await other.goto('https://job-boards.greenhouse.io/denverhealth/jobs/108');
+    await other.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await other.getByText('Ready for your review').waitFor();
+    expect(await other.inputValue('#why')).toBe('');
+    await other.close();
+    const again = await ctx.newPage();
+    again.on('pageerror', (e) => errors.push(e.message));
+    await again.goto('https://job-boards.greenhouse.io/denverhealth/jobs/107');
+    await again.getByRole('button', { name: 'Put back my answers' }).click();
+    await again.getByText(/Put back what you typed here before/).waitFor();
+    expect(await again.inputValue('#why')).toBe('A full unit and two call-outs.');
+    expect(await again.inputValue('#bird')).toBe('Wren');
+    expect(await again.inputValue('#first_name')).toBe('Mia');
+    expect(await again.inputValue('#last_name')).toBe('Lopez');
+    await again.close();
+  }, 30_000);
 
   it('the Fill button comes back when the page redraws itself after load (Greenhouse\'s React pages do)', async () => {
     const redraw = `<script>setTimeout(() => { document.documentElement.innerHTML = document.documentElement.innerHTML; document.body.dataset.redrawn = '1'; }, 1500)</script>`;
@@ -270,15 +335,14 @@ describe('extension, end to end', () => {
     expect(await page.inputValue('[name=end-0]')).toBe('2024');
     expect(await page.textContent('[data-education]')).toBe("On forms: School: State University · Degree: Bachelor's · Field of study: Nursing");
     expect(await page.inputValue('[name=summary]')).toBe(''); // optional, so setup must finish without one
-    await page.click('form[data-wiz="2"] button[type=submit]');
-    await page.waitForSelector('form[data-wiz="3"]');
     // A new resume keeps the answers she gave before.
     expect(await page.isChecked('[name=authorized][value=yes]')).toBe(true);
-    expect(await page.isChecked('[name=arr][value=onsite]')).toBe(true);
-    expect(await page.inputValue('[name=salary]')).toBe('38.5');
-    expect(await page.inputValue('[name=nearby]')).toBe('Fort Worth; Shreveport, LA; Plano');
-    await page.click('form[data-wiz="3"] button[type=submit]');
+    await page.click('form[data-wiz="2"] button[type=submit]');
     await page.waitForSelector('text=Ready to fill');
+    expect(await page.isChecked('[data-answers] [name=arr][value=onsite]')).toBe(true);
+    expect(await page.isChecked('[data-answers] [name=relative][value=no]')).toBe(true);
+    expect(await page.inputValue('[data-answers] [name=salary]')).toBe('38.5');
+    expect(await page.inputValue('[data-answers] [name=nearby]')).toBe('Fort Worth; Shreveport, LA; Plano');
     const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { master: { experience: Array<{ start: string }> }; location: object } };
     expect(setup.location).toMatchObject({ street: '12 Sample St', zip: '80202' });
     expect(setup.master.experience[0]!.start).toBe('2019');

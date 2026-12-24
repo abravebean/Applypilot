@@ -71,8 +71,10 @@ export interface Prefs {
   industries: string[];
   dailyAlert: boolean;
   rememberAnswers: boolean;
+  /** Sites (sites.ts fillSite) where a form is filled as soon as it opens. */
+  autoFillSites: string[];
 }
-export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true };
+export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true, autoFillSites: [] };
 
 export interface ResumeResult {
   ok: boolean;
@@ -95,7 +97,7 @@ export interface Application {
   history: Array<{ status: ApplicationStatus; at: string; note?: string }>;
 }
 
-export const KEYS = { setup: 'setup', jobs: 'jobs', resumes: 'resumes', applications: 'applications', feed: 'feedMeta', prefs: 'prefs', remembered: 'remembered' } as const;
+export const KEYS = { setup: 'setup', jobs: 'jobs', resumes: 'resumes', applications: 'applications', feed: 'feedMeta', prefs: 'prefs', remembered: 'remembered', places: 'places' } as const;
 /** The toolbar popup's resume scan keeps its own resume and added keywords. */
 export const SCAN_KEYS = { resume: 'scanResume', adds: 'scanAdds' } as const;
 

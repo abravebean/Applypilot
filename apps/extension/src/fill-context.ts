@@ -7,6 +7,7 @@ import { writeWhyHere } from '@applypilot/core/tailoring/why-here.ts';
 import { renderCoverLetterPdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { getConfig } from './profile.ts';
 import { getApplications, getJobs, getPrefs, KEYS, type KV, type StoredJob } from './store.ts';
+import { placeFor } from './places.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
 
 /**
@@ -86,6 +87,8 @@ export type FillPayload =
       remembered?: RememberedAnswers;
       /** Whether new answers are kept too (they can turn it off). */
       remember?: boolean;
+      /** What they typed on this very form before it closed. */
+      place?: Record<string, string> | null;
     };
 
 export function toBase64(bytes: Uint8Array): string {
@@ -164,5 +167,5 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
     }
   }
   if (!resume && made && formOfPosting(made.url, pageUrl)) resume = { name: made.name, base64: made.base64 };
-  return { ...base, appliedAt: null, resume, coverLetter, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, remember: (await getPrefs(kv)).rememberAnswers };
+  return { ...base, appliedAt: null, resume, coverLetter, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, remember: (await getPrefs(kv)).rememberAnswers, place: await placeFor(kv, pageUrl) };
 }
