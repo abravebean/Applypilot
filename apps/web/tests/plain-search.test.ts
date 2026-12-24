@@ -38,4 +38,10 @@ describe('when the filters are sure', () => {
   const sure = (t: string) => isSure(t, read(t)!);
   it.each(['part time jobs', 'no experience jobs chicago', '$20 an hour', 'nurse near Austin', 'remote accountant', 'jobs for teens', 'welder jobs in Ohio', 'nurse in TX part time', 'jobs Ohio'])('%s', (t) => expect(sure(t)).toBe(true));
   it.each(['contract administrator', 'temp agency recruiter', 'hybrid technician', 'remote sensing scientist', 'Texas Roadhouse server', 'tutor for high school students'])('not "%s"', (t) => expect(sure(t)).toBe(false));
+
+  it('“hiring immediately” is the newest postings; a hiring manager is a job', () => {
+    for (const t of ['jobs hiring immediately', 'now hiring', 'urgently hiring jobs', 'immediate start jobs']) expect([t, readPlain(t, [])]).toEqual([t, { q: '', posted: '7' }]);
+    expect(readPlain('warehouse jobs hiring now', [])).toBeNull(); // the job is what they asked for: none hidden by date
+    expect(readPlain('hiring manager', [])).toBeNull();
+  });
 });

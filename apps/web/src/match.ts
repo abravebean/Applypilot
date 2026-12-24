@@ -100,6 +100,8 @@ const SAME_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bcna\b/g, 'certified nursing assistant'],
   [/\blpn\b/g, 'licensed practical nurse'],
   [/\bhha\b/g, 'home health aide'],
+  [/\bsupply chain\b/g, 'supplychain'],
+  [/\breal estate\b/g, 'realestate'],
   [/\bqa\b/g, 'quality assurance'],
   [/\bauto\b/g, 'automotive'],
   [/\badmin\b/g, 'administrative'],
@@ -149,8 +151,8 @@ export function lacksLicense(job: Pick<Job, 'title' | 'field'>, p: MatchProfile)
   return LICENSED.some(([named, held]) => named.test(job.title) && ![...p.titles, ...p.skills].some((x) => held.test(x)));
 }
 
-/** Fields that hold many kinds of work: a cook and a hotel cleaner, a mechanic and a driver. Being in the same one says little. */
-const BROAD: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare', 'operations', 'engineering', 'admin']);
+/** Fields that hold many kinds of work: a cook and a hotel cleaner, a mechanic and a driver, a claims adjuster and a controller. Being in the same one says little. */
+const BROAD: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare', 'operations', 'engineering', 'admin', 'finance', 'data']);
 const SAME_FIELD = 0.6;
 const SAME_BROAD_FIELD = 0.35;
 const ADVANCED = /\b(crna|(nurse )?anesthetist|nurse practitioner|aprn|[a-z]*np|nurse midwife|physician assistant|pa-c)\b/i;
@@ -160,8 +162,8 @@ const ANY_WORK = new Set('technician tech worker specialist supervisor manager d
 const MOVES = new Set(['engineer', 'analyst']);
 /** What a title says the person is: "assistant" in "Production Assistant", "designer" in "Senior Designer, Wovens"; '' when it only names the place of work ("Security"). */
 const ROLES: ReadonlyArray<readonly [name: string, words: RegExp]> = [
-  ['expert', /\b(engineer|analyst|scientist|architect|administrator|consultant|advisor)s?$/],
-  ['boss', /\b(supervisor|manager|director|head|foreman|president|superintendent)s?$/],
+  ['expert', /\b(engineer|analyst|scientist|architect|administrator|consultant|advisor|adjuster|examiner|underwriter)s?$/],
+  ['boss', /\b(supervisor|manager|director|head|foreman|president|superintendent|executive)s?$/],
   ['helper', /\b(assistant|aide|helper|technician|tech|trainee)s?$/],
   ['staff', /\b(associate|clerk|attendant|officer|guard|worker|member|crew|handler|agent|representative|rep|cashier|operator)s?$/],
   ['desk', /\b(scheduler|receptionist|coder|biller|secretary)s?$/],
@@ -183,7 +185,7 @@ const TOPIC_ONLY = 0.5;
 const ANY_ROLE = /\b(administrative|office|clerical|data entry|front desk|customer service|customer support)\b/i;
 function topicOnly(mine: string, job: string): boolean {
   const [a, b] = [roleIn(mine), roleIn(job)];
-  if (a === b || !a || ANY_ROLE.test(mine)) return false;
+  if (a === b || !a || (a !== 'boss' && ANY_ROLE.test(mine))) return false;
   if (a !== 'expert' && a !== 'boss' && !b) return false;
   const [x, y] = [titleWords(mine).core, titleWords(job).core];
   return [...x].filter((w) => y.has(w) && !ANY_WORK.has(w)).length <= 1;
@@ -192,6 +194,9 @@ function topicOnly(mine: string, job: string): boolean {
 const CRAFT = new Set(['designer', 'architect', 'developer', 'writer', 'artist', 'teacher', 'instructor', 'coach']);
 const CRAFT_ONLY = 0.75;
 const craftOnly = (mine: Set<string>, job: Set<string>) => mine.size > 1 && ((s) => s.length === 1 && CRAFT.has(s[0]!))([...mine].filter((w) => job.has(w)));
+/** "Project Manager" for a construction project manager, "Cook" for a line cook: likely theirs, after the jobs that say so. */
+const KIND_UNSAID = 0.95;
+const kindUnsaid = (mine: Set<string>, job: Set<string>) => [...mine].some((w) => !job.has(w) && !ANY_WORK.has(w));
 
 function overlap(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
@@ -236,7 +241,7 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
     const mine = titleWords(t);
     const shared = Math.max(overlap(mine.all, job.core), overlap(mine.core, job.core));
     // A loose match is already low: only a real one is narrowed.
-    const apart = topicOnly(t, jobTitle) ? TOPIC_ONLY : craftOnly(mine.core, job.core) ? CRAFT_ONLY : 1;
+    const apart = topicOnly(t, jobTitle) ? TOPIC_ONLY : craftOnly(mine.core, job.core) ? CRAFT_ONLY : kindUnsaid(mine.core, job.all) ? KIND_UNSAID : 1;
     const named = shared > 0.4 ? shared * apart * narrowed(mine.all, job.core, elsewhere) : shared;
     best = Math.max(best, Math.max(named, overlap(mine.all, job.all) * AFTER_NAME * apart * (elsewhere ? OTHER_FIELD : 1)) * byOrder(i));
   }
