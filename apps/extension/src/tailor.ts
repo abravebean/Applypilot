@@ -19,4 +19,10 @@ export async function tailorJob(kv: KV, config: BotConfig, jobId: string, now = 
   return { ...result, pdf: fit.pdf };
 }
 
+/** The same resume for a posting read on a form's own page, for a job that isn't in the list. Null when it can't be built. */
+export async function tailorPosting(config: BotConfig, posting: { title: string; company: string; text: string }): Promise<Uint8Array | null> {
+  const fit = await tailorForJob(config, { title: posting.title, descriptionText: posting.text, company: posting.company }, renderResumePdf);
+  return fit.ok ? fit.pdf : null;
+}
+
 export { resumeFileName } from './resume-pdf.ts';
