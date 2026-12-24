@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormField } from '../src/apply/questions.ts';
-import { canRemember, MAX_REMEMBERED, remember, rememberedAnswer } from '../src/apply/remembered.ts';
+import { canRemember, forget, keepable, MAX_REMEMBERED, remember, rememberedAnswer } from '../src/apply/remembered.ts';
 
 const field = (label: string, over: Partial<FormField> = {}): FormField => ({ label, type: 'text', required: true, ...over });
 const saved = remember({}, [{ label: 'Do you own a car? *', value: 'Yes' }, { label: 'Typing speed (words per minute)', value: '80' }], new Date('2026-12-23'));
@@ -22,9 +22,27 @@ describe('remembered answers', () => {
     for (const q of ['Why do you want to work here?', 'Have you worked for our company before?', 'When can you begin working?', 'Desired salary in dollars', 'What is your gender identity?', 'Have you been convicted of a crime?', 'Date of birth', 'I certify this is true', 'Electronic signature', 'Who referred you?']) {
       expect(canRemember(field(q)), q).toBe(false);
     }
-    expect(canRemember(field('Tell your story', { type: 'textarea' }))).toBe(false);
     expect(canRemember(field('Do you own a car?', { type: 'checkbox' }))).toBe(false);
-    expect(remember({}, [{ label: 'Do you own a car?', value: ' ' }, { label: 'Do you own a car?', value: 'x'.repeat(201) }])).toEqual({});
+    expect(remember({}, [{ label: 'Do you own a car?', value: ' ' }, { label: 'Do you own a car?', value: 'x'.repeat(1501) }])).toEqual({});
+  });
+
+  it('keeps written answers, but none written for one employer, and no follow-up that needs its question', () => {
+    const q = 'Describe your experience with Excel';
+    expect(rememberedAnswer(field(q, { type: 'textarea' }), remember({}, [{ label: q, value: 'Budgets and pivot tables.' }]))).toMatchObject({ kind: 'text', value: 'Budgets and pivot tables.' });
+    expect(keepable(q, 'I would use it for your team')).toBe(false);
+    expect(keepable(q, 'I used it at Acme Foods', 'Acme Foods')).toBe(false);
+    expect(keepable('Do you eat at Acme Foods?', 'Yes', 'Acme Foods')).toBe(false);
+    expect(keepable(q, 'I am an acmeist', 'Acme')).toBe(true);
+    for (const f of ['If yes, please explain', 'Please specify', 'Cover letter', 'Additional information', 'Job title', 'Emergency contact name', 'Do you have children?', 'Driver’s license number', 'National ID number']) expect(canRemember(field(f)), f).toBe(false);
+  });
+
+  it('keeps no value that is private, whatever the question', () => {
+    for (const v of ['123-45-6789', '4111 1111 1111 1111', 'I prefer not to say', 'Decline to self-identify']) expect(keepable('Please answer this one thing', v), v).toBe(false);
+    for (const v of ['555-010-0100', 'Yes', '12 years']) expect(keepable('A plain question', v), v).toBe(true);
+  });
+
+  it('forgets one answer', () => {
+    expect(Object.keys(forget(saved, 'do you own a car'))).toEqual(['typing speed words per minute']);
   });
 
   it('a new answer replaces the old one, and the list stays within its limit', () => {

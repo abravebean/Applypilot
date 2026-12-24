@@ -5,7 +5,7 @@ import type { SourceName } from '@applypilot/core/discovery/types.ts';
 import { coverLetterFileName, writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
 import { renderCoverLetterPdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { getConfig } from './profile.ts';
-import { getApplications, getJobs, KEYS, type KV, type StoredJob } from './store.ts';
+import { getApplications, getJobs, getPrefs, KEYS, type KV, type StoredJob } from './store.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
 
 /**
@@ -81,8 +81,10 @@ export type FillPayload =
       appliedAt: string | null;
       resume: PayloadFile | null;
       coverLetter: { text: string; body: string; file: PayloadFile } | null;
-      /** Answers they asked to keep, from questions setup doesn't cover. */
+      /** Answers they gave on earlier forms to questions setup doesn't cover. */
       remembered?: RememberedAnswers;
+      /** Whether new answers are kept too (they can turn it off). */
+      remember?: boolean;
     };
 
 export function toBase64(bytes: Uint8Array): string {
@@ -159,5 +161,5 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
     }
   }
   if (!resume && made && formOfPosting(made.url, pageUrl)) resume = { name: made.name, base64: made.base64 };
-  return { ...base, appliedAt: null, resume, coverLetter, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {} };
+  return { ...base, appliedAt: null, resume, coverLetter, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, remember: (await getPrefs(kv)).rememberAnswers };
 }

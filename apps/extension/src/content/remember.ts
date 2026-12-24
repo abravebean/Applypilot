@@ -1,0 +1,145 @@
+import { OPTION_SELECTOR } from '@applypilot/core/apply/form-scan.ts';
+import { keepable, questionKey } from '@applypilot/core/apply/remembered.ts';
+import { personAnswer, type ToKeep } from '../filler/fill-form.ts';
+
+/**
+ * After Fill has run, keeps what the person answers to the questions their setup doesn't cover, so Fill can answer
+ * the same questions on the next form. The answers go to the extension's own storage; the panel lists each one with
+ * a way to forget it.
+ */
+export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-forget'; label: string };
+type Send = (msg: RememberMsg) => Promise<{ ok: boolean }>;
+
+let questions: ToKeep[] = [];
+let company: string | undefined;
+let send: Send | null = null;
+/** What was kept from this page, by question. */
+const kept = new Map<string, { label: string; value: string }>();
+/** Questions they pressed Forget on: not kept again from this page. */
+const forgotten = new Set<string>();
+let part: HTMLElement | null = null;
+let anyLeft = false;
+let failed = false;
+
+function save(): void {
+  if (!send) return;
+  const fresh = questions.flatMap((q) => {
+    const f = q.field;
+    const value = personAnswer(q);
+    const key = questionKey(f.label);
+    return value && !forgotten.has(key) && kept.get(key)?.value !== value && keepable(f.label, value, company) ? [{ label: f.label, value }] : [];
+  });
+  if (!fresh.length) return;
+  for (const a of fresh) kept.set(questionKey(a.label), a);
+  const undo = () => {
+    failed = true;
+    for (const a of fresh) if (kept.get(questionKey(a.label)) === a) kept.delete(questionKey(a.label));
+    draw();
+  };
+  send({ type: 'ap-remember', answers: fresh }).then((r) => {
+    if (!r?.ok) return undo();
+    failed = false;
+    draw();
+  }, undo);
+}
+
+let listening = false;
+let timer = 0;
+/** Reads answers when a box is left, a choice is made, or the page is about to change. */
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(save, 300); // pages show a choice a moment after the click
+  };
+  document.addEventListener('change', soon, true);
+  /** Next and Submit can clear the page at once, and the next page can reuse its boxes: read now, not later. */
+  const now = () => {
+    clearTimeout(timer);
+    save();
+  };
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.composedPath()[0];
+      // Pressing an answer: the page hasn't taken it yet.
+      if (target instanceof Element && target.closest(`${OPTION_SELECTOR}, [data-aab-id], label`)) soon();
+      else now();
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Enter') return;
+      const target = e.composedPath()[0];
+      // Enter picks from an open list, and sends the page from any other box.
+      if (target instanceof Element && target.closest(`${OPTION_SELECTOR}, [aria-expanded="true"]`)) soon();
+      else now();
+    },
+    true,
+  );
+  window.addEventListener('pagehide', save);
+}
+
+/** Before a page is filled: the last page's questions are done with, and its boxes may ask something else now. */
+export function stopKeeping(): void {
+  clearTimeout(timer);
+  questions = [];
+}
+
+/** Call after each Fill, with the questions its report says can be kept. */
+export function keepAnswers(ask: ToKeep[], via: Send, employer?: string): void {
+  questions = ask;
+  send = via;
+  company = employer;
+  listen();
+  save();
+}
+
+function draw(): void {
+  if (!part) return;
+  part.replaceChildren();
+  const say = (text: string) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    part!.append(p);
+  };
+  if (failed) say('Couldn’t save your last answer for next time. Reload this page to fix that.');
+  if (!kept.size) {
+    if (anyLeft && !failed) say('Answer the rest on the form. Fill remembers most answers for next time.');
+    return;
+  }
+  say('Remembered for next time:');
+  const ul = document.createElement('ul');
+  for (const [key, a] of kept) {
+    const li = document.createElement('li');
+    const forget = document.createElement('button');
+    forget.className = 'link';
+    forget.textContent = 'Forget';
+    forget.setAttribute('aria-label', `Forget: ${a.label}`);
+    forget.onclick = async () => {
+      const r = await send?.({ type: 'ap-forget', label: a.label }).catch(() => ({ ok: false }));
+      if (!r?.ok) {
+        forget.textContent = 'Couldn’t forget. Try again';
+        return;
+      }
+      forgotten.add(key);
+      kept.delete(key);
+      draw();
+    };
+    li.append(`${a.label}: ${a.value.length > 80 ? `${a.value.slice(0, 80)}…` : a.value} `, forget);
+    ul.append(li);
+  }
+  part.append(ul);
+}
+
+/** The panel's part about it, kept up to date while the panel is open. */
+export function rememberPart(questionsLeft: boolean): HTMLElement {
+  part = document.createElement('div');
+  part.setAttribute('aria-live', 'polite');
+  anyLeft = questionsLeft;
+  draw();
+  return part;
+}

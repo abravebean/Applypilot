@@ -1,11 +1,11 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
 import { cityList } from '@applypilot/core/onboard/setup.ts';
-import type { RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { keepable, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
-import { chromeKV, deleteAllData, KEYS, type KV, type Setup } from '../store.ts';
+import { chromeKV, deleteAllData, getPrefs, KEYS, setPrefs, type KV, type Setup } from '../store.ts';
 import { askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
@@ -274,6 +274,7 @@ async function wizardSubmit(form: HTMLFormElement) {
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
   const kept = Object.entries((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});
+  const remembering = (await getPrefs(kv)).rememberAnswers;
   const sitesOn = await jobSitesOn();
   title('Fill button', 'Your details for filling company application forms.');
   return `<div class="grid two-col">
@@ -312,13 +313,15 @@ async function viewSettings(): Promise<string> {
   </form>
   <div class="card card-pad" data-remembered>
     <div class="card-head"><h2>Remembered answers</h2></div>
+    <label class="check"><input type="checkbox" data-remember-on ${remembering ? 'checked' : ''}> Remember what I answer on forms</label>
     ${
       kept.length
-        ? `<p class="subtle">Filled only when a form asks the same question in the same words.</p><ul class="plain">${kept
-            .map(([k, r]) => `<li><b>${esc(r.label)}</b> ${esc(r.value)} <button class="btn btn-ghost" type="button" data-forget="${esc(k)}" aria-label="Remove: ${esc(r.label)}">Remove</button></li>`)
-            .join('')}</ul>`
-        : '<p class="subtle">None yet. When a form asks something not covered above, answer it there and press “Remember my answers”.</p>'
+        ? `<p class="subtle">Filled when a form asks the same question. Change one by typing over it.</p><ul class="plain">${kept
+            .map(([k, r]) => `<li class="kept"><label class="field"><span>${esc(r.label)}</span>${r.value.length > 60 ? `<textarea rows="3" data-kept="${esc(k)}">${esc(r.value)}</textarea>` : `<input data-kept="${esc(k)}" value="${esc(r.value)}">`}</label><button class="btn btn-ghost" type="button" data-forget="${esc(k)}" aria-label="Remove: ${esc(r.label)}">Remove</button></li>`)
+            .join('')}</ul>${kept.length > 1 ? '<button class="btn btn-ghost" type="button" data-forget-all>Remove all</button>' : ''}`
+        : '<p class="subtle">None yet. Press Fill on a form, answer what is left, and your answers show up here.</p>'
     }
+    <p class="subtle">Never kept: pay, health, race, gender, ID numbers, signatures, or answers about one company.</p>
   </div>`;
 }
 
@@ -376,7 +379,7 @@ async function render() {
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-sites]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites]');
   if (!t) return;
   const d = t.dataset;
   try {
@@ -389,6 +392,11 @@ document.addEventListener('click', async (e) => {
     } else if (d['forget'] !== undefined) {
       const { [d['forget']]: _, ...rest } = (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {};
       await kv.set(KEYS.remembered, rest);
+      await render();
+      toast('Removed');
+    } else if (d['forgetAll'] !== undefined) {
+      if (!confirm('Remove every remembered answer? This cannot be undone.')) return;
+      await kv.remove(KEYS.remembered);
       await render();
       toast('Removed');
     } else if (d['redoSetup'] !== undefined) {
@@ -420,6 +428,25 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('change', async (e) => {
   const t = e.target as HTMLElement;
   if (t.matches('#drop input[type=file]')) $('#drop-name')!.textContent = (t as HTMLInputElement).files?.[0]?.name ?? '';
+  if (t.matches('[data-remember-on]')) {
+    const on = (t as HTMLInputElement).checked;
+    await setPrefs(kv, { rememberAnswers: on });
+    toast(on ? 'Fill will remember new answers' : 'Fill won’t remember new answers');
+  }
+  const key = t.dataset['kept'];
+  if (key !== undefined) {
+    const box = t as HTMLInputElement;
+    const saved = (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {};
+    const old = saved[key];
+    if (!old) return;
+    if (!keepable(old.label, box.value)) {
+      toast(box.value.trim() ? 'That answer can’t be kept' : 'To delete it, press Remove', true);
+      box.value = old.value;
+      return;
+    }
+    await kv.set(KEYS.remembered, { ...saved, [key]: { ...old, value: box.value.trim(), at: new Date().toISOString() } });
+    toast('Saved');
+  }
 });
 for (const type of ['dragover', 'drop'] as const) {
   document.addEventListener(type, (e) => {
