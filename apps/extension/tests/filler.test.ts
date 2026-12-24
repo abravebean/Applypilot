@@ -217,6 +217,54 @@ describe('form filler on mock forms', () => {
     await page.close();
   }, 60_000);
 
+  it('presses Add on a Workday "My Experience" step and picks her school, certification, skills and website from its lists', async () => {
+    const withSite = structuredClone(ready);
+    withSite.config.profile.contact.portfolio_url = 'https://marialopez.example/nursing';
+    const page = await open('workday-experience.html', withSite);
+    const state = () =>
+      page.evaluate(() => {
+        const picked = (root: Element) => [...root.querySelectorAll('[data-automation-id="selectedItem"]')].map((p) => p.textContent);
+        const blocks = (id: string) => [...document.querySelectorAll(`#${id} > div`)];
+        return {
+          jobs: blocks('jobs').map((b) => (b.querySelector('input[name="jobTitle"]') as HTMLInputElement).value),
+          schools: blocks('schools').map((b) => [picked(b.querySelector('[data-automation-id="formField-schoolName"]')!), b.querySelector('button[id$="--degree"]')!.textContent, picked(b.querySelector('[data-automation-id="formField-fieldOfStudy"]')!), (b.querySelector('[id$="--gradeAverage"]') as HTMLInputElement).value]),
+          certs: blocks('certs').map((b) => [picked(b), (b.querySelector('[id$="--certificationNumber"]') as HTMLInputElement).value]),
+          langs: blocks('langs').length,
+          skills: picked(document.querySelector('[data-automation-id="formField-skills"]')!),
+          typed: [...document.querySelectorAll<HTMLInputElement>('[data-automation-id="searchBox"]')].map((i) => i.value).filter(Boolean),
+          sites: blocks('sites').map((b) => (b.querySelector('[id$="--url"]') as HTMLInputElement).value),
+          uploads: (window as unknown as { uploads?: string[] }).uploads ?? [],
+          deleted: (window as unknown as { deleted?: string[] }).deleted ?? [],
+          pressed: { ...document.body.dataset },
+        };
+      });
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 90_000 });
+    const got = await state();
+    if (process.env['SCREENSHOTS']) await page.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'workday-experience.png'), fullPage: true });
+    expect(got).toEqual({
+      jobs: ['Registered Nurse, Telemetry', 'Registered Nurse, Medical-Surgical'], // the site read them from her resume: not added again
+      schools: [[['Community College of Denver'], 'Associates', ['Nursing'], '']],
+      certs: [[['ACLS'], '']], // "BLS" and her RN license are not in the list by those names: no guess, no empty box left
+      langs: 0, // her resume names no language
+      skills: ['Telemetry Monitoring', 'IV Therapy', 'Wound Care'], // "Epic EHR" is not "Epic", and the lone "Pyxis MedStation Repair" is not her Pyxis: taken out again
+      typed: [],
+      sites: ['https://marialopez.example/nursing'],
+      uploads: [], // her resume is on the page already
+      deleted: ['cert', 'cert'],
+      pressed: {},
+    });
+    await page.getByText(/Skills: picked 3 of your resume’s 7/).waitFor({ timeout: 5_000 });
+    await page.getByText(/Languages: add yours/).waitFor({ timeout: 5_000 });
+    await page.getByText(/Certifications: Colorado RN License/).waitFor({ timeout: 5_000 });
+    if (process.env['SCREENSHOTS']) await page.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'workday-experience-panel.png') });
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 90_000 });
+    expect({ ...(await state()), deleted: got.deleted }).toEqual(got);
+    await page.close();
+  }, 200_000);
+
   it('leaves the jobs alone when one there is not on her resume', async () => {
     const page = await open('add-another.html', ready);
     await page.fill('#jobs .title', 'Lifeguard');

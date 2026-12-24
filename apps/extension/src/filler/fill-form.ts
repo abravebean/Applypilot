@@ -185,6 +185,7 @@ export function hasAnswer(field: ScannedField, files: FillInput['files']): boole
   const el = els[0];
   if (!el) return false;
   if (field.type === 'file') return Boolean(el.files?.length) || Object.values(files).some((f) => f && document.body.innerText.includes(f.name));
+  if (el.closest(PROMPT)) return promptChosen(el).length > 0;
   if (field.combobox) {
     const choice = comboChoice(el);
     // Half a search in an open list is not an answer.
@@ -204,6 +205,7 @@ export function shownAnswer(field: ScannedField, els: HTMLInputElement[]): strin
   const el = els[0];
   if (!el) return '';
   if (field.type === 'file') return [...(el.files ?? [])].map((f) => f.name).join(', ');
+  if (el.closest(PROMPT)) return promptChosen(el).join(', ');
   if (field.combobox) return (comboChoice(el) ?? el.value ?? '').trim();
   if (el instanceof HTMLSelectElement) return el.selectedIndex >= 0 ? el.selectedOptions[0]!.text.trim() : '';
   if (el instanceof HTMLButtonElement || el.type === 'radio' || el.type === 'checkbox') {
@@ -292,6 +294,107 @@ function press(el: HTMLElement): void {
 
 function escape(input: HTMLElement): void {
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
+/** Names of the files Fill attached on this page. */
+const attachedByFill = new Set<string>();
+/**
+ * A file the page already shows beside a file box, that Fill did not put there: Workday keeps the resume from its
+ * first step, and attaching one more would send two.
+ */
+export function fileThere(el: Element): string | null {
+  for (let box = el.parentElement, i = 0; box && i < 4 && !box.matches('form, main, body'); box = box.parentElement, i++) {
+    if (box.querySelectorAll('input[type="file"]').length > 1) break;
+    const name = /[\p{L}\p{N}][^\s/\\]*\.(pdf|docx?|rtf|odt)(?![\p{L}\p{N}])/iu.exec(box.textContent ?? '')?.[0];
+    if (name) return attachedByFill.has(name) ? null : name;
+  }
+  return null;
+}
+
+/** Workday's search-and-pick box: words typed in it count only once they are picked from its list. */
+export const PROMPT = '[data-automation-id="multiSelectContainer"]';
+const PROMPT_OPTION = '[data-automation-id="promptOption"], [data-automation-id="promptLeafNode"], [role="option"]';
+const PROMPT_CHOSEN = '[data-automation-id="selectedItem"], [data-automation-id="selectedItemList"] li';
+/** A name as lists write it: "The University of X" and "University of X" are one. */
+const listName = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim().replace(/^the /, '');
+/** What is picked in a search-and-pick box. */
+export function promptChosen(el: Element): string[] {
+  const box = el.closest(PROMPT);
+  const pills = box ? [...box.querySelectorAll<HTMLElement>(PROMPT_CHOSEN)] : [];
+  return pills.filter((p) => !pills.some((o) => o !== p && p.contains(o))).map((p) => p.getAttribute('data-automation-label') ?? textOf(p)).filter(Boolean);
+}
+
+async function unpick(el: Element, names: string[]): Promise<void> {
+  for (const pill of el.closest(PROMPT)?.querySelectorAll<HTMLElement>(PROMPT_CHOSEN) ?? []) {
+    if (!names.includes(pill.getAttribute('data-automation-label') ?? textOf(pill))) continue;
+    const off = pill.querySelector<HTMLElement>('[data-automation-id="DELETE_charm"], [aria-label^="delete" i], [aria-label^="remove" i]');
+    if (off) press(off);
+  }
+  await sleep(200);
+  const left = promptChosen(el).filter((c) => names.includes(c));
+  if (left.length) throw new Error(`the form picked “${left[0]}” by itself; change it if that’s wrong`);
+}
+
+/**
+ * Searches a search-and-pick box for a name and picks the choice that is that name, written the same way. The list
+ * shows on Enter. No such choice, or two of them: nothing is picked and the search is cleared, so the person picks.
+ * `names` are ways the resume writes the one thing. Returns the choice as the form names it.
+ */
+export async function pickFromPrompt(el: HTMLInputElement, names: string[], waits = 14): Promise<string> {
+  const want = names.map(listName).filter(Boolean);
+  const has = () => promptChosen(el).find((c) => want.includes(listName(c)));
+  const already = has();
+  if (already) return already;
+  const clear = () => {
+    if (el.value) setValue(el, '');
+    escape(el);
+  };
+  const before = promptChosen(el);
+  for (const name of names) {
+    el.focus();
+    setValue(el, name);
+    for (const type of ['keydown', 'keypress', 'keyup']) el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true, composed: true }));
+    const says = (o: HTMLElement) => o.getAttribute('data-automation-label') ?? textOf(o);
+    // What is picked already is drawn with the same marks as the list's choices.
+    const listed = () => deepAll<HTMLElement>(PROMPT_OPTION).filter((o) => o.getClientRects().length > 0 && !o.closest(PROMPT_CHOSEN));
+    const matching = () => listed().filter((o) => want.includes(listName(says(o)))).filter((o, _, all) => !all.some((x) => x !== o && o.contains(x)));
+    let hits: HTMLElement[] = [];
+    // Lists come in pieces, and the last search's may still show: wait for the name, or for a list that stopped changing.
+    for (let i = 0, seen = '', still = 0; i < waits && !hits.length && still < 4; i++) {
+      await sleep(150);
+      if (promptChosen(el).length !== before.length) break;
+      hits = matching();
+      const now = listed().map(says).join('|');
+      still = now && now === seen ? still + 1 : 0;
+      seen = now;
+    }
+    // A search with one result picks it by itself. Something else than the resume says is taken out again.
+    const added = promptChosen(el).filter((c) => !before.includes(c));
+    if (added.length) {
+      const right = has();
+      clear();
+      if (right) return right;
+      await unpick(el, added);
+      continue;
+    }
+    if (hits.length) {
+      await sleep(200);
+      hits = matching();
+    }
+    if (new Set(hits.map((o) => listName(says(o)))).size !== 1) {
+      clear();
+      continue;
+    }
+    const pick = hits[0]!;
+    const label = says(pick);
+    // A choice with a tick box of its own takes the click there.
+    press(pick.querySelector<HTMLElement>('input[type="checkbox"], input[type="radio"]') ?? pick);
+    for (let i = 0; i < 20 && !has(); i++) await sleep(100);
+    clear();
+    if (!has()) throw new Error('the list did not keep the choice');
+    return label;
+  }
+  throw new Error('it isn’t in this form’s list as your resume writes it; pick it yourself');
 }
 
 /** Opens a button's drop-down and waits for its choices. Some open on the press, some on the click, some on a key. */
@@ -404,7 +507,12 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
   const el = els[0];
   if (!el) throw new Error('field is gone');
   // Workday's search-and-pick lists drop typed words that weren't picked from the list.
-  if (el.closest('[data-automation-id="multiSelectContainer"]')) throw new Error('pick it from the list yourself');
+  if (el.closest(PROMPT)) {
+    if (answer.kind !== 'option' && answer.kind !== 'text') throw new Error('pick it from the list yourself');
+    if (promptChosen(el).length) return; // a choice is there: one more could push it out
+    await pickFromPrompt(el, [answer.value]);
+    return;
+  }
   if (field.menu) {
     if (answer.kind !== 'option' && answer.kind !== 'text') throw new Error('drop-down needs an option');
     const want = answer.value;
@@ -459,6 +567,7 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
       if (!file) throw new Error('no file to attach');
       const dt = new DataTransfer();
       dt.items.add(file);
+      attachedByFill.add(file.name);
       el.files = dt.files;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -584,6 +693,12 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   const fields = all.filter((f) => {
     if (inputsOf(f)[0]?.closest(SIGNED_ON)) return false;
     if (inputsOf(f)[0]?.closest(PAST)) return false;
+    const there = f.type === 'file' && inputsOf(f)[0] && !inputsOf(f)[0]!.files?.length ? fileThere(inputsOf(f)[0]!) : null;
+    if (there) {
+      report.kept.push(f.label);
+      markField(f, 'check', `already on the page: ${there}`);
+      return false;
+    }
     // A reference's or an emergency contact's name, phone and employer are not the person's.
     if (inputsOf(f)[0] && aboutSomeoneElse(inputsOf(f)[0]!) && !answeredByPerson(f)) {
       if (f.required && !hasAnswer(f, input.files)) forPerson(f, 'about someone else: only you know');
@@ -732,8 +847,8 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.fromEarlier = report.fromEarlier.filter((l) => l !== w.field.label);
     forPerson(w.field, 'the page changed what was filled in; check this one');
   }
-  if (sections.length) {
-    const s = await fillSections(sections);
+  {
+    const s = await fillSections(sections, input.ctx);
     report.filled.push(...s.filled);
     report.forYou.push(...s.forYou);
     report.notes.push(...s.notes);
@@ -745,7 +860,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   report.suggested = suggested.map((s) => ({ ...s, els: inputsOf(s.field) })).filter((s) => s.els.length > 0);
   report.marked = allMarks().map((m) => m.label);
   // Added jobs and schools are part of this page, not the next one.
-  report.step = stepNow(sections.length ? fieldsOf(input) : all);
+  report.step = stepNow(fieldsOf(input));
   return report;
 }
 
