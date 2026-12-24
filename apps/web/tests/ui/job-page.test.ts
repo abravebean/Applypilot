@@ -207,6 +207,40 @@ describe('job page', () => {
     // The button names only this job; the extension's script writes its status into the page.
     expect(await button.getAttribute('data-applypilot-fill')).toBe(id);
     expect(await page.locator('[data-applypilot-status]').getAttribute('role')).toBe('status');
+    expect(await button.getAttribute('data-applypilot-next')).toBeNull(); // not going through a list
+    await clean();
+  });
+
+  it('going through saved jobs, tells the extension which come next and marks the job applied when the extension says so', async () => {
+    const { page, clean } = await open(browser, '/?q=qa%20analyst');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#ext-h');
+    const id = new URL(page.url()).searchParams.get('id')!;
+    await page.evaluate((id) => sessionStorage.setItem('ap.apply-list.v1', JSON.stringify({ ids: ['aaaaaaaaaa', id, 'bbbbbbbbbb', 'cccccccccc'], applied: ['cccccccccc'] })), id);
+    await page.reload();
+    await page.locator('.step-bar', { hasText: 'Job 2 of 4' }).waitFor();
+    await page.evaluate(() => {
+      document.documentElement.dataset['applypilotExtension'] = '1';
+      document.dispatchEvent(new Event('applypilot-extension'));
+    });
+    const button = page.getByRole('button', { name: 'Fill with extension' });
+    await button.waitFor();
+    expect(await button.getAttribute('data-applypilot-next')).toBe('bbbbbbbbbb');
+    expect(await page.getByText('Your next saved job opens there.').isVisible()).toBe(true);
+    // Another job's id changes nothing; this job's marks it applied, here and in the list.
+    const say = (job: string) =>
+      page.evaluate((job) => {
+        document.documentElement.dataset['applypilotApplied'] = job;
+        document.dispatchEvent(new Event('applypilot-applied'));
+      }, job);
+    const state = () => page.evaluate((id) => (JSON.parse(localStorage.getItem('ap.tracked.v1') ?? '{}') as Record<string, { state: string }>)[id]?.state, id);
+    await say('bbbbbbbbbb');
+    expect(await state()).toBeUndefined();
+    await say(id);
+    expect(await state()).toBe('applied');
+    expect(await page.locator('#track [data-track=applied]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ap.apply-list.v1')!).applied)).toEqual(['cccccccccc', id]);
     await clean();
   });
 

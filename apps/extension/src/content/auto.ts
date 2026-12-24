@@ -10,6 +10,10 @@ export interface Opened {
   auto: boolean;
   /** They typed answers here before, and the page closed. */
   place: boolean;
+  /** Saved jobs still to come in the list they are going through. */
+  next?: number;
+  /** “Next job” on the last form sent this tab here: fill it as it comes on screen. */
+  arrived?: boolean;
 }
 type Send = (msg: AutoMsg) => Promise<unknown>;
 

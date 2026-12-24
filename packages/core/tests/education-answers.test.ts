@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
-import { educationFrom } from '../src/onboard/education.ts';
+import { educationFrom, schoolsFrom } from '../src/onboard/education.ts';
 import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
 
 const now = new Date('2026-12-23');
@@ -70,5 +70,26 @@ describe('school, degree and field of study from the resume', () => {
     expect(read('University of California, Berkeley, B.A. History, 2015')).toEqual({ degree: "Bachelor's", discipline: 'History' });
     expect(read('University of California, B.A. History, 2015').school).toBe('University of California');
     expect(read('State University, B.S. with honors in Biology and a GPA of 3.9, 2017').discipline).toBeUndefined();
+  });
+});
+
+describe('every school of the resume, for forms with a box for each', () => {
+  const schools = (...lines: string[]) => schoolsFrom(lines.map((line) => ({ line })), now);
+  it('keeps each degree with its school, and one date alone as when it ended', () => {
+    expect(schools('Bachelor of Science in Biology, Example State College, Aug 2014 - May 2018', 'Associate of Arts, Lakeview Community College, 2014')).toEqual([
+      { school: 'Example State College', degree: "Bachelor's", discipline: 'Biology', start: '2014-08', end: '2018-05' },
+      { school: 'Lakeview Community College', degree: "Associate's", end: '2014' },
+    ]);
+    expect(schools('Example State College', 'B.S. Computer Science, 2018', 'GPA 3.8')).toEqual([{ school: 'Example State College', degree: "Bachelor's", discipline: 'Computer Science', end: '2018' }]);
+    expect(schools("Bachelor's in Nursing, Regis College, 2019")).toEqual([{ school: 'Regis College', degree: "Bachelor's", discipline: 'Nursing', end: '2019' }]);
+  });
+  it('never gives an unfinished degree as earned, or a date still to come', () => {
+    expect(schools('Pursuing B.S. in Biology, Example College, 2023 - Present')).toEqual([{ school: 'Example College', discipline: 'Biology', start: '2023' }]);
+    expect(schools('B.S. in Biology, Example College, May 2027')).toEqual([{ school: 'Example College', discipline: 'Biology' }]);
+  });
+  it('leaves it to the person when a line is unclear', () => {
+    expect(schools('BSN, University of Colorado, Denver, 2018')).toBeNull();
+    expect(schools('M.S. Statistics', 'B.S. Math', 'Example College')).toBeNull();
+    expect(schools()).toBeNull();
   });
 });

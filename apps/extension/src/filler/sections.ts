@@ -1,0 +1,377 @@
+import { schoolsFrom, type SchoolEntry } from '@applypilot/core/onboard/education.ts';
+import { answerField, type AnswerContext } from '@applypilot/core/apply/questions.ts';
+import { deepAll, scanForm, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, setChecked } from './fill-form.ts';
+import { mark } from './marks.ts';
+import { WORK_BLOCK } from './work-history.ts';
+
+/**
+ * "Work experience" and "Education" sections that ask for each job or school in boxes of its own, with a button for
+ * one more ("Add another"). Each is copied from the person's resume, word for word, in its order. What the resume
+ * doesn't say (a month, a GPA) stays empty. The section is theirs as soon as something in it is not from the resume.
+ * Workday's own job boxes are done in work-history.ts.
+ */
+type Kind = 'job' | 'school';
+type Part = 'title' | 'company' | 'place' | 'about' | 'school' | 'degree' | 'discipline' | 'now' | 'start' | 'end' | 'month' | 'year';
+/** On a block's element: the general filler leaves its boxes to this file. */
+export const ENTRY = 'data-applypilot-entry';
+const MOST = 10;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** "School 2", "Job title #1 (optional)": the number and the note are not the question. */
+const asked = (label: string) => label.replace(/\((optional|required)\)/gi, ' ').replace(/[\s#(]*\d+\)?\s*$/, '').replace(/[?:*]+\s*$/, '').replace(/\s+/g, ' ').trim();
+
+const DATE_PARTS: Array<[Part, RegExp]> = [
+  ['now', /^(i )?(am )?(currently|current|still|present)\b(?!.*\b(salary|pay|company|title|employer|address)\b)|\b(currently|still) (work|employed|attend|enrolled|study)|^(is this )?(your )?current (role|job|position|employer)$/i],
+  ['start', /^(start(ed|ing)?|from|began|hired?|employed from|first year attended|date (started|from))\b/i],
+  ['end', /^(end(ed|ing)?|to|until|left|employed to|last year attended|date (ended|to|left|graduated)|graduat\w+|(expected )?graduation|year (graduated|of graduation|completed)|completion)\b/i],
+  ['month', /^month$/i],
+  ['year', /^year$/i],
+];
+const PARTS: Record<Kind, Array<[Part, RegExp]>> = {
+  job: [
+    ['title', /^(job |position |your |role )?(title|position|role)( held| title| name)?$|^job title ?\/ ?position$/i],
+    ['company', /^(company|employer|organi[sz]ation)( name|['’]s name)?$|^name of (company|employer|organi[sz]ation)$|^company ?\/ ?employer$/i],
+    ['place', /^(job |work |company |employer )?(location|city,? (and |& )?state)$/i],
+    ['about', /^(job |role |position |work )?(description|duties|responsibilities|summary)\b.{0,40}$|^(describe|description of) (your |the )?(role|duties|responsibilities|work)\b.{0,30}$/i],
+    ...DATE_PARTS,
+  ],
+  school: [
+    ['school', /^((name of )?(school|university|college|institution)|(school|university|college|institution) name|(school|college|university) ?(\/|or|,) ?(school|university|college|institution)( name)?|educational institution)$/i],
+    ['degree', /^(degree|degree (type|level|earned|obtained|received)|type of degree|education level|level of education)$/i],
+    ['discipline', /^(discipline|major|field of study|area of study|course of study|concentration|major ?\/ ?field of study|degree ?\/ ?major)$/i],
+    ...DATE_PARTS,
+  ],
+};
+const ANCHOR = { job: 'title', school: 'school' } as const;
+const HEADING: Record<Kind, RegExp> = {
+  job: /^(work|employment|professional|job|relevant)?\s*(experience|history|employment|background)( \(.*\))?$|^(previous )?employment$/i,
+  school: /^education(al)?( (history|background|information|details))?( \(.*\))?$/i,
+};
+const ADD: Record<Kind, RegExp> = {
+  job: /^\W*add( another| a| an| more| new)?( (work|employment|job|professional|previous))?( (experience|job|position|employment|employer|history|role))$/i,
+  school: /^\W*add( another| a| an| more| new)?( (education|school|degree|college|university))( history)?$/i,
+};
+const ADD_ANY = /^\W*add( another| more| new)?( (one|entry|item))?$/i;
+/** The person, not a job or school: the section ends before these. */
+const PERSON = /\b(first|last|full|legal|preferred) name\b|^name$|\be-?mail\b|\bphone\b|\bresum[eé]\b|\bcover letter\b|\blinkedin\b/i;
+
+const partOf = (kind: Kind, f: ScannedField): Part | null => PARTS[kind].find(([, re]) => re.test(asked(f.label)))?.[0] ?? null;
+const saysOf = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+const shown = (e: Element) => e.getClientRects().length > 0;
+
+/** A button that adds one more. Never one that could send the form, nor a link to another page. */
+function addButtons(kind: Kind, root: ParentNode = document): HTMLElement[] {
+  const all = root === document ? deepAll<HTMLElement>('button, a, [role="button"]') : [...root.querySelectorAll<HTMLElement>('button, a, [role="button"]')];
+  const fits = all.filter((b) => {
+    if (!shown(b) || b.closest('applypilot-filler, nav, header, footer')) return false;
+    if (b instanceof HTMLButtonElement && (b.disabled || (b.form && b.type === 'submit'))) return false;
+    if (b instanceof HTMLAnchorElement && b.getAttribute('href') && !/^(#|javascript:)/i.test(b.getAttribute('href')!)) return false;
+    const says = saysOf(b) || b.getAttribute('aria-label') || '';
+    return ADD[kind].test(says) || ADD_ANY.test(says);
+  });
+  const named = fits.filter((b) => ADD[kind].test(saysOf(b)) || ADD[kind].test(b.getAttribute('aria-label') ?? ''));
+  return named.length ? named : fits;
+}
+const other = (kind: Kind): Kind => (kind === 'job' ? 'school' : 'job');
+
+interface Block {
+  box: HTMLElement;
+  parts: Array<{ part: Part | null; field: ScannedField; els: HTMLInputElement[] }>;
+}
+
+/** The section's blocks as they are now, each with its boxes. */
+function blocksOf(kind: Kind): Block[] {
+  const fields = scanForm()
+    .map((field) => ({ field, els: inputsOf(field), part: partOf(kind, field) }))
+    .filter((f) => f.els.length && !f.els[0]!.closest(`[${WORK_BLOCK}]`));
+  const anchors = fields.filter((f) => f.part === ANCHOR[kind]);
+  const foreign = fields.filter((f) => PERSON.test(f.field.label) || partOf(other(kind), f.field) === ANCHOR[other(kind)]);
+  const out: Block[] = [];
+  for (const a of anchors) {
+    const inside = (box: Element, list: typeof fields) => list.filter((f) => box.contains(f.els[0]!));
+    let box = a.els[0]!.parentElement;
+    for (let up = box?.parentElement; up && !up.matches('form, main, body'); up = up.parentElement) {
+      if (inside(up, anchors).length > 1 || inside(up, foreign).length || addButtons(kind, up).length) break;
+      box = up;
+    }
+    if (!box) continue;
+    const parts = inside(box, fields);
+    const has = (p: Part) => parts.some((x) => x.part === p);
+    const dated = has('start') || has('end') || has('year');
+    // "Current company" and "Current title" beside each other are about today, and a reference has no dates.
+    if (kind === 'job' ? has('company') && (dated || has('about')) : has('degree') || has('discipline') || dated) out.push({ box, parts });
+  }
+  return out;
+}
+
+/** The section's "Add another": by its own words, or the nearest one after its blocks or its heading. */
+function addButton(kind: Kind, blocks: Block[]): HTMLElement | null {
+  const from = blocks.at(-1)?.box ?? deepAll<HTMLElement>('h1, h2, h3, h4, h5, h6, legend, [role="heading"]').find((h) => shown(h) && HEADING[kind].test(saysOf(h).replace(/[*:]+$/, '').trim()));
+  const named = addButtons(kind).filter((b) => ADD[kind].test(saysOf(b)) || ADD[kind].test(b.getAttribute('aria-label') ?? ''));
+  if (!from) return named.length === 1 ? named[0]! : null;
+  for (let box = from.parentElement; box && box !== document.body; box = box.parentElement) {
+    // Past its own section: another heading of the same kind of size, or the other section's.
+    const heads = [...box.querySelectorAll('h1, h2, h3, h4, h5, h6, legend, [role="heading"]')];
+    if (heads.some((h) => HEADING[other(kind)].test(saysOf(h).replace(/[*:]+$/, '').trim())) || (from.matches('h1, h2, h3, h4, h5, h6') && heads.some((h) => h !== from && h.tagName === from.tagName))) break;
+    const after = addButtons(kind, box).filter((b) => from.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (after.length) return after[0]!;
+  }
+  return named.length === 1 ? named[0]! : null;
+}
+
+interface Entry {
+  label: string;
+  /** What tells it from the others. */
+  names: string[];
+  start?: string | undefined;
+  end?: string | undefined;
+  now: boolean;
+  give: (part: Part, f: ScannedField) => Promise<boolean>;
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** The options a drop-down offers, read once it is needed. */
+async function withOptions(f: ScannedField): Promise<ScannedField> {
+  const el = inputsOf(f)[0];
+  if (!el) throw new Error('field is gone');
+  if (f.menu) f.options = await menuOptions(el).catch(() => []);
+  else if (f.combobox) f.options = await comboOptions(el);
+  return f;
+}
+async function text(f: ScannedField, value: string | null | undefined, others: string[] = []): Promise<boolean> {
+  if (!value) return false;
+  if (!f.options && !f.menu && !f.combobox) {
+    await fill(f, { kind: 'text', value, key: 'resume' }, {});
+    return true;
+  }
+  await withOptions(f);
+  const pick = f.options?.find((o) => [value, ...others].some((w) => words(o) === words(w)));
+  if (!pick && !f.combobox) return false;
+  await fill(f, pick ? { kind: 'option', value: pick, key: 'resume' } : { kind: 'text', value, key: 'resume' }, {});
+  return true;
+}
+
+/** A date in the shape its box takes. False: the box wants more than the resume says (a day, a month). */
+async function date(f: ScannedField, value: string | undefined, only: 'month' | 'year' | null): Promise<boolean> {
+  if (!value) return false;
+  const [year = '', month = ''] = value.split('-');
+  if (only === 'year') return text(f, year);
+  if (only === 'month') return month ? text(f, MONTHS[Number(month) - 1], [MONTHS[Number(month) - 1]!.slice(0, 3), month, String(Number(month))]) : false;
+  const el = inputsOf(f)[0]!;
+  const shape = `${el.getAttribute('placeholder') ?? ''} ${f.label}`;
+  if (el.type === 'month') return month ? text(f, value) : false;
+  if (el.type === 'date' || f.type === 'date' ? /\bdd?\b/i.test(shape) || el.type === 'date' : /\bdd?\b/i.test(shape)) return false;
+  if (el.type === 'number' || /^\W*yyyy\W*$/i.test(el.getAttribute('placeholder') ?? '') || /\byear\b/i.test(f.label) || (el instanceof HTMLSelectElement && f.options?.some((o) => /^(19|20)\d\d$/.test(o.trim())))) return text(f, year);
+  if (f.options) return false;
+  return month ? text(f, `${month}/${year}`) : /mm/i.test(shape) ? false : text(f, year);
+}
+
+function jobEntries(master: MasterResume): Entry[] {
+  return master.experience
+    .filter((e) => e.title && e.company)
+    .slice(0, MOST)
+    .map((e) => ({
+      label: `${e.title}, ${e.company}`,
+      names: [e.title, e.company],
+      start: e.start,
+      end: e.end === 'present' ? undefined : e.end,
+      now: e.end === 'present',
+      give: (part, f) => {
+        if (part === 'about') {
+          // Whole points only, as many as the box takes.
+          const most = Number(inputsOf(f)[0]?.getAttribute('maxlength')) || Infinity;
+          let all = '';
+          for (const b of e.bullets) if ((all + b.text).length + 1 <= most) all += `${all ? '\n' : ''}${b.text}`;
+          return text(f, all);
+        }
+        return text(f, part === 'title' ? e.title : part === 'company' ? e.company : part === 'place' ? e.location : null);
+      },
+    }));
+}
+
+function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext): Entry[] {
+  return schools.slice(0, MOST).map((s) => {
+    const { school, degree, discipline } = s;
+    const own = { ...ctx, config: { ...ctx.config, answers: { ...ctx.config.answers, education: { school, ...(degree ? { degree } : {}), ...(discipline ? { discipline } : {}) } } } } as AnswerContext;
+    return {
+      label: s.degree ? `${s.degree}, ${school}` : school,
+      names: [school],
+      start: s.start,
+      end: s.end,
+      now: false,
+      give: async (part, f) => {
+        if (!s[part as 'school' | 'degree' | 'discipline']) return false;
+        await withOptions(f);
+        const answer = answerField({ ...f, label: part === 'school' ? 'School' : part === 'degree' ? 'Degree' : 'Discipline' }, own);
+        if (answer.kind === 'option' || (answer.kind === 'text' && !f.options?.length)) {
+          await fill(f, answer, {});
+          return true;
+        }
+        // A list to pick from: the choice that is the answer, or the only one that starts with it. "Associates" for
+        // "Associate's" too: the same once the apostrophe is gone.
+        const plain = (t: string) => t.toLowerCase().replace(/['’]/g, '');
+        const want = plain(s[part as 'degree']!);
+        const starts = (f.options ?? []).filter((o) => plain(o).startsWith(want));
+        const pick = f.options?.find((o) => plain(o) === want) ?? (starts.length === 1 ? starts[0] : undefined);
+        if (!pick) return false;
+        await fill(f, { kind: 'option', value: pick, key: part }, {});
+        return true;
+      },
+    };
+  });
+}
+
+/** What a block says already, to know whose it is. */
+const said = (b: Block, parts: Part[]) => b.parts.filter((p) => p.part && parts.includes(p.part)).map((p) => words(p.field.combobox ? (p.els[0]!.closest('[class*="control"], [class*="select"]')?.textContent ?? p.els[0]!.value) : p.els[0] instanceof HTMLSelectElement ? (p.els[0].selectedIndex > 0 ? p.els[0].selectedOptions[0]!.text : '') : p.els[0]!.value));
+const empty = (b: Block) => !b.parts.some((p) => p.part && p.part !== 'now' && hasAnswer(p.field, {}));
+
+export interface SectionsReport {
+  filled: Array<{ label: string; value: string }>;
+  forYou: Array<{ label: string; reason: string }>;
+  notes: string[];
+}
+
+interface Plan {
+  kind: Kind;
+  entries: Entry[];
+}
+/** Which sections this page has that can be copied from the resume. Their boxes are set aside from the general filler. */
+export function planSections(ctx: AnswerContext): Plan[] {
+  const plans: Plan[] = [];
+  const schools = schoolsFrom(ctx.config.master.education);
+  for (const kind of ['job', 'school'] as const) {
+    const entries = kind === 'job' ? jobEntries(ctx.config.master) : schools ? schoolEntries(schools, ctx) : [];
+    if (!entries.length) continue;
+    const blocks = blocksOf(kind);
+    const add = addButton(kind, blocks);
+    // One school and no way to add another: the general filler gives the highest degree there.
+    if (!(kind === 'job' ? blocks.length || add : add || blocks.length > 1)) continue;
+    // Workday's jobs are done already.
+    if (kind === 'job' && !blocks.length && document.querySelector(`[${WORK_BLOCK}]`)) continue;
+    for (const b of blocks) b.box.setAttribute(ENTRY, kind);
+    plans.push({ kind, entries });
+  }
+  return plans;
+}
+
+/** After the rest of the page is filled: a page that reads the resume fills these itself, and that comes first. */
+export async function fillSections(plans: Plan[]): Promise<SectionsReport> {
+  const report: SectionsReport = { filled: [], forYou: [], notes: [] };
+  for (const plan of plans) await fillSection(plan, report);
+  return report;
+}
+
+async function fillSection({ kind, entries }: Plan, report: SectionsReport): Promise<void> {
+  const what = kind === 'job' ? 'Work experience' : 'Education';
+  const parts: Part[] = kind === 'job' ? ['title', 'company'] : ['school'];
+  let blocks = blocksOf(kind);
+  const add0 = addButton(kind, blocks);
+  const isThere = (e: Entry, b: Block) => {
+    const has = said(b, parts);
+    return e.names.every((n) => has.some((h) => h !== '' && (h === words(n) || h.includes(words(n)))));
+  };
+  // Something here is not from the resume: they, or the page from their resume, wrote it. It's theirs.
+  if (blocks.some((b) => !empty(b) && !entries.some((e) => isThere(e, b)))) {
+    report.notes.push(`${what} has entries already, so ApplyPilot left it as it is.`);
+    return;
+  }
+  // Entries saved earlier show as plain words in the section.
+  const section = add0?.parentElement?.closest('section, fieldset, [role="group"], div') ?? null;
+  const saved = (e: Entry) => section !== null && !PERSON.test(section.textContent ?? '') && e.names.every((n) => ` ${words(section.textContent ?? '')} `.includes(` ${words(n)} `));
+
+  for (const entry of entries) {
+    blocks = blocksOf(kind);
+    if (blocks.some((b) => isThere(entry, b)) || saved(entry)) continue;
+    let block = blocks.find(empty);
+    if (!block) {
+      const add = addButton(kind, blocks);
+      if (!add) {
+        if (blocks.length) report.notes.push(`${what}: the form has room for ${blocks.length}.`);
+        break;
+      }
+      const before = blocks.length;
+      add.click();
+      for (let i = 0; i < 30 && (blocks = blocksOf(kind)).length <= before; i++) await sleep(100);
+      block = blocks.length > before ? blocks.find(empty) : undefined;
+      if (!block) {
+        report.forYou.push({ label: `${what}: ${entry.label}`, reason: 'the page did not open boxes for it; add it yourself' });
+        break;
+      }
+    }
+    await fillBlock(kind, block, entry, report);
+    // Boxes with a Save of their own: pressing it is the person's.
+    const save = [...block.box.querySelectorAll('button')].find((b) => shown(b) && /^\s*(save|done|add)( (entry|experience|education|and close))?\s*$/i.test(b.textContent ?? ''));
+    if (save && entry !== entries.at(-1)) {
+      report.notes.push(`${what}: press “${saysOf(save)}” there, then Fill again for the next one.`);
+      break;
+    }
+  }
+}
+
+async function fillBlock(kind: Kind, block: Block, entry: Entry, report: SectionsReport): Promise<void> {
+  block.box.setAttribute(ENTRY, kind);
+  const label = `${kind === 'job' ? 'Work experience' : 'Education'}: ${entry.label}`;
+  const missed: string[] = [];
+  // "Month" and "Year" alone: the first pair is the start, unless there is only one.
+  const pairs = (p: Part) => block.parts.filter((x) => x.part === p);
+  const lone = (p: { part: Part | null; field: ScannedField }): 'start' | 'end' => {
+    const same = pairs(p.part!);
+    return same.length > 1 && same.indexOf(p as (typeof same)[number]) === 0 ? 'start' : 'end';
+  };
+  // "I work here now" first: it often takes the end date away.
+  const order = [...block.parts].sort((a, b) => Number(b.part === 'now') - Number(a.part === 'now'));
+  for (const p of order) {
+    const el = p.els[0]!;
+    if (!p.part || !el.isConnected || !shown(el)) continue;
+    let ok = false;
+    let why = 'your resume doesn’t say';
+    try {
+      if (p.part === 'now') {
+        if (!entry.now) continue;
+        if (el.type !== 'checkbox') {
+          const yes = p.els.find((e) => /^yes$/i.test(e.labels?.[0]?.textContent?.trim() ?? ''));
+          if (!yes) continue;
+          setChecked(yes, true);
+        } else setChecked(el, true);
+        await sleep(150);
+        ok = true;
+      } else if (['start', 'end', 'month', 'year'].includes(p.part)) {
+        const which = p.part === 'start' || p.part === 'end' ? p.part : lone(p);
+        const only = p.part === 'month' || /\bmonth\b/i.test(p.field.label) ? 'month' : p.part === 'year' || /\byear\b/i.test(p.field.label) ? 'year' : null;
+        if (which === 'end' && entry.now) {
+          if (block.parts.some((x) => x.part === 'now')) continue;
+          why = 'you still work here';
+        } else {
+          ok = await date(p.field, which === 'start' ? entry.start : entry.end, only);
+          if (!ok && (which === 'start' ? entry.start : entry.end)) why = 'your resume doesn’t give the exact date';
+        }
+      } else ok = await entry.give(p.part, p.field);
+    } catch (err) {
+      why = `couldn’t fill it: ${(err as Error).message}`;
+    }
+    const mine = { label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els };
+    if (ok) mark(mine, 'filled', 'copied from your resume');
+    else if (p.field.required) {
+      mark(mine, 'you', why);
+      missed.push(p.field.label);
+    }
+  }
+  await sleep(150);
+  report.filled.push({ label, value: missed.length ? `copied from your resume, but for: ${missed.join(', ')}` : 'copied from your resume' });
+}
+
+const OTHERS = /^\W*((professional|personal|work|character|employment) )?references?\b|^\W*emergency contacts?\b|^\W*(spouse|guardian|referr(er|al))\b/i;
+/** A box under "References" or "Emergency contact" asks about someone else: their name is not the person's. */
+export function aboutSomeoneElse(el: Element): boolean {
+  const HEADS = 'h1, h2, h3, h4, h5, h6, legend, [role="heading"]';
+  for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+    const before = [...box.querySelectorAll(HEADS)].filter((h) => h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const head = before.at(-1);
+    if (head) return OTHERS.test(saysOf(head));
+  }
+  return false;
+}

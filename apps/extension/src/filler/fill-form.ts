@@ -3,6 +3,7 @@ import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/ap
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
+import { aboutSomeoneElse, ENTRY, fillSections, planSections } from './sections.ts';
 import { allMarks, clearMarks, mark, type State } from './marks.ts';
 import { currentStep, stepNow, type Step } from './steps.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -310,7 +311,7 @@ async function closeMenu(el: HTMLElement): Promise<void> {
   await sleep(100);
 }
 
-async function menuOptions(el: HTMLElement): Promise<string[]> {
+export async function menuOptions(el: HTMLElement): Promise<string[]> {
   const out = (await openMenu(el)).map(textOf).filter((o) => o && !PLACEHOLDER_OPTION.test(o));
   await closeMenu(el);
   return out;
@@ -332,7 +333,7 @@ async function pickFromMenu(el: HTMLElement, choose: (options: string[]) => stri
 }
 
 /** Opens a type-to-search drop-down to read its options, then closes it. Search-as-you-type ones have none yet. */
-async function comboOptions(input: HTMLInputElement): Promise<string[]> {
+export async function comboOptions(input: HTMLInputElement): Promise<string[]> {
   input.focus();
   press(input);
   await sleep(250);
@@ -387,7 +388,7 @@ async function resumeRead(): Promise<void> {
 /** What goes into the box: a calendar day in the shape the box takes. */
 const valueFor = (field: ScannedField, el: HTMLInputElement, value: string) => (field.type === 'date' ? dateFor(el.type, el.getAttribute('placeholder'), value) : value);
 
-async function fill(field: ScannedField, answer: Answer, files: FillInput['files'], els = inputsOf(field)): Promise<void> {
+export async function fill(field: ScannedField, answer: Answer, files: FillInput['files'], els = inputsOf(field)): Promise<void> {
   const el = els[0];
   if (!el) throw new Error('field is gone');
   // Workday's search-and-pick lists drop typed words that weren't picked from the list.
@@ -462,10 +463,13 @@ export const fieldsOf = (input: FillInput) => (input.oneForm || input.laterPage 
 /** The questions on the page about the person now: not a past job's boxes, nor the date beside a signature. */
 export const questionsOn = (input: FillInput) => fieldsOf(input).filter((f) => !inputsOf(f)[0]?.closest(`${SIGNED_ON}, [${WORK_BLOCK}]`));
 
+/** A past job's or school's boxes, not questions about the person now. */
+const PAST = `[${WORK_BLOCK}], [${ENTRY}]`;
+
 /** A page can redraw its form (after reading the resume): find the same questions on the new one. */
 function relink(fields: ScannedField[], input: FillInput): void {
   const key = (f: ScannedField, among: ScannedField[]) => `${f.type}|${f.label}|${among.filter((x) => x.label === f.label && x.type === f.type).indexOf(f)}`;
-  const now = fieldsOf(input).filter((f) => !inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`));
+  const now = fieldsOf(input).filter((f) => !inputsOf(f)[0]?.closest(PAST));
   const fresh = new Map(now.map((f) => [key(f, now), f.id]));
   // A question that is gone keeps no id, so nothing else can be filled in its place.
   const ids = fields.map((f) => fresh.get(key(f, fields)) ?? 'gone');
@@ -523,10 +527,16 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     markField(field, 'you', reason);
   };
   signToday(report);
+  const sections = planSections(input.ctx);
   const all = fieldsOf(input);
   const fields = all.filter((f) => {
     if (inputsOf(f)[0]?.closest(SIGNED_ON)) return false;
-    if (inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`)) return false; // a past job's boxes, not questions about the person now
+    if (inputsOf(f)[0]?.closest(PAST)) return false;
+    // A reference's or an emergency contact's name, phone and employer are not the person's.
+    if (inputsOf(f)[0] && aboutSomeoneElse(inputsOf(f)[0]!) && !answeredByPerson(f)) {
+      if (f.required && !hasAnswer(f, input.files)) forPerson(f, 'about someone else: only you know');
+      return false;
+    }
     if (!answeredByPerson(f) && !(input.onlyEmpty && hasAnswer(f, input.files))) return true;
     report.kept.push(f.label);
     kept.push(f);
@@ -646,13 +656,20 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.fromEarlier = report.fromEarlier.filter((l) => l !== w.field.label);
     forPerson(w.field, 'the page changed what was filled in; check this one');
   }
+  if (sections.length) {
+    const s = await fillSections(sections);
+    report.filled.push(...s.filled);
+    report.forYou.push(...s.forYou);
+    report.notes.push(...s.notes);
+  }
   // Theirs, as if typed now: Fill never replaces them.
   for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));
   report.asked = all.filter((f) => !['file', 'checkbox'].includes(f.type) && !f.group).map((field) => ({ field, els: inputsOf(field), key: names.get(field)! }));
   report.canRemember = toKeep.map((k) => ({ ...k, els: inputsOf(k.field) }));
   report.suggested = suggested.map((s) => ({ ...s, els: inputsOf(s.field) })).filter((s) => s.els.length > 0);
   report.marked = allMarks().map((m) => m.label);
-  report.step = stepNow(all);
+  // Added jobs and schools are part of this page, not the next one.
+  report.step = stepNow(sections.length ? fieldsOf(input) : all);
   return report;
 }
 
