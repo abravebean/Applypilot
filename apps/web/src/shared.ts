@@ -919,12 +919,20 @@ export function locationLabel(j: Job, here = ''): string {
 }
 
 /**
- * The site's list is two files: jobs posted in the last two weeks, about a quarter of the download, so a phone can
- * filter those at once, and every other job, read right after. Together they are the whole list, in its order.
+ * The site's list is two files: the newest jobs, small enough that a phone can filter those at once, and every other
+ * job, read right after. Together they are the whole list, in its order.
  */
 export const LIST_FILES = ['data/list.json', 'data/list-older.json'] as const;
+/** The first file goes back two weeks, or fewer whole days when that is more jobs than a phone reads quickly. */
 export const NEWEST_DAYS = 14;
-export const isNewest = (j: Job, today: string): boolean => !!j.posted && (Date.parse(today) - Date.parse(j.posted)) / 86_400_000 <= NEWEST_DAYS;
+export const NEWEST_MOST = 40_000;
+export function newestDays(jobs: readonly Job[], today: string, most = NEWEST_MOST): number {
+  const within = (days: number) => jobs.filter((j) => isNewest(j, today, days)).length;
+  let days = NEWEST_DAYS;
+  while (days > 1 && within(days) > most) days--; // today and yesterday always, however many there are
+  return days;
+}
+export const isNewest = (j: Job, today: string, days = NEWEST_DAYS): boolean => daysAgo(j.posted, today) <= days;
 
 /** One of the list's files; throws when it can't be read. */
 export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}): Promise<PackedIndex> {

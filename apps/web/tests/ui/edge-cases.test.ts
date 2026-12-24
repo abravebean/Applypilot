@@ -29,7 +29,7 @@ describe('edge cases', () => {
     await clean();
   });
 
-  it('filters work on the last two weeks’ jobs while older ones load, then take those in, keeping the page', async () => {
+  it('filters work on the newest jobs while older ones load, then take those in, keeping the page', async () => {
     const { page, clean } = await open(browser, '');
     let go = () => {};
     const held = new Promise<void>((r) => (go = r));
@@ -71,7 +71,7 @@ describe('edge cases', () => {
     await cut.page.route('**/data/list-older.json', (r) => r.abort());
     await cut.page.goto(`${base()}/?q=nurse`);
     expect(await listReady(cut.page)).toBeGreaterThan(0);
-    expect(await cut.page.locator('#count').textContent()).toContain('from the last two weeks. Refresh to load older ones.');
+    expect(await cut.page.locator('#count').textContent()).toContain('among the newest jobs. Refresh to load older ones.');
     expect(await cut.page.locator('#q').isEnabled()).toBe(true);
   });
 

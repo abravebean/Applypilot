@@ -96,6 +96,27 @@ describe('a sentence in the search box', () => {
     await clean();
   });
 
+  it('works the same from a link, without becoming the visitor’s last search', async () => {
+    const { page, clean } = await open(browser, '/?q=nurse+jobs+in+Texas+over+%2480k');
+    await listReady(page);
+    expect(await page.inputValue('#q')).toBe('nurse');
+    const p = new URL(page.url()).searchParams;
+    expect([p.get('q'), p.get('state'), p.get('pay')]).toEqual(['nurse', 'TX', '80000']);
+    expect(await count(page)).toBeGreaterThan(0);
+    await page.goto(new URL('/', page.url()).href);
+    await listReady(page);
+    expect(await page.inputValue('#q')).toBe('');
+    await clean();
+  });
+
+  it('leaves a link that finds jobs alone', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    await listReady(page);
+    expect(await page.inputValue('#q')).toBe('accountant');
+    expect(await count(page)).toBe(1);
+    await clean();
+  });
+
   it('leaves a search that works alone', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);

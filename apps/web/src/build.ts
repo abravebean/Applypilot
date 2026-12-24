@@ -52,6 +52,7 @@ import {
   formatPay,
   safeUrl, packOf,
   isNewest,
+  newestDays,
   LIST_FILES,
 } from './shared.ts';
 import { postingHtml } from './posting-text.ts';
@@ -91,7 +92,8 @@ const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) &
 const indexed = dedupeJobs(all.filter((j) => !isPlaceholder(j.title)));
 const read = await toJobs(indexed, today);
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
-const jobs = [...read.filter((j) => isNewest(j, today)), ...read.filter((j) => !isNewest(j, today))];
+const newest = newestDays(read.filter((j) => j.country !== 'intl'), today);
+const jobs = [...read.filter((j) => isNewest(j, today, newest)), ...read.filter((j) => !isNewest(j, today, newest))];
 const jobOf = new Map(jobs.map((j) => [j.id, j]));
 const usedLogos = new Set<string>();
 // Company logos saved by scripts/fetch-logos.ts from each company's own job board, served from this site.
@@ -126,7 +128,7 @@ mkdirSync(join(out, 'd'), { recursive: true });
 const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl'), today);
 writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(usIndex)); // read by Auto-Apply-Bot
 // The same jobs, smaller, for the site's pages: the newest, then the rest.
-for (const [i, file] of LIST_FILES.entries()) writeFileSync(join(out, file), JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today) === (i === 0)), today))));
+for (const [i, file] of LIST_FILES.entries()) writeFileSync(join(out, file), JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
 cpSync(join(here, '../data/us-cities.json'), join(out, 'data', 'cities.json')); // read when someone asks for a distance around a city
 writeFileSync(join(out, 'data', 'index-intl.json'), JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
 writeFileSync(

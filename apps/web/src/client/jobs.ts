@@ -321,7 +321,7 @@ function renderRows() {
         })
         .join('')
     : newestIn
-      ? `<li class="empty"><p><strong>Nothing in the last two weeks.</strong></p><p class="muted">Looking through older jobs…</p></li>`
+      ? `<li class="empty"><p><strong>Nothing in the newest jobs.</strong></p><p class="muted">Looking through older jobs…</p></li>`
       : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
   pagerEl.hidden = pages < 2;
@@ -614,11 +614,13 @@ function renderPlain() {
   const n = jobs.filter((j) => matches(j, g, day)).length;
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
 }
-function usePlain() {
+function usePlain(typed = true) {
   const p = plainNow();
   if (!p) return;
   f = { ...f, ...p };
-  apply(true);
+  apply(typed);
+  // A link someone opened is not their own last search: only the address changes.
+  if (!typed) history.replaceState(null, '', filtersToQuery(f));
   renderGroups(true);
 }
 plainEl.addEventListener('click', (e) => {
@@ -715,7 +717,7 @@ async function load() {
 
     const rest = await older;
     const more = rest && (await decodeInSteps(rest));
-    olderNote = more ? '' : `<span class="where"> from the last two weeks. Refresh to load older ones.</span>`;
+    olderNote = more ? '' : `<span class="where"> among the newest jobs. Refresh to load older ones.</span>`;
     jobs = [...newest, ...(more ?? []), ...abroad];
     learnJobs();
     await breathe();
@@ -736,6 +738,8 @@ async function load() {
   if (startNear && !touched) f = { ...f, ...(await placeFilters()) };
   startNear = false;
   apply(!touched && Boolean(resumed));
+  // A link with a sentence in it ("?q=warehouse near Dallas") does what Enter does with the same words.
+  if (!touched && !resumed && !current.length) usePlain(false);
   renderSearches();
   if (page || (!touched && startPage)) {
     pageNo = page || startPage;
