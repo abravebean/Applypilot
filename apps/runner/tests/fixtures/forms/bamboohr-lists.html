@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cook</title></head><body>
+<!-- How BambooHR draws its lists (Dec 2026): a button beside a hidden select that owns the label. -->
+<form id="job-application-form" novalidate>
+<div style="height:1px;overflow:hidden"><label for="nick">Please leave this field blank</label><input id="nick" name="nickname_x" tabindex="-1" type="text"></div>
+<div><label for="firstName">First Name<span> *</span></label><input id="firstName"></div>
+<div><label for="lastName">Last Name<span> *</span></label><input id="lastName"></div>
+<div class="f" data-list="Alabama|Colorado|Texas|West Virginia"><div><label for="s1">State<span> *</span></label></div><div><div><div><button data-menu-id="m1" aria-expanded="false" aria-haspopup="listbox" aria-label="State –Select–" type="button"><div class="v">–Select–</div></button></div></div>
+<select aria-hidden="true" id="s1" name="state.value" required tabindex="-1" style="height:0;width:0;opacity:0;position:absolute;border:0"><option value=""></option></select></div></div>
+<div class="f" data-list="Canada|United States"><div><label for="s2">Country<span> *</span></label></div><div><div><div><button data-menu-id="m2" aria-expanded="false" aria-haspopup="listbox" aria-label="Country United States" type="button"><div class="v">United States</div></button></div></div>
+<select aria-hidden="true" id="s2" name="country.value" tabindex="-1" style="height:0;width:0;opacity:0;position:absolute;border:0"><option value="1"></option></select></div></div>
+<div class="f" data-list="Red|Blue"><div><label for="s3">Favorite Color<span> *</span></label></div><div><div><div><button data-menu-id="m3" aria-expanded="false" aria-haspopup="listbox" aria-label="Favorite Color –Select–" type="button"><div class="v">–Select–</div></button></div></div>
+<select aria-hidden="true" id="s3" name="color" tabindex="-1" style="height:0;width:0;opacity:0;position:absolute;border:0"><option value=""></option></select></div></div>
+<button type="submit">Submit Application</button></form>
+<script>
+for (const f of document.querySelectorAll('.f')) {
+  const b = f.querySelector('button');
+  b.onclick = () => {
+    const open = document.getElementById(b.dataset.menuId);
+    if (open) return open.remove();
+    const list = Object.assign(document.createElement('div'), { id: b.dataset.menuId });
+    list.setAttribute('role', 'listbox');
+    list.onkeydown = (e) => { if (e.key === 'Escape') list.remove(); };
+    for (const t of f.dataset.list.split('|')) {
+      const o = document.createElement('div');
+      o.setAttribute('role', 'option');
+      o.innerHTML = `<div><div>${t}</div></div>`;
+      o.onclick = () => { f.querySelector('.v').textContent = t; list.remove(); };
+      list.append(o);
+    }
+    document.body.append(list);
+  };
+}
+</script><script src="_guard.js"></script></body></html>
