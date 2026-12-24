@@ -6,6 +6,7 @@ What changed for people using ApplyPilot, newest first.
 
 - **Keywords that are really what the job wants**: they now come only from the job's summary, its duties and its required skills. No more words from the company story, perks or legal text, no filler like "data" or "performance", and no repeats.
 - **Better tailored resumes**: lines are picked by what the job itself asks for, not by the company story or the perks. Lines that show a skill the job wants are no longer dropped because another line starts with the same word, newer jobs count more, and more lines fit on the page.
+- **More jobs near you**: about 4,000 jobs that didn't say their state ("Manhasset, Nassau, United States") now show up when you search their city. About 2,000 jobs in places like Bristol and Cairo no longer sit in the US list.
 - **Search shows the job you typed first**, however you sort. With a resume, other jobs that match it better no longer push yours down.
 - **No more look-alike words**: "office" doesn't find security officers, "writer" underwriters, "mechanic" mechanical engineers or "intern" internal auditors. "Butcher", "event planner", "game developer", "esthetician" and "correctional officer" find what employers call them.
 - **Quick start**: tap a job, a place and a pay, and see the jobs.
