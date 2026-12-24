@@ -8,6 +8,8 @@ export type LineContext = 'required' | 'preferred' | 'other' | 'ignore';
 export interface DescriptionLine {
   text: string;
   context: LineContext;
+  /** The line says itself that it, or some of it, is only a plus, in a part that isn't a list of pluses. */
+  ownPlus?: true;
 }
 
 const HEADER_PREFERRED =
@@ -355,7 +357,7 @@ interface PartLine extends DescriptionLine {
 }
 
 export function classifyLines(description: string): DescriptionLine[] {
-  return partLines(description).map(({ text, context }) => ({ text, context }));
+  return partLines(description).map(({ text, context, plus }) => (plus ? { text, context, ownPlus: true } : { text, context }));
 }
 
 /** The last posting read: its skills, its years and its flags each start from the same lines. */

@@ -72,23 +72,23 @@ export function saysNotOpen(title: string, description: string): boolean {
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 const DAY_NAME = String.raw`(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?,? )?`;
-const DATE = String.raw`${DAY_NAME}((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? 20\d\d|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d\d-\d\d)\b`;
+const DATE = String.raw`${DAY_NAME}((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?:,? |,)20\d\d|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d\d-\d\d)\b`;
 /** "Posting Expires: 12/22", "Application Deadline: December 10": the year is left out. */
 const NO_YEAR = String.raw`${DAY_NAME}((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?!\d|,? ?20\d\d)|\d{1,2}/\d{1,2}(?![\d/]))\b`;
 /** "Application deadline: December 1, 2026", "applications will be accepted through 11/7/26", "Posting Close Date: 12/01/2026". */
 const deadlines = (date: string) => [
-  new RegExp(String.raw`\b(?:apply by|application window|(?:appli\w*tion|posting|job|position|submission|final|closing)s? (?:deadline|clos(?:e|ing) date|end date|closes|closing|expires|ends)|closes(?= ?:)|deadline of|deadline (?:to apply|for (?:applications|this (?:job|position|role)(?: posting)?|submission\w*|applying)|date)|clos(?:e|ing) (?:date|on)|^\W*deadline)(?: (?:is|will be|on|closes|until|for this (?:job|position|role)))*\s*[-:–*]*\s*${date}`, 'im'),
+  new RegExp(String.raw`\b(?:apply by|application window|(?:appli\w*tion|posting|job|position|submission|final|closing)s? (?:deadline|clos(?:e|ing) date|end date|closes|closing|expires|ends)|closes(?= ?:)|deadline of|deadline (?:to apply|for (?:applications|this (?:job|position|role)(?: posting)?|submission\w*|applying)|date)|clos(?:e|ing) (?:date|on)|^\W*deadline)(?: (?:is|will be|on|closes|until|for this (?:job|position|role)|(?:has been )?extended (?:to|until|through)|at \d{1,2}(?::\d\d)? ?[ap]\.?m\.?))*\s*[-:–*]*\s*${date}`, 'im'),
   new RegExp(String.raw`\b(?:apply|applications?(?: for this \w+)?(?: \w+){0,3} (?:accepted|submitted|received|open|considered|due)|accept(?:ing)? applications(?: \w+){0,4}|application window(?: \w+){0,2}) (?:by|before|until|through|no later than|on or before|closes?(?: on)?|on)(?: \d{1,2}(?::\d\d)? ?[ap]\.?m\.?(?: \w+)?(?: on)?)?(?: \w+){0,1}?,? ?${date}`, 'i'),
 ];
 const DEADLINE = deadlines(DATE);
 const DEADLINE_NO_YEAR = deadlines(NO_YEAR);
 /** The date is a floor, a guess, or of something else than the last day to apply. */
-const SOFT = /\b(?:at least|expected|anticipated|estimated|approximately|until filled|filled|priority|first|initial|early|preferred|consideration|review(?:ed)?|extended|rolling|ongoing|or later)\b/i;
+const SOFT = /\b(?:at least|expected|anticipated|estimated|approximately|until filled|filled|priority|first|initial|early|preferred|consideration|review(?:ed)?|(?:may|might|can|could) be extended|rolling|ongoing|or later)\b/i;
 
 const dayOf = (said: string): string | null => {
   const iso = /^20\d\d-\d\d-\d\d$/.exec(said);
   const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(said);
-  const named = /^([a-z]{3})[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?,? (20\d\d)$/i.exec(said);
+  const named = /^([a-z]{3})[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?,? ?(20\d\d)$/i.exec(said);
   const [y, m, d] = iso ? said.split('-').map(Number) : slash ? [Number(slash[3]!.slice(-2)) + 2000, Number(slash[1]), Number(slash[2])] : named ? [Number(named[3]), MONTHS.indexOf(named[1]!.toLowerCase()) + 1, Number(named[2])] : [0, 0, 0];
   return y && m && d && m <= 12 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
 };
