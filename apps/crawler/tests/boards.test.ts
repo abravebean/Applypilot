@@ -71,7 +71,7 @@ describe('bamboohr', () => {
   describe('job pages across nights', () => {
     const seed: Seed = { ats: 'bamboohr', slug: 'northwind', name: 'Northwind' };
     const listed = (n: number, state = 'Texas') => ({ id: String(n), jobOpeningName: `Helper ${n}`, location: { city: 'Austin', state }, atsLocation: null, isRemote: null, locationType: '0' });
-    const night = async (list: unknown[], prev: BoardState | null, day: string, answer: (id: string) => Response | null = () => null, allow = true) => {
+    const night = async (list: unknown[], prev: BoardState | null, day: string, answer: (id: string) => Response | null = () => null, allow = true, oneVisit = false) => {
       const asked: string[] = [];
       const fetchImpl = (async (url: string) => {
         const id = /careers\/(\d+)\/detail$/.exec(String(url))?.[1];
@@ -83,15 +83,18 @@ describe('bamboohr', () => {
       const states = new Map<string, BoardState>(prev ? [[prev.key, prev]] : []);
       const store = { readBoard: async (k: string) => states.get(k) ?? null, writeBoard: async (s: BoardState) => void states.set(s.key, s) };
       const robots = { check: async (url: string) => (allow || !url.endsWith('/detail') ? 'allowed' : 'disallowed') } as unknown as Robots;
-      const report = await crawl({ seeds: [seed], store, http, robots, now: new Date(`${day}T12:00:00Z`), budgetMs: 60_000 });
-      return { asked, state: states.get('bamboohr:northwind')!, pages: report.bySource.bamboohr };
+      // `oneVisit`: the time is up right after the first visit.
+      let looks = 0;
+      const report = await crawl({ seeds: [seed], store, http, robots, now: new Date(`${day}T12:00:00Z`), budgetMs: 60_000, ...(oneVisit ? { clock: () => (looks++ < 2 ? 0 : 120_000) } : {}) });
+      return { asked, report, state: states.get('bamboohr:northwind')!, pages: report.bySource.bamboohr };
     };
 
     it('reads the newest few, once each, and keeps what they said on later nights', async () => {
       const list = Array.from({ length: PAGES + 3 }, (_, i) => listed(i + 1));
-      const first = await night(list, null, '2026-12-20');
+      const first = await night(list, null, '2026-12-20', () => null, true, true);
       expect(first.asked).toEqual(Array.from({ length: PAGES }, (_, i) => String(PAGES + 3 - i)));
-      expect(first.pages).toMatchObject({ pagesRead: PAGES, pagesWaiting: 3 });
+      expect(first.pages).toMatchObject({ read: 1, notReached: 0, pagesRead: PAGES, pagesWaiting: 3 });
+      expect(first.report.boardsNotReached).toBe(0);
       const second = await night(list, first.state, '2026-12-21');
       expect(second.asked).toEqual(['3', '2', '1']);
       expect(second.pages).toMatchObject({ pagesRead: 3, pagesWaiting: 0 });
@@ -100,6 +103,24 @@ describe('bamboohr', () => {
       expect(third.state.jobs).toHaveLength(list.length);
       for (const j of third.state.jobs) expect(j).toMatchObject({ pay: { min: 20, max: 20, period: 'hour' }, yearsMin: 2, postedAt: '2026-12-04', firstSeen: '2026-12-20', lastSeen: '2026-12-22' });
       expect(third.state.jobs[0]!.skills).toContain('sql');
+    });
+    it('goes on to the other job pages when there is time left, and picks up later the same day', async () => {
+      const list = Array.from({ length: 2 * PAGES + 3 }, (_, i) => listed(i + 1));
+      const all = await night(list, null, '2026-12-20');
+      expect(all.asked).toEqual(list.map((j) => j.id).reverse());
+      expect(all.pages).toMatchObject({ read: 1, pagesRead: list.length, pagesWaiting: 0 });
+      expect(all.state.jobs.every((j) => j.pageRead === '2026-12-20' && j.description)).toBe(true);
+      // Everything is read: a second crawl that day leaves the board alone.
+      expect((await night(list, all.state, '2026-12-20')).report.boardsPlanned).toBe(0);
+      const part = await night(list, null, '2026-12-20', () => null, true, true);
+      const rest = await night(list, part.state, '2026-12-20');
+      expect(rest.asked).toHaveLength(PAGES + 3);
+      expect(rest.pages).toMatchObject({ pagesRead: PAGES + 3, pagesWaiting: 0 });
+      // Asked to slow down half way: what was read stays, and it stops there.
+      let n = 0;
+      const slow = await night(list, null, '2026-12-20', () => (++n > PAGES + 2 ? new Response('', { status: 429 }) : null));
+      expect(slow.asked).toHaveLength(PAGES + 3);
+      expect(slow.state.jobs.filter((j) => j.description)).toHaveLength(PAGES + 2);
     });
     it('asks again when a job number gets a new title, and not at all for jobs abroad', async () => {
       const first = await night([listed(1), listed(2, 'Ontario, Canada')], null, '2026-12-20');
@@ -120,7 +141,7 @@ describe('bamboohr', () => {
       const list = Array.from({ length: PAGES + 2 }, (_, i) => listed(i + 1));
       const live = (s: BoardState, day: string) => s.jobs.filter((j) => isLive(j, day)).length;
       const old = () => Response.json(detail({ datePosted: '2025-01-05' }));
-      const first = await night(list, null, '2026-12-20', old);
+      const first = await night(list, null, '2026-12-20', old, true, true);
       expect(live(first.state, '2026-12-20')).toBe(0);
       expect(first.state.jobs.filter((j) => j.olderThan === '2025-01-05')).toHaveLength(2);
       const second = await night(list, first.state, '2026-12-21'); // the two left turn out to be new
