@@ -30,7 +30,7 @@ import { toJobs } from './to-job.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
   filtersFromQuery,
-  matches,
+  jobsMatching,
   DEFAULT_FILTERS,
   encodeIndex,
   packIndex,
@@ -484,7 +484,7 @@ ${st.cities.length ? `<div class="browse"><h3>Cities in ${esc(st.name)}</h3><p>$
 // A way in for people who search in Spanish: the jobs people ask for most, by the Spanish words the search knows (spanish.ts).
 const esLinks = (items: Array<[label: string, query: string]>) =>
   items
-    .map(([label, query]) => [label, query, jobs.filter((j) => matches(j, filtersFromQuery(query), today)).length] as const)
+    .map(([label, query]) => [label, query, jobsMatching(jobs, filtersFromQuery(query), today).length] as const)
     .filter(([, , n]) => n > 0)
     .map(([label, query, n]) => `<a href="${esc(BASE + query)}">${esc(label)} <span class="n">${fmt(n)}</span></a>`)
     .join('');

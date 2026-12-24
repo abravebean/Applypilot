@@ -358,22 +358,47 @@ const HOURLY = /(?:\/|\bper )\s?hrs?\b|\d\s?hrs?\b/gi;
 const HAY = new WeakMap<Job, { text: string; title: number; role: number }>();
 /** Where a title stops naming the job and starts on its team, place or shift: "Medical Assistant - Medina Office". */
 const AFTER_ROLE = /\s[-–—|]\s|[,(|:;]/;
+/** The words of a company or place, each with a space after it: many jobs share one. */
+const spaced = memo((s: string): string => words(s).map((w) => `${w} `).join(''));
 const haystack = (j: Job) => {
   let h = HAY.get(j);
   if (h === undefined) {
     // State names too, so "nurse dallas texas" finds "Dallas, TX".
     const title = ` ${words(j.title.replace(HOURLY, ' ')).join(' ')} `;
     const role = words((j.title.split(AFTER_ROLE)[0] ?? '').replace(HOURLY, ' ')).join(' ').length + 1;
-    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${words(`${j.company} ${j.location} ${j.otherPlaces.join(' ')} ${j.states.map((s) => `${s} ${STATE_NAMES[s] ?? ''}`).join(' ')}`).join(' ')} ` };
+    const about = `${spaced(j.company)}${spaced(j.location)}${j.otherPlaces.map(spaced).join('')}${j.states.map((s) => spaced(`${s} ${STATE_NAMES[s] ?? ''}`)).join('')}`;
+    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${about || ' '}` };
     HAY.set(j, h);
   }
   return h;
 };
 
-/** Gets a job's search text ready ahead of time, so the first search isn't the slow one. */
-export const readyToSearch = (j: Job): void => {
-  haystack(j);
-};
+/**
+ * The search text of a stretch of a list as one string, each job's on a line of its own. One look through a long string
+ * is many times faster than one through each of 250,000 short ones, which froze a phone for seconds on every search.
+ */
+interface Stretch { text: string; starts: Uint32Array }
+const STRETCH = 2_000;
+/** Shorter lists are quick to ask job by job. */
+const LONG_LIST = 5_000;
+const STRETCHES = new WeakMap<readonly Job[], Stretch[]>();
+/** Gets the search text of a list ready, from job `from` on, a stretch at a time. Returns where to go on; the list's length when done. */
+export function readyToSearch(jobs: readonly Job[], from = 0): number {
+  let all = STRETCHES.get(jobs);
+  if (!all) STRETCHES.set(jobs, (all = []));
+  const n = Math.floor(from / STRETCH);
+  const part = jobs.slice(n * STRETCH, (n + 1) * STRETCH);
+  if (!all[n] && part.length) {
+    const starts = new Uint32Array(part.length + 1);
+    const hays = part.map(haystack);
+    for (const [i, h] of hays.entries()) starts[i + 1] = starts[i]! + h.text.length + 1;
+    const text = `${hays.map((h) => h.text).join('\n')}\n`;
+    // Each job's own text becomes a piece of the long one, so it isn't kept twice.
+    for (const [i, h] of hays.entries()) h.text = text.slice(starts[i], starts[i + 1]! - 1);
+    all[n] = { text, starts };
+  }
+  return Math.min(jobs.length, (n + 1) * STRETCH);
+}
 /** What the first list and the filter counts ask of every job, worked out while the list is read, in steps. */
 export const readyToList = (j: Job): void => {
   sameAs(j);
@@ -624,6 +649,64 @@ function findIn(j: Job, query: Query): string[] | typeof NOT_FOUND {
   }
   return [...found];
 }
+
+/** What a listing has to hold for `inListing` to say yes to a word: one of these, or every one of `parts`. */
+interface Needles { any: string[]; parts: string[] | null }
+const needlesOf = memo((w: string): Needles => ({
+  any: [w.length <= 3 && SYNONYMS[w] ? ` ${w} ` : w.length >= 5 ? w : ` ${w}`, ...(alsoCalled(w) ?? []).map((s) => ` ${s.replace('@', '')}`)],
+  parts: partsOf(w),
+}));
+/** Marks (1) each job of a stretch that may have the word; jobs it leaves out can't. */
+function markWord({ text, starts }: Stretch, w: string, marks: Uint8Array): Uint8Array {
+  const { any, parts } = needlesOf(w);
+  for (const needle of any) {
+    let job = 0;
+    for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, starts[job + 1])) {
+      while (starts[job + 1]! <= at) job++;
+      marks[job] = 1;
+    }
+  }
+  if (parts) {
+    const has = parts.map((p) => markWord({ text, starts }, p, new Uint8Array(marks.length)));
+    for (let i = 0; i < marks.length; i++) if (has.every((m) => m[i])) marks[i] = 1;
+  }
+  return marks;
+}
+/** The last searches' answers for a list: the counts and the list ask the same one after the other. */
+const SIFTED = new WeakMap<readonly Job[], Array<{ q: string; jobs: readonly Job[] }>>();
+/**
+ * The jobs of a long list that a search could find, in the same order: everything `matches` finds is among them, and
+ * most of what it wouldn't is gone. Ask `matches` about these instead of about every job.
+ */
+export function mayMatch(jobs: readonly Job[], f: Filters): readonly Job[] {
+  if (!f.q || f.exact || jobs.length < LONG_LIST) return jobs;
+  const before = SIFTED.get(jobs) ?? [];
+  const known = before.find((x) => x.q === f.q);
+  if (known) return known.jobs;
+  const query = readQuery(f.q);
+  if (!query.words.length) return jobs;
+  for (let from = 0; from < jobs.length; ) from = readyToSearch(jobs, from);
+  const left: Job[] = [];
+  for (const [n, stretch] of STRETCHES.get(jobs)!.entries()) {
+    const size = stretch.starts.length - 1;
+    const keep = new Uint8Array(size).fill(1);
+    for (const w of query.words) {
+      const has = markWord(stretch, w, new Uint8Array(size));
+      const skill = query.skills.get(w);
+      for (let i = 0; i < size; i++) {
+        if (keep[i] && !has[i] && !(skill && jobs[n * STRETCH + i]!.skills.some((s) => skill.named.has(s) || skill.including.has(s)))) keep[i] = 0;
+      }
+    }
+    for (let i = 0; i < size; i++) {
+      const j = jobs[n * STRETCH + i]!;
+      if (keep[i] || isEmployer(j, query)) left.push(j);
+    }
+  }
+  SIFTED.set(jobs, [{ q: f.q, jobs: left }, ...before.slice(0, 2)]);
+  return left;
+}
+/** Every job of a list that passes the filters. */
+export const jobsMatching = (jobs: readonly Job[], f: Filters, today: string): Job[] => mayMatch(jobs, f).filter((j) => matches(j, f, today));
 
 const queryOk = (j: Job, f: Filters, qw: string[]) => {
   if (!f.q) return true;

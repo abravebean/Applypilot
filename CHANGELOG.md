@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Faster search on phones.** Searching the full list of about 250,000 jobs is three to five times faster on a slow phone, with the same results.
 - **Fresher jobs, with more of their text**: we now look twice a day, and read more job pages each time.
 - **Which kind?** Search something broad like "driver" and tap the kind you mean.
 - **Why not?** Hide a job, tap why (not this kind, too senior, too far, not this company), and see fewer like it.
