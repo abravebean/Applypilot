@@ -60,6 +60,21 @@ describe('Quick start', () => {
     await clean();
   });
 
+  it('says so at once when a typed job finds nothing, and counts words that are really filters', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.click('#guide-open');
+    await page.fill('#g-job', 'zeppelin pilot');
+    await page.click('[data-next]');
+    expect(await page.textContent('#g-job-msg')).toContain('No “zeppelin pilot” jobs right now');
+    expect(await step(page)).toBe('1 of 3');
+    await page.fill('#g-job', 'work from home');
+    await page.click('[data-next]');
+    expect(await step(page)).toBe('2 of 3');
+    await expect.poll(() => page.textContent('.g-count')).toMatch(/^[1-9]\d* jobs? so far$/);
+    await clean();
+  });
+
   it('× and Escape close it without changing anything, and it fits a phone', async () => {
     const { page, clean } = await open(browser, '/');
     const total = await listReady(page);

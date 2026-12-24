@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Assistants get assistant jobs**: a medical assistant no longer sees "Medical Planner" or "Medical Scribe" as their own job, nor a dental assistant "Dental Hygienist".
+- **Quick start tells you sooner**: type a job we have none of and it says so on the first question. "Work from home" now shows its real count instead of 0.
 - **Closer jobs first**: a job we could only read the title of (say "Senior Director" for a medical assistant) no longer ranks above a closer job in your matches.
 - **On a phone, the reason a job was found** ("Asks for warehouse") is shown whole, on its own line.
 - **Stocker** searches and resumes also bring up grocery clerk jobs.
