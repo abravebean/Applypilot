@@ -62,8 +62,11 @@ import {
   newestDays,
   LIST_FILES,
   companyPackOf,
+  companyUrl,
 } from './shared.ts';
 import { postingHtml } from './posting-text.ts';
+import { companyHtml } from './company-html.ts';
+import { breadcrumbs, companySlugs, ldScript, sitemapFiles, steadyPick } from './search-pages.ts';
 import { repostedElsewhere, sameRows } from './same-row.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -184,7 +187,7 @@ for (const [file, pack] of packs) {
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
 // give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 200 MB of one), and a site that can't be published helps nobody.
-const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 820) * 1_000_000;
+const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 780) * 1_000_000;
 /** How much smaller the upload makes one of these files. */
 const UPLOAD_SHRINKS = 2.2;
 let ownBytes = 0;
@@ -200,6 +203,7 @@ for (const j of wantOwn) {
   writeFileSync(join(out, 'd', `${j.id}.json`), text);
 }
 // One small file for every few dozen companies, read when someone opens a company's page.
+let allFacts: CompanyFacts[] = [];
 {
   const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
   const textsOf = new Map<string, string[]>();
@@ -211,6 +215,7 @@ for (const j of wantOwn) {
   }
   const old = oldJobs.filter((j) => forEveryone(j) && !isPlaceholder(j.title)).map((j) => ({ ...j, company: shownName.get(`${j.board}|${j.company}`) ?? j.company }));
   const facts = companyFacts(jobs, textsOf, old, new Set(indexed.filter((j) => j.reposted).map((j) => j.id)), today);
+  allFacts = facts;
   const byFile = new Map<string, Record<string, CompanyFacts>>();
   for (const c of facts) {
     const file = companyPackOf(c.name);
@@ -325,7 +330,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<script>${ASK_LIST}</script>` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
+${opts.path === '/' ? `<script>${ASK_LIST}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
 </head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
@@ -480,12 +485,24 @@ write(
 // One static page per recent US job with a stated date, for search engines (the /job/ page is built in the browser and
 // not indexed). Google's job listings read the JobPosting data; nothing here is invented: no date, no page.
 const searchTypes = (j: Job) => (jobType(j) ? kindsOf(j).map((k) => ({ full: 'FULL_TIME', part: 'PART_TIME', contract: 'CONTRACTOR', intern: 'INTERN' })[k]) : []);
-const staticJobs = indexed
-  .filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl')
-  .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''))
-  .slice(0, 3000)
+/** Companies with a page search engines can read: those with a few jobs here, the biggest first. The rest keep the page built in the browser. */
+const COMPANY_PAGES = { most: 8000, jobs: 3 };
+const companyPages = companySlugs(
+  allFacts
+    .filter((c) => c.jobs >= COMPANY_PAGES.jobs)
+    .sort((a, b) => b.jobs - a.jobs || a.name.localeCompare(b.name))
+    .slice(0, COMPANY_PAGES.most)
+    .map((c) => c.name),
+);
+const companyPath = (name: string) => `/companies/${companyPages.get(name)}/`;
+/** A company's page: the one search engines read when it has one. */
+const companyLink = (name: string) => (companyPages.has(name) ? `${BASE}${companyPath(name).slice(1)}` : companyUrl(BASE, name));
+const JOB_PAGES = 9000;
+const couldHavePage = indexed.filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl');
+const staticJobs = steadyPick(couldHavePage, JOB_PAGES)
   .map((j) => ({ ...j, about: postingHtml(j.description, j.company) }))
   .filter((j) => j.about);
+console.log(`search pages: ${staticJobs.length} of ${couldHavePage.length} dated US jobs with text, ${companyPages.size} companies`);
 for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
   const locs = placesShown(j);
@@ -500,7 +517,8 @@ for (const j of staticJobs) {
     // The same words, headings and lists the page shows: search engines want both to agree, and HTML rather than one block.
     description: j.about,
     datePosted: j.postedAt,
-    hiringOrganization: { '@type': 'Organization', name: j.company },
+    // The logo is the company's own, from its job board; only said when this site serves it.
+    hiringOrganization: { '@type': 'Organization', name: j.company, ...(SITE_URL && job.logo ? { logo: `${SITE_URL}/logos/${job.logo}` } : {}) },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: (job.flags ?? 0) & FLAG.livesThere ? job.states.map((s) => ({ '@type': 'State', name: `${STATE_NAMES[s]}, USA` })) : { '@type': 'Country', name: 'USA' } } : {}),
     ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
     // Search engines ask for the base salary; an amount with commission in it is not one.
@@ -511,15 +529,15 @@ for (const j of staticJobs) {
   write(
     `j/${job.id}`,
     page({
-      title: `${job.title} at ${j.company} · ${NAME}`,
+      title: `${job.title} at ${j.company}${hubs[0] ? ` in ${job.place || job.otherPlaces[0]}` : job.workplace === 'remote' ? ' (remote)' : ''} · ${NAME}`,
       description: `${job.title} at ${j.company}${locs[0] ? `, ${locs[0]}` : job.workplace === 'remote' ? ', remote' : ''}. Free, no account: see the posting and apply on the company's own site.`,
       path: `/j/${job.id}/`,
-      body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
+      body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a>${companyPages.has(j.company) ? ` › <a href="${esc(companyLink(j.company))}">${esc(j.company)}</a>` : ''}</nav>
 <h1>${esc(job.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay, job.flags))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
 <h2>About the role</h2><div class="desc">${j.about}</div>
 <p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></section>`,
+${ldScript(ld)}${SITE_URL && companyPages.has(j.company) ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], [j.company, companyPath(j.company)], [job.title, `/j/${job.id}/`]])) : ''}</section>`,
     }),
   );
 }
@@ -549,7 +567,8 @@ for (const l of pages) {
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <ol class="rows">${rows}</ol>
 ${cities.length ? `<p class="browse-grid"><span>By city:</span> ${cities.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(c.place)}</a>`).join(' ')}</p>` : ''}
-${here.length ? `<p class="browse-grid"><span>More in ${esc(l.place)}:</span> ${here.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(landingTitle(c).replace(` in ${c.place}`, ''))}</a>`).join(' ')}</p>` : ''}</section>`,
+${here.length ? `<p class="browse-grid"><span>More in ${esc(l.place)}:</span> ${here.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(landingTitle(c).replace(` in ${c.place}`, ''))}</a>`).join(' ')}</p>` : ''}
+${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ...(parent ? [[landingTitle(parent), parent.path] as const] : []), [title, l.path]])) : ''}</section>`,
     }),
   );
 }
@@ -649,12 +668,32 @@ write(
     body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
 <label class="sr" for="cq">Find a company</label><input id="cq" class="filter-box" type="search" placeholder="Find a company" autocomplete="off">
 <p id="cq-said" class="muted small" role="status">${companyRows.length > COMPANIES_AT_ONCE ? 'The ones with the most jobs first.' : ''}</p>
-<ul class="company-list" id="company-list">${companyRows.slice(0, COMPANIES_AT_ONCE).map((c) => companyRowHtml(c, BASE)).join('')}</ul>
+<ul class="company-list" id="company-list">${companyRows.slice(0, COMPANIES_AT_ONCE).map((c) => companyRowHtml(c, BASE, companyLink(c[0]))).join('')}</ul>
 <p><button type="button" class="btn ghost" id="more-companies"${companyRows.length > COMPANIES_AT_ONCE ? '' : ' hidden'}>Show more</button></p></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
     scripts: ['assets/companies.js'],
   }),
 );
+
+// A page per company with a few jobs here, for search engines and for anyone without scripts: the same facts, counts and
+// newest jobs the page built in the browser shows, all from its own postings.
+{
+  const jobsWord = (n: number) => `${fmt(n)} open ${n === 1 ? 'job' : 'jobs'}`;
+  for (const c of allFacts) {
+    if (!companyPages.has(c.name)) continue;
+    const where = c.places.slice(0, 2).map(([p]) => p);
+    write(
+      companyPath(c.name).slice(1, -1),
+      page({
+        title: `${c.name} jobs (${fmt(c.jobs)} open) · ${NAME}`,
+        description: `${jobsWord(c.jobs)} at ${c.name}${where.length ? ` in ${where.join(' and ')}${c.places.length > 2 ? ' and more' : ''}` : ''}${c.pay ? `. Usual pay ${formatPay(c.pay)}` : ''}. Read from its own job board on ${today}; you apply on its site.`,
+        path: companyPath(c.name),
+        body: `<div class="wrap narrow" id="company">${companyHtml(c, { base: BASE, day: today, linkTo: companyLink })}
+${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ['Companies', '/companies/'], [c.name, companyPath(c.name)]])) : ''}</div>`,
+      }),
+    );
+  }
+}
 
 write(
   'resume',
@@ -891,7 +930,7 @@ write(
 
 writeFileSync(
   join(out, '404.html'),
-  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
+  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. If it was a job, the company has taken it down or filled it.</p><p><a class="btn solid" href="${BASE}">See all open jobs</a></p></section>` }),
 );
 // Job data files stay out of search engines. Auto-Apply-Bot, this project's own local agent, may read the US index
 // and single jobs; their format is held by tests/data-contract.test.ts. (A crawler with its own group ignores "*".)
@@ -916,11 +955,18 @@ writeFileSync(
   [secContact && `Contact: ${secContact}`, `Expires: ${Number(today.slice(0, 4)) + 1}${today.slice(4)}T00:00:00.000Z`, SITE_URL && `Canonical: ${SITE_URL}/.well-known/security.txt`, 'Preferred-Languages: en'].filter(Boolean).join('\n') + '\n',
 );
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${j.id}/`)];
-  writeFileSync(
-    join(out, 'sitemap.xml'),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,
+  // A job's page last changed the day it was posted; the lists and counts on every other page are from today.
+  const now = (paths: string[]) => paths.map((path) => ({ path, lastmod: today }));
+  const files = sitemapFiles(
+    SITE_URL,
+    {
+      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
+      companies: now([...companyPages.keys()].map(companyPath)),
+      jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: j.postedAt!.slice(0, 10) > today ? today : j.postedAt!.slice(0, 10) })),
+    },
+    today,
   );
+  for (const [file, text] of files) writeFileSync(join(out, file), text);
 }
 // The daily reminder for saved searches: a real file, because an iPhone offers to add one to its calendar only then.
 writeFileSync(join(out, 'new-jobs.ics'), reminderFile(`${SITE_URL}${BASE}`, today));
