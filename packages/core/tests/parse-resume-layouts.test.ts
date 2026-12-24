@@ -124,8 +124,12 @@ describe('a job on one line with only commas', () => {
     expect(one('Cashier, Fresh Mart, Phoenix, AZ').warnings).toContain('Check that this is where you worked: Fresh Mart.');
   });
 
+  it('an employer whose name holds an everyday word is still the employer', () => {
+    for (const [title, company] of [['Night Auditor', 'Music Inn'], ['HR Generalist', 'North Mills'], ['CDL-A Truck Driver', 'Buckeye Freight'], ['Registered Nurse', 'Banner Health'], ['Analyst', 'Ally Financial'], ['Clerk', 'Family Pizza'], ['Prep Cook', 'Soup Bar']]) expect(split(`${title}, ${company}, Dallas, TX`)).toEqual([title, company, 'Dallas, TX']);
+  });
+
   it('a department, a shift or a short set of capitals is left for the person', () => {
-    for (const t of ['Registered Nurse, Telemetry', 'Registered Nurse, ER', 'Manager, Customer Service', 'Cashier, Part-time', 'Teacher, Art', 'Analyst, FP&A']) expect(split(`${t}, Dallas, TX`)).toEqual([t, '', 'Dallas, TX']);
+    for (const t of ['Registered Nurse, Telemetry', 'Registered Nurse, ER', 'Manager, Customer Service', 'Cashier, Part-time', 'Teacher, Art', 'Analyst, FP&A', 'Registered Nurse, Mental Health', 'Registered Nurse, Home Health', 'Cook, Salad Bar', 'Associate, Overnight Freight', 'Engineer, Renewable Energy']) expect(split(`${t}, Dallas, TX`)).toEqual([t, '', 'Dallas, TX']);
   });
 
   it('with no city, the last word could be one', () => {

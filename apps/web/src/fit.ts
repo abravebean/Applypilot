@@ -8,7 +8,7 @@ import { findBlockers, type BlockerKind } from '@applypilot/core/ranking/blocker
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { fieldsOf, homeState, studiesFor, titleFit, type MatchProfile } from './match.ts';
+import { fieldsOf, homeState, lacksLicense, studiesFor, titleFit, type MatchProfile } from './match.ts';
 import type { Job } from './shared.ts';
 
 export interface PostingCheck {
@@ -113,6 +113,7 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
   const missCredential = missReq.filter(isCredential);
   const missOther = missReq.filter((s) => !isCredential(s));
   if (missCredential.length) gaps.push(`Asks for a license or certification your resume doesn’t name: ${list(missCredential)}`);
+  else if (lacksLicense(job, p)) gaps.push('This work usually needs a license your resume doesn’t name');
   if (missOther.length) gaps.push(`Asks for skills your resume doesn’t name: ${list(missOther)}`);
   if (missNice.length) gaps.push(`Nice-to-haves your resume doesn’t name: ${list(missNice)}`);
   if (noText) gaps.push('We haven’t read the posting, so only the job title was checked; open it for the real requirements');

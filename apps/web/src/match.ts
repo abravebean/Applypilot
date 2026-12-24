@@ -86,8 +86,19 @@ export function skillSources(m: MasterResume): Map<string, Set<SkillSource>> {
 
 const LEVEL_WORDS = /\b(senior|sr|junior|jr|lead|principal|staff|intern|associate|assistant|i{1,3}|iv|\d)\b/gi;
 const STOP = new Set(['and', 'of', 'the', 'for', 'to', 'in', 'a', 'an', '&', '-', 'with']);
+/** Two ways to write one job title: "HR Generalist" and "Human Resources Generalist", "RN" and "Registered Nurse". */
+const SAME_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bhuman resources?\b/g, 'hr'],
+  [/\brn\b/g, 'registered nurse'],
+  [/\bcna\b/g, 'certified nursing assistant'],
+  [/\blpn\b/g, 'licensed practical nurse'],
+  [/\bhha\b/g, 'home health aide'],
+  [/\bqa\b/g, 'quality assurance'],
+  [/\bauto\b/g, 'automotive'],
+  [/\badmin\b/g, 'administrative'],
+];
 const contentWords = (t: string) =>
-  new Set(t.toLowerCase().replace(LEVEL_WORDS, ' ').split(/[^a-z0-9+#]+/).filter((w) => w.length > 1 && !STOP.has(w)));
+  new Set(SAME_WORDS.reduce((s, [from, to]) => s.replace(from, to), t.toLowerCase()).replace(LEVEL_WORDS, ' ').split(/[^a-z0-9+#]+/).filter((w) => w.length > 1 && !STOP.has(w)));
 
 /** A title's words, whole and for its core role ("Registered Nurse" in "Registered Nurse, Telemetry"). */
 interface TitleWords {
@@ -103,6 +114,36 @@ function titleWords(title: string): TitleWords {
 }
 
 const sharedWords = (a: string, b: string) => [...titleWords(a).all].filter((w) => titleWords(b).all.has(w)).length;
+/**
+ * Work only a license holder may do. Without the license on the resume (or a degree in the field under way), a job like
+ * this isn't one the person can take, however much else fits: a home health aide's list led with registered nurse jobs.
+ */
+const LICENSED: ReadonlyArray<readonly [named: RegExp, held: RegExp]> = [
+  [/\b(nurse|rn|lpn|lvn|crna|aprn)\b/i, /\b(nurse|rn|lpn|lvn|bsn|crna|aprn)\b/i],
+  [/\b((physical|occupational|respiratory|radiation|speech) therapist|speech[- ]language pathologist|slp|pta|cota)\b/i, /\b(therap(ist|y)|pathologist|slp|pta|cota)\b/i],
+  [/\b(physicians?|surgeon|psychiatrist|hospitalist|anesthesiologist|cardiologist|radiologist|pediatrician|physician assistant)\b/i, /\b(physicians?|surgeon|psychiatrist|hospitalist|resident|doctor|md|[a-z]+ologist|pediatrician|pa-c)\b/i],
+  [/\bpharmacist\b/i, /\bpharmacist\b/i],
+  [/\b(dentist|orthodontist|endodontist)\b/i, /\b(dentist|orthodontist|endodontist)\b/i],
+  [/\bdental hygienist\b/i, /\bhygienist\b/i],
+  [/\bveterinarian\b/i, /\bveterinarian\b/i],
+  [/\b(dietitian|dietician)\b/i, /\b(dietitian|dietician|nutritionist)\b/i],
+  [/\b(attorney|lawyer)\b/i, /\b(attorney|lawyer|counsel)\b/i],
+  [/\b(journeyman|master|licensed) electrician\b/i, /\b(electrician|journeyman)\b/i],
+  [/\b(journeyman|master|licensed) plumber\b/i, /\b(plumber|journeyman)\b/i],
+];
+/** Titles that name a license next to a job that doesn't need it: "CNA / LPN", "Physician Office Receptionist". */
+const NOT_THE_HOLDER = /\b(cna|hha|aide|caregiver|medical assistant|certified nursing|receptionist|scheduler|scribe|recruiter|liaison|clerk|coder|biller|billing|secretary|(?<!physician )assistant|coordinator|specialist|technician|tech|manager|representative|sales|support|intern)\b/i;
+const LICENSE_CUT = 0.6;
+/** Not for someone who studies the field (or just finished): a nursing assistant in nursing school is on the way to the license. */
+export function lacksLicense(job: Pick<Job, 'title' | 'field'>, p: MatchProfile): boolean {
+  if (NOT_THE_HOLDER.test(job.title) || p.study?.includes(job.field)) return false;
+  return LICENSED.some(([named, held]) => named.test(job.title) && ![...p.titles, ...p.skills].some((x) => held.test(x)));
+}
+
+/** Fields that hold many kinds of work: a cook and a hotel cleaner, a mechanic and a driver. Being in the same one says little. */
+const BROAD: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare', 'operations', 'engineering', 'admin']);
+const SAME_FIELD = 0.6;
+const SAME_BROAD_FIELD = 0.35;
 const ADVANCED = /\b(crna|(nurse )?anesthetist|nurse practitioner|aprn|[a-z]*np|nurse midwife|physician assistant|pa-c)\b/i;
 /** 0..1: how close a posting's title is to a title the person has held. */
 export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
@@ -122,7 +163,7 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
   if (best > 0.4 && jobField !== 'other' && !myFields.has(jobField) && !titles.some((t) => sharedWords(t, jobTitle) > 1 || titleWords(t).core.size === titleWords(jobTitle).core.size)) best = 0.4;
   // A Certified Registered Nurse Anesthetist shares a registered nurse's words but needs another license.
   if (ADVANCED.test(jobTitle) && !titles.some((t) => ADVANCED.test(t))) best = Math.min(best, 0.4);
-  else if (best < 0.6 && myFields.has(jobField) && jobField !== 'other') best = Math.max(best, 0.6);
+  else if (myFields.has(jobField) && jobField !== 'other') best = Math.max(best, BROAD.has(jobField) ? SAME_BROAD_FIELD : SAME_FIELD);
   return Math.min(1, best);
 }
 
@@ -164,8 +205,13 @@ export interface Match {
 }
 
 const W = { skills: 40, title: 30, seniority: 20, location: 10 };
-/** Postings naming fewer skills than this give proportionally less skill credit (one tool is weak evidence). */
+/** Postings naming fewer skills than this are part guess (one tool is weak evidence): the rest counts as a posting that names none. */
 const MIN_EVIDENCE = 3;
+const UNKNOWN = 0.4;
+const skillPartOf = (got: number, total: number) => {
+  const known = Math.min(1, total / MIN_EVIDENCE);
+  return (total ? (got / total) * known : 0) + UNKNOWN * (1 - known);
+};
 
 /**
  * A job in another line of work isn't a fit however senior or nearby it is: when neither the title nor
@@ -192,7 +238,7 @@ function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Fie
   }
   const sum = W.skills * skillPart + W.title * title + W.seniority * seniority + W.location * locationFit(job, p);
   const offField = title < 0.3 && !myFields.has(job.field) && !studying;
-  return Math.round(offField ? sum * OFF_FIELD : sum);
+  return Math.round(offField ? sum * OFF_FIELD : lacksLicense(job, p) ? sum * LICENSE_CUT : sum);
 }
 
 export const fieldsOf = (p: MatchProfile) => new Set(p.titles.map(fieldOf));
@@ -233,7 +279,7 @@ export function quickMatch(job: Job, p: MatchProfile, myFields = fieldsOf(p)): M
     } else missing.push(skill);
   }
   const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
-  return { score: combine(part, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched, missing, full: false };
+  return { score: combine(skillPartOf(got, total), job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched, missing, full: false };
 }
 
 /**
@@ -259,5 +305,5 @@ export function fullMatch(job: Job, description: string, p: MatchProfile, myFiel
   }
   const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
   const by = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0]);
-  return { score: combine(part, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
+  return { score: combine(skillPartOf(got, total), job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
 }
