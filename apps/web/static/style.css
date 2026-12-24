@@ -843,6 +843,7 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .searches { margin-top: 8px; }
 .saved-search { display: inline-flex; align-items: center; gap: 2px; }
 .saved-search .x { text-decoration: none; font-size: 16px; padding: 0 4px; color: var(--ink-3); }
+.remind { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .new-n { color: var(--ok); margin-left: 4px; }
 .qchip[aria-pressed="true"] .new-n { color: #fff; }
 .job-summary .checked { border-color: #a7f3d0; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
