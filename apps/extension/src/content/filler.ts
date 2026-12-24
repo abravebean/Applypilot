@@ -6,7 +6,8 @@ import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
 import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillInput, type FillReport } from '../filler/fill-form.ts';
 import { allMarks, clearMarks, jumpTo, placeTags, TAG_CSS, type Mark, type State } from '../filler/marks.ts';
-import { leftBlank, okay, startReview, stopReview } from '../filler/review.ts';
+import type { Typo } from '@applypilot/core/apply/spelling.ts';
+import { fixSpelling, leftBlank, okay, startReview, stopReview, typosIn } from '../filler/review.ts';
 import { keepAnswers, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
 
 /**
@@ -20,7 +21,7 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | { type: 'ap-following'; url: string };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
 
 const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
@@ -105,8 +106,9 @@ function checkRow(box: HTMLElement, m: Mark): HTMLLIElement {
   const jump = el('button', '', 'jump');
   jump.dataset['key'] = `jump ${m.label}`;
   // What was filled, where it helps to judge it: not a whole letter.
-  const answer = m.state === 'check' && m.value ? `“${short(m.value)}”, ` : '';
-  jump.append(el('b', short(m.label)), el('span', ': ', 'sr'), el('span', `${answer}${m.why}`));
+  const typos = m.state === 'check' ? typosIn(m) : [];
+  const says = typos.length ? `spelling: ${typos.map((t) => `“${t.word}” → “${t.fix}”`).join(', ')}` : `${m.state === 'check' && m.value ? `“${short(m.value)}”, ` : ''}${m.why}`;
+  jump.append(el('b', short(m.label)), el('span', ': ', 'sr'), el('span', says));
   jump.onclick = () => {
     jumpTo(m);
     // On a small window the panel would sit on the question.
@@ -114,6 +116,13 @@ function checkRow(box: HTMLElement, m: Mark): HTMLLIElement {
     if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) closeReport(box);
   };
   li.append(icon, jump);
+  if (typos.length) {
+    const fix = el('button', 'Fix', 'ok');
+    fix.dataset['key'] = `fix ${m.label}`;
+    fix.setAttribute('aria-label', `Fix spelling: ${m.label}`);
+    fix.onclick = () => fixSpelling(m);
+    li.append(fix);
+  }
   if (m.state === 'check') {
     const ok = el('button', 'OK', 'ok');
     ok.dataset['key'] = `ok ${m.label}`;
@@ -140,7 +149,7 @@ function checkPart(box: HTMLElement): HTMLElement {
   redraw = () => {
     if (!allMarks().length && drawn) return; // the form is gone (sent, or on its next page)
     const left = [...allMarks().filter((m) => m.state === 'you'), ...allMarks().filter((m) => m.state === 'check')];
-    const now = JSON.stringify([left.map((m) => [m.label, m.state, m.why, m.value]), leftBlank(), count('filled')]);
+    const now = JSON.stringify([left.map((m) => [m.label, m.state, m.why, m.value, typosIn(m)]), leftBlank(), count('filled')]);
     if (now === drawn) return;
     drawn = now;
     const [you, check, filled] = [count('you'), count('check'), count('filled')];
@@ -365,7 +374,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
-  startReview(input, tagLayer, () => redraw());
+  startReview(input, tagLayer, () => redraw(), (texts) => send<Typo[][]>({ type: 'ap-spell', texts }));
   if (payload.remember !== false) keepPlace(report.asked, send);
   showReport(box, report, payload);
 }

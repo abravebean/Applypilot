@@ -45,6 +45,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • On any other form, click the ApplyPilot icon and press “Fill this form”.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
 > • Answer a new question once, and the same question is filled on the next form. You can change, remove or turn off what it remembers.
+> • Before you submit, see what is blank or worth a check, and tap to go there. Spelling mistakes in what you wrote are pointed out, checked on your computer.
 > • It tells you what to add to your setup, so the next form has fewer questions left.
 > • It never presses Submit. You check every answer and submit it yourself.
 > • It stops at sign-in and create-account pages, never touches CAPTCHAs, and never fills forms on LinkedIn or Indeed.

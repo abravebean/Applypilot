@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
+- **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
 - **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.

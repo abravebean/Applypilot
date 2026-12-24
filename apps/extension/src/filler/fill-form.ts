@@ -102,6 +102,8 @@ const markField = (field: ScannedField, state: State, why: string) => mark({ lab
 /** Inputs the person changed themselves, and drop-downs they picked an option in. */
 const touched = new WeakSet<Element>();
 const picked = new WeakSet<Element>();
+/** Counts a box as answered by them: what they asked for with a press. */
+export const touch = (el: Element): void => void touched.add(el);
 export const wasTouched = (el: Element): boolean => touched.has(el);
 /** True while the filler itself ticks a box: a click made by a script still sends a "trusted" change. */
 let ticking = false;

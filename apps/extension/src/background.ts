@@ -5,6 +5,7 @@ import { markApplied } from './applications.ts';
 import { fillPayload, MADE_KEY, type MadeResume } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
+import { checkSpelling } from './spell.ts';
 import { dropPlace, placeFor, savePlace } from './places.ts';
 import { getSetup } from './profile.ts';
 import { fillSite, syncJobSites } from './sites.ts';
@@ -66,7 +67,7 @@ let placing: Promise<void> = Promise.resolve();
 const changePlaces = (change: () => Promise<void>): Promise<void> => (placing = placing.catch(() => undefined).then(change));
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; texts?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
   if (msg.type === 'ap-site-fill') {
@@ -145,6 +146,13 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
       () => reply({ ok: true }),
       (e: Error) => reply({ ok: false, error: e.message }),
     );
+    return true;
+  }
+  if (msg.type === 'ap-spell' && Array.isArray(msg.texts)) {
+    const texts = msg.texts.slice(0, 50).map((t) => (typeof t === 'string' ? t.slice(0, 10_000) : ''));
+    getSetup(chromeKV)
+      .then((setup) => checkSpelling(texts, JSON.stringify(setup?.master ?? '')))
+      .then(reply, () => reply([]));
     return true;
   }
   if (msg.type === 'ap-forget' && typeof msg.label === 'string') {
