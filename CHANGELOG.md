@@ -18,6 +18,8 @@ What changed for people using ApplyPilot, newest first.
 - **Swipe jobs on your phone**: right to save, left to hide. Undo is right there.
 - **Pick up where you left off**: the last jobs you opened are waiting on the home page, and your last search opens on the page you were on that day.
 - **Search by employer**: "macys", "h&m" or "jobs at Hilton" now show that company's own jobs first. For big employers we don't list, like Walmart or Amazon, you get a link to their careers page.
+- **Every company has its own page**: what it does and its size in its own words, open jobs, usual pay, where it hires, and similar companies. Open it from the Companies list or from any job.
+- **Old and repeated jobs are pointed out** on the company's page, with a fair note: some companies hire for the same job all year.
 - **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
 - **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
 - **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.
