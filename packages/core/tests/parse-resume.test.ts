@@ -38,7 +38,7 @@ Cashier, Corner Mart [2015 - 2016]
 - Ran the register`;
     const got = roles(text);
     expect(got[0]).toEqual(['Summer Intern', 'Pine Co.', null, '2017-06', '2017-08']);
-    expect(got[1]![0]).toBe('Cashier, Corner Mart');
+    expect(got[1]!.slice(0, 2)).toEqual(['Cashier', 'Corner Mart']);
     expect(got.flat().join(' ')).not.toMatch(/[([]\s*[)\]]/);
   });
 
