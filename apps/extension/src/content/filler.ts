@@ -2,7 +2,8 @@ import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan
 import type { FillPayload, PayloadFile } from '../fill-context.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
 import type { Following } from '../following.ts';
-import { accountWall, applicationFields, fillForm, personAnswer, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
+import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
+import { keepAnswers, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
 
 /**
  * The form filler on a company's application page. It runs by itself on Greenhouse, Lever and Ashby (manifest.json);
@@ -15,7 +16,7 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | { type: 'ap-following'; url: string };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
 
 const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
@@ -31,6 +32,7 @@ const CSS = `
 .panel ul{margin:4px 0 8px;padding-left:18px}
 .warn{color:#92400e}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+button.link{border:0;background:none;padding:0;font:inherit;color:#1d4ed8;text-decoration:underline;cursor:pointer}
 details summary{cursor:pointer;color:#1d4ed8}
 .ap.top{position:absolute;top:8px;bottom:auto}
 `;
@@ -70,31 +72,9 @@ function closeButton(box: HTMLElement): HTMLButtonElement {
   return b;
 }
 
-/** Offers to keep the answers the person types for the questions left to them. Nothing is kept unless they press it. */
-function rememberPart(r: FillReport): HTMLElement {
-  const wrap = el('div');
-  const note = el('p', 'Answer them on the form, then press this to have ApplyPilot fill the same questions next time.');
-  const button = el('button', 'Remember my answers', 'btn sec');
-  button.onclick = async () => {
-    const answers = r.canRemember.flatMap((f) => {
-      const value = personAnswer(f);
-      return value ? [{ label: f.label, value }] : [];
-    });
-    if (!answers.length) {
-      note.textContent = 'Nothing to remember yet: answer a question on the form first.';
-      return;
-    }
-    const res = await send<{ ok: boolean }>({ type: 'ap-remember', answers }).catch(() => ({ ok: false }));
-    note.textContent = res.ok ? 'Saved on this computer. You can remove these on the extension’s Fill page:' : 'Couldn’t save. Reload this page and try again.';
-    wrap.querySelector('ul')?.remove();
-    if (res.ok) note.after(list(answers.map((a) => `${a.label}: ${a.value}`)));
-  };
-  wrap.append(note, button);
-  return wrap;
-}
-
 function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
-  const parts: Node[] = [el('p', `Filled ${r.filled.length} answer${r.filled.length === 1 ? '' : 's'} from your setup.`)];
+  const parts: Node[] = [el('p', `Filled ${r.filled.length} answer${r.filled.length === 1 ? '' : 's'} for you.`)];
+  if (r.fromEarlier.length) parts.push(el('p', `From your earlier forms: ${r.fromEarlier.join(', ')}.`));
   if (r.kept.length) parts.push(el('p', `Kept ${r.kept.length} answer${r.kept.length === 1 ? '' : 's'} already there: ${r.kept.join(', ')}.`));
   if (r.forYou.length) {
     parts.push(el('p', `${r.forYou.length} question${r.forYou.length === 1 ? '' : 's'} need${r.forYou.length === 1 ? 's' : ''} you (outlined in orange):`, 'warn'));
@@ -105,7 +85,7 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
     add.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
     parts.push(el('p', `Add once and Fill answers it next time: ${r.addInSetup.join(', ')}.`), add);
   }
-  if (r.canRemember.length) parts.push(rememberPart(r));
+  if (payload.remember !== false) parts.push(rememberPart(r.canRemember.length > 0));
   parts.push(...r.notes.map((n) => el('p', n, 'warn')));
   if (r.filled.length) {
     const d = el('details');
@@ -205,6 +185,7 @@ async function run(box: HTMLElement, laterPage = false): Promise<void> {
 }
 
 async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
+  stopKeeping();
   panel(box, 'Filling…');
   let payload: FillPayload;
   try {
@@ -260,6 +241,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
   }
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
+  if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
   showReport(box, report, payload);
 }
 
