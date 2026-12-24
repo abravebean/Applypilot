@@ -1,5 +1,6 @@
 import type { BotConfig } from '@applypilot/core/config/types.ts';
 import { postingKey } from '@applypilot/core/apply/application-id.ts';
+import { readStories, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import type { RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import type { SourceName } from '@applypilot/core/discovery/types.ts';
 import { coverLetterFileName, writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
@@ -86,6 +87,8 @@ export type FillPayload =
       coverLetter: { text: string; body: string; why?: string; file: PayloadFile } | null;
       /** Answers they gave on earlier forms to questions setup doesn't cover. */
       remembered?: RememberedAnswers;
+      /** Their “Tell us about a time” stories from the website, offered to tap on a story question. */
+      stories?: SavedStory[];
       /** Whether new answers are kept too (they can turn it off). */
       remember?: boolean;
       /** What they typed on this very form before it closed. */
@@ -174,5 +177,5 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
   }
   if (!resume && made && formOfPosting(made.url, pageUrl)) resume = { name: made.name, base64: made.base64 };
   const prefs = await getPrefs(kv);
-  return { ...base, appliedAt: null, resume, coverLetter, own: await getOwnResume(kv), attach: prefs.attachResume, saveSent: prefs.saveSent, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, remember: prefs.rememberAnswers, place: await placeFor(kv, pageUrl) };
+  return { ...base, appliedAt: null, resume, coverLetter, own: await getOwnResume(kv), attach: prefs.attachResume, saveSent: prefs.saveSent, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, stories: readStories(await kv.get(KEYS.stories)), remember: prefs.rememberAnswers, place: await placeFor(kv, pageUrl) };
 }

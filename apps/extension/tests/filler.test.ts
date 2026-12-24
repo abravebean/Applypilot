@@ -874,6 +874,26 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('offers her finished story on a "Tell us about a time" box, and types nothing until she taps', async () => {
+    const parts = { before: 'A patient was scared before surgery', hard: '', did: 'I sat with her and explained each step', after: 'She went in calm', learned: '' };
+    const stories = [{ topic: 'customer', line: '', at: '', scene: '', parts }, { topic: 'team', line: '', at: '', scene: '', parts: { ...parts, after: '' } }];
+    const page = await open('greenhouse.html', { ...ready, stories });
+    await ask(page, `<div><label for="k1">Tell us about a time when you helped a patient. *</label><textarea id="k1" required></textarea></div>
+      <div><label for="k2">Describe a time you worked on a team.</label><textarea id="k2"></textarea></div>`);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#k1')).toBe('');
+    // The team story still has a blank, so it is not offered.
+    expect(await page.locator('applypilot-suggest').count()).toBe(1);
+    const offer = page.getByRole('group', { name: 'Suggested answers: Tell us about a time when you helped a patient.' });
+    expect(await offer.getByRole('button').count()).toBe(2);
+    await offer.getByRole('button', { name: /\(medium\)/ }).click();
+    await expect.poll(() => page.inputValue('#k1')).toBe('A patient was scared before surgery. I sat with her and explained each step. She went in calm.');
+    expect(await page.inputValue('#k2')).toBe('');
+    expect(JSON.stringify(keptIn(page))).not.toContain('scared');
+    await page.close();
+  });
+
   it('fills a question she answered in other words, and offers answers to tap for close ones', async () => {
     const remembered = remember({}, [{ label: 'How many years of SQL experience do you have?', value: '4' }, { label: 'Are you OK with nights?', value: 'Yes' }, { label: 'Favorite kind of tea', value: 'Green tea' }]);
     const page = await open('greenhouse.html', { ...ready, remembered });

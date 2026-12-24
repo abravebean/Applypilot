@@ -436,6 +436,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
   const input: FillInput = {
     files,
     remembered: payload.remembered,
+    stories: payload.stories,
     oneForm: !KNOWN,
     onlyEmpty: byItself,
     place: payload.place,

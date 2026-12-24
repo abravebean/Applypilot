@@ -28,6 +28,7 @@ What changed for people using ApplyPilot, newest first.
 - **"Why do you want to work here?" never claims what your resume doesn't**: a line such as "no experience with SQL", "plan to learn Python" or "helped developers who wrote Selenium tests" is no longer read as experience with it.
 - **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
+- **Fill offers your stories**: on a “Tell us about a time when…” question, the extension shows the stories you finished on the site. Tap one to use it.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
 - **Easier to find in search engines**: companies with a few open jobs get a page of their own, three times as many jobs do, and a job keeps its page until it closes.
 - **Lighter on phones**: a phone that saves data, is on a slow connection or has little memory gets the newest jobs first and the rest at the first search, not 10 MB up front.

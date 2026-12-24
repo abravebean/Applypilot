@@ -2,7 +2,8 @@
  * On a job page of the ApplyPilot website. It tells the page the extension is here (one attribute, so the page
  * can show its "Fill with extension" button), and when that button is pressed it passes the job's id to the
  * extension, which opens the company's form. Nothing about the person is ever given to the page: it gets only
- * a status line, and the id of a job they recorded as submitted, so My jobs can show it as applied. The site's id rule is repeated here so this script stays tiny (tests keep the two in step).
+ * a status line (the extension does read the stories they wrote for “Tell us about a time”, kept in this browser by
+ * the site, so Fill can offer them on a company's form), and the id of a job they recorded as submitted, so My jobs can show it as applied. The site's id rule is repeated here so this script stays tiny (tests keep the two in step).
  */
 export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
 
@@ -12,7 +13,18 @@ const OPENED = {
   popup: 'Opened the company’s page in a new tab. Press Apply there if you see it, then click the ApplyPilot icon in Chrome’s toolbar and press “Fill this form”. Check every answer, then submit it yourself.',
 };
 
+/** Their stories as the site keeps them; the extension checks them before keeping its copy. */
+function sendStories(): void {
+  try {
+    const raw = localStorage.getItem('ap.stories.v1') ?? '[]';
+    if (raw.length < 60_000) void chrome.runtime.sendMessage({ type: 'ap-site-stories', stories: JSON.parse(raw) as unknown })?.catch?.(() => undefined);
+  } catch {
+    // Storage is off or the extension was just updated: nothing to pass on.
+  }
+}
+
 function start(): void {
+  sendStories();
   document.documentElement.dataset['applypilotExtension'] = '1';
   document.dispatchEvent(new Event('applypilot-extension'));
   // They recorded this job as submitted on the company's form: the page marks it applied. It is told the job only.
@@ -31,6 +43,7 @@ function start(): void {
       if (status) status.textContent = t;
     };
     if (!SITE_JOB_ID.test(id) || b.disabled) return;
+    sendStories();
     b.disabled = true;
     say('Opening the company’s form…');
     // Going through saved jobs one by one: the page names the ones after this, so the form can offer "next job".
