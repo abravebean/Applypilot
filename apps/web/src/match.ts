@@ -6,6 +6,7 @@ import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { currentSkillNames, findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
+import { qualityGap } from './quality.ts';
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 import { otherNames } from './everyday.ts';
@@ -214,6 +215,16 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
   return Math.min(1, best);
 }
 
+/** Testing software and checking parts, food or claims go by the same titles: the other kind shares the words, not the work. */
+const OTHER_QUALITY = 0.25;
+const UNSAID_QUALITY = 0.85;
+/** `titleFit` for a listed job and the titles the person wants (or one of them). */
+export function jobFit(job: Pick<Job, 'title' | 'field' | 'skills'>, p: MatchProfile, myFields: Set<Field>, titles = titlesWanted(p)): number {
+  const fit = titleFit(job.title, titles, myFields, job.field);
+  const gap = qualityGap(job, p, titlesWanted(p));
+  return gap === 'other' ? Math.min(OTHER_QUALITY, fit) : gap === 'unsaid' ? fit * UNSAID_QUALITY : fit;
+}
+
 function seniorityFit(job: Pick<Job, 'yearsMin' | 'level'>, years: number): number {
   let s = job.yearsMin === null ? 0.8 : job.yearsMin <= years ? 1 : Math.max(0, 1 - 0.3 * (job.yearsMin - years));
   if (job.level === 'lead' && years < 5) s -= 0.4;
@@ -274,7 +285,7 @@ const skillScoreOf = (part: number, missingCount: number) => {
 };
 
 function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
-  let title = titleFit(job.title, titlesWanted(p), myFields, job.field);
+  let title = jobFit(job, p, myFields);
   let seniority = seniorityFit(job, p.years);
   const studying = studiesFor(job, p, myFields);
   if (studying) {
@@ -284,7 +295,7 @@ function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Fie
     seniority = first && !job.yearsMin ? 1 : seniorityFit(job, 0);
   }
   const sum = W.skills * skillPart + W.title * title + W.seniority * seniority + W.location * locationFit(job, p);
-  const offField = title < 0.3 && !myFields.has(job.field) && !studying;
+  const offField = title < 0.3 && (!myFields.has(job.field) || qualityGap(job, p, titlesWanted(p)) === 'other') && !studying;
   return Math.round(offField ? sum * OFF_FIELD : lacksLicense(job, p) ? sum * LICENSE_CUT : sum);
 }
 
@@ -326,7 +337,7 @@ export function whyFits(job: Job, p: MatchProfile, myFields = fieldsOf(p)): stri
   const own = OWN.get(p)!;
   const names = job.skills.filter((s) => own.has(s)).slice(0, NAMED_SKILLS);
   const parts = [
-    titleFit(job.title, titlesWanted(p), myFields, job.field) >= SAME_JOB && !lacksLicense(job, p) ? 'Your kind of job' : studiesFor(job, p, myFields) ? 'In what you study' : '',
+    jobFit(job, p, myFields) >= SAME_JOB && !lacksLicense(job, p) ? 'Your kind of job' : studiesFor(job, p, myFields) ? 'In what you study' : '',
     of ? `${have} of ${of} ${of === 1 ? 'skill' : 'skills'}${names.length ? `: ${names.join(', ')}` : ''}` : '',
     job.yearsMin !== null && job.yearsMin > p.years ? `wants ${job.yearsMin}+ years` : '',
   ];
