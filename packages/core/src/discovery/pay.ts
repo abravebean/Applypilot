@@ -42,9 +42,9 @@ const OTHER_UNIT = /^\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(
 const NOT_PAY = /(?:(?:raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|allowance|reimburse|repayment|forgiveness|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}|bonus(?:es)?\.\s*\(\s*)$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
 const NOT_PAY_BEFORE = /\b(?:(?:sales|annual|revenue|production|monthly)\s+(?:goals?|quotas?|targets?)\s+(?:of|from|between)|quota(?:\s+(?:of|from|between))?|(?:doing|generat(?:es?|ing)|grossing)\s+(?:over|more\s+than|at\s+least)(?=[^.]*$)|totall?ing(?:\s+(?:over|up\s+to))?|(?:grew|grow|growing)\s+[^.$]{0,30}\s+from|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+(?:values?|renewals?)|book\s+of\s+business|sales\s+will\s+be|ACVs?|clients\s+commit|commitments\s+of|paying\s+out|earning\s+(?:under|less)|(?:estimated|total)\s+value|up\s+to\s+a\s+maximum)\b[^.$]{0,40}$|\bclos(?:ing|ed)\b[^.$:]{0,30}$/i;
-const NOT_PAY_AFTER = /^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing|(?:residential\s+|commercial\s+)?book\s+of)\b|^(?:\s*(?:\/|per\s+|an?\s+)\s?(?:year|yr)|\s*annually)?\s+in\s+(?:annual\s+|new\s+)?(?:revenue|sales|funding|assets)\b/i;
-/** Life insurance: "1x annual salary up to $100k". */
-const TIMES_SALARY = /\b(?:\d(?:\.\d)?\s?x|times)\s+(?:your\s+)?(?:annual\s+|base\s+)*(?:salary|pay|earnings)\b[^.$]{0,25}$/i;
+const NOT_PAY_AFTER = /^\s*(?:in|of|towards?|for)\s+(?:your\s+)?(?:student\s+loans?|tuition)\b|^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing|(?:residential\s+|commercial\s+)?book\s+of)\b|^(?:\s*(?:\/|per\s+|an?\s+)\s?(?:year|yr)|\s*annually)?\s+in\s+(?:annual\s+|new\s+)?(?:revenue|sales|funding|assets)\b/i;
+/** Life insurance: "1x annual salary up to $100k", "equal to one-time annual salary, up to $500,000". */
+const TIMES_SALARY = /\b(?:\d(?:\.\d)?\s?x|times|one[- ]time)\s+(?:your\s+)?(?:annual\s+|base\s+)*(?:salary|pay|earnings)\b[^.$]{0,25}$/i;
 /** Dollars of another country, before ("CAD $", "C$") or after the amount. */
 const FOREIGN = 'CAD|AUD|NZD|SGD|HKD|MXN|TWD|ISK|INR|PHP|COP|CLP|BRL|ZAR';
 const FOREIGN_BEFORE = new RegExp(`\\b(?:(?:${FOREIGN})\\s*|CA?|AU?|NZ|SG?|HK|MX|NT)$`);
@@ -144,6 +144,8 @@ export function parsePay(text: string): Pay | null {
       return a !== null && b !== null && a <= b ? `${/hour/i.test(all) ? 'Hourly pay' : 'Salary'}: $${first} - $${second}` : all;
     })
     .replace(ENDS_IN_BRACKETS, '$1 - $2')
+    // "$604,136.00 Minimum- $944,258.00".
+    .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\s*(?=[-–—]\s*\$)/gi, '$1 ')
     .replace(/\bmin(?:imum)?\s*:\s*(\$\s?\d[\d,.]*\d)\s*[-–—,;|]?\s*max(?:imum)?\s*:\s*(?=\$)/gi, 'Salary: $1 - ')
     .replace(BARE_RANGE, '$1$$$2 - $$$3');
   const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {

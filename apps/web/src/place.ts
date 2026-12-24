@@ -132,6 +132,8 @@ const COUNTY_IN = new Map<string, string[]>();
 for (const key of COUNTIES.keys()) COUNTY_IN.set(key.slice(0, -4), [...(COUNTY_IN.get(key.slice(0, -4)) ?? []), key.slice(-2)]);
 /** Whether a town of this name alone, at an employer in many states, would be taken for one in this state. */
 export const likelyIn = (town: string, state: string): boolean => only(LIKELY.get(cityKey(town))) === state;
+/** The states where a town of this name is large enough to be meant. */
+export const likelyStates = (town: string): readonly string[] => (OTHER_MEANING.has(cityKey(town)) || ABROAD.has(cityKey(town)) || NOT_CITY.test(town) ? [] : (LIKELY.get(cityKey(town)) ?? []));
 /** From the middle of a county to a city in it, at most. */
 const COUNTY_MILES = 60;
 const ABROAD = new Set(STATE_OF.abroad.split(';'));
