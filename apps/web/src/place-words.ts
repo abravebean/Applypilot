@@ -90,8 +90,56 @@ function calm(text: string): string {
   return state && !/(?<!\p{Lu})\p{Lu}{1,4}(?!\p{Lu})/u.test(town) ? `${plain}${rest}` : text;
 }
 
+const US = String.raw`(?:united[- ]states(?: of america)?|u\.s\.(?:a\.?)?|usa?)`;
+/** "Remote - US", "U.S. Remote", "Remote in the United States", "Work from Anywhere in the U.S.", "Remote - US: All locations". */
+const US_FROM_HOME = new RegExp(
+  String.raw`^(?:(?:work )?(?:fully |100% )?(?:remote(?: location)?|(?:from )?anywhere|virtual)(?:\s*[-–—:,(]\s*|\s+(?:in|within|across)\s+|\s+)(?:the )?${US}\)?(?:\s*[-:]\s*all locations)?|${US}[ -]+(?:based )?remote|${US}\s*\((?:any ?time ?zone|remote|anywhere)\))$`,
+  'i',
+);
+const THE_CAPITAL = /^(?:remote, )?(?:washington,? d\.?\s?c\.?|district of columbia|dc)(?:,? (?:washington,? )?\(?d\.?\s?c\.?\)?|, district of columbia)*(?:, (?:united states|usa?))?$/i;
+/** A part that is only an office: "HQ, California", "Nevada Office, Nevada". */
+const ONLY_OFFICE = /^(?:hq|headquarters|(?:main|corporate|head) office)$/i;
+
+/**
+ * What a board adds without meaning a place. Ashby gives a job's place a name and an address, and for "Remote - US" the
+ * address is the head office's: "Remote - United States, California, United States" is remote anywhere in the US.
+ */
+function meant(text: string): string {
+  if (THE_CAPITAL.test(text)) return 'Washington, DC';
+  text = text.replace(/^\(([^()]+)\)$/, '$1');
+  const parts = text.split(/,\s*/);
+  const wide = parts.length > 1 && COUNTRY.test(parts.at(-1)!) ? parts.slice(0, -1) : parts;
+  const state = wide.length > 1 ? stateOf(wide.at(-1)!) : undefined;
+  const head = (state ? wide.slice(0, -1) : wide).join(', ');
+  if (US_FROM_HOME.test(head) || (!state && wide !== parts && /^(?:anywhere|remote location)$/i.test(head))) return 'Remote (United States)';
+  // "Remote - Illinois, Illinois, United States", "Fully Remote, Nevada", "Colorado Remote (USA)", "Remote South Carolina"
+  const where = /^(?:[Ff]ully )?[Rr]emote(?:\s*[-–—,]\s*|\s+(?:in )?)(\p{Lu}[\p{L} ]{3,})$/u.exec(head)?.[1] ?? /^(\p{Lu}[\p{L} ]{3,}?)(?:\s*[-–—]\s*|\s+)remote(?: \(usa?\))?$/iu.exec(head)?.[1];
+  const alone = where ? stateOf(where) : undefined;
+  // "New York" alone would be read as the city.
+  const named = (code: string) => (code === 'NY' ? 'New York, United States' : STATE_NAMES[code]!);
+  if (alone && (!state || state === alone)) return alone === 'NY' && !state ? 'New York' : named(alone);
+  if (state && (/^(?:fully )?remote$/i.test(head) || ONLY_OFFICE.test(head) || (state !== 'NY' && stateOf(head.replace(/ office$/i, '')) === state))) return head === 'New York' ? text : named(state);
+  if (/\bremote\b|\banywhere\b/i.test(text)) return text.replace(/(?:,? or|\s*\/)\s*remote\s*\((?:usa?|united states)\)/i, '');
+  text = text
+    // "San Francisco (preferred), California", "New York, NY (US)"; "National (US)" says nothing without it.
+    .replace(/\s+\((?:preferred|usa?|u\.s\.|united states)\)(?=$|,)/gi, (all) => (text.includes(',') ? '' : all))
+    // "Scottsdale, Onsite", "New York City Hybrid, New York", "Hybrid, NYC", "Hybrid DC"
+    .replace(/(?<=\p{L})(?:,\s*(?:hybrid|on[- ]?site)|\s+hybrid)(?=$|,)/giu, '')
+    .replace(/^(?:hybrid|on-?site)(?:,\s*|\s+)(?:in\s+)?(?=\p{Lu})/iu, '')
+    // "London Hybrid, London, United Kingdom"
+    .replace(/^(?!New York)([^,]+), \1(?=, )/i, '$1');
+  if (THE_CAPITAL.test(text)) return 'Washington, DC';
+  // "detroit, mi", "Fremont, ca, United States", "Houston-Tx"
+  text = text.replace(/^(\p{L}[\p{L} .'’]+)(?:,\s*([a-z]{2})|-([A-Z][a-z]))(?=$|, )/u, (all, town: string, low?: string, mixed?: string) => {
+    const code = (low ?? mixed)!.toUpperCase();
+    return code in STATE_NAMES && known(capital(town), code) ? `${capital(town)}, ${code}` : all;
+  });
+  // "san francisco (dogpatch), California"
+  return /^[a-z][a-z .'’-]+ \([^()]+\), /.test(text) ? capital(text) : text;
+}
+
 function onePlace(raw: string): string {
-  let text = calm(raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim());
+  let text = meant(calm(raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim()));
   text = text.replace(/美国/, 'United States');
   // "Remote (HOME)", "Remote Office, United States"
   text = text.replace(/^remote[ ,]*(?:\((?:home|home office)\)|(?:home )?office\b)/i, 'Remote');

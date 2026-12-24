@@ -48,7 +48,7 @@ function placesInPart(part: string): string[] {
     .replace(/\bD\.\s?C\.?/g, 'DC')
     .replace(/\bWashington,?\s*(?:DC\b|Dist(?:rict|\.) of Columbia)/gi, 'Washington, DC')
     .replace(/^District of Columbia\b/i, 'Washington, DC')
-    .replace(/\s+(?:HQ|Headquarters|Office)\b/gi, '')
+    .replace(/(?:\s+[-–—])?\s+(?:HQ|Headquarters|Office)\b/gi, '')
     // A region named after its city: "Greater Boston Area", "San Francisco Bay Area", "Chicago Metro Area".
     .replace(/\bGreater (?=[A-Z])/g, '')
     .replace(/(?<=[a-z]{2,}) (?:Bay|Metro|Metropolitan)? ?Area\b/gi, '')
@@ -290,6 +290,40 @@ export function townIn(title: string): string {
     for (let i = 0; i < words.length; i++) if (known(words.slice(i).join(' '), state!)) return spelled(words.slice(i).join(' '), state!);
   }
   return '';
+}
+
+/** Every town a title or a line names with its state. */
+function townsNamed(line: string): string[] {
+  return [...new Set([...line.matchAll(TOWN_STATE)].map((m) => townIn(m[0])).filter(Boolean))];
+}
+/** "Sales Director - Relocate to Charlottesville, VA!", "Washington, DC Metro", "near Omaha, NE": not the town the work is in. */
+const AROUND = /\brelocat|\b(?:metro|area|region|territory|near|surrounding|outside|remote)\b/i;
+/** "Northern Colorado & Cheyenne, WY", "Toledo, OH or nearby": one of several. */
+const ONE_OF_SEVERAL = /(?:&|\/|\band\b|\bor\b)\s*\p{Lu}[^|(–—]*, [A-Z]{2}\b|, [A-Z]{2}\s*(?:&|\/|\band\b|\bor\b)/u;
+const LOCATION_LINE = /^\W*(?:(?:job|work|position|office|primary) )?location\s*:\s*([^\n]{4,60}?)\s*$/gim;
+const letters = (text: string): string => text.toLowerCase().replace(/[^a-z]/g, '');
+const nameOf = (town: string): string => letters(town.split(',')[0]!);
+
+/**
+ * The town a posting itself gives when its board says another. "Security Officer - Jackson, MS" on the board of the
+ * Birmingham office is in Jackson, so Jackson leads and the board's place stays behind it. "Bowling Green, TX" with
+ * "Location: Bowling Green, KY" in the text is a wrong state picked from a list, and is put right.
+ */
+export function asPosted(listed: string[], title: string, text: string): string[] {
+  const towns = new Set(listed.flatMap(citiesIn));
+  const named = AROUND.test(title) || title.split(/\s-\s|[|(–—]/).some((part) => ONE_OF_SEVERAL.test(part)) ? [] : townsNamed(title);
+  const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(m[1]!)));
+  const told = named.length === 1 ? named[0]! : new Set(lines).size === 1 && listed.length === 1 ? lines[0]! : '';
+  if (!told || towns.has(told)) return listed;
+  // "Wilkes Barre" and "Wilkes-Barre", "Brick" and "Brick Township": the board's own spelling stands.
+  const [name, state] = [nameOf(told), told.slice(-2)];
+  if ([...towns].some((c) => c.slice(-2) === state && (nameOf(c).startsWith(name) || (nameOf(c).includes(name) && known(c.split(',')[0]!, state))))) return listed;
+  // "Samet Raleigh, North Carolina" is an office in Raleigh.
+  const others = listed.filter((l) => !citiesIn(l).some((c) => nameOf(c) === name) && !(stateNamed(l) === state && letters(l).includes(name)));
+  if (named.length === 1 || others.length < listed.length) return [told, ...others];
+  if (listed.some((l) => citiesIn(l).some((c) => title.toLowerCase().includes(c.split(',')[0]!.toLowerCase())))) return listed;
+  // Only the text says so: both are shown when they are in different states, with the board's own first.
+  return [...towns].some((c) => c.slice(-2) === told.slice(-2)) || named.length ? listed : [...listed, told];
 }
 
 const NAMES = new RegExp(`\\b(${Object.values(STATE_NAMES).sort((a, b) => b.length - a.length).join('|')})\\b`);

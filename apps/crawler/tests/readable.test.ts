@@ -20,6 +20,7 @@ describe('a posting reads as text', () => {
     ['bullets on lines of their own', 'Duties:\n-\nLead audits\n- \n\n$5 for gas\n-\n- Plan', 'Duties:\n- Lead audits\n- $5 for gas\n-\n- Plan'],
     ['an address said twice', 'See acme.com http://acme.com. Or acme.com https://www.acme.com/jobs today', 'See acme.com. Or acme.com https://www.acme.com/jobs today'],
     ['escaped characters', 'Birthday off \\uD83C\\uDF82 and more', 'Birthday off 🎂 and more'],
+    ['a word processor’s own bullets', 'Duties:\n\uf0b7 Lead audits\n- \uf0a7\tPlan\nPerks: \uf0b7 Tips \uf04a', 'Duties:\n- Lead audits\n- Plan\nPerks: • Tips'],
     ['codes written twice', 'the job&amp;#39;s duties &amp;amp; hours', "the job's duties & hours"],
   ])('%s', (_, from, to) => expect(readable(from)).toBe(to));
 
