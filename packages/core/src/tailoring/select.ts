@@ -1,5 +1,8 @@
 import type { MasterResume } from '../config/schema.ts';
+import { postingTerms } from '../ranking/keyword-scan.ts';
+import { hasLiteral, normalizeText } from '../ranking/recruiter-scan.ts';
 import { askedSkills } from '../ranking/score.ts';
+import { askLines } from '../ranking/sections.ts';
 import { findSkills as findSkillsBase, type SkillDef } from '../ranking/skills.ts';
 import { pageSections } from './layout.ts';
 import type { Bullet, TailoredResume } from './types.ts';
@@ -56,6 +59,13 @@ const QUANTIFIED_BONUS = 0.3;
 const DOMAIN_BONUS = 0.5;
 /** What a skill is worth in a bullet once an earlier bullet has shown it. */
 const REPEAT_WEIGHT = 0.5;
+/** What the posting's own words are worth in a bullet, beside the skills they name: a keyword search looks for them. */
+const TERM_WEIGHT = { hard: 0.4, soft: 0.1 };
+/** What a line loses for opening with a word another job already opened a line with, and one of its own job. */
+const LEAD_ELSEWHERE = 0.4;
+const LEAD_HERE = 0.8;
+/** No first word opens more lines than this under one job, or one more when that line alone shows something asked for. */
+export const MAX_SAME_LEAD = 2;
 
 const STOPWORDS = new Set(
   'with that this from they their have will your into each about using across before after while within team teams work working build building'.split(' '),
@@ -71,6 +81,18 @@ function tokens(text: string): Set<string> {
   );
 }
 
+/** The same lines with none right after another that opens with the same word, where another line can go between. */
+export function spreadLeads(bullets: Bullet[]): Bullet[] {
+  const left = [...bullets];
+  const out: Bullet[] = [];
+  while (left.length) {
+    const last = out.length ? leadWord(out.at(-1)!.text) : '';
+    const at = last ? left.findIndex((b) => leadWord(b.text) !== last) : 0;
+    out.push(...left.splice(Math.max(0, at), 1));
+  }
+  return out;
+}
+
 /** Lines under one subheading stay together: first those under none, then each subheading, its best line deciding the order. */
 export function bySubheading(bullets: Bullet[]): Bullet[] {
   if (!bullets.some((b) => b.under)) return bullets;
@@ -81,17 +103,22 @@ export function bySubheading(bullets: Bullet[]): Bullet[] {
 export interface JobText {
   title: string;
   descriptionText: string;
+  /** The employer, whose own name and story are not asks. */
+  company?: string;
 }
 
 export function selectResume(master: MasterResume, job: JobText, opts: SelectOptions): Selection {
   const extra = opts.extraSkills ?? [];
   const findSkills = (text: string) => findSkillsBase(text, extra);
-  const asked = askedSkills(job.title, job.descriptionText, extra);
-  const jobTokens = tokens(`${job.title}\n${job.descriptionText}`);
+  const asked = askedSkills(job.title, job.descriptionText, extra, job.company);
+  const terms = postingTerms(job.title, job.descriptionText, job.company).filter((t) => t.kind !== 'title');
+  // Only the job's own lines: words of the company's story, the perks or a legal notice say nothing about fit.
+  const asks = [job.title, ...askLines(job.descriptionText, job.company).map((l) => l.text)].join('\n');
+  const jobTokens = tokens(asks);
   const relevance = new Map<string, number>();
 
   const domainRe = (opts.domainKeywords ?? []).map((k) => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\b`, 'i'));
-  const postingDomain = domainRe.some((re) => re.test(`${job.title}\n${job.descriptionText}`));
+  const postingDomain = domainRe.some((re) => re.test(asks));
 
   /** What a bullet earns apart from skills: words shared with the posting, a measurable result, same-industry work. */
   const rest = (text: string): number => {
@@ -110,25 +137,36 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
   // First words already shown in an earlier role or project.
   const leadsShown = new Set<string>();
   const pick = (ownerId: string, bullets: Bullet[], max: number): Bullet[] => {
-    const pool = bullets.map((b) => ({
-      b,
-      skills: [...findSkills(b.text)].filter((skill) => asked.has(skill)),
-      rest: rest(b.text),
-      lead: leadWord(b.text),
-    }));
-    const worth = (row: (typeof pool)[number]) => row.rest + row.skills.reduce((n, skill) => n + asked.get(skill)! * (shown.has(skill) ? REPEAT_WEIGHT : 1), 0);
+    const pool = bullets.map((b) => {
+      const norm = normalizeText(b.text);
+      return {
+        b,
+        skills: [...findSkills(b.text)].filter((skill) => asked.has(skill)),
+        terms: terms.filter((t) => [t.term, ...(t.variants ?? [])].some((x) => hasLiteral(norm, x))),
+        rest: rest(b.text),
+        lead: leadWord(b.text),
+      };
+    });
+    type Row = (typeof pool)[number];
+    const leads = new Map<string, number>();
+    const seen = (key: string) => (shown.has(key) ? REPEAT_WEIGHT : 1);
+    /** Shows something the posting asks for that no line picked so far does. */
+    const isNew = (row: Row) => row.skills.some((x) => !shown.has(x)) || row.terms.some((t) => t.kind === 'hard' && !shown.has(`"${t.term}`));
+    const worth = (row: Row) =>
+      row.rest +
+      row.skills.reduce((n, skill) => n + asked.get(skill)! * seen(skill), 0) +
+      row.terms.reduce((n, t) => n + (t.kind === 'soft' ? TERM_WEIGHT.soft : TERM_WEIGHT.hard) * seen(`"${t.term}`), 0) -
+      (row.lead && leads.has(row.lead) ? LEAD_HERE : row.lead && leadsShown.has(row.lead) ? LEAD_ELSEWHERE : 0);
     const out: Bullet[] = [];
-    const leads = new Set<string>();
     while (pool.length > 0 && out.length < max) {
-      // Never two bullets in one role with the same first word: the slot stays empty instead. Across the resume, a
-      // line with a fresh first word goes before a more relevant one that repeats one.
-      const open = pool.filter((row) => !row.lead || !leads.has(row.lead));
+      // Two bullets in one job open with the same word only when the second shows something asked for that nothing
+      // else on the page does: a repeated "Built" costs less than a missing required skill.
+      const open = pool.filter((row) => !row.lead || !leads.has(row.lead) || (leads.get(row.lead)! <= MAX_SAME_LEAD && isNew(row)));
       if (open.length === 0) break;
-      const fresh = open.filter((row) => !leadsShown.has(row.lead));
       // The most relevant bullet left; the earlier one on a tie (resume order).
-      let row = (fresh.length ? fresh : open)[0]!;
+      let row = open[0]!;
       let bestWorth = worth(row);
-      for (const r of fresh.length ? fresh : open) {
+      for (const r of open) {
         const w = worth(r);
         if (w > bestWorth) {
           row = r;
@@ -138,12 +176,13 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
       pool.splice(pool.indexOf(row), 1);
       relevance.set(`${ownerId}:${row.b.id}`, bestWorth);
       for (const skill of row.skills) shown.add(skill);
-      if (row.lead) leads.add(row.lead);
+      for (const t of row.terms) shown.add(`"${t.term}`);
+      if (row.lead) leads.set(row.lead, (leads.get(row.lead) ?? 0) + 1);
       out.push({ ...row.b });
     }
-    for (const lead of leads) leadsShown.add(lead);
+    for (const lead of leads.keys()) leadsShown.add(lead);
     for (const row of pool) relevance.set(`${ownerId}:${row.b.id}`, worth(row));
-    return bySubheading(out);
+    return bySubheading(spreadLeads(out));
   };
 
   // Summary: the approved one naming the most of what the posting asks for, but

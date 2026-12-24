@@ -24,9 +24,9 @@ export interface TailorOutcome {
   total: number;
 }
 
-export async function tailorResume(stored: StoredResume, titles: string[], job: { title: string; description: string }, render: Render): Promise<TailorOutcome> {
+export async function tailorResume(stored: StoredResume, titles: string[], job: { title: string; description: string; company?: string }, render: Render): Promise<TailorOutcome> {
   const config = tailorConfig(stored.master, titles.length ? titles : stored.master.experience.map((e) => e.title));
-  const fit = await tailorForJob(config, { title: job.title, descriptionText: job.description }, render);
+  const fit = await tailorForJob(config, { title: job.title, descriptionText: job.description, ...(job.company ? { company: job.company } : {}) }, render);
   const count = (r: { experience: Array<{ bullets: unknown[] }>; projects: Array<{ bullets: unknown[] }> }) =>
     [...r.experience, ...r.projects].reduce((n, x) => n + x.bullets.length, 0);
   return { ok: fit.ok, pdf: fit.pdf, resume: fit.resume, pages: fit.pages ?? 0, violations: fit.violations, used: count(fit.resume), total: count(config.master) };

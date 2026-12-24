@@ -60,7 +60,7 @@ async function tailor(d: Detail) {
     }
     tailored = null;
     if (!tailorProblems.length) {
-      const res = await tailorResume(stored, getProfile()?.titles ?? [], { title: d.title, description: d.description ?? '' }, renderResumePdf);
+      const res = await tailorResume(stored, getProfile()?.titles ?? [], { title: d.title, description: d.description ?? '', company: d.company }, renderResumePdf);
       const pdfUrl = (b: Uint8Array) => URL.createObjectURL(new Blob([b as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
       const url = res.pdf ? pdfUrl(res.pdf) : '';
       // Only a resume that passed every check gets a letter: the letter is built from its lines.

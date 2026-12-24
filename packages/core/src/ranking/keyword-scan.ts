@@ -1,4 +1,4 @@
-import { recruiterScan } from './recruiter-scan.ts';
+import { extractTerms, recruiterScan, type LiteralTerm } from './recruiter-scan.ts';
 import type { SkillDef } from './skills.ts';
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -46,3 +46,8 @@ export function scan(resume: string, job: string, title = '', company = ''): Sca
   return { score: found ? r.score : 0, matched: r.matched, missing: r.missing.map((m) => m.term) };
 }
 
+
+/** The keywords themselves, strongest first: what the rewrite tries to keep on the page. */
+export function postingTerms(title: string, posting: string, company = ''): LiteralTerm[] {
+  return extractTerms(title, posting, extraDefs, company);
+}
