@@ -90,7 +90,7 @@ describe('jobs site in a browser', () => {
   });
 
   it('a page names every script file it starts with, so they load together and not one after another', async () => {
-    for (const path of ['/', '/saved/', '/company/']) {
+    for (const path of ['/', '/saved/', '/company/', '/job/']) {
       const html = await (await fetch(`${base}${path}`)).text();
       const named = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]!).sort();
       const needed = new Set<string>();
@@ -103,10 +103,23 @@ describe('jobs site in a browser', () => {
           await follow(file);
         }
       };
-      await follow(/<script type="module" src="([^"]+)"/.exec(html)![1]!);
+      for (const m of html.matchAll(/<script type="module" src="([^"]+)"/g)) await follow(m[1]!);
       expect(needed.size).toBeGreaterThan(1);
       expect(named).toEqual([...needed].sort());
     }
+  });
+
+  it('a job page asks for its facts first, and only once', async () => {
+    const page = await browser.newPage();
+    await page.goto(`${base}/?q=icu`);
+    const href = (await page.locator('.row-link').first().getAttribute('href'))!;
+    const asked: string[] = [];
+    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await page.goto(new URL(href, base).href);
+    await page.waitForSelector('.job-actions');
+    expect(asked.filter((p) => p.startsWith('/d/'))).toHaveLength(1);
+    expect(await page.locator('head link[rel=preload][as=fetch]').getAttribute('href')).toMatch(/^\/d\/[0-9a-z]{3}\.gz$/);
+    await page.close();
   });
 
   it('saved jobs download as a CSV that opens in Excel', async () => {
