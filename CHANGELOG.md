@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **About 45,000 more US jobs**: a longer read of the job boards reached thousands of companies that were still waiting.
+- **Fewer repeats**: about 800 jobs that showed twice show once, such as one job posted for each country, or by a clinic and its parent company.
 - **Skills stay in one piece**: "NetSuite: 5 years" and "Proficient in Excel, Word, and PowerPoint" are no longer cut up in your new resume.
 - **Years of experience are right on about 600 more jobs**: "With over 15 years of success, we…" is the company's age, "1.5 to 2 years" is not 5, and "Experience: 4+ years" is read.
 - **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.

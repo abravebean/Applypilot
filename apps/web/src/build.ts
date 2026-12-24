@@ -60,6 +60,7 @@ import {
   companyPackOf,
 } from './shared.ts';
 import { postingHtml } from './posting-text.ts';
+import { sameRows } from './same-row.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -101,8 +102,12 @@ const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
 // Texts saved before a rule for them was written are cleaned here too.
 for (const j of named) j.description = postingText(j.description);
-const indexed = dedupeJobs(oneRole(named));
-const read = await toJobs(indexed, today);
+const postings = dedupeJobs(oneRole(named));
+const asShown = await toJobs(postings, today);
+const textOf = new Map(postings.map((j) => [j.id, j.description]));
+const twice = sameRows(asShown, (id) => textOf.get(id)!);
+const indexed = postings.filter((j) => !twice.has(j.id));
+const read = asShown.filter((j) => !twice.has(j.id));
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
 const newest = newestDays(read.filter((j) => j.country !== 'intl'), today);
 const jobs = [...read.filter((j) => isNewest(j, today, newest)), ...read.filter((j) => !isNewest(j, today, newest))];

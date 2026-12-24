@@ -35,6 +35,12 @@ describe('one job on the boards of a group and its brand', () => {
     expect(names([job({}), parent({ locations: ['Boise, ID'] })])).toHaveLength(2);
     expect(names([job({}), parent({ description: `${TEXT} Nights.` })])).toHaveLength(2);
   });
+  it('is one whatever the day, once two boards share five such jobs', () => {
+    const towns = ['Boise, ID', 'Provo, UT', 'Tulsa, OK', 'Waco, TX', 'Reno, NV'];
+    const both = (list: string[]) => list.flatMap((t) => [job({ locations: [t] }), parent({ locations: [t], postedAt: '2026-12-05T10:00:00Z' })]);
+    expect(names(both(towns))).toHaveLength(5);
+    expect(names(both(towns.slice(1)))).toHaveLength(8);
+  });
   it('two hotels that share a template keep a job each', () => {
     const hotel = (company: string, id: number) => job({ ats: 'hireology', board: `hireology:${company}`, company, url: `https://careers.hireology.com/${company}/${id}/description` });
     expect(names([hotel('hampton', 2937304), hotel('residence', 2937399)])).toHaveLength(2);

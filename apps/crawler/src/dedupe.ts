@@ -16,6 +16,8 @@ const better = (a: IndexedJob, b: IndexedJob) =>
 
 /** The number a job system gives a posting, in its address. */
 const numberOf = (j: IndexedJob) => /(\d{5,})(?!.*\d{5})/.exec(j.url)?.[1] ?? /\/p\/([0-9a-f]{12})/.exec(j.url)?.[1] ?? '';
+/** This many jobs with the same title, places and text on two boards is no coincidence. */
+const GROUP = 5;
 /** Text long enough that two employers would not have written it alike. */
 const OWN_WORDS = 400;
 
@@ -23,7 +25,8 @@ const OWN_WORDS = 400;
  * A group and its brands often post one job on both their boards ("Drayer Physical Therapy" and "Upstream
  * Rehabilitation"), so it showed twice under two names. It is one job when the title, places and whole text are the same
  * and so is the system's own number, or on Greenhouse, which numbers each copy, the day it was posted. Two hotels or
- * nursing homes that only share a template keep a job each. The name the text itself uses stays; else the smaller
+ * nursing homes that only share a template keep a job each. Two Greenhouse boards with this many jobs in common are a
+ * group and its brand whatever the day. The name the text itself uses stays; else the smaller
  * board's, which is the brand a person would be working for.
  */
 function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
@@ -32,7 +35,7 @@ function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
   for (const j of jobs) {
     size.set(j.board, (size.get(j.board) ?? 0) + 1);
     if (j.description.length < OWN_WORDS) continue;
-    const same = j.ats === 'greenhouse' ? j.postedAt?.slice(0, 10) : numberOf(j);
+    const same = j.ats === 'greenhouse' ? 'any day' : numberOf(j);
     if (!same) continue;
     const k = `${j.ats}|${same}|${sameJobKey({ ...j, company: '' })}`;
     const l = alike.get(k);
@@ -40,11 +43,29 @@ function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
     else alike.set(k, [j]);
   }
   const drop = new Set<IndexedJob>();
+  const sameNumber: IndexedJob[][] = [];
+  const onGreenhouse: IndexedJob[][] = [];
   for (const l of alike.values()) {
     if (l.length < 2) continue;
     const texts = new Map<string, IndexedJob[]>();
     for (const j of l) texts.set(j.description, [...(texts.get(j.description) ?? []), j]);
-    for (const copies of texts.values()) for (const j of spare(copies)) drop.add(j);
+    for (const copies of texts.values()) if (copies.length > 1) (l[0]!.ats === 'greenhouse' ? onGreenhouse : sameNumber).push(copies);
+  }
+  for (const copies of sameNumber) for (const j of spare(copies)) drop.add(j);
+  const shared = new Map<string, number>();
+  const pairs = (copies: IndexedJob[]) => {
+    const boards = [...new Set(copies.map((j) => j.board))].sort();
+    return boards.flatMap((a, i) => boards.slice(i + 1).map((b) => `${a}|${b}`));
+  };
+  for (const copies of onGreenhouse) for (const p of pairs(copies)) shared.set(p, (shared.get(p) ?? 0) + 1);
+  for (const copies of onGreenhouse) {
+    if (pairs(copies).some((p) => shared.get(p)! >= GROUP)) {
+      for (const j of spare(copies)) drop.add(j);
+      continue;
+    }
+    const days = new Map<string, IndexedJob[]>();
+    for (const j of copies) if (j.postedAt) days.set(j.postedAt.slice(0, 10), [...(days.get(j.postedAt.slice(0, 10)) ?? []), j]);
+    for (const day of days.values()) for (const j of spare(day)) drop.add(j);
   }
   return drop.size ? jobs.filter((j) => !drop.has(j)) : jobs;
 

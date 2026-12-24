@@ -1,0 +1,35 @@
+/**
+ * One row for what a visitor would read as one job. Some employers post a job once for each country or office code it can
+ * be done from ("Indonesia; US", "Vietnam; US"), so the site showed 52 rows with one company, title, place and text.
+ */
+import type { Job } from './shared.ts';
+
+/** Shorter texts say too little to call two postings one. */
+const ENOUGH = 300;
+
+/** The ids to leave out. Jobs with another pay are other jobs, so are jobs whose text was never read. */
+export function sameRows(jobs: Job[], textOf: (id: string) => string): Set<string> {
+  const kept = new Map<string, Job>();
+  const out = new Set<string>();
+  const rows = new Map<string, Job[]>();
+  for (const j of jobs) {
+    const k = `${j.company}|${j.title.toLowerCase()}|${j.location}|${j.workplace}`;
+    const row = rows.get(k);
+    if (row) row.push(j);
+    else rows.set(k, [j]);
+  }
+  for (const row of rows.values()) {
+    if (row.length < 2) continue;
+    kept.clear();
+    // The one that says its pay, then the one seen first, so the row stays the same from day to day.
+    row.sort((a, b) => Number(!a.pay) - Number(!b.pay) || ((a.firstSeen ?? '') < (b.firstSeen ?? '') ? -1 : (a.firstSeen ?? '') > (b.firstSeen ?? '') ? 1 : a.id < b.id ? -1 : 1));
+    for (const j of row) {
+      const text = textOf(j.id).replace(/\s+/g, ' ').trim();
+      if (text.length < ENOUGH) continue;
+      const first = kept.get(text);
+      if (!first) kept.set(text, j);
+      else if (!j.pay || (first.pay && j.pay.min === first.pay.min && j.pay.max === first.pay.max)) out.add(j.id);
+    }
+  }
+  return out;
+}
