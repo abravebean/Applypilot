@@ -34,12 +34,12 @@ const OWN_PAY = new Set<IndexedJob['ats']>(['ashby', 'hireology', 'isolved', 'le
 /** Work that is never paid $150 an hour or half a million a year: there the number is a typo, a day's pay or a bonus. */
 const PLAIN_PAY = new Set<Job['field']>(['trades', 'hospitality', 'admin']);
 /**
- * Pay worth showing. "$60,000 - $960,000", "$19 - $221 an hour" and "$25,000 - $500,000" are slips or say nothing, and
- * they would lead every list sorted by pay. The posting's own words still show on the job's page.
+ * Pay worth showing. "$60,000 - $960,000", "$19 - $221 an hour" and "$49,996.80 - $290,004.00" (one employer's range for
+ * every job, from support to engineers) are slips or say nothing, and they would lead every list sorted by pay. The posting's own words still show on the job's page.
  */
 export function sanePay(pay: Job['pay'], field: Job['field']): Job['pay'] {
   if (!pay) return null;
-  if (pay.max >= pay.min * 8) return null;
+  if (pay.max >= pay.min * 5) return null;
   if (PLAIN_PAY.has(field) && pay.max > (pay.period === 'hour' ? 150 : 500_000)) return null;
   if (field === 'engineering' && pay.max > (pay.period === 'hour' ? 300 : 700_000)) return null;
   return pay;

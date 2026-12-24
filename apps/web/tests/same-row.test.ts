@@ -18,4 +18,13 @@ describe('rows a visitor could not tell apart', () => {
     expect(out([job('a'), job('b')], { b: `${TEXT} At the north clinic.` })).toEqual([]);
   });
   it('postings with little or no text are left alone', () => expect(out([job('a'), job('b')], { a: '', b: '' })).toEqual([]));
+  it('one job on two boards of one employer is one row, whatever the wording', () => {
+    const on = (jobs: Job[], texts: Record<string, string>, boards: Record<string, string>) => [...sameRows(jobs, (id) => texts[id] ?? TEXT, (id) => boards[id]!)].sort();
+    expect(on([job('a'), job('b')], { b: `${TEXT} About us.` }, { a: 'ashby:acme', b: 'greenhouse:acme' })).toEqual(['a']);
+    expect(on([job('a'), job('b')], { b: '' }, { a: 'ashby:acme', b: 'greenhouse:acme' })).toEqual(['b']);
+    // Three openings on one board and one on the other: the three stay.
+    expect(on([job('a'), job('b'), job('c'), job('d')], { a: `1 ${TEXT}`, b: `2 ${TEXT}`, c: `3 ${TEXT}`, d: `${TEXT} More.` }, { a: 'x', b: 'x', c: 'x', d: 'y' })).toEqual(['d']);
+    // Another pay is another job.
+    expect(on([job('a', { pay: pay(20) }), job('b', { pay: pay(30) })], {}, { a: 'x', b: 'y' })).toEqual([]);
+  });
 });

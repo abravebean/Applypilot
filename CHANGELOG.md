@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Remote" that means it**: jobs tagged remote whose own text says they are on-site or part of the week in an office now say so.
+- **Pay you can use**: ranges too wide to mean anything ("$49,997 to $290,004") are no longer shown, and a 401(k) is no longer read as $401,000.
 - **More jobs with their description**: about 117,000 jobs still show only a title because their page hasn't been read yet. The reading of those pages is now about three times as fast, so pay, skills and a match should appear on most of them within days.
 - **No more jobs abroad among US jobs**: about 900 jobs in the UK, Canada, Chile and other countries were listed as US jobs because the employer also has a US office, or because the place didn't name its country. They now show only when you ask for jobs in other countries.
 - **The town, not the street address**: a job at "10777 Westheimer Road, Suite 400, Houston, Texas 77042" now says "Houston, TX" in the list, and the address is on the job's page. The "+1" after a place now always means another place, not the office's name or the state again.

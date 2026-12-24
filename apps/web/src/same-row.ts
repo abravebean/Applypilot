@@ -7,8 +7,14 @@ import type { Job } from './shared.ts';
 /** Shorter texts say too little to call two postings one. */
 const ENOUGH = 300;
 
-/** The ids to leave out. Jobs with another pay are other jobs, so are jobs whose text was never read. */
-export function sameRows(jobs: Job[], textOf: (id: string) => string): Set<string> {
+const samePay = (a: Job, b: Job): boolean => !a.pay || !b.pay || (a.pay.min === b.pay.min && a.pay.max === b.pay.max);
+
+/**
+ * The ids to leave out. Jobs with another pay are other jobs, so are jobs whose text was never read. An employer that
+ * lists one title in one town on two boards is moving from one job system to another, or has a second board for the same
+ * jobs (Klaviyo on Ashby and Greenhouse): one of them stays.
+ */
+export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (id: string) => string = () => ''): Set<string> {
   const kept = new Map<string, Job>();
   const out = new Set<string>();
   const rows = new Map<string, Job[]>();
@@ -23,12 +29,20 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string): Set<strin
     kept.clear();
     // The one that says its pay, then the one seen first, so the row stays the same from day to day.
     row.sort((a, b) => Number(!a.pay) - Number(!b.pay) || ((a.firstSeen ?? '') < (b.firstSeen ?? '') ? -1 : (a.firstSeen ?? '') > (b.firstSeen ?? '') ? 1 : a.id < b.id ? -1 : 1));
+    const boards = new Map<string, Job[]>();
+    for (const j of row) boards.set(boardOf(j.id), [...(boards.get(boardOf(j.id)) ?? []), j]);
+    if (boards.size > 1) {
+      // The board with the most openings of that title stays; between equals, the one that says more.
+      const [stay, ...others] = [...boards.values()].sort((a, b) => b.length - a.length || textOf(b[0]!.id).length - textOf(a[0]!.id).length);
+      for (const j of others.flat()) if (stay!.some((k) => samePay(j, k))) out.add(j.id);
+    }
     for (const j of row) {
+      if (out.has(j.id)) continue;
       const text = textOf(j.id).replace(/\s+/g, ' ').trim();
       if (text.length < ENOUGH) continue;
       const first = kept.get(text);
       if (!first) kept.set(text, j);
-      else if (!j.pay || (first.pay && j.pay.min === first.pay.min && j.pay.max === first.pay.max)) out.add(j.id);
+      else if (!j.pay || (first.pay && samePay(j, first))) out.add(j.id);
     }
   }
   return out;

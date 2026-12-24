@@ -105,8 +105,8 @@ const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((
 for (const j of named) j.description = postingText(j.description);
 const postings = dedupeJobs(oneRole(named));
 const asShown = await toJobs(postings, today);
-const textOf = new Map(postings.map((j) => [j.id, j.description]));
-const twice = sameRows(asShown, (id) => textOf.get(id)!);
+const postingOf = new Map(postings.map((j) => [j.id, j]));
+const twice = sameRows(asShown, (id) => postingOf.get(id)!.description, (id) => postingOf.get(id)!.board);
 const indexed = postings.filter((j) => !twice.has(j.id));
 const read = asShown.filter((j) => !twice.has(j.id));
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.

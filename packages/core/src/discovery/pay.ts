@@ -105,6 +105,8 @@ const endsHigher = (before: string, a: number) => (amount(/(\$[\d,.]+\s?k?)\s*\D
 export function parsePay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+    // "$60,000 - 401K, PTO": the retirement plan, not the top of a range.
+    .replace(/\s*(?:[-–—]|\band\b|&)\s*(?=401\s?\(?k\b)/gi, ', ')
     // A posting saved cut short may be cut inside its range: "$170,000 -… $270,000".
     .replace(/\s*…?\s*([-–—])\s*…?\s*(?=\$\s?\d)/g, (all, dash: string) => (all.includes('…') ? ` ${dash} ` : all))
     // "86,400 - $108,000", "18.50-$19 hourly": the sign is on the second end only.

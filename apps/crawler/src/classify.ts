@@ -338,7 +338,7 @@ export const FIELD_LABELS: Record<Field, string> = {
 };
 
 /** Older people as the customers ("Caregiver, Senior Living"), not a rank. */
-const FOR_SENIORS = /\bsenior(?= (living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
+const FOR_SENIORS = /\bsenior(?= (living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
 /** Someone who runs an internship or apprenticeship program is not the intern. */
 const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?)( and \w+)?( programs?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b/i;
 /** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */
@@ -347,7 +347,7 @@ const RECRUITS_EARLY = /\b(?:early (?:career|talent)|new grad(?:uate)?s?|interns
 const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|professional|attorney|counsel|pharmacist|physician|therapist|auditor))(?=.*\b(engineer(ing)?|scientist|developer|designer|researcher|architect|product|program|tpm|software|data|recruiter|technologist|tester|planner|partner|maker)\b)|\btechnical staff\b|\b(engineer|scientist|developer|designer|manager|analyst)[\s,(–-]+staff\b/i;
 /** A grade after the role ("Engineer 3"). Not a shop, a shift or ages ("Store 5", "Shift 3", "K-5", "1:1"). */
 const graded = (title: string, digits: string) =>
-  !/\b(mid|entry)[- ]level\b|\bbeginner\b/i.test(title) &&
+  !/\b(mid|entry)[- ]level\b|\bbeginner\b|^student\b/i.test(title) &&
   [title, coreRole(title)].some((t) => new RegExp(`(?<=[\\p{L})] )(?<!\\b(site|shift|store|unit|building|location|route|zone|district|area|grade|floor|room|station|region|terminal|phase|team|ages?|post|line|bay|plant|camp|pool|language|plaza|building|suite|floor) )[${digits}]$`, 'iu').test(t.trim()));
 
 /** The unit's level of care, not the nurse's: "RN, NICU Level 4", "Level II Trauma Center". */
@@ -403,16 +403,19 @@ const OFFICE_DAYS = [
   new RegExp(`${IN_OFFICE}\\s*(?:for |at least |a minimum of |approximately )?${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*(?:\\+\\s*)?days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly)`),
 ];
 const ALL_WEEK = /\b(?:5|five)\b/;
-const SAYS_ONSITE = /\bthis (?:is an? |position is |role is |job is )(?:fully |100% |full-time,? |strictly )*(?:on-?site|in-person)(?![^.\n]{0,40}\bor (?:\w+ )?remote\b)(?: (?:position|role|job|opportunity)\b|\s*[,.(]| (?:in|at)\b)/i;
-const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|role|opportunity|job|work)\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b/i;
+const SAYS_ONSITE = /\bthis (?:is an? |position is |role is |job is )(?:fully |100% |full-time,? |strictly )*(?:on-?site|in[- ]person)(?![^.\n]{0,40}\bor (?:\w+ )?remote\b)(?: (?:position|role|job|opportunity|assignment|internship)\b|\s*[,.(]| (?:in|at|monday)\b)/i;
+const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|role|opportunity|job|work)\b|\bwork(?:ing)?[- ]from[- ]home\b(?! days?\b)|\bwork(?:ing)? remotely\b/i;
+/** Remote work named to say this isn't it: "You want a fully remote internship" under "Not a fit if". */
+const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
 /** "Fully on-site, no remote option available". */
-const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b/i;
+const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\bthis is not a (?:remote|work[- ]from[- ]home) (?:job|role|position|opportunity)\b/i;
+const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
 const DAYS_ASKED = new RegExp(
   `\\b(?:requir(?:e|es|ed|ing)|requirement|must|expected|work model|minimum of)\\b[^.\\n]{0,40}?\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly),?\\s*(?:${IN_OFFICE}|(?:in|at)[- ]?(?:the |our )?office\\b|on-?site\\b)` +
-    `|\\bon-?site ${N}\\s*days? (?:a|per) week\\b|\\b${N} days? (?:a|per) week in[- ]office requirement`,
+    `|\\bon-?site ${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days? (?:a|per) week\\b|\\b${N} days? (?:a|per) week in[- ]office requirement`,
   'i',
 );
 /** Said of some people, some jobs or some weeks, not of this job. */
@@ -446,8 +449,9 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
     return days ? 'hybrid' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
-    if (NO_REMOTE.test(text) || (SAYS_ONSITE.test(text) && !SAYS_REMOTE.test(text))) return 'onsite';
-    return daysAsked(text) ?? workplace;
+    const said = text.replace(REMOTE_ELSEWHERE, ' ');
+    if (NO_REMOTE.test(said) || (SAYS_ONSITE.test(said) && !SAYS_REMOTE.test(said))) return 'onsite';
+    return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : workplace);
   }
   return workplace;
 }
