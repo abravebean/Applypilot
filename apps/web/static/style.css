@@ -926,7 +926,6 @@ details.report summary::-webkit-details-marker { display: none; }
 }
 @media (max-width: 560px) {
   .hero h1 { font-size: 24px; }
-  .hero .trust-line a[href$="#scams"] { display: none; }
   .search { flex-wrap: wrap; padding: 8px; gap: 8px; }
   .search input[type=search] { flex: 1 1 60%; }
   .search select { order: 2; flex: 1 1 60%; min-width: 0; }
@@ -1018,6 +1017,59 @@ p.browse-grid span { color: var(--ink-2); }
   .top nav a { font-size: 13px; padding: 9px 3px; }
 }
 #fb-done:focus { outline: none; }
+
+/* Home page before a search (body.home.simple, build.ts): one search box and one button. client/jobs.ts takes .simple off. */
+.start { display: none; }
+.simple .start, .has-resume .start { display: block; margin: 14px 0 0; }
+.home .start { text-align: center; }
+body:not(.simple) .not-sure { display: none; }
+.home .hero { text-align: center; }
+.home .hero h1 { font-size: 36px; }
+.home .hero-band { border-bottom: 0; }
+.home .hero .trust-line, .home .search { margin-left: auto; margin-right: auto; }
+.home .search { max-width: 760px; }
+.home .promo p { margin: 6px 0 0; font-size: 13px; }
+.promo .btn { color: var(--accent-ink); }
+.not-sure { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
+.not-sure .linkish { min-height: 44px; color: var(--accent-ink); font-weight: 600; }
+.simple .filters, .simple #region, .simple #toggle-filters, .simple .qchip:not(.new) { display: none; }
+.simple .quick { min-height: 0; justify-content: center; }
+.simple .layout { grid-template-columns: minmax(0, 1fr); max-width: 900px; margin: 0 auto; }
+#show-filters { display: none; margin-left: auto; margin-right: 8px; }
+.simple #show-filters { display: inline-flex; }
+/* The page's own button is enough here; everywhere else the header has it. */
+.simple:not(.has-resume) .top-actions .solid { display: none; }
+@media (max-width: 980px) { .simple:not(.has-resume) .top-actions .solid { display: inline-flex; visibility: hidden; } }
+
+.left-off { margin: 16px 0 0; }
+.left-off[hidden] { display: none; }
+.home .left-off { max-width: 900px; margin-left: auto; margin-right: auto; }
+.left-off h2 { font: 600 14px var(--sans); margin: 0 0 6px; }
+.left-off ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.left-off li { min-width: 0; max-width: 320px; }
+.left-off a { display: block; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); text-decoration: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.left-off a span { color: var(--ink-2); }
+
+/* Swipe a job on a phone: right saves, left hides (client/swipe.ts). */
+.swipe-tip { margin: 0 0 8px; color: var(--ink-2); }
+.swipe-tip[hidden] { display: none; }
+@media (pointer: coarse) {
+  .row.has-acts { position: relative; touch-action: pan-y pinch-zoom; }
+  .row.has-acts .row-link, .row.has-acts .row-acts { transform: translateX(var(--dx, 0)); transition: transform .18s ease-out; }
+  .row.swiping .row-link, .row.swiping .row-acts { transition: none; }
+  .row[data-swipe]::before { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 18px; border-radius: 12px; font-weight: 700; color: var(--ink-2); background: var(--line); }
+  .row[data-swipe="right"]::before { content: "★ Save"; }
+  .row[data-swipe="left"]::before { content: "Hide ✕"; justify-content: flex-end; }
+  .row.far[data-swipe="right"]::before { background: var(--accent); color: #fff; }
+  .row.far[data-swipe="left"]::before { background: var(--ink-2); color: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) { .row.has-acts .row-link, .row.has-acts .row-acts { transition: none; } }
+@media (max-width: 560px) {
+  .home .hero h1 { font-size: 28px; }
+  .home.simple .search { flex-wrap: nowrap; }
+  .left-off ul { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .left-off li { flex: 0 0 auto; max-width: 78%; }
+}
 
 /* My jobs: what to do now, and adding a job from elsewhere */
 .todo { margin: 12px 0; border-left: 4px solid var(--accent); }
