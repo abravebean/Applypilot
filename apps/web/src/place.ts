@@ -202,7 +202,7 @@ const RE = memoOf((place: string): { end: RegExp; start: RegExp } | null => {
   const name = `(?:${said})(?:,? ?(?:${state}|${STATE_NAMES[state]})(?: \\d{5})?(?:, ?(?:USA?|United States))?)`;
   const whole = `${name}${ALSO_WORDS.has(cityKey(city)) ? '' : '?'}`;
   return {
-    end: new RegExp(`(?:\\s*[-–—|:]\\s*|,\\s*|\\s+in\\s+(?=\\S))${whole}$|\\s*[([]\\s*${whole}\\s*[)\\]]$`, 'i'),
+    end: new RegExp(`(?:\\s*[-–—|:]\\s*|,\\s*|\\s+in\\s+(?=\\S))${whole}$|\\s*[([]\\s*${whole}\\s*[)\\]]$|(?<=[a-z)])\\s+${name}$`, 'i'),
     start: new RegExp(`^(?:${whole}\\s*(?:[-–—|:])\\s*|[([]\\s*${whole}\\s*[)\\]]\\s*[-–—|:]?\\s*)(?=\\p{L})`, 'iu'),
   };
 });

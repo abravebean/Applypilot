@@ -188,6 +188,20 @@ const PLAIN_RULES: Array<[Field, RegExp]> = [
   ['trades', /\b((1st|2nd|3rd|first|second|third) shift|shift (supervisor|lead)|production|assembly|manufacturing|tool|repair|installation|fabrication|helper|locator|operari[oa]|operador|washer|laborer|utility|mill|automotive|vehicles?)\b/i],
 ];
 
+/** What was still under Other in the longer Dec 24 2026 crawl. */
+const REST_RULES: Array<[Field, RegExp]> = [
+  ['healthcare', /\b(cotas?|sterile process\w*|self[- ]directed (services|care)|house supervisor|rehab liaison|treatment specialist|residential (associate|manager)|(case management|nurse) director|chhas?|radiographer|ultrasonographer|director of rehab\w*|hims?|suture|iop|group home|home manager|parent partner|med-peds|caretaker|caretaking|trauma)\b/i],
+  ['security', /\b(siu|special investigations?|field investigator|reports officer|intelligence)\b/i],
+  ['hospitality', /^(food )?runner$|^expo$|\b(funeral (attendant|assistant)|shucker|eyewear|dunkin|burger king|mcdonald'?s|store (perishable|department|leader)|omnichannel|apparel (processor|hanger)|manager on duty|airline passenger|airside|seasonal (?:center )?associate|(at your service|backstage|support) captain|fountain worker|door ?person|event crew|activit(?:y|ies) specialist|wedding|venue|presale club|tortilla)\b/i],
+  ['trades', /\b(blaster|fire sprinkler|make ready|value stream|zone lead|energy marshal|grounds ?person|order filler|mold maker|colou?r mixer|crane|replenisher|instalador|trabajador de construcci[oó]n|shed builder|common area attendant|stock control)\b/i],
+  ['science', /\b(geophysic\w*|geotech\w*|agronom\w*|enumerator|beekeep\w*)\b/i],
+  ['finance', /\b(title (specialist|examiner|officer)|property adj\w*|community banking)\b/i],
+  ['marketing', /\b(newscast|proofreader|community relations|consumer engagement)\b/i],
+  ['operations', /\b(materials? management|service center|location manager|hub specialist|land (?:solutions|agent)|right of way)\b/i],
+  ['education', /\b(day ?care|program aide?|tchr|para i|campus ambassador|sports official|scout)\b/i],
+  ['data', /\b(language (evaluator|specialist)|bilingual project contributor|field interviewer|reporting specialist)\b/i],
+];
+
 /** "Truck Drivers", "Real Estate Agents Wanted" → one of each, so the rules (written for one person) know them. */
 const singular = (title: string) => title.replace(/\b(\p{L}{3,}[^siu\W])s\b/giu, '$1');
 
@@ -202,7 +216,11 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['finance', /\banalyst,? accounts? (payable|receivable)\b/i],
   // "Insurance Defense Attorney", "Non-Credit Lecturer", "Lab Analyst": the profession, not the topic before it.
   ['legal', /\b(insurance|tax|financ\w*|securities|credit|claims|loan|audit)\b.*\b(attorney|lawyer|paralegal)\b(?!.*\b(recruit\w*|sales|marketing)\b)/i],
-  ['education', /\b(credit|financ\w*|accounting|accountancy|insurance|trading|marketing|sales)\b.*\b(lecturer|professor|adjunct|faculty)\b/i],
+  ['education', /\b(credit|financ\w*|accounting|accountancy|insurance|trading|marketing|sales)\b.*\b(lecturer|professor|adjunct|faculty|instructor|teacher)\b/i],
+  ['legal', /\bcourt reporter\b/i],
+  ['marketing', /\breporter\b/i],
+  ['hospitality', /\b(school|cafeteria) food service\b/i],
+  ['healthcare', /\b(dietetic|surgical assistant|multi[- ]?skilled tech\w*|icu)\b/i],
   ['science', /\blab(oratory)? analyst\b/i],
   ['engineering', /\b(water|wastewater|roadway|highway|bridge|structur\w*|civil|environmental|survey) (department|group|practice) manager\b/i],
   ['marketing', /\banalyst relations\b/i],
@@ -212,9 +230,31 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
 ];
 
 /** Job function: the core role decides first ("Product Designer, Analytics" is design), then the whole title. */
-export function fieldOf(title: string): Field {
+const MEDICAL = /medic|physician|doctor|psychiatr|surg|clinic|health|patient|ologist|hospitalist|\bDO\b|locum|an(?:a)?esth|pediatr|urgent care|family|internal|\bPA\b|\bNP\b|\bRN\b|hospital|care\b|scribe|obstetric|gyn|dermat|^\W*MD\s*(?:$|[,/(|]|[-–—] )/i;
+/** Short forms the rules have no use for: "ASST STORE MGR", "Store Mgr", "Lead Sterile Proc Tech", "General Manager6013". */
+const LONG_FORM: Array<[RegExp, string]> = [
+  [/\bmgr\b\.?/gi, 'manager'],
+  [/\basst\b\.?(?= (?:store |general |shift )?(?:manager|mgr))/gi, 'assistant'],
+  [/\bsupv\b\.?/gi, 'supervisor'],
+  [/\bproc tech\b/gi, 'processing technician'],
+  [/(?<=\p{Ll}{3})\d{3,}(?=\s|$)/gu, ''],
+];
+const ASSISTANT_MANAGER = /\bassistant (?:general )?manager\b(?: (?:trainee|in training))?(?: [12]\b)?/i;
+const SHORT_FORM = /\b(?:mgr|asst|supv|proc)\b|\p{Ll}\d/iu;
+const inFull = (title: string): string => (SHORT_FORM.test(title) ? LONG_FORM.reduce((t, [re, to]) => t.replace(re, to), title) : title);
+
+export function fieldOf(raw: string): Field {
+  const asWritten = inFull(raw);
+  // "Sales Associate Bethesda MD", "Shift Lead - Frederick, MD": Maryland, unless something else speaks of medicine.
+  const title = /\bMD\b/.test(asWritten) && !MEDICAL.test(asWritten) ? asWritten.replace(/[\s,/(-]*\bMD\b\)?/g, ' ').trim() || asWritten : asWritten;
   for (const [field, re] of WHOLE_TITLE) if (re.test(title)) return field;
   const core = coreRole(title);
+  // "Assistant Manager", "Assistant Manager - Taco Shop", "Automotive Assistant Manager": a store or restaurant, unless the rest names other work.
+  if (ASSISTANT_MANAGER.test(title)) {
+    const rest = title.replace(ASSISTANT_MANAGER, ' ').replace(/^[\s,:|()–—-]+|[\s,:|()–—-]+$/g, '');
+    const said = rest ? fieldOf(rest) : 'other';
+    return said === 'other' || said === 'admin' ? 'hospitality' : said;
+  }
   for (const candidate of core && core !== title ? [core, title] : [title]) {
     for (const [field, re] of FIELD_RULES) if (re.test(candidate)) return field;
   }
@@ -222,6 +262,7 @@ export function fieldOf(title: string): Field {
   const one = singular(title);
   if (one !== title) for (const [field, re] of FIELD_RULES) if (re.test(one)) return field;
   for (const rules of [LAST_RULES, PLAIN_RULES]) for (const candidate of [core, singular(core), title, one]) for (const [field, re] of rules) if (re.test(candidate)) return field;
+  for (const candidate of [core, title, one]) for (const [field, re] of REST_RULES) if (re.test(candidate)) return field;
   return 'other';
 }
 

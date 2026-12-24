@@ -32,7 +32,8 @@ function calm(word: string, first: boolean, place: boolean): string {
 /** A title with no small letters, in normal case. One short word may be an acronym, so it stays. */
 function calmCaps(title: string): string {
   const words = title.match(/[A-Z]+/g) ?? [];
-  if (/\p{Ll}/u.test(title) || /[^\x00-\x7F–—’‘“”•·]/.test(title) || words.filter((w) => w.length > 3).length < 1 || title.length < 8) return title;
+  // "DISTRICT MANAGER in CULLMAN AL"
+  if (/\p{Ll}/u.test(title.replace(/\b(?:in|of|and|or|at|the|to|for|with)\b/g, '')) || /[^\x00-\x7F–—’‘“”•·]/.test(title) || words.filter((w) => w.length > 3).length < 1 || title.length < 8) return title;
   let first = true;
   return title.replace(/[A-Z]+(?:['’][A-Z]+)?|\d+(?:ST|ND|RD|TH)\b/g, (w, at: number) => {
     // "1ST SHIFT"; a letter beside a digit is part of a code ("F16", "K-12").
@@ -42,7 +43,7 @@ function calmCaps(title: string): string {
     const after = title.slice(at + w.length);
     if (w.length < 5 && /\($/.test(before) && /^\)/.test(after) && !NOT_LETTERS.has(w)) return w;
     // A state stands after a comma, or last after a dash.
-    const out = calm(w, first || /[(\-–—:/|]\s*$/.test(before), /,\s*$/.test(before) || (/\s[-–—|]\s*$/.test(before) && !after.trim()));
+    const out = calm(w, first || /[(\-–—:/|]\s*$/.test(before), /,\s*$/.test(before) || (/\s[-–—|]\s*$|\sin [A-Z][A-Z .'’-]+ $/.test(before) && !after.trim()));
     first = false;
     return out;
   });
@@ -63,6 +64,18 @@ const LEVEL_LEADING = /^\s*\[(?:entry|mid|senior|junior|executive)[ -]level\]\s*
 const CLIENT_CODE = /^\s*[A-Z]{2}\s?[:-]\s?(?=(?:[A-Z]\w+ ){0,3}CDL\b)/;
 /** "0000000178.Program Manager.Road and Bridge" */
 const DOTTED = /^\s*\d{9,}\.(?=\p{L})/u;
+/** One chain's titles: "LEAD SALES ASSOCIATE-PT - 21 and older only - in WESTPORT WA S21154". The town is the job's place. */
+const CHAIN_STORE = /^(.+?)(?:-(PT|FT))?(?:\s+-\s+(\d\d) and older only\s+-)?\s+in\s+[A-Z][A-Z .'’-]+\s[A-Z]{2}\s+S\d{5}$/;
+/** "Technician - Store 1178", "Store Manager #10410 Gainesville VA", "Beauty Advisor Sally Beauty 00519": which of a chain's stores. */
+const STORE_LAST = /\s*[-–—,(|]\s*(?:store|location|shop|branch|restaurant|site)\s*(?:no\.?|number)?\s*#?\s*\d{2,7}\)?\s*$|\s+0\d{3,4}\s*$/i;
+const HASH = /\s*(?:[-–—|(]\s*)?#\s?\d{3,6}\)?(?=\s*$|\s+\p{Lu})/u;
+/** The employer's own number for the opening: "(R6107)", "(BT-26219)", "- RID00272", "[640]", "JT923 - Laborer", "JR157 Superintendent", "9002 - Substitute Teacher". */
+const OWN_LAST = /\s*(?:\((?:(?!(?:AZ|SC|MS|AI|DP|PL|SAA|NFPA|ISO|AS|IATF|API|ASTM|SAE|MIL|CIP|NERC|PMP)[- ]?\d)[A-Z]{1,4}[- ]?\d{4,9}|[A-Z]{3}\d{3}|#\d{3,6}[A-Z]?|(?!10(?:31|40|99)\)|(?:19|20)\d\d\))\d{4,9}|0\d{2,8})\)|\[\d{2,9}\]|[-–—|]\s*(?:(?:RID|REQ|JR|JT|CPT|ID)-?\d{3,9}|(?!(?:AZ|SC|MS|AI|DP|PL|CIP|AS|FAA|ISO)\d)[A-Z]{2,4}\d{3,5}))\s*$/;
+/** "Pizza Crew Member-6019", "Director 10760", "Beauty Advisor 2639": four or more digits last are the employer's own, unless the word before says what they number. */
+const BARE_LAST = /(?<!\b(?:territory|store|zone|route|unit|district|region|zip|branch|location|site|suite|room|code|series|group|area|grade|building|bldg|level|hwy|highway|street|iso|as|section|title|class|model|form|dynamics|windows|server|oracle|sap|nfpa|api|local)\s*[-–—#]?\s*|,\s?[A-Z]{2}\s*)(?:\s*[-–—]\s*|\s+)(?!1099\b|(?:19|20)\d\d\b)\d{4,6}\.?\s*$/i;
+const OWN_FIRST = /^\s*(?:(?:JR|JT|RID|REQ|(?:B-)?CPT)-?\d{3,9}\s*[-–—:]?\s+|(?![MO]365\b)[A-Z]{1,3}\d{3,5}\s+[-–—:]\s+|(?!1099\b|(?:19|20)\d\d\b)\d{3,5}\s+[-–—:]\s+)(?=\p{Lu})/u;
+/** "General Manager6013": a store's number run into the last word. */
+const GLUED = /(?<=\p{Ll}{3})\d{4,6}$/u;
 /** Emoji anywhere, and stars and lines around the words. */
 const EMOJI = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\u{FE0F}|\u{FE0F}|\u{200D}|\u{200B}|[★☆●►▶⋮✨])+/gu;
 const BEFORE = /^(?:[\s_~=|•·!<>«»]|[-–—:,.](?=\s))+/;
@@ -75,9 +88,13 @@ export function tidyTitle(raw: string): string {
   // "Copy of": left by the job system when someone started from an older posting.
   let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
+  const chain = CHAIN_STORE.exec(t);
+  if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;
+  t = t.replace(OWN_FIRST, '');
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
-  t = trim(withoutAds(t));
+  t = trim(t.replace(OWN_LAST, '').replace(STORE_LAST, '').replace(HASH, '').replace(GLUED, '').replace(BARE_LAST, ''));
+  t = trim(trim(withoutAds(t)).replace(OWN_LAST, ''));
   t = calmCaps(t.replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();

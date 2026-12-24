@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Plain job titles**: "SALES ASSOCIATE in COLUMBUS OH S11851" is "Sales Associate", and store numbers and job codes are gone from about 4,000 titles.
+- **Maryland isn't a doctor**: "Sales Associate, Bethesda MD" was under Healthcare, and assistant managers were under Office. Both moved, and about 2,000 jobs left "Other".
 - **Places read cleanly**: "Seattle, WA, US, Washington, United States" is "Seattle, WA", and a job in five cities lists five cities.
 - **Remote jobs say remote**: hundreds titled "(Remote, Contract)" or "Coder - REMOTE", or listed as "Work From Home", were marked on-site.
 - **More jobs in the right category**: insurance attorneys, accounting lecturers, lab analysts and school custodians.
