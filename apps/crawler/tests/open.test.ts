@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handsOnPlaces, settleWorkplace } from '../src/classify.ts';
-import { deadlineOf, deadlinePassed, saysNotOpen, seasonOver } from '../src/open.ts';
+import { deadlineOf, deadlinePassed, eventOver, saysNotOpen, seasonOver } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
 const TODAY = '2026-12-24';
@@ -132,4 +132,17 @@ describe('hands-on work a board calls remote', () => {
     expect(handsOnPlaces('Service Technician', 'This is a fully remote role.', at)).toBeNull();
     expect(handsOnPlaces('Millwork Installer', '', ['Remote (United States)'])).toBeNull();
   });
+});
+
+describe('a hiring event that is over', () => {
+  it.each([
+    ['Security Officer Virtual Hiring Event 12/2', true],
+    ['Security Officer Hiring Event 11/10', true],
+    ['Hiring Event 12/24 - Caregivers', false],
+    ['Case Manager I/II: Hiring Event 01/07/2027 OKC', false],
+    ['Open Interviews 12/20 and 1/5', false],
+    ['Hiring Event 1/8', false],
+    ['Data Center Security Officer Hiring Event', false],
+    ['Nurse 12/2 Schedule', false],
+  ])('%s → %s', (t, want) => expect(eventOver(t, '2026-12-24')).toBe(want));
 });

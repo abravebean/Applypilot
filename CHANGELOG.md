@@ -5,6 +5,7 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **Same word, different job**: billing resumes no longer lead to medical assistant jobs, building architects to software ones, cyber security to guard shifts, or TV production to factory lines. A delivery driver is told when a job needs a commercial license.
+- **Job titles say the job**: "Hiring Immediately!", "$10K Sign-On Bonus", job numbers and staffing codes (a truck driver job called "RN: CDL-A Driver") are out of titles, and pay in a title goes when it is shown beside it. Hiring events that are over are gone.
 - **More Word resumes read right**: contact details in the page footer or a sidebar are found, hidden text is left out, and a zip code no longer adds a digit to your phone number.
 - **Jobs that don't list pay aren't lost**: pick a minimum pay and the list says how many more jobs don't say, with one tap to show them.
 - **Easier to read on a phone**: "Charlotte, NC" instead of "Charlotte, North Carolina, United States", job titles get the full width, and the Add my resume page is one short line.
