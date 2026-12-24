@@ -18,7 +18,7 @@ import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/c
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
-import { nameCompanies } from '@applypilot/crawler/src/company.ts';
+import { nameCompanies, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
@@ -90,7 +90,9 @@ const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
 const { live, old: oldJobs } = await readJobs(store, today);
-const all = live.filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
+// So do boards for a company's own staff ("Internal Job Board") and systems being tried out.
+const forEveryone = (j: { company: string; board: string }) => !notPublic(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
+const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
 // Board placeholders ("Default Job Template", "General Application") are not jobs.
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
@@ -191,7 +193,7 @@ for (const j of wantOwn) {
     if (!texts) textsOf.set(j.company, [j.description]);
     else if (texts.length < TEXTS_READ) texts.push(j.description);
   }
-  const old = oldJobs.filter((j) => !isPlaceholder(j.title)).map((j) => ({ ...j, company: shownName.get(`${j.board}|${j.company}`) ?? j.company }));
+  const old = oldJobs.filter((j) => forEveryone(j) && !isPlaceholder(j.title)).map((j) => ({ ...j, company: shownName.get(`${j.board}|${j.company}`) ?? j.company }));
   const facts = companyFacts(jobs, textsOf, old, new Set(indexed.filter((j) => j.reposted).map((j) => j.id)), today);
   const byFile = new Map<string, Record<string, CompanyFacts>>();
   for (const c of facts) {
@@ -680,7 +682,7 @@ write(
 <li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down. We also leave out postings that say the job is filled, the deadline has passed, or it’s a “talent pool” with no job yet.</li>
 <li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li>
 <li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, "unpaid until funding comes in" offers, and "get paid to take surveys" ads. We also leave out a few companies whose board is one ad for sales or travel agents, repeated in dozens of cities with no pay stated.</li>
-<li><strong>One job, one listing.</strong> When a company posts the same work-from-home job under ten or more titles, we list it once.</li></ul>
+<li><strong>One job, one listing.</strong> When a company posts the same work-from-home job under ten or more titles, or a company and its brand both post one job, we list it once.</li></ul>
 <p>No filter is perfect. If a job asks for money or feels off, stop and <a href="${BASE}feedback/">let us know</a>. We'll remove it.</p>
 <h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts. (The only thing we receive is feedback you choose to send.)</li><li>Use ad trackers, analytics cookies or third-party scripts${GOOGLE_CLIENT_ID ? ' (except Google’s sign-in, on Add my resume, only after you press “Continue with Google”)' : ''}.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>
 <h2 id="extension">The Chrome extension</h2><ul>

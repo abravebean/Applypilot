@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { dedupeJobs } from '../src/dedupe.ts';
+import type { IndexedJob } from '../src/types.ts';
+
+const TEXT = `Upstream Rehab looks for a physical therapist. ${'You will treat patients and write plans. '.repeat(15)}`;
+let n = 0;
+const job = (over: Partial<IndexedJob>): IndexedJob =>
+  ({
+    id: `id${++n}`,
+    board: 'greenhouse:drayer',
+    ats: 'greenhouse',
+    company: 'Drayer PT',
+    title: 'Physical Therapist',
+    locations: ['Aberdeen, MD'],
+    states: ['MD'],
+    country: 'us',
+    workplace: 'onsite',
+    description: TEXT,
+    url: `https://job-boards.greenhouse.io/drayer/jobs/53337${10000 + n}`,
+    postedAt: '2026-12-01T10:00:00Z',
+    firstSeen: '2026-12-01',
+    ...over,
+  }) as IndexedJob;
+const parent = (over: Partial<IndexedJob> = {}) => job({ board: 'greenhouse:upstream', company: 'Upstream Rehab', ...over });
+const names = (jobs: IndexedJob[]) => dedupeJobs(jobs).map((j) => j.company);
+
+describe('one job on the boards of a group and its brand', () => {
+  it('shows once, under the name the text uses', () => expect(names([job({}), parent()])).toEqual(['Upstream Rehab']));
+  it('or under the smaller board, when the text names neither', () => {
+    const d = `${'You will treat patients and write plans. '.repeat(15)}`;
+    expect(names([job({ description: d }), parent({ description: d }), parent({ title: 'Cook', description: d })]).sort()).toEqual(['Drayer PT', 'Upstream Rehab']);
+  });
+  it('stays two when the day, the place or a word differs', () => {
+    expect(names([job({}), parent({ postedAt: '2026-12-05T10:00:00Z' })])).toHaveLength(2);
+    expect(names([job({}), parent({ locations: ['Boise, ID'] })])).toHaveLength(2);
+    expect(names([job({}), parent({ description: `${TEXT} Nights.` })])).toHaveLength(2);
+  });
+  it('two hotels that share a template keep a job each', () => {
+    const hotel = (company: string, id: number) => job({ ats: 'hireology', board: `hireology:${company}`, company, url: `https://careers.hireology.com/${company}/${id}/description` });
+    expect(names([hotel('hampton', 2937304), hotel('residence', 2937399)])).toHaveLength(2);
+    expect(names([hotel('hampton', 2937304), hotel('hvmg', 2937304)])).toHaveLength(1);
+  });
+  it('short text proves nothing', () => expect(names([job({ description: 'Treat patients.' }), parent({ description: 'Treat patients.' })])).toHaveLength(2));
+});
