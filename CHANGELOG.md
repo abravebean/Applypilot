@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.
 - **A new search starts fresh**: search "entry level analyst" and then "nurse", and the second one no longer keeps the entry-level filter. Filters you pick yourself stay.
 - **"Jobs hiring immediately" works**: it shows the jobs posted this week.
 - **More of your own kind of job first**: supply chain analysts, claims adjusters, office managers and construction project managers see jobs that name their work before ones that only share a word.

@@ -53,6 +53,22 @@ describe('cover letter', () => {
     expect(asked.join()).not.toContain('Served 200 customers');
   });
 
+  const said = (text: string, job: { company: string; title: string; description?: string }) =>
+    writeCoverLetter(fromMaster(parseResume(textLines(text)).master), job).body.split('\n').filter((l) => l.startsWith('- '));
+
+  it('fills up from the job most like this one, not from an old one', () => {
+    const text = `Sam Lee\nMesa, AZ | sam@example.com\nEXPERIENCE\nMaintenance Technician | Carolina Beverage | Mesa, AZ | 2020 - Present\n- Repair conveyors and fillers on 4 lines\n- Cut unplanned downtime 18% with a weekly plan\nApprentice Electrician | Piedmont Electric Co. | Mesa, AZ | 2017 - 2020\n- Bent conduit and pulled wire on commercial sites`;
+    expect(said(text, { company: 'Oak Homes', title: 'Maintenance Technician III', description: 'Requirements\n- HVAC certification\n- Boilers' })).toEqual([
+      '- Repair conveyors and fillers on 4 lines (Carolina Beverage)',
+      '- Cut unplanned downtime 18% with a weekly plan (Carolina Beverage)',
+    ]);
+  });
+
+  it('a skills-first resume is told of by the points under its skills', () => {
+    const text = `Rosa Jimenez\nEl Paso, TX | rosa@example.com\nRELEVANT SKILLS\nCustomer Service\n• Answered 60 calls a day for a utility company\nOffice Work\n• Kept paper files for 400 clients\nWORK HISTORY\nReceptionist, Hill Dental Clinic, El Paso, TX, 2009 – 2012\nEDUCATION\nGED, 2008`;
+    expect(said(text, { company: 'Oak Homes', title: 'Office Clerk' })).toEqual(['- Answered 60 calls a day for a utility company', '- Kept paper files for 400 clients']);
+  });
+
   it('uses only lines from the resume, plus the job title and company', () => {
     const allowed = resumeText(resume);
     const framing = [

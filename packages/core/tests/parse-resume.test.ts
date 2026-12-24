@@ -248,3 +248,13 @@ describe('small slips found in Word resumes', () => {
     expect(at('Barista, Boston')[1]).toBe('');
   });
 });
+
+it('two roles on one line are two jobs at that employer, with the points under the later one', () => {
+  const text = 'Target — San Jose, CA — Team Lead (Nov 2021–Present); Cashier (Sep 2019–Nov 2021)\n- Lead 12 team members on closing shifts\n- Count tills and make deposits\nBoba Bliss — San Jose, CA — Barista (Summer 2018)\n- Made drinks and handled cash';
+  expect(roles(text)).toEqual([
+    ['Team Lead', 'Target', 'San Jose, CA', '2021-11', 'present'],
+    ['Cashier', 'Target', 'San Jose, CA', '2019-09', '2021-11'],
+    ['Barista', 'Boba Bliss', 'San Jose, CA', '2018', '2018'],
+  ]);
+  expect(parseResume(textLines(HEAD + text + TAIL)).master.experience.map((e) => e.bullets.length)).toEqual([2, 0, 1]);
+});
