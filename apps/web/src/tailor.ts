@@ -4,6 +4,7 @@
  * on one page (two when one can't hold every job). The resume it reads is the one they confirmed on /resume/, kept in this browser's storage.
  */
 import { writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
+import { writeWhyHere } from '@applypilot/core/tailoring/why-here.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type Render } from '@applypilot/core/tailoring/fit.ts';
@@ -45,5 +46,5 @@ export function explainViolation(v: Violation): string {
 export async function coverLetter(resume: TailoredResume, job: { title: string; company: string; description?: string }, render: (l: { text: string }, name: string) => Promise<{ pdf: Uint8Array }>) {
   const letter = writeCoverLetter(resume, job);
   const { pdf } = await render(letter, resume.contact.name);
-  return { text: letter.text, pdf, tone: toneFindings(letter.text).map(describeFinding) };
+  return { text: letter.text, why: writeWhyHere(resume, job), pdf, tone: toneFindings(letter.text).map(describeFinding) };
 }

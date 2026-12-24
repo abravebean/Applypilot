@@ -1,0 +1,176 @@
+import { aboutOf } from '../ranking/about-company.ts';
+import { scan } from '../ranking/keyword-scan.ts';
+import { saidTitle, type LetterJob } from './cover-letter.ts';
+import type { TailoredResume } from './types.ts';
+
+/**
+ * A short answer to "Why do you want to work here?", for one job. Every fact in it comes from two places: what the
+ * posting says (what the company does, what the role calls for) and the person's own resume lines, word for word.
+ * It names no feelings and praises nobody. When no line of the resume shows anything the posting asks for, there is
+ * no answer: that one is the person's to write.
+ */
+
+const MAX_TERMS = 3;
+const MAX_LINES = 2;
+const LONGEST_LINE = 260;
+const LONGEST_ABOUT = 150;
+/** Fewer words than this say little ("Chart in Epic"). */
+const FEW_WORDS = 5;
+
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const LEGAL = /(?:,\s*|\s+)(?:inc(?:orporated)?|l\.?l\.?c|l\.?l\.?p|ltd|p\.?l\.?c|n\.?a|gmbh|pbc|corp)\.?$/i;
+/** The company as people say it: "Acme, Inc." is "Acme". */
+function saidCompany(company: string): string {
+  let said = squash(company);
+  while (LEGAL.test(said)) said = said.replace(LEGAL, '');
+  return said.replace(/[,\s]+$/, '');
+}
+const UNNAMED = /^(?:confidential|unknown|undisclosed|n\/a|company|employer)\b/i;
+
+const DOES = /^(.{2,80}?)\s+((?:is an?|provides|builds|makes|designs|develops|manufactures|offers|delivers|helps|creates|specializes|supplies|sells)\s.+)[.!]$/;
+/** Words that sell the company instead of saying what it does. An answer that repeats them reads as flattery. */
+const PRAISE = /\b(?:(?:world|industry|nation|first)[- ]?(?:class|leading|wide leader)|world[’']s|lead(?:ing|ers?)|premier|best|biggest|top|all-knowing|stress-free|sexy|largest|fast(?:est|[- ]growing)?|growing|innovat\w*|award[- ]winning|trusted|renowned|respected|exceptional|unparalleled|cutting-edge|passionate|compassionate|revolution\w*|transform\w*|redefin\w*|reimagin\w*|empower\w*|vision|purpose|mission(?:-driven)?|only|most|more|smarter|better|safer|fantastic|favorite|great|highly|ranked|powerhouse|powerful|progressive|forward-thinking|next-generation|status quo|excellence|quality|potential|personal attention|destination|remote-first|distributed|ourselves)\b/i;
+
+/** "which makes payroll software for restaurants", from the posting's own sentence; '' unless it is short and plain. */
+function whichDoes(name: string, job: LetterJob): string {
+  const about = job.description ? aboutOf(job.company, [job.description]) : undefined;
+  const m = about && DOES.exec(squash(about));
+  if (!m || letters(m[1]!.replace(/^the /i, '').replace(LEGAL, '')) !== letters(name.replace(/^the /i, ''))) return '';
+  const does = m[2]!;
+  return does.length > LONGEST_ABOUT || PRAISE.test(does) || /\b(?:we|our|us)\b|[;:!?]|\.\s/i.test(does) ? '' : `which ${does}`;
+}
+
+/** Words that end like a past-tense verb and describe a thing or a person instead. */
+const NOT_DONE = /^(?:experienced|skilled|certified|licensed|detailed|dedicated|advanced|motivated|required|based|registered|qualified|accomplished|seasoned|talented|related|limited|\w*eed|\w*[- ]\w*)$/i;
+const PAST = /^(?:\w{2,}ed|led|built|ran|wrote|made|kept|took|taught|sold|won|grew|drove|oversaw|began|brought|cut|set|troubleshot|held|gave|met|spoke|found|dealt|put|sent|spent|did|got|rebuilt|rewrote|undertook)$/i;
+/** Verbs of a present job that can't be read as a thing ("Lead", "Support" and "Test" can). */
+const NOW = /^(?:manage|develop|maintain|provide|assist|perform|create|prepare|ensure|coordinate|conduct|operate|write|teach|oversee|collaborate|deliver|analyze|investigate|execute|implement|supervise|organize|communicate|serve|resolve|identify|verify|diagnose|install|administer|assemble)$/i;
+
+/** "I cared for 4 patients": the line said in the first person, or null when it doesn't start with a plain verb. */
+function firstPerson(line: string): string | null {
+  const [first = '', second = ''] = line.split(' ');
+  const verb = /^[a-z]+ly$/i.test(first) ? second : first;
+  if (!/^[a-z]+$/i.test(verb) || NOT_DONE.test(verb) || !(PAST.test(verb) || NOW.test(verb))) return null;
+  // "LED lighting" and other names in capitals are no verb.
+  if (first.length > 1 && first === first.toUpperCase()) return null;
+  return `I ${first[0]!.toLowerCase()}${line.slice(1)}`;
+}
+
+interface Line {
+  text: string;
+  title: string;
+  /** "At Hope Hospital". */
+  where: string;
+  terms: string[];
+  /** It shows a skill the job is named after ("Operated forklifts" for a forklift operator). */
+  ofTitle: boolean;
+}
+
+function sayLine(l: Line, before: Line | undefined): string {
+  const bare = l.text.replace(/[\s.;,]+$/, '');
+  const said = firstPerson(bare);
+  if (before?.where === l.where) return said ? `I also ${said.slice(2)}.` : `Also from my resume: “${bare}.”`;
+  return said ? `${l.where}, ${said}.` : `${l.where}, from my resume: “${bare}.”`;
+}
+
+/** The word as it is written in the middle of a line, so "Telemetry experience" is "telemetry" and "Epic" stays "Epic". */
+function asWritten(term: string, texts: readonly string[]): string {
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(term)}(?![\\p{L}\\p{N}])`, 'giu');
+  let atStart = '';
+  for (const text of texts) {
+    for (const line of text.split('\n')) {
+      for (const m of line.matchAll(re)) {
+        if (/[\p{L}\p{N}][^.:!?•]*$/u.test(line.slice(0, m.index))) return m[0];
+        atStart ||= m[0];
+      }
+    }
+  }
+  // "Food safety" at the start of a line is "food safety"; one word alone may be a name ("Epic").
+  return /^\p{Lu}\p{Ll}+(?: \p{Ll}+)+$|^\p{Lu}\p{Ll}+(?:ing|ions?|ments?|ance|ity)$/u.test(atStart) ? atStart.toLowerCase() : atStart || term;
+}
+
+/** Terms that are no thing on their own, said as one; '' for those that say nothing alone. */
+const AS_THING: Record<string, string> = { troubleshoot: 'troubleshooting', electrical: 'electrical work', regression: 'regression testing', 'on call': 'on-call work', 'on-call': 'on-call work', reconciling: 'reconciliations', mobile: '', web: '', digital: '', inspections: '', inspection: '' };
+const sayTerm = (term: string, texts: readonly string[]) => AS_THING[term.toLowerCase()] ?? asWritten(term, texts);
+
+/** Someone who does a job: training nurses is not nursing. */
+const A_PERSON = /(?:nurse|er|or|ist|ian|ant)s?$/i;
+
+/** The part of a title that names the job: "Clinic Nurse - Bozeman" is "Clinic Nurse". */
+const mainTitle = (title: string) => squash(saidTitle(title).split(/,|:|\s[-–—|]\s|[-–—]\s|[([]/)[0] ?? '');
+/** "the QA Engineer role", or "this role" when the title is long, shouted or full of codes. */
+function roleName(title: string): string {
+  const said = mainTitle(title);
+  const plain = said.length >= 3 && said.length <= 40 && /^[\p{L}&+#.'’\- ]+$/u.test(said) && (/\p{Ll}/u.test(said) || said.length <= 5) && !ANY_KIND.test(said.toLowerCase()) && !/^(?:senior|junior|sr\.?|jr\.?|staff|principal|(?:part|full)[- ]time)$/i.test(said);
+  return plain ? `the ${said} role` : 'this role';
+}
+
+/** Jobs of any kind share these last words: a medication technician is not a maintenance technician. */
+const ANY_KIND = /^(?:technician|tech|engineer|analyst|assistant|associate|manager|developer|operator|driver|clerk|representative|rep|agent|officer|worker|lead|leader|director|coordinator|specialist|consultant|administrator|aide|attendant|supervisor|planner|designer|scientist|staff|member|intern|inspector|instructor|advisor|adviser|helper|professional|expert|executive|head|handler|trainer|buyer|architect|practitioner|president|partner)$/;
+/** The same job by its title: "ICU Nurse" and "Registered Nurse", but for "Technician" the kind must be shared too. */
+function sameWork(mine: string, theirs: string): boolean {
+  const words = (t: string) => mainTitle(t).toLowerCase().replace(/\b(?:[ivx]+|\d+|senior|sr|junior|jr)\b\.?/g, ' ').split(/[^a-z]+/).filter(Boolean).map((w) => w.replace(/s$/, ''));
+  const a = words(mine);
+  const b = words(theirs);
+  const head = a.at(-1);
+  if (!head || head !== b.at(-1)) return false;
+  return !ANY_KIND.test(head) || a.slice(0, -1).some((w) => b.slice(0, -1).includes(w));
+}
+
+const list = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+export function writeWhyHere(resume: TailoredResume, job: LetterJob): string | null {
+  const name = saidCompany(job.company);
+  const role = roleName(job.title);
+  const description = job.description ?? '';
+  // "Nurse" is the job, not something the job asks for.
+  const inTitle = (term: string) => letters(job.title).includes(letters(term));
+
+  const lines: Line[] = [
+    ...resume.experience.map((e) => ({ title: e.title, where: squash(e.company) ? `At ${squash(e.company)}` : `As ${squash(e.title)}`, bullets: e.bullets })),
+    ...resume.projects.map((p) => ({ title: '', where: `In my project ${squash(p.name)}`, bullets: p.bullets })),
+  ].flatMap((r) =>
+    r.bullets
+      .map((b) => squash(b.text))
+      .filter((text) => text.split(' ').length >= FEW_WORDS && text.length <= LONGEST_LINE)
+      .map((text) => {
+        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '') : [];
+        return { text, title: r.title, where: r.where, terms: shows.filter((t) => !inTitle(t)), ofTitle: shows.some((t) => inTitle(t) && !A_PERSON.test(t)) };
+      }),
+  );
+
+  // Each pick shows the most asked-for things the ones before it didn't; a line that reads as a sentence wins a tie.
+  const picked: Line[] = [];
+  const terms: string[] = [];
+  while (picked.length < MAX_LINES && terms.length < MAX_TERMS) {
+    const ranked = lines
+      .filter((l) => !picked.includes(l))
+      .map((l) => ({ l, adds: l.terms.filter((t) => !terms.some((x) => x.includes(t) || t.includes(x))) }))
+      .filter((x) => x.adds.length)
+      .sort((a, b) => b.adds.length - a.adds.length || Number(!!firstPerson(b.l.text)) - Number(!!firstPerson(a.l.text)));
+    const best = ranked[0];
+    if (!best) break;
+    picked.push(best.l);
+    for (const t of best.adds) if (terms.length < MAX_TERMS && !terms.some((x) => x.includes(t) || t.includes(x))) terms.push(t);
+  }
+
+  let match: string;
+  if (picked.length) {
+    const texts = [...picked.map((l) => l.text), description];
+    const asked = [...new Set(terms.map((t) => sayTerm(t, texts)))];
+    match = `${role} calls for ${list(asked)}, and I have experience with ${['that', 'both'][asked.length - 1] ?? 'all of them'}`;
+  } else {
+    // Nothing named in both: the same job held before still says something.
+    const alike = lines.find((l) => l.ofTitle) ?? lines.find((l) => l.title && sameWork(l.title, job.title));
+    if (!alike) return null;
+    picked.push(alike);
+    match = `${role} is close to work I have done`;
+  }
+  const does = whichDoes(name, job);
+  const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+  const open = !name || UNNAMED.test(name) ? `I’d like this job because ${match}.` : does ? `I’d like to work at ${name}, ${does}. ${cap(match)}.` : `I’d like to work at ${name} because ${match}.`;
+  return [open, ...picked.map((l, i) => sayLine(l, picked[i - 1]))].join(' ');
+}

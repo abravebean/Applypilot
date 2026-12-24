@@ -28,7 +28,7 @@ type Detail = Job & { locations: string[]; description: string; url: string; ats
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
 /** `text` is what the person sees (their edits included); `made` is the text the current PDF was made from. */
-type Letter = { text: string; made: string; url: string; file: string; tone: string[] };
+type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer, edits included; null when nothing on the resume fits. */ why: string | null };
 let tailorProblems: string[] = [];
 let tailorError = '';
 
@@ -90,7 +90,7 @@ async function tailor(d: Detail) {
       const url = res.pdf ? pdfUrl(res.pdf) : '';
       // Only a resume that passed every check gets a letter: the letter is built from its lines.
       const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company, description: d.description ?? '' }, renderCoverLetterPdf) : null;
-      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone } : null;
+      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone, why: cl.why } : null;
       tailored = { out: res, url, file: resumeFileName(stored.master.contact.name), letter };
     }
   } catch {
@@ -151,6 +151,10 @@ function wireLetter() {
     letter.made = t.value;
     a.click();
   });
+  const why = root.querySelector<HTMLTextAreaElement>('#why-text');
+  why?.addEventListener('input', () => (letter.why = why.value));
+  const whyCopy = root.querySelector<HTMLButtonElement>('#why-copy');
+  if (why) whyCopy?.addEventListener('click', () => void copyFrom(whyCopy, why.value, () => why.select()));
   const copy = root.querySelector<HTMLButtonElement>('#letter-copy');
   copy?.addEventListener('click', () => {
     const fold = t.closest('details');
@@ -159,6 +163,14 @@ function wireLetter() {
       t.select();
     });
   });
+}
+
+function whyHtml(l: Letter): string {
+  const h = '<h3 class="kit-h" id="why-h">Why do you want to work here?</h3>';
+  if (l.why === null) return `${h}<p class="muted small">Your resume and this posting share too little to write this one from. Say it in your own words.</p>`;
+  return `${h}<textarea id="why-text" class="letter" rows="6" spellcheck="true" aria-labelledby="why-h">${esc(l.why)}</textarea>
+<div class="row-btns"><button class="btn solid" type="button" id="why-copy">Copy answer</button></div>
+<p class="muted small">Made from your resume and this posting. Add one thing you like about them.</p>`;
 }
 
 function letterHtml(l: Letter): string {
@@ -170,7 +182,8 @@ function letterHtml(l: Letter): string {
 <details class="letter-fold" id="letter-fold"><summary class="small">Read or edit it</summary>
 <label class="sr-only" for="letter-text">Cover letter text</label>
 <textarea id="letter-text" class="letter" rows="14" spellcheck="true">${esc(l.text)}</textarea>
-${tone}</details>`;
+${tone}</details>
+${whyHtml(l)}`;
 }
 
 /**

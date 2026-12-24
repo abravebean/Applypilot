@@ -226,7 +226,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
       source: payload.source,
       resumePath: payload.resume?.name ?? '',
       ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places, page: payload.job.company } : {}),
-      ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name } } : {}),
+      ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name, ...(payload.coverLetter.why ? { why: payload.coverLetter.why } : {}) } } : {}),
     },
   });
   const attached = report.resumeAttached || (following?.attached ?? false);

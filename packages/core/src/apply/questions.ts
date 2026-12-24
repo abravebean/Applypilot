@@ -51,7 +51,7 @@ export interface AnswerContext {
    * A cover letter built from the person's own tailored resume (tailoring/cover-letter.ts). Used only where a
    * form requires one: a cover-letter upload or box, or a required "why are you interested" question.
    */
-  coverLetter?: { text: string; body: string; path: string | null };
+  coverLetter?: { text: string; body: string; path: string | null; /** Written for the "why" question itself (tailoring/why-here.ts). */ why?: string };
 }
 
 // ---------------------------------------------------------------- answers.yaml access
@@ -326,13 +326,14 @@ const RULES: Rule[] = [
     },
   },
   {
-    // "Why are you interested in working at X?": answered with the cover letter's body (resume facts only),
+    // "Why are you interested in working at X?": answered with the short answer written for it, or the
+    // cover letter's body (posting and resume facts only),
     // and only when required. Not "why are you leaving", gaps, or anything else that asks for new facts.
     key: 'why_interested',
     test: /^(?!.*\b(leav|left|gap|terminat|fired)).*(why (are you|do you want|would you like|did you apply|do you wish)\b.{0,60}\b(interest|work|join|apply|role|position|company|team|us\b)|what (interests|excites|attracts|draws|motivates) you|why .{0,40}\b(this (role|position|job|opportunity)|our (company|team|firm)))/i,
     answer: (f, ctx) => {
       if (!f.required) return { kind: 'skip', reason: 'optional motivation question', key: 'why_interested' };
-      if ((f.type === 'textarea' || f.type === 'text') && ctx.coverLetter) return { kind: 'text', value: ctx.coverLetter.body, key: 'why_interested' };
+      if ((f.type === 'textarea' || f.type === 'text') && ctx.coverLetter) return { kind: 'text', value: ctx.coverLetter.why ?? ctx.coverLetter.body, key: 'why_interested' };
       return { kind: 'unknown', reason: 'motivation question (no cover letter to answer it from)', key: 'why_interested' };
     },
   },

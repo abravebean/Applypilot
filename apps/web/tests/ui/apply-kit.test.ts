@@ -75,6 +75,11 @@ describe('apply kit with a resume', () => {
     await page.locator('#resume-pdf').waitFor();
     await page.click('#letter-copy');
     await expect.poll(() => copied(page)).toContain('Sincerely,\nMaria Lopez');
+    const why = page.locator('#why-text');
+    expect(await why.inputValue()).toMatch(/^I’d like to work at .+ role .+ At .+, I /);
+    await why.fill('Your clinic is near my home.');
+    await page.click('#why-copy');
+    await expect.poll(() => copied(page)).toBe('Your clinic is near my home.');
     await page.locator('[data-copy-answer]', { hasText: 'Phone' }).click();
     await expect.poll(() => copied(page)).toBe('214-555-0100');
     expect(await page.locator('[data-copy-answer]').allTextContents()).toContain('Pay you want $40 an hour');
