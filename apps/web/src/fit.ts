@@ -124,7 +124,7 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
   const myFields = fieldsOf(p);
   const studying = studiesFor(job, p, myFields);
   const closest = p.titles.find((t) => titleFit(job.title, [t], new Set(), job.field) >= 0.6);
-  if (closest) reasons.push(`Close to a role you’ve held: ${closest}`);
+  if (closest) reasons.push(`Close to a role you’ve held or want: ${closest}`);
   else if (myFields.has(job.field) && job.field !== 'other') reasons.push('Same field as roles on your resume');
   else if (studying) reasons.push('In the field you study');
   else if (titleFit(job.title, p.titles, myFields, job.field) < 0.3) gaps.push('A different line of work from the roles on your resume');

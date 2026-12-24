@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Changing careers? Say so in your summary**: "moving into project coordination" puts project coordinator jobs in your matches, next to the work you've done.
 - **Matches know other names for your job**: a custodian sees janitor and day porter jobs, a help desk technician sees desktop support. Sharing only a word like "technician" or "supervisor" no longer counts.
 - **One certificate on its own line is read** in pasted resumes ("LMSW", "CISSP").
 - **Better matches for cooks, mechanics, caregivers, hotel staff and more**: jobs like yours come first, and jobs that need a license you don't have drop down.

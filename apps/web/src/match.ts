@@ -11,6 +11,7 @@ import type { Field } from '@applypilot/crawler/src/types.ts';
 import { otherNames } from './everyday.ts';
 import { placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
+import { wantedTitles } from './wanted.ts';
 
 export interface MatchProfile {
   v: 1;
@@ -49,7 +50,8 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
   ].join('\n');
   // Only skills the resume itself names. Implied ones (PostgreSQL → SQL) are added at scoring time, never shown as "on your resume".
   const skills = findSkills(text, resumeSkillDefs(skillItems));
-  const titles = [...new Set(m.experience.map((e) => e.title.trim()).filter(Boolean))].slice(0, 6);
+  // What the summary says they want next leads; the person sees both in one box and can change them.
+  const titles = [...new Set([...wantedTitles(m.summaries.map((s) => s.text).join('\n')), ...m.experience.map((e) => e.title.trim()).filter(Boolean)])].slice(0, 6);
   const study = studyFields(m.education, now);
   return {
     v: 1,

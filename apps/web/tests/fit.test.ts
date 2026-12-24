@@ -87,7 +87,7 @@ describe('fit reasons and gaps', () => {
   });
 
   it('title and field', () => {
-    expect(fitReport(job({ title: 'Senior Data Analyst, Payments' }), '', profile()).reasons).toContain('Close to a role you’ve held: Data Analyst');
+    expect(fitReport(job({ title: 'Senior Data Analyst, Payments' }), '', profile()).reasons).toContain('Close to a role you’ve held or want: Data Analyst');
     const off = fitReport(job({ title: 'Registered Nurse', field: 'healthcare' }), '', profile());
     expect(off.gaps).toContain('A different line of work from the roles on your resume');
     const pharmacist = job({ title: 'Clinical Pharmacist', field: 'healthcare' });
