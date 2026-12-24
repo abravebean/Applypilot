@@ -224,6 +224,10 @@ function extensionBox(d: Detail): string {
   const from = extensionFills(d.url);
   // Going through saved jobs one by one: the extension is told which come next, so the form can open the next one.
   const rest = restOf(getApplyList(), id);
+  // Phones can't add the extension; the Fill bookmark does the same there.
+  if (matchMedia('(pointer: coarse) and (max-width: 640px)').matches)
+    return `<section class="match-box" data-ext="phone" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
+<p class="small">On your phone, a bookmark fills most forms from your answers. You check and submit.</p><p><a class="btn ghost" href="${base}phone/">Set up Fill on my phone</a></p></section>`;
   if (!from)
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
 <p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It can also fill the company’s form from your answers, for you to check and submit. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;

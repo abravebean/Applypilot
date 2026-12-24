@@ -409,7 +409,7 @@ const jobsBody = `
 <section class="wrap board">
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
-<input id="q" name="q" type="search" placeholder="Job title, skill, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
+<input id="q" name="q" type="search" placeholder="Job, skill, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
 <select id="region" name="region" aria-label="Where"><option value="us">United States + remote</option><option value="any">Everywhere</option></select>
 <button type="button" class="btn ghost" id="toggle-filters" aria-expanded="false" aria-controls="filters">Filters</button>
 <button class="btn solid" type="submit">Search</button>
@@ -573,11 +573,11 @@ for (const l of pages) {
     l.path.slice(1, -1),
     page({
       title: `${title} (${fmt(l.jobs.length)} open) · ${NAME}`,
-      description: `${title}: ${fmt(l.jobs.length)} open roles at ${fmt(companiesHere)} companies, read today from company job boards. Match them to your resume privately in your browser.`,
+      description: `${title}: ${fmt(l.jobs.length)} open roles at ${fmt(companiesHere)} ${companiesHere === 1 ? 'company' : 'companies'}, read today from company job boards. Match them to your resume privately in your browser.`,
       path: l.path,
       body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a>${parent ? ` › <a href="${BASE}${parent.path.slice(1)}">${esc(landingTitle(parent))}</a>` : ''}</nav>
 <h1>${esc(title)}</h1>
-<p class="lede"><strong>${fmt(l.jobs.length)}</strong> open roles at <strong>${fmt(companiesHere)}</strong> companies, updated ${esc(today)}. Every job links to the company's own posting.</p>
+<p class="lede"><strong>${fmt(l.jobs.length)}</strong> open roles at <strong>${fmt(companiesHere)}</strong> ${companiesHere === 1 ? 'company' : 'companies'}, updated ${esc(today)}. Every job links to the company's own posting.</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}resume/">Add my resume to rank these jobs</a><a href="${BASE}${landingQuery(l).replace(/&/g, '&amp;')}">Filter all ${fmt(l.jobs.length)} →</a></p>
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <ol class="rows">${rows}</ol>
@@ -604,7 +604,7 @@ for (const st of statePgs) {
       path: st.path,
       body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a> › <a href="${BASE}states/">By state</a></nav>
 <h1>Jobs in ${esc(st.name)}</h1>
-<p class="lede"><strong>${fmt(st.jobs.length)}</strong> open jobs at <strong>${fmt(st.companies)}</strong> companies name ${esc(st.name)}: <strong>${fmt(onsite)}</strong> on-site or hybrid and <strong>${fmt(st.remote)}</strong> remote.${st.newThisWeek ? ` <strong>${fmt(st.newThisWeek)}</strong> were posted in the last 7 days.` : ''} Updated ${esc(today)}. Every job links to the company's own posting.</p>
+<p class="lede"><strong>${fmt(st.jobs.length)}</strong> open jobs at <strong>${fmt(st.companies)}</strong> ${st.companies === 1 ? 'company names' : 'companies name'} ${esc(st.name)}: <strong>${fmt(onsite)}</strong> on-site or hybrid and <strong>${fmt(st.remote)}</strong> remote.${st.newThisWeek ? ` <strong>${fmt(st.newThisWeek)}</strong> were posted in the last 7 days.` : ''} Updated ${esc(today)}. Every job links to the company's own posting.</p>
 <p class="muted small">A job that names several states counts in each of them. <strong>Remote jobs open across the US</strong> (the posting names no state, so they are not counted above): <a href="${BASE}?workplace=remote&amp;sort=new">${fmt(remoteWide.length)} remote US jobs</a>.</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}resume/">Add my resume to rank these jobs</a><a href="${BASE}${q}">Filter all ${fmt(st.jobs.length)} →</a><a href="${BASE}${q}&amp;remote=1">…and remote US jobs too →</a></p>
 ${st.cities.length ? `<div class="browse"><h3>Cities in ${esc(st.name)}</h3><p>${st.cities.slice(0, 20).map(([p, n]) => `<a href="${cityPage.get(p) ?? `${BASE}?place=${encodeURIComponent(p)}&amp;sort=new`}">${esc(p)} <span class="n">${fmt(n)}</span></a>`).join('')}</p></div>` : ''}
@@ -823,7 +823,7 @@ write(
 
 <form id="lab-form" class="lab-console lab-steps" aria-label="Check a job in three steps">
 <section class="lab-step" id="lab-s1"><h2><span class="sn">1</span> Whose resume?</h2><p class="lab-tip"><img src="${BASE}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>Pick <b>your resume</b> if you added one, or a sample person to try it out.</span></p>
-<label for="lab-person">Resume</label><select id="lab-person"></select><p class="lab-dare" id="lab-dare">No resume yet? <a href="${BASE}resume/">Add yours</a> (it stays on your computer).</p></section>
+<label for="lab-person">Resume</label><select id="lab-person"></select><p class="lab-dare" id="lab-dare">No resume yet? <a href="${BASE}resume/">Add yours</a> (it stays on your device).</p></section>
 <section class="lab-step" id="lab-s2"><h2><span class="sn">2</span> Which job?</h2><p class="lab-tip"><img src="${BASE}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>Paste the job’s link, or copy the job description and paste it. Just exploring? Try a sample job.</span></p>
 <fieldset class="lab-src"><legend class="sr">Where the job comes from</legend>
 <label><input type="radio" name="src" value="url"> Job link</label>
