@@ -327,8 +327,8 @@ async function viewSettings(): Promise<string> {
     <label class="check"><input type="checkbox" data-remember-on ${remembering ? 'checked' : ''}> Remember what I answer on forms</label>
     ${
       kept.length
-        ? `<p class="subtle">Filled when a form asks the same question. Change one by typing over it.</p><ul class="plain">${kept
-            .map(([k, r]) => `<li class="kept"><label class="field"><span>${esc(r.label)}</span>${r.value.length > 60 ? `<textarea rows="3" data-kept="${esc(k)}">${esc(r.value)}</textarea>` : `<input data-kept="${esc(k)}" value="${esc(r.value)}">`}</label><button class="btn btn-ghost" type="button" data-forget="${esc(k)}" aria-label="Remove: ${esc(r.label)}">Remove</button></li>`)
+        ? `<p class="subtle">Filled when a form asks the same question, and offered for close ones. Change one by typing over it.</p><ul class="plain">${kept
+            .map(([k, r]) => `<li class="kept"><label class="field"><span>${esc(r.label)}${r.instead !== undefined ? ` (your setup says ${esc(r.instead)})` : ''}</span>${r.value.length > 60 ? `<textarea rows="3" data-kept="${esc(k)}">${esc(r.value)}</textarea>` : `<input data-kept="${esc(k)}" value="${esc(r.value)}">`}</label><button class="btn btn-ghost" type="button" data-forget="${esc(k)}" aria-label="Remove: ${esc(r.label)}">Remove</button></li>`)
             .join('')}</ul>${kept.length > 1 ? '<button class="btn btn-ghost" type="button" data-forget-all>Remove all</button>' : ''}`
         : '<p class="subtle">None yet. Press Fill on a form, answer what is left, and your answers show up here.</p>'
     }
