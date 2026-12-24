@@ -41,6 +41,34 @@ describe('easier to use', () => {
     await clean();
   });
 
+  it('filters read out of one search don’t stay for the next', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    const search = async (q: string) => {
+      await page.fill('#search input[name=q]', q);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(400);
+      return new URL(page.url()).searchParams;
+    };
+    expect((await search('entry level nurse')).get('level')).toBe('entry');
+    // Enter pressed again is the same search; a new one starts over.
+    expect((await search('nurse')).get('level')).toBe('entry');
+    const next = await search('engineer');
+    expect([next.get('q'), next.get('level')]).toEqual(['engineer', null]);
+    // Also after leaving the page and coming back.
+    await search('entry level nurse');
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect((await search('engineer')).get('level')).toBe(null);
+    // A filter picked by hand is the person's own, and stays.
+    await page.goto(`${base()}/?workplace=remote`);
+    await listReady(page);
+    await search('entry level nurse');
+    const kept = await search('engineer');
+    expect([kept.get('workplace'), kept.get('level')]).toEqual(['remote', null]);
+    await clean();
+  });
+
   it('a minimum pay says how many jobs list no pay, and one tap shows them', async () => {
     const { page, clean } = await open(browser, '/?pay=40000', 'phone');
     const total = await listReady(page);

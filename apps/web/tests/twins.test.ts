@@ -22,7 +22,15 @@ const CASES: Array<[string[], string[], string[], string[]]> = [
   [['Sales Engineer'], ['salesforce'], ['Sales Engineer', 'Senior Sales Engineer', 'Lead Sales Engineer'], ['Sales Associate', 'Sales (Level 1)']],
   [['Interior Designer'], ['sketchup'], ['Interior Designer', 'Junior Interior Designer', 'Senior Interior Designer - Hospitality'], ['Designer', 'Senior Designer, Wovens - On 34th', 'Designer V, AS Mechanical']],
   [['Dental Assistant'], [], ['Dental Assistant', 'Dental Assistant (RDA)', 'Pediatric Dental Assistant'], ['Dental Scheduler', 'Dental Coder (Onsite)', 'Dental Instructor (Part Time)']],
+  [['Claims Adjuster'], [], ['Claims Adjuster', 'Auto Claims Adjuster Trainee', 'Field Property Claims Adjuster II'], ['Claims Associate', 'Controller', 'Board of Real Estate Appraisers']],
+  [['Office Manager'], [], ['Office Manager'], ['Office Assistant', 'Office Associate III']],
+  [['Executive Assistant'], [], ['Executive Assistant', 'Senior Executive Assistant'], ['Senior Executive']],
+  [['Supply Chain Analyst'], ['sql'], ['Supply Chain Analyst', 'Senior Supply Chain Analyst'], ['Policy Analyst, Asian Studies Center', 'Junior Data Analyst', 'Supply Chain Associate']],
   // What was right stays right.
+  [['Line Cook'], [], ['Line Cook', 'Cook'], []],
+  [['Bank Teller'], [], ['Bank Teller', 'Teller'], []],
+  [['Staff Accountant'], [], ['Staff Accountant', 'Accountant', 'Senior Accountant'], []],
+  [['Data Analyst'], ['sql'], ['Data Analyst', 'Junior Data Analyst'], []],
   [['Registered Nurse'], [], ['Registered Nurse, Telemetry', 'RN'], []],
   [['Administrative Assistant'], [], ['Administrative Assistant', 'Administrative Associate'], []],
   [['Data Entry Clerk'], [], ['Data Entry Associate', 'Data Entry Clerk'], []],
@@ -42,6 +50,13 @@ describe.each(CASES)('%s', (titles, skills, own, others) => {
     const least = Math.min(...own.map((t) => jobFit(job(t), p, fields)));
     for (const t of others) expect([t, jobFit(job(t), p, fields) < least]).toEqual([t, true]);
   });
+});
+
+it('jobs that name the person’s kind of work come before the ones that don’t say', () => {
+  const pm = person(['Construction Project Manager']);
+  const fit = (t: string) => jobFit(job(t), pm, fieldsOf(pm));
+  expect(fit('Senior Project Manager - Construction')).toBeGreaterThan(fit('Project Manager, Video Team'));
+  expect(fit('Construction Project Manager')).toBeGreaterThan(fit('Project Manager'));
 });
 
 it('someone who has done both kinds is shown both', () => {
