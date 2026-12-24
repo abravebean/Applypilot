@@ -7,6 +7,16 @@ export { countryOf, statesIn } from '@applypilot/core/config/places.ts';
  * "Nurse Manager" is healthcare before it is a manager, "Sales Engineer" is sales before engineering.
  */
 const FIELD_RULES: Array<[Field, RegExp]> = [
+  // Titles one word of which belongs to another field: a night auditor runs a hotel's front desk, a sales counselor sells.
+  ['hospitality', /\bnight audit(or)?s?\b/i],
+  ['sales', /\bsales counselors?\b/i],
+  ['education', /\b((admissions?|enrollment|financial aid|(after[- ]?|before[- ]?)?school|(summer |day |overnight |senior |specialty )*camp|summer program) counselors?)\b/i],
+  ['finance', /\bfinancial counselors?\b/i],
+  ['operations', /\b(assistant|floating|traveling|regional|area|hoa|on-?site|(multi|dual)[- ]?site) community managers?\b/i],
+  ['it', /\bservers? (room )?administrators?\b/i],
+  ['software', /^(?!.*\btest).*\b((platform|infrastructure|cloud) automation engineer|front end (engineer|architect))\b/i],
+  ['healthcare', /\b((medication|telemetry|animal care) (tech(nician)?|assistant|aide)|((care|resident|patient|client) )*care coordinator|ambulance care assistant|resident care (assistant|aide|associate|coordinator)|(life enrichment|activit(y|ies)) (assistant|aide|coordinator|director))s?\b/i],
+  ['trades', /\b(floor|(automotive |auto )?(used cars?|express|master)|diesel mechanic|mechanic\/|field services) (service )?tech(nician)?s?\b|\bdiesel mechanic\b|\bmechanical assembler\b/i],
   // Titles whose words would otherwise be claimed by a rule further down.
   // Technicians and analysts by what they work on; the words alone would make them engineers and data people.
   ['healthcare', /\b(behaviou?r(al)?|aba|autism|ophthalmic|dialysis|h(a)?emodialysis|sterile processing|central service|endoscopy|eeg|ekg|ecg|emg|mri|ct|cat scan|pet|x-?ray|imaging|ultrasound|mammograph\w*|nuclear medicine|cath lab|cardiac|cardiovascular|vascular|sleep|polysomnograph\w*|histolog\w*|histo|hearing|audiology|anesthesia|operating room|emergency (room|department)|ortho(paedic|pedic|dontic)?|phototherapy|diet|recovery|allergy|infusion|ivf|embryology|blood bank|donor) (lab )?tech(nician|nologist)?s?\b|\boptician\b/i],
@@ -110,6 +120,14 @@ const LAST_RULES: Array<[Field, RegExp]> = [
   ['marketing', /\b((executive|senior|associate|segment|line|field|news|content|show|podcast) producer(?!\/)|performance creative|meta ads|community (outreach|engagement|relations) (specialist|manager|representative|coordinator|associate)|creator strategist)\b/i],
   ['people', /\b(employment specialist|career (advis[eo]r|coach))\b/i],
   ['support', /\b(response associate|member relationship)\b/i],
+  // From the first night of Hireology, Paylocity, Oracle and iSolved: grocery, hotel, casino, care and yard jobs.
+  ['healthcare', /\b(med tech|(rehab(ilitation)?( services)?|acute care|restorative|health) (tech|aide)|(lead )?care (professional|partner)|caregiving|resident care|homemaker|speech pathologist|dieti[ct]ian|dietician|polysomnographer|advanced practice professional|child life specialist|health and wellness|wellness director|perioperative|operating room|community support (professional|team)|hospital liaison|rehabilitation|human services? worker|(licensed )?optical (supervisor|manager|associate))\b/i],
+  ['education', /\b(kid ?zone|kids? club|child ?watch)\b/i],
+  ['hospitality', /\b(front end (entry|associate|manager|supervisor|lead|asst|assistant|clerk)|front end\/|beauty (advisor|counter|consultant)|cosmetics?|product demonstrator|stocker|stock (manager|assoc)|(in[- ]store|personal) shopper|to[- ]go( specialist)?$|sushi|bibibop|cake decorator|bakery|deli|produce|seafood|meat|floral|houseperson|house person|bell ?(person|man|hop)|bus ?person|valet|steward|dining|breakfast|banquet|sandwich artist|greeter|golf (shop|professional)|cosmetologist|colorist|wax specialist|sportsbook|store (director|team lead)|drive up (and|&) go|tennis professional|aquatics|fitness trainer|(poker|table games?|casino) dealer|(lobby|public area|turndown|pool|slot|fuel station|room) attendant|attendant room)\b/i],
+  ['trades', /\b(parts counter ?(person|sales)?|parts counterperson|yard (staff|attendant|jockey|hostler|spotter|worker)|dock ?(worker|supervisor|associate|hand)|(freight|train) conductor|boilermaker|greens ?keeper|utility worker|line ?worker|railcar|deckhand|scaffold\w*|sanitation|janitorial|floor tech|custom applicator|corrugat\w*|(pest|termite) (management|professional)|excavator|(production|manufacturing) (team lead(er)?|supervisor)|supervisor,? (production|manufacturing)|packaging associate|body shop|lawn service)\b/i],
+  ['security', /^(?!.*\bmarket surveillance).*\b(surveillance|correction(al|s) officer)\b|^(entry[- ]level |field |claims? |lead |senior |sr\.? )*investigator\b/i],
+  ['finance', /(?<!\bmission )\b(assurance (experienced |staff )?(senior|associate|manager)|claims? examiner|f&i)\b/i],
+  ['sales', /\b(used car manager|bdc)\b/i],
 ];
 
 /** "Truck Drivers", "Real Estate Agents Wanted" → one of each, so the rules (written for one person) know them. */
@@ -135,7 +153,7 @@ export function fieldOf(title: string): Field {
 
 /** Not a job: a board's template, or an open invitation to send a resume ("General Application", "Expression of Interest"). */
 const PLACEHOLDER =
-  /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community))\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions)\W*$/i;
+  /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community)|no job posted|(internal )?(employee )?referral application)\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions)\W*$/i;
 /** The same invitation anywhere in a title ("Clinical Roles - Join Our Talent Community", "Electrician - Future Openings"). */
 const INVITATION = new RegExp(
   [
@@ -157,7 +175,7 @@ const INVITATION = new RegExp(
 /** Someone who runs a talent pool or a waitlist has a real job. */
 const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
 /** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
-const ONLY_A_WAVE = /^\W*((come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?))\W*$/i;
+const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?))\W*$/i;
 export const isPlaceholder = (title: string): boolean =>
   ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 

@@ -38,6 +38,44 @@ describe('categories for titles that used to be misfiled', () => {
     ['Hospice Aide', 'healthcare'],
     ['Private Investigator', 'security'],
     ['Employee Relations Specialist', 'people'],
+    // Read by eye on the first night of Hireology, Paylocity, Oracle and iSolved (decision 150).
+    ['Night Auditor', 'hospitality'],
+    ['Staff Auditor', 'finance'],
+    ['Admissions Counselor', 'education'],
+    ['Summer Camp Counselor', 'education'],
+    ['Mental Health Counselor', 'healthcare'],
+    ['Patient Financial Counselor', 'finance'],
+    ['Sales Counselor', 'sales'],
+    ['Assistant Community Manager - Affordable Housing', 'operations'],
+    ['Social Media Community Manager', 'marketing'],
+    ['Web Server Administrator', 'it'],
+    ['Front End Engineer - React', 'software'],
+    ['Front End Entry Level', 'hospitality'],
+    ['AWS Platform and Infrastructure Automation Engineer', 'software'],
+    ['Cloud Test Automation Engineer', 'qa'],
+    ['Care Coordinator, RN', 'healthcare'],
+    ['Life Enrichment Assistant', 'healthcare'],
+    ['Medication Technician', 'healthcare'],
+    ['Used Car Technician', 'trades'],
+    ['Diesel Mechanic/Technician I - Experienced', 'trades'],
+    ['Diesel Mechanic 1st Shift PTO & Benefits!', 'trades'],
+    ['Floor Technician', 'trades'],
+    ['Overnight Stocker', 'hospitality'],
+    ['Beauty Advisor - MAC, Part Time', 'hospitality'],
+    ['DELI/ASST DEPT LEADER', 'hospitality'],
+    ['To Go', 'hospitality'],
+    ['Slot Attendant', 'hospitality'],
+    ['Lead Care Professional', 'healthcare'],
+    ['Licensed Optical Supervisor', 'healthcare'],
+    ['KidZone Attendant', 'education'],
+    ['Parts Counterperson', 'trades'],
+    ['Yard Staff', 'trades'],
+    ['Surveillance Officer (FT)', 'security'],
+    ['Investigator', 'security'],
+    ['Clinical Investigator', 'healthcare'],
+    ['Senior Manager, Risk & Post Market Surveillance', 'other'],
+    ['Assurance Senior', 'finance'],
+    ['Mission Assurance Manager', 'other'],
     ['Investor Relations Associate', 'finance'],
     ['Proposal Manager', 'sales'],
     ['Wedding Photographer', 'marketing'],
@@ -68,8 +106,8 @@ describe('categories for titles that used to be misfiled', () => {
 });
 
 describe('postings that are not a job', () => {
-  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'Summer Internship 2027- Interest Form', 'WISE Waitlist'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
-  it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner', 'Talent Community Experience Manager', 'Director of Talent Pipeline', 'Join Our Team in Spring, TX: Part Time Behavior Technician', 'Senior Software Engineer (Data Pipeline Team)', 'Cloud Engineer (2 Open Positions)', 'Security Officer - Evergreen', 'Open Porter Position', 'Pipeline Integrity Engineer'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
+  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'General', 'No job posted? No problem.', 'Internal Employee Referral Application', 'Summer Internship 2027- Interest Form', 'WISE Waitlist'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
+  it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner', 'Talent Community Experience Manager', 'Director of Talent Pipeline', 'Join Our Team in Spring, TX: Part Time Behavior Technician', 'Senior Software Engineer (Data Pipeline Team)', 'Cloud Engineer (2 Open Positions)', 'Security Officer - Evergreen', 'Open Porter Position', 'Driver Application', 'General Laborer', 'Pipeline Integrity Engineer'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
 });
 
 describe('the level a job is shown at', () => {

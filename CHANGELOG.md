@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More jobs are under the right category**: about 4,700 more, such as hotel night auditors, store and deli jobs, caregivers and car technicians.
 - **The job list is ready sooner**, most of all on phones: the first part to load is much smaller.
 - **Links with a plain search work**: a link that says "warehouse near Dallas" opens those jobs instead of an empty list.
 - **Sending feedback is instant**, and Feedback is in the top menu on phones.
