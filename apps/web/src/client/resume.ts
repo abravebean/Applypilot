@@ -355,6 +355,7 @@ ${tailorFields(master, saved)}
   const readProfile = (fd: FormData): MatchProfile => ({
     v: 1,
     titles: String(fd.get('titles') ?? '').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 10),
+    ...(p.skip ? { skip: p.skip } : {}),
     // Skills the person removed are dropped; skills they typed are kept as their own words.
     skillItems: [...new Set([...p.skillItems.filter((i) => skills.includes(i.toLowerCase()) || skills.some((s) => i.toLowerCase().includes(s))), ...skills.filter((s) => !p.skills.includes(s))])],
     skills,

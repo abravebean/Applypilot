@@ -19,9 +19,12 @@ export function profileAfterEdit(prev: MatchProfile, before: MasterResume, after
   const onByHand = prev.skills.filter((s) => !was.skills.includes(s));
   const itemsOff = new Set(was.skillItems.filter((i) => !prev.skillItems.includes(i)));
   const itemsOn = prev.skillItems.filter((i) => !was.skillItems.includes(i));
+  const titles = titlesAfterEdit(prev.titles, before, after);
+  const skip = prev.skip?.filter((t) => titles.includes(t));
   return {
     v: 1,
-    titles: titlesAfterEdit(prev.titles, before, after),
+    titles,
+    ...(skip?.length ? { skip } : {}),
     skillItems: [...new Set([...is.skillItems.filter((i) => !itemsOff.has(i)), ...itemsOn])],
     skills: [...new Set([...is.skills.filter((s) => !offByHand.has(s)), ...onByHand])].sort(),
     // By the difference, not "the saved number if it still equals the resume's": a profile saved months ago is

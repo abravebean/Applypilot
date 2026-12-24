@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Which kind?** Search something broad like "driver" and tap the kind you mean.
+- **Why not?** Hide a job, tap why (not this kind, too senior, too far, not this company), and see fewer like it.
+- **Pick which of your past jobs you want more of**: tap a job title above the list to turn it off or on.
 - **Keywords that are really what the job wants**: they now come only from the job's summary, its duties and its required skills. No more words from the company story, perks or legal text, no filler like "data" or "performance", and no repeats.
 - **Cover letters that fit the job**: the two resume lines in the letter are ones that show what the job asks for. A data job no longer gets "Supervised 11 cashiers".
 - **Better tailored resumes**: lines are picked by what the job itself asks for, not by the company story or the perks. Lines that show a skill the job wants are no longer dropped because another line starts with the same word, newer jobs count more, and more lines fit on the page.
