@@ -30,7 +30,7 @@ describe('live site', () => {
     const { page, clean } = await open(browser, '/');
     const total = await listReady(page);
     await page.fill('#q', 'nurse');
-    await expect.poll(() => listReady(page)).toBeLessThan(total);
+    await expect.poll(() => listReady(page), { timeout: 10_000 }).toBeLessThan(total);
     await page.locator('input[name="workplace"][value="remote"]').check();
     await listReady(page);
     await page.selectOption('#sort', 'pay');

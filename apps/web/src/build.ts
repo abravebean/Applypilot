@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
@@ -215,6 +215,83 @@ console.log(`job files: ${packs.size} packs of ${indexed.length} jobs, ${mb(pack
 
 // ------------------------------------------------------------------ pages
 
+// On-device sentence model for Mission control: copied only when scripts/fetch-model.py has produced it (CI does).
+// Its card and the SHA-256 of every file it needs are written into lab.js, which checks each file before use.
+const modelDir = join(here, '../.model');
+let labModel: ModelCard | null = null;
+if (existsSync(join(modelDir, 'model.json'))) {
+  const sha256: Record<string, string> = {};
+  const put = (from: string, to: string) => {
+    mkdirSync(dirname(join(out, to)), { recursive: true });
+    cpSync(from, join(out, to));
+    sha256[to] = createHash('sha256').update(readFileSync(from)).digest('hex');
+  };
+  for (const f of ['minilm-int8.onnx', 'vocab.txt']) put(join(modelDir, f), `models/minilm/${f}`);
+  // The model file must be the one pinned in the repository (fetch-model.py is deterministic), or no model ships.
+  if (sha256['models/minilm/minilm-int8.onnx'] !== MINILM_INT8_SHA256) throw new Error(`apps/web/.model/minilm-int8.onnx is not the pinned model (${sha256['models/minilm/minilm-int8.onnx']})`);
+  if (sha256['models/minilm/vocab.txt'] !== MINILM_VOCAB_SHA256) throw new Error(`apps/web/.model/vocab.txt is not the pinned vocabulary (${sha256['models/minilm/vocab.txt']})`);
+  const ortDist = dirname(createRequire(import.meta.url).resolve('onnxruntime-web'));
+  let runtimeBytes = 0;
+  for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+    put(join(ortDist, f), `ort/${f}`);
+    runtimeBytes += statSync(join(ortDist, f)).size;
+  }
+  const meta = JSON.parse(readFileSync(join(modelDir, 'model.json'), 'utf8')) as { name: string; license: string; source: string; bytes: number; worstCosineVsFp32: number };
+  // The entailment model (optional): 172 MB, so served in 48 MB parts; the worker joins them and checks the whole.
+  let nli: NliCard | undefined;
+  const nliDir = join(here, '../.model-nli');
+  if (existsSync(join(nliDir, 'nli.json'))) {
+    const whole = readFileSync(join(nliDir, 'model-int8.onnx'));
+    const got = createHash('sha256').update(whole).digest('hex');
+    if (got !== NLI_SHA256) throw new Error(`apps/web/.model/nli/model-int8.onnx is not the pinned model (${got})`);
+    const parts: string[] = [];
+    const PART = 48 * 1024 * 1024;
+    mkdirSync(join(out, 'models/nli'), { recursive: true });
+    for (let at = 0, k = 0; at < whole.length; at += PART, k++) {
+      const to = `models/nli/model-int8.onnx.${k}`;
+      const chunk = whole.subarray(at, Math.min(whole.length, at + PART));
+      writeFileSync(join(out, to), chunk);
+      sha256[to] = createHash('sha256').update(chunk).digest('hex');
+      parts.push(to);
+    }
+    for (const f of ['unigram.json', 'eval-scores.json']) put(join(nliDir, f), `models/nli/${f}`);
+    const m = JSON.parse(readFileSync(join(nliDir, 'nli.json'), 'utf8')) as { name: string; license: string; source: string; bytes: number; entailment: number };
+    nli = { name: m.name, license: m.license, source: m.source, bytes: m.bytes, parts, sha256: got, entailment: m.entailment };
+  }
+  labModel = { name: meta.name, license: meta.license, source: meta.source, bytes: meta.bytes, runtimeBytes, worstCosineVsFp32: meta.worstCosineVsFp32, sha256, ...(nli ? { nli } : {}) } satisfies ModelCard;
+}
+
+const scripts = await esbuild({
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  outdir: join(out, 'assets'),
+  bundle: true,
+  splitting: true,
+  format: 'esm',
+  platform: 'browser',
+  target: ['chrome110', 'firefox115', 'safari16'],
+  minify: true,
+  sourcemap: false,
+  metafile: true,
+  legalComments: 'none',
+  logLevel: 'warning',
+  define: { __LAB_MODEL__: JSON.stringify(labModel) },
+});
+/** Every file a page's script starts with, by its name: the browser would otherwise learn of them only once the first has arrived. */
+const startsWith = new Map<string, string[]>();
+for (const [file, made] of Object.entries(scripts.metafile.outputs)) {
+  if (!made.entryPoint) continue;
+  const files = new Set<string>();
+  const add = (f: string) => {
+    for (const i of scripts.metafile.outputs[f]?.imports ?? []) {
+      if (i.external || i.kind !== 'import-statement' || files.has(i.path)) continue;
+      files.add(i.path);
+      add(i.path);
+    }
+  };
+  add(file);
+  startsWith.set(basename(file), [...files].map((f) => `assets/${basename(f)}`));
+}
+
 const fmt = (n: number) => n.toLocaleString('en-US');
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
@@ -228,7 +305,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">
+${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
 </head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
@@ -814,65 +891,4 @@ if (usedLogos.size) {
   for (const f of usedLogos) cpSync(join(stateDir, 'logos', f), join(out, 'logos', f));
 }
 
-// On-device sentence model for Mission control: copied only when scripts/fetch-model.py has produced it (CI does).
-// Its card and the SHA-256 of every file it needs are written into lab.js, which checks each file before use.
-const modelDir = join(here, '../.model');
-let labModel: ModelCard | null = null;
-if (existsSync(join(modelDir, 'model.json'))) {
-  const sha256: Record<string, string> = {};
-  const put = (from: string, to: string) => {
-    mkdirSync(dirname(join(out, to)), { recursive: true });
-    cpSync(from, join(out, to));
-    sha256[to] = createHash('sha256').update(readFileSync(from)).digest('hex');
-  };
-  for (const f of ['minilm-int8.onnx', 'vocab.txt']) put(join(modelDir, f), `models/minilm/${f}`);
-  // The model file must be the one pinned in the repository (fetch-model.py is deterministic), or no model ships.
-  if (sha256['models/minilm/minilm-int8.onnx'] !== MINILM_INT8_SHA256) throw new Error(`apps/web/.model/minilm-int8.onnx is not the pinned model (${sha256['models/minilm/minilm-int8.onnx']})`);
-  if (sha256['models/minilm/vocab.txt'] !== MINILM_VOCAB_SHA256) throw new Error(`apps/web/.model/vocab.txt is not the pinned vocabulary (${sha256['models/minilm/vocab.txt']})`);
-  const ortDist = dirname(createRequire(import.meta.url).resolve('onnxruntime-web'));
-  let runtimeBytes = 0;
-  for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
-    put(join(ortDist, f), `ort/${f}`);
-    runtimeBytes += statSync(join(ortDist, f)).size;
-  }
-  const meta = JSON.parse(readFileSync(join(modelDir, 'model.json'), 'utf8')) as { name: string; license: string; source: string; bytes: number; worstCosineVsFp32: number };
-  // The entailment model (optional): 172 MB, so served in 48 MB parts; the worker joins them and checks the whole.
-  let nli: NliCard | undefined;
-  const nliDir = join(here, '../.model-nli');
-  if (existsSync(join(nliDir, 'nli.json'))) {
-    const whole = readFileSync(join(nliDir, 'model-int8.onnx'));
-    const got = createHash('sha256').update(whole).digest('hex');
-    if (got !== NLI_SHA256) throw new Error(`apps/web/.model/nli/model-int8.onnx is not the pinned model (${got})`);
-    const parts: string[] = [];
-    const PART = 48 * 1024 * 1024;
-    mkdirSync(join(out, 'models/nli'), { recursive: true });
-    for (let at = 0, k = 0; at < whole.length; at += PART, k++) {
-      const to = `models/nli/model-int8.onnx.${k}`;
-      const chunk = whole.subarray(at, Math.min(whole.length, at + PART));
-      writeFileSync(join(out, to), chunk);
-      sha256[to] = createHash('sha256').update(chunk).digest('hex');
-      parts.push(to);
-    }
-    for (const f of ['unigram.json', 'eval-scores.json']) put(join(nliDir, f), `models/nli/${f}`);
-    const m = JSON.parse(readFileSync(join(nliDir, 'nli.json'), 'utf8')) as { name: string; license: string; source: string; bytes: number; entailment: number };
-    nli = { name: m.name, license: m.license, source: m.source, bytes: m.bytes, parts, sha256: got, entailment: m.entailment };
-  }
-  labModel = { name: meta.name, license: meta.license, source: meta.source, bytes: meta.bytes, runtimeBytes, worstCosineVsFp32: meta.worstCosineVsFp32, sha256, ...(nli ? { nli } : {}) } satisfies ModelCard;
-}
-
-await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
-  outdir: join(out, 'assets'),
-  bundle: true,
-  splitting: true,
-  format: 'esm',
-  platform: 'browser',
-  target: ['chrome110', 'firefox115', 'safari16'],
-  minify: true,
-  sourcemap: false,
-  legalComments: 'none',
-  logLevel: 'warning',
-  define: { __LAB_MODEL__: JSON.stringify(labModel) },
-});
-
-console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies into ${out}`);
+console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies into ${out}, using up to ${(process.resourceUsage().maxRSS / 1e6).toFixed(1)} GB of memory`);
