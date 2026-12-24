@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Skills stay in one piece**: "NetSuite: 5 years" and "Proficient in Excel, Word, and PowerPoint" are no longer cut up in your new resume.
 - **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.
 - **Job descriptions read cleanly**: recruiters' codes ("#LI-Remote"), rows of underscores, blanks nobody filled in, raw image code and broken letters are gone, and lists show as lists on 13,000 more jobs.
 - **A new search starts fresh**: search "entry level analyst" and then "nurse", and the second one no longer keeps the entry-level filter. Filters you pick yourself stay.
