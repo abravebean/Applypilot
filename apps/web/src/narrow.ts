@@ -58,7 +58,8 @@ export function narrowers(list: readonly Job[], f: Filters): Narrower[] {
     for (const [k] of kinds) {
       const q = label.get(k)!;
       // "Python" must not turn into every software engineer: the kind's own name has to say what was searched for.
-      if (!namesSearch({ ...named[0]!, title: q, company: '', location: '', place: '', otherPlaces: [], skills: [] }, f.q)) continue;
+      const alone: Job = { ...named[0]!, title: q, company: '', location: '', place: '', otherPlaces: [], states: [], skills: [] };
+      if (!namesSearch(alone, f.q) || !matches(alone, { ...DEFAULT_FILTERS, region: 'any', q: f.q }, '')) continue;
       const g: Filters = { ...DEFAULT_FILTERS, region: 'any', q };
       const found = new Set(named.filter((j) => matches(j, g, '')));
       if (found.size >= named.length * SAME) continue;

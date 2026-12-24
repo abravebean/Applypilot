@@ -25,7 +25,7 @@ const NAMES: Array<[said: string[], titles: string[]]> = [
   [['fast food'], ['@crew member', '@team member', 'restaurant team member', 'quick service', 'restaurant crew']],
   [['waiter', 'waitress'], ['@server', 'waitstaff', 'wait staff', 'food runner']],
   [['daycare', 'day care', 'child care', 'childcare'], ['daycare', 'day care', 'child care', 'childcare', 'preschool', 'early childhood', 'toddler', 'infant']],
-  [['babysitter', 'babysitting', 'nanny'], ['babysit', 'nanny', 'sitter']],
+  [['babysitter', 'babysitting', 'nanny'], ['babysit', 'nanny', 'nannies', 'child sitter', 'childcare provider', 'child care provider', 'mother s helper']],
   [['store clerk', 'sales clerk', 'store associate', 'retail associate', 'retail worker', 'shop assistant'], ['retail associate', 'retail sales', 'sales associate', 'store associate', 'store clerk', 'sales clerk', 'store team']],
   [['store manager', 'shop manager'], ['store manager', 'store director', 'store leader', 'retail manager']],
   [['stocker', 'stock clerk', 'stocking'], ['stocker', 'stock associate', 'stock clerk', 'stocking', 'stock team', 'overnight stock', 'night stock']],
