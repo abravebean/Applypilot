@@ -70,7 +70,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     country: j.country,
     workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
-    level: levelFor(raw.title, j.yearsMin, noExperience),
+    level: levelFor(raw.title, j.yearsMin, noExperience, j.pay ? (j.pay.period === 'hour' ? j.pay.min * 2080 : j.pay.min) : 0),
     pay: j.pay,
     posted: postedDay(j, day) ?? '',
     skills: skillsOf(raw),

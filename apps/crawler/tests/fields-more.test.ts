@@ -19,6 +19,47 @@ describe('categories for titles that used to be misfiled', () => {
     ['Optical Technician', 'engineering'],
     ['Optical Technician / Optician', 'healthcare'],
     ['Field Tech Support Specialist', 'support'],
+    // One word of the title is not the job.
+    ['Partnership Senior Tax Associate', 'finance'],
+    ['Front Desk Coordinator (Endodontics)', 'healthcare'],
+    ['Front Desk Agent', 'hospitality'],
+    ['Clinical Testing Psychologist', 'healthcare'],
+    ['Histology Assistant 1', 'healthcare'],
+    ['Physician Partnerships Manager, Dallas', 'sales'],
+    ['Director of Revenue - BDR', 'sales'],
+    ['Manager, Account Development', 'sales'],
+    ['Senior Manager, Industry Marketing (Physical Site Security)', 'marketing'],
+    ['HR Program and Compliance Specialist', 'people'],
+    ['(Senior) Biostatistician', 'data'],
+    ['Senior Creative Manager - US', 'design'],
+    ['Apparel Merchandiser Rock and Roll $30/hr', 'hospitality'],
+    ['Area Supervisor for Pool Cleaning Routes', 'trades'],
+    ['Emissions Tester Technician', 'trades'],
+    // "$23/hr" and "with Benefits" are pay, not HR.
+    ['Tradesperson- Painter $23/hr InterContinental Hotel', 'trades'],
+    ['RV Parts Advisor – $16–$18/hr, Full-Time with Benefits', 'trades'],
+    ['Benefits Specialist', 'people'],
+    ['HR Coordinator', 'people'],
+    ['Director, G2 HR', 'people'],
+    ['Senior Director - Health and Benefits Consulting', 'people'],
+    ['Weekday Afternoon ABA Job in Orange, VA | 4-8 PM', 'healthcare'],
+    // Clerks and designers by what they work on.
+    ['Grocery Night Clerk', 'hospitality'],
+    ['Shipping and Receiving Clerk', 'trades'],
+    ['Health Unit Coordinator - Cardiology', 'healthcare'],
+    ['Payroll Clerk', 'finance'],
+    ['Office Clerk', 'admin'],
+    ['UX: Regional CDL-A Driver – $20 Stop Pay', 'trades'],
+    ['UX Designer', 'design'],
+    ['Junior Mechanical Designer', 'engineering'],
+    ['AI Automation Engineer, Marketing', 'software'],
+    ['Automation Engineer', 'qa'],
+    ['SOC Analyst', 'security'],
+    ['ASIC Design Verification Engineer', 'engineering'],
+    ['Service Desk Analyst', 'it'],
+    ['Senior Analyst, Accounts Payable', 'finance'],
+    ['Automotive Journeyman Technician', 'trades'],
+    ['Echocardiograph Technologist', 'healthcare'],
     // Analysts by what they analyze.
     ['Senior Financial Analyst, FP&A', 'finance'],
     ['Compensation Analyst', 'people'],
@@ -125,4 +166,11 @@ describe('the level a job is shown at', () => {
     ['Marketing Intern', 0, true, 'intern'],
     ['Nurse', null, false, 'mid'],
   ] as const)('%s, %s years, none needed: %s → %s', (title, years, none, want) => expect(levelFor(title, years, none)).toBe(want));
+
+  it('an “Associate” that starts at six figures is no entry job, unless the title says so', () => {
+    expect(levelFor('Public Finance Associate', null, false, 225_000)).toBe('mid');
+    expect(levelFor('Warehouse Associate', null, false, 37_000)).toBe('entry');
+    expect(levelFor('Software Engineer, New Grad', null, false, 150_000)).toBe('entry');
+    expect(levelFor('Sales Associate', null, true, 110_000)).toBe('entry');
+  });
 });

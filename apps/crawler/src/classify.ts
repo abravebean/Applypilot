@@ -12,6 +12,29 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['sales', /\bsales counselors?\b/i],
   ['education', /\b((admissions?|enrollment|financial aid|(after[- ]?|before[- ]?)?school|(summer |day |overnight |senior |specialty )*camp|summer program) counselors?)\b/i],
   ['finance', /\bfinancial counselors?\b/i],
+  // Read on the first page of each category: one word of the title claimed the job for the wrong one.
+  ['trades', /\bcdl(-| )?a?\b.*\bdriver|\bdriver\b.*\bcdl\b|\b(delivery|truck|route|van|courier) driver\b/i],
+  ['hospitality', /\b((deli|bakery|grocery|seafood|produce|courtesy|meat|floral|dairy|clothing|store|night stock|liquor|dietary|cafeteria|rooms? control)( night| service)?[ /]+clerks?|(bell|front desk) captain|(dairy|grocery|produce|deli|bakery|meat|jewelry) (asst\.? |assistant )?manager|house ?keeping|laundry assistant|aquatics coordinator|front office manager)\b/i],
+  ['healthcare', /\b((health )?unit (clerk|secretary|coordinator)|emergency services tech(nician)?|echocardiograph\w*|(blood|specimen|tissue) processing|histotech\w*|cytolog\w*|ophthalmolog\w*|gastroenterolog\w*|pulmonolog\w*|personal support (specialist|worker)|day hab\w*|memory (care|support)|practice administrator)\b/i],
+  ['trades', /\b((automotive|auto|gm|ford|toyota|honda|subaru)( certified| skilled| journeyman| master)* technician|(shipping|receiving|warehouse|parts|tool crib)( (and|&) \w+)? clerk|service writer|building engineer|(powder coat|main|production) line technician|pest\b.*\btechnician|machinist|tradesperson|boat captain|garden center loader|floor tech|water utility (specialist|worker|operator)|builder helper)\b/i],
+  ['it', /\b((service|help) ?desk|it support|desktop) (analyst|engineer)\b|\bit automation engineer\b|\b(exchange|office 365|m365|sharepoint)( online)? administrator\b/i],
+  ['software', /\b(ai|agentic|marketing|network|rpa|software)( (&|and))? automation engineer\b/i],
+  ['engineering', /\b(design verification|asic|rtl|fpga|soc (design|verification|architect|micro))\b(?!.*\bsales\b)|\b(electrical|mechanical|civil|structural|piping|plumbing|hvac|mep|substation|roadway|transmission|bim|rtl) designer\b/i],
+  ['finance', /\b(accounts? (payable|receivable)|collections) analyst|\banalyst,? accounts? (payable|receivable)\b|\basset management\b(?!.*\b(it|software|digital)\b)/i],
+  ['people', /\bhris analyst\b/i],
+  ['qa', /\bqc analyst\b/i],
+  ['support', /\bcustomer support analyst\b/i],
+  ['education', /\b(montessori guide|learning specialist|after[- ]?(school|care) (assistant|worker|leader)|testing monitor|proctor)\b/i],
+  ['finance', /\bpartnership\b.*\btax\b|\btax\b.*\bpartnerships?\b/i],
+  ['healthcare', /\bhistolog\w* (assistant|aide)\b/i],
+  ['healthcare', /\b(clinical )?testing psychologist|\bpsychologist\b/i],
+  ['sales', /\b(physician|clinical|provider|health ?care|hospital|medical) partnerships?( development)? (manager|director|lead|specialist|representative|associate)\b/i],
+  ['marketing', /\b(industry|product|field|partner|channel|content|growth|brand|vertical|segment) marketing\b/i],
+  ['people', /\b(hr|human resources) (program|compliance|generalist|manager|business partner|coordinator|specialist)\b/i],
+  ['data', /\bbiostatistic\w*/i],
+  ['design', /\bcreative manager\b/i],
+  ['hospitality', /(?<!\b(digital|e-?commerce|online|site) )\bmerchandisers?\b/i],
+  ['trades', /\b(pool|route) (cleaning|cleaner|technician)\b|\b(emissions?|smog) (tester|technician|inspector)\b/i],
   ['operations', /\b(assistant|floating|traveling|regional|area|hoa|on-?site|(multi|dual)[- ]?site) community managers?\b/i],
   ['it', /\bservers? (room )?administrators?\b/i],
   ['software', /^(?!.*\btest).*\b((platform|infrastructure|cloud) automation engineer|front end (engineer|architect))\b/i],
@@ -59,7 +82,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['marketing', /\b(marketing|brand|content|copywrit\w*|seo|growth|communications|public relations|pr manager|social media|demand gen(eration)?|events? manager|lifecycle|community manager|editor|writer|journalist)\b/i],
   ['finance', /\b(trad(er|ing)|securities|finance|financial|accountant|accounting|account(s)? (payable|receivable)|controller|tax|audit(or)?|fp&a|treasury|payroll|bookkeep\w*|underwrit\w*|credit|loan|banker|investment|wealth|insurance|claims|billing|revenue)\b/i],
   ['legal', /\b(legal|counsel|attorney|lawyer|paralegal|compliance|privacy|regulatory|contracts|contract(?= (&|and) )|contract (manag\w*|admin\w*|specialist|analyst|negotiat\w*|officer|lead|director|counsel|review\w*|operations|compliance|closeout))\b/i],
-  ['people', /\b(people business partner|staffing|recruit(er|ing)?|talent|human resources|hr|people (partner|operations|ops)|benefits|compensation|learning and development|l&d)\b/i],
+  ['people', /\b(people business partner|staffing|recruit(er|ing)?|talent|human resources|(?<!\/ ?|\d\d ?|\bper )hr|people (partner|operations|ops)|(?<!\b(with|full|great|good) )benefits(?! (day|from|available|included|package))|compensation|learning and development|l&d)\b/i],
   ['education', /\b(teacher|teaching|tutor|instructor|professor|lecturer|curriculum|education|school|(assistant |vice |school )principal|faculty|coach|librarian|para ?educator)\b/i],
   ['support', /\b(customer (support|success|service|experience)|support (specialist|engineer|agent|representative)|help ?desk|call center|client (relations|retention|services?|success|experience|onboarding)|members? (services?|experience)|implementation (specialist|manager)|technical support|service desk)\b/i],
   ['it', /\b(database administrator|dba|salesforce admin(istrator)?|erp|it (specialist|support|manager|administrator|analyst)|systems? administrator|sysadmin|network (engineer|administrator)|desktop support|information technology|it operations)\b/i],
@@ -119,6 +142,8 @@ const LAST_RULES: Array<[Field, RegExp]> = [
   ['operations', /\b((category|commodity|incident|duty|rental|reconditioning|licensing) manager|center (manager|administrator)|(head|director) of (manufacturing|production)|production director)\b/i],
   ['marketing', /\b((executive|senior|associate|segment|line|field|news|content|show|podcast) producer(?!\/)|performance creative|meta ads|community (outreach|engagement|relations) (specialist|manager|representative|coordinator|associate)|creator strategist)\b/i],
   ['people', /\b(employment specialist|career (advis[eo]r|coach))\b/i],
+  ['healthcare', /\baba (job|career|role)s?\b|\bacupunctur\w*/i],
+  ['trades', /\bgrounds keeper|\bchimney|\bproperty helper\b/i],
   ['support', /\b(response associate|member relationship)\b/i],
   // From the first night of Hireology, Paylocity, Oracle and iSolved: grocery, hotel, casino, care and yard jobs.
   ['healthcare', /\b(med tech|(rehab(ilitation)?( services)?|acute care|restorative|health) (tech|aide)|(lead )?care (professional|partner)|caregiving|resident care|homemaker|speech pathologist|dieti[ct]ian|dietician|polysomnographer|advanced practice professional|child life specialist|health and wellness|wellness director|perioperative|operating room|community support (professional|team)|hospital liaison|rehabilitation|human services? worker|(licensed )?optical (supervisor|manager|associate))\b/i],
@@ -138,8 +163,16 @@ export function coreRole(title: string): string {
   return (title.split(/\s*,\s*|\s+[-–—|]\s+|\s*\(/)[0] ?? title).trim();
 }
 
+/** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
+const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  ['healthcare', /\b(front desk|receptionist)\b.*\b(endodont\w*|periodont\w*|orthodont\w*|pediatric\w*|dental|medical|dermatolog\w*|physical therapy)\b/i],
+  ['finance', /\banalyst,? accounts? (payable|receivable)\b/i],
+  ['sales', /\brevenue\b.*\bbdr\b|\bmanager,? account development\b/i],
+];
+
 /** Job function: the core role decides first ("Product Designer, Analytics" is design), then the whole title. */
 export function fieldOf(title: string): Field {
+  for (const [field, re] of WHOLE_TITLE) if (re.test(title)) return field;
   const core = coreRole(title);
   for (const candidate of core && core !== title ? [core, title] : [title]) {
     for (const [field, re] of FIELD_RULES) if (re.test(candidate)) return field;
@@ -299,14 +332,19 @@ export function nameFromSlug(slug: string): string {
 
 const SAYS_ENTRY = /\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|trainee|i|(level|tier) 1|l1|apprentice)\b|[a-z] 1$/i;
 
+/** An "Associate" that starts at this much a year is no first job. */
+const ENTRY_PAYS_UNDER = 100_000;
+
 /**
  * The level a job is shown at. The title decides when it names one; the posting's own ask corrects it in the clear
  * cases only: a plain title that needs no experience is entry level, one that asks for 8+ years is senior, and
  * "Associate" asking for 4+ years is no entry job. Any title that says its level outright ("Junior", "Entry-Level",
  * "Engineer I", "Senior", "Manager") keeps it: there the years are more likely misread than the title is wrong.
  */
-export function levelFor(title: string, yearsMin: number | null, noExperience: boolean): Level {
+export function levelFor(title: string, yearsMin: number | null, noExperience: boolean, yearlyMin = 0): Level {
   const named = levelOf(title);
+  // A law firm's or a fund's "Associate" at $225k is years in.
+  if (named === 'entry' && !noExperience && yearlyMin >= ENTRY_PAYS_UNDER && !SAYS_ENTRY.test(title)) return 'mid';
   if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 ? 'senior' : 'mid';
   if (named === 'entry' && (yearsMin ?? 0) >= 4 && !SAYS_ENTRY.test(title)) return 'mid';
   return named;
