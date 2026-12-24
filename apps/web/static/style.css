@@ -1114,7 +1114,7 @@ body:not(.simple) .not-sure { display: none; }
 @media (pointer: coarse), (max-width: 640px) { .send-list { display: inline-flex; } }
 .start-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .start-list:not(:has([data-start-list])) { margin: 0; }
-@media (max-width: 640px) { .step-bar.picked { gap: 8px; padding: 8px 10px; } .step-bar.picked .btn { padding: 0 11px; } }
+@media (max-width: 640px) { .step-bar.picked { gap: 8px; padding: 8px 10px; } .step-bar.picked .btn { padding: 0 11px; } .step-bar.picked .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .step-bar [data-sent]:empty { display: none; }
 .incoming { margin-bottom: 12px; }
 .incoming p { margin: 0; }
