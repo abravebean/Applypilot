@@ -45,6 +45,13 @@ describe('reading postings for the build', () => {
     expect(flags('Pay starts at $22 per hour.')).toBe(FLAG.payLeast);
     expect(flags('Pay: $22 per hour.')).toBe(0);
   });
+  it('marks a job that waits for a contract, pays only commission, or is for an independent contractor', () => {
+    const flags = (description: string) => (toJob({ ...raw(1), title: 'Sales Associate', description } as IndexedJob, '2026-12-20').flags ?? 0) & (FLAG.ifWon | FLAG.commission | FLAG.contract);
+    expect(flags('This position is contingent upon contract award.')).toBe(FLAG.ifWon);
+    expect(flags('Pay: 100% commission.')).toBe(FLAG.commission);
+    expect(flags('This is a 1099 independent contractor role.')).toBe(FLAG.contract);
+    expect(flags('You support contract award. Base salary plus commission.')).toBe(0);
+  });
   it('a painter a board calls remote works in the town, on the list and on the job’s page', () => {
     const painter = { ...raw(1), title: 'Professional Painter', locations: ['Tampa, Florida, United States', 'Remote (United States)'], workplace: 'remote' } as IndexedJob;
     const j = toJob(painter, '2026-12-20');

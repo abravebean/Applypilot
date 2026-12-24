@@ -105,6 +105,12 @@ describe('job page', () => {
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.facts').textContent()).not.toMatch(/commission/i);
+    expect(await page.locator('main').textContent()).not.toMatch(/may not start|Independent contractor/);
+    over = { description: 'This position is contingent upon contract award.\nThis is a 1099 independent contractor role.', pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.before').textContent()).toContain('This job may not start.');
+    expect(await page.locator('.facts').textContent()).toContain('Independent contractor (1099)');
     await clean();
   });
 

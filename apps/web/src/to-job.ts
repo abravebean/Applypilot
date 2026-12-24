@@ -11,7 +11,8 @@ import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { parsePay, payEdge } from '@applypilot/core/discovery/pay.ts';
+import { parsePay, payEdge, paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
+import { isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
@@ -162,7 +163,11 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
   // The board's own field wins; else the posting's words. Neither: the site says the type isn't stated.
   const type = typeFromField(raw.workType) ?? typeFromText(j.description);
-  const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
+  const typeFlags =
+    (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |
+    (isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
+    (startsIfWon(raw.title, raw.description) ? FLAG.ifWon : 0) |
+    (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : 0);
   return {
     id: j.id,
     title: withoutPlace(withoutRate(title, j.pay), otherPlaces.length ? '' : place),

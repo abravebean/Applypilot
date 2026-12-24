@@ -1,5 +1,5 @@
 /** HTML pieces shared by the build (first page, rendered ahead of time) and the browser. */
-import { companyUrl, esc, FIELD_LABELS, formatPay, jobType, lacksText, locationLabel, postedLabel, type Job } from './shared.ts';
+import { companyUrl, esc, FIELD_LABELS, FLAG, formatPay, jobType, lacksText, locationLabel, postedLabel, type Job } from './shared.ts';
 
 export function initials(company: string): string {
   const w = company.replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/);
@@ -36,7 +36,12 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   const mark = state ? `<span class="mark ${state}">${{ applied: 'Applied', interview: 'Interview', saved: 'Saved', offer: 'Offer', closed: 'Not selected' }[state]}</span>` : '';
   // Found by a skill the posting asks for, not by its title: say which, so the result makes sense.
   const why = asks.length ? `<span class="asks">Asks for ${esc(asks.slice(0, 2).join(', '))}</span>` : '';
-  const note = !why && lacksText(j) ? '<span class="asks notext" title="This company\u2019s job list has no description. The full text is on the company\u2019s page.">Details on company page</span>' : '';
+  // What a visitor should know before opening it, in the posting's own terms.
+  const catches = [(j.flags ?? 0) & FLAG.ifWon ? ['Starts if a contract is won', 'The posting says this job depends on a contract the company hasn\u2019t won yet'] : null, (j.flags ?? 0) & FLAG.commission ? ['Commission only', 'The posting says pay is all commission'] : null]
+    .filter((x) => x !== null)
+    .map(([label, more]) => `<span class="asks" title="${esc(more!)}">${esc(label!)}</span>`)
+    .join('');
+  const note = catches ? catches : !why && lacksText(j) ? '<span class="asks notext" title="This company\u2019s job list has no description. The full text is on the company\u2019s page.">Details on company page</span>' : '';
   // Why the match is what it is, from the resume's own titles, skills and years (`whyFits`).
   const fit = match?.why ? `<span class="fit">${esc(match.why)}</span>` : '';
   const name = `${j.title} at ${j.company}`;
