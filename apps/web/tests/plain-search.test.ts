@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSure, readPlain } from '../src/plain-search.ts';
+import { isSure, readPlain, isAnyJob } from '../src/plain-search.ts';
 
 const PLACES = ['New York, NY', 'Austin, TX', 'Portland, OR', 'Portland, ME', 'San Francisco, CA', 'Kansas City, MO'];
 const read = (t: string) => readPlain(t, PLACES);
@@ -44,4 +44,9 @@ describe('when the filters are sure', () => {
     expect(readPlain('warehouse jobs hiring now', [])).toBeNull(); // the job is what they asked for: none hidden by date
     expect(readPlain('hiring manager', [])).toBeNull();
   });
+});
+
+it('“anything” is every job, and a job that starts with the word is a job', () => {
+  for (const t of ['anything', 'Any job', 'any', 'idk', 'I don’t know', 'not sure', 'whatever', 'all jobs', 'cualquier trabajo']) expect([t, isAnyJob(t)]).toEqual([t, true]);
+  for (const t of ['nurse', 'work from home', 'allergy nurse', 'job coach', 'anesthesiologist', 'any nurse job']) expect([t, isAnyJob(t)]).toEqual([t, false]);
 });

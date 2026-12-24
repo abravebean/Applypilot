@@ -77,4 +77,27 @@ describe('Quick start', () => {
     expect(await listReady(page)).toBe(total);
     await clean();
   });
+
+  it('“anything” near a ZIP code: every job around its city', async () => {
+    const { page, clean } = await open(browser, '/');
+    await listReady(page);
+    await page.click('#guide-open');
+    await page.fill('#g-job', 'anything');
+    await page.keyboard.press('Enter');
+    await page.fill('#g-place', '75201');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => step(page)).toBe('3 of 3');
+    await page.locator('dialog#guide [data-pay="0"]').click();
+    await expect.poll(() => isOpen(page)).toBe(false);
+    const at = new URL(page.url()).searchParams;
+    expect([at.get('q'), at.get('place'), at.get('within')]).toEqual([null, 'Dallas, TX', '25']);
+    // The same in the search box, with the job before it.
+    await page.goto(new URL('/', page.url()).href);
+    await listReady(page);
+    await page.fill('#search input[name=q]', 'nurse near 75201');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('nurse');
+    expect(new URL(page.url()).searchParams.get('place')).toBe('Dallas, TX');
+    await clean();
+  });
 });

@@ -2,6 +2,7 @@
  * Quick start: what job, where, what pay, then the jobs. One tap answers a question and moves on. Answers live only in
  * this page's memory while the dialog is open; nothing is saved or sent. The result is ordinary filters in the URL.
  */
+import { isAnyJob } from '../plain-search.ts';
 import { esc, FIELD_LABELS, type Filters } from '../shared.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 
@@ -58,7 +59,7 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
 <div class="g-taps">${listed.map((j) => tap('job', j, j, f.q === j)).join('')}</div>
 <details class="g-unsure"${f.fields.length ? ' open' : ''}><summary>Not sure? Pick a kind of work</summary><div class="g-taps">${host.fields.filter((x) => x !== 'other').map((x) => tap('field', x, FIELD_LABELS[x], f.fields.includes(x))).join('')}</div></details>`;
     },
-    place: () => `<div class="city-add"><label class="sr" for="g-place">City or state</label><input id="g-place" type="text" list="state-pick-list" placeholder="City or state, like Dallas, TX" autocomplete="off" enterkeyhint="next" value="${esc(typedPlace)}"></div>
+    place: () => `<div class="city-add"><label class="sr" for="g-place">City, state or ZIP code</label><input id="g-place" type="text" list="state-pick-list" placeholder="City, state or ZIP code" autocomplete="off" enterkeyhint="next" value="${esc(typedPlace)}"></div>
 <p class="error small" id="g-place-msg" role="alert"></p>
 <label class="g-check"><input type="checkbox" id="g-remote"${remoteToo ? ' checked' : ''}> Remote jobs are fine too</label>
 <div class="g-taps">${tap('where', 'remote', 'Only remote', f.workplaces.includes('remote'))}${tap('where', 'any', 'Anywhere in the US', false)}</div>`,
@@ -80,7 +81,7 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
   const read: Record<Key, () => Promise<boolean>> = {
     job: async () => {
       const text = dialog.querySelector<HTMLInputElement>('#g-job')!.value.trim();
-      if (text) f = { ...f, q: text, fields: [] };
+      if (text) f = { ...f, q: isAnyJob(text) ? '' : text, fields: [] };
       return true;
     },
     place: async () => {

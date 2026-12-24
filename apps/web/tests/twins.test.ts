@@ -97,5 +97,7 @@ it('a search for one kind of work puts it above titles that only share the words
   const score = (q: string, t: string) => relevance(job(t), { ...DEFAULT_FILTERS, q }, '2026-12-24');
   expect(score('art teacher', 'Middle School Art Teacher')).toBeGreaterThan(score('art teacher', 'Middle School Language Arts Teacher'));
   expect(score('personal assistant', 'Executive & Personal Assistant')).toBeGreaterThan(score('personal assistant', 'Personal Care Assistant'));
+  expect([finds('school counselor', 'Elementary School Counselor'), finds('school counselor', 'After School Counselor'), finds('camp counselor', 'Summer Camp Counselor')]).toEqual([true, false, true]);
+  expect([finds('techador', 'Commercial Roofer'), finds('techador', 'Roofing Sales Representative')]).toEqual([true, false]);
   expect([finds('data entry clerk', 'Data Entry Specialist'), finds('ios developer', 'Senior iOS Engineer')]).toEqual([true, true]);
 });

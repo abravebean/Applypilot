@@ -128,6 +128,8 @@ const usedLogos = new Set<string>();
   }
   console.log(`logos: ${used.size} companies`);
 }
+/** Companies with a job in the US or remote: the ones the job list counts. */
+const usCompanies = new Set(jobs.filter((j) => j.country !== 'intl').map((j) => j.company)).size;
 const companies = new Map<string, number>();
 for (const j of jobs) companies.set(j.company, (companies.get(j.company) ?? 0) + 1);
 // "New this week": posted (or first appeared on a board already being read) within the last 7 days.
@@ -146,6 +148,7 @@ const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl'), today);
 writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(usIndex)); // read by Auto-Apply-Bot
 // The same jobs, smaller, for the site's pages: the newest, then the rest.
 for (const [i, file] of LIST_FILES.entries()) writeFileSync(join(out, file), JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
+cpSync(join(here, '../data/us-zips.json'), join(out, 'data', 'zips.json')); // read when someone types a ZIP code
 cpSync(join(here, '../data/us-cities.json'), join(out, 'data', 'cities.json')); // read when someone asks for a distance around a city
 writeFileSync(join(out, 'data', 'index-intl.json'), JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
 writeFileSync(
@@ -377,7 +380,7 @@ const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((
 const jobsBody = `
 <div class="hero-band"><section class="hero wrap">
 <h1>Find a job</h1>
-<p class="lede"><strong>${fmt(usJobs)}</strong> open jobs at <strong>${fmt(companies.size)}</strong> companies · <strong>${fmt(newThisWeek)}</strong> new this week</p>
+<p class="lede"><strong>${fmt(usJobs)}</strong> open jobs at <strong>${fmt(usCompanies)}</strong> companies · <strong>${fmt(newThisWeek)}</strong> new this week</p>
 <p class="trust-line"><strong>Checked for scams.</strong> Never pay to apply. <a href="${BASE}about/#scams">How we check</a></p>
 </section></div>
 <section class="wrap board">
@@ -395,7 +398,7 @@ const jobsBody = `
 <dialog id="guide" aria-labelledby="guide-h"></dialog>
 <form class="state-pick" id="state-pick" aria-labelledby="state-pick-h" hidden>
 <label id="state-pick-h" for="state-pick-in">Where do you want to work?</label>
-<input id="state-pick-in" type="text" list="state-pick-list" placeholder="City or state, e.g. Dallas" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-describedby="state-pick-msg"><datalist id="state-pick-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${esc(n)}" label="${c} · ${fmt(counts.states.get(c) ?? 0)} jobs">`).join('')}</datalist>
+<input id="state-pick-in" type="text" list="state-pick-list" placeholder="City, state or ZIP code" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-describedby="state-pick-msg"><datalist id="state-pick-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${esc(n)}" label="${c} · ${fmt(counts.states.get(c) ?? 0)} jobs">`).join('')}</datalist>
 <button class="btn solid sm" type="submit">Show jobs</button><button class="btn ghost sm" type="button" id="state-pick-skip">Not now</button>
 <span class="muted small state-note">Saved in this browser. Edit in Filters.</span><span class="small state-msg" id="state-pick-msg" role="status"></span>
 </form>
@@ -446,7 +449,7 @@ ${pages.some((l) => l.theme && !l.place) ? `<div><h3>Popular</h3><p>${pages.filt
 
 const jobsPage = page({
   title: `${fmt(usJobs)} open jobs in every field · ${NAME}`,
-  description: `Search ${fmt(usJobs)} open roles at ${fmt(companies.size)} companies, read daily from company job boards. Filter by field, workplace, pay and city, and match jobs to your resume privately in your browser.`,
+  description: `Search ${fmt(usJobs)} open roles at ${fmt(usCompanies)} companies, read daily from company job boards. Filter by field, workplace, pay and city, and match jobs to your resume privately in your browser.`,
   path: '/',
   body: jobsBody,
   // One search box and one button until the visitor searches: client/jobs.ts takes "simple" off then.
@@ -626,7 +629,10 @@ const companiesHere = new Map(companies);
 const usCount = new Map<string, number>();
 for (const j of jobs) if (j.country !== 'intl') usCount.set(j.company, (usCount.get(j.company) ?? 0) + 1);
 for (const [name, n] of usCount) companiesHere.set(name, n);
-const companyRows = [...companiesHere.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+// Companies with jobs in the US or remote first; one with none here says so.
+const companyRows = [...companiesHere.entries()]
+  .sort((a, b) => Number(usCount.has(b[0])) - Number(usCount.has(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
+  .map(([name, n]): readonly [name: string, jobs: number, abroad?: 1] => (usCount.has(name) ? [name, n] : [name, n, 1]));
 writeFileSync(join(out, 'data', 'companies.json'), JSON.stringify(companyRows));
 write(
   'companies',

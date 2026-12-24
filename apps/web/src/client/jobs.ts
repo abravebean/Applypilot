@@ -1,7 +1,7 @@
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
-import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
-import { isSure, readNearMe, readPlain } from '../plain-search.ts';
+import { cityKey, cityOfZip, MILES, NEARBY, readCities, spotOf, zipIn, type CityFile } from '../near.ts';
+import { isAnyJob, isSure, readNearMe, readPlain } from '../plain-search.ts';
 import { bigEmployer } from '../elsewhere.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
@@ -795,7 +795,7 @@ const plainNow = () => (f.q && !f.exact ? readPlain(f.q, knownPlaces) : null);
 const nearMe = () => (f.q && !f.exact && !f.places.length && !f.states.length ? readNearMe(f.q, knownPlaces) : null);
 function renderPlain() {
   if (nearMe()) {
-    if (!plainEl.querySelector('#near-me')) plainEl.innerHTML = `<form id="near-me" class="state-pick"><label for="near-me-in">Near where?</label> <input id="near-me-in" type="text" list="city-list" placeholder="City or state, e.g. Dallas" autocomplete="off"> <button type="submit" class="btn solid sm">Show jobs</button> <span id="near-me-msg" class="state-msg small" role="alert"></span></form>`;
+    if (!plainEl.querySelector('#near-me')) plainEl.innerHTML = `<form id="near-me" class="state-pick"><label for="near-me-in">Near where?</label> <input id="near-me-in" type="text" list="city-list" placeholder="City, state or ZIP code" autocomplete="off"> <button type="submit" class="btn solid sm">Show jobs</button> <span id="near-me-msg" class="state-msg small" role="alert"></span></form>`;
     // The first visit's own "where?" box would ask the same thing twice.
     document.querySelector('#state-pick')?.setAttribute('hidden', '');
     enterSubmits(plainEl.querySelector('form')!, plainEl.querySelector('input')!);
@@ -847,6 +847,16 @@ function usePlain(typed = true) {
 /** "Part time jobs" as words finds only the titles that say so: when the filters are sure and find more, Enter uses them. */
 async function plainIfBetter() {
   const q = f.q;
+  // "Warehouse 75201": the ZIP code is a place, and the towns around it.
+  const zip = f.exact ? null : zipIn(q);
+  const at = zip && (await placeIn(zip.zip));
+  if (f.q !== q) return;
+  if (zip && at) {
+    f = { ...f, ...at, q: isAnyJob(zip.rest) ? '' : zip.rest };
+    apply(true);
+    renderGroups(true);
+    return plainIfBetter();
+  }
   const near = nearMe();
   if (near) {
     // The place on the resume is where "me" is; with none, the page asks.
@@ -913,7 +923,8 @@ async function placeFilters(): Promise<Partial<Filters>> {
   if (p.states.length) return { ...none, states: [...p.states], orRemote: p.remoteOk };
   const state = Object.keys(STATE_NAMES).find((c) => STATE_NAMES[c] === stateNamed(p.near ?? ''));
   if (state) return { ...none, states: [state], orRemote: p.remoteOk };
-  const places = placesFor(p.near ?? '', knownPlaces);
+  const zipped = zipIn(p.near ?? '')?.rest === '' ? await zipCity(p.near!) : null;
+  const places = zipped ? [zipped] : placesFor(p.near ?? '', knownPlaces);
   if (!places.length || !(await readCitiesOnce())) return none;
   for (const within of MILES.filter((m) => m >= NEARBY)) {
     const around: Filters = { ...f, ...none, places, within };
@@ -1076,10 +1087,28 @@ async function suggestTitles() {
 /** Typed cities that are real: ones with jobs, or on the list of US cities. "Dalas, TX" is a slip, not a town with no jobs. */
 const realCities = (found: string[]) => found.filter((p) => knownPlaces.includes(p) || !cities || spotOf(cities, p));
 
-const notFound = (text: string) => `We couldn’t find “${text}”. Try a city with its state, like “Dallas, TX”, or a state’s full name.`;
-/** The place a person typed: a state's full name or code, then a city with the towns around it, then any part of a name that fits exactly one state ("tex"). */
+const notFound = (text: string) => `We couldn’t find “${text}”. Try a city with its state, like “Dallas, TX”, a ZIP code, or a state’s full name.`;
+/** Which city a ZIP code is in: one file, the same for everyone, fetched when a ZIP code is typed, so the code is sent nowhere. */
+let zips: Promise<CityFile> | null = null;
+async function zipCity(text: string): Promise<string | null> {
+  try {
+    zips ??= fetch(`${base}data/zips.json`).then((r) => (r.ok ? (r.json() as Promise<CityFile>) : Promise.reject(new Error(String(r.status)))));
+    const at = cityOfZip(await zips, zipIn(text)!.zip);
+    if (!at) return null;
+    // Spelled as the listings do ("St. Louis"), when they name it.
+    return knownPlaces.find((p) => p.endsWith(`, ${at[1]}`) && cityKey(p.slice(0, -4)) === at[0]) ?? placesFor(at.join(', '), knownPlaces)[0] ?? null;
+  } catch {
+    zips = null; // the next try asks again
+    return null;
+  }
+}
+/** The place a person typed: a ZIP code, a state's full name or code, then a city with the towns around it, then any part of a name that fits exactly one state ("tex"). */
 async function placeIn(text: string): Promise<Partial<Filters> | null> {
   if (!text) return null;
+  if (zipIn(text)?.rest === '') {
+    const city = await zipCity(text);
+    return city && (await readCitiesOnce()) ? { places: [city], within: NEARBY } : null;
+  }
   const named = Object.entries(STATE_NAMES).find(([, n]) => n === stateNamed(text))?.[0];
   let places = named ? [] : placesFor(text, knownPlaces);
   if (places.length) {
@@ -1198,6 +1227,7 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   clearTimeout(typing);
   f = readSearch();
+  if (isAnyJob(f.q)) f = { ...f, q: '' };
   apply(true);
   if (!current.length && fromWords && f.q !== fromWords.q) {
     f = withoutLastWords(f);
@@ -1269,7 +1299,8 @@ async function addCity() {
     cityMsg.textContent = 'Still loading the job list. Try again in a moment.';
     return;
   }
-  let found = placesFor(text, knownPlaces);
+  const zipped = zipIn(text)?.rest === '' ? await zipCity(text) : null;
+  let found = zipped ? [zipped] : placesFor(text, knownPlaces);
   // A state on its own ("Texas", "tx"): every job there. (A city that shares the name, like New York, wins above.)
   const state = !found.length ? stateNamed(text) : '';
   if (state) found = [STATEWIDE(state)];

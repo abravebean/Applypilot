@@ -4,7 +4,7 @@
  * a factory's line. Each pair is told apart by the title, then by the skills.
  */
 import type { MatchProfile } from './match.ts';
-import { qualityGap } from './quality.ts';
+import { otherQuality, qualityGap } from './quality.ts';
 import type { Job } from './shared.ts';
 
 type Listed = Pick<Job, 'title' | 'skills'> & Partial<Pick<Job, 'field'>>;
@@ -106,4 +106,11 @@ export function workGap(job: Listed, p: MatchProfile, titles: readonly string[])
     if (its !== mine) return its && !t.near ? 'other' : 'unsaid';
   }
   return null;
+}
+
+const MINDING = /\b(after[- ]?school|before[- ]?(and|&)[- ]?after|school[- ]age|camp|child ?care|extended day)\b/i;
+/** Jobs a search shares words with and doesn't mean: "software quality" (quality.ts), and a school counselor isn't who minds children after school. */
+export function otherMeaning(q: string): ((job: Pick<Job, 'title' | 'skills'>) => boolean) | null {
+  if (/\b(school|guidance) counsell?ors?\b/i.test(q) && !MINDING.test(q)) return (j) => MINDING.test(j.title) && /\bcounsell?ors?\b/i.test(j.title);
+  return otherQuality(q);
 }
