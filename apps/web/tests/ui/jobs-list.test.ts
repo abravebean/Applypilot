@@ -16,6 +16,14 @@ const titles = (page: Page) => page.locator('.row-link .title').allTextContents(
 const rows = (page: Page) => page.locator('.row-link').allTextContents();
 const query = (page: Page) => new URL(page.url()).searchParams;
 
+/** A first search that names no place: the page then asks where. */
+async function searchNurse(page: Page): Promise<number> {
+  await page.fill('#q', 'nurse');
+  await page.press('#q', 'Enter');
+  await page.waitForSelector('#state-pick:not([hidden])');
+  return Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
+}
+
 describe('jobs list', () => {
   it('filters: Workplace, Posted and Level first, in smaller text than the job titles', async () => {
     const { page, clean } = await open(browser, '/');
@@ -367,9 +375,10 @@ describe('jobs list', () => {
     await clean();
   });
 
-  it('first visit asks where once; the choice filters the list and stays in this browser', async () => {
+  it('the first search asks where, once; the choice filters the list and stays in this browser', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
+    await searchNurse(page);
     expect(await page.locator('#state-pick').isVisible()).toBe(true);
     const opts = await page.locator('#state-pick-list option').evaluateAll((os) => os.map((o) => [o.getAttribute('value'), o.getAttribute('label')]));
     expect(opts.length).toBeGreaterThan(5);
@@ -388,7 +397,9 @@ describe('jobs list', () => {
 
   it('"Not now" hides the state question and keeps the list as it was', async () => {
     const { page, clean } = await open(browser, '/');
-    const n = await listReady(page);
+    await listReady(page);
+    expect(await page.locator('#state-pick').isVisible()).toBe(false); // not before a search
+    const n = await searchNurse(page);
     await page.click('#state-pick-skip');
     expect(await page.locator('#state-pick').isVisible()).toBe(false);
     expect(query(page).get('state')).toBeNull();
@@ -408,6 +419,7 @@ describe('jobs list', () => {
   it('first-visit picker: one Enter submits once, and Enter submits the value the browser settled on', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
+    await searchNurse(page);
     await page.evaluate(() => {
       (window as unknown as { __submits: number }).__submits = 0;
       document.querySelector('#state-pick')!.addEventListener('submit', () => (window as unknown as { __submits: number }).__submits++, true);
@@ -432,6 +444,7 @@ describe('jobs list', () => {
   it('first-visit picker takes a city: the towns around it count, and a slip is caught', async () => {
     const { page, clean } = await open(browser, '/', 'phone');
     await listReady(page);
+    await searchNurse(page);
     await page.fill('#state-pick-in', 'Dalas, TX');
     await page.press('#state-pick-in', 'Enter');
     await expect.poll(() => page.locator('#state-pick-msg').textContent()).toContain('couldn’t find “Dalas, TX”');
@@ -447,6 +460,7 @@ describe('jobs list', () => {
   it('first-visit picker: a code works, an unclear or unknown entry says so and keeps the question', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
+    await searchNurse(page);
     await page.fill('#state-pick-in', 'new'); // New York, New Jersey, ...: more than one
     await page.press('#state-pick-in', 'Enter');
     expect(await page.locator('#state-pick-msg').textContent()).toContain('couldn’t find “new”');
