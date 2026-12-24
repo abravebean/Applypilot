@@ -1,7 +1,8 @@
 /**
  * Job titles as people read them: "** RN CASE MANAGER - FULL TIME - 10506 **" becomes "RN Case Manager - Full Time".
- * Only the look changes, never a word: field, level and matching still use the title as the employer wrote it.
+ * Ads and job numbers go (title-ads.ts); field, level and matching still use the title as the employer wrote it.
  */
+import { withoutAds } from './title-ads.ts';
 
 /** Written in capitals even in a title that isn't. */
 const ACRONYMS = new Set(
@@ -54,6 +55,14 @@ const BARE_LEADING = /^\s*#?\d{5,10}\s+(?=\p{Lu}\p{L})/u;
 const BARE_TRAILING = /(?<!\b(?:territory|store|zone|route|unit|district|region|zip|branch|location|site|suite|room|code|series|group|area))\s+\d{6,10}\s*$/i;
 const TRAILING = new RegExp(String.raw`\s*(?:[-–—|:,]\s*${NUMBER}|\(\s*#?${NUMBER}\s*\)|\[\s*#?${NUMBER}\s*\]|(?:[-–—|:,]\s*)?(?:\b(?:job|req|requisition|posting|ref)\.?\s*(?:id|no)?\.?\s*)?#\s*\d{4,10})\s*$`, 'i');
 const LEADING = new RegExp(String.raw`^\s*(?:${NUMBER}\s*[-–—|:]\s*|\(\s*#?${NUMBER}\s*\)\s*|\[\s*#?${NUMBER}\s*\]\s*|#\d{4,10}\s*[-–—|:]?\s*)(?=\p{L})`, 'iu');
+/** "26-1749 Mental Health Therapist", "Designer (18639-1)", "Shift Leader 11.28.26", "Planner (Job ID: ANTCEL1EA)", "[Mid Level] Recruiter". */
+const CODE_LEADING = /^\s*\d{2}-\d{4,5}\s+[-–—:]?\s*(?=\p{Lu}\p{L})/u;
+const CODE_TRAILING = /\s*(?:\(\d{5,}-\d{1,2}\)|\((?:job|req|requisition|posting)\.?\s*(?:id|no|number|#)\.?\s*[:#]?\s*[\w-]+\)|[-–—]?\s*\b(?:0?[1-9]|1[0-2])[./](?:0?[1-9]|[12]\d|3[01])[./](?:20)?2\d)\s*$/i;
+const LEVEL_LEADING = /^\s*\[(?:entry|mid|senior|junior|executive)[ -]level\]\s*(?=\p{L})/iu;
+/** A staffing board's client codes: "RN: CDL-A Local Driver" is a truck driver, "JB:CDL-A Intermodal Driver" too. */
+const CLIENT_CODE = /^\s*[A-Z]{2}\s?[:-]\s?(?=(?:[A-Z]\w+ ){0,3}CDL\b)/;
+/** "0000000178.Program Manager.Road and Bridge" */
+const DOTTED = /^\s*\d{9,}\.(?=\p{L})/u;
 /** Emoji anywhere, and stars and lines around the words. */
 const EMOJI = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\u{FE0F}|\u{FE0F}|\u{200D}|\u{200B}|[★☆●►▶⋮✨])+/gu;
 const BEFORE = /^(?:[\s_~=|•·!<>«»]|[-–—:,.](?=\s))+/;
@@ -65,7 +74,10 @@ export function tidyTitle(raw: string): string {
   const signs = raw.replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
   // "Copy of": left by the job system when someone started from an older posting.
   let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '');
+  if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
+  t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
+  t = trim(withoutAds(t));
   t = calmCaps(t.replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();

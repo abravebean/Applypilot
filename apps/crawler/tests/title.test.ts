@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withoutRate } from '../src/title-ads.ts';
 import { tidyTitle } from '../src/title.ts';
 
 describe('tidy job titles', () => {
@@ -11,7 +12,7 @@ describe('tidy job titles', () => {
     ['WAREHOUSE ASSOCIATE - DAYTON, OH', 'Warehouse Associate - Dayton, OH'],
     ["CHILDREN'S LIBRARIAN", "Children's Librarian"],
     ['MSTC INSTRUCTOR', 'MSTC Instructor'],
-    ['** Now Hiring: Line Cook **', 'Now Hiring: Line Cook'],
+    ['** Now Hiring: Line Cook **', 'Line Cook'],
     ['🚀 Software Engineer 🚀', 'Software Engineer'],
     ['Line  Cook   ( Nights )', 'Line Cook (Nights )'.replace(' )', ')')],
     ['104482 - Staff Accountant', 'Staff Accountant'],
@@ -27,14 +28,54 @@ describe('tidy job titles', () => {
     ['Benefits Specialist, Req #1508', 'Benefits Specialist'],
     ['RN - Med Surg (per diem) #4474', 'RN - Med Surg (per diem)'],
     ['Journeyman Plumber *4-Day Work Week*', 'Journeyman Plumber 4-Day Work Week'],
-    ['Diesel Technician - Hiring Urgently!!!', 'Diesel Technician - Hiring Urgently!'],
+    ['Diesel Technician - Hiring Urgently!!!', 'Diesel Technician'],
     ['Medical Support Executive ,Telugu', 'Medical Support Executive, Telugu'],
     ['Copy of XRay Tech', 'XRay Tech'],
+    ['26-1749 Mental Health Therapist', 'Mental Health Therapist'],
+    ['[Mid Level] Retail Designer 5 (18639-1)', 'Retail Designer 5'],
+    ['Shift Leader 11.28.26', 'Shift Leader'],
+    ['Demand Planner (Job ID: ANTCEL1EA)', 'Demand Planner'],
+    ['Veterinary Technician 700 sign on bonus!', 'Veterinary Technician'],
+    ['Field Technician (No Experience Necessary) plus $$SIGN ON BONUS!$$', 'Field Technician (No Experience Necessary)'],
+    ['CDL-A Intermodal Driver – No NYC + Good Pay + $10K Bonus', 'CDL-A Intermodal Driver – No NYC'],
+    ['Mental Health Therapist - $2,000 or $4,000 Sign On Bonus!', 'Mental Health Therapist'],
+    ['Nurse Practitioner - Sign-On Bonus Available, 4 days in clinic', 'Nurse Practitioner - 4 days in clinic'],
+    ['Dental Hygienist (Welcoming Bonus)', 'Dental Hygienist'],
+    ['Work From Home Sales - Hiring Immediately', 'Work From Home Sales'],
+    ['Caregivers needed ASAP', 'Caregivers'],
+    ['Now Hiring in Enfield, CT: RBT or Behavior Technician', 'RBT or Behavior Technician'],
+    ['Now Hiring! Line Cook | Apply Today | Weekly Pay', 'Line Cook'],
+    ['Welder ((WEEKLY PAY))', 'Welder'],
+    ['RN: CDL-A Local Delivery Driver', 'CDL-A Local Delivery Driver'],
+    ['JB: Regional CDL-A Costco Driver', 'Regional CDL-A Costco Driver'],
+    ['0000000178.Program Manager.Road and Bridge', 'Program Manager - Road and Bridge'],
+    ['Now Hiring a BCBA Across Virginia', 'BCBA Across Virginia'],
+    ['Accountant (Get ₱20,000 Signing Bonus)', 'Accountant (Get ₱20,000 Signing Bonus)'],
+    ['Ultrasound Technologist - Sign on Bonus! (Vasc.)', 'Ultrasound Technologist (Vasc.)'],
+    ['Behavior Technician RBT - Sign on Bonus $500 (Daytime)', 'Behavior Technician RBT (Daytime)'],
+    ['Full-Time Firefighters | Sign-On Bonus After 90 Days!', 'Full-Time Firefighters'],
+    ['Teacher — $500 sign up bonus!', 'Teacher'],
     ['Teachers, Your Classroom Awaits! 🎉 Special Education', 'Teachers, Your Classroom Awaits! Special Education'],
   ])('%s', (from, to) => expect(tidyTitle(from)).toBe(to));
 
   it.each([
     'Senior Software Engineer, C++',
+    'Hiring Manager',
+    'RN - Home Health (Nights)',
+    'Vulnerability Researcher ($200k+/year)',
+    'PM: Data Center Projects',
+    'Hiring Event Coordinator',
+    'Benefits Specialist',
+    'Bonus and Incentive Analyst',
+    'Urgent Care Nurse Practitioner',
+    'Nurse Practitioner - Urgent Care',
+    'Immediate Care Physician',
+    'Start-Up Engineer',
+    'Great Lakes Regional Manager',
+    'Daily Pay Product Manager',
+    'Now Hiring',
+    'Payroll and Benefits',
+    'Mechanical Engineer, Start-Up',
     'Summer Intern 2027',
     'Teacher - Candidate Pool 2026-2027',
     'Elementary School Teacher (2027-2028)',
@@ -56,4 +97,16 @@ describe('tidy job titles', () => {
     'Développeur logiciel',
     '12345',
   ])('leaves alone: %s', (t) => expect(tidyTitle(t)).toBe(t));
+
+  it.each([
+    ['Eyewear Rep $23/hr', 23, 23, 'Eyewear Rep'],
+    ['Driver | $25 / HOUR', 25, 25, 'Driver'],
+    ['Behavior Technician | $17.00-$17.33/hr | Queens', 17, 17.33, 'Behavior Technician | Queens'],
+    ['Community Manager - $22 to $25 per hour', 22, 25, 'Community Manager'],
+    ['Sales Rep ($80k-$120k)', 80_000, 120_000, 'Sales Rep'],
+    ['Dockworker, Freight - $22.00', 22, 22, 'Dockworker, Freight'],
+    ['Eyewear Rep $23/hr', 18, 20, 'Eyewear Rep $23/hr'],
+    ['Account Executive, $50M+ Accounts', 50, 60, 'Account Executive, $50M+ Accounts'],
+  ])('pay shown beside a title leaves it: %s', (t, min, max, to) => expect(withoutRate(t, { min, max })).toBe(to));
+  it('keeps the pay in a title when none is shown', () => expect(withoutRate('Eyewear Rep $23/hr', null)).toBe('Eyewear Rep $23/hr'));
 });

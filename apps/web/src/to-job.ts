@@ -7,6 +7,7 @@ import { Worker } from 'node:worker_threads';
 import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
+import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
@@ -62,7 +63,7 @@ export function placesShown(posting: IndexedJob): string[] {
   if ((posting.workplace === 'remote' && !towns) || countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
   const title = tidyTitle(posting.title);
   // "Join Our Team in Willingboro, NJ: Part Time Technician" under "All of New York State": the title names the town.
-  const inWords = listed.length < 3 ? cityInWords(title) : '';
+  const inWords = listed.length < 3 ? cityInWords(posting.title) : '';
   if (inWords) return [inWords];
   // "United States" or "Texas" on a job titled "Field Rep - Tulsa, OK".
   const inTitle = listed.length < 3 ? cityInTitle(title) : '';
@@ -94,7 +95,7 @@ export function toJob(posting: IndexedJob, day: string): Job {
   const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
   return {
     id: j.id,
-    title: withoutPlace(title, otherPlaces.length ? '' : place),
+    title: withoutPlace(withoutRate(title, j.pay), otherPlaces.length ? '' : place),
     company: j.company,
     location,
     moreLocations: Math.max(0, j.locations.length - 1),
