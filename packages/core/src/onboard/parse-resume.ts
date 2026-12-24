@@ -647,7 +647,7 @@ function apart(later: FoundDates | null, earlier: FoundDates | null): boolean {
   return months(later.start, false) - months(earlier.end, true) > 12;
 }
 
-const REFERENCES = /^references?(?: are| will be)? (?:available|furnished|provided|given)(?: up)?(?: ?on)? request\.?$/i;
+const REFERENCES = /^references?(?: are| will be)? (?:available|furnished|provided|given)(?: up)?(?: ?on)? request\.?$|^referencias disponibles.*$/i;
 
 /** Indeed's own resumes write "Fresh Mart-Phoenix, AZ" with the dates on the next line: a hyphen between the employer and the city. */
 const EMPLOYER_HYPHEN_CITY = /^(?!(?:Winston|Wilkes)-[^-]*$)(.+?)-((?:(?:Winston|Wilkes)-)?[A-Z][A-Za-z.'’ ]*, [A-Z]{2})$/;

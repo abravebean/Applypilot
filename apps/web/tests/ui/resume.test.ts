@@ -184,6 +184,16 @@ State University, B.S. Biology
     await clean();
   });
 
+  it('reads a resume in Spanish, matches it by English titles and says the PDF stays in Spanish', async () => {
+    const { page, clean } = await open(browser, '/resume/', 'phone');
+    await page.click('summary:has-text("Paste")');
+    await page.fill('#paste', 'Rosa Méndez\nHouston, TX | 555-555-0130 | rosa@example.com\n\nExperiencia laboral\nAyudante de cocina, Restaurante Ejemplo, Houston, TX\nenero 2021 - presente\n- Preparé verduras para 200 platos al día\n\nHabilidades\nTrabajo en equipo\n\nIdiomas\nEspañol, inglés');
+    await page.click('#use-text');
+    expect(await page.locator('textarea[name="titles"]').inputValue()).toBe('Kitchen Helper');
+    expect(await page.locator('#review').innerText()).toMatch(/Tu currículum está en español/);
+    await clean();
+  });
+
   it('tailors a one-page PDF from the resume\'s own lines', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);

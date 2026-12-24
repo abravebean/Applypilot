@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Resumes in Spanish**: "Experiencia laboral", "enero 2021 - presente" and "Ayudante de cocina" are read now, and you see the matching jobs in English (kitchen helper). Before, nothing was found.
+- **New nurses**: with an RN or LPN license, nurse jobs come up even if you have only worked as an aide so far.
+- **Front-end developers** no longer get web designer jobs near the top.
 - **First job? You can start**: with no jobs on your resume, tap work you'd like (cashier, server, stocker...) to see matches, and get a one-page resume and letter from your education, skills and activities. Before, the page stopped you.
 - **Changing careers, part two**: when your resume says you want new work, jobs like your old one start turned off. One tap turns them back on.
 - **"SGT" isn't a first name**: a rank before your name stays off forms and letters.
