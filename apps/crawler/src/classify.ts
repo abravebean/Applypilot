@@ -203,6 +203,18 @@ const REST_RULES: Array<[Field, RegExp]> = [
   ['operations', /\b(materials? management|service center|location manager|hub specialist|land (?:solutions|agent)|right of way)\b/i],
   ['education', /\b(day ?care|program aide?|tchr|para i|campus ambassador|sports official|scout)\b/i],
   ['data', /\b(language (evaluator|specialist)|bilingual project contributor|field interviewer|reporting specialist)\b/i],
+  // Read by eye from 130 jobs the rules above left out (DECISIONS 223).
+  ['healthcare', /\b(dosimetrist|mammographer|otolaryngologist|gynecologist|steriliz\w* tech\w*|cath lab|cv tech|multimodality tech|precertification|(pro(fessional)? fee|facility) coder|(facility|medical|inpatient|outpatient) coding|coder|lmt|advanced provider|peer recovery|dsa|day (support|treatment)|companion|licensed md)\b/i],
+  ['science', /\b(microbiolog\w*|micro tech|specimen prep)\b/i],
+  ['software', /\b(devsecops|scrum (leader|master)|applications? team lead|mobile application|aws|head of cloud|ai evangelist)\b/i],
+  ['it', /\b(network (and|&) systems|corp(orate)? it|enterprise service management|manager,? applications)\b/i],
+  ['security', /\b(ciso|constable|armorer)\b/i],
+  ['hospitality', /\b(dual rate|poker|vlt|group fitness|cafeteria|park attractions|tour crew|(cart|range) attendant|video lottery)\b/i],
+  ['trades', /\b((diesel|sheet metal|plumbing) apprentice|apprentice|screen printer|irrigation|traffic signal|warehouseperson|cleaning specialist|lot specialist|boat paint|pattern maker|obrero|move management|inspection manager)\b/i],
+  ['sales', /\b(sales(man|woman|person)|car salesman|vice president of franchise|affiliates|broker)\b/i],
+  ['finance', /\b(treasurer|commercial banking|mergers (&|and) acquisitions|m&a|impact investing|annuities|cas manager|taxation|transaction management|branch experience)\b/i],
+  ['marketing', /\b(creative services|video director|digital intern|outreach manager)\b/i],
+  ['operations', /\b(logistician|plant director|chapter director|organizational effectiveness)\b/i],
 ];
 
 /** "Truck Drivers", "Real Estate Agents Wanted" → one of each, so the rules (written for one person) know them. */
@@ -215,6 +227,8 @@ export function coreRole(title: string): string {
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  // An apprentice technician or inspector learns a trade ("Substation Technician Apprentice"); one in a pharmacy, a lab or IT doesn't.
+  ['trades', /^(?!.*\b(engineering|it|network|help ?desk|computer|pharmacy|lab(oratory)?|medical|dental|veterinary|surgical|optic\w*|vet|nail|lash|behavio\w*|x-?ray|radiolog\w*|eeg|patient|data|quality|sound|audio)\b)(?=.*\bapprentice\b).*\b(technician|electrical|inspector|mechanical)\b/i],
   ['healthcare', /\b(front desk|receptionist)\b.*\b(endodont\w*|periodont\w*|orthodont\w*|pediatric\w*|dental|medical|dermatolog\w*|physical therapy)\b/i],
   ['finance', /\banalyst,? accounts? (payable|receivable)\b/i],
   // "Insurance Defense Attorney", "Non-Credit Lecturer", "Lab Analyst": the profession, not the topic before it.
@@ -334,22 +348,25 @@ const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|profe
 /** A grade after the role ("Engineer 3"). Not a shop, a shift or ages ("Store 5", "Shift 3", "K-5", "1:1"). */
 const graded = (title: string, digits: string) =>
   !/\b(mid|entry)[- ]level\b|\bbeginner\b/i.test(title) &&
-  [title, coreRole(title)].some((t) => new RegExp(`(?<=[\\p{L})] )(?<!\\b(site|shift|store|unit|building|location|route|zone|district|area|grade|floor|room|station|region|terminal|phase|team|ages?|post|line|bay|plant|camp|pool|language) )[${digits}]$`, 'iu').test(t.trim()));
+  [title, coreRole(title)].some((t) => new RegExp(`(?<=[\\p{L})] )(?<!\\b(site|shift|store|unit|building|location|route|zone|district|area|grade|floor|room|station|region|terminal|phase|team|ages?|post|line|bay|plant|camp|pool|language|plaza|building|suite|floor) )[${digits}]$`, 'iu').test(t.trim()));
+
+/** The unit's level of care, not the nurse's: "RN, NICU Level 4", "Level II Trauma Center". */
+const UNIT_LEVEL = /\b(?:nicu|neonatal|nursery|intensive care unit|icu|trauma(?: center)?),? (?:level (?:[1-4]|iv|i{1,3}))\b|\blevel (?:[1-4]|iv|i{1,3}) (?:nicu|neonatal|nursery|trauma)\b/gi;
 
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank.
-  const title = (RECRUITS_EARLY.test(full) ? full.replace(RECRUITS_EARLY, ' recruiter ') : full).replace(/\blead (gen(eration)?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ');
-  if (/\b(interns?(hips?)?|co-?ops?|apprentice(ship)?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
+  const title = (RECRUITS_EARLY.test(full) ? full.replace(RECRUITS_EARLY, ' recruiter ') : full).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ');
+  if (/\b(interns?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
   if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
   if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
   if (/\b(associate|assistant|deputy) general counsel\b/i.test(title)) return 'senior';
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
-  if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
+  if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
   if (!/\bnew grad/i.test(title) && /\bassociate (veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor)\b/i.test(title)) return 'mid';
-  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
+  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }
 

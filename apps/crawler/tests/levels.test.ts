@@ -12,9 +12,15 @@ describe('level from the title', () => {
     ['Elementary Assistant Principal', 'lead'], ['High School Principal', 'lead'], ['Principal Engineer', 'senior'],
     ['Postdoctoral Fellow', 'mid'], ['Retail Sales Expert', 'mid'], ['Subject Matter Expert', 'senior'],
     ['Associate Veterinarian', 'mid'], ['New Grad Associate Veterinarian', 'entry'], ['Warehouse Associate', 'entry'],
-    ['Medical Assistant Apprenticeship', 'intern'], ['Internship Coordinator', 'mid'],
+    ['Medical Assistant Apprenticeship', 'entry'], ['Apprentice Electrician', 'entry'], ['Internship/Apprenticeship, Welding', 'intern'], ['Registered Nurse (RN), Inpatient - NICU Level 4', 'mid'], ['Clinical Nurse Level 4', 'senior'], ['Lead Generator', 'mid'],
+    ['Patient Care Representative - Family Care Plaza 4', 'mid'], ['Guest Environment Expert - Turndown', 'mid'], ['Internship Coordinator', 'mid'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 });
+
+it.each([
+  ['Registered Mammographer - Casual', 'healthcare'], ['Senior Professional Fee Coder-Remote', 'healthcare'], ['Dual Rate Supervisor, Full-Time', 'hospitality'], ['Microbiologist, EM', 'science'], ['Field CISO', 'security'],
+  ['New Car Salesman', 'sales'], ['Global Treasurer', 'finance'], ['Traffic Signal Worker', 'trades'], ['Head of DevSecOps', 'software'], ['Logistician', 'operations'], ['Sports Director', 'other'],
+])('%s is under %s, not Other by mistake', (title, field) => expect(fieldOf(title)).toBe(field));
 
 describe('"contract" as a kind of employment is not law', () => {
   it.each([

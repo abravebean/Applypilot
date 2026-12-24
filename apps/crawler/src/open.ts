@@ -7,9 +7,9 @@
 const POOL_TITLE =
   /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b/i;
 
-/** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary". */
+/** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary"; and what is no job at all: a scholarship, a seat on a city's "Trails Advisory Committee". */
 const TAKEN_TITLE =
-  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
+  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
 
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;

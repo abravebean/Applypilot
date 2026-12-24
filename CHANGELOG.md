@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Apprentice jobs are entry level**: "Apprentice Electrician" was listed as an internship.
+- **One job, one row**: a job posted by both a parent company and its own clinic or school (Upstream Rehabilitation and Results Physiotherapy) shows once.
+- **Fewer jobs under "Other"**: medical coders, microbiologists, casino supervisors, car salesmen, treasurers and more are in their own category. Scholarships and seats on a city's advisory committee are gone.
+- **Fresher jobs**: the reading of job boards was starting 6 to 10 hours late. It now starts on time, about twice a day.
 - **Pay means what the posting says**: "Earn up to $100 per hour" shows as "Up to $100/hr" and "starting at $22" as "From $22/hr", on about 3,500 jobs. Loan repayment, stipends and allowances no longer show as pay, and pay written as "Minimum Salary: 60,000 Maximum Salary: 85,000" is now read.
 - **Real employer names**: about 7,000 jobs listed under initials or a page's name ("RSC", "EHC", "Candidate Experience Site") now say Chili's & Maggiano's, Encompass Health, Goldman Sachs and so on.
 - **Taken jobs are gone**: titles that say "candidate under consideration", "closed to new applicants" or "on hold".

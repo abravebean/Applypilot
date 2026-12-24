@@ -27,6 +27,8 @@ describe('postings that are not a job to get now', () => {
     ['Coordinator, Climate and Culture (Qualified Candidate Under Consideration)', ''],
     ['Office Manager [closed to new applicants]', ''],
     ['Welder - ON HOLD', ''],
+    ['2027 Technical Scholarship', ''],
+    ['Recreational Trails Advisory Committee', ''],
     ['Assistant Principal Pool - Secondary', ''],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
@@ -37,6 +39,8 @@ describe('postings that are not a job to get now', () => {
     ['Pharmacist for Closed Door Pharmacy', ''],
     ['Research Intern, Closed-Loop RL', ''],
     ['Pool Attendant', ''],
+    ['Scholarship Coordinator', ''],
+    ['Advisory Board Consultant', ''],
     ['Nurse Manager, Resource Pool', ''],
     ['Account Executive', 'Success in this role is defined by your ability to build a pipeline. This is a pipeline generation role.'],
     ['Data Engineer', 'This position is responsible for our data pipeline and future opportunities to grow.'],

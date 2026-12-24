@@ -19,7 +19,7 @@ There is no server and no database, so there's nothing to pay for and no persona
 2. **Push this code** to it (`git push origin main`).
 3. **Turn on Pages**: *Settings → Pages → Build and deployment → Source: GitHub Actions*.
 4. **Run it**: *Actions → Crawl → Run workflow*. It reads the boards for up to 4 hours, then starts *Jobs site*,
-   which builds and publishes; after that it runs by itself twice a day, at 6:17 p.m. and 2:17 a.m. Mountain.
+   which builds and publishes; after that it runs by itself about twice a day.
 5. The site appears at `https://abravebean.github.io/Applypilot/` (or at your own domain, below).
    It lives at **https://applypilot.kevinvtran.dev** since Dec 11 2026.
 
