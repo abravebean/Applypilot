@@ -50,6 +50,7 @@ import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
 import { onSwipe } from './swipe.ts';
 import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
+import { SEND_BUTTON_SHORT, sendList } from './send-list.ts';
 import { boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
@@ -692,7 +693,7 @@ noteEl.hidden = true;
 rowsEl.closest('section')!.append(noteEl);
 /** After a star is pressed: how many jobs are saved, and the way to apply to them one after another. */
 const pickedEl = document.createElement('div');
-pickedEl.className = 'step-bar';
+pickedEl.className = 'step-bar picked';
 pickedEl.setAttribute('role', 'status');
 pickedEl.hidden = true;
 rowsEl.closest('section')!.append(pickedEl);
@@ -705,9 +706,14 @@ const savedIds = () =>
 function drawPicked() {
   const n = savedIds().length;
   pickedEl.hidden = !n;
-  pickedEl.innerHTML = `<strong>★ ${fmt(n)} saved</strong> <button type="button" class="btn solid sm" data-start-list>${n === 1 ? 'Apply now' : 'Apply one by one'}</button>`;
+  pickedEl.innerHTML = `<strong>★ ${fmt(n)} saved</strong> <button type="button" class="btn solid sm" data-start-list>${n === 1 ? 'Apply now' : 'Apply one by one'}</button> ${SEND_BUTTON_SHORT}<span class="small" data-sent></span>`;
 }
 pickedEl.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-send-list]'))
+    return void sendList(base, savedIds()).then((said) => {
+      const at = pickedEl.querySelector('[data-sent]');
+      if (at) at.textContent = said;
+    });
   if (!(e.target as HTMLElement).closest('[data-start-list]')) return;
   const list = newApplyList(savedIds());
   if (list.ids[0] && setApplyList(list)) location.href = `${base}job/?id=${list.ids[0]}`;
