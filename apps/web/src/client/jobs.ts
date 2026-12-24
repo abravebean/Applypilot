@@ -1,6 +1,7 @@
 import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
 import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { isSure, readNearMe, readPlain } from '../plain-search.ts';
+import { bigEmployer } from '../elsewhere.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
 import {
@@ -20,7 +21,9 @@ import {
   filtersToQuery,
   KIND_LABELS,
   LEVEL_LABELS,
+  employerKey,
   matches,
+  nameKey,
   placesFor,
   skillsFoundBy,
   stateNamed,
@@ -399,6 +402,7 @@ function apply(pushUrl: boolean) {
   syncControls();
   renderRows();
   renderQuick();
+  renderElsewhere();
   renderPlain();
   if (pushUrl) {
     history.replaceState(null, '', filtersToQuery(f));
@@ -599,6 +603,19 @@ const plainEl = document.createElement('div');
 plainEl.className = 'plain small';
 plainEl.setAttribute('role', 'status');
 form.after(plainEl);
+/** "Walmart": a big employer whose jobs aren't here gets its own careers page. */
+const elsewhereEl = document.createElement('p');
+elsewhereEl.className = 'elsewhere small';
+elsewhereEl.setAttribute('role', 'status');
+plainEl.after(elsewhereEl);
+let employersHere: Set<string> | undefined;
+function renderElsewhere() {
+  const big = f.q && !f.company && !newestIn ? bigEmployer(f.q, nameKey) : null;
+  // Once the whole list is in: an employer that is listed after all needs no pointer elsewhere.
+  if (big) employersHere ??= new Set(jobs.map((j) => employerKey(j.company)));
+  const show = big && !employersHere!.has(nameKey(big.name)) ? big : null;
+  elsewhereEl.innerHTML = show ? `Jobs at ${esc(show.name)} aren’t listed here. <a href="${esc(show.url)}" target="_blank" rel="noopener">See its careers page ↗</a>` : '';
+}
 /** Words of the listed titles and companies, for putting a misspelled search right. Read the first time a search finds nothing. */
 let titleWords: Promise<Map<string, number>> | null = null;
 async function readTitleWords() {
@@ -640,7 +657,7 @@ function renderPlain() {
       plainEl.innerHTML = `Reading “${esc(readFrom.typed)}” as filters. <button type="button" class="linkish" data-words>Search the words instead</button>`;
       return;
     }
-    if (f.q && !current.length && !newestIn) void offerRespell(f.q);
+    if (f.q && !current.length && !newestIn && !elsewhereEl.firstChild) void offerRespell(f.q);
     return;
   }
   if (p.within && !cities) void readCitiesOnce().then((ok) => ok && renderPlain());

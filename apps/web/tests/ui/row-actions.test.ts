@@ -126,6 +126,23 @@ describe('a sentence in the search box', () => {
     await expect.poll(() => count(page)).toBe(1);
     expect(await page.inputValue('#q')).toBe('accountant');
     expect(await page.locator('[data-plain]').count()).toBe(0);
+    expect(await page.locator('.elsewhere a').count()).toBe(0);
+    await clean();
+  });
+
+  it('a big employer whose jobs aren’t here gets its own careers page', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    await page.fill('#q', 'walmart cashier');
+    await page.press('#q', 'Enter');
+    const note = page.locator('.elsewhere');
+    await expect.poll(() => note.textContent()).toBe('Jobs at Walmart aren’t listed here. See its careers page ↗');
+    expect(await note.locator('a').getAttribute('href')).toBe('https://careers.walmart.com/');
+    expect(await overflowsX(page)).toBe(false);
+    expect(await a11y(page)).toEqual([]);
+    await page.fill('#q', '');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => note.textContent()).toBe('');
     await clean();
   });
 });
