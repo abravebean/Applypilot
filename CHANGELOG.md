@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **ZIP codes work**: type yours in quick start, "Where do you want to work?", the City filter or after a job ("nurse 75201") to see jobs within 25 miles.
+- **"Anything" or "not sure" shows every job** instead of none.
+- **Companies with US jobs come first** on the Companies page; ones hiring only in other countries say "abroad".
+- **"School counselor" finds school counselors**, not after-school child care, and "techador" finds roofers.
 - **About 45,000 more US jobs**: a longer read of the job boards reached thousands of companies that were still waiting.
 - **Fewer repeats**: about 800 jobs that showed twice show once, such as one job posted for each country, or by a clinic and its parent company.
 - **Skills stay in one piece**: "NetSuite: 5 years" and "Proficient in Excel, Word, and PowerPoint" are no longer cut up in your new resume.

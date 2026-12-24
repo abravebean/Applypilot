@@ -25,8 +25,8 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
 /** Companies on the companies page before "Show more": the page held all 28,000 at once, 5 MB that froze a phone. */
 export const COMPANIES_AT_ONCE = 200;
 /** A row of the companies page. */
-export const companyRowHtml = ([name, jobs]: readonly [string, number], base: string): string =>
-  `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}</span></li>`;
+export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string): string =>
+  `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
 
 export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; why?: string }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
   const pay = formatPay(j.pay);

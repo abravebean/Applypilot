@@ -3,7 +3,7 @@
 import { COMPANIES_AT_ONCE, companyRowHtml } from '../render.ts';
 import { boot } from './local.ts';
 
-type Company = readonly [name: string, jobs: number];
+type Company = readonly [name: string, jobs: number, abroad?: 1];
 const { base } = boot();
 const q = document.querySelector<HTMLInputElement>('#cq')!;
 const list = document.querySelector<HTMLUListElement>('#company-list')!;

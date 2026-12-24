@@ -16,6 +16,10 @@ const HIRING_NOW = / (?:(?:now|urgently|immediately|currently|actively) hiring|h
 const TEENS = / (?:(?:my |a |your )?(?:very )?first(?:[- ]time)?(?= jobs? )|for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** "Anything", "any job", "not sure": every job, not a job called that. */
+export const isAnyJob = (text: string): boolean =>
+  /^(?:(?:just |literally )?any(?:thing|where)?(?: (?:kind|type) of)?(?: (?:jobs?|work|position|thing))?|all(?: jobs)?|everything|jobs?|work|whatever|idk|i (?:don'?t|do not) know|(?:i'?m )?not sure(?: yet)?|no preference|open to anything|n\/?a|none|cualquier(?:a| cosa| trabajo)?|lo que sea|trabajos?)[.!?]*$/i.test(text.replace(/’/g, "'").trim());
+
 /** Without the words that only hold a sentence together. */
 const searchWords = (t: string): string =>
   ` ${t.trim()} `

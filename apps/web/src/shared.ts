@@ -4,7 +4,7 @@
  */
 import { titlesFor, withNames } from './everyday.ts';
 import { englishFor, SPANISH_SMALL } from './spanish.ts';
-import { otherQuality } from './quality.ts';
+import { otherMeaning } from './twins.ts';
 import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
@@ -628,7 +628,7 @@ function readQuery(q: string): Query {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherQuality(q), words: qw, skills, without, found: new WeakMap() };
+  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherMeaning(q), words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, 1)];
   return read;
 }
@@ -861,7 +861,8 @@ const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, 
  * US only: a place without a US state that isn't a listed city gives nothing.
  */
 export function placesFor(text: string, known: Iterable<string>): string[] {
-  const t = text.replace(/\b(united states( of america)?|usa|u\.s\.a?\.?|us)\s*$/i, '').replace(/[\s,]+$/, '').trim();
+  // A resume's own line often ends in the ZIP code: "Dallas, TX 75201".
+  const t = text.replace(/(?<=[a-z][\s,]+)\d{5}(?:-\d{4})?\s*$/i, '').replace(/\b(united states( of america)?|usa|u\.s\.a?\.?|us)\s*$/i, '').replace(/[\s,]+$/, '').trim();
   if (!t) return [];
   const all = [...known];
   // State at the end: a full name ("New York") or a two-letter code.

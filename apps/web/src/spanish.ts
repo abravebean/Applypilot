@@ -19,7 +19,7 @@ const WORDS: Record<string, string[]> = {
   'guardia guardias': ['security guard', 'security officer', 'guard'], seguridad: ['security'], servicio: ['service'], 'cliente clientes': ['customer', 'client'], 'traductor traductora': ['translator'], interprete: ['interpreter'],
   'peluquero peluquera estilista': ['stylist', 'barber'], 'costurera costurero': ['sewing', 'seamstress'], 'bilingue bilingues': ['bilingual', 'spanish'], espanol: ['spanish', 'bilingual'],
   cuidado: ['care ', 'caregiver', 'childcare'], 'ninos ninas nino nina': ['child', 'kids', 'nanny', 'preschool', 'daycare'], 'ancianos ancianas mayores': ['caregiver', 'senior', 'elder', 'home care', 'home health aide'],
-  'casa casas': ['house', 'home', 'residential'], 'noche noches nocturno nocturna': ['night', 'overnight'], 'maquina maquinas maquinaria': ['machine'], 'mudanza mudanzas': ['mover', 'moving'], 'techador techadores techos': ['roof'],
+  'casa casas': ['house', 'home', 'residential'], 'noche noches nocturno nocturna': ['night', 'overnight'], 'maquina maquinas maquinaria': ['machine'], 'mudanza mudanzas': ['mover', 'moving'], 'techador techadores techos': ['roofer', 'roofing technician', 'roofing installer', 'roofing laborer', 'roofing helper', 'roofing foreman', 'roof technician', 'roofing service technician'],
   lavanderia: ['laundry'], 'barbero barbera': ['barber'], supermercado: ['grocery', 'supermarket'], 'mensajero mensajera': ['courier'],
 };
 const ENGLISH = new Map(Object.entries(WORDS).flatMap(([es, en]) => es.split(' ').map((w) => [w, en] as const)));

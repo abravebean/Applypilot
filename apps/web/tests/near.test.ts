@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cityKey, milesBetween, readCities, spotOf, type CityFile } from '../src/near.ts';
+import { cityKey, milesBetween, readCities, spotOf, type CityFile, cityOfZip, zipIn } from '../src/near.ts';
 import { rowHtml } from '../src/render.ts';
 import { readPlain } from '../src/plain-search.ts';
 import { DEFAULT_FILTERS, facetCounts, filtersFromQuery, foundNear, filtersToQuery, matches, useCities, type Filters, type Job } from '../src/shared.ts';
@@ -69,5 +69,22 @@ describe('jobs within a distance of a city', () => {
     expect(readPlain('nurse near dallas', places)).toEqual({ q: 'nurse', places: ['Dallas, TX'], within: 25 });
     expect(readPlain('nurse in dallas', places)).toEqual({ q: 'nurse', places: ['Dallas, TX'] });
     expect(readPlain('cook jobs within 30 miles of austin tx', places)).toEqual({ q: 'cook', places: ['Austin, TX'], within: 50 });
+  });
+});
+
+describe('ZIP codes', () => {
+  const zips = JSON.parse(readFileSync(new URL('../data/us-zips.json', import.meta.url), 'utf8')) as CityFile;
+  it.each([['75201', 'dallas', 'TX'], ['10001', 'new york', 'NY'], ['90210', 'beverly hills', 'CA'], ['33602', 'tampa', 'FL'], ['63101', 'saint louis', 'MO'], ['02108', 'boston', 'MA'], ['99501', 'anchorage', 'AK']])('%s is %s, %s', (zip, city, state) => {
+    expect(cityOfZip(zips, zip)).toEqual([city, state]);
+    expect(spotOf(spots, `${city}, ${state}`)).toBeDefined();
+  });
+  it('a number that is no ZIP code is nowhere', () => {
+    for (const n of ['50000', '00000', '99999', '100000']) expect([n, cityOfZip(zips, n)]).toEqual([n, null]);
+  });
+  it('is read from the end of a search, never from the middle or a longer number', () => {
+    expect(zipIn('75201')).toEqual({ zip: '75201', rest: '' });
+    expect(zipIn('warehouse jobs near 75201')).toEqual({ zip: '75201', rest: 'warehouse jobs' });
+    expect(zipIn('nurse zip code 75201-1234')).toEqual({ zip: '75201', rest: 'nurse' });
+    for (const t of ['over $75201', '75201 warehouse', 'warehouse 752011', 'job id a75201']) expect([t, zipIn(t)]).toEqual([t, null]);
   });
 });

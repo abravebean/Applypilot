@@ -41,3 +41,19 @@ export function milesBetween(a: Spot, b: Spot): number {
   const h = Math.sin(((b[0] - a[0]) * RAD) / 2) ** 2 + Math.cos(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.sin(((b[1] - a[1]) * RAD) / 2) ** 2;
   return 7918 * Math.asin(Math.sqrt(h));
 }
+
+/** The city of a ZIP code (data/us-zips.json, served whole as data/zips.json): "dallas", "TX"; null for one that isn't used. */
+export function cityOfZip(file: CityFile, zip: string): [city: string, state: string] | null {
+  for (const [state, cities] of Object.entries(file)) {
+    for (const c of cities.split(';')) {
+      const [city, codes] = c.split(',') as [string, string];
+      if (codes.split(' ').some((run) => zip >= run.slice(0, 5) && zip <= run.slice(-5))) return [city, state];
+    }
+  }
+  return null;
+}
+/** A ZIP code on its own, or at the end of a search ("warehouse near 75201"), and the words before it. */
+export function zipIn(text: string): { zip: string; rest: string } | null {
+  const m = /^(.*?)(?:(?:^|\s)(?:near|in|around|by|en|cerca de))?(?:(?:^|\s)zip(?: code)?)?(?:^|\s)(\d{5})(?:-\d{4})?$/i.exec(text.trim());
+  return m ? { zip: m[2]!, rest: m[1]!.trim() } : null;
+}
