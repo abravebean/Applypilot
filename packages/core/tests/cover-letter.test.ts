@@ -54,6 +54,13 @@ describe('cover letter', () => {
     expect(letter.text.split(/\s+/).length).toBeLessThan(70);
   });
 
+  it('a fuller line goes before one of three or four words, and a role with only short lines keeps its first', () => {
+    const [nurse, barista] = resume.experience;
+    const role = (r: typeof nurse, texts: string[]) => ({ ...r!, bullets: texts.map((text, i) => ({ ...r!.bullets[0]!, id: `x${i}`, text })) });
+    const made = writeCoverLetter({ ...resume, experience: [role(nurse, ['Chart in Epic', 'Triage 40 patients a shift', 'Train 10 new nurses a year']), role(barista, ['Loaded trucks', 'Made coffee'])] }, { company: 'Hope Health', title: 'Nurse' });
+    expect(made.body.split('\n').filter((l) => l.startsWith('- '))).toEqual(['- Triage 40 patients a shift (Hope Hospital)', '- Loaded trucks (Barista)']);
+  });
+
   it('signs with the resume’s own name and contact details; the body has no greeting or sign-off', () => {
     expect(letter.text).toContain('Sincerely,\nMaria Lopez\nmaria@example.com · 214-555-0100');
     expect(letter.body).not.toMatch(/Dear|Sincerely/);

@@ -30,7 +30,7 @@ beforeAll(async () => {
   out = await mkdtemp(join(tmpdir(), 'notext-out-'));
   const store = new FileStore(state);
   await store.init();
-  const seed = { ats: 'greenhouse' as const, slug: 'bare', name: 'Bare Co' };
+  const seed = { ats: 'greenhouse' as const, slug: 'bare', name: 'Bare Co Careers' };
   const mk = (id: string, title: string, description: string) => ({ sourceJobId: id, title, locations: ['Austin, TX'], description, url: `https://example.com/${id}`, postedAt: `${today}T00:00:00Z` });
   const postings = [mk('t1', 'QA Engineer', 'Requirements:\n- Playwright and SQL\n- 2+ years testing'), mk('t2', 'Test Engineer Python', '')];
   const { company, jobs } = indexPostings(seed, { postings }, null, today);
@@ -62,6 +62,10 @@ const job = (over: Partial<Job> = {}): Job => ({
 const profile: MatchProfile = { v: 1, titles: ['QA Engineer'], skillItems: ['Python', 'SQL'], skills: ['python', 'sql'], years: 2, states: [], remoteOk: true };
 
 describe('jobs without a description', () => {
+  it('the site shows the employer’s own name, not its job board’s', async () => {
+    expect(JSON.parse(await readFile(join(out, 'data/index.json'), 'utf8')).companies).toEqual(['Bare Co']);
+  });
+
   it('the flag survives the index and marks only description-less jobs', () => {
     const back = decodeIndex(JSON.parse(JSON.stringify(encodeIndex([job({ flags: FLAG.noText }), job({ id: 'other0000000000' })], today))));
     expect(lacksText(back[0]!)).toBe(true);

@@ -18,6 +18,7 @@ import { FileStore, liveJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/c
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { nameCompanies } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, moreHtml, rowHtml } from './render.ts';
 import { landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
@@ -89,7 +90,10 @@ const hiddenJobs = new Set(exclusions.jobs);
 const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
 // Board placeholders ("Default Job Template", "General Application") are not jobs.
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
-const indexed = dedupeJobs(all.filter((j) => !isPlaceholder(j.title)));
+// Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
+const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
+const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
+const indexed = dedupeJobs(named);
 const read = await toJobs(indexed, today);
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
 const newest = newestDays(read.filter((j) => j.country !== 'intl'), today);
@@ -103,7 +107,7 @@ const usedLogos = new Set<string>();
   const known: Record<string, { file: string | null }> = existsSync(logoIndex) ? JSON.parse(readFileSync(logoIndex, 'utf8')) : {};
   const used = usedLogos;
   for (const j of jobs) {
-    const file = known[j.company]?.file;
+    const file = (known[j.company] ?? known[boardName.get(j.id) ?? ''])?.file;
     if (file && /^[0-9a-f]{16}\.(png|jpg|webp|gif)$/.test(file) && existsSync(join(logoDir, file))) {
       j.logo = file;
       used.add(file);
