@@ -61,6 +61,7 @@ describe('fill payload sent to the page', () => {
     expect(p.resume?.name).toBe('Maria_Lopez_Resume.pdf');
     expect((await PDFDocument.load(fromBase64(p.resume!.base64))).getPageCount()).toBe(1);
     expect(p.coverLetter?.text).toContain('Dear Denver Health Hiring Team');
+    expect(p.coverLetter?.why).toMatch(/^I’d like to work at Denver Health/);
     expect(JSON.parse(JSON.stringify(p))).toEqual(p);
   });
 

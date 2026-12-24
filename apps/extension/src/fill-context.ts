@@ -3,6 +3,7 @@ import { postingKey } from '@applypilot/core/apply/application-id.ts';
 import type { RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import type { SourceName } from '@applypilot/core/discovery/types.ts';
 import { coverLetterFileName, writeCoverLetter } from '@applypilot/core/tailoring/cover-letter.ts';
+import { writeWhyHere } from '@applypilot/core/tailoring/why-here.ts';
 import { renderCoverLetterPdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { getConfig } from './profile.ts';
 import { getApplications, getJobs, KEYS, type KV, type StoredJob } from './store.ts';
@@ -80,7 +81,7 @@ export type FillPayload =
       job: { id: string; title: string; company: string; places: string[] } | null;
       appliedAt: string | null;
       resume: PayloadFile | null;
-      coverLetter: { text: string; body: string; file: PayloadFile } | null;
+      coverLetter: { text: string; body: string; why?: string; file: PayloadFile } | null;
       /** Answers they asked to keep, from questions setup doesn't cover. */
       remembered?: RememberedAnswers;
     };
@@ -153,9 +154,11 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
     if (r.ok && r.pdf) {
       const name = config.profile.display_name;
       resume = { name: resumeFileName(name), base64: toBase64(r.pdf) };
-      const letter = writeCoverLetter(r.resume, { ...job, description: job.descriptionText });
+      const about = { ...job, description: job.descriptionText };
+      const letter = writeCoverLetter(r.resume, about);
+      const why = writeWhyHere(r.resume, about);
       const pdf = await renderCoverLetterPdf(letter, name);
-      coverLetter = { ...letter, file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };
+      coverLetter = { ...letter, ...(why ? { why } : {}), file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };
     }
   }
   if (!resume && made && formOfPosting(made.url, pageUrl)) resume = { name: made.name, base64: made.base64 };

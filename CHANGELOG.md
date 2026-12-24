@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **“Why do you want to work here?”**: the apply kit now writes a short answer for each job, from your resume and the posting only. Copy it, or change it first. Fill uses it when a form requires that question.
 - **Fill does long forms page by page**: on Workday and other forms with several pages, press Fill once. Each time you press Next, the new page is filled too. You still sign in, press Next and press Submit.
 - **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
 - **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aboutOf, companyFacts, manyOld, manyReposted, peopleOf, similarCompanies, usualPay } from '../src/company.ts';
+import { aboutOf } from '@applypilot/core/ranking/about-company.ts';
+import { companyFacts, manyOld, manyReposted, peopleOf, similarCompanies, usualPay } from '../src/company.ts';
 import { companyPackOf, FLAG, type Job } from '../src/shared.ts';
 
 let n = 0;
