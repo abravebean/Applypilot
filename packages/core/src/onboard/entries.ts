@@ -79,7 +79,7 @@ const ENDS_WITH_REMOTE = /^(.+?)\s*\((remote|hybrid)\)$/i;
 const ENDS_WITH_BRACKET = /^(.+?)\s*\(([^()]+)\)$/;
 const RUNS_INTO_CITY = /\s([A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+)*,\s*[A-Z]{2})$/;
 // "Registered Nurse, ER" and "Acme Corp Austin, TX" have the shape of "San Francisco, CA" but are not cities.
-const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(',')[0]!);
+export const isCity = (s: string) => IS_CITY.test(s) && !looksLikeTitle(s) && !EMPLOYER_WORD.test(s.split(',')[0]!);
 
 export function splitParts(s: string): string[] {
   // "Blue Bottle Coffee / Oakland, CA / Mar 2021": a slash is a separator only when a city stands between slashes ("Server / Bartender" is one title).

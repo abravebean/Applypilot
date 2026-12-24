@@ -1,7 +1,7 @@
 import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
-import { COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts } from './entries.ts';
+import { isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
 
@@ -71,6 +71,11 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   const flush = () => {
     const biggest = (ls: PdfLine[]) => Math.max(0, ...ls.map((l) => l.size));
     const columns = !lines.length && biggest(right) > biggest(left) ? [right, left] : [left, right];
+    // A phone and email at the top of a sidebar with no heading over them belong with the name, not after the last job.
+    const headed = right.findIndex((l) => headingOf(l) !== null);
+    const start = left.findIndex((l) => headingOf(l) !== null);
+    const contact = columns[0] === left && start >= 0 && headed > 0 && right.slice(0, headed).some((l) => EMAIL.test(l.text) || PHONE.test(l.text)) ? right.splice(0, headed) : [];
+    if (contact.length) lines.push(...joined(left.splice(0, start)), ...contact.map(({ end: _, ...l }) => l));
     lines.push(...columns.flatMap(joined));
     left = [];
     right = [];
@@ -90,7 +95,7 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
       for (const i of items) if (isSpaced(i.str ?? '')) i.str = close(i.str!);
     }
     for (const item of items) {
-      if (item.str) item.str = item.str.replace(ICON, (_, at: number) => (item.str!.slice(0, at).trim() ? ' | ' : ''));
+      if (item.str) item.str = item.str.replace(BAR, '').replace(ICON, (_, at: number) => (item.str!.slice(0, at).trim() ? ' | ' : ''));
       if (!item.str?.trim() || !item.transform) continue;
       const y = Math.round(item.transform[5]! / 2) * 2; // items on one baseline differ by a fraction of a point
       const row = byY.get(y) ?? [];
@@ -98,7 +103,7 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
       byY.set(y, row);
     }
     const ys = [...byY.keys()].sort((a, b) => b - a);
-    const rows = datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys);
+    const rows = notesBeside(datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys), ys);
     // "Education | Skills | Languages" side by side at the foot of the page: each is read whole, after what stands above.
     for (const mark of WINGDINGS) {
       // Older Word PDFs give the bullet as the letter its symbol font draws it from ("§", "Ø"): the same one alone at the start of several lines.
@@ -148,6 +153,9 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
 /** Little pictures beside contact details and dates (an envelope, a pin, a calendar). Icon fonts use the private range; Word's own bullets there stay. */
 const ICON = /(?:[\u{1F000}-\u{1FAFF}\u2302\u2706\u2709\u260E\u260F\u{E000}-\u{F075}\u{F077}-\u{F0A6}\u{F0A9}-\u{F0B6}\u{F0B8}-\u{F0D7}\u{F0D9}-\u{F0FB}\u{F0FD}-\u{F8FF}]\uFE0F?\s*)+/gu;
 
+/** "▌Experience": a bar drawn beside a section name. */
+const BAR = /^\s*[\u2588-\u2590\u2503\u2758-\u275A]+\s*(?=\p{L})/u;
+
 const WINGDINGS = ['§', 'Ø', 'ü', 'Ÿ', '¨', 'v', 'q', 'n', 'l'];
 const MONTH_YEAR = '(?:[A-Z][a-z]{2,8}\\.? \\d{4}|\\d{1,2}/\\d{2,4}|\\d{4})';
 const OPEN_DATES = new RegExp(`^${MONTH_YEAR}\\s*[–—-](?:\\s*[A-Z][a-z]{2,8}\\.?)?$`);
@@ -158,7 +166,7 @@ const REST_OF_DATES = new RegExp(`^(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urren
 function datesWhole(rows: PdfItem[][], ys: number[]): PdfItem[][] {
   rows.forEach((row, i) => {
     const next = rows[i + 1];
-    if (!next || ys[i]! - ys[i + 1]! > 2 * row[0]!.size) return;
+    if (!next || !row.length || ys[i]! - ys[i + 1]! > 2 * row[0]!.size) return;
     row.forEach((r) => {
       if (!OPEN_DATES.test(r.str.trim())) return;
       const k = next.findIndex((x) => Math.abs(x.x - r.x) < 3 && REST_OF_DATES.test(x.str.trim()));
@@ -168,6 +176,54 @@ function datesWhole(rows: PdfItem[][], ys: number[]): PdfItem[][] {
     });
   });
   // A row that held only the end of a date is gone; the rows keep their places in `ys`.
+  for (let i = rows.length - 1; i >= 0; i--) if (!rows[i]!.length) (rows.splice(i, 1), ys.splice(i, 1));
+  return rows;
+}
+
+/**
+ * Jobs with a narrow column to their left: "Mar 2021 – Present" over "Portland, OR", or the employer, the place and the
+ * dates. Its lower lines stand level with the job's points, so they go up to the job's own lines.
+ */
+function notesBeside(rows: PdfItem[][], ys: number[]): PdfItem[][] {
+  const isDates = (r: PdfItem) => DATES_ALONE.test(r.str.trim());
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    const [first, job] = row;
+    if (!first || !job || (!isDates(first) && !breaksAfter(first, job)) || BULLET.test(first.str)) continue;
+    // The lines under it in the column (dates put back together may have taken two), set as close as lines of one paragraph.
+    const notes = [first];
+    let y = ys[i]!;
+    for (let k = i + 1; k < rows.length && y - ys[k]! <= (notes.length === 1 && isDates(first) ? 3 : 1.7) * first.size; k++) {
+      const r = rows[k]![0];
+      if (!r || Math.abs(r.x - first.x) > 3) continue;
+      if (r.x + r.width > job.x - 3 || BULLET.test(r.str)) break;
+      notes.push(r);
+      y = ys[k]!;
+    }
+    // "Cascade Paper" over "Company": one name, when the next word would not have fitted.
+    const wrapped = notes[1];
+    if (wrapped && !isDates(first) && !isDates(wrapped) && !isCity(wrapped.str.trim()) && notes.slice(2).some(isDates) && looksLikeTitle(job.str)) {
+      const word = (wrapped.width / wrapped.str.length) * (wrapped.str.trim().split(' ')[0]!.length + 1);
+      if (first.x + first.width + word > job.x - 2.5 * first.size) {
+        first.str = `${first.str.trim()} ${wrapped.str.trim()}`;
+        notes.splice(1, 1);
+        for (const r of rows.slice(i + 1)) if (r[0] === wrapped) r.shift();
+      }
+    }
+    const lower = notes.slice(1);
+    const place = isDates(first) ? lower.find((r) => isCity(r.str.trim())) : undefined;
+    const up = place ? [place] : !isDates(first) && notes.length <= 4 && lower.some(isDates) && looksLikeTitle(job.str) ? lower : [];
+    if (!up.length) continue;
+    // A place goes after the employer when that has a line of its own under the title.
+    const next = (rows[i + 1] ?? []).filter((r) => !up.includes(r));
+    const under = place && next.length > 0 && Math.abs(next[0]!.x - job.x) < 3 && !BULLET.test(lineOf(next).text) && lineOf(next).text.length <= 60;
+    const to = under ? rows[i + 1]! : row;
+    for (const r of rows.slice(i + 1)) for (const n of up) if (r.includes(n)) r.splice(r.indexOf(n), 1);
+    for (const n of up) {
+      const last = to.at(-1)!;
+      to.push({ ...n, x: last.x + last.width + 3 * n.size });
+    }
+  }
   for (let i = rows.length - 1; i >= 0; i--) if (!rows[i]!.length) (rows.splice(i, 1), ys.splice(i, 1));
   return rows;
 }
@@ -258,8 +314,8 @@ function labelsFirst(rows: PdfItem[][], ys: number[], g: number): PdfLine[] {
 }
 
 const crosses = (r: PdfItem, g: number) => r.x < g && r.x + r.width > g;
-/** A gap wider than about two letters' width is a column break, never a space between words. */
-const breaksAfter = (before: PdfItem, next: PdfItem) => before.width > 0 && next.x - (before.x + before.width) > 1.5 * Math.max(before.size, 6);
+/** A gap wider than the letters are tall (more in a big name, which is often spaced out) is a column break, never a space between words. */
+const breaksAfter = (before: PdfItem, next: PdfItem) => before.width > 0 && next.x - (before.x + before.width) > (before.size > 14 ? 1.5 : 1.1) * Math.max(before.size, 6);
 
 /**
  * Where a two-column page splits: just left of where some lines start, at the place the fewest rows cross, with a
@@ -350,7 +406,7 @@ export function textLines(text: string): ResumeLine[] {
   return text
     .split(/\r?\n/)
     // "📅 Feb 2022", "💼 EXPERIENCE": small pictures in front of words, as a PDF's are read.
-    .map((l) => l.replace(ICON, (_, at: number) => (l.slice(0, at).trim() ? ' | ' : l.slice(0, at))))
+    .map((l) => l.replace(BAR, '').replace(ICON, (_, at: number) => (l.slice(0, at).trim() ? ' | ' : l.slice(0, at))))
     .map((l) => ({ raw: l, text: l.replace(/\s+/g, ' ').trim() }))
     .filter((l) => l.text)
     .map((l) => ({ text: l.text, x: l.raw.search(/\S/) * 4, size: 0, ...withCells(l.raw.trim().split(/\t+\s*|\s{2,}/)) }));
