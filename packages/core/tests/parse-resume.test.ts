@@ -235,3 +235,16 @@ describe('licenses and certifications', () => {
   });
 });
 
+describe('small slips found in Word resumes', () => {
+  it('a zip code above the phone is not its first digit', () => {
+    expect(parseResume(textLines('Sam Rivera\nPortland, OR 97201\n503-555-0161\nsam@example.com\nSKILLS\nExcel')).phone).toBe('503-555-0161');
+    expect(parseResume(textLines('Sam Rivera\n1 503-555-0161 | sam@example.com\nSKILLS\nExcel')).phone).toBe('1 503-555-0161');
+  });
+
+  it('"Title, Employer" with no city: only a name that is plainly a business', () => {
+    const at = (header: string) => roles(`${header}\nMar 2021 - Present\n- Led a team of 24`)[0]!.slice(0, 2);
+    expect(at('Operations Manager, Bright Harbor Foods')).toEqual(['Operations Manager', 'Bright Harbor Foods']);
+    expect(at('Director, Human Services')[1]).toBe('');
+    expect(at('Barista, Boston')[1]).toBe('');
+  });
+});

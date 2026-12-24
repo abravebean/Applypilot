@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More Word resumes read right**: contact details in the page footer or a sidebar are found, hidden text is left out, and a zip code no longer adds a digit to your phone number.
 - **More resume PDFs read right**: one common design (dates in a narrow column) could not be opened at all. Phone and email in a sidebar no longer end up inside a job, and an employer or city to the left of a job goes with it.
 - **Keywords that know two names for one thing**: "PostgreSQL" on your resume counts for "Postgres", and "SOPs" for "standard operating procedures". Each shows once.
 - **Keywords for hands-on jobs**: housekeepers, drivers, cooks and teachers now get the words their jobs really use, like "laundry", "load boards" or "lesson plans".
