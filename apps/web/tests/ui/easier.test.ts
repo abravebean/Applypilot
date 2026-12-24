@@ -1,6 +1,5 @@
 /**
- * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, "new since your
- * last visit", folded filter groups; the job page's summary line and main actions; the resume check's sample
+ * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, folded filter groups; the job page's summary line and main actions; the resume check's sample
  * button and step bar.
  */
 import type { Browser } from 'playwright';
@@ -98,20 +97,6 @@ describe('easier to use', () => {
     await clean();
   });
 
-  it('"new since your last visit" counts jobs posted after the previous visit, and filters to them', async () => {
-    const { page, clean } = await open(browser, '/');
-    // A previous visit long ago (and quiet for hours since), so this visit starts a new one.
-    await page.evaluate(() => localStorage.setItem('ap.visit.v1', JSON.stringify({ prev: null, cur: Date.parse('2000-01-01'), seen: Date.parse('2000-01-01') })));
-    await page.reload();
-    const total = await listReady(page);
-    const chip = page.locator('[data-quick=new]');
-    expect(await chip.textContent()).toMatch(/new since your last visit/);
-    await chip.click();
-    await expect.poll(() => chip.getAttribute('aria-pressed')).toBe('true');
-    expect(Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''))).toBeLessThanOrEqual(total);
-    await clean();
-  });
-
   it('job page: a summary line, Apply as the main button, resume check next to it', async () => {
     const { page, clean } = await open(browser, '/?q=warehouse');
     await listReady(page);
@@ -179,8 +164,8 @@ describe('easier to use', () => {
       const fresh = await shown();
       expect([fresh, all > 3]).toEqual([3, true]);
       expect(new URL(page.url()).searchParams.get('q')).toBe('nurse');
-      expect(await page.locator('[data-quick=new]').textContent()).toContain('new in this search');
-      await page.click('[data-quick=new]');
+      expect(await page.locator('#new-jobs').textContent()).toContain('new in this search');
+      await page.click('[data-new]');
       await expect.poll(shown).toBe(all);
       // Opened once, nothing is new any more.
       await page.goto(`${base()}/?new=1`);

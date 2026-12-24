@@ -10,6 +10,7 @@ import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
 import { appliedIn, restOf, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
+import { reportHtml, setupReport } from './report.ts';
 import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -23,7 +24,7 @@ import type { StoryLength } from '@applypilot/core/tailoring/story.ts';
 import type { Lengths } from '@applypilot/core/tailoring/why-here.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
-const { base, day, ext } = boot();
+const { base, day, ext, report } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -472,11 +473,11 @@ ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This jo
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
 ${kitBox(d)}
-<p class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
+<div class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
-<details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
-${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
+${reportHtml()}
+${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</div>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
@@ -500,7 +501,7 @@ ${checksBox(d)}
 ${atsBox(d)}
 ${keywordsBox(d)}
 ${extensionBox(d)}
-<p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
+<p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
 </aside></div>`;
   showExtension();
   // Back to the list goes back in history when we came from it, so its page and filters are kept.
@@ -515,8 +516,7 @@ ${extensionBox(d)}
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy-answer]');
     if (b) void copyFrom(b, b.dataset['copyAnswer']!);
   });
-  const why = root.querySelector<HTMLSelectElement>('#report-why');
-  why?.addEventListener('change', () => root.querySelector<HTMLAnchorElement>('#report-go')!.href = `${base}feedback/?job=${encodeURIComponent(d.id)}&reason=${why.value}`);
+  setupReport(root, d, base, report ?? '');
   root.querySelector('[data-hide-company]')?.addEventListener('click', (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const hidden = getHiddenCompanies();
