@@ -55,10 +55,10 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432 } as const;
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
-/** livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
+/** checkFirst, bit 25: the posting asks for something worth checking before sharing details or money (core `discovery/scam-signs.ts`). livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
 const MINUTES_SHIFT = 19;
 export const minutesFlag = (minutes: number): number => Math.min(MAX_MINUTES, minutes) << MINUTES_SHIFT;
 export const minutesToApply = (j: { flags?: number }): number => ((j.flags ?? 0) >> MINUTES_SHIFT) & MAX_MINUTES;

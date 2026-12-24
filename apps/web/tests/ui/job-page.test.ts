@@ -104,6 +104,26 @@ describe('job page', () => {
     expect(await page.locator('.facts').textContent()).toContain('you have to live in Colorado, Indiana, Michigan or Ohio.');
     await clean();
   });
+  it('says what to check first, in the posting’s own terms, and never calls a job a scam', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let over: Record<string, unknown> = { description: 'Teach math.\nApplicants are responsible for the cost of their own background check.' };
+    await changeJobs(page, () => over);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const note = () => page.locator('#check-first').textContent();
+    expect(await note()).toBe('Worth checking first. It asks you to pay for something before you start. Ask the company why, and don’t pay until you have a signed offer.');
+    // The company's own warning about people who pretend to be it, with the address it says is real and not the fake one.
+    over = { description: 'Teach math.\nBeware of recruiting scams.\nOur recruiters will only contact you from @acmeschools.org email addresses.\nThe domain @acmeschools-jobs.com is fraudulent.' };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await note()).toMatch(/^Check who contacts you\. .+ warns that scammers pretend to be its recruiters\. It says its real emails come from @acmeschools\.org\.$/);
+    over = { description: 'Teach math.\nWe will never ask you to pay for training or contact you on Telegram.' };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#check-first').count()).toBe(0);
+    await clean();
+  });
   it('says when the posting’s pay is all commission, with or without a figure', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);

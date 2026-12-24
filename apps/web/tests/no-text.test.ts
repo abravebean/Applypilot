@@ -80,6 +80,7 @@ describe('jobs without a description', () => {
     expect(both).toContain('Commission only');
     expect(rowHtml(job({ flags: FLAG.unnamed }), today, '/')).toContain('Employer not named');
     expect(rowHtml(job({ flags: FLAG.notAllBase }), today, '/')).toContain('Not all base pay');
+    expect(rowHtml(job({ flags: FLAG.checkFirst }), today, '/')).toContain('Worth checking first');
     expect(rowHtml(job(), today, '/')).not.toMatch(/contract is won|Commission only|not named|base pay/);
   });
 
