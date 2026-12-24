@@ -229,6 +229,24 @@ export function cityInTitle(title: string): string {
   return '';
 }
 
+const TOWN_STATE = /(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){0,4}), ([A-Z]{2})\b/gu;
+/** The first town an ad names anywhere, "Be the First Technician on a New Case: Odessa, TX | 15 hrs": the longest name that is a real town. */
+export function townIn(title: string): string {
+  for (const [, said, state] of title.matchAll(TOWN_STATE)) {
+    if (!CODE.has(state!.toLowerCase())) continue;
+    const words = said!.split(' ');
+    for (let i = 0; i < words.length; i++) if (known(words.slice(i).join(' '), state!)) return spelled(words.slice(i).join(' '), state!);
+  }
+  return '';
+}
+
+const NAMES = new RegExp(`\\b(${Object.values(STATE_NAMES).sort((a, b) => b.length - a.length).join('|')})\\b`);
+/** The state an ad names, "BCBA Across New York", "in Rockland County, NY": its code, or ''. */
+export function stateNamed(title: string): string {
+  const code = /, ([A-Z]{2})\b/.exec(title)?.[1];
+  return code && CODE.has(code.toLowerCase()) ? code : (CODE.get(NAMES.exec(title)?.[1]?.toLowerCase() ?? '') ?? '');
+}
+
 const TITLE_MIDDLE = /\bin (\p{Lu}[\p{L} .'’-]+,\s*[A-Z]{2})(?=\s*[:–—|(,-]|\s+(?:[Ww]ith|for|at)\b)/u;
 /** The city in the middle of a title that is a sentence: "Now Hiring in Willingboro, NJ: Behavior Technician". */
 export function cityInWords(title: string): string {

@@ -10,6 +10,8 @@ const POOL_TITLE =
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
 
+const plainOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
+
 const JOB = String.raw`(?:job|position|role|posting|requisition|opening|opportunity|vacancy|listing)`;
 /** Said of the posting itself, in one sentence. */
 const POSTING = String.raw`(?:job|position|posting|requisition|opening|listing)`;
@@ -27,10 +29,26 @@ const NOT_NOW = [
   new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate))`, 'i'),
   new RegExp(String.raw`\b(?:we are|we['’]re|this (?:\w+ )?${JOB} is) (?:no longer|not (?:currently|presently)) accepting (?:new |any )?(?:applications|applicants|candidates|resumes)\b`, 'i'),
 ];
+/** "(INTERNAL APPLICANTS ONLY)", "Internal Job Posting: ...", "NOC Admin - internal hire only": for people who work there already. */
+const STAFF_TITLE =
+  /\binternal\b[^()|]{0,25}\bonly\b|\binternal (?:applicants?|candidates?|employees?|hires?|staff|transfers?)\s*[)\]*]|\binternal (?:job |interest )?(?:posting|opening|opportunity|position application)\b|\binternal (?:employee applying|referral program)\b|\bdepartment transfer request\b|\b(?:current|existing) (?:employees?|staff)(?: members)? only\b/i;
+const ENDS_INTERNAL = /[-–—(]\s*internal\s*\)?\s*$/i;
+/** "Account Manager - Internal" works on the inside, and anyone may apply. */
+const WORKS_INSIDE = /\b(?:sales|accounts?|wholesal\w*|recruit\w*|audit\w*|comm\w*|consult\w*|market\w*|support|engineer\w*|developer|design\w*|product|counsel|events?)\b/i;
+const STAFF_TEXT = new RegExp(
+  String.raw`\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b`,
+  'i',
+);
+
+/** Only people who already work there can apply. */
+export function staffOnly(title: string, description: string): boolean {
+  if (STAFF_TITLE.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
+  if (!/\b(?:current|internal|existing)\b/i.test(description)) return false;
+  return STAFF_TEXT.test(plainOf(description));
+}
+
 /** "until the position is filled", "if this role has been filled", "we are not currently accepting applications from agencies". */
 const NOT_SAID = /\b(?:until|till|once|if|when|whenever|after|unless|may|might|before|will|should|even|whether|by the time|agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
-
-const plainOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {

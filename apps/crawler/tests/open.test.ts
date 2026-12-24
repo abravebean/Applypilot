@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handsOnPlaces, settleWorkplace } from '../src/classify.ts';
-import { deadlineOf, deadlinePassed, eventOver, saysNotOpen, seasonOver } from '../src/open.ts';
+import { deadlineOf, deadlinePassed, eventOver, staffOnly, saysNotOpen, seasonOver } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
 const TODAY = '2026-12-24';
@@ -145,4 +145,25 @@ describe('a hiring event that is over', () => {
     ['Data Center Security Officer Hiring Event', false],
     ['Nurse 12/2 Schedule', false],
   ])('%s → %s', (t, want) => expect(eventOver(t, '2026-12-24')).toBe(want));
+});
+
+describe('only for people who work there', () => {
+  it.each([
+    ['Travel Training Coordinator (INTERNAL APPLICANTS ONLY)', '', true],
+    ['INTERNAL ONLY - Guest Support Lead', '', true],
+    ['NOC Admin - internal hire only', '', true],
+    ['Internal Job Posting: Director of Engineering', '', true],
+    ['Research Manager for Nigeria (Internal Applicants)', '', true],
+    ['Transfer Facility Operator - Internal', '', true],
+    ['Case Manager III', 'THIS POSITION IS OPEN TO CURRENT OKDHS EMPLOYEES ONLY. Apply today.', true],
+    ['Paralegal', '(This role is open to internal applicants only)', true],
+    ['Account Executive', 'Only internal applicants (current employees) will be considered for this vacancy.', true],
+    ['Physician - Internal Medicine', 'Open to all.', false],
+    ['Internal Auditor', '', false],
+    ['Internal Travel RN - Emergency Dept', '', false],
+    ['Sales Manager - Internal', '', false],
+    ['Staff Engineer, Internal Tools', '', false],
+    ['Nurse', 'This position is open to internal and external applicants.', false],
+    ['Nurse', 'The referral bonus is only for current employees. This position is open to current employees and the public.', false],
+  ])('%s %s → %s', (title, text, want) => expect(staffOnly(title, text)).toBe(want));
 });

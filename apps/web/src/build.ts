@@ -25,6 +25,7 @@ import { landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from '.
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
+import { oneRole } from './one-role.ts';
 import { placesShown, toJobs } from './to-job.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
@@ -97,7 +98,7 @@ const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hidde
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
 const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
-const indexed = dedupeJobs(named);
+const indexed = dedupeJobs(oneRole(named));
 const read = await toJobs(indexed, today);
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
 const newest = newestDays(read.filter((j) => j.country !== 'intl'), today);
@@ -295,17 +296,20 @@ for (const [file, made] of Object.entries(scripts.metafile.outputs)) {
 const fmt = (n: number) => n.toLocaleString('en-US');
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
+/** The home page asks for its list before any script arrives (read by `askedEarly`). A preload link made Safari download it twice. */
+const ASK_LIST = `(function(u){var a=fetch(u);a.catch(function(){});window.askedEarly={url:u,answer:a}})(${JSON.stringify(`${BASE}data/list.json`)})`;
+
 function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es'; bodyClass?: string }): string {
   // Google's sign-in origins are allowed only on the page that offers it, and only when it's configured.
   const g = opts.google && GOOGLE_CLIENT_ID;
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
 <html lang="${opts.lang ?? 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${opts.path === '/' ? ` 'sha256-${createHash('sha256').update(ASK_LIST).digest('base64')}'` : ''}${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<link rel="preload" href="${BASE}data/list.json" as="fetch" crossorigin="anonymous">` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
+${opts.path === '/' ? `<script>${ASK_LIST}</script>` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
 </head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
@@ -684,9 +688,9 @@ write(
 <ol class="flow" aria-label="How it works in five steps"><li><b>We look</b><span>Company job pages, every night</span></li><li><b>You search</b><span>By job, place and pay</span></li><li><b>We match</b><span>Your resume, in your browser only</span></li><li><b>You tailor</b><span>A one-page resume from your own lines</span></li><li><b>You apply</b><span>On the company’s own site</span></li></ol>
 <h2 id="scams">How we keep scams out</h2><p>We work hard to keep fake jobs off ${NAME}:</p><ul>
 <li><strong>Real companies only.</strong> Jobs come from the public job boards of real employers. Every listing links to the company's own posting, never a third-party site.</li>
-<li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down. We also leave out postings that say the job is filled, the deadline has passed, or it’s a “talent pool” with no job yet.</li>
+<li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down. We also leave out postings that say the job is filled, the deadline has passed, it’s a “talent pool” with no job yet, or only current employees may apply.</li>
 <li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li>
-<li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, "unpaid until funding comes in" offers, and "get paid to take surveys" ads. We also leave out a few companies whose board is one ad for sales or travel agents, repeated in dozens of cities with no pay stated.</li>
+<li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, "unpaid until funding comes in" offers, and "get paid to take surveys" or "be in our study" ads. We also leave out a few companies whose board is one ad for sales or travel agents, repeated in dozens of cities with no pay stated.</li>
 <li><strong>One job, one listing.</strong> When a company posts the same work-from-home job under ten or more titles, or a company and its brand both post one job, we list it once.</li></ul>
 <p>No filter is perfect. If a job asks for money or feels off, stop and <a href="${BASE}feedback/">let us know</a>. We'll remove it.</p>
 <h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts. (The only thing we receive is feedback you choose to send.)</li><li>Use ad trackers, analytics cookies or third-party scripts${GOOGLE_CLIENT_ID ? ' (except Google’s sign-in, on Add my resume, only after you press “Continue with Google”)' : ''}.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>

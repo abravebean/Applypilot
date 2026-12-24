@@ -3,6 +3,7 @@ import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
+import { askedEarly } from './asked.ts';
 import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
@@ -606,7 +607,7 @@ async function load() {
       root.innerHTML = `<h1>This browser is too old to show jobs</h1><p>Update it, or open this page in another browser.</p>`;
       return;
     }
-    const res = await fetch(`${base}${packOf(id)}`);
+    const res = await askedEarly(`${base}${packOf(id)}`);
     if (!res.ok && res.status !== 404) throw new Error(String(res.status));
     const job = res.ok ? await fromPack<Detail>(res, id) : null;
     if (!job) {

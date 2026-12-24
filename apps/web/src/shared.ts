@@ -1171,8 +1171,8 @@ export function newestDays(jobs: readonly Job[], today: string, most = NEWEST_MO
 export const isNewest = (j: Job, today: string, days = NEWEST_DAYS): boolean => daysAgo(j.posted, today) <= days;
 
 /** One of the list's files; throws when it can't be read. */
-export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}): Promise<PackedIndex> {
-  const res = await fetch(base + file, init);
+export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}, ask: (url: string) => Promise<Response> = (url) => fetch(url, init)): Promise<PackedIndex> {
+  const res = await ask(base + file);
   if (!res.ok) throw new Error(`${file} ${res.status}`);
   return (await res.json()) as PackedIndex;
 }
