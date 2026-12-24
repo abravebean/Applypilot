@@ -245,8 +245,32 @@ describe('matching', () => {
 
   it('titles: shared words, level words ignored, field fallback', () => {
     expect(titleFit('Senior Registered Nurse - ICU', nurse.titles, new Set(['healthcare']), 'healthcare')).toBe(1);
-    expect(titleFit('Clinical Pharmacist', nurse.titles, new Set(['healthcare']), 'healthcare')).toBe(0.6);
+    expect(titleFit('Clinical Pharmacist', nurse.titles, new Set(['healthcare']), 'healthcare')).toBe(0.35);
+    // Finance is one kind of work, healthcare many: being in the same field says more there.
+    expect(titleFit('Payroll Specialist', ['Staff Accountant'], new Set(['finance']), 'finance')).toBe(0.6);
+    expect(titleFit('Human Resources Generalist', ['HR Generalist'], new Set(['people']), 'people')).toBe(1);
+    expect(titleFit('ICU RN', ['Registered Nurse'], new Set(['healthcare']), 'healthcare')).toBeGreaterThan(0.6);
     expect(titleFit('Software Engineer', nurse.titles, new Set(['healthcare']), 'software')).toBe(0);
+  });
+
+  it('a home health aide sees aide jobs first, and jobs that need a license they lack far below', () => {
+    const aide: MatchProfile = { v: 1, titles: ['Home Health Aide', 'Housekeeper'], skillItems: [], skills: ['cpr', 'home health aide', 'patient care', 'spanish'], years: 5, states: ['TX'], remoteOk: true };
+    const score = (title: string, skills: string[], p = aide) => quickMatch(job({ title, skills, level: 'mid', yearsMin: null }), p).score;
+    expect(score('Home Health Aide', ['cpr', 'home health aide'])).toBeGreaterThan(75);
+    for (const t of ['Registered Nurse - Recovery', 'Physical Therapist (Bilingual: Spanish)', 'Staff Physician', 'Clinical Pharmacist']) expect(score(t, ['cpr', 'spanish'])).toBeLessThan(45);
+    // The title names a license, but the job is for someone without it.
+    expect(score('Caregiver / CNA / LPN', ['cpr'])).toBeGreaterThan(50);
+    // A nursing assistant in nursing school is on the way to it.
+    expect(score('Registered Nurse - Recovery', ['cpr', 'patient care'], { ...aide, study: ['healthcare'] })).toBeGreaterThan(55);
+    // Someone who has the license isn't marked down for it.
+    expect(score('Registered Nurse - Recovery', ['cpr', 'patient care'], { ...aide, titles: ['RN'] })).toBeGreaterThan(75);
+  });
+
+  it('a cook: a kitchen job that names one skill they have beats an unrelated hotel job that names none', () => {
+    const cook: MatchProfile = { v: 1, titles: ['Line Cook'], skillItems: [], skills: ['cooking', 'food safety'], years: 5, states: ['TX'], remoteOk: true };
+    const score = (title: string, skills: string[]) => quickMatch(job({ title, skills, field: 'hospitality', level: 'mid', yearsMin: null }), cook).score;
+    expect(score('Line Cook, Prime Steak', ['cooking'])).toBeGreaterThan(score('Line Cook, Prime Steak', []));
+    expect(score('Line Cook, Prime Steak', ['cooking']) - score('Beauty Advisor', [])).toBeGreaterThan(20);
   });
 
   it('a nurse ranks nursing jobs far above engineering jobs', () => {

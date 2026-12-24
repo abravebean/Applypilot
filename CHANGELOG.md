@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Better matches for cooks, mechanics, caregivers, hotel staff and more**: jobs like yours come first, and jobs that need a license you don't have drop down.
+- **More resumes read right**: employers like "Music Inn" or "Banner Health" are no longer taken for part of the job title.
 - **More jobs are under the right category**: about 4,700 more, such as hotel night auditors, store and deli jobs, caregivers and car technicians.
 - **The job list is ready sooner**, most of all on phones: the first part to load is much smaller.
 - **Links with a plain search work**: a link that says "warehouse near Dallas" opens those jobs instead of an empty list.
