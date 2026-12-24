@@ -13,7 +13,7 @@ import { calmCaps, tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
-import { employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
+import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
@@ -44,6 +44,8 @@ export function sanePay(pay: Job['pay'], field: Job['field']): Job['pay'] {
   if (pay.max >= pay.min * 5) return null;
   if (pay.period !== 'hour' && pay.period !== 'year') return pay;
   if (PLAIN_PAY.has(field) && pay.max > (pay.period === 'hour' ? 150 : 500_000)) return null;
+  // "$475 per hour" to sell car rentals from Kingston is in Jamaican dollars.
+  if (field === 'sales' && pay.period === 'hour' && pay.max > 250) return null;
   if (field === 'engineering' && pay.max > (pay.period === 'hour' ? 300 : 700_000)) return null;
   return pay;
 }
@@ -210,7 +212,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
     (startsIfWon(raw.title, raw.description) ? FLAG.ifWon : 0) |
     (employerUnnamed(raw.title, raw.description) || MATCHMAKERS.has(raw.company) ? FLAG.unnamed : 0) |
-    (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : 0);
+    (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : j.pay && countsCommission(raw.description, j.pay, raw.title) ? FLAG.notAllBase : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.

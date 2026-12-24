@@ -1,6 +1,8 @@
 import { trackedCsv } from '../export.ts';
 import { newApplyList } from '../apply-list.ts';
-import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile } from '../shared.ts';
+import { readHandoff } from '../handoff.ts';
+import { SEND_BUTTON, sendList } from './send-list.ts';
+import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
@@ -121,7 +123,8 @@ function draw() {
     const list = `<ul class="tracked">${items.map(([id, t]) => item(id, t)).join('')}</ul>`;
     // Jobs that didn't work out stay on record (and out of the way), folded under the live ones.
     if (state === 'closed') return `<details class="past"${root.querySelector<HTMLDetailsElement>('.past')?.open ? ' open' : ''}><summary>${LABEL[state]} <span class="n">${items.length}</span></summary>${list}</details>`;
-    const start = state === 'saved' && toApply().length > 1 ? '<p><button class="btn solid sm" type="button" data-start-list>Apply one by one</button></p>' : '';
+    const ready = state === 'saved' ? toApply().length : 0;
+    const start = ready ? `<p class="start-list">${ready > 1 ? '<button class="btn solid sm" type="button" data-start-list>Apply one by one</button> ' : ''}${SEND_BUTTON}</p>` : '';
     return `<h2>${LABEL[state]} <span class="n">${items.length}</span></h2>${start}${list}`;
   };
   const count = (s: TrackState) => `${LABEL[s]} <strong>${at(s).length}</strong>`;
@@ -234,6 +237,15 @@ root.addEventListener('click', (e) => {
   if (el.dataset.startList !== undefined) {
     const list = newApplyList(toApply());
     if (list.ids[0] && setApplyList(list)) location.href = `${base}job/?id=${list.ids[0]}`;
+    return;
+  }
+  if (el.dataset.sendList !== undefined) {
+    void sendList(base, toApply()).then((said) => {
+      if (!said) return;
+      undo = null;
+      moved.textContent = said;
+      moved.scrollIntoView({ block: 'nearest' });
+    });
     return;
   }
   const noteId = el.dataset.follow ?? el.dataset.thanks;
@@ -364,5 +376,70 @@ root.addEventListener('change', async (e) => {
   }
 });
 
+/** Jobs sent here from another device by link (handoff.ts): shown first, and added only when they say so. */
+const incoming = document.createElement('section');
+incoming.className = 'card card-pad incoming';
+incoming.setAttribute('aria-label', 'Jobs sent to this device');
+incoming.hidden = true;
+moved.before(incoming);
+let arrived: Job[] = [];
+const count = (n: number) => `${n} ${n === 1 ? 'job' : 'jobs'}`;
+/** Puts the card away, and the jobs out of the address, so a reload doesn't ask again. */
+function closeIncoming(said: string) {
+  history.replaceState(null, '', location.pathname + location.search);
+  arrived = [];
+  incoming.hidden = true;
+  undo = null;
+  moved.textContent = said;
+}
+async function receive() {
+  const hash = location.hash;
+  const sent = readHandoff(hash);
+  if (!sent.length) return void (incoming.hidden = true);
+  // A job already here stays as it is: one applied to on this device never goes back to Saved.
+  const here = getTracked();
+  const wanted = sent.filter((id) => !here[id]);
+  if (!wanted.length) return closeIncoming('Those jobs are already on this list.');
+  incoming.hidden = false;
+  incoming.innerHTML = `<p role="status">Getting ${count(wanted.length)}…</p>`;
+  try {
+    // Titles come from the job list every visitor downloads, so the host never learns which jobs were sent.
+    const found = new Map<string, Job>();
+    const look = (part: Parameters<typeof decodeIndex>[0]) => indexRows(part).forEach((r, i) => wanted.includes(r[0]) && found.set(r[0], decodeIndex(part, i, i + 1)[0]!));
+    for (const part of await Promise.all(LIST_FILES.map((file) => readList(base, file)))) look(part);
+    if (found.size < wanted.length) {
+      const intl = await fetch(`${base}data/index-intl.json`).catch(() => null);
+      if (intl?.ok) look((await intl.json()) as IndexFile);
+    }
+    // Another link was opened meanwhile: that one is on its way.
+    if (location.hash !== hash) return;
+    arrived = wanted.flatMap((id) => found.get(id) ?? []);
+  } catch {
+    if (location.hash === hash) incoming.innerHTML = '<p role="status">Couldn’t load the jobs. Check your connection. <button class="btn ghost sm" type="button" data-again>Try again</button></p>';
+    return;
+  }
+  const closed = wanted.length - arrived.length;
+  if (!arrived.length) return closeIncoming(closed === 1 ? 'That job is no longer listed.' : 'Those jobs are no longer listed.');
+  incoming.innerHTML = `<p role="status"><strong>Add ${count(arrived.length)} to this list?</strong>${closed ? ` <span class="muted small">${closed} no longer listed.</span>` : ''}</p>
+<ul class="small">${arrived.map((j) => `<li>${esc(j.title)} · ${esc(j.company)}</li>`).join('')}</ul>
+<p><button class="btn solid sm" type="button" data-add-sent>Add ${count(arrived.length)}</button> <button class="btn ghost sm" type="button" data-no-sent>No thanks</button></p>`;
+}
+incoming.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('button');
+  if (!el) return;
+  if (el.dataset.again !== undefined) return void receive();
+  if (el.dataset.noSent !== undefined) return closeIncoming('');
+  const now = getTracked();
+  const adding = arrived.filter((j) => !now[j.id]);
+  for (const j of adding)
+    if (!setTracked(j.id, { state: 'saved', day, job: { id: j.id, title: j.title, company: j.company, location: j.location } })) return void (moved.textContent = 'This browser isn’t letting the site save anything.');
+  closeIncoming(`Added ${count(adding.length)}.`);
+  render();
+  (root.querySelector<HTMLElement>('[data-start-list]') ?? root.querySelector<HTMLElement>('.tracked a'))?.focus();
+  void loadGaps();
+});
+addEventListener('hashchange', () => void receive());
+
 render();
 void loadGaps();
+void receive();

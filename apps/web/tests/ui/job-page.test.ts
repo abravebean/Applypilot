@@ -101,6 +101,11 @@ describe('job page', () => {
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.facts').textContent()).toContain('PayCommission only');
+    over = { description: 'Sell trucks.\nPay: $150,000 - $600,000 Total Compensation ($24,000 base salary + commission)', pay: { min: 150_000, max: 600_000, period: 'year' } };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.job-summary').textContent()).toMatch(/\$150k - \$600k \(not all base pay\)/);
+    expect(await page.locator('.facts').textContent()).toContain('Ask what the base pay is');
     over = { description: 'Base salary plus commission.', pay: null };
     await page.reload();
     await page.waitForSelector('.job-actions');
