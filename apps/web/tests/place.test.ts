@@ -74,6 +74,11 @@ const SETTLED: Array<[place: string, text: string, read: string]> = [
   ['Asheville; Headquarters', '', 'Asheville, NC; Headquarters'],
   ['GA', 'You must be able to work in the United States.', 'GA, United States'],
   ['NY office', 'Our New York team is growing.', 'NY, United States'],
+  ['USA NC', '', 'NC, United States'],
+  ['DC Metro Area, United States', '', 'Washington, DC'],
+  ['Dist. of Columbia, United States', '', 'Washington, DC'],
+  ['Gwinnett, United States', '', 'Gwinnett County, GA'],
+  ['Broward County', '', 'Broward County, FL'],
 ];
 /** Nothing certain to add. */
 const AS_WRITTEN: Array<[place: string, text: string]> = [
@@ -85,6 +90,8 @@ const AS_WRITTEN: Array<[place: string, text: string]> = [
   ['Remote', 'We are in Columbus, Ohio.'],
   ['Corporate', 'We are in Texas.'],
   ['Harford, United States', ''],
+  ['Orange County', ''],
+  ['United States - West Coast', ''],
   ['Southampton, Hampshire', ''],
   ['Geneva', 'We have offices in Geneva, Washington and Boston.'],
   ['Manchester', 'We are a New York company.'],
@@ -114,6 +121,7 @@ describe('a place in a title', () => {
     ['Store Manager - Saint Louis, Missouri', 'St. Louis, MO', 'Store Manager'],
     ['Team Member - Avon', 'Avon, IN', 'Team Member'],
     ['Nurse in Waco, TX', 'Waco, TX', 'Nurse'],
+    ['Nurse | Waco, TX (On-site)', 'Waco, TX', 'Nurse'],
   ])('leaves the title when it is the job’s own: %s', (title, place, left) => expect(withoutPlace(title, place)).toBe(left));
   it.each([
     ['Staff Nurse - Austin, TX', 'Waco, TX'],
@@ -121,6 +129,7 @@ describe('a place in a title', () => {
     ['Nurse - Dallas/Fort Worth', 'Dallas, TX'],
     ['Director, Dallas Office', 'Dallas, TX'],
     ['Boston Market Cook', 'Boston, MA'],
+    ['Nurse (Hybrid)', 'Boston, MA'],
     ['Jobs in Dallas', 'Dallas, TX'],
     ['Staff Nurse - Austin, TX', ''],
   ])('stays otherwise: %s (%s)', (title, place) => expect(withoutPlace(title, place)).toBe(title));

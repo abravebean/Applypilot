@@ -27,6 +27,7 @@ import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
 import { oneRole } from './one-role.ts';
+import { homeStates } from './home-state.ts';
 import { placesShown, toJobs } from './to-job.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
@@ -104,7 +105,7 @@ const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
 // Texts saved before a rule for them was written are cleaned here too.
 for (const j of named) j.description = postingText(j.description);
-const postings = dedupeJobs(oneRole(named));
+const postings = dedupeJobs(oneRole(homeStates(named)));
 const asShown = await toJobs(postings, today);
 const postingOf = new Map(postings.map((j) => [j.id, j]));
 const twice = new Set([...sameRows(asShown, (id) => postingOf.get(id)!.description, (id) => postingOf.get(id)!.board), ...repostedElsewhere(asShown)]);

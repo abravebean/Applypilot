@@ -9,6 +9,9 @@ What changed for people using ApplyPilot, newest first.
 - **Changing careers**: a line like "Looking to move from teaching into project coordination." at the top of your resume now brings up project coordinator jobs.
 - **“Why do you want to work here?”**: the apply kit now writes a short answer for each job, from your resume and the posting only. Copy it, or change it first. Fill uses it when a form requires that question.
 - **Fill does long forms page by page**: on Workday and other forms with several pages, press Fill once. Each time you press Next, the new page is filled too. You still sign in, press Next and press Submit.
+- **More jobs in your state**: a job that names only a town or a building now shows in its state when its employer's other jobs settle which one.
+- **Not for the US? Not on the list**: jobs whose place says "Outside of US" are off the US list.
+- **Manager trainees are entry level**: "Store Manager Trainee" and "Manager in Training" no longer count as management jobs.
 - **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
 - **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.
 - **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.

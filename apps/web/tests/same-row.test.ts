@@ -24,6 +24,7 @@ describe('rows a visitor could not tell apart', () => {
     expect(out([job('a'), job('b', { pay: pay(20) })], { a: '' })).toEqual(['a']);
     expect(out([job('a', { pay: pay(20) }), job('b', { pay: pay(30) })], { a: '', b: '' })).toEqual([]);
   });
+  it('a comma apart is the same text', () => expect(out([job('a'), job('b')], { b: TEXT.replace('projects and', 'projects, and') })).toEqual(['b']));
   it('capitals make no other town', () => expect(out([job('a', { location: 'WACO, Texas' }), job('b', { location: 'Waco, Texas' })])).toEqual(['b']));
   it('one job on two boards of one employer is one row, whatever the wording', () => {
     const on = (jobs: Job[], texts: Record<string, string>, boards: Record<string, string>) => [...sameRows(jobs, (id) => texts[id] ?? TEXT, (id) => boards[id]!)].sort();

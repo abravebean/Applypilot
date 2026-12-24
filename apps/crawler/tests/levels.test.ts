@@ -13,6 +13,8 @@ describe('level from the title', () => {
     ['Postdoctoral Fellow', 'mid'], ['Retail Sales Expert', 'mid'], ['Subject Matter Expert', 'senior'],
     ['Associate Veterinarian', 'mid'], ['New Grad Associate Veterinarian', 'entry'], ['Warehouse Associate', 'entry'],
     ['Medical Assistant Apprenticeship', 'entry'], ['Apprentice Electrician', 'entry'], ['Internship/Apprenticeship, Welding', 'intern'], ['Registered Nurse (RN), Inpatient - NICU Level 4', 'mid'], ['Clinical Nurse Level 4', 'senior'], ['Lead Generator', 'mid'],
+    ['Store Manager Trainee', 'entry'], ['Manager in Training', 'entry'], ['Store Manager in Training (MIT)', 'entry'], ['Store Manager', 'lead'], ['Software Engineer, New Grads 2027', 'entry'],
+    ['Lead Product Manager', 'senior'], ['Group Product Manager', 'senior'], ['Product Manager', 'mid'], ['Medical Group Program Manager, Radiology', 'mid'],
     ['Patient Care Representative - Family Care Plaza 4', 'mid'], ['Guest Environment Expert - Turndown', 'mid'], ['Internship Coordinator', 'mid'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 });

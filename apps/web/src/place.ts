@@ -128,6 +128,10 @@ const LIKELY = byName(STATE_OF.likely);
 const ANYWHERE = byName(STATE_OF.anywhere);
 const only = (states: string[] | undefined): string | undefined => (states?.length === 1 ? states[0] : undefined);
 const COUNTIES = readCities(STATE_OF.counties);
+const COUNTY_IN = new Map<string, string[]>();
+for (const key of COUNTIES.keys()) COUNTY_IN.set(key.slice(0, -4), [...(COUNTY_IN.get(key.slice(0, -4)) ?? []), key.slice(-2)]);
+/** Whether a town of this name alone, at an employer in many states, would be taken for one in this state. */
+export const likelyIn = (town: string, state: string): boolean => only(LIKELY.get(cityKey(town))) === state;
 /** From the middle of a county to a city in it, at most. */
 const COUNTY_MILES = 60;
 const ABROAD = new Set(STATE_OF.abroad.split(';'));
@@ -168,6 +172,13 @@ function stateInText(city: string, text: string): string | undefined {
 export function withState(location: string, text = ''): string {
   if (location.includes(';')) return location.split(/\s*;\s*/).map((l) => withState(l, text)).join('; ');
   if (/[|•]/.test(location) || statesIn(location).length) return location;
+  // "United States - Wayne", "USA NC": the country first.
+  const usFirst = /^(?:United States|USA)(?:\s*[-\u2013,]\s*|\s+(?=[A-Z]{2}$))(\p{Lu}[\p{L} .'\u2019-]+)$/u.exec(location)?.[1];
+  if (usFirst && !NOT_CITY.test(usFirst)) {
+    const read = withState(`${usFirst}, United States`, text);
+    return statesIn(read).length ? read : location;
+  }
+  if (/^(?:Dist\.? of Columbia|(?:Washington,? )?DC Metro(?: Area)?)(?:, United States)?$/i.test(location)) return 'Washington, DC';
   const mode = /\s\((?:hybrid|remote|on-?site)\)$/i.exec(location)?.[0] ?? '';
   const said = location.slice(0, location.length - mode.length).trim();
   const code = /^([A-Z]{2})(?:[ -]+(?:office|area|metro|market|hq))?$/i.exec(said)?.[1];
@@ -182,6 +193,10 @@ export function withState(location: string, text = ''): string {
   const saidUs = /,\s*(?:united states(?: of america)?|usa?|u\.s\.a?\.?)$/i.exec(said);
   const bits = (saidUs ? said.slice(0, saidUs.index) : said).split(',').map((b) => b.trim());
   const city = bits[0]!;
+  // "Broward County", "Harford, United States": a county only one state has, and no town of that name.
+  const county = bits.length === 1 && (/ county$/i.test(city) || (saidUs && !Object.keys(STATE_NAMES).some((s) => known(city, s)))) ? cityKey(city.replace(/ county$/i, '')) : '';
+  const countyState = county && only(COUNTY_IN.get(county));
+  if (countyState) return `${city.replace(/ county$/i, '')} County, ${countyState}${mode}`;
   if (!saidUs && countryOf([said]) !== 'unknown') return location;
   if (bits.length > 2 || NOT_CITY.test(city) || CODE.has(city.toLowerCase()) || OTHER_MEANING.has(cityKey(city))) return location;
   // "Southampton, Hampshire" is in England: a county counts only next to "United States", or called a county.
@@ -213,7 +228,9 @@ const RE = memoOf((place: string): { end: RegExp; start: RegExp } | null => {
 export function withoutPlace(title: string, place: string): string {
   const re = RE(place);
   if (!re) return title;
-  const left = title.replace(re.end, '').replace(re.start, '').replace(/[\s,|:–—-]+$/, '');
+  // "Accountant | Austin, TX (Hybrid)": the label beside the place goes with it.
+  const bare = title.replace(/\s*[([](?:on-?site|in[- ](?:person|office)|hybrid)[)\]]$/i, '');
+  const left = (re.end.test(bare) ? bare : title).replace(re.end, '').replace(re.start, '').replace(/[\s,|:–—-]+$/, '');
   // "Jobs in Dallas" or "RN": something that names a job has to be left.
   return /\p{L}{2}/u.test(left) && !/^(?:jobs?|careers?|openings?|now hiring|hiring|work)$/i.test(left) && !/\b(?:in|at|of|for|the|and|or|near|to)$/i.test(left) ? left : title;
 }
