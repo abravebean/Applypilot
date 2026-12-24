@@ -5,7 +5,7 @@ import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
-import { chromeKV, deleteAllData, KEYS, type KV } from '../store.ts';
+import { chromeKV, deleteAllData, KEYS, type KV, type Setup } from '../store.ts';
 import { askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
@@ -42,11 +42,11 @@ const STEPS = ['Your resume', 'Check it', 'Your answers'];
 const field = (name: string, label: string, value: unknown = '', attrs = '') =>
   `<label class="field"><span>${esc(label)}</span><input name="${name}" value="${esc(value)}" ${attrs}></label>`;
 /** An optional question has a third choice, "Leave for me": unanswered, the Fill button leaves it to the person. */
-const yesNo = (name: string, label: string, value: unknown, optional = false) =>
+const yesNo = (name: string, label: string, value: unknown, optional = false, unset = 'Leave for me') =>
   `<fieldset class="field yn"><legend>${esc(label)}</legend>
     <label><input type="radio" name="${name}" value="yes"${optional ? '' : ' required'}${value === true ? ' checked' : ''}> Yes</label>
     <label><input type="radio" name="${name}" value="no"${value === false ? ' checked' : ''}> No</label>${
-      optional ? `\n    <label><input type="radio" name="${name}" value=""${typeof value !== 'boolean' ? ' checked' : ''}> Leave for me</label>` : ''
+      optional ? `\n    <label><input type="radio" name="${name}" value=""${typeof value !== 'boolean' ? ' checked' : ''}> ${esc(unset)}</label>` : ''
     }</fieldset>`;
 
 /** On-site and hybrid questions are answered Yes only for offices in these cities or the person's own. */
@@ -60,13 +60,20 @@ const YES_NO = [
   { name: 'relative', key: 'relativeAtCompany', label: 'A relative works at a company you apply to?' },
   { name: 'background', key: 'backgroundCheckOk', label: 'OK with a background check?' },
   { name: 'relocate', key: 'willingToRelocate', label: 'Willing to relocate?' },
+  { name: 'before', key: 'workedForThemBefore', label: 'Worked before for companies you apply to?', optional: true, unset: 'Ask me' },
+  { name: 'texts', key: 'textsOk', label: 'May employers text you about your application?', optional: true, unset: 'Not set (counts as No)' },
+  { name: 'duties', key: 'essentialDutiesOk', label: 'Can do the essential duties of jobs you apply for, with or without accommodation?', optional: true },
+  { name: 'transport', key: 'reliableTransportation', label: 'Have reliable transportation to work?', optional: true },
   { name: 'drug', key: 'drugScreenOk', label: 'OK with a drug screen?', optional: true },
   { name: 'noncompete', key: 'boundByNonCompete', label: 'Bound by a non-compete or non-solicit agreement?', optional: true },
   { name: 'license', key: 'driversLicense', label: "Have a valid driver's license?", optional: true },
   { name: 'clearance', key: 'activeClearance', label: 'Hold an active security clearance now?', optional: true },
   { name: 'travel', key: 'willingToTravel', label: 'Willing to travel for work?', optional: true },
 ] as const;
-const yesNoFields = (value: (q: (typeof YES_NO)[number]) => unknown) => YES_NO.map((q) => yesNo(q.name, q.label, value(q), 'optional' in q)).join('\n        ');
+const yesNoFields = (value: Record<string, unknown>, optional: boolean) =>
+  YES_NO.filter((q) => 'optional' in q === optional)
+    .map((q) => yesNo(q.name, q.label, value[q.key], optional, 'unset' in q ? q.unset : undefined))
+    .join('\n        ');
 /** The form's yes/no choices; a question left for the person is left out. */
 function readYesNo(f: FormData): Record<string, boolean> {
   const out: Record<string, boolean> = {};
@@ -74,6 +81,50 @@ function readYesNo(f: FormData): Record<string, boolean> {
   return out;
 }
 
+
+type Values = Record<string, any>;
+const trimmed = (x: unknown) => String(x ?? '').trim();
+
+/** Every answer of step 3 and the Fill page, from what the person typed or from their saved setup. */
+function answerFields(v: Values): string {
+  const arr: string[] = v['arrangements'] ?? [];
+  return `<div class="form-grid">
+        ${yesNoFields(v['yesNo'] ?? {}, false)}
+        <fieldset class="field yn"><legend>Work arrangements you accept</legend>
+          ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
+        </fieldset>
+        ${field('notice', 'Notice period (weeks)', v['notice'] ?? 2, 'type="number" min="0" max="26" required')}
+      </div>
+      <h3 class="wiz-h">Optional <span class="subtle">· each answer saves you a question on forms</span></h3>
+      <div class="form-grid">
+        <div class="field"><span>Pay you expect (USD)</span><div class="pay"><input name="salary" aria-label="Pay you expect (USD)" value="${esc(v['salary'] ?? '')}" type="number" min="0" step="any"><select name="per" aria-label="Per year or per hour"><option value="year">per year</option><option value="hour"${v['per'] === 'hour' ? ' selected' : ''}>per hour</option></select></div></div>
+        ${field('hear', 'How you hear about jobs (e.g. Company website, Job board)', v['hear'] ?? '', 'maxlength="80"')}
+        ${nearbyField(v['nearby'])}
+        ${yesNoFields(v['yesNo'] ?? {}, true)}
+      </div>
+      <p class="subtle">“Worked before”: with No, ApplyPilot still asks you when a company on your resume is named.</p>
+      <label class="check"><input type="checkbox" name="consent"${v['consent'] ? ' checked' : ''}> ApplyPilot may tick required "I agree to the privacy policy" boxes on application forms</label>`;
+}
+const readAnswers = (f: FormData): Values => ({
+  yesNo: readYesNo(f), arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), per: f.get('per'), hear: f.get('hear'), nearby: f.get('nearby'), consent: f.get('consent') === 'on',
+});
+/** The same values from a saved setup, to show them again. */
+const answersFrom = (s: Setup): Values => ({
+  yesNo: s.answers, arrangements: s.answers.arrangements, notice: s.answers.noticeWeeks, salary: s.answers.salaryUsd ?? s.answers.hourlyUsd ?? '', per: !s.answers.salaryUsd && s.answers.hourlyUsd ? 'hour' : 'year',
+  hear: s.answers.howDidYouHear ?? '', nearby: s.targets.nearbyCities.join('; '), consent: s.answers.consentDataProcessing, street: s.location.street, zip: s.location.zip,
+});
+const savedAnswers = (v: Values) => ({
+  ...v['yesNo'],
+  salaryUsd: v['salary'] && v['per'] !== 'hour' ? Math.round(Number(v['salary'])) : null,
+  hourlyUsd: v['salary'] && v['per'] === 'hour' ? Number(v['salary']) : null,
+  howDidYouHear: trimmed(v['hear']) || null,
+  noticeWeeks: Number(v['notice']), arrangements: v['arrangements'], consentDataProcessing: v['consent'],
+});
+const placeOf = (v: Values) => ({
+  city: trimmed(v['city']), state: trimmed(v['state']).toUpperCase(), ...(trimmed(v['street']) ? { street: trimmed(v['street']) } : {}), ...(trimmed(v['zip']) ? { zip: trimmed(v['zip']) } : {}),
+});
+const addressFields = (street: unknown, zip: unknown) => `${field('street', 'Street address (optional)', street, 'autocomplete="street-address" maxlength="200"')}
+        ${field('zip', 'ZIP code (optional)', zip, 'autocomplete="postal-code" maxlength="12"')}`;
 
 /** How the Fill button will answer School, Degree and Field of study, so a wrong reading is seen before it is used. */
 function educationNote(m: ResumeDraft['master']): string {
@@ -109,6 +160,7 @@ function viewSetup(): string {
         ${field('phone', 'Phone', v['phone'] ?? d.phone, 'required')}
         ${field('city', 'City', v['city'] ?? d.suggest.city, 'required')}
         ${field('state', 'State (2 letters)', v['state'] ?? d.suggest.state, 'required maxlength="2" pattern="[A-Za-z]{2}"')}
+        ${addressFields(v['street'], v['zip'])}
         ${field('linkedin', 'LinkedIn', v['linkedin'] ?? d.linkedin)}
         ${field('years', 'Years of experience', v['years'] ?? d.experienceYears, 'type="number" min="0" max="60" step="0.5" required')}
       </div>
@@ -130,21 +182,10 @@ function viewSetup(): string {
       <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Next</button></div>
     </form>`;
   } else if (wiz.step === 3) {
-    const arr: string[] = v['arrangements'] ?? [];
     body = `<form class="card card-pad wiz" data-wiz="3">
       <h2>Your answers</h2>
       <p class="subtle">These go on applications in your name. A question not covered here is never guessed: ApplyPilot leaves it for you.</p>
-      <div class="form-grid">
-        ${yesNoFields((q) => v['yesNo']?.[q.key])}
-        <fieldset class="field yn"><legend>Work arrangements you accept</legend>
-          ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
-        </fieldset>
-        ${nearbyField(v['nearby'])}
-        ${field('notice', 'Notice period (weeks)', v['notice'] ?? 2, 'type="number" min="0" max="26" required')}
-        ${field('salary', 'Expected base salary per year (USD, optional; left blank on a form if empty)', v['salary'] ?? '', 'type="number" min="0" step="1000"')}
-        ${field('hear', 'How did you hear about the job? (optional, e.g. Company website or Job board; left blank on a form if empty)', v['hear'] ?? '', 'maxlength="80"')}
-      </div>
-      <label class="check"><input type="checkbox" name="consent"${v['consent'] ? ' checked' : ''}> ApplyPilot may tick required "I agree to the privacy policy" boxes on application forms</label>
+      ${answerFields(v)}
       <p class="subtle">Demographic questions (gender, race, veteran, disability) are always answered "decline to self-identify".</p>
       <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Finish setup</button></div>
     </form>`;
@@ -164,7 +205,9 @@ async function readResume(form: HTMLFormElement) {
   const [city = '', state = ''] = draft.location.split(/,\s*/);
   const titles = [...new Set(draft.master.experience.map((e) => e.title).filter(Boolean))].slice(0, 3);
   wiz.draft = { ...draft, suggest: { firstName, lastName: rest.join(' '), city, state, titles } };
-  wiz.v = {};
+  // A new resume keeps the answers they gave before.
+  const had = await getSetup(kv);
+  wiz.v = had ? answersFrom(had) : {};
 }
 
 
@@ -179,15 +222,12 @@ async function finishSetup() {
   await saveSetup(kv, {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     contact: { firstName: v['firstName'], lastName: v['lastName'], email: v['email'], phone: v['phone'], ...(v['linkedin'] ? { linkedin: v['linkedin'] } : {}) },
-    location: { city: v['city'], state: v['state'] },
+    location: placeOf(v),
     experienceYears: Number(v['years']),
     master,
     // The extension no longer searches for jobs; these only label the jobs sent from the website's "Fill with extension".
     targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: cityList(String(v['nearby'] ?? '')), remoteUs: true, industries: [], qaPreset: false, employers: [] },
-    answers: {
-      ...v['yesNo'], salaryUsd: v['salary'] ? Number(v['salary']) : null, howDidYouHear: String(v['hear'] ?? '').trim() || null,
-      noticeWeeks: Number(v['notice']), arrangements: v['arrangements'], consentDataProcessing: v['consent'],
-    },
+    answers: savedAnswers(v),
   });
   Object.assign(wiz, { step: 1, draft: null, v: {} });
   toast(`You're set up, ${v['firstName']}. Open a job application and press Fill.`);
@@ -210,15 +250,12 @@ async function wizardSubmit(form: HTMLFormElement) {
   } else if (step === 2) {
     Object.assign(wiz.v, {
       firstName: f.get('firstName'), lastName: f.get('lastName'), email: f.get('email'), phone: f.get('phone'),
-      city: f.get('city'), state: String(f.get('state')).toUpperCase(), linkedin: f.get('linkedin'), years: f.get('years'),
+      city: f.get('city'), state: String(f.get('state')).toUpperCase(), linkedin: f.get('linkedin'), street: f.get('street'), zip: f.get('zip'), years: f.get('years'),
       summary: f.get('summary'),
       dates: wiz.draft!.master.experience.map((_, i) => ({ start: String(f.get(`start-${i}`)).trim(), end: String(f.get(`end-${i}`)).trim().toLowerCase() })),
     });
   } else if (step === 3) {
-    Object.assign(wiz.v, {
-      yesNo: readYesNo(f),
-      arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), hear: f.get('hear'), nearby: f.get('nearby'), consent: f.get('consent') === 'on',
-    });
+    Object.assign(wiz.v, readAnswers(f));
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
@@ -245,23 +282,31 @@ async function viewSettings(): Promise<string> {
       <p>Press <b>Fill with ApplyPilot</b> on the form. No button there? Click the ApplyPilot icon and press <b>Fill this form</b>. You check every answer and press Submit yourself.</p>
       ${sitesOn ? '<p class="subtle">The Fill button shows by itself on Workday, BambooHR, iCIMS and other job sites. <button class="btn btn-ghost" type="button" data-sites="off">Turn off</button></p>' : '<p>The button shows by itself on Greenhouse, Lever and Ashby.</p><button class="btn btn-ghost" type="button" data-sites="on">Show it on Workday, BambooHR, iCIMS and more</button>'}
       <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
-      ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Redo setup and choose your resume again so tailored resumes keep your own section headings.</p>'}
+      ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Change my resume and choose your resume again so tailored resumes keep your own section headings.</p>'}
       <a class="btn btn-primary" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Find jobs on the ApplyPilot website</a>
     </div>
     <div class="card card-pad">
       <div class="card-head"><h2>Your data</h2></div>
       <p class="subtle">Your resume and answers are kept only in this browser's storage on this computer, and sent nowhere. Your details reach an employer only when you submit their form yourself.</p>
-      <button class="btn btn-ghost" type="button" data-redo-setup>Redo setup</button>
+      <button class="btn btn-ghost" type="button" data-redo-setup>Change my resume</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
     </div>
   </div>
   <form class="card card-pad" data-answers>
-    <div class="card-head"><h2>Your answers</h2></div>
-    <p class="subtle">The Fill button answers these questions for you. "Leave for me" means it leaves that question for you to answer on the form.</p>
+    <div class="card-head"><h2>Your details and answers</h2></div>
+    <p class="subtle">Fill uses these on every form. "Leave for me" leaves that question to you.</p>
     <div class="form-grid">
-        ${yesNoFields((q) => (s.answers as Record<string, unknown>)[q.key])}
-        ${nearbyField(s.targets.nearbyCities.join('; '))}
+        ${field('firstName', 'Legal first name', s.contact.firstName, 'required')}
+        ${field('lastName', 'Legal last name', s.contact.lastName, 'required')}
+        ${field('email', 'Email', s.contact.email, 'type="email" required')}
+        ${field('phone', 'Phone', s.contact.phone, 'required')}
+        ${field('city', 'City', s.location.city, 'required')}
+        ${field('state', 'State (2 letters)', s.location.state, 'required maxlength="2" pattern="[A-Za-z]{2}"')}
+        ${addressFields(s.location.street, s.location.zip)}
+        ${field('linkedin', 'LinkedIn', s.contact.linkedin)}
     </div>
+    <h3 class="wiz-h">Questions</h3>
+    ${answerFields(answersFrom(s))}
     <button class="btn btn-primary" type="submit">Save answers</button>
   </form>
   <div class="card card-pad" data-remembered>
@@ -276,12 +321,36 @@ async function viewSettings(): Promise<string> {
   </div>`;
 }
 
-/** Saves the Fill page's answers; the resume and everything else stay as they are. */
+/** Saves the Fill page's details and answers. Contact lines on the resume change only where they were changed here. */
 async function saveAnswers(form: HTMLFormElement) {
   const s = (await getSetup(kv))!;
-  const kept = Object.fromEntries(Object.entries(s.answers).filter(([k]) => !YES_NO.some((q) => q.key === k)));
   const f = new FormData(form);
-  await saveSetup(kv, { ...s, targets: { ...s.targets, nearbyCities: cityList(String(f.get('nearby') ?? '')) }, answers: { ...kept, ...readYesNo(f) } });
+  const v = readAnswers(f);
+  const say = (name: string) => trimmed(f.get(name));
+  const place = placeOf(Object.fromEntries(['city', 'state', 'street', 'zip'].map((k) => [k, say(k)])));
+  const { firstName, lastName, email, phone, linkedin } = Object.fromEntries(['firstName', 'lastName', 'email', 'phone', 'linkedin'].map((k) => [k, say(k)])) as Record<string, string>;
+  const { linkedin: oldLink = '', ...contact } = s.contact;
+  const { linkedin: shownLink, ...top } = s.master.contact;
+  const link = linkedin === oldLink ? shownLink : linkedin;
+  const master = {
+    ...s.master,
+    contact: {
+      ...top,
+      ...(link ? { linkedin: link } : {}),
+      ...(firstName !== s.contact.firstName || lastName !== s.contact.lastName ? { name: `${firstName} ${lastName}` } : {}),
+      ...(email !== s.contact.email ? { email } : {}),
+      ...(phone !== s.contact.phone ? { phone } : {}),
+      ...(place.city !== s.location.city || place.state !== s.location.state ? { location: `${place.city}, ${place.state}` } : {}),
+    },
+  };
+  await saveSetup(kv, {
+    ...s,
+    contact: { ...contact, firstName, lastName, email, phone, ...(linkedin ? { linkedin } : {}) },
+    location: place,
+    master,
+    targets: { ...s.targets, nearbyCities: cityList(trimmed(v['nearby'])) },
+    answers: savedAnswers(v),
+  });
   toast('Answers saved');
 }
 

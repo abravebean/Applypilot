@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The extension fills more of each form**: your address, ZIP code, start date, hourly pay, "have you worked here before?", "may we text you?" and more. Add them once on its Fill page.
+- **Wrong answers fixed**: "authorized to work without sponsorship?" no longer says No for someone who needs none, and "If yes, name the employee" no longer gets your own name.
+- **Setup is easier to change**: fix your phone, address or any answer in one place, and a new resume keeps your answers.
 - **Keywords that know two names for one thing**: "PostgreSQL" on your resume counts for "Postgres", and "SOPs" for "standard operating procedures". Each shows once.
 - **Keywords for hands-on jobs**: housekeepers, drivers, cooks and teachers now get the words their jobs really use, like "laundry", "load boards" or "lesson plans".
 - **More resumes read right**: ones with icons, dates like "01-2021", campus jobs, schools as employers, or pasted from LinkedIn.
