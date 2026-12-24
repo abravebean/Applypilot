@@ -386,9 +386,10 @@ export interface SkillMention {
 
 /**
  * Every skill a text names, with the words it used. `context` is the whole document when `text` is one line of
- * it: a few short names ("EMR", "GCP", "CPA") mean different things in different postings.
+ * it: a few short names ("EMR", "GCP", "CPA") mean different things in different postings. With `only`, the built-in
+ * patterns for any other skill are not tried.
  */
-export function skillMentions(text: string, extra: readonly SkillDef[] = [], context: string = text): SkillMention[] {
+export function skillMentions(text: string, extra: readonly SkillDef[] = [], context: string = text, only?: ReadonlySet<string>): SkillMention[] {
   const out: SkillMention[] = [];
   const seen = new Set<string>();
   const add = (name: string, words: string) => {
@@ -397,6 +398,7 @@ export function skillMentions(text: string, extra: readonly SkillDef[] = [], con
     out.push({ name, text: words });
   };
   for (const s of SKILLS) {
+    if (only && !only.has(s.name)) continue;
     const m = s.pattern.exec(text);
     if (m) add(s.name, m[0]);
   }
@@ -420,8 +422,8 @@ export function skillMentions(text: string, extra: readonly SkillDef[] = [], con
   return out;
 }
 
-export function findSkills(text: string, extra: readonly SkillDef[] = [], context: string = text): Set<string> {
-  return new Set(skillMentions(text, extra, context).map((m) => m.name));
+export function findSkills(text: string, extra: readonly SkillDef[] = [], context: string = text, only?: ReadonlySet<string>): Set<string> {
+  return new Set(skillMentions(text, extra, context, only).map((m) => m.name));
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

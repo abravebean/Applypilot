@@ -73,15 +73,15 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Skills a posting asks for, each weighted by the strongest section it appears
  * in: requirements 1, responsibilities 0.75, nice-to-have 0.4. Boilerplate is ignored: the sections about the
  * company, and any benefits or legal-notice line wherever it sits. A tool that is only the employer's own name
- * (pass `company`) is not an ask either.
+ * (pass `company`) is not an ask either. When only some skills' weights matter, name them in `only`: it is much faster.
  */
-export function askedSkills(title: string, descriptionText: string, extra: readonly SkillDef[] = [], company = ''): Map<string, number> {
+export function askedSkills(title: string, descriptionText: string, extra: readonly SkillDef[] = [], company = '', only?: ReadonlySet<string>): Map<string, number> {
   const asked = new Map<string, number>();
   const bump = (skill: string, weight: number) => asked.set(skill, Math.max(asked.get(skill) ?? 0, weight));
   const context = `${title}\n${descriptionText}`;
-  for (const skill of findSkills(title, extra, context)) bump(skill, CONTEXT_WEIGHT.required);
+  for (const skill of findSkills(title, extra, context, only)) bump(skill, CONTEXT_WEIGHT.required);
   for (const line of askLines(descriptionText, company)) {
-    for (const skill of findSkills(line.text, extra, context)) bump(skill, CONTEXT_WEIGHT[line.context]);
+    for (const skill of findSkills(line.text, extra, context, only)) bump(skill, CONTEXT_WEIGHT[line.context]);
   }
   for (const own of employerSkills(company)) asked.delete(own);
   return asked;
