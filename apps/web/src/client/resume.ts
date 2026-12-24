@@ -6,7 +6,7 @@ import { asWritten, profileFromDraft, skillSources, type MatchProfile, type Skil
 import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
 import { DATE, firstJob, headingsNote, resumeProblems } from '../resume-checks.ts';
-import { boot, deleteEverything, getGoogle, getProfile, getResume, getTipsOff, saveGoogle, saveProfile, saveResume, setTipsOff } from './local.ts';
+import { addResume, boot, deleteEverything, listResumes, MAX_RESUMES, removeResume, renameResume, useResume, getGoogle, getProfile, getResume, getTipsOff, saveGoogle, saveProfile, saveResume, setTipsOff } from './local.ts';
 import { showGoogleButton } from './google.ts';
 import { draftFromEdit, draftFromForm, formFromMaster, limitsFor, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
 import { resumeTips, type ResumeTip } from '@applypilot/core/onboard/resume-tips.ts';
@@ -18,6 +18,8 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const NO_STORAGE = 'This browser isn’t letting the site save anything (private window or storage turned off).';
 /** True while the resume on screen is the one saved in this browser (so a change to it is saved right away). */
 let inBrowser = false;
+/** True while a second resume is being added: saving keeps the one here beside it. */
+let adding = false;
 /** A new screen starts at its top: the long form's buttons are far down the page. */
 const toTop = () => window.scrollTo(0, 0);
 /** What was saved when this screen was drawn, to notice a change made on another page or tab since. */
@@ -76,7 +78,10 @@ function heading(have: boolean) {
 
 function pickView(error = '') {
   heading(false);
-  root.innerHTML = `${googleBox()}
+  const have = Boolean(getProfile());
+  if (!have) adding = false;
+  const back = have ? `<p class="crumbs"><button type="button" class="linkish" id="keep-mine">← Back to my resume</button></p>${adding ? '<p class="small">This one is kept beside the resume you have. You choose which one to use.</p>' : '<p class="small">This one takes the place of the resume you have, once you save it.</p>'}` : '';
+  root.innerHTML = `${back}${googleBox()}
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="btn solid">Choose your resume (PDF or Word)</span></label>
 <p class="muted small">Read in this browser; the file itself isn’t kept. What you confirm next (your resume’s text, used for matching and tailored resumes) is saved only in this browser.</p>
@@ -85,6 +90,7 @@ function pickView(error = '') {
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 </div>`;
   wireGoogle();
+  root.querySelector('#keep-mine')?.addEventListener('click', showMine);
   root.querySelector<HTMLInputElement>('#pdf')!.addEventListener('change', async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -107,6 +113,60 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
     if (text.trim().length < 40) return pickView('Paste the whole resume: job titles, dates and skills.');
     fresh(parseResume(textLines(text)));
   });
+}
+
+/** The resume saved here, as it is now. */
+function showMine() {
+  adding = false;
+  const p = getProfile();
+  if (!p) return pickView();
+  inBrowser = true;
+  drawn = stamp();
+  reviewView(p);
+  toTop();
+}
+
+/** The resumes kept here, when there is more than one: which is in use, and a tap to use, rename or delete another. */
+function shelfHtml(): string {
+  const all = listResumes();
+  if (!inBrowser || all.length < 2) return '';
+  return `<section class="card shelf" aria-labelledby="shelf-h"><h2 id="shelf-h">Your resumes</h2><ul>${all
+    .map((r) => `<li${r.inUse ? ' class="on"' : ''}><span class="shelf-name">${esc(r.name)}</span>${r.inUse ? '<span class="tag">In use</span>' : `<button type="button" class="btn ghost sm" data-use="${esc(r.id)}" aria-label="Use ${esc(r.name)}">Use</button>`}<button type="button" class="linkish small" data-rename="${esc(r.id)}" aria-label="Rename ${esc(r.name)}">Rename</button><button type="button" class="linkish small" data-drop="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">Delete</button></li>`)
+    .join('')}</ul></section>`;
+}
+function wireShelf() {
+  root.querySelector('.shelf')?.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (movedOn()) return;
+    const { use, rename, drop } = b.dataset;
+    const named = (id: string) => listResumes().find((r) => r.id === id)?.name ?? '';
+    if (use !== undefined) {
+      if (!useResume(use)) return void alert(NO_STORAGE);
+      showMine();
+      root.querySelector<HTMLElement>('#shelf-h')?.scrollIntoView({ block: 'nearest' });
+    } else if (rename !== undefined) {
+      const li = b.closest('li')!;
+      li.innerHTML = `<form class="shelf-edit"><label class="sr" for="shelf-new">Name of this resume</label><input id="shelf-new" maxlength="40" value="${esc(named(rename))}"><button class="btn ghost sm">Save</button></form>`;
+      const input = li.querySelector('input')!;
+      input.focus();
+      input.select();
+      li.querySelector('form')!.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (!renameResume(rename, input.value)) return void alert(NO_STORAGE);
+        drawShelf();
+      });
+    } else if (drop !== undefined && confirm(`Delete the resume “${named(drop)}”? Your saved jobs stay.`)) {
+      if (!removeResume(drop)) return void alert(NO_STORAGE);
+      if (drop) drawShelf();
+      else showMine();
+    }
+  });
+}
+function drawShelf() {
+  root.querySelector('.shelf')?.remove();
+  root.insertAdjacentHTML('afterbegin', shelfHtml());
+  wireShelf();
 }
 
 /** A resume just read or typed: shown for checking, and not saved until the person says so. */
@@ -284,7 +344,7 @@ function reviewView(p: MatchProfile, saved = false, master: MasterResume | null 
   const g = getGoogle();
   const shown = master && { ...master, contact: { ...master.contact, name: master.contact.name || g?.name || '', email: master.contact.email || g?.email || '' } };
   heading(true);
-  root.innerHTML = `
+  root.innerHTML = `${shelfHtml()}
 ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match#near">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
 ${shown ? kitHtml(shown) : ''}
 <form class="card review" id="review">
@@ -301,9 +361,17 @@ ${p.titles.length ? '' : `<div class="first-jobs" role="group" aria-label="First
     .join('')}</div></fieldset></details>
 <label class="check"><input type="checkbox" name="remote" ${p.remoteOk ? 'checked' : ''}> Remote jobs are fine</label>
 ${tailorFields(master, saved)}
-<div class="row-actions"><button class="btn solid" type="submit">Save and see matches</button><button class="btn ghost" type="button" id="replace">Use a different resume</button></div>
+<div class="row-actions"><button class="btn solid" type="submit">Save and see matches</button>${inBrowser ? '' : '<button class="btn ghost" type="button" id="replace">Choose another file</button>'}</div>
+${inBrowser ? `<div class="row-actions more-resumes">${listResumes().length < MAX_RESUMES ? '<button class="btn ghost" type="button" id="add-another">Add another resume</button>' : `<span class="muted small">You have ${MAX_RESUMES} resumes, the most this browser keeps.</span>`}<button class="btn ghost" type="button" id="replace">Replace this resume</button></div>` : ''}
 </form>
 <section class="card danger"><h2>Your data</h2><p class="small">Everything above, including your resume’s text, is stored only in this browser. Deleting it also clears your saved and applied jobs.</p><button class="btn ghost" type="button" id="delete">Delete my data</button></section>`;
+  wireShelf();
+  root.querySelector('#add-another')?.addEventListener('click', () => {
+    if (movedOn()) return;
+    adding = true;
+    pickView();
+    toTop();
+  });
   const tags = root.querySelector('#skills')!;
   const words = master ? asWritten(master) : new Map<string, string>();
   const sources = master ? skillSources(master) : new Map<string, Set<SkillSource>>();
@@ -371,7 +439,10 @@ ${tailorFields(master, saved)}
       add();
     }
   });
-  for (const b of root.querySelectorAll('#replace, [data-replace]')) b.addEventListener('click', () => pickView());
+  for (const b of root.querySelectorAll('#replace, [data-replace]')) b.addEventListener('click', () => {
+      if (inBrowser) adding = false;
+      pickView();
+    });
   root.querySelector('#delete')!.addEventListener('click', () => {
     if (!confirm('Delete your resume profile and saved jobs from this browser?')) return;
     deleteEverything();
@@ -424,12 +495,16 @@ ${tailorFields(master, saved)}
     const fd = new FormData(form);
     const next = readProfile(fd);
     const nextMaster = master ? withEdits(master, fd) : null;
-    if (!saveProfile(next) || (nextMaster && !saveResume({ v: 1, master: nextMaster }))) {
+    if (adding && !inBrowser && getProfile() ? !addResume(next, nextMaster ? { v: 1, master: nextMaster } : null) : !saveProfile(next) || (nextMaster && !saveResume({ v: 1, master: nextMaster }))) {
       alert(NO_STORAGE);
       return;
     }
     // The button says "Save and see matches", so it goes straight to them (ranked for this resume).
     // "#near" starts the list around the place typed above. The place itself is not in the link: links are sent to the host.
+    // Coming back shows what is saved: pressing Save there again must not add the same resume twice.
+    adding = false;
+    inBrowser = true;
+    drawn = '';
     location.assign(`${base}?sort=match#near`);
   });
 }
@@ -512,5 +587,7 @@ if (existing) {
 } else pickView();
 // Back to this page after a change made on another one: show what is saved now.
 window.addEventListener('pageshow', (e) => {
-  if (e.persisted && root.querySelector('#review')) movedOn();
+  if (!e.persisted || !root.querySelector('#review')) return;
+  if (inBrowser && !drawn) showMine();
+  else movedOn();
 });

@@ -54,7 +54,7 @@ import { openGuide } from './guide.ts';
 import { onSwipe } from './swipe.ts';
 import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
 import { SEND_BUTTON_SHORT, sendList } from './send-list.ts';
-import { boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { resumePicker, useResume, boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -125,6 +125,13 @@ let myFields = profile ? fieldsOf(profile) : undefined;
 /** Coming from the resume page: the list starts where the person said they want to work, until they change a filter. */
 let startNear = Boolean(profile && location.hash === '#near' && (profile.near || profile.states.length));
 const matchCache = new Map<string, Match>();
+// With more than one resume here, the list says which one it goes by and lets them change it.
+if (profile) {
+  document.querySelector('#pay-note')!.insertAdjacentHTML('beforebegin', resumePicker('which-resume'));
+  document.querySelector<HTMLSelectElement>('#which-resume')?.addEventListener('change', (e) => {
+    if (useResume((e.target as HTMLSelectElement).value)) location.reload();
+  });
+}
 
 /**
  * The home page starts with one search box and one button. The quick filters, the filter panel and the rest come with

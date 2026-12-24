@@ -13,7 +13,7 @@ import { copyFrom } from './copy.ts';
 import { reportHtml, setupReport } from './report.ts';
 import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
-import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
+import { boot, resumePicker, useResume, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { personsDay, referralNote } from '../follow-up.ts';
@@ -481,6 +481,7 @@ function render(d: Detail) {
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
+${resumePicker('which-resume')}
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
@@ -660,6 +661,13 @@ window.addEventListener('focus', backFromApply);
 // back as it was left, and the whole page (fit, keywords) when the resume changed meanwhile. With no change,
 // what is on screen (a tailored resume, a note being typed) stays.
 window.addEventListener('storage', () => drawTrack(id, document.activeElement instanceof HTMLElement ? document.activeElement.dataset.track : undefined));
+root.addEventListener('change', (e) => {
+  const sel = e.target as HTMLSelectElement;
+  if (sel.id !== 'which-resume' || !shown || !useResume(sel.value)) return;
+  render(shown);
+  drawStep(shown);
+  root.querySelector<HTMLElement>('#which-resume')?.focus();
+});
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted || !shown) return;
   if (drawnWith !== resumeNow()) render(shown);

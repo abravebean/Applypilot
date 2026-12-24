@@ -30,6 +30,8 @@ export interface ResumeLine {
   style?: string;
   /** Its level when the file itself marks it as a heading (Word). */
   heading?: number;
+  /** The words before a comma where the type changes, once: a job in bold, then its employer in plain type. */
+  lead?: string;
   /** The line above ran out of room and carries on here, so the two are one sentence. */
   continues?: boolean;
 }
@@ -76,7 +78,7 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
     const start = left.findIndex((l) => headingOf(l) !== null);
     const contact = columns[0] === left && start >= 0 && headed > 0 && right.slice(0, headed).some((l) => EMAIL.test(l.text) || PHONE.test(l.text)) ? right.splice(0, headed) : [];
     if (contact.length) lines.push(...joined(left.splice(0, start)), ...contact.map(({ end: _, lastAt: __, ...l }) => l));
-    lines.push(...columns.flatMap(joined));
+    lines.push(...columns.flatMap((c) => joined(c, c === left && right.length ? Math.min(...right.map((l) => l.x)) - 10 : undefined)));
     left = [];
     right = [];
   };
@@ -103,7 +105,8 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
       byY.set(y, row);
     }
     const ys = [...byY.keys()].sort((a, b) => b - a);
-    const rows = notesBeside(datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys), ys);
+    lettersOnly(byY, ys);
+    const rows = notesBeside(datesLevel(datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys), ys), ys);
     // "Education | Skills | Languages" side by side at the foot of the page: each is read whole, after what stands above.
     for (const mark of WINGDINGS) {
       // Older Word PDFs give the bullet as the letter its symbol font draws it from ("§", "Ø"): the same one alone at the start of several lines.
@@ -153,13 +156,52 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
 /** Little pictures beside contact details and dates (an envelope, a pin, a calendar). Icon fonts use the private range; Word's own bullets there stay. */
 const ICON = /(?:[\u{1F000}-\u{1FAFF}\u2302\u2706\u2709\u260E\u260F\u{E000}-\u{F075}\u{F077}-\u{F0A6}\u{F0A9}-\u{F0B6}\u{F0B8}-\u{F0D7}\u{F0D9}-\u{F0FB}\u{F0FD}-\u{F8FF}]\uFE0F?\s*)+/gu;
 
+/** What a picture font gives when its file names no letter for a glyph: a control character. */
+const NO_LETTER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/g;
+/**
+ * Those glyphs are bullets when several stand in one place left of plain text, and little pictures otherwise (an
+ * envelope, a timeline's dot). A bullet set a hair off its line goes to the line it marks. Rows left empty are taken out.
+ */
+function lettersOnly(byY: Map<number, PdfItem[]>, ys: number[]): void {
+  const blank = (r?: PdfItem) => !!r && !r.str.replace(NO_LETTER, '').trim();
+  const firsts = new Map<number, number>();
+  for (const row of byY.values()) {
+    row.sort((a, b) => a.x - b.x);
+    if (blank(row[0])) firsts.set(Math.round(row[0]!.x), (firsts.get(Math.round(row[0]!.x)) ?? 0) + 1);
+  }
+  for (const [i, y] of ys.entries()) {
+    const row = byY.get(y)!;
+    const mark = row[0];
+    if (blank(mark) && firsts.get(Math.round(mark!.x))! > 1) {
+      const near = (r?: PdfItem) => !!r && !blank(r) && r.x > mark!.x && r.x < mark!.x + 40;
+      const off = [ys[i - 1], ys[i + 1]].map((o) => (o !== undefined && Math.abs(o - y) <= 4 ? byY.get(o)! : [])).find((r) => near(r[0]));
+      const beside = near(row[1]) ? row.slice(1) : off;
+      const text = beside && lineOf(beside).text.replace(NO_LETTER, '').trim();
+      if (text && !headingOf({ text }) && !EMAIL.test(text) && !PHONE.test(text) && !isCity(text) && !BULLET.test(text)) {
+        if (beside === off) off!.unshift({ ...mark!, str: '•' });
+        else row[0] = { ...mark!, str: '•' };
+      }
+    }
+  }
+  for (const [y, row] of byY) {
+    const kept = row.map((r) => ({ ...r, str: r.str.replace(NO_LETTER, ' ') })).filter((r) => r.str.trim());
+    if (kept.length) byY.set(y, kept);
+    else {
+      byY.delete(y);
+      ys.splice(ys.indexOf(y), 1);
+    }
+  }
+}
+
 /** "▌Experience": a bar drawn beside a section name. */
 const BAR = /^\s*[\u2588-\u2590\u2503\u2758-\u275A]+\s*(?=\p{L})/u;
 
 const WINGDINGS = ['§', 'Ø', 'ü', 'Ÿ', '¨', 'v', 'q', 'n', 'l'];
-const MONTH_YEAR = '(?:[A-Z][a-z]{2,8}\\.? \\d{4}|\\d{1,2}/\\d{2,4}|\\d{4})';
+const MONTH_YEAR = '(?:[A-Z][a-z]{2,8}\\.?,? \\d{4}|\\d{1,2}/\\d{2,4}|\\d{4}-\\d{2}|\\d{4})';
 const OPEN_DATES = new RegExp(`^${MONTH_YEAR}\\s*[–—-](?:\\s*[A-Z][a-z]{2,8}\\.?)?$`);
-const DATES_ALONE = new RegExp(`^${MONTH_YEAR}\\s*[–—-]\\s*(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow)$`);
+const DATES_ALONE = new RegExp(`^${MONTH_YEAR}(?:\\s*[–—-]\\s*|\\s+)(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow)$`);
+/** "Cook, Sample Diner, 2020 – 2022", "Bartender (April 2017 –": the dates of a job close the line, whole or cut off after the dash. */
+const ENDS_IN_DATES = new RegExp(`${MONTH_YEAR}\\s*[–—-]\\s*(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow|[A-Z][a-z]{2,8})?\\)?$`);
 const REST_OF_DATES = new RegExp(`^(?:${MONTH_YEAR}|[Pp]resent|PRESENT|[Cc]urrent|[Nn]ow)$`);
 
 /** "Mar 2021 –" over "Present" in a narrow column of dates is one range: put back together on its first line. */
@@ -177,6 +219,21 @@ function datesWhole(rows: PdfItem[][], ys: number[]): PdfItem[][] {
   });
   // A row that held only the end of a date is gone; the rows keep their places in `ys`.
   for (let i = rows.length - 1; i >= 0; i--) if (!rows[i]!.length) (rows.splice(i, 1), ys.splice(i, 1));
+  return rows;
+}
+
+/** Dates at the right edge in smaller type often sit a few points above or below the job's own baseline: one line to the eye. */
+function datesLevel(rows: PdfItem[][], ys: number[]): PdfItem[][] {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]!;
+    const text = lineOf(row).text;
+    if (!DATES_ALONE.test(text) && !OPEN_DATES.test(text)) continue;
+    const beside = [i + 1, i - 1].find((k) => rows[k]?.length && Math.abs(ys[k]! - ys[i]!) <= 0.45 * rows[k]![0]!.size && breaksAfter(rows[k]!.at(-1)!, row[0]!));
+    if (beside === undefined) continue;
+    rows[beside]!.push(...row);
+    rows.splice(i, 1);
+    ys.splice(i, 1);
+  }
   return rows;
 }
 
@@ -283,7 +340,7 @@ function labelMargin(rows: PdfItem[][], before: number | null): number | null {
     const first = rows.findIndex((row) => row[0]!.x + row[0]!.width <= g && isHeading(row.filter((r) => r.x < g)));
     const below = first < 0 || before !== null ? rows : rows.slice(first);
     const labels = below.filter((row) => row[0]!.x < g);
-    if (labels.length < (before === null ? 2 : 0) || below.length < 3 * labels.length) continue;
+    if (labels.length < (before === null ? 2 : 0) || (labels.length < 3 && below.length < 3 * labels.length)) continue;
     if (labels.every((row) => !row.some((r) => crosses(r, g)) && isHeading(row.filter((r) => r.x < g)))) return g;
   }
   return null;
@@ -368,7 +425,7 @@ function besideYear(lines: PdfLine[]): PdfLine[] {
  * Marks the lines that carry on the one above. A line wrapped when its next word would not have fitted before the
  * column's right edge; a line that stopped short ended on purpose. Columns (a date on the right) never wrap.
  */
-function joined(all: PdfLine[]): ResumeLine[] {
+function joined(all: PdfLine[], limit = Infinity): ResumeLine[] {
   const lines = besideYear(all);
   const edge = Math.max(0, ...lines.map((l) => l.end));
   // One long line alone doesn't show where the column ends: in a sidebar's list it is only the longest entry.
@@ -379,17 +436,36 @@ function joined(all: PdfLine[]): ResumeLine[] {
   return lines.map(({ end: _, lastAt: __, ...line }, i) => {
     const before = lines[i - 1];
     if (before && DATES_ALONE.test(line.text)) return line;
+    // "Dishwasher, Sample Diner, 2020 – 2022": a line that ends in its own dates is a job, not the rest of a point.
+    if (before && /^[\p{Lu}\d]/u.test(line.text) && ENDS_IN_DATES.test(line.text) && !carriesOn(before.text, line.text)) return line;
+    // Back out to the left of the line above: the next job under a list of points.
+    if (before && !before.cells && /^\p{Lu}/u.test(line.text) && line.x < before.x - 10) return line;
     if (before && hangs && line.x < (BULLET.test(before.text) ? before.x + 4 : before.x - 4)) return line;
     if (!before || before.cells || line.cells || before.size !== line.size || BULLET.test(line.text) || before.text.length < 25 || headingOf(line)) return line;
     // Further right than a line that is no bullet: a point under it, not the rest of it.
     if (!BULLET.test(before.text) && line.x > before.x + 4) return line;
     // Points whose marks are drawn, not typed: a line that starts with what was done is the next one.
     if (/^[A-Z]/.test(line.text) && DID.test(line.text) && !carriesOn(before.text, line.text)) return line;
+    // "Assistant Project Manager" with its dates on the next line.
+    if (/^\p{Lu}/u.test(line.text) && lines[i + 1] && DATES_ALONE.test(lines[i + 1]!.text) && looksLikeTitle(line.text) && !carriesOn(before.text, line.text)) return line;
+    // "Example Hospital — Phoenix, AZ" over "Registered Nurse, Emergency Department"
+    if (/, [A-Z]{2}$/.test(before.text) && /^\p{Lu}/u.test(line.text) && looksLikeTitle(line.text) && !BULLET.test(before.text)) return line;
     const letter = (before.end - before.x) / before.text.length;
     const word = line.text.split(' ')[0]!.length + 1;
     const nearlyFull = before.end - before.x > 0.7 * (edge - before.x);
-    return (known || /^[a-z]/.test(line.text)) && nearlyFull && before.end + word * letter > edge ? { ...line, continues: true } : line;
+    return (known || /^[a-z]/.test(line.text) || before.end + word * letter > limit) && nearlyFull && before.end + word * letter > edge ? { ...line, continues: true } : line;
   });
+}
+
+/** The words before the one comma where a line's type changes; undefined when it changes elsewhere, more than once, or not at all. */
+export function leadOf(pieces: Array<{ text: string; look: string }>): string | undefined {
+  const words = pieces.filter((p) => /[\p{L}\d]/u.test(p.text));
+  const turn = words.findIndex((p) => p.look !== words[0]!.look);
+  if (turn < 1 || words.slice(turn).some((p) => p.look === words[0]!.look)) return undefined;
+  const at = pieces.indexOf(words[turn]!);
+  const before = pieces.slice(0, at).map((p) => p.text).join('').replace(/\s+/g, ' ').trim();
+  if (!before.endsWith(',') && !/^\s*,/.test(pieces[at]!.text)) return undefined;
+  return before.replace(/[\s,]+$/, '');
 }
 
 function lineOf(row: PdfItem[]): PdfLine {
@@ -423,9 +499,10 @@ function lineOf(row: PdfItem[]): PdfLine {
   const upTo = row.findIndex((r, i) => i > 0 && breaksAfter(row[i - 1]!, r));
   const style = [...new Set((upTo < 0 ? row : row.slice(0, upTo)).filter((r) => /[\p{L}\d]/u.test(r.str)).map((r) => r.font))].join('+');
   const last = row.at(-1)!;
+  const lead = leadOf(row.map((r, i) => ({ text: touches(r, i) ? r.str : ` ${r.str}`, look: r.font })));
   // Dates in a column of their own, left of the job they belong to: the line stands where the job does.
   const from = row.length > 1 && DATES_ALONE.test(row[0]!.str.trim()) ? row[1]! : row[0]!;
-  return { text, x: Math.round(from.x), size, end: last.x + last.width, ...(cells.length > 1 ? { lastAt } : {}), ...(style ? { style } : {}), ...withCells(cells) };
+  return { text, x: Math.round(from.x), size, end: last.x + last.width, ...(cells.length > 1 ? { lastAt } : {}), ...(style ? { style } : {}), ...(lead ? { lead } : {}), ...withCells(cells) };
 }
 
 /** A resume copied from a chat with an AI keeps its marks: "## Experience", "**Fresh Mart** | *2021 – Present*". The words stay, the marks go. */
@@ -540,8 +617,11 @@ export function headerLocation(text: string): string {
   }
   // "Reno NV 89501" on its own, written without the comma.
   for (const part of text.split(/\s*[|•·]\s*/)) {
-    const m = part.match(CITY_CODE_ONLY);
+    const m = part.replace(/ USA?$/, '').match(CITY_CODE_ONLY);
     if (m && REGION_CODES.has(m[2]!) && !looksLikeTitle(m[1]!) && !EMPLOYER_WORD.test(m[1]!)) return `${m[1]}, ${m[2]}`;
+    // "ATLANTA, GA"
+    const loud = part.match(/^([A-Z][A-Z.'’-]{2,}(?: [A-Z][A-Z.'’-]+){0,2}),? ([A-Z]{2})(?: \d{5})?(?:,? USA?)?$/);
+    if (loud && REGION_CODES.has(loud[2]!) && !looksLikeTitle(loud[1]!) && !EMPLOYER_WORD.test(loud[1]!)) return `${loud[1]!.toLowerCase().replace(/(^|[ -])\p{L}/gu, (c) => c.toUpperCase())}, ${loud[2]}`;
   }
   return '';
 }
@@ -620,6 +700,20 @@ function sectionsOf(lines: ResumeLine[]): { head: ResumeLine[]; runs: Run[]; abo
     }
     if (reach >= 0 && body.length && entriesOf(body).entries.some((e) => e.dates && e.points.length && (!runs.length || looksLikeTitle(e.header.join(' '))))) runs.unshift({ heading: 'Work Experience', kind: 'experience', lines: head.splice(from) });
   }
+  // "About" over a city, an email and a phone, often in a sidebar: they belong with the name.
+  for (const r of runs) {
+    if (r.kind === 'education') {
+      // A sidebar's phone and email, set level with the next column's heading.
+      const alone = (l: ResumeLine) => /^\S+@\S+\.\w+$/.test(l.text) || l.text.replace(PHONE, '').trim() === '';
+      head.push(...r.lines.filter(alone));
+      r.lines = r.lines.filter((l) => !alone(l));
+    }
+    if (r.kind !== 'summary' || !r.lines.some((l) => EMAIL.test(l.text) || PHONE.test(l.text))) continue;
+    const reached = r.lines.filter((l) => l.text.length <= 60 && (EMAIL.test(l.text) || PHONE.test(l.text) || headerLocation(l.text)));
+    head.push(...reached);
+    r.lines = r.lines.filter((l) => !reached.includes(l));
+  }
+  if (runs.filter((r) => r.kind === 'summary').length > 1) runs.splice(0, runs.length, ...runs.filter((r) => r.kind !== 'summary' || r.lines.length));
   for (const r of runs.filter((x) => x.kind === 'experience')) moveSchooling(r, runs);
   moveLanguages(runs);
   return { head, runs, above };
@@ -630,7 +724,8 @@ const SCHOOLING = /^(?:(?:my )?high school (?:diploma|graduate|equivalency)\b|GE
 function moveSchooling(jobs: Run, runs: Run[]): void {
   const lines: ResumeLine[] = [];
   for (;;) {
-    const line = jobs.lines.at(-1)!;
+    const line = jobs.lines.at(-1);
+    if (!line) break;
     const text = line.text.replace(BULLET, '');
     // "Diploma Program Coordinator" is a job.
     if (jobs.lines.length < 2 || !SCHOOLING.test(text) || looksLikeTitle(text.replace(SCHOOLING, ''))) break;
@@ -717,6 +812,36 @@ function oneRoleALine(lines: ResumeLine[]): ResumeLine[] {
   return next ? [...out, next] : out;
 }
 
+/** "Cook (September 2021 –" over "Present)" is one line. A line of dates that stops at its dash ("2021-09 —") has not ended yet. */
+function datesClosed(lines: ResumeLine[]): ResumeLine[] {
+  const out: ResumeLine[] = [];
+  for (const l of lines) {
+    const before = out.at(-1);
+    // "sam@example.co" over "m": an address cut by a narrow column.
+    if (before && /^[\w.+-]+@[\w.-]+$/.test(before.text) && /^[a-z]{1,2}$/i.test(l.text) && /\.(?:c|co|ne|or|ed)$/i.test(before.text)) {
+      out[out.length - 1] = { ...before, text: `${before.text}${l.text}` };
+      continue;
+    }
+    if (before && !before.cells && ((CUT_AT_MONTH.test(before.text) && /^\d{4}\)?$/.test(l.text)) || (/\((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?$/.test(before.text) && /^\d{4}\b/.test(l.text)))) {
+      out[out.length - 1] = { ...before, text: `${before.text} ${l.text}` };
+      continue;
+    }
+    const end = /^((?:[\p{L}]+\.? |\d{1,2}\/)?\d{4}|present|current|now)\)?$/iu;
+    if (before && !before.cells && !l.cells && CUT_AT_DASH.test(before.text) && end.test(l.text)) out[out.length - 1] = { ...before, text: `${before.text} ${l.text}` };
+    else out.push(l);
+  }
+  const open = (t: string) => (OPEN_ALONE.test(t) ? `${t} Present` : t.replace(NO_DASH, '$1 – $2'));
+  // "2017" over "2018", each on its own line.
+  const year = /^(?:19|20)\d{2}$/;
+  for (let i = out.length - 1; i > 0; i--) if (!out[i]!.cells && !out[i - 1]!.cells && year.test(out[i]!.text) && year.test(out[i - 1]!.text) && out[i - 1]!.text <= out[i]!.text) out.splice(i - 1, 2, { ...out[i - 1]!, text: `${out[i - 1]!.text} – ${out[i]!.text}` });
+  return out.map((l) => (l.cells ? (l.cells.some((c) => open(c) !== c) ? { ...l, cells: l.cells.map(open) } : l) : open(l.text) !== l.text ? { ...l, text: open(l.text) } : l));
+}
+const CUT_AT_MONTH = new RegExp(`(?:${DATE})\\s*[–—-]\\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?$`, 'i');
+const CUT_AT_DASH = new RegExp(`(?:${DATE})\\s*[–—-]$`, 'i');
+/** "September 2021 Present", "2017 2018": a range whose dash was a picture, or none. */
+const NO_DASH = new RegExp(`^(${DATE}) ((?:${DATE})|present|current)$`, 'i');
+const OPEN_ALONE = new RegExp(`^(?:${DATE})\\s*[–—-]$`, 'i');
+
 /** Lines as a person would have set them: Indeed's hyphen is a separator, and points run together on one line stand apart. */
 function setApart(lines: ResumeLine[]): ResumeLine[] {
   return lines.flatMap((l, i) => {
@@ -728,7 +853,7 @@ function setApart(lines: ResumeLine[]): ResumeLine[] {
 }
 
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = oneRoleALine(setApart(linkedInFirst(given))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
+  const input = oneRoleALine(setApart(datesClosed(linkedInFirst(given)))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -761,6 +886,10 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const word = (l?: ResumeLine) => !!l && !l.cells && /^\p{Lu}[\p{L}'’-]+$/u.test(l.text);
   const under = nameLine && nameLine.size > 0 ? head[head.indexOf(nameLine) + 1] : undefined;
   const surname = word(nameLine ?? undefined) && word(under) && under!.size === nameLine!.size ? under! : null;
+  // "Mei Chen, Data Analyst" in the big type: the name, then what they do.
+  const beside = /^(\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,3}),\s+(.+)$/u.exec(nameParts[0] ?? '');
+  const does = beside && (beside[2]!.split(' ').length > 1 || beside[2]!.length > 4) && /[a-z]{3}/.test(beside[2]!) && !looksLikeTitle(beside[1]!) ? beside[2]! : '';
+  if (does) nameParts[0] = beside![1]!;
   const { name, letters } = lettersOff(nameLine ? [nameParts[0]!, ...(surname ? [surname.text] : [])].join(' ') : (titled ?? ''));
   if (!name) warnings.push('Could not find the name at the top of the resume.');
   // The location comes only from the header block at the very top (the name and contact lines), never from a job below.
@@ -775,7 +904,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   // The line right under the name when it says what the person does, not how to reach them.
   const below = nameLine && !/[|•·]/.test(nameLine.text) ? head[head.indexOf(nameLine) + 1] : undefined;
   const reach = (t: string) => EMAIL.test(t) || PHONE.test(t) || PHONE_ABROAD.test(t) || new RegExp(WEBSITE.source, 'i').test(t) || /^\d+\s/.test(t);
-  const said = below && !below.cells && below.text.length <= 140 && !/[.!]$/.test(below.text) && !reach(below.text) && looksLikeTitle(below.text) ? below.text : '';
+  const said = below && !below.cells && below.text.length <= 140 && !/[.!]$/.test(below.text) && !reach(below.text) && looksLikeTitle(below.text) ? below.text : looksLikeTitle(does) ? does : '';
   // The letters keep their place at the top, under the name, so forms and letters get the name alone.
   const title = above.length === 1 && above[0]!.text.split(' ').length <= 5 && looksLikeTitle(above[0]!.text) ? above[0]!.text : '';
   const headline = [letters, said || title].filter(Boolean).join(' | ');
@@ -865,6 +994,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   for (const { h } of [...read.values()].flatMap((r) => r.jobs)) {
     if (!h.sure && employerFirst) [h.title, h.company] = [h.company, h.title];
   }
+  const leads = new Set(lines.flatMap((l) => l.lead ?? []));
   /** Employers told from the title by a comma alone: named once for the person to check. */
   const atComma: string[] = [];
   const roles = (run: Run): string[] => {
@@ -892,7 +1022,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         loc ??= employer.location;
       }
       // The city, or a name only a business has, is needed: "Barista, Boston" names a place, "Barista, Cafe Uno, Boston, MA" an employer.
-      const split = company || runTogether ? null : ((h.location?.includes(',') || plainlyBusiness(title) ? splitAtComma(title) : null) ?? employerThenTitle(title) ?? splitRunOn(title));
+      const split = company || runTogether ? null : ((h.location?.includes(',') || plainlyBusiness(title) || leads.has(title.slice(0, title.lastIndexOf(',')).trim()) ? splitAtComma(title) : null) ?? employerThenTitle(title) ?? splitRunOn(title));
       if (split) {
         ({ title, company } = split);
         atComma.push(company);
@@ -956,12 +1086,24 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
     // Dates or a GPA join the school line above them in this section, never one in another section.
     let last: MasterResume['education'][number] | null = null;
     const found = run.length ? itemsOf(run) : [];
+    // The dates over each school rather than under it: they go with the line that comes next.
+    const datesFirst = section === 'education' && found.length > 1 && ONLY_DATES.test(found[0]!.header) && !ONLY_DATES.test(found.at(-1)!.header);
+    let dates = '';
     for (const [n, item] of found.entries()) {
       // Columns ("State University | 2019") stay apart, as in the resume's own layout.
       const text = item.header;
       // "January 2020 to January 2023" under a license: the years it is good for, not another license.
       if (section === 'certifications' && items.length && certifications.at(-1) === items.at(-1) && ONLY_DATES.test(text)) {
         items[items.length - 1] = certifications[certifications.length - 1] = `${certifications.at(-1)} | ${text}`;
+        continue;
+      }
+      if (datesFirst && ONLY_DATES.test(text)) {
+        dates = text;
+        continue;
+      }
+      // "Example Community" over "College": a school's name on two lines.
+      if (section === 'education' && last && /^(?:College|University|Institute|School|Academy)$/.test(text) && !new RegExp(`\\b${text}\\b`).test(last.line)) {
+        last.line = items[items.length - 1] = `${last.line} ${text}`;
         continue;
       }
       if (section === 'education' && last && EDU_DETAIL.test(text)) {
@@ -984,8 +1126,9 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         (section === 'certifications' || /\b(security|secret|public trust|sci) clearance\b/i.test(text) || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);
       else {
-        const entry: MasterResume['education'][number] = { line: text, ...(item.bullet && last ? { bullet: true } : {}) };
+        const entry: MasterResume['education'][number] = { line: text, ...(dates ? { detail: dates } : {}), ...(item.bullet && last ? { bullet: true } : {}) };
         education.push(entry);
+        dates = '';
         if (!entry.bullet) last = entry;
       }
       items.push(text);
