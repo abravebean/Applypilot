@@ -7,7 +7,8 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, workplaceFrom } from './classify.ts';
 import { sameJobKey } from './dedupe.ts';
 import type { Robots } from './robots.ts';
-import { hostOf, oracleList, READERS } from './sources/index.ts';
+import { hostOf, oracleList, PAGES_A_VISIT, READERS } from './sources/index.ts';
+import { MAX_AGE_DAYS } from './store.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
 import { seedKey, type BoardRead, type BoardState, type ClosedJob, type Exclusions, type IndexedJob, type Seed } from './types.ts';
 
@@ -121,6 +122,13 @@ export function cleanLocation(raw: string): string {
 
 /** The job's own page was read on some night (even one that turned out to hold no text). */
 const hasDetail = (j: IndexedJob) => j.pageRead !== undefined;
+
+/** Of the jobs on a board whose list has no text: pages read today, and jobs someone could see that still wait for theirs. */
+function pagesOf(jobs: readonly IndexedJob[], today: string): { read: number; waiting: number } {
+  const oldest = isoDay(new Date(Date.parse(today) - MAX_AGE_DAYS * DAY));
+  const waits = (j: IndexedJob) => j.ats in PAGES_A_VISIT && !hasDetail(j) && !j.description && j.country !== 'intl' && !((j.postedAt ?? j.olderThan ?? today).slice(0, 10) < oldest);
+  return { read: jobs.filter((j) => j.pageRead === today).length, waiting: jobs.filter(waits).length };
+}
 
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number; closed: ClosedJob[] } {
@@ -309,7 +317,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
 
   // Oldest-read boards first, so a run that runs out of time picks up tomorrow where it stopped.
   // Only the day is kept here: all the saved boards together are larger than the memory (it ran out on Dec 24, 2026).
-  const planned: Array<{ seed: Seed; lastRead: string }> = [];
+  const planned: Array<{ seed: Seed; lastRead: string; more?: () => Promise<void> }> = [];
   const unique = new Map(opts.seeds.map((s) => [seedKey(s), s]));
   for (const seed of unique.values()) {
     const prev = await opts.store.readBoard(seedKey(seed));
@@ -317,7 +325,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       report.boardsBackedOff++;
       continue;
     }
-    if (prev?.lastRead === today) continue;
+    // Read earlier today: only a board with job pages left to read is worth a second look, after all the others.
+    if (prev?.lastRead === today && !pagesOf(prev.jobs, today).waiting) continue;
     planned.push({ seed, lastRead: prev?.lastRead ?? '' });
   }
   planned.sort((a, b) => a.lastRead.localeCompare(b.lastRead));
@@ -379,9 +388,24 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
           return old !== undefined && old.title === title.trim() && hasDetail(old);
         },
         allowed: async (url) => (await opts.robots.check(url)) === 'allowed',
+        later: (more) => {
+          byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more) });
+        },
       });
+      const save = async (indexed: ReturnType<typeof indexPostings>) =>
+        opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
+      /** More job pages of a board whose list is already read: the same postings, now with more of their text. */
+      const readMore = async (more: () => Promise<number>) => {
+        const got = await more();
+        if (!got) return;
+        await save(indexPostings(seed, read, await opts.store.readBoard(key), today));
+        const c = count(seed.ats);
+        c.pagesRead! += got;
+        c.pagesWaiting = Math.max(0, c.pagesWaiting! - got);
+        byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more) });
+      };
       const indexed = indexPostings(seed, read, prev, today);
-      await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
+      await save(indexed);
       if (read.truncated) {
         report.boardsTruncated++;
         log(`  ${key}: more jobs than the page cap; read the first ${read.postings.length}`);
@@ -390,8 +414,9 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       count(seed.ats).read++;
       if (read.postings.some((p) => p.listOnly !== undefined)) {
         const c = count(seed.ats);
-        c.pagesRead = (c.pagesRead ?? 0) + indexed.jobs.filter((j) => j.pageRead === today).length;
-        c.pagesWaiting = (c.pagesWaiting ?? 0) + indexed.jobs.filter((j) => !j.pageRead && j.country !== 'intl').length;
+        const pages = pagesOf(indexed.jobs, today);
+        c.pagesRead = (c.pagesRead ?? 0) + pages.read - (prev?.lastRead === today ? pagesOf(prev.jobs, today).read : 0);
+        c.pagesWaiting = (c.pagesWaiting ?? 0) + pages.waiting;
       }
       report.jobsSeen += indexed.jobs.length;
       report.jobsFiltered += indexed.filtered;
@@ -428,13 +453,16 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
           const next = queue.shift();
           if (!next) return;
           if (clock() > deadline) {
-            report.boardsNotReached += queue.length + 1;
-            count(next.seed.ats).notReached++;
-            for (const q of queue) count(q.seed.ats).notReached++;
+            // A board that only had more job pages to read was reached.
+            for (const q of [next, ...queue]) {
+              if (q.more) continue;
+              report.boardsNotReached++;
+              count(q.seed.ats).notReached++;
+            }
             queue.length = 0;
             return;
           }
-          await readOne(next.seed);
+          await (next.more ? next.more() : readOne(next.seed));
         }
       });
     }),
