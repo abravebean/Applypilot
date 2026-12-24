@@ -16,9 +16,17 @@ export interface CoverLetter {
 const MAX_HIGHLIGHTS = 2;
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** Up to three bullets, most relevant role first, one per role before a second from any role. */
+/** Fewer words than this say little on their own in a letter ("Chart in Epic"). */
+const FEW_WORDS = 5;
+/** A role's lines in resume order, except that a very short first line lets the first fuller one of the next two go ahead. */
+function forLetter(bullets: TailoredResume['experience'][number]['bullets']) {
+  const full = bullets.slice(0, 3).findIndex((b) => squash(b.text).split(' ').length >= FEW_WORDS);
+  return full > 0 ? [bullets[full]!, ...bullets.filter((_, i) => i !== full)] : bullets;
+}
+
+/** Up to two bullets, most relevant role first, one per role before a second from any role. */
 function highlights(resume: TailoredResume): string[] {
-  const roles = resume.experience.filter((e) => e.bullets.length > 0);
+  const roles = resume.experience.filter((e) => e.bullets.length > 0).map((e) => ({ ...e, bullets: forLetter(e.bullets) }));
   const out: string[] = [];
   for (let depth = 0; out.length < MAX_HIGHLIGHTS && roles.some((r) => r.bullets.length > depth); depth++) {
     for (const role of roles) {

@@ -128,8 +128,23 @@ describe('a job on one line with only commas', () => {
     for (const [title, company] of [['Night Auditor', 'Music Inn'], ['HR Generalist', 'North Mills'], ['CDL-A Truck Driver', 'Buckeye Freight'], ['Registered Nurse', 'Banner Health'], ['Analyst', 'Ally Financial'], ['Clerk', 'Family Pizza'], ['Prep Cook', 'Soup Bar'], ['Account Executive', 'CloudSoft'], ['Civil Engineer', 'Wasatch Engineering'], ['Social Worker', 'Harbor Family Services'], ['Logistics Specialist (E-5)', 'U.S. Navy']]) expect(split(`${title}, ${company}, Dallas, TX`)).toEqual([title, company, 'Dallas, TX']);
   });
 
+  it('a public department or office is an employer, a hospital’s is not', () => {
+    for (const [title, company] of [['Clerk', 'Parks Department'], ['Field Engineer Intern', 'State Highway Department'], ['Officer', 'Denver Police Department'], ['Analyst', 'Department of Revenue'], ['Analyst', 'City of Mesa'], ['Registered Nurse, Medical-Surgical', 'Mesa Regional']]) expect(split(`${title}, ${company}, Dallas, TX`)).toEqual([title, company, 'Dallas, TX']);
+    for (const t of ['Registered Nurse, Emergency Department', 'Nurse, Department of Surgery', 'Sales Manager, Western Regional']) expect(split(`${t}, Dallas, TX`)).toEqual([t, '', 'Dallas, TX']);
+  });
+
+  it('knows more kinds of work', () => {
+    for (const t of ['Package Sorter', 'Shift Leader', 'Corporate Counsel', 'Geologist', 'Bell Captain', 'Biostatistician', 'Talent Sourcer', 'Exam Proctor', 'Securities Trader', 'Health Physicist', 'Marketing Internship']) expect(split(`${t}, Blue Door, Boise, ID`)).toEqual([t, 'Blue Door', 'Boise, ID']);
+    expect(split('Northwind Traders, Inspector, Dallas, TX')).toEqual(['Inspector', 'Northwind Traders', 'Dallas, TX']);
+  });
+
   it('a department, a shift or a short set of capitals is left for the person', () => {
     for (const t of ['Registered Nurse, Telemetry', 'Registered Nurse, ER', 'Manager, Customer Service', 'Cashier, Part-time', 'Teacher, Art', 'Analyst, FP&A', 'Registered Nurse, Mental Health', 'Registered Nurse, Home Health', 'Cook, Salad Bar', 'Associate, Overnight Freight', 'Engineer, Renewable Energy', 'Manager, Software Engineering', 'Coordinator, Family Services']) expect(split(`${t}, Dallas, TX`)).toEqual([t, '', 'Dallas, TX']);
+  });
+
+  it('a business named after its trade is an employer, a team’s kind of work is not', () => {
+    for (const c of ['Lakeside Data', 'Corner Web Studio', 'Rocket Marketing', 'Summit Mortgage', 'Valley Supply', 'Apex Manufacturing', 'Bright Learning']) expect(split(`Analyst, ${c}, Dallas, TX`)).toEqual(['Analyst', c, 'Dallas, TX']);
+    for (const t of ['Analyst, Big Data', 'Analyst, Customer Data', 'Manager, Email Marketing', 'Scientist, Machine Learning', 'Designer, Creative Studio', 'Coordinator, Special Events', 'Technician, Sterile Supply', 'Researcher, User Research']) expect(split(`${t}, Dallas, TX`)).toEqual([t, '', 'Dallas, TX']);
   });
 
   it('a certificate in capitals on its own line is not a heading', () => {

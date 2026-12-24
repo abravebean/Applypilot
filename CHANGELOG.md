@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
+- **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
 - **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.
 - **Searches do what they say**: "part time jobs", "$20 an hour" and "nurse near Dallas" use the filters when that finds more; one press goes back to your words. "Driver no CDL" leaves out jobs that need a CDL. "Package handler" and "hotel front desk" find what employers call them.
 - **The first page shows a real mix of jobs**, not tech companies from A to Z.
