@@ -12,6 +12,8 @@ import type { TailoredResume } from './types.ts';
 
 const MAX_TERMS = 3;
 const MAX_LINES = 2;
+/** The long version tells about this many lines. */
+const LONG_LINES = 4;
 const LONGEST_LINE = 260;
 const LONGEST_ABOUT = 150;
 /** Fewer words than this say little ("Chart in Epic"). */
@@ -50,7 +52,7 @@ const PAST = /^(?:\w{2,}ed|led|built|ran|wrote|made|kept|took|taught|sold|won|gr
 const NOW = /^(?:manage|develop|maintain|provide|assist|perform|create|prepare|ensure|coordinate|conduct|operate|write|teach|oversee|collaborate|deliver|analyze|investigate|execute|implement|supervise|organize|communicate|serve|resolve|identify|verify|diagnose|install|administer|assemble)$/i;
 
 /** "I cared for 4 patients": the line said in the first person, or null when it doesn't start with a plain verb. */
-function firstPerson(line: string): string | null {
+export function firstPerson(line: string): string | null {
   const [first = '', second = ''] = line.split(' ');
   const verb = /^[a-z]+ly$/i.test(first) ? second : first;
   if (!/^[a-z]+$/i.test(verb) || NOT_DONE.test(verb) || !(PAST.test(verb) || NOW.test(verb))) return null;
@@ -122,7 +124,17 @@ function sameWork(mine: string, theirs: string): boolean {
 
 const list = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
-export function writeWhyHere(resume: TailoredResume, job: LetterJob): string | null {
+/** One answer in three lengths, each made of the same facts. A length that would say the same as a shorter one is left out. */
+export interface Lengths {
+  short: string;
+  medium: string;
+  long?: string;
+}
+
+export const writeWhyHere = (resume: TailoredResume, job: LetterJob): string | null => writeWhyHereLengths(resume, job)?.medium ?? null;
+
+/** Short: what they do and what matches. Medium: with the one or two lines that show it. Long: with up to four. */
+export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Lengths | null {
   const name = saidCompany(job.company);
   const role = roleName(job.title);
   const description = job.description ?? '';
@@ -172,5 +184,14 @@ export function writeWhyHere(resume: TailoredResume, job: LetterJob): string | n
   const does = whichDoes(name, job);
   const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
   const open = !name || UNNAMED.test(name) ? `I’d like this job because ${match}.` : does ? `I’d like to work at ${name}, ${does}. ${cap(match)}.` : `I’d like to work at ${name} because ${match}.`;
-  return [open, ...picked.map((l, i) => sayLine(l, picked[i - 1]))].join(' ');
+  const tell = (all: readonly Line[]) => [open, ...all.map((l, i) => sayLine(l, all[i - 1]))].join(' ');
+  const medium = tell(picked);
+  // More lines that show something the posting asks for, each next to the others from the same job.
+  const more = lines
+    .filter((l) => !picked.includes(l) && (l.terms.length || l.ofTitle) && firstPerson(l.text))
+    .sort((a, b) => b.terms.length - a.terms.length)
+    .slice(0, LONG_LINES - picked.length);
+  const places = [...new Set([...picked, ...more].map((l) => l.where))];
+  const long = tell(places.flatMap((w) => [...picked, ...more].filter((l) => l.where === w)));
+  return { short: open, medium, ...(more.length ? { long } : {}) };
 }

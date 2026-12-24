@@ -1113,6 +1113,17 @@ body:not(.simple) .not-sure { display: none; }
 .answer-add { display: flex; flex-wrap: wrap; gap: 8px; }
 .answer-add h2 { flex: 1 0 100%; margin: 8px 0 0; font-size: 16px; }
 .answer-add input { flex: 1 1 220px; min-width: 0; }
+.story { display: grid; gap: 10px; }
+.story > * { min-width: 0; margin: 0; }
+.story label { font-weight: 600; font-size: 14px; }
+.story select, .story textarea { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: 16px/1.4 var(--sans); text-overflow: ellipsis; }
+.story textarea { field-sizing: content; resize: vertical; }
+.story-out { padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 8px; font-size: 15px; overflow-wrap: anywhere; }
+.story-out mark { background: var(--warn-soft); color: var(--warn); border-radius: 4px; padding: 0 3px; }
+.story .btn:disabled { opacity: .5; cursor: default; }
+.lengths { display: flex; flex-wrap: wrap; gap: 6px; }
+.lengths .chip { min-height: 40px; background: var(--surface); border-color: var(--line-2); color: var(--ink-2); }
+.lengths .chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .answers-status { position: sticky; bottom: 8px; width: fit-content; min-height: 1.4em; margin: 8px 0; border-radius: 8px; color: var(--ok); }
 .answers-status:not(:empty) { padding: 6px 12px; background: var(--ok-soft); }
 .step-bar { position: sticky; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 16px auto 8px; padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 18px rgba(17, 24, 39, .16); font-size: 14px; }
