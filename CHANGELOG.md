@@ -7,6 +7,8 @@ What changed for people using ApplyPilot, newest first.
 - **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.
 - **Job descriptions read cleanly**: recruiters' codes ("#LI-Remote"), rows of underscores, blanks nobody filled in, raw image code and broken letters are gone, and lists show as lists on 13,000 more jobs.
 - **A new search starts fresh**: search "entry level analyst" and then "nurse", and the second one no longer keeps the entry-level filter. Filters you pick yourself stay.
+- **More Spanish searches work**: "cuidado de niños", "auxiliar de enfermería", "limpieza de casas", "ayudante general", "operador de máquina" and "trabajo en casa" find their jobs.
+- **No more red ✗ because your resume doesn't name the company you are applying to.**
 - **Your kind of job, not a namesake**: nurse practitioners no longer see nursing assistant jobs first, police officers no longer see copywriter jobs, and truck drivers, medical receptionists, school counselors, UX designers, iOS developers and construction project managers see their own work first.
 - **Searches for "personal assistant", "art teacher", "data entry clerk" and "cop"** find those jobs, not personal care, language arts or copywriting.
 - **"Jobs hiring immediately" works**: it shows the jobs posted this week.
