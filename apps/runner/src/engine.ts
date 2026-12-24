@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { answerField, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -85,6 +85,7 @@ export type ApplyOptions = { url: string; ctx: AnswerContext; outDir: string } &
 
 interface DiscoveredField extends FormField {
   id: string;
+  menu?: boolean;
 }
 
 // ---------------------------------------------------------------- page inspection (runs in the browser)
@@ -141,7 +142,8 @@ async function comboOptions(page: Page, field: DiscoveredField): Promise<string[
   try {
     await input.click({ timeout: 3000 });
     await page.waitForTimeout(300);
-    return await visibleOptions(page);
+    const seen = await visibleOptions(page);
+    return field.menu ? seen.filter((o) => !PLACEHOLDER_OPTION.test(o)) : seen;
   } catch {
     return [];
   } finally {
@@ -158,8 +160,10 @@ const exactly = (text: string) => new RegExp(`^\\s*${text.split(' ').map((w) => 
 async function pickFromCombo(page: Page, field: DiscoveredField, search: string, choose: (options: string[]) => string | undefined): Promise<string> {
   const input = page.locator(`[data-aab-id="${field.id}"]`).first();
   await input.click({ timeout: 3000 });
-  await input.fill('');
-  await input.pressSequentially(search, { delay: 25 });
+  if (!field.menu) {
+    await input.fill('');
+    await input.pressSequentially(search, { delay: 25 });
+  }
   const deadline = Date.now() + wait(6000);
   let options: string[] = [];
   while (Date.now() < deadline) {

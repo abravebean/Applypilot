@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The extension fills more forms**: press "Show the Fill button on job sites" once and it shows by itself on Workday, BambooHR, iCIMS and about 35 more systems. It picks from more kinds of lists (state, yes/no), fills forms inside another page, and on Workday it copies your past jobs from your resume.
+- **Fill missed something?** The extension can copy a form's layout (never your answers) so you can send it to us.
 - **Search shows the job you typed first**, however you sort. With a resume, other jobs that match it better no longer push yours down.
 - **No more look-alike words**: "office" doesn't find security officers, "writer" underwriters, "mechanic" mechanical engineers or "intern" internal auditors. "Butcher", "event planner", "game developer", "esthetician" and "correctional officer" find what employers call them.
 - **Quick start**: tap a job, a place and a pay, and see the jobs.

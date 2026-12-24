@@ -9,6 +9,8 @@ import { inState, STATE_NAMES } from '../config/states.ts';
 /** A form question as found on the page. Its inputs carry `data-aab-id="<id>"` so a filler can find them. */
 export interface ScannedField extends FormField {
   id: string;
+  /** A drop-down opened by a button (Workday, BambooHR, Paylocity): it can't be typed in, only opened and picked from. */
+  menu?: boolean;
 }
 
 /**
@@ -17,6 +19,14 @@ export interface ScannedField extends FormField {
  * Type-to-search drop-downs come back with no options; the caller opens them to read their options.
  */
 export function scanForm(): ScannedField[] {
+  /** Everything matching, in page order, also inside web components (SmartRecruiters builds each box as one). */
+  const all = <T extends Element>(selector: string, root: Document | ShadowRoot = document): T[] => {
+    const inside = [...root.querySelectorAll('*')].filter((e) => e.shadowRoot);
+    if (!inside.length) return [...root.querySelectorAll<T>(selector)];
+    return [...root.querySelectorAll<Element>('*')].flatMap((e) => [...(e.matches(selector) ? [e as T] : []), ...(e.shadowRoot ? all<T>(selector, e.shadowRoot) : [])]);
+  };
+  const MENU = 'button[aria-haspopup="listbox"], [role="combobox"]:not(input, select, textarea)';
+  const QUESTION = `input, select, textarea, ${MENU}`;
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
@@ -28,7 +38,7 @@ export function scanForm(): ScannedField[] {
     clone.querySelectorAll('input, select, textarea, button, script, style').forEach((n) => n.remove());
     // Teamtailor ends a label with the word "Required" in a tag of its own: that's the star, not the question.
     for (const e of clone.querySelectorAll('*')) if (!e.children.length && REQUIRED_WORD.test(e.textContent ?? '')) e.textContent = ' *';
-    return clone.textContent ?? '';
+    return (clone.textContent ?? '').replace(/\(required\)/gi, ' *');
   };
   const REQUIRED_WORD = /^\s*(required|\(required\))\s*$/i;
   /** The words a person sees in `box`: no hidden error messages or hidden stars, and not the choices' own labels. */
@@ -40,24 +50,24 @@ export function scanForm(): ScannedField[] {
       const text = walk.currentNode.textContent ?? '';
       if (!text.trim() || !parent.getClientRects().length || parent.closest('select, textarea, button, script, style')) continue;
       if (parent.closest('label')?.control) continue;
-      words.push(REQUIRED_WORD.test(text) ? '*' : text);
+      words.push(REQUIRED_WORD.test(text) ? '*' : text.replace(/\(required\)/gi, ' *'));
     }
     return words.join(' ');
   };
   /** The words beside a box that has no label of its own (BambooHR's files, Breezy): the nearest around it and no other question. */
   const besideIt = (el: HTMLElement): string => {
     const others = (b: Element) =>
-      [...b.querySelectorAll<HTMLInputElement>('input, select, textarea')].some((i) => i !== el && i.type !== 'hidden' && (visible(i) || ['file', 'radio', 'checkbox'].includes(i.type)));
+      [...b.querySelectorAll<HTMLInputElement>(QUESTION)].some((i) => i !== el && i.type !== 'hidden' && (visible(i) || ['file', 'radio', 'checkbox'].includes(i.type)));
     for (let box = el.parentElement; box && !box.matches('form, body') && !others(box); box = box.parentElement) {
       const text = seenText(box).replace(FILE_BUTTON, ' ');
       if (!/[\p{L}\p{N}]/u.test(text)) continue;
       // A box that reads a resume to fill in the form for you is not the form's resume question.
-      return text.length > 600 || (el.matches('input[type="file"]') && /auto-?\s?fill|\bparse|\bimport\b/i.test(text)) ? '' : text;
+      return text.length > 600 || (el.matches('input[type="file"]') && /auto-?\s?fill|automatically fill|\bparse|\bimport\b/i.test(text)) ? '' : text;
     }
     return '';
   };
   /** What a file box says about itself on every form, whatever it is for. */
-  const FILE_BUTTON = /\b(choose|upload|attach|browse|select)( an?| your)? files?\b\s*\*?|\bno files? (selected|chosen)\b|\bfile[- ]?(input|upload)\b/gi;
+  const FILE_BUTTON = /\b(choose|upload|attach|browse|select)( an?| your)? files?\b\s*\*?|\bno files? (selected|chosen)\b|\bfile[- ]?(input|upload)\b|\bclick to upload\b( or)?|\bdrag (and|&) drop\b( (a |your )?files?)?( here)?/gi;
   /** A box's grey hint that shows how to answer, not what is asked. */
   const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*)?\W*$/i;
   const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -67,19 +77,56 @@ export function scanForm(): ScannedField[] {
     const group = el.matches('input[type="file"]') ? el.closest('[role="group"][aria-labelledby]') : null;
     return group && group.querySelectorAll('input[type="file"]').length === 1 ? group : null;
   };
-  const byIds = (ids: string) => ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+  const byIds = (from: Element, ids: string) => ids.split(/\s+/).map((id) => (from.getRootNode() as Document).getElementById?.(id)?.textContent ?? '').join(' ').replace(/\(required\)/gi, ' *');
+  /** What the page tells the browser's own autofill a box is for, when nothing beside the box says it. */
+  const AUTOCOMPLETE: Record<string, string> = { 'given-name': 'First name', 'family-name': 'Last name', name: 'Full name', email: 'Email', tel: 'Phone', 'address-level2': 'City', 'address-level1': 'State', 'postal-code': 'ZIP' };
+  /** A box inside a web component is often named on the component itself. */
+  const hostLabel = (el: Element): string => {
+    const root = el.getRootNode();
+    return root instanceof ShadowRoot ? (root.host.getAttribute('label') ?? root.host.getAttribute('aria-label') ?? '') : '';
+  };
+  /** A hidden file box named only on the button that opens it ("Select Resume to Upload", Paylocity). */
+  const uploadButton = (el: Element): string => {
+    if (!el.matches('input[type="file"]')) return '';
+    for (let box = el.parentElement; box && !box.matches('form, body') && box.querySelectorAll('input, select, textarea').length === 1; box = box.parentElement) {
+      if (/auto-?\s?fill|automatically fill|\bparse|\bimport\b/i.test(box.textContent ?? '')) return '';
+      const text = [...box.querySelectorAll('button')].map((b) => b.textContent ?? '').join(' ');
+      if (text.trim() && box.parentElement && !/auto-?\s?fill|automatically fill/i.test(el.closest('[role="dialog"]')?.textContent ?? '')) return text.replace(FILE_BUTTON, ' ');
+    }
+    return '';
+  };
+  /** The question of a drop-down opened by a button. Its own text is the current choice, so that never counts. */
+  const menuLabel = (el: HTMLElement): string => {
+    const own = (el as HTMLButtonElement).labels?.[0];
+    if (own && clean(textOf(own))) return textOf(own);
+    const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter((id) => id && id !== el.id && !el.querySelector(`#${CSS.escape(id)}`));
+    const named = byIds(el, ids.join(' '));
+    if (clean(named)) return named;
+    const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>(QUESTION)].some((i) => i !== el && !el.contains(i) && i.type !== 'hidden' && visible(i));
+    for (let box = el.parentElement; box && !box.matches('form, body') && !others(box); box = box.parentElement) {
+      // BambooHR's label belongs to a hidden list beside the button.
+      const label = [...box.querySelectorAll('label, legend')].find((l) => clean(textOf(l)));
+      if (label) return textOf(label);
+      const words = seenText(box);
+      const beside = el.textContent?.trim() ? words.replace(el.textContent.trim(), ' ') : words;
+      if (/[\p{L}\p{N}]/u.test(beside)) return beside.length > 600 ? '' : beside;
+    }
+    const aria = el.getAttribute('aria-label') ?? '';
+    return aria.replace(el.textContent?.trim() || '\0', ' ').replace(/[–-]*\s*select( one)?\s*[–-]*/i, ' ').replace(/\brequired\b/i, ' *') || hostLabel(el);
+  };
   const labelFor = (el: HTMLElement): string => {
-    const upload = byIds(uploadGroup(el)?.getAttribute('aria-labelledby') ?? '');
+    const upload = byIds(el, uploadGroup(el)?.getAttribute('aria-labelledby') ?? '');
     if (upload.trim()) return upload;
     const labels = (el as HTMLInputElement).labels;
     // Lever's label also wraps helper text ("No location found…"); its question is in .application-label.
-    const named = labels && labels.length ? textOf(labels[0]!.querySelector('.application-label') ?? labels[0]!) : byIds(el.getAttribute('aria-labelledby') ?? '');
-    if (clean(named)) return named;
+    const named = labels && labels.length ? textOf(labels[0]!.querySelector('.application-label') ?? labels[0]!) : byIds(el, el.getAttribute('aria-labelledby') ?? '');
+    // A label that is only the button ("Attach file", Hireology) doesn't say which file.
+    if (clean(el.matches('input[type="file"]') ? named.replace(FILE_BUTTON, ' ') : named)) return named;
     const aria = el.getAttribute('aria-label') ?? '';
     if (clean(aria.replace(FILE_BUTTON, ' '))) return aria;
     const hint = el.getAttribute('placeholder') ?? '';
-    const beside = besideIt(el);
-    return HINT_ONLY.test(hint) ? beside || hint || el.getAttribute('name') || '' : hint + (starred(beside) ? ' *' : '');
+    const beside = besideIt(el) || hostLabel(el) || uploadButton(el);
+    return HINT_ONLY.test(hint) ? beside || AUTOCOMPLETE[el.getAttribute('autocomplete') ?? ''] || hint || el.getAttribute('name') || '' : hint + (starred(beside) ? ' *' : '');
   };
 
   // The question for a set of inputs with no fieldset/legend (e.g. Ashby): the nearest ancestor holding all
@@ -93,7 +140,7 @@ export function scanForm(): ScannedField[] {
       let box: Element | null = el.parentElement;
       while (box && !inputs.every((r) => box!.contains(r))) box = box.parentElement;
       // Lever puts the question beside the list of answers: look further out, up to the next question.
-      const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>('input, select, textarea')].some((i) => i.type !== 'hidden' && !inputs.includes(i));
+      const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>(QUESTION)].some((i) => i.type !== 'hidden' && !inputs.includes(i));
       for (; box && !questionText.trim() && !others(box); box = box.parentElement) {
         const clone = box.cloneNode(true) as Element;
         clone.querySelectorAll('input, script, style').forEach((n) => n.remove());
@@ -135,15 +182,35 @@ export function scanForm(): ScannedField[] {
     return '';
   };
 
-  const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; group?: boolean }> = [];
+  const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; menu?: boolean; group?: boolean }> = [];
   const seenGroups = new Set<string>();
   let n = 0;
-  for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
+  // Tags of an earlier look: a page that moved to its next step may have kept some of the boxes.
+  for (const old of all<HTMLElement>('[data-aab-id]')) delete old.dataset['aabId'];
+  const yesNoPairs = new Set<Element>();
+  for (const found of all<HTMLElement>(QUESTION)) {
+    if (found.matches(MENU)) {
+      // Not the page's own menus: its language picker, a filter in the header.
+      if (!visible(found) || found.closest('header, nav, footer') || found.getAttribute('aria-disabled') === 'true' || (found as HTMLButtonElement).disabled) continue;
+      if (/\b(language|sprache|idioma|langue|locale)\b/i.test(`${found.getAttribute('aria-label') ?? ''} ${found.className}`)) continue;
+      const rawLabel = menuLabel(found);
+      if (!clean(rawLabel)) continue;
+      const id = `aab${n++}`;
+      found.dataset['aabId'] = id;
+      const required = found.getAttribute('aria-required') === 'true' || starred(rawLabel) || /\brequired\b/i.test(found.getAttribute('aria-label') ?? '');
+      fields.push({ id, label: clean(rawLabel), type: 'select', combobox: true, menu: true, required, options: [] });
+      continue;
+    }
+    const el = found as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+    if (yesNoPairs.has(el)) continue;
     const type = el instanceof HTMLSelectElement ? 'select' : el instanceof HTMLTextAreaElement ? 'textarea' : (el.type || 'text').toLowerCase();
     if (['hidden', 'submit', 'button', 'image', 'reset', 'search', 'password'].includes(type)) continue;
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && !visible(el)) continue;
     // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && (!clean(labelFor(el as HTMLElement)) || el.tabIndex < 0)) continue;
+
+    // A box people can't see, there to catch robots.
+    if (/leave (this|it)?.{0,20}\b(blank|empty)\b|honey ?pot/i.test(labelFor(el))) continue;
 
     const buttons = type === 'checkbox' ? yesNoButtons(el) : null;
     if (buttons) {
@@ -161,13 +228,27 @@ export function scanForm(): ScannedField[] {
       continue;
     }
 
+    // Two boxes of no name, "Yes" and "No", are one question too (Gem).
+    if (type === 'checkbox' && !el.getAttribute('name') && /^yes$/i.test(clean(labelFor(el)))) {
+      let box = el.parentElement;
+      while (box && box.querySelectorAll('input, select, textarea').length < 2) box = box.parentElement;
+      const pair = [...(box?.querySelectorAll<HTMLInputElement>('input, select, textarea') ?? [])];
+      const question = pair.length === 2 && pair[1]!.type === 'checkbox' && /^no$/i.test(clean(labelFor(pair[1]!))) ? questionFor(el, pair, true) : '';
+      if (clean(question)) {
+        const id = `aab${n++}`;
+        pair.forEach((b) => (yesNoPairs.add(b), (b.dataset['aabId'] = id)));
+        fields.push({ id, label: clean(question), type: 'checkbox', group: true, required: starred(question), options: pair.map((b) => clean(labelFor(b))) });
+        continue;
+      }
+    }
+
     // "Select all that apply" is one question, not one per box: checkboxes sharing a name (question_1[] on
     // Greenhouse, cards[…][field0] on Lever), or the boxes of an Ashby group, each named after its own option.
     const ashbyGroup = type === 'checkbox' ? el.closest('[data-field-path] fieldset') : null;
     const inGroup = (b: Element) => b.closest('fieldset, [role="group"]');
     if (type === 'checkbox' && (ashbyGroup || /\]$/.test(el.getAttribute('name') ?? '') || (el.getAttribute('name') && inGroup(el)))) {
       const name = ashbyGroup?.closest('[data-field-path]')?.getAttribute('data-field-path') || el.getAttribute('name')!;
-      const boxes = [...(ashbyGroup ?? document).querySelectorAll<HTMLInputElement>(ashbyGroup ? 'input[type="checkbox"]' : `input[type="checkbox"][name="${CSS.escape(name)}"]`)];
+      const boxes = ashbyGroup ? [...ashbyGroup.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')] : all<HTMLInputElement>(`input[type="checkbox"][name="${CSS.escape(name)}"]`);
       // Without the brackets (Recruitee), boxes are one question only when a fieldset of their own says so.
       const together = ashbyGroup || /\]$/.test(name) || (boxes.every((b) => inGroup(b) === inGroup(el)) && inGroup(el)!.querySelectorAll('input, select, textarea').length === boxes.length);
       if (together && boxes.length > 1) {
@@ -193,7 +274,7 @@ export function scanForm(): ScannedField[] {
       const name = el.getAttribute('name') ?? `radio${n}`;
       if (seenGroups.has(name)) continue;
       seenGroups.add(name);
-      const radios = [...document.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(name)}"]`)];
+      const radios = all<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(name)}"]`);
       const questionText = questionFor(el, radios);
       const rawLabel = questionText.trim() ? questionText : name;
       const id = `aab${n++}`;
@@ -209,6 +290,8 @@ export function scanForm(): ScannedField[] {
     }
 
     let rawLabel = labelFor(el);
+    // Personio asks "Name" with two boxes, "First" and "Last".
+    if (type === 'text' && /^\s*(first|last|middle)[\s*]*$/i.test(rawLabel)) rawLabel = `${clean(rawLabel)} name${starred(rawLabel) || starred(byIds(el, el.closest('[role="group"][aria-labelledby]')?.getAttribute('aria-labelledby') ?? '')) ? ' *' : ''}`;
     // One box under its own question ("Our privacy notice": "I agree"): the box's words alone don't say to what.
     const legend = type === 'checkbox' ? el.closest('fieldset')?.querySelector('legend') : null;
     if (legend && clean(textOf(legend)) && legend.parentElement!.querySelectorAll('input, select, textarea').length === 1) {
@@ -255,6 +338,13 @@ export function postedPlaces(): string[] {
   return [...new Set(found.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').replace(/[\s/]+$/, '').trim()))].filter(Boolean);
 }
 
+/** A drop-down's own "nothing chosen" line, which is not an answer. */
+export const PLACEHOLDER_OPTION = /^(please )?(select|choose)\b.{0,20}$|^[–—-]+$|^[–—-]+\s*select\b.*$/i;
+/** Elements anywhere on the page, also inside web components. */
+export function deepAll<T extends Element>(selector: string, root: Document | ShadowRoot = document): T[] {
+  return [...root.querySelectorAll<Element>('*')].flatMap((e) => [...(e.matches(selector) ? [e as T] : []), ...(e.shadowRoot ? deepAll<T>(selector, e.shadowRoot) : [])]);
+}
+
 /** The choices of an open type-to-search drop-down; Lever's places carry a class, not a role. */
 export const OPTION_SELECTOR = '[role="option"], .dropdown-results .dropdown-location';
 /** Lever showing "Analyzing resume": when it finishes, it writes what it read over the other boxes. */
@@ -276,6 +366,11 @@ export function buttonChosen(b: Element): boolean {
  */
 export function comboChoice(input: Element): string | null {
   if (input.matches('.location-input')) return input.parentElement?.querySelector<HTMLInputElement>('input[name="selectedLocation"]')?.value ?? null;
+  if (!input.matches('input')) {
+    // A button that shows the choice as its own text.
+    const shown = (input.textContent ?? '').replace(/\s+/g, ' ').trim();
+    return /^[\s–—-]*((please )?(select|choose)\b.*)?$/i.test(shown) ? '' : shown;
+  }
   const control = input.closest('.select__control');
   if (!control) return null;
   return [...control.querySelectorAll('.select__single-value, .select__multi-value')].map((e) => (e.textContent ?? '').trim()).join(', ');

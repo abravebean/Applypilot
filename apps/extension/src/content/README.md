@@ -5,10 +5,18 @@ including the embed inside an employer's site), Lever (`jobs.lever.co`) and Ashb
 `static/manifest.json`. Every `*.ts` file directly in this folder is built into `dist/content/<name>.js` as a classic
 script; helpers live in `src/filler/`.
 
+If the person presses "Show the Fill button on job sites", Chrome asks once and the script also runs on the systems in
+`src/sites.ts` (optional host permissions; `syncJobSites` registers it). "Turn off" on the Fill page gives that back.
+
 On any other site it is added to the open tab only when the person presses "Fill this form" in the toolbar popup
 (`activeTab`, no extra site access). There it fills one form only (`applicationFields`), so a newsletter box beside the
 application is left alone, and it says to look for boxes it missed. A resume built in the popup on the same posting is
 attached (`formOfPosting`).
+
+The popup finds a form in a frame by asking the frames (`ap-has-form`, then `ap-fill-now` to one of them); a frame it
+can't reach is offered in a tab of its own. Lists opened by a button (`menu` fields: BambooHR, Workday, Paylocity) are
+opened and picked from, never typed in. Workday's work history is copied from the resume (`work-history.ts`). "Copy this
+form's layout" (`form-layout.ts`) gives a form's structure without answers, to fix what Fill missed.
 
 How it works:
 

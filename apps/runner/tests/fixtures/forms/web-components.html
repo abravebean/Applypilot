@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Web components (made up)</title></head><body>
+<form id="application"><x-box label="First name" need></x-box><x-box label="Last name" need></x-box><x-box label="Email" need></x-box><x-box label="Favorite robot" need></x-box><button type="submit">Send</button></form>
+<script>
+customElements.define('x-box', class extends HTMLElement { connectedCallback() {
+  const l = this.getAttribute('label');
+  this.attachShadow({ mode: 'open' }).innerHTML = l === 'Email' ? `<input aria-required="true">` : `<label for="i">${l}<span>*</span></label><input id="i">`;
+} });
+</script><script src="_guard.js"></script></body></html>

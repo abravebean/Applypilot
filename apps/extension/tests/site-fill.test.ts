@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { formFrame, JOB_SITE_ORIGINS } from '../src/sites.ts';
 import { describe, expect, it } from 'vitest';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { FILLABLE_HOSTS, packOf, SITE_JOB_ID } from '@applypilot/web/src/shared.ts';
@@ -103,10 +104,19 @@ describe('"Fill with extension" on a website job page', () => {
 });
 
 describe('the extension and the website agree', () => {
-  const manifest = JSON.parse(readFileSync('static/manifest.json', 'utf8')) as { content_scripts: Array<{ matches: string[]; js: string[] }>; host_permissions: string[] };
+  const manifest = JSON.parse(readFileSync('static/manifest.json', 'utf8')) as { content_scripts: Array<{ matches: string[]; js: string[] }>; host_permissions: string[]; optional_host_permissions: string[] };
   it('the form filler runs on exactly the hosts the website offers the button for', () => {
     const filler = manifest.content_scripts.find((c) => c.js.includes('content/filler.js'))!;
     expect(filler.matches.map((m) => new URL(m.replace('*', 'x')).hostname).sort()).toEqual([...FILLABLE_HOSTS].sort());
+  });
+  it('asks for the job sites in sites.ts only, never for LinkedIn, Indeed or every site', () => {
+    expect(manifest.optional_host_permissions).toEqual(JOB_SITE_ORIGINS);
+    expect(JOB_SITE_ORIGINS.join(' ')).not.toMatch(/linkedin|indeed|\/\/\*\/|\*:\/\//);
+  });
+  it('finds the frame that holds a form, not a video or a CAPTCHA', () => {
+    const page = 'https://www.acme.com/careers/1';
+    expect(formFrame(['https://www.youtube.com/embed/jobs', 'https://www.google.com/recaptcha/api2', 'https://careers-acme.icims.com/jobs/1/login?in_iframe=1'], page)).toBe('https://careers-acme.icims.com/jobs/1/login?in_iframe=1');
+    expect(formFrame(['https://www.acme.com/apply', 'https://ads.example.com/banner', 'about:blank', ''], page)).toBeNull();
   });
   it('the site script runs only on the website\'s job pages, and the id rule is the same', () => {
     const site = manifest.content_scripts.find((c) => c.js.includes('content/site.js'))!;

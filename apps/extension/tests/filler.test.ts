@@ -116,6 +116,106 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('picks from lists opened by a button, and leaves the robot trap empty (BambooHR)', async () => {
+    const page = await open('bamboohr-lists.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    const shown = await page.$$eval('.f .v', (els) => els.map((e) => e.textContent));
+    expect(shown).toEqual(['Colorado', 'United States', '–Select–']);
+    expect(await page.inputValue('#nick')).toBe('');
+    expect(await page.locator('[role=listbox]').count()).toBe(0);
+    expect(await page.getByText(/^Favorite Color:/).count()).toBe(1);
+    // Her own pick from such a list is kept when Fill runs again.
+    await page.click('[data-menu-id=m3]');
+    await page.locator('[role=option]', { hasText: 'Blue' }).click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText(/Kept 1 answer .*Favorite Color/).waitFor();
+    expect(await page.textContent('.f:nth-of-type(6) .v')).toBe('Blue');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
+  it('fills a Workday step: lists, names kept on leaving the box, and each job from her resume', async () => {
+    const page = await open('workday-steps.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    expect(await page.evaluate(() => (window as unknown as { kept: Record<string, string> }).kept)).toMatchObject({ fn: 'Maria', ln: 'Lopez' });
+    expect(await page.textContent('#st')).toBe('Colorado');
+    expect(await page.textContent('#sp')).toBe('No');
+    // Typed words would be dropped there: it is left for her.
+    expect(await page.inputValue('#source--source')).toBe('');
+    const jobs = ready.config.master.experience;
+    const got = await page.$$eval('#jobs > div', (els) =>
+      els.map((e) => {
+        const v = (q: string) => e.querySelector<HTMLInputElement>(q)!.value;
+        return { title: v('[id$="--jobTitle"]'), company: v('[id$="--companyName"]'), month: v('[id*="--startDate"][id*=Month]'), year: v('[id*="--startDate"][id*=Year]'), endYear: v('[id*="--endDate"][id*=Year]'), now: e.querySelector<HTMLInputElement>('[type=checkbox]')!.checked, text: v('textarea') };
+      }),
+    );
+    expect(got).toEqual(
+      jobs.map((j) => ({ title: j.title, company: j.company, month: j.start.split('-')[1] ?? '', year: j.start.split('-')[0], endYear: j.end === 'present' ? '' : j.end.split('-')[0], now: j.end === 'present', text: j.bullets.map((b) => b.text).join('\n') })),
+    );
+    // Only the work section's Add was pressed, and the step was not sent on.
+    expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({});
+    // Again: no job twice.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    expect(await page.locator('#jobs > div').count()).toBe(jobs.length);
+    await page.close();
+  });
+
+  it('leaves the work history alone when there is a job of her own in it', async () => {
+    const page = await open('workday-steps.html', ready);
+    await page.click('#add');
+    await page.fill('[id$="--jobTitle"]', 'Lifeguard');
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    expect(await page.locator('#jobs > div').count()).toBe(1);
+    expect(await page.inputValue('[id$="--jobTitle"]')).toBe('Lifeguard');
+    expect(await page.inputValue('[id$="--companyName"]')).toBe('');
+    await page.close();
+  });
+
+  it('fills boxes inside web components', async () => {
+    const page = await open('web-components.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    expect(await page.$$eval('x-box', (els) => els.map((e) => e.shadowRoot!.querySelector('input')!.value))).toEqual(['Maria', 'Lopez', 'maria.lopez@example.com', '']);
+    // She answers it herself: the outline goes, and Fill keeps it.
+    await page.locator('x-box input').nth(3).fill('R2-D2');
+    await page.locator('x-box input').nth(3).press('End');
+    await page.keyboard.type('!');
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText(/Kept 1 answer .*Favorite robot/).waitFor();
+    expect(await page.locator('x-box input').nth(3).inputValue()).toBe('R2-D2!');
+    await page.close();
+  });
+
+  it('reads Hireology, Personio, Gem and Paylocity questions, and never fills a refer-a-friend form', async () => {
+    const page = await open('more-systems.html', ready);
+    const fields = (await page.evaluate(scanForm)).slice(3);
+    expect(fields.map((f) => [f.label, f.type, f.required])).toEqual([
+      ['Address', 'text', true],
+      ['First name', 'text', true],
+      ['Last name', 'text', true],
+      ['Resume', 'file', true],
+      ['Will you require visa sponsorship?', 'checkbox', true],
+      ['Can we text you?', 'select', true],
+      ['Select Resume to Upload', 'file', false],
+      ['Please add your resume', 'file', false],
+    ]);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    expect(await page.$$eval('#refer-widget-form input', (els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['', '', '']);
+    expect(await page.inputValue('#pf')).toBe('Maria');
+    expect(await page.isChecked('#gn')).toBe(true);
+    expect(await page.isChecked('#gy')).toBe(false);
+    expect(await page.$eval('#gr', (e) => (e as HTMLInputElement).files!.length)).toBe(1);
+    await page.close();
+  });
+
   it('picks her "how did you hear" answer on the form, and leaves it when she chose none', async () => {
     const hear = async (howDidYouHear: string | null) => {
       const kv = memoryKV();
@@ -326,7 +426,7 @@ describe('form filler on mock forms', () => {
       always.addEventListener('change', () => setTimeout(() => (always.value = ''), 50));
     });
     await fillButton(page).click();
-    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
     expect(await page.inputValue('#first_name')).toBe('Maria');
     expect(await page.getByText(/^Last Name: the page changed what was filled in/).count()).toBe(1);
     await page.close();

@@ -5,6 +5,7 @@ import { markApplied } from './applications.ts';
 import { fillPayload, MADE_KEY, type MadeResume } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
+import { syncJobSites } from './sites.ts';
 import { chromeKV, KEYS } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
@@ -28,6 +29,7 @@ async function openApp(hash = ''): Promise<void> {
 
 // The toolbar button opens the resume-scan popup (popup.html); the popup links to the website and to Fill setup.
 chrome.runtime.onInstalled.addListener(async (d) => {
+  void syncJobSites();
   // Earlier versions kept a daily job check; clear it.
   void chrome.alarms?.clearAll();
   // Development: after a self-reload, bring the app page back where it was.
@@ -36,6 +38,11 @@ chrome.runtime.onInstalled.addListener(async (d) => {
     if (typeof devReopen === 'string') void openApp(devReopen);
   }
 });
+
+// The Fill button shows by itself on job sites only while the person allows it.
+chrome.runtime.onStartup.addListener(() => void syncJobSites());
+chrome.permissions.onAdded.addListener(() => void syncJobSites());
+chrome.permissions.onRemoved.addListener(() => void syncJobSites());
 
 // Development: the worker sleeps when idle, so the open app page also watches (see app.ts).
 if (DEV) watchForNewBuild();
@@ -51,6 +58,8 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
       .then(async (r) => {
         if (r.ok) await chrome.tabs.create({ url: formUrl(r.url), ...(sender.tab?.index !== undefined ? { index: sender.tab.index + 1 } : {}) });
         else if (r.reason === 'setup') await openApp('#/setup');
+        // Allowed on job sites: the button is on the form itself there too.
+        if (r.ok && r.from === 'popup' && (await chrome.permissions.contains({ origins: [`${new URL(r.url).origin}/*`] }))) return { ...r, from: 'page' as const };
         return r;
       })
       .then(reply, () => reply({ ok: false, reason: 'unavailable', message: SITE_FILL_MESSAGES.unavailable }));

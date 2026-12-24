@@ -4,7 +4,7 @@ import { accountWall, applicationFields, fillForm, personAnswer, visibleCaptcha,
 
 /**
  * The form filler on a company's application page. It runs by itself on Greenhouse, Lever and Ashby (manifest.json);
- * on any other site only when the person presses "Fill this form" in the toolbar popup, which adds it to that tab.
+ * on the other job sites in sites.ts if the person allowed that, and on any other site only when they press "Fill this form" in the toolbar popup, which adds it to that tab.
  * It adds one button. Nothing happens until the person presses it. Then it fills what their own answers cover, marks what
  * it left for them, and tells them to review and press the form's Submit themselves. It never submits.
  */
@@ -163,7 +163,7 @@ async function run(box: HTMLElement): Promise<void> {
   else if (!report.resumeAttached && !document.querySelector('.file-upload__filename') && ![...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length)) {
     report.notes.push('ApplyPilot did not attach your resume: it found no resume box here. Attach it yourself if the form asks for one.');
   }
-  if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
+  if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed, and press Fill again on the next step if there is one.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   showReport(box, report, payload);
 }
@@ -211,6 +211,18 @@ function start(): void {
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   check();
+  // The popup's "Fill this form" reaches a form inside a frame this way: first which frame has one, then that one only.
+  const me = crypto.randomUUID();
+  chrome.runtime.onMessage?.addListener((msg: { type?: string; frame?: string }, _sender, reply) => {
+    if (msg.type === 'ap-has-form') {
+      check();
+      if (shown) reply(me);
+    } else if (msg.type === 'ap-fill-now' && msg.frame === me && shown) {
+      reply('filling');
+      void run(shown);
+    }
+    return false;
+  });
   page.applypilotFill = () => {
     check();
     if (!shown) return 'no-form';

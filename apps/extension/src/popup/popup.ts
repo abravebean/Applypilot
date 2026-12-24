@@ -4,10 +4,12 @@ import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.ts';
 import type { FillNow } from '../content/filler.ts';
 import { MADE_KEY, toBase64, type MadeResume } from '../fill-context.ts';
-import { getConfig } from '../profile.ts';
+import { getConfig, getSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
 import { renderResumePdf, resumeFileName } from '../resume-pdf.ts';
 import { highlightTerms, readPostingText, scan } from '../scan.ts';
+import { askForJobSites, formFrame, jobSitesOn } from '../sites.ts';
+import { formLayout, withoutDetails } from '../form-layout.ts';
 import { chromeKV, SCAN_KEYS } from '../store.ts';
 import { addedText, applyAdds, exampleLines, placesFor, type ResumeAdd } from '../resume-adds.ts';
 
@@ -179,6 +181,7 @@ async function openAdd(kw: string) {
 /** "Fill this form": puts the form filler on the open page, only on this press, and starts it. */
 async function fillThisForm() {
   say('');
+  $('open-frame').hidden = true;
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id === undefined || !/^https?:/.test(tab.url ?? '')) return say('Open an application form in this tab first.');
@@ -186,7 +189,11 @@ async function fillThisForm() {
       await chrome.tabs.create({ url: chrome.runtime.getURL('app.html#/setup') });
       return window.close();
     }
-    const target = { tabId: tab.id };
+    const id = tab.id;
+    // A form inside a frame (a company's page around a Greenhouse form) has the filler already.
+    const frame = (await chrome.tabs.sendMessage(id, { type: 'ap-has-form' }).catch(() => undefined)) as string | undefined;
+    if (frame && (await chrome.tabs.sendMessage(id, { type: 'ap-fill-now', frame }).catch(() => undefined)) === 'filling') return window.close();
+    const target = { tabId: id };
     const start = async () => {
       const [r] = await chrome.scripting.executeScript({ target, func: () => (globalThis as typeof globalThis & { applypilotFill?: FillNow }).applypilotFill?.() ?? 'absent' });
       return r?.result;
@@ -197,12 +204,47 @@ async function fillThisForm() {
       state = await start();
     }
     if (state === 'filling') return window.close();
+    if (state === 'no-form') {
+      const [r] = await chrome.scripting.executeScript({ target, func: () => [...document.querySelectorAll('iframe')].filter((f) => f.offsetWidth > 280 && f.offsetHeight > 200).map((f) => f.src) });
+      const src = formFrame(r?.result ?? [], tab.url!);
+      if (src) {
+        say(`This form sits in a frame from ${new URL(src).hostname}. Open it in its own tab, then press Fill this form there.`);
+        const open = $<HTMLButtonElement>('open-frame');
+        open.hidden = false;
+        open.onclick = () => void chrome.tabs.create({ url: src }).then(() => window.close());
+        return;
+      }
+    }
     say(state === 'blocked' ? 'ApplyPilot never fills forms on LinkedIn or Indeed. Use the company’s own site.' : 'No application form here yet. Press Apply on the page first, then try again.');
   } catch {
     say("This page can't be filled. Open the company's application form.");
   }
 }
 
+/** Lets the Fill button show by itself on job sites. Chrome asks the person; nothing is filled until they press it. */
+async function allowSites() {
+  if (!(await askForJobSites().catch(() => false))) return;
+  $('sites').hidden = true;
+  say('Done. The Fill button now shows by itself on job sites. Reload this page to see it here.');
+}
+void jobSitesOn().then((on) => { $('sites').hidden = on; });
+
+/** "Fill missed something?": how the form is built, without any answers, on the clipboard for the person to send. */
+async function copyLayout() {
+  say('');
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const found = await chrome.scripting.executeScript({ target: { tabId: tab!.id!, allFrames: true }, func: formLayout });
+    const c = (await getSetup(chromeKV))?.contact;
+    await navigator.clipboard.writeText(withoutDetails(found.map((f) => String(f.result ?? '')).join('\n\n'), c ? [c.firstName, c.lastName, c.phone] : []));
+    say('Copied: the form’s questions and layout, not your answers. Paste it into “Send feedback”.');
+  } catch {
+    say("This page can't be read. Open the company's application form.");
+  }
+}
+
+$('layout').addEventListener('click', () => void copyLayout());
+$('sites').addEventListener('click', () => void allowSites());
 $('fill').addEventListener('click', () => void fillThisForm());
 $('analyze').addEventListener('click', () => void analyze());
 $('tailor').addEventListener('click', () => void tailor());
