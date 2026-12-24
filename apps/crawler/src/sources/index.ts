@@ -31,6 +31,11 @@ export interface ReadContext {
   known?: (sourceJobId: string, title: string) => boolean;
   /** Whether robots.txt allows a page beyond the board's list. */
   allowed?: (url: string) => Promise<boolean>;
+  /**
+   * Given a way to read more of this board's job pages when the first few didn't cover them all. It fills in the
+   * same postings, and answers how many it read: 0 when none are left or the site asked to stop.
+   */
+  later?: (more: () => Promise<number>) => void;
 }
 
 const employer = (seed: Seed) => ({ name: seed.name ?? seed.slug, ats: seed.ats as never, board: seed.slug });
@@ -277,27 +282,31 @@ export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 1
 async function readPages(
   seed: Seed,
   queue: Posting[],
-  { known, allowed }: ReadContext,
+  { known, allowed, later }: ReadContext,
   page: (p: Posting) => string,
   get: (url: string) => Promise<Partial<Posting> | null>,
 ): Promise<void> {
-  const unread = queue
-    .filter((p) => !known?.(p.sourceJobId, p.title) && countryOf(p.locations) !== 'intl' && trustedUrl(seed, p))
-    .slice(0, PAGES_A_VISIT[seed.ats as keyof typeof PAGES_A_VISIT]);
+  const unread = queue.filter((p) => !known?.(p.sourceJobId, p.title) && countryOf(p.locations) !== 'intl' && trustedUrl(seed, p));
   if (!unread.length || (await allowed?.(page(unread[0]!))) === false) return;
-  for (const p of unread) {
-    try {
-      const read = await get(page(p));
-      // The list's own date wins: on Breezy it is when the job was published, and the page gives when it was first drafted.
-      Object.assign(p, read, { postedAt: p.postedAt ?? read?.postedAt ?? null, listOnly: false });
-    } catch (err) {
-      // Closed since the list was read: go on. Anything else (asked to slow down, an outage): the list still
-      // stands, and the next visit tries again.
-      const status = err instanceof HttpError ? err.status : 0;
-      if (status >= 300 && status < 500 && status !== 429) continue;
-      return;
+  const some = async (): Promise<number> => {
+    let got = 0;
+    for (const p of unread.splice(0, PAGES_A_VISIT[seed.ats as keyof typeof PAGES_A_VISIT])) {
+      try {
+        const read = await get(page(p));
+        // The list's own date wins: on Breezy it is when the job was published, and the page gives when it was first drafted.
+        Object.assign(p, read, { postedAt: p.postedAt ?? read?.postedAt ?? null, listOnly: false });
+        got++;
+      } catch (err) {
+        // Closed since the list was read: go on. Anything else (asked to slow down, an outage): the list still
+        // stands, and the next visit tries again.
+        const status = err instanceof HttpError ? err.status : 0;
+        if (status >= 300 && status < 500 && status !== 429) continue;
+        unread.length = 0;
+      }
     }
-  }
+    return got;
+  };
+  if ((await some()) && unread.length) later?.(some);
 }
 
 async function bamboohr(seed: Seed, context: ReadContext): Promise<BoardRead> {

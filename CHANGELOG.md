@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fresher jobs, with more of their text**: we now look twice a day, and read more job pages each time.
 - **Which kind?** Search something broad like "driver" and tap the kind you mean.
 - **Why not?** Hide a job, tap why (not this kind, too senior, too far, not this company), and see fewer like it.
 - **Pick which of your past jobs you want more of**: tap a job title above the list to turn it off or on.
