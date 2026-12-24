@@ -651,7 +651,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
 
   // 10. Writer: the cover letter, assembled only from the validated resume, then a tone check.
   const letter = rec.agent('writer', 'Cover letter', 'Writes from your lines only', (log) => {
-    const l = writeCoverLetter(proof.final, { company: job.company, title: job.title });
+    const l = writeCoverLetter(proof.final, { company: job.company, title: job.title, description: job.description });
     const tone = toneFindings(l.text).map(describeFinding);
     log('tool', `writeCoverLetter(validated resume) → ${l.text.split(/\s+/).length} words`);
     log('think', 'Greeting, one sentence naming the job, your summary and up to three of the chosen lines. Nothing new is written.');

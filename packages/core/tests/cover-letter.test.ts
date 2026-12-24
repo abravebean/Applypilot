@@ -30,6 +30,16 @@ const resume = fromMaster(master);
 const letter = writeCoverLetter(resume, { company: 'Hope  Health', title: 'ICU  Nurse' });
 
 describe('cover letter', () => {
+  it('leads with lines that show what the posting asks for, not one from an unrelated job', () => {
+    const description = 'Requirements\n- Telemetry experience\n- Epic charting\n- BLS';
+    const points = (l: { body: string }) => l.body.split('\n').filter((x) => x.startsWith('- '));
+    expect(points(letter).join()).toContain('Served 200 customers');
+    const asked = points(writeCoverLetter(resume, { company: 'Hope Health', title: 'ICU Nurse', description }));
+    expect(asked).toHaveLength(2);
+    expect(asked.join()).toContain('Epic');
+    expect(asked.join()).not.toContain('Served 200 customers');
+  });
+
   it('uses only lines from the resume, plus the job title and company', () => {
     const allowed = resumeText(resume);
     const framing = [

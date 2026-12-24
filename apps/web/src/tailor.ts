@@ -42,7 +42,7 @@ export function explainViolation(v: Violation): string {
  * The cover letter beside the tailored resume: the same summary and bullets, word for word (core
  * tailoring/cover-letter.ts). Tone findings point at the person's own resume wording; nothing is rewritten.
  */
-export async function coverLetter(resume: TailoredResume, job: { title: string; company: string }, render: (l: { text: string }, name: string) => Promise<{ pdf: Uint8Array }>) {
+export async function coverLetter(resume: TailoredResume, job: { title: string; company: string; description?: string }, render: (l: { text: string }, name: string) => Promise<{ pdf: Uint8Array }>) {
   const letter = writeCoverLetter(resume, job);
   const { pdf } = await render(letter, resume.contact.name);
   return { text: letter.text, pdf, tone: toneFindings(letter.text).map(describeFinding) };

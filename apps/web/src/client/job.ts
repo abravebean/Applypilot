@@ -87,7 +87,7 @@ async function tailor(d: Detail) {
       const pdfUrl = (b: Uint8Array) => URL.createObjectURL(new Blob([b as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
       const url = res.pdf ? pdfUrl(res.pdf) : '';
       // Only a resume that passed every check gets a letter: the letter is built from its lines.
-      const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company }, renderCoverLetterPdf) : null;
+      const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company, description: d.description ?? '' }, renderCoverLetterPdf) : null;
       const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone } : null;
       tailored = { out: res, url, file: resumeFileName(stored.master.contact.name), letter };
     }

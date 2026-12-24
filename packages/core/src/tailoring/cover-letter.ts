@@ -1,3 +1,4 @@
+import { scan } from '../ranking/keyword-scan.ts';
 import type { TailoredResume } from './types.ts';
 
 /**
@@ -13,6 +14,13 @@ export interface CoverLetter {
   body: string;
 }
 
+/** The posting's text is optional: without it the letter leads with the resume's own first lines. */
+export interface LetterJob {
+  company: string;
+  title: string;
+  description?: string;
+}
+
 const MAX_HIGHLIGHTS = 2;
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -24,23 +32,28 @@ function forLetter(bullets: TailoredResume['experience'][number]['bullets']) {
   return full > 0 ? [bullets[full]!, ...bullets.filter((_, i) => i !== full)] : bullets;
 }
 
-/** Up to two bullets, most relevant role first, one per role before a second from any role. */
-function highlights(resume: TailoredResume): string[] {
+/**
+ * Up to two bullets, most relevant role first, one per role before a second from any role. With the posting's
+ * text, lines that show one of its keywords go first ("Supervised cashiers" isn't what a data job asks about).
+ */
+function highlights(resume: TailoredResume, job: LetterJob): string[] {
+  const shows = (text: string) => !!job.description && scan(text, job.description, job.title, job.company).matched.length > 0;
   const roles = resume.experience.filter((e) => e.bullets.length > 0).map((e) => ({ ...e, bullets: forLetter(e.bullets) }));
-  const out: string[] = [];
-  for (let depth = 0; out.length < MAX_HIGHLIGHTS && roles.some((r) => r.bullets.length > depth); depth++) {
-    for (const role of roles) {
+  const deepest = Math.max(0, ...roles.map((r) => r.bullets.length));
+  const lines = Array.from({ length: deepest }, (_, depth) =>
+    roles.flatMap((role) => {
       const b = role.bullets[depth];
-      if (b && out.length < MAX_HIGHLIGHTS) out.push(`${squash(b.text)} (${squash(role.company) || squash(role.title)})`);
-    }
-  }
-  return out;
+      return b ? [{ text: squash(b.text), at: squash(role.company) || squash(role.title) }] : [];
+    }),
+  ).flat();
+  const asked = lines.filter((l) => l.text.split(' ').length >= FEW_WORDS && shows(l.text));
+  return [...new Set([...asked, ...lines])].slice(0, MAX_HIGHLIGHTS).map((l) => `${l.text} (${l.at})`);
 }
 
-export function writeCoverLetter(resume: TailoredResume, job: { company: string; title: string }): CoverLetter {
+export function writeCoverLetter(resume: TailoredResume, job: LetterJob): CoverLetter {
   const company = squash(job.company);
   const title = squash(job.title);
-  const points = highlights(resume);
+  const points = highlights(resume, job);
   // Short on purpose: one line on the job, the two strongest lines of the resume, one line to close.
   const body = [
     `I am applying for the ${title} role at ${company}.${points.length ? ' From my resume:' : ''}`,
