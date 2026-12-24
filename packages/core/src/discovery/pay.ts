@@ -41,8 +41,8 @@ const OTHER_UNIT = /^\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(
 /** Words right before an amount that say it isn't pay. */
 const NOT_PAY = /(?:(?:raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|allowance|reimburse|repayment|forgiveness|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}|bonus(?:es)?\.\s*\(\s*)$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
-const NOT_PAY_BEFORE = /\b(?:quota|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+(?:values?|renewals?)|book\s+of\s+business|sales\s+will\s+be|ACVs?|clients\s+commit|commitments\s+of|paying\s+out|earning\s+(?:under|less)|(?:estimated|total)\s+value|up\s+to\s+a\s+maximum)\b[^.$]{0,40}$|\bclos(?:ing|ed)\b[^.$:]{0,30}$/i;
-const NOT_PAY_AFTER = /^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing)\b/i;
+const NOT_PAY_BEFORE = /\b(?:(?:sales|annual|revenue|production|monthly)\s+(?:goals?|quotas?|targets?)\s+(?:of|from|between)|quota(?:\s+(?:of|from|between))?|(?:doing|generat(?:es?|ing)|grossing)\s+(?:over|more\s+than|at\s+least)(?=[^.]*$)|totall?ing(?:\s+(?:over|up\s+to))?|(?:grew|grow|growing)\s+[^.$]{0,30}\s+from|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+(?:values?|renewals?)|book\s+of\s+business|sales\s+will\s+be|ACVs?|clients\s+commit|commitments\s+of|paying\s+out|earning\s+(?:under|less)|(?:estimated|total)\s+value|up\s+to\s+a\s+maximum)\b[^.$]{0,40}$|\bclos(?:ing|ed)\b[^.$:]{0,30}$/i;
+const NOT_PAY_AFTER = /^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing|(?:residential\s+|commercial\s+)?book\s+of)\b|^(?:\s*(?:\/|per\s+|an?\s+)\s?(?:year|yr)|\s*annually)?\s+in\s+(?:annual\s+|new\s+)?(?:revenue|sales|funding|assets)\b/i;
 /** Life insurance: "1x annual salary up to $100k". */
 const TIMES_SALARY = /\b(?:\d(?:\.\d)?\s?x|times)\s+(?:your\s+)?(?:annual\s+|base\s+)*(?:salary|pay|earnings)\b[^.$]{0,25}$/i;
 /** Dollars of another country, before ("CAD $", "C$") or after the amount. */
@@ -58,7 +58,7 @@ const PAY_LABEL = /.*\b(?:salary(?: and bonus)?|compensation|pay range|base pay|
 const PAY_WORDS = /\b(salary|pay|compensation|wage|base|rate|range|ote|earn)[^.$]{0,40}$/i;
 
 /** "$100,000 salary": the word comes after. */
-const SALARY_AFTER = /^\s*(?:(?:annual|base|yearly|starting)\s+)*salary\b/i;
+const SALARY_AFTER = /^\s*(?:(?:annual|base|yearly|starting)\s+)*salary\b(?!\s*(?:range\s*)?:)/i;
 /** What a label calls pay: "Base Salary", "hourly pay rate", "Earnings Potential". */
 const PAID = String.raw`(?:(?:hourly|annual|base|pay|starting)\s+)*(?:salary|pay|rate|wages?|earnings?(?:\s+potential)?)`;
 const FIGURE = String.raw`\s*:?\s*\$?\s?(\d[\d,]*(?:\.\d+)?)`;
@@ -114,6 +114,8 @@ export function parsePay(text: string): Pay | null {
   const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
     // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
+    // "$24.67. - $30.83".
+    .replace(/(\$\s?\d{2}\.\d\d)\.(?=\s*[-–—]\s*\$\s?\d)/g, '$1')
     // "$71, 106–$78,488", "$121, 000 - $150, 000", "$98.000 – $140,000": one slip of the finger in a salary.
     .replace(/(\$\s?\d{2,3}), (\d{3})(?=\s*(?:-|–|—|to\b)\s*\$?\s?\d{2,3}, ?\d{3}\b)/g, '$1,$2')
     .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}), (\d{3})\b/g, '$1,$2')

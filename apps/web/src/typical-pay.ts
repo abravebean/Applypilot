@@ -39,8 +39,8 @@ const keyOf = (j: Job, state: string) => {
 export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null {
   const byKey = new Map<string, Job[]>();
   for (const j of jobs) {
-    // "Up to $100 an hour" is the most someone might earn, not what the job pays.
-    if (!j.pay || (j.pay.period !== 'hour' && j.pay.period !== 'year') || (j.flags ?? 0) & FLAG.payMost || j.country === 'intl') continue;
+    // "Up to $100 an hour" and "$150,000 with commission" are what someone might earn, not what the job pays.
+    if (!j.pay || (j.pay.period !== 'hour' && j.pay.period !== 'year') || (j.flags ?? 0) & (FLAG.payMost | FLAG.notAllBase) || j.country === 'intl') continue;
     for (const state of ['', ...j.states]) {
       const key = keyOf(j, state);
       if (key) add(byKey, key, j);
