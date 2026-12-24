@@ -3,6 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scanForm } from '@applypilot/core/apply/form-scan.ts';
+import nspell from 'nspell';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { findTypos } from '@applypilot/core/apply/spelling.ts';
 import { remember } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
@@ -19,6 +24,10 @@ import { boardFetch, nurseSetup } from './helpers.ts';
 const FORMS = resolve('../runner/tests/fixtures/forms');
 const SCRIPT = resolve('dist/content/filler.js');
 const JOB_URL = 'https://job-boards.greenhouse.io/denverhealth/jobs/101';
+
+/** The word list the extension carries, read here the way the background reads it. */
+const DICTIONARY = dirname(createRequire(import.meta.url).resolve('dictionary-en'));
+const speller = nspell(readFileSync(join(DICTIONARY, 'index.aff'), 'utf8'), readFileSync(join(DICTIONARY, 'index.dic'), 'utf8'));
 
 describe('form filler on mock forms', () => {
   let browser: Browser;
@@ -41,11 +50,13 @@ describe('form filler on mock forms', () => {
     const page = (await browser.newPage()) as Page & { sent: unknown[] };
     page.sent = [];
     await page.exposeFunction('__apSent', (m: unknown) => void page.sent.push(m));
+    await page.exposeFunction('__apSpell', (texts: string[]) => texts.map((t) => findTypos(t, speller)));
     await page.addInitScript((p) => {
       (window as unknown as { chrome: unknown }).chrome = {
         runtime: {
           sendMessage: async (m: { type: string }) => {
             (window as unknown as { __apSent: (m: unknown) => void }).__apSent(m);
+            if (m.type === 'ap-spell') return (window as unknown as { __apSpell: (t: unknown) => unknown }).__apSpell((m as unknown as { texts: unknown }).texts);
             return m.type === 'ap-fill' ? p : ['ap-following', 'ap-opened'].includes(m.type) ? null : { ok: true };
           },
         },
@@ -656,6 +667,35 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('points out spelling mistakes in what she wrote, fixes them only on her press, and takes "OK" for a word that is right', async () => {
+    const page = await open('unknown-question.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    const state = () => page.locator('#bug').getAttribute('data-applypilot-mark');
+    await page.locator('#bug').pressSequentially('I recieved a report that teh totals were off by one in Zorblatt.');
+    // Not while she is still typing.
+    await page.waitForTimeout(600);
+    expect(await state()).toBe('filled');
+    await page.locator('#yrs').focus();
+    await expect.poll(state).toBe('check');
+    await page.getByText('spelling: “recieved” → “received”, “teh” → “the”').waitFor();
+    expect(await page.inputValue('#bug')).toContain('recieved'); // nothing changed yet
+    await page.getByRole('button', { name: 'Fix spelling: Describe a bug you found recently' }).click();
+    expect(await page.inputValue('#bug')).toBe('I received a report that the totals were off by one in Zorblatt.');
+    await expect.poll(state).toBe('filled');
+    // Her names and email are never called mistakes.
+    expect(await page.getByText(/spelling:/).count()).toBe(0);
+
+    await page.locator('#bug').fill('The reciept showed the wrong date.');
+    await page.locator('#yrs').focus();
+    await page.getByText('spelling: “reciept” → “receipt”').waitFor();
+    await page.getByRole('button', { name: /^OK, this is right: Describe a bug/ }).click();
+    await expect.poll(state).toBe('filled');
+    expect(await page.inputValue('#bug')).toBe('The reciept showed the wrong date.');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
   it('keeps an answer when Next clears the page at once, optional ones too, and never private or repeated ones', async () => {
     const page = await open('greenhouse.html', ready);
     await ask(page, `<label for="k1">Favorite kind of hive</label><input id="k1">
@@ -676,6 +716,79 @@ describe('form filler on mock forms', () => {
     expect(keptIn(page).at(-1)).toEqual({ type: 'ap-remember', answers: [{ label: 'Favorite kind of hive', value: 'Top bars' }] });
     expect(JSON.stringify(keptIn(page))).not.toMatch(/Single|North High/);
     await page.close();
+  });
+
+  it('fills a question she answered in other words, and offers answers to tap for close ones', async () => {
+    const remembered = remember({}, [{ label: 'How many years of SQL experience do you have?', value: '4' }, { label: 'Are you OK with nights?', value: 'Yes' }, { label: 'Favorite kind of tea', value: 'Green tea' }]);
+    const page = await open('greenhouse.html', { ...ready, remembered });
+    const yn = '<option value="">Select...</option><option>Yes</option><option>No</option>';
+    await ask(page, `<div><label for="k1">How many years of experience do you have with SQL? *</label><input id="k1" required></div>
+      <div><label for="k2">Can you work evenings? *</label><select id="k2" required>${yn}</select></div>
+      <div><label for="k3">Your favorite tea</label><input id="k3"></div>
+      <div><label for="k4">Do you smoke cigars? *</label><select id="k4" required>${yn}</select></div>`);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#k1')).toBe('4');
+    expect(await page.getByText('your answer to “How many years of SQL experience do you have?”').count()).toBe(1);
+    expect(await page.inputValue('#k2')).toBe('');
+    expect(await page.inputValue('#k3')).toBe('');
+    expect(await page.locator('applypilot-suggest').count()).toBe(2);
+    if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+    // One tap answers it, and the new wording is kept too.
+    const nights = page.getByRole('group', { name: 'Suggested answers: Can you work evenings?' });
+    await nights.getByRole('button', { name: 'Yes Your answer to “Are you OK with nights?”' }).click();
+    await expect.poll(() => nights.count()).toBe(0);
+    expect(await page.$eval('#k2', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('Yes');
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Can you work evenings?', value: 'Yes' }] }]);
+    // Typed her own instead: the offer goes.
+    await page.locator('#k3').fill('Mint');
+    await page.locator('#k3').press('End');
+    await page.keyboard.type('!');
+    await page.locator('#k1').focus();
+    await expect.poll(() => page.locator('applypilot-suggest').count()).toBe(0);
+    // Fill again keeps what she picked.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.$eval('#k2', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('Yes');
+    await page.close();
+  });
+
+  it('offers answers for Yes/No buttons, and a press there never sends the form', async () => {
+    const page = await open('ashby-unknown.html', { ...ready, remembered: remember({}, [{ label: 'Have you ever kept honey bees?', value: 'No' }]) });
+    await fillButton(page).click();
+    await page.getByRole('group', { name: 'Suggested answers: Have you ever kept bees?' }).getByRole('button').click();
+    await expect.poll(() => page.locator('[data-field-path="cc-1"] [aria-pressed="true"]').allTextContents()).toEqual(['No']);
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Have you ever kept bees?', value: 'No' }] }]);
+    await page.close();
+  });
+
+  it('learns a correction of what setup filled, uses it, and drops it when she goes back', async () => {
+    const q = 'Will you now or in the future require visa sponsorship to work in the United States?';
+    const html = `<div><label for="k1">${q}</label><select id="k1" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>`;
+    const page = await open('greenhouse.html', ready);
+    await ask(page, html);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#k1')).toBe('No');
+    await page.locator('#k1').focus();
+    await page.keyboard.press('y');
+    await page.keyboard.press('Tab');
+    const answers = [{ label: q, value: 'Yes', instead: 'No' }];
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers }]);
+    await page.close();
+
+    const next = await open('greenhouse.html', { ...ready, remembered: remember({}, answers) });
+    await ask(next, html);
+    await fillButton(next).click();
+    await expect.poll(() => next.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await next.inputValue('#k1')).toBe('Yes');
+    expect(await next.getByText('“Yes”, from an earlier form').count()).toBe(1);
+    await next.locator('#k1').focus();
+    await next.keyboard.press('n');
+    await next.keyboard.press('Tab');
+    await expect.poll(() => next.sent.at(-1)).toEqual({ type: 'ap-forget', label: q });
+    await next.close();
   });
 
   it('keeps nothing while she has it turned off', async () => {
