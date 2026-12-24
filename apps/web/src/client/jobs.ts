@@ -89,7 +89,7 @@ const resumed = !location.search && getLastSearch();
 let f: Filters = filtersFromQuery(resumed || location.search);
 let pageNo = 0;
 const startPage = resumed ? getLastPage(day) : Math.max(0, (Number(new URLSearchParams(location.search).get('page')) || 1) - 1);
-/** Jobs posted after the visitor's previous visit (yyyy-mm-dd), and whether the list shows only those. */
+/** The day of the visitor's previous visit (yyyy-mm-dd), and whether the list shows only jobs that came after it. */
 const since = (() => {
   const t = lastVisit();
   return t === null ? null : new Date(t).toISOString().slice(0, 10);
@@ -103,7 +103,8 @@ const hiddenJobs = new Set(getHiddenJobs());
 let hiddenRoles = new Set(getHiddenRoles());
 const seen = new Set(getSeen());
 let hideSeen = false;
-const isNew = (j: Job) => since !== null && j.posted > since;
+/** Not on this site when they last came: by the day it was first listed here, as saved searches count it. */
+const isNew = (j: Job) => since !== null && (j.firstSeen || j.posted) > since;
 const profile = getProfile();
 // "Best match" is offered once a resume is saved; a shared ?sort=match link without one falls back to Relevant.
 if (profile) {
@@ -517,16 +518,36 @@ const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () =>
   { id: 'week', label: 'Posted this week', on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
   { id: 'pay', label: '$80k+', on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
 ];
+/**
+ * "New since your last visit", above everything else: how many of the jobs in the list are new, and the first few once
+ * a resume or a search says what the person wants. One press shows only those.
+ */
+const newEl = $<HTMLElement>('#new-jobs');
+function renderNew() {
+  const fresh = since === null ? [] : current.filter((j) => isNew(j) && !hiddenJobs.has(j.id));
+  const had = newEl.contains(document.activeElement);
+  newEl.hidden = !fresh.length && !onlyNew;
+  if (newEl.hidden) return newEl.replaceChildren();
+  const said = new Set<string>();
+  const first = onlyNew || !(profile || !isDefault()) ? [] : fresh.filter((j) => !seen.has(j.id) && !said.has(`${j.title}|${j.company}`) && said.add(`${j.title}|${j.company}`)).slice(0, 3);
+  const when = new Date(`${since}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  newEl.innerHTML = `<h2>✦ <b>${fmt(fresh.length)}</b> new since your last visit <span>(${when})</span> <button type="button" class="${onlyNew ? 'linkish' : 'btn solid sm'}" data-new>${onlyNew ? 'Show all jobs' : 'See new jobs'}</button></h2>${first.length ? `<ul>${first.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}"><b>${esc(j.title)}</b> <span>${esc(j.company)}</span></a></li>`).join('')}</ul>` : ''}`;
+  if (had) newEl.querySelector<HTMLElement>('[data-new]')!.focus({ preventScroll: true });
+}
+newEl.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-new]') || !(loaded || newestIn)) return;
+  onlyNew = !onlyNew;
+  apply(true);
+});
 const quickEl = $<HTMLElement>('#quick');
 function renderQuick() {
-  const fresh = since === null ? 0 : jobsMatching(jobs, f, day).filter(isNew).length;
+  renderNew();
   // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
   quickEl.innerHTML =
     '<span class="qchips">' +
     QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
-    (fresh || onlyNew ? `<button type="button" class="qchip new" data-quick="new" aria-pressed="${onlyNew}">✦ ${fmt(fresh)} new since your last visit</button>` : '') +
     (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
     '</span>' +
     (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
@@ -541,8 +562,7 @@ quickEl.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-quick]');
   if (!b || !(loaded || newestIn)) return;
   const id = b.dataset.quick!;
-  if (id === 'new') onlyNew = !onlyNew;
-  else if (id === 'seen') hideSeen = !hideSeen;
+  if (id === 'seen') hideSeen = !hideSeen;
   else if (id === 'unhide') {
     setHiddenCompanies([]);
     hiddenCos = new Set();
@@ -1400,6 +1420,18 @@ const guideMe = () => {
 };
 guideBtn.addEventListener('click', guideMe);
 quickStart.addEventListener('click', guideMe);
+
+// The quick tour, from its link or from "How it works" (/#tour).
+const tourMe = async () => {
+  const dialog = $<HTMLDialogElement>('#tour');
+  (await import('./tour.ts')).openTour(dialog, base, Boolean(profile));
+};
+if (since !== null) $('.tour-line').hidden = true; // been here before
+$('#tour-open').addEventListener('click', () => void tourMe());
+if (location.hash === '#tour') {
+  history.replaceState(null, '', location.pathname + location.search); // a reload doesn't open it again
+  void tourMe();
+}
 
 const toggle = $<HTMLButtonElement>('#toggle-filters');
 toggle.addEventListener('click', () => {

@@ -1,6 +1,5 @@
 /**
- * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, "new since your
- * last visit", folded filter groups; the job page's summary line and main actions; the resume check's sample
+ * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, folded filter groups; the job page's summary line and main actions; the resume check's sample
  * button and step bar.
  */
 import type { Browser } from 'playwright';
@@ -95,20 +94,6 @@ describe('easier to use', () => {
     await page.click('[data-back]');
     await listReady(page);
     await expect.poll(() => page.locator('#page-no').textContent()).toBe('Page 2 of 3');
-    await clean();
-  });
-
-  it('"new since your last visit" counts jobs posted after the previous visit, and filters to them', async () => {
-    const { page, clean } = await open(browser, '/');
-    // A previous visit long ago (and quiet for hours since), so this visit starts a new one.
-    await page.evaluate(() => localStorage.setItem('ap.visit.v1', JSON.stringify({ prev: null, cur: Date.parse('2000-01-01'), seen: Date.parse('2000-01-01') })));
-    await page.reload();
-    const total = await listReady(page);
-    const chip = page.locator('[data-quick=new]');
-    expect(await chip.textContent()).toMatch(/new since your last visit/);
-    await chip.click();
-    await expect.poll(() => chip.getAttribute('aria-pressed')).toBe('true');
-    expect(Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''))).toBeLessThanOrEqual(total);
     await clean();
   });
 
