@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apply - Workday, My Experience (made up)</title></head><body>
+<!-- Made up after the text of a real Workday "My Experience" step: the jobs are there already (Workday read the resume),
+     the other sections are empty behind "Add", and schools, certifications and skills are search-and-pick boxes that
+     show their list on Enter, pick a lone result by themselves, and drop words that weren't picked. The markup inside each "Add" was not seen: it follows
+     what is known of Workday's other pages. -->
+<main><div data-automation-id="progressBarActiveStep">My Experience</div><h2>My Experience</h2>
+<div role="group" aria-labelledby="Work-Experience-section"><h3 id="Work-Experience-section">Work Experience</h3><div id="jobs"></div><button type="button" data-automation-id="add-button" id="add-job">Add Another</button></div>
+<div role="group" aria-labelledby="Education-section"><h3 id="Education-section">Education</h3><p>Please add relevant Education completed here.</p><div id="schools"></div><button type="button" data-automation-id="add-button" id="add-school">Add</button></div>
+<div role="group" aria-labelledby="Certifications-section"><h3 id="Certifications-section">Certifications</h3><p>Please add relevant Certifications completed here.</p><div id="certs"></div><button type="button" data-automation-id="add-button" id="add-cert">Add</button></div>
+<div role="group" aria-labelledby="Languages-section"><h3 id="Languages-section">Languages</h3><div id="langs"></div><button type="button" data-automation-id="add-button" id="add-lang">Add</button></div>
+<div role="group" aria-labelledby="Skills-section"><h3 id="Skills-section">Skills</h3><div data-automation-id="formField-skills"><label for="skills--skills">Type to Add Skills</label><div data-automation-id="multiSelectContainer" data-multi data-list="IV Therapy|Wound Care|Telemetry Monitoring|Epic|Phlebotomy|Pyxis MedStation Repair"><input id="skills--skills" data-automation-id="searchBox" placeholder="Search"><p class="count">0 items selected</p><div class="pills"></div></div></div></div>
+<div role="group" aria-labelledby="Resume-section"><h3 id="Resume-section">Resume/CV</h3><div data-automation-id="file-upload-drop-zone"><label for="cv">Upload a file (5MB max)</label><input id="cv" type="file" data-automation-id="file-upload-input-ref"></div><div data-automation-id="file-upload-item"><span>Lopez_Maria_2026.pdf</span> 77.33 KB <span>Successfully Uploaded!</span></div></div>
+<div role="group" aria-labelledby="Websites-section"><h3 id="Websites-section">Websites</h3><p>Add any relevant websites.</p><div id="sites"></div><button type="button" data-automation-id="add-button" id="add-site">Add</button></div>
+<button type="button" id="back">Back</button><button type="button" id="next" data-automation-id="pageFooterNextButton" onclick="document.body.dataset.next='pressed'">Save and Continue</button></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const made = (window.made = { school: 0, cert: 0, lang: 0, site: 0 });
+cv.onchange = () => { (window.uploads ??= []).push(cv.files[0].name); cv.value = ''; };
+const year = (k, which, label) => `<div data-automation-id="formField-${which}"><label id="${k}--${which}-label">${label}</label><div data-automation-id="dateInputWrapper"><input id="${k}--${which}-dateSectionYear-input" data-automation-id="dateSectionYear-input" role="spinbutton" aria-label="Year" aria-labelledby="${k}--${which}-label"></div></div>`;
+const pick = (k, name, label, list, req) => `<div data-automation-id="formField-${name}"><label for="${k}--${name}">${label}${req ? '<abbr>*</abbr>' : ''}</label><div data-automation-id="multiSelectContainer" data-list="${list}"><input id="${k}--${name}" data-automation-id="searchBox" placeholder="Search" ${req ? 'aria-required="true"' : ''}><div class="pills"></div></div></div>`;
+const menu = (k, name, label, list, req) => `<div data-automation-id="formField-${name}"><label for="${k}--${name}">${label}${req ? '<abbr>*</abbr>' : ''}</label><div><button aria-haspopup="listbox" type="button" id="${k}--${name}" value="" aria-label="${label} Select One${req ? ' Required' : ''}" data-list="Select One|${list}">Select One</button></div></div>`;
+function panel(into, kind, title, html) {
+  const n = ++made[kind];
+  const box = document.createElement('div');
+  box.innerHTML = `<div role="group" aria-labelledby="${title}-${n}-panel"><h4 id="${title}-${n}-panel">${title} ${n}</h4><button type="button" class="del">Delete</button>${html(`${kind}-${n}`)}</div>`;
+  box.querySelector('.del').onclick = () => { box.remove(); (window.deleted ??= []).push(kind); };
+  $(into).append(box);
+}
+// The jobs Workday read from the uploaded resume.
+for (const [i, [t, c]] of [['Registered Nurse, Telemetry', 'St. Brigid Medical Center'], ['Registered Nurse, Medical-Surgical', 'Front Range Community Hospital']].entries()) {
+  const k = `workExperience-${i + 1}`;
+  const d = document.createElement('div');
+  d.innerHTML = `<div role="group" aria-labelledby="Work-Experience-${i + 1}-panel"><h4 id="Work-Experience-${i + 1}-panel">Work Experience ${i + 1}</h4><button type="button">Delete</button>
+  <label for="${k}--jobTitle">Job Title<abbr>*</abbr></label><input id="${k}--jobTitle" name="jobTitle" value="${t}"><label for="${k}--companyName">Company<abbr>*</abbr></label><input id="${k}--companyName" name="companyName" value="${c}">
+  <label for="${k}--location">Location</label><input id="${k}--location" name="location"><label for="${k}--roleDescription">Role Description</label><textarea id="${k}--roleDescription">As read by the site</textarea></div>`;
+  jobs.append(d);
+}
+$('add-job').onclick = () => { document.body.dataset.job = 'added'; };
+$('add-school').onclick = () => setTimeout(() => panel('schools', 'school', 'Education', (k) =>
+  pick(k, 'schoolName', 'School or University', 'Community College of Denver|Community College of Aurora|School Not Found', true) + menu(k, 'degree', 'Degree', 'High School Diploma|Associates|Bachelors Degree|Masters Degree', true) +
+  pick(k, 'fieldOfStudy', 'Field of Study', 'Nursing|Nursing Administration|Biology') + `<div data-automation-id="formField-gradeAverage"><label for="${k}--gradeAverage">Overall Result (GPA)</label><input id="${k}--gradeAverage"></div>` +
+  year(k, 'firstYearAttended', 'From') + year(k, 'lastYearAttended', 'To (Actual or Expected)')), 80);
+$('add-cert').onclick = () => setTimeout(() => panel('certs', 'cert', 'Certifications', (k) =>
+  pick(k, 'certification', 'Certification', 'ACLS|Basic Life Support (BLS)|Registered Nurse (RN)', true) + `<div data-automation-id="formField-certificationNumber"><label for="${k}--certificationNumber">Certification Number</label><input id="${k}--certificationNumber"></div>` +
+  year(k, 'issuedDate', 'Issued Date') + year(k, 'expirationDate', 'Expiration Date')), 80);
+$('add-lang').onclick = () => setTimeout(() => panel('langs', 'lang', 'Languages', (k) =>
+  menu(k, 'language', 'Language', 'English|Spanish', true) + `<input type="checkbox" id="${k}--native"><label for="${k}--native">I am fluent in this language.</label>` + menu(k, 'overall', 'Overall', 'Beginner|Fluent', true)), 80);
+$('add-site').onclick = () => setTimeout(() => panel('sites', 'site', 'Websites', (k) => `<div data-automation-id="formField-url"><label for="${k}--url">URL<abbr>*</abbr></label><input id="${k}--url" aria-required="true"></div>`), 80);
+// Search-and-pick: the list shows on Enter; words that were not picked go when the box is left.
+const close = () => document.querySelector('[role=listbox]')?.remove();
+document.addEventListener('keydown', (e) => {
+  const input = e.target.closest?.('[data-automation-id="multiSelectContainer"] input');
+  if (!input) return;
+  if (e.key === 'Escape') return close();
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  close();
+  const box = input.closest('[data-automation-id="multiSelectContainer"]');
+  const hits = box.dataset.list.split('|').filter((t) => input.value.trim() && t.toLowerCase().includes(input.value.trim().toLowerCase()));
+  const ul = document.createElement('ul');
+  ul.setAttribute('role', 'listbox');
+  if (!hits.length) ul.innerHTML = '<li>No Items.</li>';
+  for (const t of hits) {
+    const o = document.createElement('li');
+    o.innerHTML = `<div data-automation-id="promptOption" data-automation-label="${t}" role="option">${t}</div>`;
+    o.firstChild.onclick = () => {
+      const pills = box.querySelector('.pills');
+      if (!('multi' in box.dataset)) pills.innerHTML = '';
+      if (![...pills.children].some((p) => p.textContent === t)) pills.insertAdjacentHTML('beforeend', `<div data-automation-id="selectedItem"><div data-automation-id="promptOption" data-automation-label="${t}">${t}</div><span data-automation-id="DELETE_charm" onclick="this.parentElement.remove()"></span></div>`);
+      const count = box.querySelector('.count');
+      if (count) count.textContent = `${pills.children.length} items selected`;
+      input.value = '';
+      close();
+    };
+    ul.append(o);
+  }
+  // One result is picked by itself, right or not.
+  setTimeout(() => { box.append(ul); if (hits.length === 1) ul.querySelector('[role=option]').click(); }, 120);
+});
+document.addEventListener('focusout', (e) => { if (e.target.closest?.('[data-automation-id="multiSelectContainer"]')) e.target.value = ''; });
+document.addEventListener('mousedown', (e) => {
+  const b = e.target.closest?.('button[data-list]');
+  if (!b) return;
+  close();
+  const ul = document.createElement('ul');
+  ul.setAttribute('role', 'listbox');
+  ul.onkeydown = (k) => { if (k.key === 'Escape') ul.remove(); };
+  for (const t of b.dataset.list.split('|')) {
+    const o = document.createElement('li');
+    o.setAttribute('role', 'option');
+    o.textContent = t;
+    o.onclick = () => { b.textContent = t; ul.remove(); };
+    ul.append(o);
+  }
+  document.body.append(ul);
+});
+</script><script src="_guard.js"></script></body></html>

@@ -43,6 +43,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • Page closed or crashed? Open the form again and press “Put back my answers”.
 > • Long forms like Workday: press Fill once. Each time you press Next, the new page is filled too.
 > • Forms that ask for each past job and school: it presses “Add another” and copies each one from your resume, word for word.
+> • Workday's “My Experience” page: it adds your school, certifications, websites and skills, picking only what your resume or setup says.
 > • On any other form, click the ApplyPilot icon and press “Fill this form”.
 > • A one-page resume made for that job, from your own lines, is attached. The panel shows which resume is on the form; one press swaps in your own file.
 > • When you press Submit, a copy of your answers is saved by job on your computer, so you can look up what you sent. Delete any copy, or turn it off.
