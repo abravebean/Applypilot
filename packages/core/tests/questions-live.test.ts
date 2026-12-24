@@ -221,3 +221,17 @@ describe('texts, duties, referrals and other common questions', () => {
     expect(ask('Preferred Name', null, contextOf(), { required: false }).kind).toBe('skip');
   });
 });
+
+describe('a quick setup that left questions out', () => {
+  const quick = contextOf({ over18: undefined, backgroundCheckOk: undefined, willingToRelocate: undefined, noticeWeeks: undefined, arrangements: [] });
+  it.each([
+    ['Are you at least 18 years old?', 'whether you are 18 or older'],
+    ['Are you willing to undergo a background check?', 'whether a background check is OK'],
+    ['Are you willing to relocate?', 'whether you would relocate'],
+    ['When can you start?', 'how much notice you give'],
+  ])('%s: left for the person, and it says what to add', (q, add) => {
+    const a = ask(q, /start/.test(q) ? null : YN, quick);
+    expect(a.kind).toBe('unknown');
+    expect(addInSetup(a)).toBe(add);
+  });
+});

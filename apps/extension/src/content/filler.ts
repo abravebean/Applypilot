@@ -1,6 +1,8 @@
 import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
 import type { FillPayload, PayloadFile } from '../fill-context.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
+import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
+import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
 import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
 import { keepAnswers, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
@@ -16,7 +18,7 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | { type: 'ap-following'; url: string };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
 
 const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
@@ -34,6 +36,7 @@ const CSS = `
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 button.link{border:0;background:none;padding:0;font:inherit;color:#1d4ed8;text-decoration:underline;cursor:pointer}
 details summary{cursor:pointer;color:#1d4ed8}
+.auto{display:block;margin-top:10px;cursor:pointer}
 .ap.top{position:absolute;top:8px;bottom:auto}
 `;
 
@@ -86,6 +89,7 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
     parts.push(el('p', `Add once and Fill answers it next time: ${r.addInSetup.join(', ')}.`), add);
   }
   if (payload.remember !== false) parts.push(rememberPart(r.canRemember.length > 0));
+  if (r.putBack.length) parts.push(el('p', `Put back what you typed here before: ${r.putBack.join(', ')}.`));
   parts.push(...r.notes.map((n) => el('p', n, 'warn')));
   if (r.filled.length) {
     const d = el('details');
@@ -174,18 +178,20 @@ function signInPanel(box: HTMLElement): void {
   panel(box, 'Sign-in page', el('p', 'ApplyPilot never signs in or creates accounts for you. Do this step yourself; the next page is then filled for you.'), closeButton(box));
 }
 
-async function run(box: HTMLElement, laterPage = false): Promise<void> {
+/** `byItself`: they didn't press Fill on this page, so nothing already in it is changed. */
+async function run(box: HTMLElement, laterPage = false, byItself = laterPage): Promise<void> {
   if (running) return;
   running = true;
   try {
-    await fillPage(box, laterPage);
+    await fillPage(box, laterPage, byItself);
   } finally {
     running = false;
   }
 }
 
-async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
+async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean): Promise<void> {
   stopKeeping();
+  leavePlace();
   panel(box, 'Filling…');
   let payload: FillPayload;
   try {
@@ -219,7 +225,8 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
     files,
     remembered: payload.remembered,
     oneForm: !KNOWN,
-    onlyEmpty: laterPage,
+    onlyEmpty: byItself,
+    place: payload.place,
     laterPage: laterPage || following !== null,
     ctx: {
       config: payload.config,
@@ -242,11 +249,16 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
+  if (payload.remember !== false) keepPlace(report.asked, send);
   showReport(box, report, payload);
+  if (opened?.site) box.querySelector('.panel')?.append(autoPart(opened, send));
 }
 
+/** What is known of the form on this page, once it was found. */
+let opened: Opened | null = null;
+
 function fillButton(box: HTMLElement): HTMLButtonElement {
-  const b = el('button', 'Fill with ApplyPilot', 'btn');
+  const b = el('button', opened?.place && !step ? 'Put back my answers' : 'Fill with ApplyPilot', 'btn');
   b.title = 'Fill this form from your ApplyPilot setup. You review and submit.';
   b.onclick = () => void run(box);
   return b;
@@ -287,6 +299,16 @@ function start(): void {
       wait = window.setTimeout(() => onPageChange(box), 700);
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] });
     if (following) onPageChange(box);
+    void send<Opened | null>({ type: 'ap-opened', url: location.href }).then(
+      (o) => {
+        if (!o) return;
+        opened = o;
+        if (o.place && !running && !step && !following) box.replaceChildren(fillButton(box));
+        // Another page of a form they are filling goes its own way (onPageChange).
+        if (o.auto && !following) whenSeen(applicationFields(), () => !step && !following && void run(box, false, true));
+      },
+      () => undefined,
+    );
   };
   // Lever and Ashby draw the form after load (and Ashby on a tab switch), so watch for it.
   const observer = new MutationObserver(() => {
