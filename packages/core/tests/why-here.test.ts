@@ -74,6 +74,29 @@ describe('writeWhyHere', () => {
     );
   });
 
+  it('never claims experience from a line that says there is none, that it is planned, or that others did it', () => {
+    const says = (line: string, description: string, title = 'QA Engineer') =>
+      writeWhyHere({ ...resume, experience: [role('Cashier', 'Example Mart', line)] } as TailoredResume, { company: 'Acme', title, description });
+    const asks = 'Requirements\n- Selenium\n- SQL\n- Python';
+    expect(says('Have no experience with SQL but eager to learn it quickly', asks)).toBeNull();
+    expect(says('Counted the till nightly and plan to learn Python and SQL next year', asks)).toBeNull();
+    expect(says('Assisted developers who wrote Selenium suites while testing by hand', asks)).toBeNull();
+    expect(says('Tested releases by hand while developers maintained Selenium suites', asks)).toBeNull();
+    expect(says('Tracked defects for five releases; Selenium: none, SQL (learning)', asks)).toBeNull();
+    // What the line does say it did still counts.
+    expect(says('Wrote SQL reports for the store and plan to learn Python next year', asks)).toContain('calls for SQL, and I have experience with that');
+  });
+
+  it('quotes a line in the passive instead of making it "I trained by"', () => {
+    const got = writeWhyHere({ ...resume, experience: [role('Cashier', 'Example Mart', 'Trained by the store lead to write SQL reports each week')] } as TailoredResume, {
+      company: 'Acme',
+      title: 'Analyst',
+      description: 'Requirements\n- SQL',
+    });
+    expect(got).toContain('from my resume: “Trained by the store lead to write SQL reports each week.”');
+    expect(got).not.toContain('I trained by');
+  });
+
   it('does not name a hidden employer', () => {
     expect(writeWhyHere(resume, { company: 'Confidential', title: 'QA Analyst', description: posting })).toMatch(/^I’d like this job because /);
   });

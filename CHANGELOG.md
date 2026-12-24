@@ -4,6 +4,12 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Closer jobs first**: a job we could only read the title of (say "Senior Director" for a medical assistant) no longer ranks above a closer job in your matches.
+- **On a phone, the reason a job was found** ("Asks for warehouse") is shown whole, on its own line.
+- **Stocker** searches and resumes also bring up grocery clerk jobs.
+- **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
+- **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
+- **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
 - **One job after another**: going through your saved jobs with the extension, press “I submitted it, next job” on a form. The next job's form opens in that tab, filled for you to check, and the job you finished shows as applied on My jobs.
 - **“Add another” job or school**: on forms that ask for each past job and school in boxes of their own, Fill adds each one from your resume, word for word. Dates your resume doesn't give are left for you.
 - **References stay yours**: Fill no longer puts your own name in a reference's or emergency contact's box.
@@ -12,6 +18,7 @@ What changed for people using ApplyPilot, newest first.
 - **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
 - **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
 - **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
+- **"Why do you want to work here?" never claims what your resume doesn't**: a line such as "no experience with SQL", "plan to learn Python" or "helped developers who wrote Selenium tests" is no longer read as experience with it.
 - **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.

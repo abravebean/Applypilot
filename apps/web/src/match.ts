@@ -361,9 +361,15 @@ const W = { skills: 40, title: 30, seniority: 20, location: 10 };
 /** Postings naming fewer skills than this are part guess (one tool is weak evidence): the rest counts as a posting that names none. */
 const MIN_EVIDENCE = 3;
 const UNKNOWN = 0.4;
-const skillPartOf = (got: number, total: number) => {
+/**
+ * What a posting doesn't say is guessed from its title: the same job as theirs most likely asks for what they have, a
+ * job that only shares their field less so. Otherwise a posting nobody has read ("Senior Director" for a medical
+ * assistant) beats a closer one that was read and asks for a skill they lack. Only part of the guess goes by the title:
+ * checked on the real list, a nearby grocery clerk job with no text is still a good find for a first-time cashier.
+ */
+const skillPartOf = (got: number, total: number, title: number) => {
   const known = Math.min(1, total / MIN_EVIDENCE);
-  return (total ? (got / total) * known : 0) + UNKNOWN * (1 - known);
+  return (total ? (got / total) * known : 0) + UNKNOWN * (0.5 + 0.5 * Math.min(1, title / SAME_JOB)) * (1 - known);
 };
 
 /**
@@ -379,7 +385,7 @@ const skillScoreOf = (part: number, missingCount: number) => {
   return missingCount > 0 ? Math.min(99, s) : s;
 };
 
-function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
+function combine(got: number, total: number, job: Job, p: MatchProfile, myFields: Set<Field>): number {
   let title = jobFit(job, p, myFields);
   let seniority = seniorityFit(job, p.years);
   const studying = studiesFor(job, p, myFields);
@@ -389,7 +395,7 @@ function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Fie
     title = Math.max(title, first ? 0.9 : 0.6);
     seniority = first && !job.yearsMin ? 1 : seniorityFit(job, 0);
   }
-  const sum = W.skills * skillPart + W.title * title + W.seniority * seniority + W.location * locationFit(job, p);
+  const sum = W.skills * skillPartOf(got, total, title) + W.title * title + W.seniority * seniority + W.location * locationFit(job, p);
   const offField = title < 0.3 && (!myFields.has(job.field) || workGap(job, p, titlesWanted(p)) === 'other') && !studying;
   return Math.round(offField ? sum * OFF_FIELD : lacksLicense(job, p) ? sum * LICENSE_CUT : sum);
 }
@@ -459,7 +465,7 @@ export function quickMatch(job: Job, p: MatchProfile, myFields = fieldsOf(p)): M
     } else missing.push(skill);
   }
   const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
-  return { score: combine(skillPartOf(got, total), job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched, missing, full: false };
+  return { score: combine(got, total, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched, missing, full: false };
 }
 
 /**
@@ -485,5 +491,5 @@ export function fullMatch(job: Job, description: string, p: MatchProfile, myFiel
   }
   const part = total === 0 ? 0.4 : (got / total) * Math.min(1, total / MIN_EVIDENCE);
   const by = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0]);
-  return { score: combine(skillPartOf(got, total), job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
+  return { score: combine(got, total, job, p, myFields), skillScore: skillScoreOf(part, missing.length), matched: matched.sort(by).map((m) => m[0]), missing: missing.sort(by).map((m) => m[0]), full: true };
 }
