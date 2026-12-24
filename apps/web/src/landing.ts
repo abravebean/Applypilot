@@ -3,7 +3,7 @@
  * role in a city ("Registered Nurse jobs in Austin, TX" or "Remote Registered Nurse jobs"). Each lists the newest
  * matching roles from the same public index every visitor downloads, so nothing about a visitor is revealed.
  */
-import { filtersFromQuery, matches, roleOf, type Job } from './shared.ts';
+import { filtersFromQuery, jobsMatching, roleOf, type Job } from './shared.ts';
 
 export interface Landing {
   /** Site path, like "/jobs/registered-nurse/austin-tx/". */
@@ -106,7 +106,7 @@ export function themePages(all: Job[], today: string, opts: { minCity?: number; 
   const out: Landing[] = byPlace(us, minCity, maxCities).map(([place, jobs]) => ({ path: `/jobs/in/${slug(place)}/`, role: '', place, jobs, theme: 'all' }));
   for (const [key, t] of Object.entries(THEMES) as Array<[ThemeKey, (typeof THEMES)[ThemeKey]]>) {
     const f = filtersFromQuery(`?${t.query}`);
-    const jobs = us.filter((j) => matches(j, f, today));
+    const jobs = jobsMatching(us, f, today);
     if (jobs.length < minTheme) continue;
     out.push({ path: `/jobs/${key}/`, role: '', place: '', jobs, theme: key });
     if (t.cities) for (const [place, js] of byPlace(jobs, minTheme, 60)) out.push({ path: `/jobs/${key}/${slug(place)}/`, role: '', place, jobs: js, theme: key });

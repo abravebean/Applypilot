@@ -7,6 +7,8 @@ import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
 import {
   decodeIndex,
   jobCount,
+  jobsMatching,
+  mayMatch,
   readyToSearch,
   type PackedIndex,
   esc,
@@ -239,7 +241,7 @@ function renderRoleTop(c: ReturnType<typeof facetCounts>) {
   roleTop.innerHTML = [...f.roles.map((r) => [r, roleCount(r, c)] as const), ...top].map(([r, n]) => `<label class="opt"><input type="checkbox" name="role" value="${esc(r)}"${f.roles.includes(r) ? ' checked' : ''}><span>${esc(r)}</span><span class="n">${fmt(n)}</span></label>`).join('');
 }
 /** A typed role ("Nurse") counts every job whose title names it, not only those whose role is exactly that. */
-const roleCount = (r: string, c: ReturnType<typeof facetCounts>) => c.roles.get(r) ?? jobs.filter((j) => matches(j, f, day, 'roles') && matches(j, { ...f, roles: [r] }, day)).length;
+const roleCount = (r: string, c: ReturnType<typeof facetCounts>) => c.roles.get(r) ?? jobsMatching(jobs, { ...f, roles: [r] }, day).length;
 
 function showCounts(c: ReturnType<typeof facetCounts>) {
   renderRoleTop(c);
@@ -259,7 +261,7 @@ let counted: Promise<void> = Promise.resolve();
 function countsSoon() {
   const run = ++counting;
   counted = (async () => {
-    const [all, chosen, c] = [jobs, f, noCounts()];
+    const [all, chosen, c] = [mayMatch(jobs, f), f, noCounts()];
     for (let from = 0; from < all.length; from += STEP) {
       await breathe();
       if (run !== counting) return; // the filters changed again: that count is on its way
@@ -270,7 +272,7 @@ function countsSoon() {
 }
 function countsNow() {
   counting++;
-  showCounts(facetCounts(jobs, f, day));
+  showCounts(facetCounts(mayMatch(jobs, f), f, day));
 }
 
 /** How many options each folded group has picked, shown on its summary line. */
@@ -401,7 +403,7 @@ function apply(pushUrl: boolean) {
   }
   if (f.within && f.places.length && !cities) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
-  const list = startView && isStartView() ? [] : jobs.filter((j) => matches(j, f, day) && (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id)));
+  const list = startView && isStartView() ? [] : jobsMatching(jobs, f, day).filter((j) => (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id)));
   if (startView && isStartView()) ({ current, folded } = startView);
   else {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
@@ -446,7 +448,7 @@ function renderSearches() {
     list
       .map((s, i) => {
         const g = filtersFromQuery(s.query);
-        const n = jobs.filter((j) => (j.firstSeen || j.posted) > s.seen && matches(j, g, day)).length;
+        const n = jobsMatching(jobs, g, day).filter((j) => (j.firstSeen || j.posted) > s.seen).length;
         return `<span class="saved-search"><button type="button" class="qchip" data-search="${i}">${esc(s.name)}${n ? ` <b class="new-n">${fmt(n)} new</b>` : ''}</button><button type="button" class="linkish x" data-unsave="${i}" aria-label="Delete saved search ${esc(s.name)}">×</button></span>`;
       })
       .join('');
@@ -499,7 +501,7 @@ const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () =>
 ];
 const quickEl = $<HTMLElement>('#quick');
 function renderQuick() {
-  const fresh = since === null ? 0 : jobs.filter((j) => isNew(j) && matches(j, f, day)).length;
+  const fresh = since === null ? 0 : jobsMatching(jobs, f, day).filter(isNew).length;
   // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
@@ -742,14 +744,14 @@ async function readTitleWords() {
   }
   return seen;
 }
-const countOf = (g: Filters) => jobs.filter((j) => matches(j, g, day)).length;
+const countOf = (g: Filters) => jobsMatching(jobs, g, day).length;
 /** The sentence last read as filters, the filters before it, and the list it made. */
 let readFrom: { typed: string; list: string; before: Filters } | null = null;
 /** Nothing found: perhaps a slip. Offered only when the search put right does find something here. */
 async function offerRespell(q: string) {
   const fixed = respell(q, await (titleWords ??= readTitleWords()));
   if (!fixed || f.q !== q || current.length) return; // searched for something else meanwhile
-  const n = jobs.filter((j) => matches(j, { ...f, q: fixed }, day)).length;
+  const n = countOf({ ...f, q: fixed });
   if (n) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
 }
 /** A search someone asked to keep as its words, after its filters were used. */
@@ -878,7 +880,7 @@ async function placeFilters(): Promise<Partial<Filters>> {
   if (!places.length || !(await readCitiesOnce())) return none;
   for (const within of MILES.filter((m) => m >= NEARBY)) {
     const around: Filters = { ...f, ...none, places, within };
-    if (jobs.filter((j) => matches(j, around, day)).length >= ENOUGH_NEAR) return { ...none, places, within, orRemote: p.remoteOk };
+    if (countOf(around) >= ENOUGH_NEAR) return { ...none, places, within, orRemote: p.remoteOk };
   }
   return none;
 }
@@ -1020,10 +1022,14 @@ async function load() {
 /** The most common job titles: the search box suggests from these as you type ("soft" → Software Engineer…). */
 async function suggestTitles() {
   const t = new Map<string, number>();
+  const all = jobs;
+  for (let from = 0; from < all.length; ) {
+    await breathe();
+    from = readyToSearch(all, from);
+  }
   let done = 0;
-  for (const j of jobs) {
+  for (const j of all) {
     if (++done % 5_000 === 0) await breathe();
-    readyToSearch(j);
     const title = j.title.replace(/\s*([(\[,]|\s[–—|-]\s).*$/, '').trim();
     if (title.length >= 3 && title.length <= 60) t.set(title, (t.get(title) ?? 0) + 1);
   }
@@ -1296,7 +1302,7 @@ const guideMe = () => {
     near: profile?.near ?? '',
     place: placeIn,
     notFound,
-    count: (g) => jobs.reduce((n, j) => n + (matches(j, g, day) ? 1 : 0), 0),
+    count: countOf,
     done: (g) => {
       f = g;
       setStateAsked(); // one of the questions was where
