@@ -8,6 +8,8 @@ What changed for people using ApplyPilot, newest first.
 - **Keywords for hands-on jobs**: housekeepers, drivers, cooks and teachers now get the words their jobs really use, like "laundry", "load boards" or "lesson plans".
 - **More resumes read right**: ones with icons, dates like "01-2021", campus jobs, schools as employers, or pasted from LinkedIn.
 - **Cleaner cover letters**: "Registered Nurse (RN) - Full-Time - Days" is just "Registered Nurse (RN)" in the letter.
+- **Only jobs you can get now**: postings that say they are a "talent pool", already filled, past their deadline or for last summer are gone from the list.
+- **"Remote" means remote**: a job marked remote whose own text asks for three days a week in the office now says Hybrid.
 - **"Government jobs" finds them**: jobs at cities, counties and states come first, with a link to the federal government's own site.
 - **The name you type comes first**: "handyman" shows handyman jobs before other maintenance work, and "spa", "car wash" and "nanny" no longer find other work.
 - **Job pages open sooner**: about a fifth faster on a slow phone in our test.

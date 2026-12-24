@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { settleWorkplace } from '../src/classify.ts';
+import { deadlineOf, deadlinePassed, saysNotOpen, seasonOver } from '../src/open.ts';
+import { isLive } from '../src/store.ts';
+
+const TODAY = '2026-12-24';
+
+describe('postings that are not a job to get now', () => {
+  it.each([
+    ['New York – Job Pool', ''],
+    ['Reverse Engineer / Malware Analyst - FUTURE NEED', ''],
+    ['Elementary Math Coach (Accepting Interest Only)', ''],
+    ['School Psychologist (Posted to Create A Candidate Pipeline)', ''],
+    ['Barista', 'Come and join us.\nTHIS IS A TALENT POOL, NOT A JOB OPENING. We keep your details.'],
+    ['CAD Engineer', 'This is a Prospective/Pipeline Posting — Not an Active Role'],
+    ['Occupational Therapist', 'Please note: this is an interest posting, not an active opening.'],
+    ['Senior SQL DBA', '~~~ This position is not currently open. This is a pipeline position.'],
+    ['High School Math Teacher', 'Please note: This posting is designed to build our talent pipeline for upcoming needs rather than an immediate opening.'],
+    ['Cost Estimator', 'This posting is for future roles and not for a specific opportunity that is available right now.'],
+    ['Team Member', 'This requisition is for resume submission ONLY, it is not a live job opening.'],
+    ['Site Manager', 'This is a general job posting for future openings across Florida'],
+    ['Secondary Literacy Coach', 'There are no current vacancies for this role.'],
+    ['Engineering Apprentice', 'We’re excited to announce that this position has been filled by a candidate.'],
+    ['Cook', '<p>We are no longer accepting applications.</p>'],
+  ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
+
+  it.each([
+    ['Director, Talent Network - Private Equity', 'You will run our talent network.'],
+    ['Talent Community Manager', ''],
+    ['Account Executive', 'Success in this role is defined by your ability to build a pipeline. This is a pipeline generation role.'],
+    ['Data Engineer', 'This position is responsible for our data pipeline and future opportunities to grow.'],
+    ['Partnerships Intern', 'This is a research and pipeline role sitting at the center of our team.'],
+    ['Clerk', 'Applications are reviewed until this position is filled. The posting stays up until the position has been filled.'],
+    ['Nurse', 'Once this role has been filled, we will let everyone know.'],
+    ['Technical Account Manager', 'This position is filled by a passionate engineer with customer focus.'],
+    ['Clerk', 'We are not currently accepting applications from staffing agencies.'],
+    ['Teacher', 'This is not a remote position. No current license is needed.'],
+    ['Assistant Manager', 'This position is designed as a training role to prepare you for future opportunities as a Community Manager.'],
+    ['Career Coach', "This position is essential to the school's reputation as a premier talent pipeline for businesses."],
+  ])('keeps "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(false));
+});
+
+describe('deadlines', () => {
+  it.each([
+    ['Application Deadline: Monday, November 9, 2026', '2026-11-09'],
+    ['Deadline to Apply - December 23, 2026', '2026-12-23'],
+    ['The application window closes on November 22, 2026.', '2026-11-22'],
+    ['Applications will be accepted until November 30, 2026.', '2026-11-30'],
+    ['The closing date is December 6, 2026, but we may close sooner.', '2026-12-06'],
+    ['Posting Close Date: 12/01/2026', '2026-12-01'],
+    ['Apply by: December 6, 2026', '2026-12-06'],
+    ['<p>Apply by <b>November 22nd, 2026</b></p>', '2026-11-22'],
+    ['applications received by 5:00 PM EST on November 2, 2026', '2026-11-02'],
+  ])('reads "%s"', (text, day) => expect(deadlineOf(text)).toBe(day));
+
+  it.each([
+    'The application window will be open until at least November 23rd, 2026.',
+    'Application Deadline: Open Until Filled, first application review 12/02/2026',
+    'The anticipated closing date is December 1, 2026.',
+    'Priority application deadline: December 1, 2026',
+    'You will work to a deadline. The term runs January 20, 2027 to April 23, 2027.',
+    'Start date: December 1, 2026',
+  ])('takes no last day from "%s"', (text) => expect(deadlineOf(text)).toBeNull());
+
+  it('is over the day after, and only when it makes sense next to the posting day', () => {
+    const due = (day: string) => `Application deadline: ${day}`;
+    expect(deadlinePassed(due('December 23, 2026'), '2026-12-01', TODAY)).toBe(true);
+    expect(deadlinePassed(due('December 24, 2026'), '2026-12-01', TODAY)).toBe(false);
+    expect(deadlinePassed(due('January 5, 2026'), '2026-12-15', TODAY)).toBe(false); // a slip for 2027
+    expect(deadlinePassed(due('January 5, 2026'), null, TODAY)).toBe(false);
+    expect(deadlinePassed(due('October 9, 2026'), null, TODAY)).toBe(true);
+  });
+});
+
+describe('seasons', () => {
+  it.each(['Outside Sales Intern Fall 2026', '2026 Fall Engineering Intern', 'Digital Fellow (Spring/Summer 2026)', 'Lead Preschool Teacher (2025-2026 School Year)', '2024-25 Special Education Teacher'])('"%s" is over', (t) =>
+    expect(seasonOver(t, TODAY)).toBe(true));
+  it.each([
+    'Summer 2027 Intern',
+    'Production Intern, Winter 2026',
+    'Co-op, Fall 2026 - Spring 2027',
+    'Special Education Teacher 2026-2027',
+    'Driver (2025-0075)',
+    'Accountant 2026',
+    'Summer Camp Teacher',
+  ])('"%s" is not', (t) => expect(seasonOver(t, TODAY)).toBe(false));
+  it('a fall job is still on in the fall', () => expect(seasonOver('Coach Fall 2026', '2026-10-01')).toBe(false));
+});
+
+it('the site leaves these out', () => {
+  const job = { title: 'Cook', description: 'Cook food.', lastSeen: TODAY, firstSeen: TODAY, firstSeenIsNew: true, postedAt: '2026-12-01' } as Parameters<typeof isLive>[0];
+  expect(isLive(job, TODAY)).toBe(true);
+  expect(isLive({ ...job, description: 'Apply by December 20, 2026.' }, TODAY)).toBe(false);
+  expect(isLive({ ...job, title: 'Cook, Summer 2026' }, TODAY)).toBe(false);
+  expect(isLive({ ...job, description: 'This position has been filled.' }, TODAY)).toBe(false);
+});
+
+describe('jobs a board calls remote', () => {
+  it.each([
+    ['This is a hybrid role requiring a minimum of 3 days per week in our San Francisco office.', 'hybrid'],
+    ['We currently require three days per week in the office - Monday, Wednesday, and Thursday.', 'hybrid'],
+    ['Work Model: On-site 3 days per week at the base.', 'hybrid'],
+    ['We are based in Boston with a hybrid schedule of three days per week in the office.', 'hybrid'],
+    ['Location: Herndon (fully on-site, no remote option available)', 'onsite'],
+    ['This is an on-site position, candidates should be able to commute.', 'onsite'],
+    ['All staff are required to be on site 5 days a week in the office.', 'onsite'],
+    ['We are remote-first. This is a hybrid role for some.', 'remote'],
+    ['If you live near our office you are required to come in 3 days per week in the office.', 'remote'],
+    ['Free lunch three days a week in our HQ.', 'remote'],
+    ['You will cover customers seven days a week.', 'remote'],
+    ['This is a hybrid or remote role.', 'remote'],
+    ['This role is hybrid, requiring working from the Providence office 2-3 days per week.', 'hybrid'],
+    ['This is a full-time hybrid position based in Fort Myers.', 'hybrid'],
+    ['This is a hybrid role at the intersection of pedagogy and AI product work.', 'remote'],
+    ['This is a hybrid sales and customer success role.', 'remote'],
+    ['This is a hybrid role: part campaign leader, part hands-on practitioner.', 'remote'],
+    ['For employees based in Austin, this is a hybrid role with 3 days per week at our office.', 'remote'],
+    ['If you live within 30 miles of 100 E. Main Street, you’ll be required to work onsite 4 days per week.', 'remote'],
+    ['New hires must work 5 days per week in the office for the first 60 days.', 'remote'],
+  ])('%s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
+  it('a title that says remote stands', () => expect(settleWorkplace('Analyst (Remote)', 'This is a hybrid role.', 'remote')).toBe('remote'));
+  it('a title that says hybrid settles it', () => expect(settleWorkplace('Paralegal / Hybrid Schedule', '', 'remote')).toBe('hybrid'));
+});

@@ -307,7 +307,7 @@ export function workplaceFrom(locations: string[], text: string, boardSaysRemote
   return 'onsite';
 }
 
-const TITLE_HYBRID = /[(\[–—|,/-]\s*hybrid\s*(?:$|[()\[\]/|,–—-]|role\b|position\b|remote\b)|^\s*hybrid\s*[-–—:|]/i;
+const TITLE_HYBRID = /[(\[–—|,/-]\s*hybrid\s*(?:$|[()\[\]/|,–—-]|role\b|position\b|schedule\b|remote\b)|^\s*hybrid\s*[-–—:|]|\([^()]*\bhybrid\s*\)/i;
 const TITLE_REMOTE = /[(\[]\s*(?:(?:fully|100%|us|usa) )?remote(?:[ ,/-]+(?:us|usa|u\.s\.|nationwide|united states))?\s*[)\]]|\s[-–—|]\s*(?:fully |100% )?remote\s*$|^\s*remote\s*[-–—:|]\s/i;
 const N = '(\\d|one|two|three|four|five)';
 const IN_OFFICE = "\\bin[- ](?:the |our |an? )?(?:[A-Z][\\w.]* ){0,3}office\\b";
@@ -319,6 +319,33 @@ const OFFICE_DAYS = [
 const ALL_WEEK = /\b(?:5|five)\b/;
 const SAYS_ONSITE = /\bthis (?:is an? |position is |role is |job is )(?:fully |100% |full-time,? |strictly )*(?:on-?site|in-person)(?![^.\n]{0,40}\bor (?:\w+ )?remote\b)(?: (?:position|role|job|opportunity)\b|\s*[,.(]| (?:in|at)\b)/i;
 const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|role|opportunity|job|work)\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b/i;
+
+/** "Fully on-site, no remote option available". */
+const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b/i;
+/** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
+const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
+const DAYS_ASKED = new RegExp(
+  `\\b(?:requir(?:e|es|ed|ing)|requirement|must|expected|work model|minimum of)\\b[^.\\n]{0,40}?\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly),?\\s*(?:${IN_OFFICE}|(?:in|at)[- ]?(?:the |our )?office\\b|on-?site\\b)` +
+    `|\\bon-?site ${N}\\s*days? (?:a|per) week\\b|\\b${N} days? (?:a|per) week in[- ]office requirement`,
+  'i',
+);
+/** Said of some people, some jobs or some weeks, not of this job. */
+const ONLY_SOME = /\b(?:if|those|candidates?|employees who|anyone|local|locals|near|within|miles|radius|outside|prioriti\w*|prefer\w*|ideal\w*|optional|fewer|hybrid option|remote-based|for (?:folks|\w* ?\w* ?employees|team members|people|anyone)|may|might|or (?:\w+ )?remote|remote (?:or|option)|except|unless|first|onboarding|listed as|some|most|other roles|depending|encouraged|as you|typically)\b/i;
+const OPEN_TO_REMOTE = /\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bwork from anywhere\b|\bopen to remote\b|\bremote (?:candidates|applicants|option|position|role)\b|\b(?:location|workplace|work model)\s*:\s*[^\n.]{0,30}\bremote\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i;
+
+/** Days in the office asked of everyone in a job its board calls remote: hybrid, or on-site for all five. */
+function daysAsked(text: string): Workplace | null {
+  if (!/\bhybrid\b|\bdays?\b[^.\n]{0,20}\bweek/i.test(text) || OPEN_TO_REMOTE.test(text)) return null;
+  let before = '';
+  for (const s of text.split(/(?<=[.!?])\s+|\n+/)) {
+    const days = DAYS_ASKED.exec(s)?.[0];
+    // "If you live within 30 miles of 9451 E. Via de Ventura, you'll be required…" breaks at the "E."
+    const some = ONLY_SOME.test(s) || /\b(?:if you (?:live|reside|are)|within \d+|radius)\b[^.!?]*(?: [A-Z]\.)?$/i.test(before);
+    before = s;
+    if ((days || THIS_HYBRID.test(s)) && !some) return days && ALL_WEEK.test(days) ? 'onsite' : 'hybrid';
+  }
+  return null;
+}
 
 /**
  * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
@@ -332,7 +359,10 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
     return days ? 'hybrid' : 'onsite';
   }
-  if (workplace === 'remote' && !TITLE_REMOTE.test(title) && SAYS_ONSITE.test(text) && !SAYS_REMOTE.test(text)) return 'onsite';
+  if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
+    if (NO_REMOTE.test(text) || (SAYS_ONSITE.test(text) && !SAYS_REMOTE.test(text))) return 'onsite';
+    return daysAsked(text) ?? workplace;
+  }
   return workplace;
 }
 
