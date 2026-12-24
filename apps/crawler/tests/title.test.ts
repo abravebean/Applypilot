@@ -182,6 +182,8 @@ describe('tidy job titles', () => {
   it.each([
     ['Eyewear Rep $23/hr', 23, 23, 'Eyewear Rep'],
     ['Driver | $25 / HOUR', 25, 25, 'Driver'],
+    ['Part-Time Optometrist | $800/Visit', 800, 800, 'Part-Time Optometrist'],
+    ['Podiatrist | Salem, VA | $900/ day', 900, 900, 'Podiatrist | Salem, VA'],
     ['Behavior Technician | $17.00-$17.33/hr | Queens', 17, 17.33, 'Behavior Technician | Queens'],
     ['Community Manager - $22 to $25 per hour', 22, 25, 'Community Manager'],
     ['Sales Rep ($80k-$120k)', 80_000, 120_000, 'Sales Rep'],

@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Pay on about 1,500 more jobs**: pay by the week, month, day or visit ("$1,400 - $1,800/wk", "$80/visit") and pay written without a dollar sign ("Compensation: 80k-100k") now show.
 - **Know the catch before you apply**: jobs that only start if the company wins a contract, pay only commission, or are 1099 contractor work now say so.
 - **Fewer dead ends**: about 300 more postings are out: jobs whose last day to apply has passed, talent pools dressed up as jobs, a paid course, "start your own practice" ads and volunteer posts.
 - **Titles without the ads**: "$7500 Hiring Incentive!", "Free Employee Healthcare!" and store numbers like "3148 Dairy Manager" no longer sit in job titles.

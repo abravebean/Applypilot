@@ -11,7 +11,8 @@ import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { parsePay, payEdge, paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
+import { otherPay } from '@applypilot/core/discovery/pay-other.ts';
+import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
@@ -19,7 +20,7 @@ import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, germanJob, officeOnly, paidAbroad, placesAbroad, remoteAbroad, settleAbroad } from './abroad.ts';
 import { citiesIn, cityInTitle, cityInWords, known, withoutPlace, withState } from './place.ts';
-import { FLAG, postingFlags, shortPlace, type Job } from './shared.ts';
+import { FLAG, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -41,10 +42,20 @@ const PLAIN_PAY = new Set<Job['field']>(['trades', 'hospitality', 'admin']);
 export function sanePay(pay: Job['pay'], field: Job['field']): Job['pay'] {
   if (!pay) return null;
   if (pay.max >= pay.min * 5) return null;
+  if (pay.period !== 'hour' && pay.period !== 'year') return pay;
   if (PLAIN_PAY.has(field) && pay.max > (pay.period === 'hour' ? 150 : 500_000)) return null;
   if (field === 'engineering' && pay.max > (pay.period === 'hour' ? 300 : 700_000)) return null;
   return pay;
 }
+/** "$1,400 - $1,800 per week", "$80 per visit": as the posting says it. */
+const byOther = (raw: Pick<IndexedJob, 'title' | 'description'>): Job['pay'] => otherPay(raw.title, raw.description);
+
+/** "Compensation: 80k-100k" on a job in the US. */
+function unsigned(raw: Pick<IndexedJob, 'description'>): IndexedJob['pay'] {
+  const p = payWithoutSign(raw.description);
+  return p && { min: p.min, max: p.max, period: p.period };
+}
+
 /** The pay the rules read today. The crawler read the whole posting, so pay it found past the saved part of the text stands. */
 export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'pay'>): IndexedJob['pay'] {
   if (OWN_PAY.has(raw.ats) || !raw.description) return raw.pay;
@@ -150,7 +161,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
   const field = fieldOf(raw.title);
-  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : sanePay(payOf(raw), field), field, level: levelOf(raw.title) };
+  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : sanePay(payOf(raw) ?? (country === 'us' ? unsigned(raw) : null) ?? byOther(raw), field), field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(location)[0] ?? '';
@@ -178,9 +189,9 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     country: j.country,
     workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
-    level: levelFor(raw.title, j.yearsMin, noExperience, j.pay && edge !== 'most' ? (j.pay.period === 'hour' ? j.pay.min * 2080 : j.pay.min) : 0),
+    level: levelFor(raw.title, j.yearsMin, noExperience, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
     pay: j.pay,
-    posted: postedDay(j, day) ?? '',
+    posted: postedDay(raw, day) ?? '',
     skills: skillsOf(raw),
     yearsMin: j.yearsMin,
     place,

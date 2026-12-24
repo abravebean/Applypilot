@@ -9,6 +9,7 @@ import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import type { OtherPeriod } from '@applypilot/core/discovery/pay-other.ts';
 import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
@@ -19,6 +20,8 @@ export const LEVEL_LABELS: Record<Level, string> = { intern: 'Internship', entry
 /** "unstated": the board gives a place but neither it nor the posting says on-site, remote or hybrid. */
 export type WorkplaceShown = Workplace | 'unstated';
 export const WORKPLACE_LABELS: Record<WorkplaceShown, string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site', unstated: 'Not stated' };
+/** In the order the index numbers them, from 1. New ones go last. */
+const PERIODS: ReadonlyArray<NonNullable<Job['pay']>['period']> = ['year', 'hour', 'week', 'month', 'day', 'visit', 'session', 'class'];
 export const wpOf = (j: { workplace: Workplace; flags?: number }): WorkplaceShown => (j.workplace === 'onsite' && !((j.flags ?? 0) & FLAG.onsite) ? 'unstated' : j.workplace);
 
 export interface Job {
@@ -36,7 +39,7 @@ export interface Job {
   workplace: Workplace;
   field: Field;
   level: Level;
-  pay: { min: number; max: number; period: 'year' | 'hour' } | null;
+  pay: { min: number; max: number; period: 'year' | 'hour' | OtherPeriod } | null;
   /** yyyy-mm-dd, or '' when the board gives no date and the index can't vouch for one. */
   posted: string;
   skills: string[];
@@ -180,7 +183,7 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     j.level,
     j.pay?.min ?? 0,
     j.pay?.max ?? 0,
-    j.pay ? (j.pay.period === 'year' ? 1 : 2) : 0,
+    j.pay ? PERIODS.indexOf(j.pay.period) + 1 : 0,
     dayNum(j.posted),
     skillCol(j.skills),
     j.yearsMin ?? -1,
@@ -208,7 +211,7 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
     workplace: WP_BACK[r[7]] ?? 'onsite',
     field: r[8] as Field,
     level: r[9] as Level,
-    pay: r[12] ? { min: r[10], max: r[11], period: r[12] === 1 ? 'year' : 'hour' } : null,
+    pay: r[12] ? { min: r[10], max: r[11], period: PERIODS[r[12] - 1] ?? 'hour' } : null,
     posted: numDay(r[13]),
     skills: !r[14] ? [] : file.skills ? r[14].split(' ').map((n: string) => file.skills![parseInt(n, 36)] ?? '').filter(Boolean) : r[14].split('|'),
     yearsMin: r[15] < 0 ? null : r[15],
@@ -344,7 +347,13 @@ export function filtersToQuery(f: Filters): string {
   return `?${p.toString()}`;
 }
 
-export const yearlyPay = (p: Job['pay']) => (p ? (p.period === 'hour' ? p.max * 2080 : p.max) : 0);
+/** By the year, for sorting and the pay filter; 0 when it can't be known: a day's or a visit's pay doesn't say how many there are. */
+export const yearlyPay = (p: Job['pay']) => (p ? p.max * (PER_YEAR[p.period] ?? 0) : 0);
+const PER_YEAR: Partial<Record<NonNullable<Job['pay']>['period'], number>> = { year: 1, hour: 2080, week: 52, month: 12 };
+/** Pay by the year or the hour; the odds report and older readers know no other. */
+export const byYearOrHour = (p: Job['pay']): { min: number; max: number; period: 'year' | 'hour' } | null => (p && (p.period === 'year' || p.period === 'hour') ? { ...p, period: p.period } : null);
+/** A job as readers from before weekly and daily pay know it. */
+export const plainPay = (j: Job): Job => (j.pay && !byYearOrHour(j.pay) ? { ...j, pay: null } : j);
 /** Days since posted; Infinity when the date is unknown (so it never passes a "posted within" filter). */
 export const daysAgo = (posted: string, today: string) => (posted ? Math.max(0, dayNum(today) - dayNum(posted)) : Infinity);
 
@@ -746,7 +755,7 @@ export const SYNONYMS: Record<string, string[]> = {
   dba: ['database administrator'], bi: ['business intelligence'], cpa: ['accountant'], csr: ['customer service'], cdl: ['truck driver', 'cdl'],
   sales: ['account executive', 'business development'], ae: ['account executive'], bdr: ['business development'], sdr: ['sales development'],
 };
-const payOk = (j: Job, f: Filters) => !f.payMin || (j.pay ? yearlyPay(j.pay) >= f.payMin : !!f.payUnknown);
+const payOk = (j: Job, f: Filters) => !f.payMin || (yearlyPay(j.pay) ? yearlyPay(j.pay) >= f.payMin : !!f.payUnknown);
 const postingOk = (j: Job, f: Filters) => {
   const fl = j.flags ?? 0;
   if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;
@@ -1110,13 +1119,14 @@ export function foldRepeats(sorted: readonly Job[]): { rows: Job[]; more: Map<st
 
 // ------------------------------------------------------------------ display
 
+const SHORT_PERIOD: Partial<Record<string, string>> = { hour: 'hr', week: 'wk', month: 'mo' };
 /** `flags` tells a lone amount that is the most ("Up to $100/hr") or the least ("From $22/hr") a posting offers. */
 export function formatPay(p: Job['pay'], flags = 0): string {
   if (!p) return '';
-  const f = (n: number) => (p.period === 'year' ? `$${Math.round(n / 1000)}k` : `$${Number.isInteger(n) ? n : n.toFixed(2)}`);
+  const f = (n: number) => (p.period === 'year' ? `$${Math.round(n / 1000)}k` : `$${n >= 1000 ? Math.round(n).toLocaleString('en-US') : Number.isInteger(n) ? n : n.toFixed(2)}`);
   const edge = flags & FLAG.payMost ? 'Up to ' : flags & FLAG.payLeast ? 'From ' : '';
   const r = p.min === p.max ? edge + f(p.min) : `${f(p.min)} - ${f(p.max)}`;
-  return p.period === 'hour' ? `${r}/hr` : r;
+  return p.period === 'year' ? r : `${r}/${SHORT_PERIOD[p.period] ?? p.period}`;
 }
 
 export function postedLabel(posted: string, today: string): string {
