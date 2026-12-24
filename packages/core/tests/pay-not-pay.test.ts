@@ -20,6 +20,12 @@ describe('amounts a job sells, handles or gives away are not its pay', () => {
     'Manage a portfolio of customers with an estimated value of $500,000 - $1,000,000 USD.',
     '20 employees a year, each earning a $250,000 equity grant.',
     'With the ability to earn up to $20k in incentives.',
+    'Track costs of the sampling and testing program, totaling $1,000,000 annually.',
+    'You will manage a $500,000 - $800,000 book of residential landscape management accounts.',
+    'Accountable to an annual sales goal of $500,000 to $1,000,000, based on experience.',
+    'Experience with a quota of $800,000 - $900,000 per year.',
+    'You ran a platform business doing over $300K/yr in revenue.',
+    'Grew sales from $300,000 to $900,000 a year.',
   ])('none: %s', (text) => expect(said(text)).toBeNull());
 
   it('goes on to the pay the posting does state', () => {
@@ -34,6 +40,9 @@ describe('amounts a job sells, handles or gives away are not its pay', () => {
     ['Hybrid Commitment: $233,000–$288,700 USD Annually', '233000-288700/year'],
     ['Commitment: 20-25 hours per week Rate: $150/hour', '150-150/hour'],
     ['Strong upselling and closing abilities What’s In It For You: - $60,000 to $90,000 Annual Compensation', '60000-90000/year'],
+    ['Annual Benefits Stipend: $21,393 Base Salary: $137,910', '137910-137910/year'],
+    ['Pay Range: $24.67. - $30.83/hr. Closing Thursday', '24.67-30.83/hour'],
+    ['First-year OTE at quota is $150,000–$175,000. Strong performers earn more.', '150000-175000/year'],
     ['A starting OTE of $90,000. - 40% discount on all events', '90000-90000/year'],
   ])('still pay: %s', (text, want) => expect(said(text)).toBe(want));
 });

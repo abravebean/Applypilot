@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
+- **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.
 - **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.
 - **Hands-on jobs in their town**: foremen, arborists and repair technicians no longer say "Remote".
 - **US means US**: jobs in São Paulo, Toronto or Singapore that were labeled "Remote (United States)" left the US list.

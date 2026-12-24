@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aboutOf, companyFacts, manyOld, manyReposted, peopleOf, similarCompanies, usualPay } from '../src/company.ts';
-import { companyPackOf, type Job } from '../src/shared.ts';
+import { companyPackOf, FLAG, type Job } from '../src/shared.ts';
 
 let n = 0;
 const job = (company: string, title: string, over: Partial<Job> = {}): Job => ({
@@ -59,6 +59,8 @@ describe('usual pay', () => {
   it('needs three jobs, and a tenth of all of them', () => {
     const paid = (k: number) => Array.from({ length: k }, () => job('A', 'Nurse', { pay: hourly(20, 30) }));
     expect(usualPay(paid(2))).toBeUndefined();
+    // With commission in it, an amount is not what the company pays.
+    expect(usualPay([...paid(3), job('A', 'Closer', { pay: hourly(90, 100), flags: FLAG.notAllBase })])?.jobs).toBe(3);
     expect(usualPay([...paid(3), ...Array.from({ length: 40 }, () => job('A', 'Nurse'))])).toBeUndefined();
   });
 });
