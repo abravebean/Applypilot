@@ -61,6 +61,17 @@ const TWINS: readonly Twins[] = [
     b: { title: /(?<!\b(?:non|no|not)[- ])\b(cdl|class a|class b|tractor|otr|semi|commercial truck)\b/i, skills: new Set(['cdl', 'cdl class a', 'cdl class b']) },
     near: true,
   },
+  {
+    // A store's floor, and selling to businesses. "Sales Associate" is the store's.
+    shared: /\bsales\b/i,
+    a: { title: /\b(retail|store|shop|showroom|floor|cashier|sales associates?|sales ?clerk|keyholder|merchandis\w+|boutique|furniture|cosmetics|jewelry|apparel|footwear|mattress)\b/i, skills: new Set(['cash handling', 'merchandising', 'pos systems', 'point of sale', 'visual merchandising']) },
+    b: { title: /\b(sales development|account (executive|manager|director)|enterprise|b2b|business development|inside sales|outside sales|territory|national|strategic|saas|sales engineer|sales operations|director|vice president|vp|mid[- ]market|solutions|sdr|bdr|pharmaceutical|medical device)\b/i, skills: new Set(['hubspot', 'salesforce', 'quota attainment', 'cold calling', 'crm', 'lead generation', 'saas']) },
+  },
+  {
+    shared: /\bfellow(ship)?\b/i, // a lab's, and a policy group's
+    a: { title: /\b(post[- ]?doc\w*|research|laboratory|biolog\w+|chemistry|physics|genomics|neuroscience|immunology|oncology|biomedical)\b/i, skills: new Set(['cell culture', 'pcr', 'flow cytometry', 'crispr', 'assay development']) },
+    b: { title: /\b(policy|legal|law|journalism|writing|teaching|leadership|community|advocacy|campaigns?|organizing|government|communications|fundraising)\b/i, skills: new Set(['public policy', 'advocacy', 'fundraising', 'grant writing']) },
+  },
 ];
 
 type Kind = 'a' | 'b' | null;

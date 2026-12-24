@@ -5,7 +5,7 @@
  * by its look.
  */
 import { headingOf, SKILL_GROUP } from '@applypilot/core/onboard/headings.ts';
-import { textLines, type ResumeLine } from '@applypilot/core/onboard/parse-resume.ts';
+import { leadOf, textLines, type ResumeLine } from '@applypilot/core/onboard/parse-resume.ts';
 
 const u16 = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
 const u32 = (b: Uint8Array, i: number) => (u16(b, i) | (u16(b, i + 2) << 16)) >>> 0;
@@ -106,9 +106,11 @@ function paragraph(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine[
   const run = [...runs.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].find((m) => /<w:t[\s>]/.test(m[0]))?.[0] ?? '';
   const size = Number(/<w:sz\s+w:val="(\d+)"/.exec(run)?.[1] ?? 0) / 2;
   const look = [styleId, on(run, 'w:b') ? 'b' : '', on(run, 'w:i') ? 'i' : '', on(run, 'w:caps') || on(run, 'w:smallCaps') ? 'c' : '', /<w:color\s+w:val="([^"]*)"/.exec(run)?.[1] ?? ''].join('/');
+  const pieces = [...runs.matchAll(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g)].map(([r]) => ({ text: [...r.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => decode(m[1]!)).join(''), look: `${on(r, 'w:b')}${on(r, 'w:i')}` }));
+  const lead = words.includes('\n') ? undefined : leadOf(pieces);
   return words.split('\n').flatMap((text, i) => {
     const [line] = textLines(list && i === 0 && text.trim() ? `• ${text.trim()}` : text.trim());
-    return line ? [{ ...line, x: 0, size, style: look, ...(style?.heading ? { heading: style.heading } : {}) }] : [];
+    return line ? [{ ...line, x: 0, size, style: look, ...(lead ? { lead } : {}), ...(style?.heading ? { heading: style.heading } : {}) }] : [];
   });
 }
 

@@ -51,7 +51,7 @@ const TRADE_NAME =
 const PUBLIC_EMPLOYER =
   /^(?:.+ )?(?:police|fire|highway|parks(?: (?:and|&) recreation)?|sheriff['’]?s?|public works|public health|probation|corrections|water|transportation|recreation) (?:department|dept\.?|office|district|authority)$|\bdepartment of (?:the )?(?:agriculture|commerce|conservation|corrections?|defense|education|energy|health|homeland security|human services|insurance|interior|justice|labor|motor vehicles|natural resources|public (?:health|safety|works)|revenue|social services|state|transportation|veterans affairs)\b|^(?:city|county|town|village|state) of [A-Z]/i;
 /** What only a business is called, whatever comes before it: "Music Inn", "North Mills", "Family Pizza". */
-const BUSINESS_NAME = /\w (?:inn|motel|resorts?|lodge|casino|mills?|farms?|foods|motors|trucking|airlines|airways|industries|enterprises|brothers|bros\.?|& sons|pizza|pizzeria|diner|bistro|tavern|steakhouse|supermarkets?|hardware|electric|plumbing|roofing|realty|apartments|(?:family|community|youth|human) services|(?<!^(?:design|creative|content|brand|media|innovation|in-?house|art|photo|video|yoga|dance) )studios?)$/i;
+const BUSINESS_NAME = /\w (?:inn|motel|resorts?|lodge|casino|mills?|farms?|foods|motors|trucking|airlines|airways|industries|enterprises|brothers|bros\.?|& sons|pizza|pizzeria|diner|bistro|tavern|steakhouse|supermarkets?|hardware|electric|plumbing|roofing|realty|apartments|(?:freight|truck|cruise|bus|air|van|shipping) lines|legal aid|(?:family|community|youth|human) services|(?<!^(?:design|creative|content|brand|media|innovation|in-?house|art|photo|video|yoga|dance) )studios?)$/i;
 /** Whether the words could be an employer's name: not a department, not a job, not a short set of capitals ("ER", "FP&A"), not a number. */
 const mayBeEmployer = (s: string) =>
   /^[A-Z0-9\u00C0-\u00DE]/.test(s) && /[a-z]{2}/.test(s) && s.length <= 60 && !/^(?:[A-Z&]{1,5}|I{1,3}|IV|V)\b[^a-z]*$/.test(s) && (BUSINESS_NAME.test(s) || PUBLIC_EMPLOYER.test(s) || !DEPARTMENT.test(s.replace(TRADE_NAME, '').replace(TRADE_NAME, ''))) && !ONE_WORD_KIND.test(s) && !endsInTitle(s);
@@ -65,14 +65,16 @@ export function splitAtComma(title: string): { title: string; company: string } 
   const c = title.lastIndexOf(',');
   if (c < 1) return null;
   const [before, after] = [title.slice(0, c).trim(), title.slice(c + 1).trim()];
+  // "Military Police, Sergeant (E-5), U.S. Army"
+  if (plainEmployer(after) && endsInTitle(before.slice(before.lastIndexOf(',') + 1).trim())) return { title: before, company: after };
   if (endsInTitle(before) && mayBeEmployer(after)) return { title: before, company: after };
-  if (endsInTitle(after) && !before.includes(',') && mayBeEmployer(before)) return { title: after, company: before };
+  if (endsInTitle(after) && !before.includes(',') && !/^military police$/i.test(before) && mayBeEmployer(before)) return { title: after, company: before };
   return null;
 }
 
 /** "Operations Manager, Bright Harbor Foods": a name so plainly a business that no city is needed to tell it from a place or department. */
 export const plainlyBusiness = (title: string) =>
-  /,\s*[A-Z][\w'’&.-]*(?: [\w'’&.-]+)* (?:Inn|Motel|Resorts?|Lodge|Casino|Mills?|Farms?|Foods|Motors|Trucking|Airlines|Airways|Industries|Enterprises|Brothers|Bros\.?|& Sons|Pizza|Pizzeria|Diner|Bistro|Tavern|Steakhouse|Supermarkets?|Roofing|Realty|Apartments)$/.test(title);
+  /,\s*[A-Z][\w'’&.-]*(?: [\w'’&.-]+)* (?:Inn|Motel|Resorts?|Lodge|Casino|Mills?|Farms?|Foods|Motors|Trucking|Airlines|Airways|Industries|Enterprises|Brothers|Bros\.?|& Sons|Pizza|Pizzeria|Diner|Bistro|Tavern|Steakhouse|Supermarkets?|Roofing|Realty|Apartments|Holdings|Outfitters|Salon|Cafe|Grill|Bakery|Builders)$/.test(title);
 
 // "New York, Barista": two words that start like a place are one.
 const PLACE_LEAD = /^(?:new|north|south|east|west|san|santa|los|las|el|la|saint|st\.?|fort|ft\.?|salt|kansas|oklahoma|jersey) /i;
@@ -134,7 +136,7 @@ export interface RoleHeader {
  * employer is left empty and `runTogether` names the text for the person to fix.
  */
 export function roleHeader(header: string): RoleHeader {
-  const parts = splitParts(header).filter((p) => !/^(\d{4}|present)$/i.test(p));
+  const parts = splitParts(header).map((p) => p.replace(/^[,;]\s*/, '')).filter((p) => !/^(\d{4}|present)$/i.test(p));
   let location: string | null = null;
   let runTogether: string | undefined;
   // The location is usually the last thing named, so look from the end.
@@ -248,7 +250,7 @@ export function itemsOf(lines: ResumeLine[]): Item[] {
     const starts = glyph || (dates && (line.cells || !line.continues)) || isSubheading(text);
     // "... before the deadline in" + "March 2020": a point cut off mid-phrase goes on, even with a date.
     const cutOff = !!prev?.bullet && !glyph && !line.cells && text.split(' ').length <= 6 && carriesOn(prev.text, 'X');
-    const joins = cutOff || !!prev && !starts && !line.cells && !(prev!.dates && !prev!.bullet) && (line.continues || (prev!.bullet && (usesGlyphs ? (indented && line.x < pointAt + 45) || carriesOn(prev.text, text) : /^[a-z0-9(,&]/.test(text))));
+    const joins = cutOff || !!prev && !starts && !line.cells && !(prev!.dates && !prev!.bullet) && (line.continues || (prev!.bullet && (usesGlyphs ? (indented && line.x < pointAt + 45) || carriesOn(prev.text, text) : (prev.text.length > 30 && /^[A-Z][a-z]+\.?$/.test(text) && !looksLikeTitle(text) && !/[.!]$/.test(prev.text)) || /^[a-z0-9(,&]/.test(text))));
     // The rest of a point stands just right of its bullet; a line far to the right of it is a centered title.
     if (glyph) pointAt = line.x;
     if (joins && prev) {
@@ -267,7 +269,7 @@ const isHeaderLine = (i: Item) => !i.bullet && !isProse(i) && !isFact(i) && !isS
 const isDated = (i: Item) => i.dates !== null && !isProse(i) && !isFact(i);
 
 /** What someone did, not where: "Led 25 staff", "Drove 2,500 miles a week". "United Airlines" and "Assisted living aide" are not. */
-export const DID = /^(?!(?:assisted|licensed|certified|registered|united) )(?:[A-Z][a-z]+ed|Led|Ran|Drove|Built|Made|Sold|Took|Kept|Gave|Taught|Wrote|Grew|Won|Held|Met|Set|Cut|Did|Oversaw|Spent|Began|Brought|Fed|Swept|Got|Put|Dealt|Rang|Caught|Found|Paid|Spoke|Responsible)(?: up)? (?:[a-z]|\$?\d)/i;
+export const DID = /^(?!(?:assisted|licensed|certified|registered|united) )(?:[A-Z][a-z]+ed|Led|Ran|Drove|Built|Made|Sold|Took|Kept|Gave|Taught|Wrote|Grew|Won|Held|Met|Set|Cut|Did|Oversaw|Spent|Began|Brought|Fed|Swept|Got|Put|Dealt|Rang|Caught|Found|Paid|Spoke|Read|Responsible)(?: up)? (?:[a-z]|\$?\d)/i;
 /** Written like a sentence: a word after the first in lowercase, other than the small words names have ("Bank of the West"). */
 const inLowercase = (s: string) => s.split(' ').slice(1).some((w) => /^[a-z]/.test(w) && !/^(?:of|the|and|for|at|in|on|de|del|la|las|los|by|to|y|a|an)$/.test(w));
 

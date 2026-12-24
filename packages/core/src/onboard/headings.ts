@@ -15,7 +15,7 @@ const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement|overview)( of qualifications| statement)?$|^(about( me)?|who i am|introduction|career objective|summary of qualifications|qualifications (summary|profile)|research interests?|professional background summary)$/, 'summary'],
   [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise|strengths)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests|strengths))?$|^(areas of (expertise|strength)|(what i('m| am) )?good at|what i know|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
   [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^((on[- ])?campus (jobs?|employment)|student employment|(part[- ]time|other|previous|past|earlier) (jobs?|employment|work)|work|my work|jobs|employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) (worked|been)|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
-  [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|project experience|(things|what) i('ve| have) (built|made))$/, 'projects'],
+  [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|projects? experience|(things|what) i('ve| have) (built|made))$/, 'projects'],
   [/^(certs|(licenses?|licensure|certificates?|certifications?)( (and|&|,) (licenses?|licensure|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
   [/^((formal |higher |academic |educational )?education(al background)?|where i studied|schooling|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
   [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
@@ -45,7 +45,7 @@ const LOOSE: Array<[RegExp, SectionKind]> = [
 const NOT_A_SECTION = /\b(?:customer|user|client|guest|patient|programming|coding|digital|employee)\b|\b(?:secret|sci|active|public trust) clearance$/;
 
 /** Kinds whose plain name is always a section, wherever it stands. "Projects", "Tools" and "Achievements" can also sit inside a job. */
-const STRONG = /\b(experience|education|summary|objective|profile|skills|employment|work history|certifications?|licenses?|experiencia|historial|educaci[oó]n|formaci[oó]n|habilidades|certificaciones|licencias|resumen|perfil|objetivo)(?![\p{L}])/u;
+const STRONG = /\b(experience|education|summary|objective|profile|skills|employment|work history|certifications?|certificates|licenses?|experiencia|historial|educaci[oó]n|formaci[oó]n|habilidades|certificaciones|licencias|resumen|perfil|objetivo)(?![\p{L}])/u;
 
 /** A heading as the resume words it, without numbering, a trailing colon or "(continued)" ("2. Work Experience:" → "Work Experience"). */
 export function headingText(text: string): string {
@@ -77,6 +77,8 @@ export function headingOf(line: Pick<ResumeLine, 'text'>): SectionKind | null {
     if (re.test(t)) return section === 'other' && /:\s*$/.test(line.text) ? null : section;
   }
   if (NOT_A_SECTION.test(t) || /:\s*$/.test(line.text)) return null;
+  // "knife skills" in a list is one of the skills, not a section.
+  if (/^[a-z]/.test(line.text)) return null;
   return LOOSE.find(([re]) => re.test(t))?.[1] ?? null;
 }
 
@@ -129,7 +131,12 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
   for (const l of known) if (lookOf(l)) votes.set(lookOf(l)!, (votes.get(lookOf(l)!) ?? 0) + 1);
   const [look, count] = [...votes].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
   const plain = (l: ResumeLine) => !BULLET.test(l.text) && !l.cells && !l.continues && !hasRange(l.text) && !/[@|]|\d{4}/.test(l.text) && headingText(l.text).length >= 4 && headingText(l.text).length <= 48;
-  const strangers = lines.filter((l, i) => !kinds[i] && look !== null && lookOf(l) === look);
+  // Section names all start at one place: a line in their type that stands further in is a group under one ("Tools", its list below).
+  const starts = known.filter((l) => l.x && lookOf(l) === look).map((l) => l.x);
+  const edge = [...starts].sort((a, b) => starts.filter((x) => x === b).length - starts.filter((x) => x === a).length)[0] ?? 0;
+  const together = starts.filter((x) => Math.abs(x - edge) <= 3).length;
+  const inside = (l: ResumeLine) => together > 1 && together >= starts.length / 2 && l.x > edge + 15 && l.x < edge + 100;
+  const strangers = lines.filter((l, i) => !kinds[i] && look !== null && lookOf(l) === look && !inside(l));
   const looksDecide = count >= 2 && strangers.every((l) => plain(l) && !opts.namesJobOrEmployer(l.text));
 
   return {
@@ -141,6 +148,10 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
       if (kind) {
         const isStrong = STRONG.test(wordsOf(line.text));
         const lk = lookOf(line);
+        // "Languages" set further in, under "Skills": a group of them.
+        if (lk && current === 'skills' && SKILL_GROUP.test(wordsOf(line.text)) && inside(line)) return null;
+        // "Highlights" more than once: over the points of each job.
+        if (inEntries && SUB_WORDS.test(wordsOf(line.text)) && (times.get(wordsOf(line.text)) ?? 0) > 1) return null;
         if (!lk && inEntries && NESTED.test(wordsOf(line.text)) && BULLET.test(lines[i + 1]?.text ?? '') && jobBelow(i)) return null;
         // "Skills", then "Languages" and "Tools", each over a list: groups of the one section.
         if (!lk && current === 'skills' && SKILL_GROUP.test(wordsOf(line.text))) {
@@ -155,13 +166,13 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
         if (inEntries && SUB_WORDS.test(wordsOf(line.text)) && ((times.get(wordsOf(line.text)) ?? 0) > 1 || (!caps && insideJob(i)))) return null;
         return kind;
       }
-      if (looksDecide && lookOf(line) === look && plain(line)) return 'other';
       if (line.heading === 1 && plain(line) && current !== null && !opts.namesJobOrEmployer(line.text)) return 'other';
       // Pasted text whose headings are all in capitals: another short line in capitals is one too. Inside jobs only when no
       // dates follow it, so an employer in capitals ("NASA", then its title and dates) keeps its job.
       const t = headingText(line.text);
       // One word in capitals under Certifications or Skills is an entry ("LMSW", "CISSP", "SHRM-CP", "JIRA").
       const entry = (current === 'certifications' || current === 'skills') && /^[A-Z]{2,6}(?:-[A-Z]{1,6})*$/.test(t);
+      if (!entry && looksDecide && lookOf(line) === look && !inside(line) && plain(line)) return 'other';
       const shouted = caps && !entry && !lookOf(line) && !(inEntries && lines.slice(i + 1, i + 4).some((l) => findDates(l.cells?.join(' | ') ?? l.text))) && current !== null && !/:\s*$/.test(line.text) && /^[A-Z][A-Z &/'-]{3,32}$/.test(t) && t.split(/\s+/).length <= 4;
       return shouted && plain(line) && !opts.namesJobOrEmployer(t) ? 'other' : null;
     },

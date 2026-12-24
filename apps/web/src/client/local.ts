@@ -12,7 +12,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -50,6 +50,108 @@ export const getResume = (): StoredResume | null => {
   return isStoredResume(r) ? r : null;
 };
 export const saveResume = (r: StoredResume) => write(KEYS.resume, r);
+
+/** Someone looking for two kinds of work can keep a resume for each. One is in use at a time: matching, the apply kit and Fill read that one. */
+export interface KeptResume { id: string; name: string; profile: MatchProfile; resume: StoredResume | null }
+/** The others, and the name and place in the list of the one in use (which stays where it always was). An empty name follows the first job title. */
+interface Shelf { name: string; at: number; others: KeptResume[] }
+export const MAX_RESUMES = 5;
+const NAME_LENGTH = 40;
+const isKept = (x: unknown): x is KeptResume => {
+  const k = x as KeptResume | null;
+  return !!k && typeof k === 'object' && typeof k.id === 'string' && typeof k.name === 'string' && k.profile?.v === 1 && Array.isArray(k.profile.skills) && Array.isArray(k.profile.titles) && (k.resume === null || isStoredResume(k.resume));
+};
+const readShelf = (raw: unknown): Shelf => {
+  const s = (raw ?? {}) as Partial<Shelf>;
+  const others = (Array.isArray(s.others) ? s.others : []).filter(isKept).slice(0, MAX_RESUMES - 1);
+  return { name: typeof s.name === 'string' ? s.name.slice(0, NAME_LENGTH) : '', at: Math.max(0, Math.min(others.length, Number(s.at) || 0)), others };
+};
+const getShelf = () => readShelf(read(KEYS.resumes));
+/** All of it or none: when the browser has no room left, what was there stays. */
+function writeAll(shelf: Shelf, use?: Pick<KeptResume, 'profile' | 'resume'>): boolean {
+  const keys = [KEYS.resumes, KEYS.profile, KEYS.resume];
+  let before: Array<string | null> = [];
+  try {
+    before = keys.map((k) => localStorage.getItem(k));
+    if (use) {
+      if (use.resume) localStorage.setItem(KEYS.resume, JSON.stringify(use.resume));
+      else localStorage.removeItem(KEYS.resume);
+      localStorage.setItem(KEYS.profile, JSON.stringify(use.profile));
+    }
+    localStorage.setItem(KEYS.resumes, JSON.stringify(shelf));
+    return true;
+  } catch {
+    try {
+      keys.forEach((k) => localStorage.removeItem(k));
+      keys.forEach((k, i) => before[i] != null && localStorage.setItem(k, before[i]!));
+    } catch {
+      // Nothing more can be done here: storage was turned off mid-way.
+    }
+    return false;
+  }
+}
+
+/** Every resume here, in the order they were added. The one in use has the id "". */
+export function listResumes(): Array<{ id: string; name: string; inUse: boolean }> {
+  const now = getProfile();
+  if (!now) return [];
+  const { name, at, others } = getShelf();
+  const all = others.map((o) => ({ id: o.id, name: o.name || o.profile.titles[0] || '', inUse: false }));
+  all.splice(at, 0, { id: '', name: name || now.titles[0] || '', inUse: true });
+  const seen = new Map<string, number>();
+  return all.map((r) => {
+    const base = r.name || 'My resume';
+    const n = (seen.get(base.toLowerCase()) ?? 0) + 1;
+    seen.set(base.toLowerCase(), n);
+    return { ...r, name: n > 1 ? `${base} (${n})` : base };
+  });
+}
+export const keptResume = (id: string): KeptResume | null => getShelf().others.find((o) => o.id === id) ?? null;
+const newId = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Saves another resume and uses it; the one in use until now is kept beside it. */
+export function addResume(profile: MatchProfile, resume: StoredResume | null): boolean {
+  const now = getProfile();
+  const s = getShelf();
+  if (!now) return writeAll(s, { profile: stampProfile(profile), resume });
+  if (s.others.length + 1 >= MAX_RESUMES) return false;
+  const others = [...s.others];
+  others.splice(s.at, 0, { id: newId(), name: s.name, profile: now, resume: getResume() });
+  return writeAll({ name: '', at: others.length, others }, { profile: stampProfile(profile), resume });
+}
+/** Uses another of the resumes kept here. */
+export function useResume(id: string): boolean {
+  const now = getProfile();
+  const s = getShelf();
+  const next = s.others.find((o) => o.id === id);
+  if (!next || !now) return false;
+  const all: Array<KeptResume | null> = [...s.others];
+  all.splice(s.at, 0, { id: newId(), name: s.name, profile: now, resume: getResume() });
+  const at = all.indexOf(next);
+  return writeAll({ name: next.name, at, others: all.filter((o): o is KeptResume => o !== next && o !== null) }, next);
+}
+export function renameResume(id: string, name: string): boolean {
+  const s = getShelf();
+  const clean = name.replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH);
+  return writeAll(id ? { ...s, others: s.others.map((o) => (o.id === id ? { ...o, name: clean } : o)) } : { ...s, name: clean });
+}
+/** Takes one away. When it is the one in use, the next one is used. The last one goes with "Delete my data". */
+export function removeResume(id: string): boolean {
+  const s = getShelf();
+  if (id) {
+    const i = s.others.findIndex((o) => o.id === id);
+    return i >= 0 && writeAll({ ...s, at: i < s.at ? s.at - 1 : s.at, others: s.others.filter((o) => o.id !== id) });
+  }
+  const at = Math.min(s.at, s.others.length - 1);
+  const next = s.others[at];
+  return !!next && writeAll({ name: next.name, at, others: s.others.filter((o) => o !== next) }, next);
+}
+/** "Resume: [Cashier]" where a page's results depend on it; nothing with one resume. */
+export function resumePicker(id: string): string {
+  const all = listResumes();
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return all.length < 2 ? '' : `<label class="sort which-resume">Resume <select id="${id}">${all.map((r) => `<option value="${r.id}"${r.inUse ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>`;
+}
 
 /** Where a job stands for this person. `closed` is shown as "Not selected": turned down, or given up on. */
 export const TRACK_STATES = ['saved', 'applied', 'interview', 'offer', 'closed'] as const;
@@ -216,6 +318,15 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   const resume = use.resume && isStoredResume(d['resume']) && JSON.stringify(d['resume']) !== JSON.stringify(getResume());
   if (resume) write(KEYS.resume, d['resume']);
   if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
+  // The other resumes: the backup's are added to those here.
+  if (use.resume) {
+    const mine = getShelf();
+    const theirs = readShelf(d['resumes']);
+    const same = (o: KeptResume) => JSON.stringify([o.profile, o.resume]);
+    const have = new Set([...mine.others.map(same), JSON.stringify([getProfile(), getResume()])]);
+    const others = [...mine.others, ...theirs.others.filter((o) => !have.has(same(o)))].slice(0, MAX_RESUMES - 1);
+    if (others.length) writeAll({ name: resume ? theirs.name : mine.name || theirs.name, at: Math.min(mine.others.length ? mine.at : theirs.at, others.length), others });
+  }
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
   if (Array.isArray(d['hiddenJobs'])) setHiddenJobs([...getHiddenJobs(), ...(d['hiddenJobs'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-z]{6,20}$/.test(x))]);
   if (Array.isArray(d['hiddenRoles'])) setHiddenRoles([...getHiddenRoles(), ...(d['hiddenRoles'] as unknown[]).filter((x): x is string => typeof x === 'string' && x.length <= 60)]);

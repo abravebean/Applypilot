@@ -11,7 +11,7 @@ import { isNote, isSkillList } from '../fit.ts';
 import { sameThing } from '@applypilot/core/ranking/same-thing.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
-import { boot, getProfile, getResume, getTracked } from './local.ts';
+import { boot, getProfile, getResume, getTracked, keptResume, listResumes } from './local.ts';
 import type { ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 /** Keyword placement helpers, loaded when first needed so the page script stays small. */
 const adder = () => import('@applypilot/core/tailoring/resume-adds.ts');
@@ -130,9 +130,10 @@ async function personFor(choice: string): Promise<LabPerson | null> {
   return out;
 }
 async function basePerson(choice: string): Promise<LabPerson | null> {
-  if (choice === 'mine') {
-    const r = getResume();
-    const p = getProfile();
+  if (choice === 'mine' || choice.startsWith('kept:')) {
+    const kept = choice === 'mine' ? null : keptResume(choice.slice(5));
+    const r = kept ? kept.resume : choice === 'mine' ? getResume() : null;
+    const p = kept ? kept.profile : getProfile();
     if (!r) return null;
     return { master: r.master, titles: p?.titles?.length ? p.titles : r.master.experience.map((e) => e.title), years: p?.years ?? 0, config: null, fictional: false, states: p?.states ?? [], ...(p ? { saved: { profile: p, master: r.master } } : {}) };
   }
@@ -1010,7 +1011,9 @@ function init() {
   // With a resume saved, it's already in the list, so the dare to add one goes away.
   if (getResume()) $('#lab-dare').hidden = true;
   // Their own resume leads and is picked: left on a sample person, the report would tell them how a stranger fits.
-  sel.innerHTML = (getResume() ? '<option value="mine" selected>My resume (saved in this browser)</option>' : '') + PERSONAS.map((p) => `<option value="${p.id}">${esc(p.label)} (fictional)</option>`).join('');
+  const all = listResumes();
+  const mine = (getResume() ? `<option value="mine" selected>${all.length > 1 ? `My resume: ${esc(all.find((r) => r.inUse)!.name)}` : 'My resume (saved in this browser)'}</option>` : '') + all.filter((r) => !r.inUse && keptResume(r.id)?.resume).map((r) => `<option value="kept:${esc(r.id)}">My resume: ${esc(r.name)}</option>`).join('');
+  sel.innerHTML = mine + PERSONAS.map((p) => `<option value="${p.id}">${esc(p.label)} (fictional)</option>`).join('');
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="src"]')) r.addEventListener('change', syncSource);
   const job = params.get('job');
   if (job) {

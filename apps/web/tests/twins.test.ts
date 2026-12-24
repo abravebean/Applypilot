@@ -21,6 +21,8 @@ const CASES: Array<[string[], string[], string[], string[]]> = [
   [['Production Supervisor'], ['lean manufacturing'], ['Production Supervisor', 'Senior Production Supervisor', 'Supervisor Production'], ['Production Associate', 'Video Production Supervisor']],
   [['Sales Engineer'], ['salesforce'], ['Sales Engineer', 'Senior Sales Engineer', 'Lead Sales Engineer'], ['Sales Associate', 'Sales (Level 1)']],
   [['Interior Designer'], ['sketchup'], ['Interior Designer', 'Junior Interior Designer', 'Senior Interior Designer - Hospitality'], ['Designer', 'Senior Designer, Wovens - On 34th', 'Designer V, AS Mechanical']],
+  [['Store Manager', 'Sales Associate'], ['merchandising', 'cash handling'], ['Store Manager', 'Retail Sales Associate'], ['Enterprise Sales Manager', 'Sales Development Manager']],
+  [['Postdoctoral Research Fellow'], ['cell culture', 'pcr'], ['Postdoctoral Fellow', 'Research Fellow - Oncology'], ['Policy Fellow', 'Legal Fellow, Advocacy']],
   [['Dental Assistant'], [], ['Dental Assistant', 'Dental Assistant (RDA)', 'Pediatric Dental Assistant'], ['Dental Scheduler', 'Dental Coder (Onsite)', 'Dental Instructor (Part Time)']],
   [['Claims Adjuster'], [], ['Claims Adjuster', 'Auto Claims Adjuster Trainee', 'Field Property Claims Adjuster II'], ['Claims Associate', 'Controller', 'Board of Real Estate Appraisers']],
   [['Office Manager'], [], ['Office Manager'], ['Office Assistant', 'Office Associate III']],
