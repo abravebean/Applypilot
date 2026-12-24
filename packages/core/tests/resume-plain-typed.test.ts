@@ -72,6 +72,9 @@ describe('letters after a name', () => {
     ['Van Do, MD, MPH', 'Van Do', 'MD, MPH'],
     ['ANNA MA', 'ANNA MA', undefined],
     ['KIM DO', 'KIM DO', undefined],
+    ['SGT Marcus Bell', 'Marcus Bell', 'SGT'],
+    ['Dr. Ana Ruiz, MD', 'Dr. Ana Ruiz', 'MD'],
+    ['Mr. Sam Lee', 'Sam Lee', undefined],
     ['Sam Lee, Jr.', 'Sam Lee, Jr.', undefined],
   ])('%s', (line, name, letters) => {
     const c = read(`${line}\n${CONTACT}\nExperience\nCashier, Example Mart, 2020-2023\n- Handled a cash drawer`).master.contact;
@@ -84,4 +87,9 @@ describe('a sentence under the contact details', () => {
     const d = read('Pat Green\npat@example.com\nLooking to move from teaching into project coordination.\nDenver, CO\n555-555-0103\n\nExperience\nTeacher, Example School, 2016 - 2025\n- Planned lessons');
     expect([d.master.summaries[0]!.text, d.location, d.phone]).toEqual(['Looking to move from teaching into project coordination.', 'Denver, CO', '555-555-0103']);
   });
+});
+
+it('a clearance under Education is a certification', () => {
+  const m = read(`Sam Lee\n${CONTACT}\nEducation\nAssociate of Arts, Example College 2025\nSecret clearance`).master;
+  expect([m.education.map((e) => e.line), m.certifications]).toEqual([['Associate of Arts, Example College 2025'], ['Secret clearance']]);
 });

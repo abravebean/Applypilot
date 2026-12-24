@@ -42,5 +42,14 @@ describe('the job a summary asks for', () => {
   it('leads the titles a resume is matched by, before the ones held', () => {
     const d = parseResume(textLines('Meg Fox\nmeg@example.com\n\nSUMMARY\nFormer teacher moving into project coordination.\n\nEXPERIENCE\nMiddle School Teacher, Wake Schools, Raleigh, NC\nAug 2015 - Jun 2026\n- Planned lessons for 120 students\n\nSKILLS\nAsana, scheduling'));
     expect(profileFromDraft(d).titles).toEqual(['Project Coordinator', 'Middle School Teacher']);
+    // The work being left starts turned off; the person can turn it back on.
+    expect(profileFromDraft(d).skip).toEqual(['Middle School Teacher']);
+  });
+
+  it('keeps the titles held on when what they want is the same line of work, or nothing is asked for', () => {
+    const at = (summary: string) => profileFromDraft(parseResume(textLines(`Meg Fox\nmeg@example.com\n\nSUMMARY\n${summary}\n\nEXPERIENCE\nCashier, Fresh Mart, Dallas, TX\nJan 2023 - Present\n- Handle cash`)));
+    expect(at('Seeking a barista position.')).toMatchObject({ titles: ['Barista', 'Cashier'] });
+    expect(at('Seeking a barista position.').skip).toBeUndefined();
+    expect(at('Friendly cashier with three years at busy stores.').skip).toBeUndefined();
   });
 });

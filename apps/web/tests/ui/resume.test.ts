@@ -163,6 +163,27 @@ State University, B.S. Biology
     await clean();
   });
 
+  it('someone who has not worked yet taps a first job, sees matches and gets a resume', async () => {
+    const { page, clean } = await open(browser, '/resume/', 'phone');
+    await page.click('summary:has-text("Paste")');
+    await page.fill('#paste', 'Sam Lee\nsam@example.com\n555-555-0113\nBoise, ID\n\nEducation\nExample High School, Class of 2026\n\nSkills\nTeamwork, Microsoft Word, babysitting');
+    await page.click('#use-text');
+    const titles = page.locator('textarea[name="titles"]');
+    await page.click('[data-first-job="Cashier"]');
+    await page.click('[data-first-job="Server"]');
+    expect(await titles.inputValue()).toBe('Cashier\nServer');
+    await page.click('[data-first-job="Server"]');
+    expect(await titles.inputValue()).toBe('Cashier');
+    expect(await page.locator('[data-first-job][aria-pressed="true"]').allTextContents()).toEqual(['Cashier']);
+    await page.click('#review button[type=submit]');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.click('#tailor');
+    await page.locator('#resume-pdf').waitFor();
+    expect(await page.locator('#tailor-out [role=status]').textContent()).toBe('Ready: one page, with your education and skills.');
+    await clean();
+  });
+
   it('tailors a one-page PDF from the resume\'s own lines', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);

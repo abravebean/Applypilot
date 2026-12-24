@@ -122,7 +122,7 @@ async function drawTailored() {
   const r = out.resume;
   const list = (items: Array<{ title: string; bullets: Array<{ text: string }> }>) =>
     items.filter((x) => x.bullets.length).map((x) => `<p class="small"><strong>${esc(x.title)}</strong></p><ul class="small">${x.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul>`).join('');
-  box.innerHTML = `<h3 class="kit-h">Resume</h3>${shown?.description ? '' : '<p class="muted small">We haven’t read this posting, so the lines are picked from the job title only.</p>'}<p class="ok small" role="status">Ready: ${out.pages > 1 ? 'two pages (one could not hold every job)' : 'one page'}, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
+  box.innerHTML = `<h3 class="kit-h">Resume</h3>${shown?.description ? '' : '<p class="muted small">We haven’t read this posting, so the lines are picked from the job title only.</p>'}<p class="ok small" role="status">Ready: ${out.pages > 1 ? 'two pages (one could not hold every job)' : 'one page'}, ${out.total ? `${out.used} of your ${out.total} bullet points, picked for this job` : 'with your education and skills'}.</p>
 <a class="btn solid" id="resume-pdf" href="${esc(url)}" download="${esc(file)}">Download resume PDF</a>
 <details class="tailored"><summary class="small">What’s on it</summary>
 ${r.summary.text ? `<p class="small">${esc(r.summary.text)}</p>` : ''}

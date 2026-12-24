@@ -633,7 +633,11 @@ const NAME_LETTERS = new RegExp(`^(.+?)(?:,? (?:${LETTERS})|, ?(?:${LETTERS}|M\\
 function lettersOff(name: string): { name: string; letters: string } {
   let bare = name;
   for (let m = NAME_LETTERS.exec(bare); m && m[1]!.trim().includes(' '); m = NAME_LETTERS.exec(bare)) bare = m[1]!.trim();
-  return { name: bare, letters: name.slice(bare.length).replace(/^[,\s]+/, '') };
+  const letters = name.slice(bare.length).replace(/^[,\s]+/, '');
+  // "SGT Marcus Bell", "Mr. Sam Lee": a rank or title before the name isn't part of it either. "Dr. Ana Ruiz" is how a doctor's resume is headed, so it stays.
+  const rank = /^((?:SGT|SSG|SFC|MSG|CPL|SPC|PFC|CPT|MAJ|LTC|COL|Sgt|Cpl|Mr|Mrs|Ms|Mx)\.?) (?=\S+ \S)/.exec(bare)?.[1] ?? '';
+  if (rank) bare = bare.slice(rank.length + 1);
+  return { name: bare, letters: [/^M(?:rs?|s|x)\b/.test(rank) ? '' : rank, letters].filter(Boolean).join(' | ') };
 }
 
 /** More than a year between two roles, the later one listed first. Unknown dates decide nothing. */
@@ -947,7 +951,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
       const isCert =
         !isSchool &&
         !dated &&
-        (section === 'certifications' || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
+        (section === 'certifications' || /\b(security|secret|public trust|sci) clearance\b/i.test(text) || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);
       else {
         const entry: MasterResume['education'][number] = { line: text, ...(item.bullet && last ? { bullet: true } : {}) };

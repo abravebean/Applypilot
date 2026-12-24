@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **First job? You can start**: with no jobs on your resume, tap work you'd like (cashier, server, stocker...) to see matches, and get a one-page resume and letter from your education, skills and activities. Before, the page stopped you.
+- **Changing careers, part two**: when your resume says you want new work, jobs like your old one start turned off. One tap turns them back on.
+- **"SGT" isn't a first name**: a rank before your name stays off forms and letters.
 - **Plainly typed resumes read right**: with no bullet marks, something you did ("Led 25 staff") no longer shows up as your next employer, "Cashier Example Mart" is a job and an employer, and a diploma under your jobs is education, not a job.
 - **Your name without the license letters**: "Maria Lopez RN" fills forms and letters as Maria Lopez. "RN" stays on the resume, right under your name.
 - **Changing careers**: a line like "Looking to move from teaching into project coordination." at the top of your resume now brings up project coordinator jobs.
