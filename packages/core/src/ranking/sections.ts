@@ -103,6 +103,19 @@ const LINE_BENEFIT =
 /** A job whose work is running those programs is asking for them, not offering them. */
 const LINE_RUNS_BENEFITS = /\b(administer(s|ing)?|administration|process(es|ing)?|manag(e|es|ing)|reconcil(e|es|ing)|audit(s|ing)?|enroll(s|ing|ment)?|design(s|ing)?|oversee(s|ing)?)\b/i;
 
+/** How to apply, what it pays, where to follow the employer, or one perk alone on a bullet. */
+const LINE_NOT_THE_JOB = new RegExp(
+  [
+    String.raw`^\W*(flexible spending|health savings|dependent care|(short|long)[- &/a-z]*disability|(company[- ]paid |basic |voluntary )?life insurance|(generous |unlimited |flexible )?(paid (time off|holidays|vacation|sick|parental)|vacation\b)|tuition (reimb|assist)|(employee|team member|staff) discounts?|commuter|(parental|maternity) leave|employee assistance program|retirement (plan|savings)|free (lunch|parking|snacks|meals)|referral bonus|sign[- ]on bonus|relocation (assistance|package))`,
+    String.raw`^\W*(follow (us|@)|visit (us|our (web|site|career|page))|connect with us|check (us )?out|(to )?learn more|for more information|apply (now|today|here|online|directly)|submit your|ready to (apply|join)|join (us|our team)\b(?!.*\b(as an?|where|you(’|')ll|you will)\b)|come (join|grow)|please note|click here)`,
+    String.raw`\bcommunity\b.*https?://`,
+    String.raw`^\W*(the |our )?((anticipated|expected|estimated|target|current|annual|hourly|base|full|starting|total) )*(salary|pay|compensation|wages?)( ranges?| rates?| bands?)?\b.{0,60}(\$|\branges?\b|\bis\b|\bdepend|\bbased\b)`,
+    String.raw`\b(reasonable|special|any) (accommodations?|assistance)\b.*\b(contact|email|request|reach|notify)|\b(contact|email)\b.*\b(reasonable|special) (accommodations?|assistance)`,
+    String.raw`^\W*(eligible for (?!.*licen)|this (role|position) is eligible|we offer\b|in addition to (your|a|base) )`,
+  ].join('|'),
+  'i',
+);
+
 const BLURB_START = /^(our (mission|vision|values|culture|story|purpose)\b|at the heart of\b|founded in\b|headquartered in\b|we(’|')re (a|an|the|on a mission|backed|proud)\b|we are (a|an|the|on a mission|backed|proud)\b)/i;
 /** The line is about the opening, even if it starts with the company's name ("Acme is seeking a ..."). */
 const BLURB_HIRING = /\b(looking for|seeking|is hiring|are hiring|we(’|')re hiring|to join|you(’|')ll|you will|this role|the role|responsible for)\b/i;
@@ -145,14 +158,14 @@ function companyStarts(company: string): RegExp[] {
  * "accommodation", "dental") are not skills. Blocker checks still read every line: a notice can carry one.
  */
 export function isBoilerplateLine(text: string): boolean {
-  if (LINE_NOTICE.test(text)) return true;
+  if (LINE_NOTICE.test(text) || LINE_NOT_THE_JOB.test(text)) return true;
   return LINE_BENEFIT.test(text) && !LINE_RUNS_BENEFITS.test(text);
 }
 
 export type AskLine = { text: string; context: Exclude<LineContext, 'ignore'> };
 
 /** After a sentence about the employer or what it offers, the sentence that turns back to the job. */
-const BACK_TO_THE_JOB = new RegExp(`${BLURB_HIRING.source}|\\b(requirements?|qualifications?|required|must (have|be|hold)|experience (with|in|using))\\b`, 'i');
+const BACK_TO_THE_JOB = new RegExp(`${BLURB_HIRING.source}|\\b(requirements?|qualifications?|required|(successful|ideal|strong) candidates? (will|must|should)|must (have|be|hold)|experience (with|in|using))\\b`, 'i');
 
 /**
  * What a line still requires when part of it is only a plus: "CPA preferred, 2+ years GAAP, Excel" requires GAAP and

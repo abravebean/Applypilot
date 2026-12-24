@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { parseResume, textLines } from '../src/onboard/parse-resume.ts';
-import { coverLetterFileName, writeCoverLetter } from '../src/tailoring/cover-letter.ts';
+import { coverLetterFileName, saidTitle, writeCoverLetter } from '../src/tailoring/cover-letter.ts';
 import { renderCoverLetterPdf } from '../src/tailoring/resume-pdf.ts';
 import { toneFindings } from '../src/tailoring/tone.ts';
 import { fromMaster, resumeText } from '../src/tailoring/validator.ts';
@@ -30,6 +30,19 @@ const resume = fromMaster(master);
 const letter = writeCoverLetter(resume, { company: 'Hope  Health', title: 'ICU  Nurse' });
 
 describe('cover letter', () => {
+  it.each([
+    ['Registered Nurse (RN) - Full-Time - Days', 'Registered Nurse (RN)'],
+    ['Cook - $500 Sign-On Bonus!', 'Cook'],
+    ['Mapping Driver (Company Car Provided)', 'Mapping Driver'],
+    ['Engineer, Payments - Remote', 'Engineer, Payments'],
+    ['Account Executive - Mid-Market', 'Account Executive - Mid-Market'],
+    ['Remote', 'Remote'],
+  ])('says "%s" as "%s"', (title, said) => expect(saidTitle(title)).toBe(said));
+
+  it('ends its first sentence once for "Acme, Inc."', () => {
+    expect(writeCoverLetter(resume, { company: 'Acme, Inc.', title: 'Nurse' }).body).toContain('role at Acme, Inc. From my resume:');
+  });
+
   it('leads with lines that show what the posting asks for, not one from an unrelated job', () => {
     const description = 'Requirements\n- Telemetry experience\n- Epic charting\n- BLS';
     const points = (l: { body: string }) => l.body.split('\n').filter((x) => x.startsWith('- '));
