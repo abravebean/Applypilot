@@ -87,3 +87,12 @@ describe('a resume saved before it kept its own headings', () => {
     expect(headingsNote(old)).toBe('Added your resume from a file before December 21, 2026? Choose the file again so tailored resumes keep your own section headings, like Clubs or Volunteering.');
   });
 });
+
+describe('a resume with no jobs', () => {
+  const master = (body: string) => parseResume(textLines(`Sam Lee\nsam@example.com\n555-555-0113\nBoise, ID\n\n${body}`)).master;
+  it('is ready when it lists none, and asks when a heading for jobs is there with none read under it', () => {
+    expect(resumeProblems(master('Education\nExample High School, 2026\n\nSkills\nTeamwork, Word'))).toEqual([]);
+    expect(resumeProblems({ ...master('Education\nExample High School, 2026'), sections: [{ heading: 'Experience', kind: 'experience', items: [] }] }).join(' ')).toMatch(/No jobs or projects were found/);
+    expect(resumeProblems(master('Hello')).join(' ')).toMatch(/No jobs or projects were found/);
+  });
+});

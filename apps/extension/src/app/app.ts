@@ -201,7 +201,7 @@ async function readResume(form: HTMLFormElement) {
   if (file) {
     draft = parseResume(await resumeFileLines(file));
   } else draft = parseResume(textLines(text));
-  const [firstName = '', ...rest] = draft.name.split(/\s+/);
+  const [firstName = '', ...rest] = draft.name.replace(/^Dr\.? (?=\S+ \S)/, '').split(/\s+/);
   const [city = '', state = ''] = draft.location.split(/,\s*/);
   const titles = [...new Set(draft.master.experience.map((e) => e.title).filter(Boolean))].slice(0, 3);
   wiz.draft = { ...draft, suggest: { firstName, lastName: rest.join(' '), city, state, titles } };

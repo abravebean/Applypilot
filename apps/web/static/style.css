@@ -789,6 +789,8 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; min-height: 34px; }
 .qchips { display: contents; }
 .qchip { font: 600 13px var(--sans); padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
+.first-jobs { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; }
+.first-jobs p { flex-basis: 100%; margin: 0; }
 .qchip:hover { border-color: var(--accent); }
 .qchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .qchip.new { border-style: dashed; }

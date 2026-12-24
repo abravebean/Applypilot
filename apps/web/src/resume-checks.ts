@@ -13,11 +13,16 @@ export interface StoredResume {
 export const DATE = /^(\d{4}-(0[1-9]|1[0-2])|\d{4}|present)$/;
 const roleLabel = (e: { title: string; company: string }) => [e.title, e.company].filter(Boolean).join(' at ') || 'A role';
 
+const noJobs = (m: MasterResume) => !m.experience.length && !m.projects.some((p) => p.bullets.length);
+/** Someone who hasn't worked yet: no jobs, and no heading for them either, so none was missed. Their schooling, skills and activities are the resume. */
+export const firstJob = (m: MasterResume) =>
+  noJobs(m) && !!m.sections && !m.sections.some((s) => s.kind === 'experience' || s.kind === 'projects') && (m.education.length > 0 || m.skills.some((s) => s.items.length > 0) || m.sections.some((s) => !!s.lines?.length));
+
 /** What stops this resume from being tailored, in plain words. Empty = ready. */
 export function resumeProblems(m: MasterResume): string[] {
   const out: string[] = [];
   if (!m.contact.name.trim()) out.push('Add your name.');
-  if (!m.experience.length && !m.projects.some((p) => p.bullets.length)) out.push('No jobs or projects were found. Try the PDF, or paste the text with each role’s bullets under it.');
+  if (noJobs(m) && !firstJob(m)) out.push('No jobs or projects were found. If your resume has any, try the PDF, or paste the text with what you did under each job.');
   for (const e of m.experience) {
     if (!DATE.test(e.start) || !DATE.test(e.end)) out.push(`${roleLabel(e)}: add its start and end dates, like Jun 2015 (or just the year if that’s what your resume says).`);
     if (!e.title.trim()) out.push(`A role at ${e.company || 'one employer'} has no job title.`);

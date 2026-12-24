@@ -54,11 +54,16 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
   // Only skills the resume itself names. Implied ones (PostgreSQL → SQL) are added at scoring time, never shown as "on your resume".
   const skills = findSkills(text, resumeSkillDefs(skillItems));
   // What the summary says they want next leads; the person sees both in one box and can change them.
-  const titles = [...new Set([...wantedTitles(m.summaries.map((s) => s.text).join('\n')), ...m.experience.map((e) => e.title.trim()).filter(Boolean)])].slice(0, 6);
+  const wanted = wantedTitles(m.summaries.map((s) => s.text).join('\n'));
+  const titles = [...new Set([...wanted, ...m.experience.map((e) => e.title.trim()).filter(Boolean)])].slice(0, 6);
+  // Someone leaving teaching for project coordination isn't asking for teaching jobs: those titles start turned off, one tap from back on.
+  const next = new Set(wanted.map(fieldOf));
+  const skip = wanted.length ? titles.filter((t) => !wanted.includes(t) && !next.has(fieldOf(t))) : [];
   const study = studyFields(m.education, now);
   return {
     v: 1,
     titles,
+    ...(skip.length ? { skip } : {}),
     skillItems,
     skills: [...skills].sort(),
     years,

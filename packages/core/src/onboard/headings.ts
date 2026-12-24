@@ -34,7 +34,8 @@ const LOOSE: Array<[RegExp, SectionKind]> = [
   [new RegExp(`^${LEAD}(?:certifications|licenses|licensure|credentials)${TAIL}$`), 'certifications'],
   [new RegExp(`^${LEAD}(?:publications|presentations|patents|awards|honou?rs|engagements|rotations|clearances?|grants|funding|fellowships|scholarships|volunteering|memberships|affiliations|activities|interests|hobbies|conferences|coursework|accomplishments|achievements)${TAIL}$`), 'other'],
 ];
-const NOT_A_SECTION = /\b(customer|user|client|guest|patient|programming|coding|digital|employee)\b/;
+// "Secret clearance" is one the person holds; "Security Clearance" can stand over it.
+const NOT_A_SECTION = /\b(?:customer|user|client|guest|patient|programming|coding|digital|employee)\b|\b(?:secret|sci|active|public trust) clearance$/;
 
 /** Kinds whose plain name is always a section, wherever it stands. "Projects", "Tools" and "Achievements" can also sit inside a job. */
 const STRONG = /\b(experience|education|summary|objective|profile|skills|employment|work history|certifications?|licenses?)\b/;

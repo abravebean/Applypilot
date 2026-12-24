@@ -5,7 +5,7 @@ import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/
 import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
-import { DATE, headingsNote, resumeProblems } from '../resume-checks.ts';
+import { DATE, firstJob, headingsNote, resumeProblems } from '../resume-checks.ts';
 import { boot, deleteEverything, getGoogle, getProfile, getResume, saveGoogle, saveProfile, saveResume } from './local.ts';
 import { showGoogleButton } from './google.ts';
 import { draftFromEdit, draftFromForm, formFromMaster, limitsFor, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
@@ -273,6 +273,7 @@ ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?s
 ${shown ? kitHtml(shown) : ''}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
+${p.titles.length ? '' : `<div class="first-jobs" role="group" aria-label="First jobs"><p class="muted small">No jobs on your resume yet? That’s fine. Tap work you’d like:</p>${FIRST_JOBS.map((j) => `<button type="button" class="qchip" data-first-job="${j}" aria-pressed="false">${j}</button>`).join(' ')}</div>`}
 <fieldset><legend>Skills on your resume</legend><p class="muted small">Grouped by where they appear on your resume. Tap a skill to remove it.</p><div class="tags" id="skills"></div>
 <div class="add"><label class="sr" for="add-skill">Add a skill</label><input id="add-skill" placeholder="Add a skill you have"><button class="btn ghost" type="button" id="add">Add</button></div></fieldset>
 <label>Years of experience<input type="number" name="years" min="0" max="60" step="0.5" value="${p.years}"></label>
@@ -336,6 +337,17 @@ ${tailorFields(master, saved)}
     drawSkills();
   };
   root.querySelector('#add')!.addEventListener('click', add);
+  const titlesBox = root.querySelector<HTMLTextAreaElement>('textarea[name="titles"]')!;
+  const listed = () => titlesBox.value.split('\n').map((t) => t.trim()).filter(Boolean);
+  const firstJobs = root.querySelectorAll<HTMLButtonElement>('[data-first-job]');
+  const drawFirstJobs = () => firstJobs.forEach((b) => b.setAttribute('aria-pressed', String(listed().includes(b.dataset.firstJob!))));
+  for (const b of firstJobs)
+    b.addEventListener('click', () => {
+      const job = b.dataset.firstJob!;
+      titlesBox.value = (listed().includes(job) ? listed().filter((t) => t !== job) : [...listed(), job]).join('\n');
+      drawFirstJobs();
+    });
+  titlesBox.addEventListener('input', drawFirstJobs);
   addInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -417,7 +429,7 @@ function tailorFields(m: MasterResume | null, saved: boolean): string {
     )
     .join('');
   return `<fieldset><legend>Tailored resumes</legend>
-<p class="small">Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet points. On each job page you can build a one-page resume that uses only these lines, word for word.</p>
+<p class="small">${firstJob(m) ? 'No jobs found, and that’s fine for a first job. On each job page you can build a one-page resume from your education, skills and activities. If your resume does list jobs, add it again as a PDF.' : `Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet points. On each job page you can build a one-page resume that uses only these lines, word for word.`}</p>
 <label>Name<input name="c-name" value="${esc(c.name)}" autocomplete="name"></label>
 <label>Email<input name="c-email" value="${esc(c.email)}" autocomplete="email"></label>
 <label>Phone<input name="c-phone" value="${esc(c.phone)}" autocomplete="tel"></label>
@@ -439,6 +451,9 @@ function ownSections(m: MasterResume): string {
   const note = headingsNote(m);
   return note ? `<p class="note small" id="own-sections">${esc(note)}</p>` : '';
 }
+
+/** Work that asks for no experience, offered to someone whose resume lists no job yet. */
+const FIRST_JOBS = ['Cashier', 'Retail Associate', 'Stocker', 'Barista', 'Server', 'Host', 'Warehouse Associate', 'Receptionist', 'Caregiver', 'Customer Service Representative', 'Cleaner'];
 
 /** The resume with what the person typed in the review form. Bullets, titles and companies are never edited here. */
 function withEdits(m: MasterResume, fd: FormData): MasterResume {
