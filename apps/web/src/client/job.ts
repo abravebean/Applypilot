@@ -272,7 +272,7 @@ const monthDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('e
 /** Before they apply: earlier applications at this company from My jobs, so nobody sends the same one twice by accident. */
 function beforeHtml(d: Detail): string {
   const { same, others } = appliedBefore(getTracked(), d);
-  const link = (t: Tracked) => `<a href="${base}job/?id=${encodeURIComponent(t.job.id)}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
+  const link = (t: Tracked) => `<a href="${base}${t.job.own ? 'saved/' : `job/?id=${encodeURIComponent(t.job.id)}`}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
   if (same.length)
     return `<p class="before before-same"><strong>You may have applied to this already.</strong> My jobs has the same title at ${esc(d.company)}: ${link(same[0]!)}. Check that it’s a different opening before you apply again.</p>`;
   if (others.length) return `<p class="before small">You’ve applied at ${esc(d.company)} before: ${others.slice(0, 3).map(link).join(' · ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}.</p>`;
@@ -342,9 +342,10 @@ function render(d: Detail) {
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
 ${beforeHtml(d)}
 <div class="job-actions">
-<a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
+<a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>
 ${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">Get a tailored resume</button>' : ''}
+<p class="asked" id="asked" role="status"></p>
 </div>
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
@@ -489,8 +490,34 @@ ${extensionBox(d)}
       if (!ok) alert('This browser isn’t letting the site save anything (private window or storage turned off).');
     }
     drawTrack(d.id, state);
+    root.querySelector('#asked')!.innerHTML = '';
+  });
+  askApplied(d);
+}
+
+/** Back from the company's site: asks once per visit there whether they applied, so My jobs keeps itself up to date. */
+let left: Detail | null = null;
+function askApplied(d: Detail) {
+  const box = root.querySelector<HTMLElement>('#asked')!;
+  root.querySelector('#apply')!.addEventListener('click', () => (left = d));
+  box.addEventListener('click', (e) => {
+    const answer = (e.target as HTMLElement).closest<HTMLElement>('[data-asked]')?.dataset.asked;
+    if (!answer) return;
+    if (answer === 'yes' && !isApplied(d.id)) root.querySelector<HTMLElement>('[data-track="applied"]')?.click();
+    box.innerHTML = answer === 'yes' && isApplied(d.id) ? `<span>Added to <a href="${base}saved/">My jobs</a>. Follow up in a week.</span>` : '';
   });
 }
+const isApplied = (id: string) => (getTracked()[id]?.state ?? 'saved') !== 'saved';
+function backFromApply() {
+  // Going through the apply list, its own bar asks.
+  if (!left || document.visibilityState !== 'visible' || document.body.dataset.applyList !== undefined) return;
+  const d = left;
+  left = null;
+  const box = root.querySelector('#asked');
+  if (box && !isApplied(d.id)) box.innerHTML = `<strong>Did you apply?</strong> <button class="btn solid sm" type="button" data-asked="yes">Yes</button> <button class="btn ghost sm" type="button" data-asked="no">Not yet</button>`;
+}
+document.addEventListener('visibilitychange', backFromApply);
+window.addEventListener('focus', backFromApply);
 
 // Changed elsewhere, shown here: the job's stage when another tab moves it or the Back button brings this page
 // back as it was left, and the whole page (fit, keywords) when the resume changed meanwhile. With no change,

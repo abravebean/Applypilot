@@ -1018,3 +1018,26 @@ p.browse-grid span { color: var(--ink-2); }
   .top nav a { font-size: 13px; padding: 9px 3px; }
 }
 #fb-done:focus { outline: none; }
+
+/* My jobs: what to do now, and adding a job from elsewhere */
+.todo { margin: 12px 0; border-left: 4px solid var(--accent); }
+.todo-h { margin: 0; font-size: 18px; font-weight: 700; }
+.todo ul { list-style: none; margin: 0; padding: 0; }
+.todo li { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.todo > ul > li:last-child { border-bottom: 0; }
+.todo-what { flex: 1; min-width: 200px; }
+.todo-what .small { display: block; }
+.todo-more summary { cursor: pointer; padding: 8px 0; color: var(--ink-2); }
+.tracked .own { flex: 1; min-width: 240px; }
+.add-job { margin: 8px 0 12px; }
+.add-job summary { list-style: none; }
+.add-job summary::-webkit-details-marker { display: none; }
+.add-job form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px; }
+.add-job label { flex: 1 1 180px; font-size: 13px; color: var(--ink-2); }
+.add-job input { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 10px; font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
+.add-job form .btn { min-height: 40px; }
+.asked { flex-basis: 100%; margin: 0; }
+.asked:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--accent-soft); border-radius: 8px; }
+.top nav .n.due { display: inline; background: var(--accent); color: #fff; }
+@media (max-width: 560px) { .todo-what { flex-basis: 100%; } }
+.export { margin-top: 28px; }

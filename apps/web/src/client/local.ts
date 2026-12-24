@@ -2,6 +2,7 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import { dueStep } from '../follow-up.ts';
 import type { MatchProfile } from '../match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Job } from '../shared.ts';
@@ -52,7 +53,11 @@ export type TrackState = (typeof TRACK_STATES)[number];
 export interface Tracked {
   state: TrackState;
   /** Enough to show the job after it leaves the index. */
-  job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & { url?: string };
+  job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & {
+    url?: string;
+    /** Typed in by the person: a job found elsewhere, with no page on this site. */
+    own?: true;
+  };
   /** yyyy-mm-dd the state was set. */
   day: string;
   /** yyyy-mm-dd they applied, kept once the job moves on to an interview, an offer or "Not selected". */
@@ -62,6 +67,8 @@ export interface Tracked {
   /** The person's own notes, and the date of their next step (yyyy-mm-dd). */
   notes?: string;
   next?: string;
+  /** yyyy-mm-dd they followed up, so My jobs stops asking. */
+  followed?: string;
 }
 
 export const getTracked = (): Record<string, Tracked> => read<Record<string, Tracked>>(KEYS.tracked) ?? {};
@@ -146,7 +153,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
           continue;
         }
         const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed) };
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed), followed: date(t.followed) };
         restored++;
       }
     }
@@ -173,11 +180,22 @@ export function deleteEverything() {
 export const getGoogle = () => read<{ name: string; email: string }>(KEYS.google);
 export const saveGoogle = (g: { name: string; email: string }) => write(KEYS.google, g);
 
+/** How many jobs have something to do now, next to "My jobs" in the menu. */
+export function showDue(day: string) {
+  const link = document.querySelector('header nav a[href$="/saved/"]');
+  if (!link) return;
+  const n = Object.values(getTracked()).filter((t) => dueStep(t, day)).length;
+  link.querySelector('.due')?.remove();
+  if (n) link.insertAdjacentHTML('beforeend', ` <span class="n due">${n}<span class="sr"> to do now</span></span>`);
+}
+
 export function boot(): { base: string; day: string; ext?: string; google?: string } {
   // The page's file is the same for everyone; someone with a resume saved here is not asked to add one.
   if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {
-    return JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
+    const b = JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
+    if (b.day) showDue(b.day);
+    return b;
   } catch {
     return { base: '/', day: new Date().toISOString().slice(0, 10) };
   }

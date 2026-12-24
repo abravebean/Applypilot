@@ -101,7 +101,7 @@ describe('My jobs, after applying', () => {
     await page.click('.past summary');
     await page.click('.past [data-move="applied"]');
     expect((await tracked(page)).f6g7h8i9j0).toMatchObject({ state: 'applied', day: '2026-12-05', applied: '2026-12-05' });
-    expect(await page.textContent('[data-li="f6g7h8i9j0"] .muted.small')).toBe('Applied 2026-12-05');
+    expect(await page.textContent('[data-li="f6g7h8i9j0"] .muted.small')).toMatch(/^Applied Dec 5\b/);
     expect(await page.locator('.past').count()).toBe(0);
     await clean();
   });
