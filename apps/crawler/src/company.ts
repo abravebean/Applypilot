@@ -21,8 +21,40 @@ const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$/i;
 const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|internship opportunities|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))$`, 'i');
 /** An employer the rules can't name from what is left of its board's name. */
 const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic' };
+/** Boards named for a town, a page or nothing, by address; the employer is the one their postings name. */
+const NAMED_BY_TEXT: Record<string, string> = {
+  'fa-eoic-saasfaprod1.fa.ocs': 'Hermès',
+  '0621bea9-645c-4ffb-b625-ddbc90d3fcec': 'La La Land Kind Cafe',
+  '1cad296e-c651-47b6-aa32-8c3efdde2202': 'La La Land Kind Cafe',
+  'newlywedsfoods-chicagoil': 'Newly Weds Foods',
+  'newlywedsfoods-broadviewil': 'Newly Weds Foods',
+  'newlywedsfoods-corporate': 'Newly Weds Foods',
+  dyersburg: 'Newly Weds Foods',
+  joblist: 'SkyDrive',
+};
 
 const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", '#39': "'", reg: '', trade: '', nbsp: ' ' };
+
+/**
+ * A board that is not for the public: jobs only for a company's own staff ("Home Chef (Internal Employees)", "MDB General
+ * Referrals"), a page someone was meant to be sent to ("GiveDirectly [Private]"), or a system being tried out ("Jealsa
+ * Demo"). What a stranger can apply to there is on the company's public board too.
+ */
+const NOT_PUBLIC = new RegExp(
+  [
+    String.raw`^internal\s*(?:$|only|boards?|jobs?|careers?|postings?|openings?|opportunities|employees?|[-–—|:])`,
+    String.raw`[-–—|:(\[]\s*internal\b(?! (?:medicine|audit|revenue|affairs))`,
+    String.raw`\binternal\s+(?:only|job\s*boards?|jobs?|boards?|careers?|career center|vacanc(?:y|ies)|openings?|postings?|opportunities|applications?|applicants|candidates|mobility|employees?|transfers?|totebag)\b|\w internal$`,
+    String.raw`\b(?:employees?|staff|crew(?: members)?|associates) only\b|\bcurrent (?:employees?|crew|staff|associates|team members)\b`,
+    String.raw`\breferrals?(?:\s+(?:only|board|application|job board))?\W*$`,
+    String.raw`[-–—|(\[]\s*private\s*[)\]]?$|\bprivate (?:job )?board$`,
+    String.raw`\b(?:do not use|api test)\b|\bdemo$`,
+  ].join('|'),
+  'i',
+);
+/** Some boards say it only in their address: "acme-demo", "coupanginternal". */
+const NOT_PUBLIC_SLUG = /-(?:demo|test)(?:-|$)|(?:^|[a-z-])internal(?:jobs?|careers?|openings?|board|mobility|postings?|employees)?$/i;
+export const notPublic = (company: string, slug = ''): boolean => NOT_PUBLIC.test(company) || NOT_PUBLIC_SLUG.test(slug);
 
 /** The employer in a board's address ("cloudbedsthirdpartyboard", "internaljobsatlush"), or '' when it is only an id. */
 function nameFromAddress(slug: string): string {
@@ -33,6 +65,7 @@ function nameFromAddress(slug: string): string {
 
 /** `slug` is the board's address, used when the name says nothing about the employer. */
 export function tidyCompany(raw: string, slug = ''): string {
+  if (Object.hasOwn(NAMED_BY_TEXT, slug)) return NAMED_BY_TEXT[slug]!;
   let name = raw
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
