@@ -254,17 +254,32 @@ describe('extension, end to end', () => {
     expect(setup.master.experience[0]!.start).toBe('2019');
   });
 
-  it('lists the answers she asked to keep, and removes one', async () => {
+  it('lists the remembered answers, changes one, removes one, and can be turned off', async () => {
     const at = '2026-12-23T00:00:00.000Z';
     await page.evaluate((r) => chrome.storage.local.set({ remembered: r }), { 'do you own a car': { label: 'Do you own a car?', value: 'Yes', at }, 'typing speed': { label: 'Typing <b>speed</b>', value: '80', at } });
     await page.reload();
     const card = page.locator('[data-remembered]');
     await card.getByText('Do you own a car?').waitFor();
     expect(await card.textContent()).toContain('Typing <b>speed</b>');
+    const speed = card.getByLabel('Typing <b>speed</b>', { exact: true });
+    await speed.fill('95');
+    await speed.blur();
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await speed.fill('123-45-6789');
+    await speed.blur();
+    await page.getByText('That answer can’t be kept').waitFor();
+    expect(await speed.inputValue()).toBe('95');
     await card.getByRole('button', { name: 'Remove: Do you own a car?' }).click();
     await page.getByText('Removed').waitFor();
     expect(await card.textContent()).not.toContain('Do you own a car?');
-    expect(Object.keys(((await page.evaluate(() => chrome.storage.local.get('remembered'))) as { remembered: object }).remembered)).toEqual(['typing speed']);
+    expect(Object.keys(((await page.evaluate(() => chrome.storage.local.get('remembered'))) as { remembered: object }).remembered)).toHaveLength(1);
+    const toggle = card.getByLabel('Remember what I answer on forms');
+    expect(await toggle.isChecked()).toBe(true);
+    await toggle.uncheck();
+    await page.getByText('Fill won’t remember new answers').waitFor();
+    await page.reload();
+    expect(await toggle.isChecked()).toBe(false);
+    if (process.env['SHOT']) await card.screenshot({ path: process.env['SHOT'] });
   });
 
   it('says what is wrong with a file it cannot read', async () => {

@@ -41,6 +41,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • On Greenhouse, Lever and Ashby application forms, press “Fill with ApplyPilot”. Allow it, and the button also shows on Workday, BambooHR, iCIMS and other job sites.
 > • On any other form, click the ApplyPilot icon and press “Fill this form”.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
+> • Answer a new question once, and the same question is filled on the next form. You can change, remove or turn off what it remembers.
 > • It tells you what to add to your setup, so the next form has fewer questions left.
 > • It never presses Submit. You check every answer and submit it yourself.
 > • It stops at sign-in and create-account pages, never touches CAPTCHAs, and never fills forms on LinkedIn or Indeed.
@@ -79,7 +80,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 
 | Permission | Why |
 |---|---|
-| `storage` | Keeps the person's resume, answers, the jobs they sent from the website and the applications they recorded, on their computer. |
+| `storage` | Keeps the person's resume, answers (with those they give on a form after pressing Fill, which they can change, remove or turn off), the jobs they sent from the website and the applications they recorded, on their computer. |
 | `activeTab`, `scripting` | When the person presses Analyze job description in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). When the person presses Fill this form there, adds the form filler to the current tab and fills the application form from their answers; it never submits. Nothing runs on a page until they press one of them. |
 | Optional hosts (Workday, BambooHR, iCIMS and other application systems; the full list is in the manifest) | Asked for only when the person presses “Show the Fill button on job sites”. Adds the same “Fill with ApplyPilot” button to application forms there. Nothing is filled until the person presses it, and it never submits. The Fill page gives the access back. |
 | Host `applypilot.kevinvtran.dev` | Reads the public file of a job the person pressed “Fill with extension” on, and shows that button on the website's job pages. |

@@ -481,28 +481,74 @@ describe('form filler on mock forms', () => {
     await withBox.close();
   });
 
-  it('remembers what she answered only when she asks, and fills the same question next time', async () => {
+  const keptIn = (page: { sent: unknown[] }) => page.sent.filter((m) => (m as { type: string }).type === 'ap-remember');
+
+  it('remembers what she answers after Fill by itself, and fills the same question next time', async () => {
     const page = await open('ashby-unknown.html', ready);
     await fillButton(page).click();
-    const button = page.getByRole('button', { name: 'Remember my answers' });
-    await button.click();
-    await page.getByText('Nothing to remember yet').waitFor();
-    expect(page.sent.filter((m) => (m as { type: string }).type === 'ap-remember')).toEqual([]);
+    await page.getByText('Fill remembers most answers for next time').waitFor();
+    expect(keptIn(page)).toEqual([]);
     await page.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'Yes' }).click();
-    await page.waitForTimeout(60);
-    await button.click();
-    await page.getByText('Saved on this computer').waitFor();
+    await page.getByText('Remembered for next time').waitFor();
     const answers = [{ label: 'Have you ever kept bees?', value: 'Yes' }];
-    expect(page.sent.at(-1)).toEqual({ type: 'ap-remember', answers });
+    expect(keptIn(page)).toEqual([{ type: 'ap-remember', answers }]);
+    // Forget: gone, and not kept again from this page.
+    await page.getByRole('button', { name: 'Forget: Have you ever kept bees?' }).click();
+    await page.getByText('Remembered for next time').waitFor({ state: 'detached' });
+    expect(page.sent.at(-1)).toEqual({ type: 'ap-forget', label: 'Have you ever kept bees?' });
+    await page.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'No' }).click();
+    await page.waitForTimeout(500);
+    expect(keptIn(page)).toHaveLength(1);
     await page.close();
 
     const next = await open('ashby-unknown.html', { ...ready, remembered: remember({}, answers) });
     await fillButton(next).click();
     await expect.poll(() => next.getByText('Ready for your review').count()).toBe(1);
     expect(await next.locator('[data-field-path="cc-1"] [aria-pressed="true"]').allTextContents()).toEqual(['Yes']);
+    expect(await next.getByText('From your earlier forms: Have you ever kept bees?.').count()).toBe(1);
     // A question she never answered is still hers.
     expect(await next.getByText(/^Do you hold a beekeeping license\?:/).count()).toBe(1);
+    // What Fill wrote is not her answer; changing it is.
+    expect(keptIn(next)).toEqual([]);
+    await next.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'No' }).click();
+    await expect.poll(() => keptIn(next)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Have you ever kept bees?', value: 'No' }] }]);
     await next.close();
+  });
+
+  /** Adds questions to a mock form, before Fill. */
+  const ask = (page: Page, html: string) => page.evaluate((h) => document.querySelector('form')!.insertAdjacentHTML('afterbegin', h), html);
+
+  it('keeps an answer when Next clears the page at once, optional ones too, and never private or repeated ones', async () => {
+    const page = await open('greenhouse.html', ready);
+    await ask(page, `<label for="k1">Favorite kind of hive</label><input id="k1">
+      <label for="k2">What is your marital status?</label><input id="k2">
+      <label for="k3">Name of school attended</label><input id="k3"><label for="k4">Name of school attended</label><input id="k4">
+      <button type="button" id="next">Next</button>`);
+    await page.evaluate(() => document.querySelector('#next')!.addEventListener('click', () => document.querySelector('form')!.remove()));
+    await page.locator('#k1').pressSequentially('Top bar'); // answered before Fill
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Favorite kind of hive', value: 'Top bar' }] }]);
+    for (const [id, v] of [['k2', 'Single'], ['k3', 'North High'], ['k1', 's']] as const) {
+      await page.locator(`#${id}`).focus();
+      await page.keyboard.press('End');
+      await page.keyboard.type(v);
+    }
+    await page.evaluate(() => document.querySelector<HTMLElement>('#next')!.click());
+    expect(keptIn(page).at(-1)).toEqual({ type: 'ap-remember', answers: [{ label: 'Favorite kind of hive', value: 'Top bars' }] });
+    expect(JSON.stringify(keptIn(page))).not.toMatch(/Single|North High/);
+    await page.close();
+  });
+
+  it('keeps nothing while she has it turned off', async () => {
+    const page = await open('ashby-unknown.html', { ...ready, remember: false });
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    await page.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'Yes' }).click();
+    await page.waitForTimeout(500);
+    expect(keptIn(page)).toEqual([]);
+    expect(await page.getByText('for next time').count()).toBe(0);
+    await page.close();
   });
 
   it('checks that a drop-down kept the choice, and remembers one she picked herself', async () => {
@@ -512,13 +558,12 @@ describe('form filler on mock forms', () => {
     expect(await page.getByText(/^Will you require visa sponsorship\?: .*did not keep the choice/).count()).toBe(1);
     await page.locator('#q_bees').click();
     await page.getByRole('option', { name: 'No' }).click();
-    await page.getByRole('button', { name: 'Remember my answers' }).click();
-    await page.getByText('Saved on this computer').waitFor();
-    expect(page.sent.at(-1)).toEqual({ type: 'ap-remember', answers: [{ label: 'Have you ever kept bees?', value: 'No' }] });
+    await page.getByText('Remembered for next time').waitFor();
+    expect(keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Have you ever kept bees?', value: 'No' }] }]);
     await page.close();
   });
 
-  it('leaves work permission to her when the job is outside the US, and does not offer to remember it', async () => {
+  it('leaves work permission to her when the job is outside the US, and does not remember it', async () => {
     const page = await open('greenhouse-abroad.html', ready);
     await fillButton(page).click();
     await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
@@ -526,7 +571,10 @@ describe('form filler on mock forms', () => {
     expect(await page.locator('#q2').inputValue()).toBe('');
     expect(await page.locator('#q3').inputValue()).toBe('1');
     expect(await page.getByText(/about work outside the US/).count()).toBe(2);
-    expect(await page.getByRole('button', { name: 'Remember my answers' }).count()).toBe(0);
+    await page.locator('#q1').focus();
+    await page.keyboard.type('Yes');
+    await page.waitForTimeout(500);
+    expect(keptIn(page)).toEqual([]);
     await page.close();
   });
 
