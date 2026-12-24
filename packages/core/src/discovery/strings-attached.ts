@@ -48,3 +48,65 @@ export const employerUnnamed = (title: string, text: string): boolean => {
   const opening = text.slice(0, 1500);
   return /\b(?:on behalf of|client|is (?:named|shared|disclosed|revealed))\b/i.test(opening) && !CARE.test(title) && FOR_ANOTHER.some((re) => re.test(opening));
 };
+
+/** What an amount is said to be: earnings with commission, a bonus or tips in them. */
+const COUNTS_MORE =
+  /\bO\.?T\.?E\b|\bon[- ]target (?:earnings?|compensation|income|pay)\b|\btotal (?:target |cash |annual |potential |yearly |first[- ]year |estimated )*(?:comp(?:ensation)?|earnings?|earning potential|income|cash|pay)\b(?! (?:package|philosophy|program))|\bearnings? potential\b|\bpotential (?:earnings?|income)\b|\b(?:average|typical|realistic|expected|top|first[- ]year|annual) (?:\w+ )?earn(?:ers|ings?)\b|\binclu(?:des?|ding|sive of) (?:[\w-]+,? ){0,4}(?:commissions?|bonus(?:es)?|incentives?|tips|gratuit\w+|variable)\b|(?<!per )\bbase ?(?:\+|\/) ?(?:bonus|commissions?|variable)\b|\bbased on (?:average )?commissions?\b|\b(?:with|after|w\/) tips\b|\bcommission[- ]based\b|\bsalary (?:\+|plus|and|&) (?:\w+ )?(?:commissions?|bonus(?:es)?)\b/i;
+/** "Closers earn $150,000 a year". Not by the hour: "technicians earn $18 an hour" is a plain wage. */
+const EARN = /\b(?:earn|earning|make|making) (?:(?:anywhere|up to|between|over|an average of|from|upwards of) )*\$?$/i;
+/** The amount is the base, and the rest comes on top. */
+const IS_BASE = /\b(?:base|salary|hourly(?: rate| wage)?|starting (?:pay|rate|wage))(?: (?:salary|pay|rate|range|wage|compensation))*(?: (?:range|for this (?:role|position|job)))?(?: (?:is|of|from|between|starts? at|starting at))*\W{0,4}$/i;
+const ON_TOP = /\b(?:not? includ\w+|excluding|exclusive of|in addition to|on top of|before (?:commission|bonus|tips))\b/i;
+/** The rest of a range and its unit: " - $600,000 USD per year". */
+const REST_OF_RANGE = /^(?:[\d,.]*\d)?\s?[km]?\+?(?:\s*(?:-|\u2013|\u2014|\u2060|to|and)+\s*(?:US)?\$?[\d,.]*\d\s?[km]?\+?)?\s*(?:USD)?\s*(?:(?:\/|per |an? )\s?(?:year|yr|hour|hr|annum)|annually|yearly|hourly)?/i;
+/** A job board's own unit, "per base + commission": the base when the two ends are close, everything together when they are far apart. */
+const PER_BASE = /^\W*per base \+ (?:commission|bonus)/i;
+const FAR_APART = 1.8;
+/** "For sales roles, the range provided is the role's On Target Earnings", in every posting of the company. */
+const FOR_SALES = /\bfor sales roles,? the range (?:provided|listed|shown) is [^.\n]{0,40}(?:on[- ]target|OTE)/i;
+const SELLS = /\b(?:account (?:executive|manager|director)|sales|business development)\b/i;
+/** In brackets right after the amount, what it is made of: "($11 + profit share + tips)". Not "(plus commission)". */
+const MADE_OF = /^[^.;($]{0,12}\((?!\s*(?:\+|plus|not|excl|does|before|with))[^)]*(?:\+|\band\b|\bplus\b|&|\/|incl)[^)]*\b(?:variable|commissions?|bonus(?:es)?|tips)\b/i;
+/** "with an OTE of $140,000": earnings said of another amount. */
+const OF_ANOTHER = /\b(?:OTE|earnings?|compensation|comp|potential|income)\b\)?(?: \(\w+\))?(?: (?:range|potential|of|is|between|up to|around|at))*:?\s*\$[\s\S]*$/i;
+
+/** "$90,000", "$90000", "$90k", and in a range "$90 - 110k"; a salary may stand with no sign, an hourly rate may not. */
+const asWritten = (n: number): string[] => [n.toLocaleString('en-US'), String(n), ...(n % 1000 === 0 ? [`${n / 1000}k`] : [])];
+const oneOf = (words: string[]) => `(?:${[...new Set(words)].map((w) => w.replace('.', '\\.')).join('|')})(?!\\d|,\\d|\\.\\d*[1-9])`;
+/** Where one of the amounts stands as a whole number, not inside "180" or "18,000". */
+function amountAt(line: string, pay: { min: number; max: number }): number {
+  const ends = [pay.min, pay.max];
+  const signed = new RegExp(`(?<=\\$\\s?)${oneOf(ends.flatMap((n) => [...asWritten(n), ...(n % 1000 === 0 ? [String(n / 1000)] : [])]))}`, 'i').exec(line);
+  return (signed ?? (pay.min >= 1000 ? new RegExp(`(?<![\\d,.])${oneOf(ends.flatMap(asWritten))}`, 'i').exec(line) : null))?.index ?? -1;
+}
+
+/**
+ * "$150,000 - $600,000 total compensation ($24,000 base salary + commission)": the figure shown as pay is more than the
+ * base, and the posting says so beside the amount itself. False when the amount is the base and the rest comes on top.
+ */
+export function countsCommission(text: string, pay: { min: number; max: number }, title = ''): boolean {
+  if (SELLS.test(title) && FOR_SALES.test(text)) return true;
+  let heading = '';
+  for (const line of text.split(/\n+/)) {
+    const at = /\d/.test(line) ? amountAt(line, pay) : -1;
+    if (at < 0) {
+      if (line.trim()) heading = line.trim();
+      continue;
+    }
+    // An amount alone on its line is named by the line above: "Annual OTE Salary".
+    const lead = /^\W*$/.test(line.slice(0, at)) && heading.length < 200 ? `${heading.slice(-90)} ` : line.slice(Math.max(0, at - 170), at);
+    // Only the amount's own sentence, and not what an earlier amount in it was said to be.
+    const before = lead.replace(/^.*[.!?]\s+(?=[A-Z$])/s, (cut) => (/\bsalary (?:\+|plus) commission[^.]*\.\s*$/i.test(cut) ? cut : '')).replace(/^.*\$\s?[\d,.]+k?(?:[^|;]*[|;])?/is, '');
+    const after = line.slice(at, at + 170).replace(REST_OF_RANGE, '').replace(/^\W{0,2}[.!?]\s.*$/s, '').replace(/(?<=[a-z)][.!?])\s+[A-Z].*$/s, '');
+    if (/\bbase(?: (?:salary|pay))?\W{0,4}$/i.test(before)) return false;
+    if (MADE_OF.test(after)) return true;
+    if (/^k?\W{0,3}(?:in )?(?:annual |yearly )?(?:base|salary)\b/i.test(after)) return false;
+    if (PER_BASE.test(after)) return pay.min >= 1000 && pay.max >= pay.min * FAR_APART;
+    if (/^\W*(?:in )?(?:OTE\b(?! is)|on[- ]target|total comp)/i.test(after)) return !OF_ANOTHER.test(after.slice(0, 45));
+    if (IS_BASE.test(before.replace(/\$\s*$/, '')) && !/\b(?:OTE|total|earnings?)\b/i.test(before)) return false;
+    if ((COUNTS_MORE.test(before) || (pay.min >= 1000 && EARN.test(before))) && !ON_TOP.test(before)) return true;
+    const rest = after.replace(OF_ANOTHER, '');
+    if (COUNTS_MORE.test(rest) && !ON_TOP.test(`${before} ${rest}`)) return true;
+  }
+  return false;
+}

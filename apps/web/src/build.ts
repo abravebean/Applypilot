@@ -501,7 +501,8 @@ for (const j of staticJobs) {
     hiringOrganization: { '@type': 'Organization', name: j.company },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
     ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
-    ...(job.pay && !['visit', 'session', 'class'].includes(job.pay.period) ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', ...((job.flags ?? 0) & FLAG.payMost ? {} : { minValue: job.pay.min }), ...((job.flags ?? 0) & FLAG.payLeast ? {} : { maxValue: job.pay.max }), unitText: { hour: 'HOUR', year: 'YEAR', week: 'WEEK', month: 'MONTH', day: 'DAY' }[job.pay.period as 'hour'] } } } : {}),
+    // Search engines ask for the base salary; an amount with commission in it is not one.
+    ...(job.pay && !((job.flags ?? 0) & FLAG.notAllBase) && !['visit', 'session', 'class'].includes(job.pay.period) ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', ...((job.flags ?? 0) & FLAG.payMost ? {} : { minValue: job.pay.min }), ...((job.flags ?? 0) & FLAG.payLeast ? {} : { maxValue: job.pay.max }), unitText: { hour: 'HOUR', year: 'YEAR', week: 'WEEK', month: 'MONTH', day: 'DAY' }[job.pay.period as 'hour'] } } } : {}),
     ...(types.length ? { employmentType: types } : {}),
     directApply: false,
   };

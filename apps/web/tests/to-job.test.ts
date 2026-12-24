@@ -82,9 +82,10 @@ describe('reading postings for the build', () => {
     }
   });
   it('marks a job that waits for a contract, pays only commission, or is for an independent contractor', () => {
-    const flags = (description: string) => (toJob({ ...raw(1), title: 'Sales Associate', description } as IndexedJob, '2026-12-20').flags ?? 0) & (FLAG.ifWon | FLAG.commission | FLAG.contract);
+    const flags = (description: string) => (toJob({ ...raw(1), title: 'Sales Associate', description } as IndexedJob, '2026-12-20').flags ?? 0) & (FLAG.ifWon | FLAG.commission | FLAG.notAllBase | FLAG.contract);
     expect(flags('This position is contingent upon contract award.')).toBe(FLAG.ifWon);
     expect(flags('Pay: 100% commission.')).toBe(FLAG.commission);
+    expect(flags('Pay: $50,000 - $150,000 OTE')).toBe(FLAG.notAllBase);
     expect(flags('This is a 1099 independent contractor role.')).toBe(FLAG.contract);
     expect(flags('You support contract award. Base salary plus commission.')).toBe(0);
   });
@@ -159,6 +160,7 @@ describe('pay worth showing', () => {
     expect(sanePay(year(60_000, 960_000), 'healthcare')).toBeNull();
     expect(sanePay(year(50_000, 1_000_000), 'sales')).toBeNull();
     expect(sanePay(hour(19, 221), 'admin')).toBeNull();
+    expect(sanePay(hour(475, 475), 'sales')).toBeNull();
     // One employer's range for every job it has, from support to engineers.
     expect(sanePay({ min: 49_996.8, max: 290_004, period: 'year' }, 'support')).toBeNull();
     expect(sanePay(hour(250, 250), 'trades')).toBeNull();

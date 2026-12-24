@@ -17,6 +17,8 @@ describe('what similar jobs pay', () => {
   });
   it('leaves out pay that is only the most someone might earn', () => {
     expect(typicalPay([...five, job('F', 100, 100, { flags: FLAG.payMost })])(ask())).toEqual(typicalPay(five)(ask()));
+    // An amount with commission in it.
+    expect(typicalPay([...five, job('F', 100, 100, { flags: FLAG.notAllBase })])(ask())).toEqual(typicalPay(five)(ask()));
   });
   it('says nothing with too few companies, another level or role, or a title that spreads too widely', () => {
     expect(five).toHaveLength(MIN_COMPANIES);
