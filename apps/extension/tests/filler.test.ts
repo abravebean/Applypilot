@@ -25,6 +25,9 @@ const FORMS = resolve('../runner/tests/fixtures/forms');
 const SCRIPT = resolve('dist/content/filler.js');
 const JOB_URL = 'https://job-boards.greenhouse.io/denverhealth/jobs/101';
 
+/** The school on the made-up nurse's resume, as each mock form shows it. It gives no year, so none is filled. */
+const SCHOOLS = [['Community College of Denver', 'Associates']];
+const ADDED_SCHOOLS = [['Community College of Denver', "Associate's Degree", '', '']];
 /** The word list the extension carries, read here the way the background reads it. */
 const DICTIONARY = dirname(createRequire(import.meta.url).resolve('dictionary-en'));
 const speller = nspell(readFileSync(join(DICTIONARY, 'index.aff'), 'utf8'), readFileSync(join(DICTIONARY, 'index.dic'), 'utf8'));
@@ -168,15 +171,61 @@ describe('form filler on mock forms', () => {
     expect(got).toEqual(
       jobs.map((j) => ({ title: j.title, company: j.company, month: j.start.split('-')[1] ?? '', year: j.start.split('-')[0], endYear: j.end === 'present' ? '' : j.end.split('-')[0], now: j.end === 'present', text: j.bullets.map((b) => b.text).join('\n') })),
     );
-    // Only the work section's Add was pressed, and the step was not sent on.
+    // Her school too, and the step was not sent on.
+    const school = await page.$$eval('#schools > div', (els) => els.map((e) => [e.querySelector<HTMLInputElement>('[id$="--schoolName"]')!.value, e.querySelector('[id$="--degree"]')!.textContent]));
+    expect(school).toEqual(SCHOOLS);
     expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({});
     // Again: no job twice.
     await page.getByRole('button', { name: 'Close' }).click();
     await fillButton(page).click();
     await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
     expect(await page.locator('#jobs > div').count()).toBe(jobs.length);
+    expect(await page.locator('#schools > div').count()).toBe(SCHOOLS.length);
     await page.close();
   });
+
+  /** Each past job and school as the form shows it. */
+  const entries = (page: Page) =>
+    page.evaluate(() => {
+      const v = (e: Element, q: string) => e.querySelector<HTMLInputElement>(q)!.value;
+      return {
+        jobs: [...document.querySelectorAll('#jobs .entry')].map((e) => [v(e, '.title'), v(e, '.company'), v(e, '.sm'), v(e, '.sy'), v(e, '.ey'), e.querySelector<HTMLInputElement>('.now')!.checked, v(e, '.why')]),
+        schools: [...document.querySelectorAll('#schools .entry')].map((e) => [v(e, '.school'), v(e, '.degree'), v(e, '.grad'), v(e, '.gpa')]),
+      };
+    });
+
+  it('adds each job and school of her resume with "Add another", word for word, and nothing twice', async () => {
+    const page = await open('add-another.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    const got = await entries(page);
+    expect(got.jobs).toEqual(
+      ready.config.master.experience.map((j) => [j.title, j.company, String(Number(j.start.split('-')[1] ?? '') || ''), j.start.split('-')[0], j.end === 'present' ? '' : j.end.split('-')[0], j.end === 'present', '']),
+    );
+    if (process.env['SCREENSHOTS']) await page.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'add-another.png'), fullPage: true });
+    expect(got.schools).toEqual(ADDED_SCHOOLS);
+    // References ask the same words about other people.
+    expect(await page.inputValue('#refs input')).toBe(''); // a reference's name is not hers
+    expect(await page.inputValue('#ref-title')).toBe('');
+    expect(await page.inputValue('#ref-company')).toBe('');
+    expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({});
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    expect(await entries(page)).toEqual(got);
+    await page.close();
+  }, 60_000);
+
+  it('leaves the jobs alone when one there is not on her resume', async () => {
+    const page = await open('add-another.html', ready);
+    await page.fill('#jobs .title', 'Lifeguard');
+    await fillButton(page).click();
+    await page.getByText(/Work experience has entries already/).waitFor({ timeout: 30_000 });
+    const got = await entries(page);
+    expect(got.jobs).toEqual([['Lifeguard', '', '', '', '', false, '']]);
+    expect(got.schools).toEqual(ADDED_SCHOOLS);
+    await page.close();
+  }, 30_000);
 
   it('fills every page of a long form as she presses its Next, and never presses Next or Submit', async () => {
     const page = await open('workday-pages.html', ready);
@@ -712,6 +761,19 @@ describe('form filler on mock forms', () => {
     await page.keyboard.type('Off by one');
     await expect.poll(() => state('#bug')).toBe('filled');
     await expect.poll(() => status.textContent()).toMatch(/^1 to check · 6 filled$/);
+    await page.locator('#bug').fill('');
+    await expect.poll(() => state('#bug')).toBe('you');
+
+    // One key goes to the next one that needs her, wherever the cursor is; with none left, to those to check.
+    expect(await page.getByText(/^(Alt|Option)\+N jumps to the next one\.$/).count()).toBe(1);
+    await page.locator('#fn').focus();
+    await page.keyboard.press('Alt+KeyN');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('bug');
+    await page.keyboard.type('Off by one');
+    await expect.poll(() => state('#bug')).toBe('filled');
+    await page.keyboard.press('Alt+KeyN');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('bees');
+    expect(await page.inputValue('#bug')).toBe('Off by one'); // the key typed nothing
     await page.locator('#bug').fill('');
     await expect.poll(() => state('#bug')).toBe('you');
 
