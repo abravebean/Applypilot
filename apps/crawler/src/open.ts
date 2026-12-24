@@ -87,6 +87,21 @@ export function deadlinePassed(description: string, posted: string | null, today
   return posted ? last >= posted.slice(0, 10) : (Date.parse(today) - Date.parse(last)) / DAY <= LONG_AGO;
 }
 
+const EVENT = /\b(?:(?:hiring|job|career|recruit(?:ing|ment)) (?:event|fair|day|party|expo)|open house|open interviews?)\b/i;
+const EVENT_DAY = /\b(\d{1,2})\/(\d{1,2})(?:\/((?:20)?\d\d))?\b(?!\/)/g;
+
+/** "Security Officer Hiring Event 12/2" on December 24: the event is over. A day with no year is the nearest one. */
+export function eventOver(title: string, today: string): boolean {
+  if (!EVENT.test(title)) return false;
+  const days = [...title.matchAll(EVENT_DAY)].map(([, m, d, y]) => {
+    if (y) return dayOf(`${m}/${d}/${y}`);
+    const year = Number(today.slice(0, 4));
+    const near = [year - 1, year, year + 1].map((n) => dayOf(`${m}/${d}/${n}`)).filter((x) => x !== null);
+    return near.sort((a, b) => Math.abs(Date.parse(a) - Date.parse(today)) - Math.abs(Date.parse(b) - Date.parse(today)))[0] ?? null;
+  });
+  return days.length > 0 && days.every((d) => d !== null && d < today);
+}
+
 /** The month a season's jobs are over by; winter runs into the next year. */
 const OVER_AFTER: Record<string, number> = { spring: 5, summer: 8, fall: 11, autumn: 11 };
 const SEASON = /\b(spring|summer|fall|autumn)\b\W{0,3}(?:(?:spring|summer|fall|autumn|winter)\W{0,3})?(20\d\d)\b|\b(20\d\d)\b\W{0,3}(spring|summer|fall|autumn)\b/gi;
