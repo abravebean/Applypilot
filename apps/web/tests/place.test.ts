@@ -108,6 +108,7 @@ describe('a US city written without its state', () => {
 describe('a place in a title', () => {
   it.each([
     ['Emergency Veterinarian - Albuquerque, NM', 'Albuquerque, NM', 'Emergency Veterinarian'],
+    ['Store Manager Gainesville VA', 'Gainesville, VA', 'Store Manager'],
     ['Specialty Account Manager, AUVELITY (Belleville, IL)', 'Belleville, IL', 'Specialty Account Manager, AUVELITY'],
     ['Topeka, KS- Part-time Behavioral Interventionist', 'Topeka, KS', 'Part-time Behavioral Interventionist'],
     ['Store Manager - Saint Louis, Missouri', 'St. Louis, MO', 'Store Manager'],

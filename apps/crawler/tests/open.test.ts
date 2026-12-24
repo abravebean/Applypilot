@@ -164,6 +164,7 @@ describe('only for people who work there', () => {
     ['INTERNAL ONLY - Guest Support Lead', '', true],
     ['NOC Admin - internal hire only', '', true],
     ['Internal Job Posting: Director of Engineering', '', true],
+    ['Internal Hire - Junior Project Manager', '', true],
     ['Research Manager for Nigeria (Internal Applicants)', '', true],
     ['Transfer Facility Operator - Internal', '', true],
     ['Case Manager III', 'THIS POSITION IS OPEN TO CURRENT OKDHS EMPLOYEES ONLY. Apply today.', true],
