@@ -62,6 +62,7 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
     .replace(/[™®]/g, '')
+    .replace(/\s*\\+\/\s*/g, ' / ') // "VersiTech \/ Tonic": the slash as computer code writes it
     .replace(/^\d{5,6}(?:\s*-)?\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond", "168636 - Stone Environmental"
     .replace(/\b(Rent - a - Car|Harley - Davidson|Winston - Salem|Mercedes - Benz)\b/g, (n) => n.replace(/ - /g, '-'))
     .replace(STORE_NUMBER, '')

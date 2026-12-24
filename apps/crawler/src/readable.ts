@@ -39,6 +39,8 @@ export function readable(text: string): string {
   if (s.includes('data:image')) s = s.replace(/!?\[?(?:\]\()?data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]{40,}[\])]?/g, '\n');
   if (s.includes('<!--')) s = s.replace(/<!--[^\n]*?-->/g, '');
   if (s.includes('&')) s = decodeEntities(s);
+  // Some boards write the code twice: "the job&amp;#39;s duties".
+  if (/&(?:#\d{2,5}|amp|nbsp|quot|apos|[lr][sd]quo|[mn]dash);/.test(s)) s = decodeEntities(s);
   if (/[\u00c2-\u00f4]/.test(s)) s = s.replace(MISREAD, reread);
   if (s.includes('\ufffd')) s = s.replace(/\ufffd+(?=\s?[·•])/g, '').replace(/(?<=\p{L})\ufffd(?=(?:s|t|re|ve|ll|d|m)\b)/gu, '’').replace(/(?<!\p{L})\ufffd+(?!\p{L})/gu, '');
   if (s.includes('\\u')) s = s.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));

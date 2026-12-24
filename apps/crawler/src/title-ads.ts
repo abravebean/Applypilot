@@ -5,11 +5,11 @@
 const MONEY = String.raw`\$*\s?\d[\d,]*(?:\.\d+)?\s?k?\+?\$*`;
 const BONUS =
   String.raw`(?:(?:up to|plus|with|w\/|earn|an?|new|huge|big|large|possible|potential|offering|available|now|ask about(?: our)?)\s+)*(?:${MONEY}(?:\s*(?:-|–|to|or)\s*${MONEY})?\s+)?` +
-  String.raw`(?:(?:sign(?:ing)?[\s-]*on|sign(?:ing)?|retention|welcom(?:e|ing)|(?:new )?hir(?:e|ing)|start(?:ing|-up)?|relocation|referral|holiday|sign[\s-]*up)(?:\s*(?:\/|&|and)\s*)?\s*)+bonus(?:es)?` +
+  String.raw`(?:(?:sign(?:ing)?[\s-]*on|sign(?:ing)?|retention|welcom(?:e|ing)|(?:new )?hir(?:e|ing)|start(?:ing|-up)?|relocation|referral|holiday|sign[\s-]*up)(?:\s*(?:\/|&|and)\s*)?\s*)+(?:bonus(?:es)?|incentives?)` +
   String.raw`(?:\s+(?:is |are )?(?:available|offered|eligible|included|potential|possible|opportunity|opportunities))*(?:\s*(?:of|up to|:|-|–)?\s*(?:up to\s*)?${MONEY})?(?:\s+after \d+ days)?`;
 const PHRASES = [
   BONUS,
-  String.raw`${MONEY}\s+(?:bonus|sign(?:ing)?[\s-]*on)`,
+  String.raw`${MONEY}\s+(?:bonus|incentives?|sign(?:ing)?[\s-]*on)`,
   String.raw`(?:we(?:['’]re| are)\s+)?(?:now|immediately|urgently|actively|currently)\s+hiring(?:\s+(?:now|immediately|asap|for all shifts))?`,
   String.raw`(?:we(?:['’]re| are)\s+)?hiring\s+(?:now|immediately|asap|urgently|today|fast|event)`,
   String.raw`(?:urgent(?:ly)?|immediate(?:ly)?)(?:\s+(?:need(?:ed)?|hir(?:e|ing)|openings?|start|positions?|requirement|vacanc(?:y|ies)|interviews?|availability|available))?`,
@@ -18,6 +18,9 @@ const PHRASES = [
   String.raw`(?:come\s+)?join\s+(?:our|the)\s+(?:\p{L}+\s+)?team(?:\s+(?:today|now))?`,
   String.raw`(?:get\s+|be\s+)?paid\s+(?:daily|weekly|every day)|(?:daily|weekly|next[\s-]day|same[\s-]day|instant|bi-?weekly)\s+pay(?:outs?|checks?)?`,
   String.raw`(?:great|excellent|amazing|good|competitive|top|awesome|full|generous|fantastic)\s+(?:pay|benefits?|perks|wages?|salary|commissions?|compensation|opportunity|culture|hours)`,
+  // "Get a FREE Master's Degree", "Free Employee Healthcare", "Recognized as Top Place to Work"
+  String.raw`(?:(?:get|earn|with)\s+)?(?:an?\s+|your\s+)?free\s+(?:(?:employee|staff|on-?site|paid)\s+)?(?:health\s?care|health\s+insurance|housing|child\s?care|meals?|lunch(?:es)?|(?:cdl\s+)?training|tuition|(?:master|bachelor)['’]?s?\s+degree|college|gym(?:\s+membership)?|parking)`,
+  String.raw`(?:(?:recognized|voted|named|certified|ranked|rated)\s+(?:as\s+)?)?(?:an?\s+)?(?:#?1\s+)?(?:best|top|great)\s+(?:place|workplace)s?\s+to\s+work`,
 ];
 const AD = `(?:${PHRASES.join('|')})`;
 const ONLY_ADS = new RegExp(String.raw`^[\s$!.*]*${AD}(?:\s*(?:[,&+/!.$]|and|with|plus)*\s*(?:${AD}|benefits))*[\s$!.*]*$`, 'iu');
@@ -26,7 +29,7 @@ const AT_END = new RegExp(String.raw`(?<=[\p{L}\p{N})\].])\s+(?:plus\s+|with\s+|
 /** "Now Hiring Line Cooks", "Hiring: Line Cook", "Join Our Team in Enfield, CT: Line Cook". */
 const AT_START = /^(?:(?:we(?:['’]re| are)\s+)?(?:now|immediately|urgently|actively)\s+hiring|urgent(?:ly)?\s+hiring|join\s+(?:our|the)\s+team(?=\s+(?:in|as)\b)|(?:we(?:['’]re| are)\s+)?hiring(?=\s*[:!]))(?:\s+in\s+[^:]{2,40}:|\s+(?:for|as)\s+(?:an?\s+)?|\s+an?\s+(?=\p{Lu})|\s*[:!–—|-])?\s*(?=[\p{Lu}\d(])/iu;
 /** Where a title is cut into pieces: a dash with a space, a bar, a comma, a colon, an exclamation mark. */
-const CUT = /(\s*[-–—]\s+|\s+[-–—]\s*|\s*[|•!]+\s*|,\s+|:\s+|\s+\+\s+|\s*\/\/\s*|\s+(?=\())/;
+const CUT = /(\s*[-–—~]\s+|\s+[-–—~]\s*|\s*[|•!]+\s*|,\s+|:\s+|\s+\+\s+|\s*\/\/\s*|\s+(?=\())/;
 
 /** A title in pieces without those `drop` says to; what stood between them goes along. */
 function without(title: string, drop: (piece: string) => boolean): string {
@@ -49,7 +52,7 @@ const tidyEnd = (s: string) => s.replace(/\s+[-–—|,]\s+(?=\()/g, ' ').replac
 const namesJob = (s: string) => /\p{L}{2}/u.test(s) && !/^(?:jobs?|careers?|openings?|positions?|all shifts|full[\s-]time|part[\s-]time|remote)$/i.test(s.trim());
 
 export function withoutAds(title: string): string {
-  if (!/bonus|hiring|urgent|immediate|asap|\bpay|\bpaid|apply|join|benefits|great|competitive|start|interview/i.test(title)) return title;
+  if (!/bonus|hiring|urgent|immediate|asap|\bpay|\bpaid|apply|join|benefits|great|competitive|start|interview|incentive|\bfree\b|place to work/i.test(title)) return title;
   let t = without(title, (p) => ONLY_ADS.test(p));
   t = t.replace(AT_START, '').replace(AT_END, '');
   // The same words from a dash on: "RN - Nights $5,000 Sign On Bonus - Hiring Now" may leave another ad at the end.

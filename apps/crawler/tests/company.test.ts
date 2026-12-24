@@ -31,6 +31,7 @@ describe('employer names', () => {
   it('repairs codes left in a name', () => {
     expect(tidyCompany('Sally\\u2019s Apizza')).toBe('Sally’s Apizza');
     expect(tidyCompany('Startek&reg;')).toBe('Startek');
+    expect(tidyCompany('VersiTech \\/ Bold Payments \\/ Tonic')).toBe('VersiTech / Bold Payments / Tonic');
     expect(tidyCompany('Monday.Com')).toBe('Monday.com');
     expect(tidyCompany('Iwoca.Co.Uk')).toBe('Iwoca.co.uk');
   });

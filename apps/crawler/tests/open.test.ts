@@ -30,6 +30,14 @@ describe('postings that are not a job to get now', () => {
     ['2027 Technical Scholarship', ''],
     ['Recreational Trails Advisory Committee', ''],
     ['Assistant Principal Pool - Secondary', ''],
+    ['Quant Trading Options 201 Course', ''],
+    ['Start Your Own ABA Practice', ''],
+    ['Start your ABA practice in Delaware! (BCBAs)', ''],
+    ['[Speculative Applications] Secondary Teacher', ''],
+    ['Future Culture and Climate Opportunities', ''],
+    ['Senior Manager, Operations', 'This posting is intended to gather interest in potential future opportunities. There is no confirmed hiring timeline.'],
+    ['Controller', 'THIS IS NOT AN APPLICATION FOR A SPECIFIC JOB. Join our network.'],
+    ['Project Manager', 'When a candidate is selected, their profile is activated in our talent pool for this specialty.'],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
   it.each([
@@ -39,6 +47,9 @@ describe('postings that are not a job to get now', () => {
     ['Pharmacist for Closed Door Pharmacy', ''],
     ['Research Intern, Closed-Loop RL', ''],
     ['Pool Attendant', ''],
+    ['Cook - Golf Course', ''],
+    ['Course Developer', ''],
+    ['Director of Future Opportunities Fund', ''],
     ['Scholarship Coordinator', ''],
     ['Advisory Board Consultant', ''],
     ['Nurse Manager, Resource Pool', ''],
@@ -64,6 +75,9 @@ describe('deadlines', () => {
     ['The closing date is December 6, 2026, but we may close sooner.', '2026-12-06'],
     ['Posting Close Date: 12/01/2026', '2026-12-01'],
     ['Apply by: December 6, 2026', '2026-12-06'],
+    ['Application Closing: 12/18/2026', '2026-12-18'],
+    ['Closes: 12/4/26 - Spokane, WA', '2026-12-04'],
+    ['APPLICANTION DEADLINE: November 24, 2026', '2026-11-24'],
     ['<p>Apply by <b>November 22nd, 2026</b></p>', '2026-11-22'],
     ['applications received by 5:00 PM EST on November 2, 2026', '2026-11-02'],
   ])('reads "%s"', (text, day) => expect(deadlineOf(text)).toBe(day));
@@ -76,6 +90,14 @@ describe('deadlines', () => {
     'You will work to a deadline. The term runs January 20, 2027 to April 23, 2027.',
     'Start date: December 1, 2026',
   ])('takes no last day from "%s"', (text) => expect(deadlineOf(text)).toBeNull());
+
+  it('reads a day with no year as the one nearest to the day it was posted', () => {
+    expect(deadlinePassed('Posting Expires: 12/22', '2026-12-01', TODAY)).toBe(true);
+    expect(deadlinePassed('Application Deadline: December 10', '2026-11-20', TODAY)).toBe(true);
+    expect(deadlinePassed('Application Deadline: Monday, January 4 at 4:00 PM', '2026-12-10', TODAY)).toBe(false);
+    expect(deadlinePassed('Priority deadline: December 10', '2026-11-20', TODAY)).toBe(false);
+    expect(deadlinePassed('Application Deadline: December 10', null, TODAY)).toBe(false);
+  });
 
   it('is over the day after, and only when it makes sense next to the posting day', () => {
     const due = (day: string) => `Application deadline: ${day}`;
