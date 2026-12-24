@@ -24,6 +24,20 @@ const SMALL = /^(?:and|of|or|the)$/;
 /** Words that say what kind of place or person, not what job. */
 const NOT_A_JOB = /\b(company|team|organi[sz]ation|environment|employer|skills?|experience|knowledge|degree|certifications?|bachelor|master|associate'?s|challenges?|growth|learning|professional|individual|leader)\b/i;
 
+/** The summary without what it asks for: "looking for warehouse work" doesn't say the person knows warehouse work. */
+export function withoutWishes(summary: string): string {
+  let out = '';
+  let from = 0;
+  for (const m of summary.matchAll(ASKS)) {
+    if (m.index < from) continue;
+    out += summary.slice(from, m.index) + ' ';
+    const rest = summary.slice(m.index + m[0].length);
+    const filler = rest.match(FILLER)?.[0].length ?? 0;
+    from = m.index + m[0].length + filler + rest.slice(filler).search(ENDS);
+  }
+  return (out + summary.slice(from)).replace(/\s+/g, ' ').trim();
+}
+
 /** Up to two job titles the summary asks for, as postings would write them. Nothing when it names no line of work we know. */
 export function wantedTitles(summary: string): string[] {
   const out: string[] = [];

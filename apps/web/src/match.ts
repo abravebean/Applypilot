@@ -11,7 +11,7 @@ import type { Field } from '@applypilot/crawler/src/types.ts';
 import { otherNames } from './everyday.ts';
 import { placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
-import { wantedTitles } from './wanted.ts';
+import { wantedTitles, withoutWishes } from './wanted.ts';
 
 export interface MatchProfile {
   v: 1;
@@ -40,7 +40,7 @@ export const ownLines = (m: MasterResume): string[] => (m.sections ?? []).flatMa
 export function profileFromMaster(m: MasterResume, years: number, now = new Date()): MatchProfile {
   const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
   const text = [
-    ...m.summaries.map((s) => s.text),
+    ...m.summaries.map((s) => withoutWishes(s.text)),
     ...skillItems,
     ...m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]),
     ...m.projects.flatMap((p) => [p.detail ?? '', ...p.bullets.map((b) => b.text)]),
@@ -66,10 +66,10 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
   };
 }
 
-export type SkillSource = 'skills' | 'experience' | 'projects';
+export type SkillSource = 'skills' | 'experience' | 'projects' | 'rest';
 
 /**
- * Where on the resume each skill shows up: its Skills list, the work experience, or the projects. A skill can
+ * Where on the resume each skill shows up: its Skills list, the work experience, the projects, or the rest of it. A skill can
  * be in several. Same detection as `profileFromDraft`, just run on each section's own text.
  */
 export function skillSources(m: MasterResume): Map<string, Set<SkillSource>> {
@@ -79,6 +79,7 @@ export function skillSources(m: MasterResume): Map<string, Set<SkillSource>> {
     ['skills', items.join('\n')],
     ['experience', m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]).join('\n')],
     ['projects', m.projects.flatMap((p) => [p.name, p.detail ?? '', ...p.bullets.map((b) => b.text)]).join('\n')],
+    ['rest', [...m.summaries.map((s) => withoutWishes(s.text)), ...m.certifications, ...ownLines(m)].join('\n')],
   ];
   const out = new Map<string, Set<SkillSource>>();
   for (const [source, text] of parts) {

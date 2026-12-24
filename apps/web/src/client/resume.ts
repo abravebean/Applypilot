@@ -293,6 +293,7 @@ ${tailorFields(master, saved)}
     ['skills', 'In your Skills section'],
     ['experience', 'Used in your work experience'],
     ['projects', 'Used in your projects'],
+    ['rest', 'Elsewhere on your resume'],
     ['other', 'Added by you'],
   ];
   const drawSkills = () => {
@@ -301,7 +302,7 @@ ${tailorFields(master, saved)}
       return;
     }
     // Each skill sits under the first place it appears (Skills list, then experience, then projects).
-    const placed = (s: string): SkillSource | 'other' => (['skills', 'experience', 'projects'] as const).find((k) => sources.get(s)?.has(k)) ?? 'other';
+    const placed = (s: string): SkillSource | 'other' => (['skills', 'experience', 'projects', 'rest'] as const).find((k) => sources.get(s)?.has(k)) ?? 'other';
     const chip = (s: string) => `<button type="button" class="tag removable" data-s="${esc(s)}" aria-label="Remove ${esc(s)}">${esc(s)} ×</button>`;
     tags.innerHTML = GROUPS.map(([key, label]) => ({ label, items: skills.filter((s) => placed(s) === key) }))
       .filter((g) => g.items.length)
