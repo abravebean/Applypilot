@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPlain } from '../src/plain-search.ts';
+import { isSure, readPlain } from '../src/plain-search.ts';
 
 const PLACES = ['New York, NY', 'Austin, TX', 'Portland, OR', 'Portland, ME', 'San Francisco, CA', 'Kansas City, MO'];
 const read = (t: string) => readPlain(t, PLACES);
@@ -22,8 +22,19 @@ describe('a sentence typed in the search box', () => {
     ['no experience needed remote jobs', { q: '', noExperience: true, workplaces: ['remote'] }],
     ['entry level sales jobs without experience', { q: 'sales', levels: ['entry'], noExperience: true }],
     ['engineer jobs with visa sponsorship', { q: 'engineer', visa: 'yes' }],
+    ['full time with benefits', { q: '', kinds: ['full'] }],
+    ['remote benefits', { q: 'benefits', workplaces: ['remote'] }],
+    ['part time jobs hiring now in Ohio', { q: '', kinds: ['part'], states: ['OH'] }],
+    ['jobs for 16 year olds', { q: '', noExperience: true }],
+    ['teen jobs in Ohio', { q: '', noExperience: true, states: ['OH'] }],
     ['marketing internships in New York', { q: 'marketing', levels: ['intern'], states: ['NY'] }],
   ])('%s', (text, want) => expect(read(text)).toEqual(want));
 
-  it.each(['registered nurse', 'nurse', 'senior living nurse', 'account manager', 'jobs under $50k', 'Work in or out', '401k specialist', 'python developer', '', '🚀'])('leaves "%s" as typed', (text) => expect(read(text)).toBeNull());
+  it.each(['registered nurse', 'nurse', 'senior living nurse', 'account manager', 'jobs under $50k', 'Work in or out', '401k specialist', 'python developer', 'teen counselor', 'high school teacher', '', '🚀'])('leaves "%s" as typed', (text) => expect(read(text)).toBeNull());
+});
+
+describe('when the filters are sure', () => {
+  const sure = (t: string) => isSure(t, read(t)!);
+  it.each(['part time jobs', 'no experience jobs chicago', '$20 an hour', 'nurse near Austin', 'remote accountant', 'jobs for teens', 'welder jobs in Ohio', 'nurse in TX part time', 'jobs Ohio'])('%s', (t) => expect(sure(t)).toBe(true));
+  it.each(['contract administrator', 'temp agency recruiter', 'hybrid technician', 'remote sensing scientist', 'Texas Roadhouse server', 'tutor for high school students'])('not "%s"', (t) => expect(sure(t)).toBe(false));
 });

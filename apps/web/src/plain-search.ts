@@ -6,13 +6,29 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES, NEARBY } from './near.ts';
 import { readSpanish } from './spanish.ts';
-import { PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
+import { NEAR_ME, PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
 export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
+const TEENS = / (?:for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Without the words that only hold a sentence together. */
+const searchWords = (t: string): string =>
+  ` ${t.trim()} `
+    .replace(/[,.;!?]+(?= )/g, ' ')
+    .replace(/ (?:(?:with )?(?:good |great |full )?benefits(?= $)|hiring (?:now|immediately)(?= )|(?:now|urgently|immediately) hiring(?= ))/gi, (m) => (/^ benefits$/i.test(m) ? m : ' '))
+    .replace(/ (?:(?:i(?:'m| am)?|want|need|looking|find|show|search|me|for|a|an|the|any|some|jobs?|roles?|positions?|openings?|work|in|near|at|with|that|which|and|or|please|pay|paying|posted)(?= ))+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+/** "Part time jobs near me" asks for a place without naming it: the filters and words it holds besides. Null when it doesn't ask. */
+export function readNearMe(text: string, places: readonly string[]): Plain | null {
+  if (!NEAR_ME.test(text)) return null;
+  const rest = text.replace(NEAR_ME, ' ');
+  return readPlain(rest, places) ?? { q: searchWords(rest) };
+}
 
 /** What a sentence asks for, or null when it holds nothing but search words. `places` are the site's cities, busiest first. */
 export function readPlain(text: string, places: readonly string[]): Plain | null {
@@ -41,6 +57,8 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   else if (take(/ hybrid(?= )/i)) out.workplaces = ['hybrid'];
   else if (take(/ (?:on-?site|in[- ]person)(?= )/i)) out.workplaces = ['onsite'];
 
+  // Teenagers ask for a first job: nothing says a posting takes them, but one that asks for no experience is where to look.
+  if (take(TEENS)) out.noExperience = true;
   if (take(/ (?:(?:with |needing |requiring )?no|without(?: any)?) (?:prior |previous |work )?experience(?: needed| required| necessary)?(?= )/i)) out.noExperience = true;
   const level: Level | null = take(/ (?:entry[- ]level|junior|new grad(?:uate)?s?)(?= )/i) ? 'entry' : take(/ internships?(?= )/i) ? 'intern' : take(/ senior[- ]level(?= )/i) ? 'senior' : null;
   if (level && level in LEVEL_LABELS) out.levels = [level];
@@ -82,11 +100,19 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   }
 
   if (Object.keys(out).length === 1) return null;
-  // Words that only hold the sentence together.
-  out.q = t
-    .replace(/[,.;!?]+(?= )/g, ' ')
-    .replace(/ (?:(?:i(?:'m| am)?|want|need|looking|find|show|search|me|for|a|an|the|any|some|jobs?|roles?|positions?|openings?|work|in|near|at|with|that|which|and|or|please|pay|paying|posted)(?= ))+/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  out.q = searchWords(t);
   return out;
+}
+
+/**
+ * The filters say what the words said, with no other reading: "part time", "$20 an hour", "near Dallas". Not sure:
+ * "contract administrator" and "hybrid technician" are job titles, "Texas Roadhouse" is a company, "remote sensing" is a
+ * field. Those stay an offer.
+ */
+export function isSure(text: string, p: Plain): boolean {
+  if (p.workplaces?.includes('hybrid') || p.kinds?.includes('contract')) return false;
+  if (/\bremote(?:ly)?[- ](?:sens|pilot|patient|site|access|operat|start|control)|\busa today\b/i.test(text)) return false;
+  if (p.q && TEENS.test(` ${text} `)) return false; // "tutor for high school students"
+  // A state's name with no "in" or "near" may be part of a company's or a school's name.
+  return (p.states ?? []).every((s) => p.q === '' || new RegExp(`\\b(?:in|near|en|cerca de) (?:the state of )?(?:${s === 'DC' ? 'washington' : escRe(STATE_NAMES[s] ?? s)}|${s})\\b`, 'i').test(text));
 }

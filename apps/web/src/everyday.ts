@@ -6,6 +6,7 @@
  */
 const NAMES: Array<[said: string[], titles: string[]]> = [
   [['warehouse worker', 'warehouse work'], ['warehouse associate', 'warehouse operator', 'warehouse clerk', 'warehouse team', 'warehouse specialist', 'warehouse person', 'warehouseman', 'material handler', 'order picker', 'picker', 'order selector', 'package handler', 'fulfillment associate']],
+  [['package handler', 'package handling', 'package sorter', 'parcel sorter'], ['package handler', 'package sorter', 'parcel', 'package handling', 'loader unloader', 'warehouse package', 'mail sorter', 'material handler']],
   [['factory worker', 'factory work'], ['production associate', 'production worker', 'production operator', 'production team', 'manufacturing associate', 'manufacturing operator', 'manufacturing technician', 'machine operator', 'assembler', 'assembly']],
   [['construction worker', 'construction work'], ['construction laborer', 'general laborer', 'construction labor', 'skilled laborer']],
   [['teacher aide', 'teachers aide', 'teacher s aide', 'teaching aide', 'teacher assistant', 'teaching assistant', 'classroom aide'], ['teacher aide', 'teacher s aide', 'teaching assistant', 'teacher assistant', 'assistant teacher', 'paraprofessional', 'paraeducator', 'instructional aide', 'instructional assistant', 'classroom assistant', 'educational aide']],
@@ -15,6 +16,7 @@ const NAMES: Array<[said: string[], titles: string[]]> = [
   [['bus driver'], ['bus operator', 'school bus', 'motorcoach', 'transit operator']],
   [['delivery driver'], ['courier', 'route driver', 'delivery associate']],
   [['front desk', 'receptionist'], ['receptionist', 'front desk', 'front office']],
+  [['hotel front desk', 'hotel receptionist', 'hotel clerk', 'front desk hotel'], ['@front desk', '@front office', '@receptionist', 'guest service agent', 'guest services agent', '@guest service', 'night auditor', 'hotel front']],
   [['office assistant', 'office clerk', 'secretary', 'office work'], ['administrative assistant', 'office assistant', 'office clerk', 'office administrator', 'office coordinator', 'secretary', 'admin assistant']],
   [['home health aide', 'caregiver', 'home care aide'], ['caregiver', 'home health aide', 'home care aide', 'personal care aide', 'personal care attendant', 'personal care assistant', 'direct support professional', 'hha']],
   [['nursing assistant', 'nurse aide', 'nurses aide', 'nurse assistant'], ['cna', 'nursing assistant', 'nurse aide', 'nurse assistant', 'patient care technician', 'patient care assistant']],
