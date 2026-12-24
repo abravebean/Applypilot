@@ -209,6 +209,7 @@ State University, B.S. Biology
     expect(pdf.getTitle()).toBe('Maria Lopez - Cover Letter');
     // The person's own edits go into the PDF they download.
     const first = await readFile((await download.path())!);
+    await page.click('#letter-fold summary');
     await page.fill('#letter-text', `${text}\nP.S. I can start in January.`);
     const [edited] = await Promise.all([page.waitForEvent('download'), link.click()]);
     expect(Buffer.compare(first, await readFile((await edited.path())!))).not.toBe(0);

@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Apply kit**: one button on a job page gets your tailored resume, a short cover letter and your usual answers ready to copy.
+- **My answers**: type common answers once, then copy them with one tap. They stay in your browser.
+- **Quick apply filter**: only jobs whose form opens without making an account.
+- **Apply one by one**: star several jobs, then go through them in a row. "I applied, next" keeps My jobs up to date.
 - **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
 - **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
 - **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.

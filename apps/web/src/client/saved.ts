@@ -1,8 +1,9 @@
 import { trackedCsv } from '../export.ts';
+import { newApplyList } from '../apply-list.ts';
 import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, type IndexFile } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { followUpNote, needsFollowUp, thankYouNote } from '../follow-up.ts';
-import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
+import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const root = document.getElementById('saved-root')!;
@@ -38,6 +39,13 @@ ${t.state === 'applied' || t.state === 'interview' || t.state === 'offer' ? `<bu
 <span class="next-row"><label>Next step on <input type="date" data-next="${esc(id)}" value="${esc(t.next ?? '')}"></label>${t.next ? `<button class="btn ghost sm" type="button" data-ics="${esc(id)}">Add to calendar</button>` : ''}</span></details></li>`;
 }
 
+/** Saved jobs with a page here to apply from, newest first: not closed ones, nor one typed in from another site. */
+const toApply = () =>
+  Object.entries(getTracked())
+    .filter(([id, t]) => t.state === 'saved' && !gone.has(id) && !(t.job as { own?: boolean }).own)
+    .sort((a, b) => b[1].day.localeCompare(a[1].day))
+    .map(([id]) => id);
+
 /** The list redraws once the job list has loaded: a note being typed right then is saved first and typed on in place. */
 function render() {
   const typing = document.activeElement instanceof HTMLTextAreaElement && root.contains(document.activeElement) ? document.activeElement : null;
@@ -69,7 +77,8 @@ function draw() {
     const list = `<ul class="tracked">${items.map(([id, t]) => item(id, t)).join('')}</ul>`;
     // Jobs that didn't work out stay on record (and out of the way), folded under the live ones.
     if (state === 'closed') return `<details class="past"${root.querySelector<HTMLDetailsElement>('.past')?.open ? ' open' : ''}><summary>${LABEL[state]} <span class="n">${items.length}</span></summary>${list}</details>`;
-    return `<h2>${LABEL[state]} <span class="n">${items.length}</span></h2>${list}`;
+    const start = state === 'saved' && toApply().length > 1 ? '<p><button class="btn solid sm" type="button" data-start-list>Apply one by one</button></p>' : '';
+    return `<h2>${LABEL[state]} <span class="n">${items.length}</span></h2>${start}${list}`;
   };
   const count = (s: TrackState) => `${LABEL[s]} <strong>${at(s).length}</strong>`;
   // This list lives only in this browser: remind to keep a copy once it's worth keeping.
@@ -176,6 +185,11 @@ root.addEventListener('click', (e) => {
     save(`applypilot-backup-${day}.json`, JSON.stringify(backupData()), 'application/json');
     setBackupDay(day);
     render();
+  }
+  if (el.dataset.startList !== undefined) {
+    const list = newApplyList(toApply());
+    if (list.ids[0] && setApplyList(list)) location.href = `${base}job/?id=${list.ids[0]}`;
+    return;
   }
   const noteId = el.dataset.follow ?? el.dataset.thanks;
   if (noteId && t[noteId]) {

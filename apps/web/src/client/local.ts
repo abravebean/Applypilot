@@ -2,12 +2,14 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import { readAnswers, type SavedAnswer } from '../answers.ts';
+import { readApplyList, type ApplyList } from '../apply-list.ts';
 import type { MatchProfile } from '../match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -115,6 +117,29 @@ export interface SavedSearch {
 export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
 export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
 
+/** The usual form answers, as the person typed them (My answers page). */
+export const getAnswers = (): SavedAnswer[] => readAnswers(read(KEYS.answers));
+export const setAnswers = (a: SavedAnswer[]) => write(KEYS.answers, a);
+
+/** The saved jobs being gone through one by one: this tab only, gone when it closes. */
+const APPLY_LIST = 'ap.apply-list.v1';
+export function getApplyList(): ApplyList | null {
+  try {
+    return readApplyList(JSON.parse(sessionStorage.getItem(APPLY_LIST) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+export function setApplyList(l: ApplyList | null): boolean {
+  try {
+    if (l) sessionStorage.setItem(APPLY_LIST, JSON.stringify(l));
+    else sessionStorage.removeItem(APPLY_LIST);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Day of the last backup download, for the "back up your list" reminder. */
 export const getBackupDay = () => read<string>(KEYS.backup);
 export const setBackupDay = (d: string) => write(KEYS.backup, d);
@@ -156,6 +181,8 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
   if (Array.isArray(d['hiddenJobs'])) setHiddenJobs([...getHiddenJobs(), ...(d['hiddenJobs'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-z]{6,20}$/.test(x))]);
+  // Answers here now win over the backup's; it only adds the ones missing.
+  if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
   return { restored, kept };
 }
@@ -164,6 +191,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
 export function deleteEverything() {
   try {
     for (const k of Object.values(KEYS)) localStorage.removeItem(k);
+    sessionStorage.removeItem(APPLY_LIST);
   } catch {
     // Nothing stored, or storage unavailable: nothing to delete.
   }

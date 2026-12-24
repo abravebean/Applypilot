@@ -39,8 +39,9 @@ import {
   type Job,
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
-import { boot, getHiddenCompanies, getHiddenJobs, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setHiddenJobs, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { boot, getHiddenCompanies, getHiddenJobs, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setHiddenJobs, setSearches, setApplyList, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -126,6 +127,7 @@ function syncControls() {
     if (input.name === 'orRemote') input.checked = f.orRemote;
     if (input.name === 'visa') input.checked = (f.visa ?? '') === v;
     if (input.name === 'noexp') input.checked = Boolean(f.noExperience);
+    if (input.name === 'quick') input.checked = Boolean(f.quickApply);
     if (input.name === 'nodegree') input.checked = Boolean(f.noDegree);
     if (input.name === 'degree') input.checked = (f.degree ?? '') === v;
     if (input.name === 'degreeunk') input.checked = f.degreeUnknown !== false;
@@ -160,6 +162,7 @@ function readControls(): Filters {
     visa: (checked('visa')[0] ?? '') as Filters['visa'],
     noDegree: checked('nodegree').length > 0,
     noExperience: checked('noexp').length > 0,
+    quickApply: checked('quick').length > 0,
     degree: (checked('degree')[0] ?? '') as Filters['degree'],
     degreeUnknown: checked('degreeunk').length > 0,
   };
@@ -198,6 +201,7 @@ function renderChips() {
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
+  if (f.quickApply) chipsEl.append(chip('Quick apply', () => (f.quickApply = false)));
   if (f.noDegree) chipsEl.append(chip('No degree required', () => (f.noDegree = false)));
   if (f.degree) chipsEl.append(chip(f.degree === 'none' ? 'Degree: none required' : `Degree: up to ${DEGREE_LABELS[f.degree]}`, () => (f.degree = '')));
   if (f.degree && f.degreeUnknown === false) chipsEl.append(chip('Hiding jobs with no stated degree', () => (f.degreeUnknown = true)));
@@ -263,7 +267,7 @@ function renderGroups(openActive: boolean) {
     state: f.states.length,
     role: f.roles.length,
     workplace: f.workplaces.length,
-    kind: f.kinds.length,
+    kind: f.kinds.length + (f.quickApply ? 1 : 0),
     level: f.levels.length + (f.noExperience ? 1 : 0),
     term: f.terms.length,
     posted: f.posted ? 1 : 0,
@@ -406,7 +410,7 @@ function apply(pushUrl: boolean) {
 const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
 /** A short name for a saved search, from what it filters on. */
 function searchName() {
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
@@ -464,6 +468,7 @@ function pageToUrl() {
 // Quick filters under the search box: one tap for the most-used choices.
 const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () => void }> = [
   { id: 'remote', label: 'Remote', on: () => f.workplaces.includes('remote'), toggle: () => (f.workplaces = f.workplaces.includes('remote') ? f.workplaces.filter((x) => x !== 'remote') : [...f.workplaces, 'remote']) },
+  { id: 'quick', label: 'Quick apply', on: () => Boolean(f.quickApply), toggle: () => (f.quickApply = !f.quickApply) },
   { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
   { id: 'noexp', label: 'No experience', on: () => Boolean(f.noExperience), toggle: () => (f.noExperience = !f.noExperience) },
   { id: 'intern', label: 'Internships', on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
@@ -562,7 +567,31 @@ rowsEl.addEventListener('click', (e) => {
   // Only this row changes: the list keeps its place, and the keyboard stays where it was.
   li.outerHTML = hiddenJobs.has(id) ? hiddenRowHtml(j) : rowOf(j, getTracked()[id]?.state);
   markViewed();
+  if (b.dataset.save) drawPicked();
   (rowsEl.querySelector<HTMLElement>(focus) ?? rowsEl.querySelector<HTMLElement>(`[data-hide="${id}"]`))?.focus();
+});
+
+/** After a star is pressed: how many jobs are saved, and the way to apply to them one after another. */
+const pickedEl = document.createElement('div');
+pickedEl.className = 'step-bar';
+pickedEl.setAttribute('role', 'status');
+pickedEl.hidden = true;
+rowsEl.closest('section')!.append(pickedEl);
+/** Newest first, as on My jobs; one typed in from another site has no page here to go to. */
+const savedIds = () =>
+  Object.entries(getTracked())
+    .filter(([, t]) => t.state === 'saved' && !(t.job as { own?: boolean }).own)
+    .sort((a, b) => b[1].day.localeCompare(a[1].day))
+    .map(([id]) => id);
+function drawPicked() {
+  const n = savedIds().length;
+  pickedEl.hidden = !n;
+  pickedEl.innerHTML = `<strong>★ ${fmt(n)} saved</strong> <button type="button" class="btn solid sm" data-start-list>${n === 1 ? 'Apply now' : 'Apply one by one'}</button>`;
+}
+pickedEl.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-start-list]')) return;
+  const list = newApplyList(savedIds());
+  if (list.ids[0] && setApplyList(list)) location.href = `${base}job/?id=${list.ids[0]}`;
 });
 
 /** "remote nurse jobs in Texas over $80k": offers the filters a typed sentence names. */
@@ -628,6 +657,7 @@ function renderPlain() {
     p.visa && 'Sponsors visas',
     p.noDegree && 'No degree required',
     p.noExperience && 'No experience required',
+    p.quickApply && 'Quick apply',
   ].filter(Boolean);
   const n = countOf(g);
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;

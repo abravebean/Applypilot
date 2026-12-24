@@ -6,7 +6,10 @@ import { postingHtml } from '../posting-text.ts';
 import { atsScan, canUnpack, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
-import { boot, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
+import { contactAnswers } from '../answers.ts';
+import { appliedIn, stepOf } from '../apply-list.ts';
+import { copyFrom } from './copy.ts';
+import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { referralNote } from '../follow-up.ts';
@@ -27,16 +30,36 @@ type Letter = { text: string; made: string; url: string; file: string; tone: str
 let tailorProblems: string[] = [];
 let tailorError = '';
 
-function tailorBox(d: Detail): string {
-  const stored = getResume();
-  if (!stored) {
-    return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume and cover letter</h2><p class="small">Get a one-page resume and a cover letter for this job, made only from lines on your own resume. Add your resume first; it stays in this browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`;
+/**
+ * The apply kit: a resume and cover letter for this job, and the person's usual answers to copy into the form.
+ * One button opens it. The resume lines are their own, word for word; the answers are the ones they typed.
+ */
+let kitOpen = false;
+function kitBox(d: Detail): string {
+  const has = !!getResume();
+  return `<section class="card kit" id="kit" aria-labelledby="kit-h"${kitOpen ? '' : ' hidden'}><h2 id="kit-h" tabindex="-1">Your apply kit</h2>
+<div class="kit-part"${has ? ' id="tailor-out" aria-live="polite"' : ''}>${has ? '' : `<p class="small"><a href="${base}resume/">Add my resume</a> to get a resume and cover letter made for this job.</p>`}</div>
+<div class="kit-part" id="kit-answers">${answersHtml()}</div>
+<p class="kit-go"><a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Open the application ↗</a></p></section>`;
+}
+
+function answersHtml(): string {
+  const typed = getAnswers();
+  const all = [...contactAnswers(getResume()?.master.contact), ...typed];
+  const edit = `<a href="${base}answers/">${typed.length ? 'Edit my answers' : 'Save answers to common questions'}</a>`;
+  return `<h3 class="kit-h">Your answers</h3>${all.length ? `<p class="small muted">Tap one to copy it.</p><ul class="copy-chips">${all.map((x) => `<li><button type="button" class="chip" data-copy-answer="${esc(x.a)}"><b>${esc(x.q)}</b> <span data-copy-label>${esc(x.a.length > 60 ? `${x.a.slice(0, 59).trimEnd()}…` : x.a)}</span></button></li>`).join('')}</ul>` : ''}<p class="small">${edit}</p>`;
+}
+
+/** Shows the kit, and makes the resume and letter when there is a resume and they aren't made yet. */
+function openKit(d: Detail, focus: boolean) {
+  kitOpen = true;
+  const kit = root.querySelector<HTMLElement>('#kit')!;
+  kit.hidden = false;
+  if (focus) {
+    kit.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    root.querySelector<HTMLElement>('#kit-h')!.focus({ preventScroll: true });
   }
-  return `<section class="match-box" aria-labelledby="tailor-h"><h2 id="tailor-h">Tailored resume and cover letter</h2>
-${d.description ? '' : `<p class="muted small">We haven’t read this posting, so the lines are picked from the job title only. Read the full posting first.</p>`}
-<p class="small">Picks the lines on your resume that fit this job best, fits them on one page, and writes a short cover letter from the same lines. Every line is copied word for word; nothing is added or reworded. Made in this browser.</p>
-<button class="btn solid" type="button" id="tailor">${tailored ? 'Tailor again' : 'Tailor my resume'}</button>
-<div id="tailor-out" aria-live="polite"></div></section>`;
+  if (getResume()) void tailor(d);
 }
 
 async function tailor(d: Detail) {
@@ -97,14 +120,14 @@ async function drawTailored() {
   const r = out.resume;
   const list = (items: Array<{ title: string; bullets: Array<{ text: string }> }>) =>
     items.filter((x) => x.bullets.length).map((x) => `<p class="small"><strong>${esc(x.title)}</strong></p><ul class="small">${x.bullets.map((b) => `<li>${esc(b.text)}</li>`).join('')}</ul>`).join('');
-  box.innerHTML = `<p class="ok small" role="status">Ready: ${out.pages > 1 ? 'two pages (one could not hold every job)' : 'one page'}, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
+  box.innerHTML = `<h3 class="kit-h">Resume</h3>${shown?.description ? '' : '<p class="muted small">We haven’t read this posting, so the lines are picked from the job title only.</p>'}<p class="ok small" role="status">Ready: ${out.pages > 1 ? 'two pages (one could not hold every job)' : 'one page'}, ${out.used} of your ${out.total} bullet points, picked for this job.</p>
 <a class="btn solid" id="resume-pdf" href="${esc(url)}" download="${esc(file)}">Download resume PDF</a>
 <details class="tailored"><summary class="small">What’s on it</summary>
 ${r.summary.text ? `<p class="small">${esc(r.summary.text)}</p>` : ''}
 ${list(r.experience.map((e) => ({ title: [e.title, e.company].filter(Boolean).join(", "), bullets: e.bullets })))}
 ${list(r.projects.map((p) => ({ title: p.name, bullets: p.bullets })))}
 </details>
-<p class="muted small">Read it over before you send it. Want different lines? <a href="${base}resume/">Edit your resume</a>, then tailor again.</p>${letter ? letterHtml(letter) : ''}`;
+<p class="muted small">Read it before you send it. <a href="${base}resume/">Edit your resume</a> to change a line.</p>${letter ? letterHtml(letter) : ''}`;
   wireLetter();
 }
 
@@ -127,14 +150,12 @@ function wireLetter() {
     a.click();
   });
   const copy = root.querySelector<HTMLButtonElement>('#letter-copy');
-  copy?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(t.value);
-      copy.textContent = 'Copied';
-    } catch {
+  copy?.addEventListener('click', () => {
+    const fold = t.closest('details');
+    void copyFrom(copy, t.value, () => {
+      if (fold) fold.open = true;
       t.select();
-      copy.textContent = 'Press Ctrl+C (or ⌘C) to copy';
-    }
+    });
   });
 }
 
@@ -142,12 +163,12 @@ function letterHtml(l: Letter): string {
   const tone = l.tone.length
     ? `<p class="muted small">Some wording on your resume can read as stock to recruiters: ${esc(l.tone.join(', '))}. It was left as you wrote it; change it on your resume if you like.</p>`
     : '';
-  return `<h3 class="cl-h" id="letter-h">Cover letter</h3>
-<p class="small">Your summary and up to three of the bullet points above, word for word, with the job title and company. Edit it here before you copy it, or download it as a PDF.</p>
+  return `<h3 class="kit-h" id="letter-h">Cover letter</h3>
+<div class="row-btns"><button class="btn solid" type="button" id="letter-copy">Copy text</button> <a class="btn ghost" id="letter-pdf" href="${esc(l.url)}" download="${esc(l.file)}">Download cover letter PDF</a></div>
+<details class="letter-fold" id="letter-fold"><summary class="small">Read or edit it</summary>
 <label class="sr-only" for="letter-text">Cover letter text</label>
 <textarea id="letter-text" class="letter" rows="14" spellcheck="true">${esc(l.text)}</textarea>
-<div class="row-btns"><a class="btn solid" id="letter-pdf" href="${esc(l.url)}" download="${esc(l.file)}">Download cover letter PDF</a> <button class="btn ghost" type="button" id="letter-copy">Copy text</button></div>
-${tone}`;
+${tone}</details>`;
 }
 
 /**
@@ -298,6 +319,52 @@ function drawTrack(id: string, focus?: string) {
   if (focus) (box.querySelector<HTMLElement>(`[data-track="${focus}"]`) ?? box.querySelector<HTMLElement>('a'))?.focus();
 }
 
+/** The job as My jobs keeps it, now at `state`; notes and the next-step date written there stay with it. */
+function trackedAs(d: Detail, state: TrackState, now: Tracked | undefined): Tracked {
+  const kept = now ? { ...(now.notes ? { notes: now.notes } : {}), ...(now.next ? { next: now.next } : {}) } : {};
+  return { ...kept, state, day, ...(state === 'applied' ? { applied: day } : {}), job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } };
+}
+const CANT_SAVE = 'This browser isn’t letting the site save anything (private window or storage turned off).';
+
+/** Going through saved jobs one by one: where this one is, and the way to the next. It stays at the bottom of the screen. */
+const stepBar = document.createElement('div');
+stepBar.className = 'step-bar';
+stepBar.setAttribute('role', 'region');
+stepBar.setAttribute('aria-label', 'Apply one by one');
+stepBar.hidden = true;
+root.after(stepBar);
+function drawStep(d: Detail | null) {
+  const step = stepOf(getApplyList(), id);
+  stepBar.hidden = !step;
+  if (!step) return void delete document.body.dataset['applyList'];
+  document.body.dataset['applyList'] = '1';
+  const last = !step.next;
+  stepBar.innerHTML = `<strong>Job ${step.at} of ${step.of}</strong> ${d ? `<button class="btn solid sm" type="button" data-step="applied">I applied${last ? '' : ', next'}</button>` : ''}<button class="btn ghost sm" type="button" data-step="skip">${last ? 'Finish' : d ? 'Skip' : 'Next'}</button><button class="linkish small" type="button" data-step="stop">Stop</button>`;
+}
+stepBar.addEventListener('click', (e) => {
+  const what = (e.target as HTMLElement).closest<HTMLElement>('[data-step]')?.dataset['step'];
+  let list = getApplyList();
+  const step = stepOf(list, id);
+  if (!what || !list || !step) return;
+  if (what === 'applied' && shown) {
+    const now = getTracked()[id];
+    // Marked applied already, or further along: it keeps its day.
+    if ((!now || now.state === 'saved') && !setTracked(id, trackedAs(shown, 'applied', now))) return void alert(CANT_SAVE);
+    drawTrack(id);
+    list = appliedIn(list, id);
+  }
+  if (what !== 'stop' && step.next) {
+    setApplyList(list);
+    location.href = `${base}job/?id=${step.next}`;
+    return;
+  }
+  setApplyList(null);
+  delete document.body.dataset['applyList'];
+  const n = list.applied.length;
+  stepBar.innerHTML = `<strong role="status" tabindex="-1">${n ? `Done. You applied to ${n} ${n === 1 ? 'job' : 'jobs'}.` : 'Stopped. Your saved jobs are still on My jobs.'}</strong> <a class="btn ghost sm" href="${base}saved/">My jobs</a>`;
+  stepBar.querySelector<HTMLElement>('strong')!.focus({ preventScroll: true });
+});
+
 /** The job on screen and the resume it was drawn with, to draw it again when the Back button brings the page back after a change. */
 let shown: Detail | null = null;
 let drawnWith = '';
@@ -339,15 +406,16 @@ function render(d: Detail) {
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${base}?company=${encodeURIComponent(d.company)}&sort=new">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${(d.flags ?? 0) & FLAG.quickApply ? '<span title="The form opens from the posting. You don’t make an account first.">⚡ Quick apply</span>' : ''}</p>
 ${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
+<button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
 <a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>
-${getResume() ? '<button class="btn ghost big" type="button" id="tailor-quick">Get a tailored resume</button>' : ''}
 </div>
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
+${kitBox(d)}
 <p class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
@@ -375,7 +443,6 @@ ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-l
 ${checksBox(d)}
 ${atsBox(d)}
 ${keywordsBox(d)}
-${tailorBox(d)}
 ${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
 </aside></div>`;
@@ -387,10 +454,10 @@ ${extensionBox(d)}
       history.back();
     }
   });
-  root.querySelector('#tailor')?.addEventListener('click', () => void tailor(d));
-  root.querySelector('#tailor-quick')?.addEventListener('click', () => {
-    root.querySelector('#tailor-out')?.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    void tailor(d);
+  root.querySelector('#tailor, #kit-open')!.addEventListener('click', () => openKit(d, true));
+  root.querySelector('#kit-answers')!.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy-answer]');
+    if (b) void copyFrom(b, b.dataset['copyAnswer']!);
   });
   const why = root.querySelector<HTMLSelectElement>('#report-why');
   why?.addEventListener('change', () => root.querySelector<HTMLAnchorElement>('#report-go')!.href = `${base}feedback/?job=${encodeURIComponent(d.id)}&reason=${why.value}`);
@@ -483,10 +550,7 @@ ${extensionBox(d)}
       const off = now?.state === state;
       // Taking the job off the list takes its notes too, so that asks first.
       if (off && (now.notes || now.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return;
-      // Notes and the next-step date written on My jobs stay with the job when it changes stage here.
-      const kept = now ? { ...(now.notes ? { notes: now.notes } : {}), ...(now.next ? { next: now.next } : {}) } : {};
-      const ok = setTracked(d.id, off ? null : { ...kept, state, day, ...(state === 'applied' ? { applied: day } : {}), job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } });
-      if (!ok) alert('This browser isn’t letting the site save anything (private window or storage turned off).');
+      if (!setTracked(d.id, off ? null : trackedAs(d, state, now))) alert(CANT_SAVE);
     }
     drawTrack(d.id, state);
   });
@@ -500,6 +564,9 @@ window.addEventListener('pageshow', (e) => {
   if (!e.persisted || !shown) return;
   if (drawnWith !== resumeNow()) render(shown);
   else drawTrack(id);
+  drawStep(shown);
+  const answers = root.querySelector('#kit-answers');
+  if (answers) answers.innerHTML = answersHtml();
 });
 
 async function load() {
@@ -516,6 +583,7 @@ async function load() {
     if (!res.ok && res.status !== 404) throw new Error(String(res.status));
     const job = res.ok ? await fromPack<Detail>(res, id) : null;
     if (!job) {
+      drawStep(null);
       const t = getTracked()[id];
       // Only a job this visitor tracked is known to have existed; any other id may just be mistyped.
       root.innerHTML = t
@@ -525,6 +593,9 @@ async function load() {
       return;
     }
     render(job);
+    drawStep(job);
+    // One job after another: the kit is ready without asking for it each time.
+    if (stepOf(getApplyList(), id)) openKit(job, false);
     // The link from My jobs to the interview practice lands on it (this page is built after it loads).
     if (location.hash === '#prep') document.getElementById('prep')?.scrollIntoView();
   } catch {
