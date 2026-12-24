@@ -8,6 +8,32 @@ export { countryOf, statesIn } from '@applypilot/core/config/places.ts';
  * "Nurse Manager" is healthcare before it is a manager, "Sales Engineer" is sales before engineering.
  */
 const FIELD_RULES: Array<[Field, RegExp]> = [
+  // Read on the first rows of common searches (DECISIONS 231): the job named by the words around "technician", "designer" or "clerk".
+  ['healthcare', /\b(ir (rad(iology)? )?tech(nologist|nician)?|interventional radiolog\w*|spd[- ](certified|tech\w*)|(drg|denials?|clinical documentation) (reviewer|specialist|auditor|validator)|(stroke|trauma|transplant) (unit )?(program )?(director|manager|coordinator))\b/i],
+  ['operations', /^(?!.*\b(instructor|sales|engineer)\b).*\bair traffic\b/i],
+  ['engineering', /\b(substation( physical)?|physical design|civil\/structural|instrument(ation)?( and control system)?|control systems?|cad|pcb|circuit|tool|mold|truss|fire (sprinkler|alarm|protection)|low voltage|power|pipeline|utility|telecom|osp|fiber) (senior )?designer\b|\bdesigner\b.*\b(civil|structural|substation|mep|hvac|electrical|mechanical)\b/i],
+  ['trades', /\b(service (line|lane) technician|automotive technology specialist|sandblaster|anodiz\w*)\b/i],
+  ['hospitality', /\b(bakery\/baker\W?clerk|(bel air|raley'?s|safeway|supermarket) clerk)\b/i],
+  ['people', /\b(educator|teacher|nurse|physician|driver) recruit(ment|ing)\b/i],
+  ['sales', /\b(lead generation|client management|dealership manager)\b/i],
+  // Read by eye from every category's most common titles (DECISIONS 231): one word of these claimed the job for the wrong category.
+  ['legal', /\bsocial security\b.*\b(attorney|paralegal|advocate)\b|\b(attorney|paralegal)\b.*\bsocial security\b|\b(pre-?suit|litigation) (secretary|assistant)\b|\blegal (executive |administrative )?assistant\b/i],
+  ['engineering', /\bdesign (assurance|(and|&) release|engineering)\b|\b(mechanical|electrical|industrial controls|process|power|substation|rfic?|analog|asic|layout|tooling|harness|piping|hvac|mep) design(er)?( (engineer|intern|specialist|lead|manager))?\b|\b(?<!\b(business|instructional|learning|service|brand|training) )(natural gas|gas|distribution|transmission|layout|rfic|tooling|process|systems?|electronics|spaceport|transportation engineer\/|osp field) designer\b|\bdesigner\/ ?(cad|drafter)|\bthermal analyst\b|\b(bim|mep|gis) (coordinator|assistant)\b(?! superintendent)|\bthermal engineer/i],
+  ['it', /\b(network designer|network (technician|tech|analyst)|noc (analyst|technician|engineer)|it coordinator|(epic|cerner|application(s)?( support)?|it systems?) (certified )?((application|system)s? )?analyst|voice (&|and) data technician)\b/i],
+  ['people', /\b(design|technical|product|business|gtm|engineering|sales|nurse|physician|clinical|research|driver) recruit(er|ing|ment)\b|\b(technical|gtm|leadership|executive|recruiting) sourcer\b|\bonboarding coordinator\b/i],
+  ['healthcare', /\b(board certified behaviou?r(al)? analyst|(monitor|acute care|rehab(ilitation)?|registered beh?g?aviou?ral|telemetry) tech(nician)?|(care management|clinic|wound( care)?( program)?|care transitions?|practice|admissions? nurse) coordinator|(ophthalmic|pathologists?'?|operating room|surgical|(?<!\b(child|chhild|school|kids?|shop|day) )care|care provider|pre-?analytical|recovery|personal support) assistant|procedural scheduler|recovery coach|job coach|quality (assurance|improvement|management) (rn|nurse)|lab service tech\w*)\b/i],
+  ['hospitality', /\b(e-?commerce|fuel center|grocery|grocery nite|customer (svc|service)|cheese shop|apparel|home hardlines|dairy|meat|deli|bakery|produce|store|front end|price integrity)\/ ?(lead |head |dept |price integrity )?clerk|\b(nob hill|grocery general duty|head|courtesy|seafood) clerk\b|\bdrive up (and|&) go\b|\bdining services?\b|\bculinary assistant\b|\b(gym|dispensary) manager\b|\bspa coordinator\b|\bgolf professional\b|\blicensed cosmetologist\b/i],
+  ['trades', /\benvironmental (svcs?|services?) (aide|worker|attendant|tech\w*)\b|\benvironmental (aide|attendant)\b|\b(parts|lot|driller'?s?|shipping|warehouse) assistants?\b|\b(shipping( (&|and) receiving)?|lot|parts|installation) coordinator\b|\b(hvac(\/?r)?( filter)?|elevator|tower|fire suppression|draft beer( line)?|engine workshop|machining|lot|power generation|fire sprinkler) tech(nician)?s?\b|\b(electronic )?security installer\b|\btermite inspector\b|\b(structural|aerospace|pipe|combo|tig|mig) welder\b|\bschool cleaner\b/i],
+  ['security', /\b((incident response|computer network defen[sc]e|(target )?digital network( exploitation)?|all[- ]source|counter ?intelligence|sigint|geoint|signals|(?<!\b(market|business|competitive|competitor|sales|media|customer|consumer|revenue|deal) )intelligence|open source intelligence|collateral intelligence)) analyst\b|\b(isso|issm)\b|\bidentity (and|&) access management\b/i],
+  ['finance', /\b(cost|collateral|commissions?|capital markets|financial (operations|reporting|management|systems)|investment (operations|banking)|deal operations|revenue|treasury management solutions) analyst\b|\banalyst,? (strategic finance|fp&a)\b|\binvestment banking\b|\bcash applications?\b|\bescrow assistant\b/i],
+  ['operations', /\b(inventory( control)?|materials? control|bom|sourcing|procurement|supply chain|logistics) analyst\b|\b(hse|ehs|eh&s|(?<!\bpatient )safety) coordinator\b|\bintegrated master schedul\w*/i],
+  ['legal', /\b(privacy|policy|legal operations) analyst\b/i],
+  ['software', /\b(programmer analyst|ai architect|ai ops engineer|database engineer|engineer,? software|software systems engineer|(sap|oracle|salesforce|workday|servicenow) (\w+ ){0,3}(architect|developer))\b/i],
+  ['design', /\buser( experience)? researcher\b/i],
+  ['marketing', /\bmedia buyer\b|\bdigital advertising\b/i],
+  ['admin', /\b(senior |sr\.? )?(administrative|executive( support)?) assistant\b/i],
+  ['education', /\b(library|graduate|teen|camp|child ?care) (assistant|coordinator|director)\b/i],
+  ['sales', /\b(fitness|smart home) consultant\b|\bautomotive product specialist\b|\bdesign[- ]build( construction)? sales\b|\brevenue operations\b(?!.*\banalyst\b)|\btelemarket\w*/i],
   // Titles one word of which belongs to another field: a night auditor runs a hotel's front desk, a sales counselor sells.
   ['hospitality', /\bnight audit(or)?s?\b/i],
   ['sales', /\bsales counselors?\b/i],
@@ -179,7 +205,7 @@ const PLAIN_RULES: Array<[Field, RegExp]> = [
   ['data', /\b(voice record\w*|(speech |audio |video )?recording participant|language project contributor|transcription|transcriptionist|annotation|insights?|ai (training|evaluat\w*|participant)|knowledge (base|management|manager)|measurement)\b/i],
   ['design', /\b((concept|character|environment|lighting|3d|2d|vfx|technical|storyboard|texture|ui|surface|cg|graphic|visual effects|level|production|staff|lead|senior|digital) artist|artist|user experience|human factors|usability|model maker|colou?rist|exhibit\w*|curator|interiors?)\b/i],
   ['science', /\b(zookeeper|zoo |orchardist|horticultur\w*|hydro\w*|naturalist|wildlife|botan\w*|zoolog\w*|conservation|environmental|sampling|analytical|biomanufacturing|bioprocess\w*|cell therapy|formulation|embryolog\w*|r&d|sustainability|geoscien\w*)\b/i],
-  ['qa', /\b(quality|verification|validation)\b/i],
+  ['qa', /\b(quality|verification|validation)\b|^((senior|sr\.?|lead|junior) )?qc\b/i],
   ['engineering', /\b(survey manager|resident project representative|instrumentation|radar|chip|asic|semiconductor|telecom\w*|transmission|substation|plan reviewer|zoning|urban plann\w*|wireline|hydrogen|nuclear|photonics|optics)\b/i],
   ['education', /\b(nursery|early childhood|ed tech|erzieher\w*|dean|mentor|youth|kids|children'?s?|aftercare|after[- ]care|student|academic|literacy|librar\w*|language (coach|expert)|chess|scholars?|curricul\w*|facilitator|(math|science|english|reading) (expert|specialist|interventionist)|(grade|k-?\d+) )\b/i],
   ['sales', /\b((new|used) car manager|internet manager|landman|new business|closer|director of accounts|account (leader|lead|supervisor|strategist|coordinator)|independent dealer|market (manager|president|leader|director)|solutions? (director|manager|executive|specialist|consult\w*|lead)|field representative|enablement|(alliance|partner|partner program|channel|commercial|revenue) (director|manager|lead|program|specialist)|retention specialist|(franchise|route|remote|life|licensed|medicare|benefit) (agent|sales|development)|agent (in training|trainee|apprentice)|closing|quoting|bid (manager|specialist)|proposals?|rfp|monetization|business (relations|dev))\b/i],
@@ -202,7 +228,27 @@ const REST_RULES: Array<[Field, RegExp]> = [
   ['marketing', /\b(newscast|proofreader|community relations|consumer engagement)\b/i],
   ['operations', /\b(materials? management|service center|location manager|hub specialist|land (?:solutions|agent)|right of way)\b/i],
   ['education', /\b(day ?care|program aide?|tchr|para i|campus ambassador|sports official|scout)\b/i],
+  ['support', /\btier (1|2|3|i{1,3}) support\b/i],
+  ['engineering', /\bpower systems?\b/i],
   ['data', /\b(language (evaluator|specialist)|bilingual project contributor|field interviewer|reporting specialist)\b/i],
+  // Read by eye from the 900 most common titles still under Other (DECISIONS 231).
+  ['healthcare', /\b((rep )?mobile examiner|bht|monitor tech|scribe|coding specialist|mds (specialist|coordinator)|director of mds|(or|surgical) circulator|er tech|mri tchnl|neurodiagnostic|lna|ob\/?gyn|prosthodontist|ecmo|substance (use|abuse)|aprn|telecardiolog\w*|hearing aid|teletherap\w*|(blood bank|cancer|cardio\w*|oncology)|chemotherapy|sub-?investigator|orderly|specimen process\w*|behaviou?r(al)? support|disease management|rare disease|cardiac|social service worker|foster care|employment support professional|life enrichment)\b/i],
+  ['hospitality', /\b(ma[iî]tre d'?|linecook|butcher|(dairy|deli|store|beverage|slots?|cage|rooms?( division)?) (supervisor|manager|director)|director of (rooms|beverage)|supervisor store|home shopping|gm\/hbc|drug gen mdse|cheese shop|dairy\/|stove person|mini ?bar|count room|floor ?person|fitness (center )?attendant|(park|sports|attractions?|suite|tennis shop|donation( door)?|donation and backroom) attendants?|tour guide|foh|bar (&|and) coffee|go[- ]?kart|(resort|club|showroom) manager|fitting room|cajer[oa]|equipo de cocina|visitor experience|grill ?master|storekeeper|stockist|caesars rewards|part[- ]time associate)\b/i],
+  ['trades', /\b(foundry|roustabout|sheet ?metal|drywall|(stud )?framer|woodworker|cabinet ?maker|stitcher|sander|mold setter|insulator|shipfitter|journeyperson|warehouse(man|r)|order selector|transloader|cargo handler|(pipe|gas) fuser|fiber optic|splicer|yard (supervisor|manager)|gardener|mower|grounds (attendant|specialist)|flagger|day ?porter|cleaning (supervisor|manager)|weatherization|handy ?person|tradesman|skilled trades|(sand )?hauler|heavy rigging|compounder|plant associate|poultry|broiler|lime applicator|applicator|install(ation)? (crew|manager)|air filter|fueler|commercial diver|lot tech|parts puller|pick (&|and) pack|pick up (&|and) delivery|storm damage|superintendente|(asociad[oa]|auxiliar|coordinador[a]?|operari[oa]) de almac[eé]n|procesador|climber|dismantler|clothing processing|scalehouse|farm manager)\b/i],
+  ['finance', /\b(assurance intern|transaction advisory|cash management|(travel|t) (&|and) expense|bursar|retirement plan|(crop|liability|injury|property|general|claims) adjusters?|subrogation|order to cash|sec reporting|commercial lines|bill review|default servicing)\b/i],
+  ['marketing', /\b(publicist|(digital|integrated) media|paid ads|media associate|ppc|multimedia|campaign specialist|public information officer|global campaigns|director,? (search|social|sem)|manager,? social|head of video|abm manager|affiliate manager|market activation|(ogilvy|publicis|burson)\b.*\bintern\w*)\b/i],
+  ['design', /\b(creative (associate|generalist|technology)|art direction|director,? creative)\b/i],
+  ['security', /\b((flex|multi[- ]site|armed|courtesy) officer|counterintelligence|alarm monitor|sheriff|gsoc|foreign disclosure|program protection)\b/i],
+  ['science', /\b(toxicolog\w*|epidemiolog\w*|bioinformatic\w*|radiochemi\w*|forester|biomechan\w*|bioanalytical|archaeolog\w*|protected species|dmpk|head of chemistry|remediation)\b/i],
+  ['engineering', /\b(instrument(ation)? tech|nde specialist|eng tech|modeling (&|and) simulation|automation tech|(water|wastewater)\b.*\b(modeling|resources)|water resources|bridge inspection|metrology|architecture (intern\w*|practice)|configuration management|power development|weights engineer)\b/i],
+  ['sales', /\b(wholesal\w*|renewals? (manager|specialist)|strategic partner|pursuit manager|capture director|consejer[oa] de ventas|asesor[a]? de ventas?|national accounts|commercial real estate|retirement sales)\b/i],
+  ['people', /\b(leave specialist|personnel specialist|organi[sz]ational development|leadership development|people (experience|rewards|technology|advisor)|director people)\b/i],
+  ['legal', /\b((employment|labor( and employment)?) (litigation|associate)|associate,? employment litigation|document reviewer|congressional affairs|licensing (lead|specialist)|trusts? (&|and) estates?)\b/i],
+  ['it', /\b(it (lead|infrastructure manager)|dc tech|technology representative|(vice president|director|vp|head),? (of )?technology)\b/i],
+  ['support', /\b(customer relationship|escalations manager|(access|communication) center|triage specialist)\b/i],
+  ['operations', /\b(real property|purchaser|order (entry|processing)|facility (associate|lead)|resource management|vegetation management|move manager|travel (&|and) expense)\b/i],
+  ['education', /\b(athletic director|(waterfront|residence) director|para\b.*\b(center|special|ex ed)|instructional manager)\b/i],
+  ['data', /\b(transcriber|demographer|forecasting)\b/i],
   // Read by eye from 130 jobs the rules above left out (DECISIONS 223).
   ['healthcare', /\b(dosimetrist|mammographer|otolaryngologist|gynecologist|steriliz\w* tech\w*|cath lab|cv tech|multimodality tech|precertification|(pro(fessional)? fee|facility) coder|(facility|medical|inpatient|outpatient) coding|coder|lmt|advanced provider|peer recovery|dsa|day (support|treatment)|companion|licensed md)\b/i],
   ['science', /\b(microbiolog\w*|micro tech|specimen prep)\b/i],
@@ -227,6 +273,11 @@ export function coreRole(title: string): string {
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  ['software', /\bSAP\b.*\b[Aa]rchitect\b/],
+  ['it', /\bSAP\b.*\b([Cc]onsultant|[Aa]nalyst|[Aa]dministrator|[Ll]ead)\b/],
+  ['education', /\b(assistant|head|volunteer|jv|varsity)\b.*\b(track|soccer|football|basketball|baseball|softball|volleyball|swim|tennis|golf|lacrosse|cross country|wrestling|cheer)\b.*\bcoach\b/i],
+  ['healthcare', /\btech(nician|nologist)?\b.*\b(sterile processing|spd)\b/i],
+  ['trades', /\bchief engineer\W+(lease|hotel|property|resort|building|apartment)/i],
   // An apprentice technician or inspector learns a trade ("Substation Technician Apprentice"); one in a pharmacy, a lab or IT doesn't.
   ['trades', /^(?!.*\b(engineering|it|network|help ?desk|computer|pharmacy|lab(oratory)?|medical|dental|veterinary|surgical|optic\w*|vet|nail|lash|behavio\w*|x-?ray|radiolog\w*|eeg|patient|data|quality|sound|audio)\b)(?=.*\bapprentice\b).*\b(technician|electrical|inspector|mechanical)\b/i],
   ['healthcare', /\b(front desk|receptionist)\b.*\b(endodont\w*|periodont\w*|orthodont\w*|pediatric\w*|dental|medical|dermatolog\w*|physical therapy)\b/i],
@@ -308,7 +359,7 @@ const INVITATION = new RegExp(
 /** Someone who runs a talent pool or a waitlist has a real job. */
 const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
 /** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
-const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?))\W*$/i;
+const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume)\W*$/i;
 export const isPlaceholder = (title: string): boolean =>
   ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 
@@ -338,7 +389,7 @@ export const FIELD_LABELS: Record<Field, string> = {
 };
 
 /** Older people as the customers ("Caregiver, Senior Living"), not a rank. */
-const FOR_SENIORS = /\bsenior(?= (living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
+const FOR_SENIORS = /(?<=\b(?:help|caring for) (?:an? )?)senior\b|\bsenior(?= (couple|neighbou?rs?|living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
 /** Someone who runs an internship or apprenticeship program is not the intern. */
 const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?)( and \w+)?( programs?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b/i;
 /** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */

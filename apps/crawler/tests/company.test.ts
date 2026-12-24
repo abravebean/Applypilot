@@ -31,6 +31,10 @@ describe('employer names', () => {
   it('repairs codes left in a name', () => {
     expect(tidyCompany('Sally\\u2019s Apizza')).toBe('Sally’s Apizza');
     expect(tidyCompany('Startek&reg;')).toBe('Startek');
+    expect(tidyCompany('Always Best Care Senior Services -')).toBe('Always Best Care Senior Services');
+    // A second board's number, and a name that has one of its own.
+    expect(tidyCompany('Asapp 2', 'asapp-2')).toBe('Asapp');
+    expect(tidyCompany('Studio 2', 'studio2')).toBe('Studio 2');
     expect(tidyCompany('VersiTech \\/ Bold Payments \\/ Tonic')).toBe('VersiTech / Bold Payments / Tonic');
     expect(tidyCompany('Monday.Com')).toBe('Monday.com');
     expect(tidyCompany('Iwoca.Co.Uk')).toBe('Iwoca.co.uk');

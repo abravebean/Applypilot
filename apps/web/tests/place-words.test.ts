@@ -1,3 +1,4 @@
+import { countryOf } from '@applypilot/core/config/places.ts';
 import { describe, expect, it } from 'vitest';
 import { placesIn } from '../src/place-words.ts';
 import { shortPlace } from '../src/shared.ts';
@@ -82,4 +83,41 @@ describe('more ways job systems write a place', () => {
   ])('%s → %s', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual([to]));
 
   it.each(['Remote (IN)', 'Remote - Global', 'Home Office', 'West Virginia', 'Remote in San Francisco Bay Area, Los Angeles, Seattle'])('%s stays', (place) => expect(placesIn(place)).toEqual([place]));
+});
+
+describe('offices and codes written as places', () => {
+  it.each([
+    ['New York Office, New York, United States', 'New York, NY'],
+    ['San Jose Office (First St), California, United States', 'San Jose, CA'],
+    ['Hub - San Francisco, California, United States', 'San Francisco, CA'],
+    ['USA - Portland, OR', 'Portland, OR'],
+    ['MN-Mankato', 'Mankato, MN'],
+    ['Nevada, Las Vegas', 'Las Vegas, NV'],
+    ['Florham Park - New Jersey - United States', 'Florham Park, NJ'],
+    ['Irvine, Ca', 'Irvine, CA'],
+    ['MD', 'Maryland'],
+    // Not a town the list knows, a street, or a code that could be a country's.
+    ['Clover Business Office, CA, United States', 'Clover Business Office, CA, United States'],
+    ['665 Clyde Avenue, Mountain View, CA', '665 Clyde Avenue, Mountain View, CA'],
+    ['IN', 'IN'],
+  ])('%s is %s', (raw, want) => expect(placesIn(raw)).toEqual([want]));
+});
+
+describe('a town and what the employer calls the spot', () => {
+  it('is the town', () => {
+    for (const [said, town] of [
+      ['Splendido (Tucson, AZ)', 'Tucson, AZ'],
+      ['Robot Ranch (Austin, TX), Texas, United States', 'Austin, TX'],
+      ['Las Vegas, NV (Fully Onsite), Nevada, United States', 'Las Vegas, NV'],
+      ['Childress, TX - (Onsite Yard)', 'Childress, TX'],
+    ])
+      expect(placesIn(said!)).toEqual([town]);
+    // Two towns in two states, or a town nobody has heard of, stay as written.
+    expect(placesIn('Boston, MA - New York, NY')).not.toEqual(['Boston, MA']);
+    expect(placesIn('Qqqville, TX (North)')).toEqual(['Qqqville, TX (North)']);
+  });
+  it('Puerto Rico is the US, a street in Brighton is not', () => {
+    expect(countryOf(['San Juan, Hato Rey'])).toBe('us');
+    expect(countryOf(['New England Quarter, Brighton and Hove, United Kingdom'])).toBe('intl');
+  });
 });

@@ -43,7 +43,7 @@ const misspelled = (part: string): string | undefined =>
 
 /** "Massachusetts - Boston", "Boston - Massachusetts", "Georgia: Atlanta", "CA - San Diego": the town, then its state. */
 function wideFirst(text: string): string {
-  const [, a, b] = /^([\p{L}. '’]+?)\s*(?:\s[-–—]\s|:\s)\s*([\p{L}. '’]+)$/u.exec(text) ?? [];
+  const [, a, b] = /^([\p{L}. '’]+?)\s*(?:\s[-–—]\s|:\s|,\s)\s*([\p{L}. '’]+)$/u.exec(text) ?? [];
   if (!a || !b || a === 'US') return text;
   const [state, town] = stateOf(a) && !stateOf(b) ? [stateOf(a)!, b] : stateOf(b) && !stateOf(a) ? [stateOf(b)!, a] : [];
   return state && town && known(town, state) ? `${town}, ${state}` : text;
@@ -57,6 +57,25 @@ function stateAlone(part: string): string | undefined {
   return bare !== part && stateOf(bare) ? bare : undefined;
 }
 
+/** "San Francisco Office, California", "Hub - New York, New York", "USA - Portland, OR", "MN-Mankato": words around a town. */
+const AROUND_TOWN = /\b(?:office|hub|hq|headquarters)\b|^(?:usa?|united states)\s*[-–:]\s|^[A-Z]{2}-\p{Lu}\p{Ll}/iu;
+/** The one town such a place names, or null when it names none or several, a street, or work from home. */
+function townOfOffice(text: string): string | null {
+  if (!AROUND_TOWN.test(text) || /\d{2}|\b[Rr]emote\b|\bor\b|\//.test(text.replace(/\([^)]*\)/g, ''))) return null;
+  const towns = citiesIn(text);
+  const [, town, state] = /^(.+), ([A-Z]{2})$/.exec(towns[0] ?? '') ?? [];
+  return towns.length === 1 && known(town!, state!) ? towns[0]! : null;
+}
+
+/** "Splendido (Tucson, AZ)", "Austin, TX (Central)", "Childress, TX - Onsite Yard": a town, and what the employer calls the spot. A street ("Oldsmar, FL: Tampa Rd") stays: it helps. */
+function townInWords(whole: string): string | null {
+  // "Robot Ranch (Austin, TX), Texas, United States"
+  const [, spot, wide] = /^(.+?\)), (\p{Lu}[\p{L} ]+), United States$/u.exec(whole) ?? [];
+  const text = wide && stateOf(wide) ? spot! : whole;
+  const [, name, state] = /^[^,()]+\((\p{Lu}[\p{L}.'’ -]+), ([A-Z]{2})\)$/u.exec(text) ?? /^(\p{Lu}[\p{L}.'’ -]+?), ([A-Z]{2})(?:\s*\([^)]*\)|\s+[-–]\s.+)$/u.exec(text) ?? [];
+  return name && !/\b(?:remote|hybrid)\b/i.test(text) && known(name, state!) && statesIn(text).length === 1 ? `${name}, ${state}` : null;
+}
+
 function onePlace(raw: string): string {
   let text = raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim();
   if (!text || /^(?:hq|headquarters|corporate office)$/i.test(text)) return text;
@@ -68,6 +87,20 @@ function onePlace(raw: string): string {
   if (store && store[1]! in STATE_NAMES) return `${store[2]}, ${store[1]}`;
   const office = /^(.{3,}?)[ -]+(?:corporate |main )?office$/i.exec(text)?.[1];
   if (office && citiesIn(office).length) text = office;
+  const own = townOfOffice(text);
+  if (own) return own;
+  const spot = townInWords(text);
+  if (spot) return spot;
+  // "CA", "MD": a state's code alone. "IN" and "DE" could be a country, and `statesIn` knows.
+  if (text in STATE_NAMES && statesIn(`${text}, US`).length && !/^(?:IN|DE|CO|ID|IL|MA|PA|AL|AR|GA|LA|ME|MT|SC|NE)$/.test(text)) return STATE_NAMES[text]!;
+  // "Irvine, Ca"
+  text = text.replace(/^([^,]+), ([A-Z])([a-z])$/, (all, name: string, a: string, b: string) => (known(name, a + b.toUpperCase()) ? `${name}, ${a}${b.toUpperCase()}` : all));
+  // "california", "NEW YORK"
+  if (text.length > 3 && stateOf(text) && /^\p{L}[\p{L} ]+$/u.test(text)) return STATE_NAMES[stateOf(text)!]!;
+  text = text.replace(/^anywhere in,?\s+(?=\p{Lu})/iu, '');
+  // "Florham Park - New Jersey - United States"
+  const [, hung, wide] = /^(\p{Lu}[\p{L}.' ]+?) - (\p{Lu}[\p{L} ]+?) - (?:United States|USA?)$/u.exec(text) ?? [];
+  if (hung && stateOf(wide!) && known(hung, stateOf(wide!)!)) return `${hung}, ${stateOf(wide!)}`;
   text = wideFirst(text);
   if (/^remote \([A-Z]{2}\)$/i.test(text) && !/US/.test(text) && !statesIn(text).length) return text;
   if (/\bremote\b/i.test(text)) {

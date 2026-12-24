@@ -111,6 +111,14 @@ describe('a job abroad by its title or its employer’s name', () => {
     // The title says where, whatever money the text talks about.
     expect(await countries(raw('35', ['Statistician Network'], `${FILL} Paid in GBP 20 a match.`, { title: 'Sports Data Collector - Brookings, South Dakota' }))).not.toEqual(['intl']);
   });
+  it('a town abroad stays abroad when the posting mentions a US office', async () => {
+    const office = `${FILL} Our offices are in London and the US. We are an equal opportunity employer.`;
+    expect(
+      await countries(raw('50', ['Guildford, Surrey'], `${office} $4bn in sales.`), raw('51', ['Manchester'], office), raw('52', ['Banbury, Oxfordshire'], `${FILL} Paid in $32 vouchers.`), raw('53', ['Baku'], office), raw('54', ['Panama City, Panama'], office)),
+    ).toEqual(['intl', 'intl', 'intl', 'intl', 'intl']);
+    // Pay in plain dollars, a state, or a town that is only American.
+    expect(await countries(raw('55', ['Manchester'], `${FILL} $20 an hour in our Manchester, NH shop.`), raw('56', ['Middlebury'], office), raw('57', ['Panama City, FL'], office))).toEqual(['us', 'unknown', 'us']);
+  });
   it('Georgia beside Poland and Ukraine is the country', async () => {
     expect(await countries(raw('40', ['Poland', 'Georgia', 'Ukraine'], FILL), raw('41', ['Georgia', 'Ontario, Canada'], FILL), raw('42', ['Georgia', 'Alabama'], FILL))).toEqual(['intl', 'mixed', 'us']);
   });

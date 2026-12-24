@@ -15,7 +15,7 @@ import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { referralNote } from '../follow-up.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
-import { isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
+import { employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
@@ -383,6 +383,7 @@ function render(d: Detail) {
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [
+    ...(employerUnnamed(d.title, d.description) ? [['Employer', 'Not named', `${d.company} posted this for another company. Ask who the employer is before you share personal details.`]] : []),
     ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed'],
     ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
     ['Type', jobType(d) || 'Not stated', ...(isOwnContractor(d.title, d.description) ? ['Independent contractor (1099): not an employee, so no taxes are taken out of your pay, and benefits are not usual.'] : [])],

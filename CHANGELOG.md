@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Know who you're applying to**: about 1,500 jobs from recruiters who don't name the employer now say so, and 300 that copy the employer's own posting are gone.
+- **Better categories**: about 7,000 jobs moved to the category they belong in.
+- **Clearer places**: "USA - Portland, OR" and "New York Office, New York" read as plain towns, and more jobs abroad leave the US list.
+- **Scam ads out**: "Nominee Director" posts that ask you to open bank accounts are gone.
 - **Pay on about 1,500 more jobs**: pay by the week, month, day or visit ("$1,400 - $1,800/wk", "$80/visit") and pay written without a dollar sign ("Compensation: 80k-100k") now show.
 - **Know the catch before you apply**: jobs that only start if the company wins a contract, pay only commission, or are 1099 contractor work now say so.
 - **Fewer dead ends**: about 300 more postings are out: jobs whose last day to apply has passed, talent pools dressed up as jobs, a paid course, "start your own practice" ads and volunteer posts.

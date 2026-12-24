@@ -13,7 +13,7 @@ import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
-import { isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
+import { employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
@@ -178,6 +178,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |
     (isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
     (startsIfWon(raw.title, raw.description) ? FLAG.ifWon : 0) |
+    (employerUnnamed(raw.title, raw.description) ? FLAG.unnamed : 0) |
     (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : 0);
   return {
     id: j.id,

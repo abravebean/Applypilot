@@ -210,6 +210,8 @@ describe('cities, job types and internship terms', () => {
 describe('display', () => {
   it('pay, posted, type', () => {
     expect(formatPay({ min: 90000, max: 120000, period: 'year' })).toBe('$90k - $120k');
+    expect(formatPay({ min: 85000, max: 85280, period: 'year' })).toBe('$85k');
+    expect(formatPay({ min: 400000, max: 1000000, period: 'year' })).toBe('$400k - $1M');
     expect(formatPay({ min: 85, max: 100, period: 'hour' })).toBe('$85 - $100/hr');
     expect(formatPay({ min: 1400, max: 1800, period: 'week' })).toBe('$1,400 - $1,800/wk');
     expect(formatPay({ min: 900, max: 900, period: 'day' }, FLAG.payMost)).toBe('Up to $900/day');

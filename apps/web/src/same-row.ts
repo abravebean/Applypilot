@@ -2,7 +2,8 @@
  * One row for what a visitor would read as one job. Some employers post a job once for each country or office code it can
  * be done from ("Indonesia; US", "Vietnam; US"), so the site showed 52 rows with one company, title, place and text.
  */
-import type { Job } from './shared.ts';
+import { normalizeTitle } from '@applypilot/core/discovery/normalize.ts';
+import { FLAG, type Job } from './shared.ts';
 
 /** Shorter texts say too little to call two postings one. */
 const ENOUGH = 300;
@@ -46,4 +47,16 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (
     }
   }
   return out;
+}
+
+/**
+ * Job sites repost an employer's opening without its name ("listed on behalf of a partner company"). When the employer's
+ * own posting is here too, with the same title and the same pay range, the copy goes: applying directly is better.
+ */
+export function repostedElsewhere(jobs: readonly Job[]): Set<string> {
+  const keyOf = (j: Job) => (j.pay && j.pay.min !== j.pay.max ? `${normalizeTitle(j.title)}|${j.pay.period}|${j.pay.min}|${j.pay.max}` : '');
+  const unnamed = (j: Job) => ((j.flags ?? 0) & FLAG.unnamed) !== 0;
+  const direct = new Set(jobs.filter((j) => !unnamed(j)).map(keyOf));
+  direct.delete('');
+  return new Set(jobs.filter((j) => unnamed(j) && direct.has(keyOf(j))).map((j) => j.id));
 }

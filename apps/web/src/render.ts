@@ -37,7 +37,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   // Found by a skill the posting asks for, not by its title: say which, so the result makes sense.
   const why = asks.length ? `<span class="asks">Asks for ${esc(asks.slice(0, 2).join(', '))}</span>` : '';
   // What a visitor should know before opening it, in the posting's own terms.
-  const catches = [(j.flags ?? 0) & FLAG.ifWon ? ['Starts if a contract is won', 'The posting says this job depends on a contract the company hasn\u2019t won yet'] : null, (j.flags ?? 0) & FLAG.commission ? ['Commission only', 'The posting says pay is all commission'] : null]
+  const catches = [(j.flags ?? 0) & FLAG.ifWon ? ['Starts if a contract is won', 'The posting says this job depends on a contract the company hasn\u2019t won yet'] : null, (j.flags ?? 0) & FLAG.commission ? ['Commission only', 'The posting says pay is all commission'] : null, (j.flags ?? 0) & FLAG.unnamed ? ['Employer not named', 'A recruiter or job site posted this for a company it doesn\u2019t name'] : null]
     .filter((x) => x !== null)
     .map(([label, more]) => `<span class="asks" title="${esc(more!)}">${esc(label!)}</span>`)
     .join('');

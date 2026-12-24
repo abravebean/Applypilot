@@ -221,8 +221,8 @@ describe('categories for titles that used to be misfiled', () => {
 });
 
 describe('postings that are not a job', () => {
-  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'General', 'No job posted? No problem.', 'Internal Employee Referral Application', 'Summer Internship 2027- Interest Form', 'WISE Waitlist', 'Reinicke Athens Inc Employment Application', 'Internship Interest Application'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
-  it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner', 'Talent Community Experience Manager', 'Director of Talent Pipeline', 'Join Our Team in Spring, TX: Part Time Behavior Technician', 'Senior Software Engineer (Data Pipeline Team)', 'Cloud Engineer (2 Open Positions)', 'Security Officer - Evergreen', 'Open Porter Position', 'Driver Application', 'General Laborer', 'Pipeline Integrity Engineer'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
+  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'General', 'No job posted? No problem.', 'Internal Employee Referral Application', 'Summer Internship 2027- Interest Form', 'WISE Waitlist', 'Reinicke Athens Inc Employment Application', 'Internship Interest Application', 'Interview Today and Start Tomorrow!', 'Caring Hearts Wanted', 'Hiring Event', 'Open'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
+  it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner', 'Talent Community Experience Manager', 'Director of Talent Pipeline', 'Join Our Team in Spring, TX: Part Time Behavior Technician', 'Senior Software Engineer (Data Pipeline Team)', 'Cloud Engineer (2 Open Positions)', 'Security Officer - Evergreen', 'Open Porter Position', 'Driver Application', 'General Laborer', 'Pipeline Integrity Engineer', 'Hiring Event Coordinator', 'Open Heart Surgery RN'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
 });
 
 describe('the level a job is shown at', () => {
@@ -251,3 +251,43 @@ describe('the level a job is shown at', () => {
     expect(levelFor('Sales Associate', null, true, 110_000)).toBe('entry');
   });
 });
+
+describe('jobs seen under the wrong category in common searches', () => {
+  it.each([
+    ['IR Technologist', 'healthcare'],
+    ['Technician, SPD-Certified - Sterile Processing, Full-Time Evening', 'healthcare'],
+    ['REMOTE DRG Reviewer', 'healthcare'],
+    ['Mobile Stroke Unit Program Director', 'healthcare'],
+    ['Air Traffic Controller - Fulton County Tower', 'operations'],
+    ['QC Specialist - Vogtle', 'qa'],
+    ['Power Systems Specialist – Modeling & Studies', 'engineering'],
+    ['Tier 1 Support (US-Hybrid)', 'support'],
+    ['Anodize Level I - Sandblaster', 'trades'],
+    ['Substation Physical Designer III', 'engineering'],
+    ['Designer II Civil/Structural', 'engineering'],
+    ['Instrument and Control System Senior Designer', 'engineering'],
+    ['Interior Designer', 'design'],
+    ['Bakery/Baker-Clerk', 'hospitality'],
+    ['Assistant Track (Distance) Coach', 'education'],
+    ['Technicians Wanted - Hyundai Service Line Technician', 'trades'],
+    ['Chief Engineer - Lease Up', 'trades'],
+    ['Automotive Technology Specialist', 'trades'],
+    ['Educator Recruitment Associate', 'people'],
+    ['Dealership Manager', 'sales'],
+    ['Social Security Disability Attorney', 'legal'],
+    ['SAP Extended Warehouse Management (EWM) Architect', 'software'],
+    ['SAP Warehouse Management Consultant', 'it'],
+    ['Aerospace Welder', 'trades'],
+    ['Construction Senior Administrative Assistant', 'admin'],
+    ['Healthcare Recruiter/ Human Resources Coordinator', 'people'],
+    ['Rep, Mobile Examiner - ExamOne', 'healthcare'],
+    ['Linecook', 'hospitality'],
+    ['Incident Response Analyst', 'security'],
+    ['Child Care Assistant Director', 'education'],
+    ['Market Intelligence Analyst', 'data'],
+    ['Instructional Systems Designer', 'design'],
+    ['Air Traffic Control Instructor', 'education'],
+  ])('%s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
+});
+
+it.each([['Caregiver - Help a Senior Feel at Home', 'mid'], ['Weekend Caregiver, Morning Shifts Caring for a Senior Couple', 'mid'], ['Senior Caregiver Program Analyst', 'mid'], ['FP&A Senior Analyst', 'senior']])('%s is %s', (title, level) => expect(levelFor(title, null, false)).toBe(level));
