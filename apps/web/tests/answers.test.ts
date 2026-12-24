@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { contactAnswers, readAnswers, withAnswer } from '../src/answers.ts';
 import { appliedIn, newApplyList, readApplyList, stepOf } from '../src/apply-list.ts';
-import { filtersFromQuery, filtersToQuery, FLAG } from '../src/shared.ts';
+import { rowHtml } from '../src/render.ts';
+import { decodeIndex, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, minutesToApply, sortJobs } from '../src/shared.ts';
 import { toJob } from '../src/to-job.ts';
 
 describe('saved answers', () => {
@@ -47,5 +48,29 @@ describe('quick apply', () => {
   it('goes in the link and comes back', () => {
     expect(filtersToQuery({ ...filtersFromQuery(''), quickApply: true })).toContain('quick=1');
     expect(filtersFromQuery('?quick=1').quickApply).toBe(true);
+  });
+});
+
+describe('time to apply', () => {
+  const none = { contact: 0, choice: 0, typed: 0, written: 0, files: 0 };
+  const job = (id: string, form?: typeof none, more = {}) => toJob({ id, ats: 'greenhouse', company: `Company ${id}`, title: 'Cashier', locations: ['Dallas, TX'], states: ['TX'], country: 'us', workplace: 'onsite', description: 'Help customers. No degree required.', yearsMin: null, pay: null, postedAt: '2026-12-01', firstSeen: '2026-12-01', url: 'https://example.com', ...(form ? { form } : {}), ...more } as unknown as Parameters<typeof toJob>[0], '2026-12-02');
+  const short = job('aaaaaaaaaa', { ...none, contact: 4 });
+  const long = job('bbbbbbbbbb', { ...none, contact: 4, written: 20 });
+  const unknown = job('cccccccccc');
+  it('comes only from the form, survives the index and leaves the other facts alone', () => {
+    const back = decodeIndex(encodeIndex([short, long, unknown], '2026-12-02'));
+    expect(back.map(minutesToApply)).toEqual([2, 31, 0]);
+    expect((back[1]!.flags ?? 0) & (FLAG.quickApply | FLAG.noDegree)).toBe(FLAG.quickApply | FLAG.noDegree);
+    expect((back[1]!.flags ?? 0) & FLAG.notAllBase).toBe(0);
+  });
+  it('shows on the row, and nothing when the length is not known', () => {
+    expect(rowHtml(short, '2026-12-02', '/')).toContain('About 2 min to apply');
+    expect(rowHtml(long, '2026-12-02', '/')).toContain('30+ min to apply');
+    expect(rowHtml(unknown, '2026-12-02', '/')).not.toContain('to apply');
+  });
+  it('sorts the quickest first and the unknown last, also under a search', () => {
+    const f = filtersFromQuery('?sort=fast');
+    expect(filtersToQuery(f)).toContain('sort=fast');
+    for (const g of [f, { ...f, q: 'cashier' }]) expect(sortJobs([unknown, long, short], g, '2026-12-02').map((j) => j.id)).toEqual([short.id, long.id, unknown.id]);
   });
 });

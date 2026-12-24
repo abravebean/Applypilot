@@ -105,6 +105,35 @@ describe('quick apply filter', () => {
   });
 });
 
+describe('time to apply', () => {
+  for (const size of ['desktop', 'phone'] as const)
+    it(`says how long a form takes and puts the quickest first (${size})`, async () => {
+      const { page, clean } = await open(browser, '/', size);
+      await listReady(page);
+      await page.selectOption('#sort', 'fast');
+      const first = page.locator('#rows .row').first();
+      await expect.poll(() => first.locator('.time').textContent()).toBe('About 2 min to apply');
+      expect(page.url()).toContain('sort=fast');
+      expect(await overflowsX(page)).toBe(false);
+      await page.reload();
+      await listReady(page);
+      expect(await page.locator('#sort').inputValue()).toBe('fast');
+      await first.locator('.row-link').click();
+      await page.locator('.job-summary').waitFor();
+      expect(await page.locator('.job-summary').textContent()).toContain('⚡ About 2 min, no account');
+      expect(await overflowsX(page)).toBe(false);
+      await clean();
+    });
+  it('says nothing about time where the form’s length is not known', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    await listReady(page);
+    expect(await page.locator('#rows .row').first().textContent()).not.toContain('to apply');
+    await page.locator('#rows .row-link').first().click();
+    expect(await page.locator('.job-summary').textContent()).toContain('⚡ Quick apply');
+    await clean();
+  });
+});
+
 describe('apply one by one', () => {
   for (const size of ['desktop', 'phone'] as const)
     it(`goes from the list through each saved job (${size})`, async () => {

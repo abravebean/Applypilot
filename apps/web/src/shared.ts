@@ -8,6 +8,7 @@ import { otherMeaning } from './twins.ts';
 import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
+import { MAX_MINUTES } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { OtherPeriod } from '@applypilot/core/discovery/pay-other.ts';
 import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
@@ -57,6 +58,10 @@ export interface Job {
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144 } as const;
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
+/** Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
+const MINUTES_SHIFT = 19;
+export const minutesFlag = (minutes: number): number => Math.min(MAX_MINUTES, minutes) << MINUTES_SHIFT;
+export const minutesToApply = (j: { flags?: number }): number => ((j.flags ?? 0) >> MINUTES_SHIFT) & MAX_MINUTES;
 export type DegreeKey = 'none' | 'associate' | 'bachelor' | 'master' | 'phd';
 export const DEGREE_KEYS: readonly DegreeKey[] = ['none', 'associate', 'bachelor', 'master', 'phd'];
 export const DEGREE_LABELS: Record<DegreeKey, string> = { none: 'No degree required', associate: 'Associate', bachelor: 'Bachelor’s', master: 'Master’s', phd: 'PhD' };
@@ -225,7 +230,7 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
 // ------------------------------------------------------------------ filters
 
 /** 'match' ranks by the resume match alone (only offered once a resume is saved; without one it acts like 'rel'). */
-export type Sort = 'rel' | 'new' | 'pay' | 'match';
+export type Sort = 'rel' | 'new' | 'pay' | 'match' | 'fast';
 export type Posted = '' | '1' | '3' | '7' | '30';
 export type Kind = 'full' | 'part' | 'contract' | 'intern';
 export const KIND_LABELS: Record<Kind, string> = { full: 'Full-time', part: 'Part-time', contract: 'Contract / temp', intern: 'Internship' };
@@ -305,7 +310,7 @@ export function filtersFromQuery(search: string): Filters {
     payMin: Math.max(0, Number(p.get('pay')) || 0),
     company: p.get('company') ?? '',
     region: p.get('region') === 'any' ? 'any' : 'us',
-    sort: sort === 'new' || sort === 'pay' || sort === 'match' ? sort : 'rel',
+    sort: sort === 'new' || sort === 'pay' || sort === 'match' || sort === 'fast' ? sort : 'rel',
     visa: p.get('visa') === 'ok' || p.get('visa') === 'yes' ? (p.get('visa') as 'ok' | 'yes') : '',
     noDegree: p.get('nodegree') === '1',
     noExperience: p.get('noexp') === '1',
@@ -1085,12 +1090,14 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
     out = byScore(out, (j) => matchOf(j) ?? -1).map((x) => x.j);
   } else {
     out = spread(rank(out, f, today, matchOf));
+    // The shortest forms first, in the usual order among equals; a form of unknown length goes last.
+    if (f.sort === 'fast') out.sort((a, b) => (minutesToApply(a) || Infinity) - (minutesToApply(b) || Infinity) || 0);
   }
   out = lead(out);
   // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
   // the chosen sort orders jobs within each step. Stable sort keeps that order.
   // Not for Best match: there the resume score alone decides, highest first (the exact filter already narrowed the list).
-  if (f.exact && f.q && f.sort !== 'new' && f.sort !== 'pay' && f.sort !== 'match') {
+  if (f.exact && f.q && f.sort !== 'new' && f.sort !== 'pay' && f.sort !== 'match' && f.sort !== 'fast') {
     const key = new Map(out.map((j) => [j.id, titleRank(j.title, f.q) * 1000 + Math.min(999, norm(j.title).length - norm(f.q).length)]));
     out.sort((a, b) => key.get(a.id)! - key.get(b.id)!);
   }
