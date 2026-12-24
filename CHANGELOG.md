@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Closer jobs first**: a job we could only read the title of (say "Senior Director" for a medical assistant) no longer ranks above a closer job in your matches.
+- **On a phone, the reason a job was found** ("Asks for warehouse") is shown whole, on its own line.
+- **Stocker** searches and resumes also bring up grocery clerk jobs.
 - **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
 - **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
 - **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
