@@ -132,7 +132,7 @@ async function basePerson(choice: string): Promise<LabPerson | null> {
     const r = getResume();
     const p = getProfile();
     if (!r) return null;
-    return { master: r.master, titles: p?.titles?.length ? p.titles : r.master.experience.map((e) => e.title), years: p?.years ?? 0, config: null, fictional: false, states: p?.states ?? [] };
+    return { master: r.master, titles: p?.titles?.length ? p.titles : r.master.experience.map((e) => e.title), years: p?.years ?? 0, config: null, fictional: false, states: p?.states ?? [], ...(p ? { saved: { profile: p, master: r.master } } : {}) };
   }
   const { configFromSetup } = await engine();
   const persona = personaById(choice);
@@ -150,7 +150,7 @@ async function jobFile(id: string): Promise<Detail | null> {
   }
 }
 
-const fromDetail = (d: Detail): LabJob => ({ id: d.id, title: d.title, company: d.company, description: d.description ?? '', location: d.location || (d.workplace === 'remote' ? 'Remote' : ''), workplace: d.workplace, posted: d.posted, url: safeUrl(d.url ?? '') });
+const fromDetail = (d: Detail): LabJob => ({ id: d.id, title: d.title, company: d.company, description: d.description ?? '', location: d.location || (d.workplace === 'remote' ? 'Remote' : ''), workplace: d.workplace, posted: d.posted, listed: d, url: safeUrl(d.url ?? '') });
 
 let indexCache: Job[] | null = null;
 async function liveIndex(): Promise<Job[]> {
@@ -578,7 +578,7 @@ function report(m: Mission, fast: boolean) {
     [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. a typical applicant' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (add your work answers on Add my resume)'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
-  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${CALL[v.call]}</span> ${esc(v.text)}.</p><details class="why"><summary>Why?</summary><ul>${v.why.map((w) => `<li>${esc(w)}</li>`).join('')}<li>${plural(v.left, 'question')} on the form left for you</li></ul></details>
+  $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${v.call === 'review' && v.thin ? 'Some gaps' : CALL[v.call]}</span> ${esc(v.text)}.</p><details class="why"><summary>Why?</summary><ul>${v.why.map((w) => `<li>${esc(w)}</li>`).join('')}<li>${plural(v.left, 'question')} on the form left for you</li></ul></details>
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
 <h3 class="rs"><span class="sn">5</span> Get your new resume</h3>
