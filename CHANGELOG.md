@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Apply kit**: one button on a job page gets your tailored resume, a short cover letter and your usual answers ready to copy.
+- **My answers**: type common answers once, then copy them with one tap. They stay in your browser.
+- **Quick apply filter**: only jobs whose form opens without making an account.
+- **Apply one by one**: star several jobs, then go through them in a row. "I applied, next" keeps My jobs up to date.
 - **A simpler home page**: one search box and one "Add my resume" button. Filters show up once you search, or when you press Filters. Not sure what to type? Answer a few questions instead.
 - **Swipe jobs on your phone**: right to save, left to hide. Undo is right there.
 - **Pick up where you left off**: the last jobs you opened are waiting on the home page, and your last search opens on the page you were on that day.

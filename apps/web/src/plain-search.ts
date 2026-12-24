@@ -9,7 +9,7 @@ import { readSpanish } from './spanish.ts';
 import { NEAR_ME, PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
-export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience'>> & { q: string };
+export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience' | 'quickApply'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
 const TEENS = / (?:for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
@@ -58,6 +58,7 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   else if (take(/ (?:on-?site|in[- ]person)(?= )/i)) out.workplaces = ['onsite'];
 
   // Teenagers ask for a first job: nothing says a posting takes them, but one that asks for no experience is where to look.
+  if (take(/ (?:with )?(?:easy|quick)[- ]apply(?= )/i)) out.quickApply = true;
   if (take(TEENS)) out.noExperience = true;
   if (take(/ (?:(?:with |needing |requiring )?no|without(?: any)?) (?:prior |previous |work )?experience(?: needed| required| necessary)?(?= )/i)) out.noExperience = true;
   const level: Level | null = take(/ (?:entry[- ]level|junior|new grad(?:uate)?s?)(?= )/i) ? 'entry' : take(/ internships?(?= )/i) ? 'intern' : take(/ senior[- ]level(?= )/i) ? 'senior' : null;

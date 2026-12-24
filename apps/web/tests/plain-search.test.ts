@@ -26,6 +26,7 @@ describe('a sentence typed in the search box', () => {
     ['remote benefits', { q: 'benefits', workplaces: ['remote'] }],
     ['part time jobs hiring now in Ohio', { q: '', kinds: ['part'], states: ['OH'] }],
     ['jobs for 16 year olds', { q: '', noExperience: true }],
+    ['easy apply warehouse jobs', { q: 'warehouse', quickApply: true }],
     ['teen jobs in Ohio', { q: '', noExperience: true, states: ['OH'] }],
     ['marketing internships in New York', { q: 'marketing', levels: ['intern'], states: ['NY'] }],
   ])('%s', (text, want) => expect(read(text)).toEqual(want));
