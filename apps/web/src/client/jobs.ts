@@ -1,6 +1,6 @@
 import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
 import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
-import { readPlain } from '../plain-search.ts';
+import { isSure, readNearMe, readPlain } from '../plain-search.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
 import {
@@ -566,7 +566,7 @@ rowsEl.addEventListener('click', (e) => {
 });
 
 /** "remote nurse jobs in Texas over $80k": offers the filters a typed sentence names. */
-const plainEl = document.createElement('p');
+const plainEl = document.createElement('div');
 plainEl.className = 'plain small';
 plainEl.setAttribute('role', 'status');
 form.after(plainEl);
@@ -581,6 +581,9 @@ async function readTitleWords() {
   }
   return seen;
 }
+const countOf = (g: Filters) => jobs.filter((j) => matches(j, g, day)).length;
+/** The sentence last read as filters, the filters before it, and the list it made. */
+let readFrom: { typed: string; list: string; before: Filters } | null = null;
 /** Nothing found: perhaps a slip. Offered only when the search put right does find something here. */
 async function offerRespell(q: string) {
   const fixed = respell(q, await (titleWords ??= readTitleWords()));
@@ -588,11 +591,25 @@ async function offerRespell(q: string) {
   const n = jobs.filter((j) => matches(j, { ...f, q: fixed }, day)).length;
   if (n) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
 }
+/** A search someone asked to keep as its words, after its filters were used. */
+let asWords = '';
 const plainNow = () => (f.q && !f.exact ? readPlain(f.q, knownPlaces) : null);
+/** "Warehouse jobs near me", with no place chosen: the words don't say where, and the page never asks the browser. */
+const nearMe = () => (f.q && !f.exact && !f.places.length && !f.states.length ? readNearMe(f.q, knownPlaces) : null);
 function renderPlain() {
+  if (nearMe()) {
+    if (!plainEl.querySelector('#near-me')) plainEl.innerHTML = `<form id="near-me" class="state-pick"><label for="near-me-in">Near where?</label> <input id="near-me-in" type="text" list="city-list" placeholder="City or state, e.g. Dallas" autocomplete="off"> <button type="submit" class="btn solid sm">Show jobs</button> <span id="near-me-msg" class="state-msg small" role="alert"></span></form>`;
+    // The first visit's own "where?" box would ask the same thing twice.
+    document.querySelector('#state-pick')?.setAttribute('hidden', '');
+    return;
+  }
   const p = plainNow();
   if (!p) {
     plainEl.replaceChildren();
+    if (readFrom?.list === filtersToQuery(f)) {
+      plainEl.innerHTML = `Reading “${esc(readFrom.typed)}” as filters. <button type="button" class="linkish" data-words>Search the words instead</button>`;
+      return;
+    }
     if (f.q && !current.length && !newestIn) void offerRespell(f.q);
     return;
   }
@@ -611,19 +628,69 @@ function renderPlain() {
     p.noDegree && 'No degree required',
     p.noExperience && 'No experience required',
   ].filter(Boolean);
-  const n = jobs.filter((j) => matches(j, g, day)).length;
+  const n = countOf(g);
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
 }
 function usePlain(typed = true) {
   const p = plainNow();
   if (!p) return;
-  f = { ...f, ...p };
+  const g = { ...f, ...p };
+  readFrom = { typed: f.q, list: filtersToQuery(g), before: f };
+  f = g;
   apply(typed);
   // A link someone opened is not their own last search: only the address changes.
   if (!typed) history.replaceState(null, '', filtersToQuery(f));
   renderGroups(true);
 }
+/** "Part time jobs" as words finds only the titles that say so: when the filters are sure and find more, Enter uses them. */
+async function plainIfBetter() {
+  const q = f.q;
+  const near = nearMe();
+  if (near) {
+    // The place on the resume is where "me" is; with none, the page asks.
+    const around = profile ? await placeFilters() : {};
+    if (f.q !== q) return;
+    if (around.places?.length || around.states?.length) {
+      f = { ...f, ...near, ...around };
+      apply(true);
+      renderGroups(true);
+    } else plainEl.querySelector<HTMLInputElement>('#near-me-in')?.focus();
+    return;
+  }
+  const p = plainNow();
+  if (!p || q === asWords) return;
+  if (!current.length) return usePlain();
+  if (!isSure(q, p)) return;
+  if (p.within && !cities) await readCitiesOnce();
+  if (f.q === q && countOf({ ...f, ...p }) > current.length) usePlain();
+}
+plainEl.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = plainEl.querySelector<HTMLInputElement>('#near-me-in');
+  const near = nearMe();
+  if (!input || !near) return;
+  const place = await placeIn(input.value.trim());
+  if (!place) {
+    plainEl.querySelector('#near-me-msg')!.textContent = input.value.trim() ? notFound(input.value.trim()) : 'Type a city or state.';
+    input.focus();
+    return;
+  }
+  setStateAsked();
+  f = { ...f, ...near, ...place };
+  apply(true);
+  renderGroups(true);
+  qEl.focus();
+});
 plainEl.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-words]') && readFrom) {
+    f = readFrom.before;
+    asWords = f.q;
+    readFrom = null;
+    apply(true);
+    renderGroups(true);
+    qEl.focus();
+    return;
+  }
   const fixed = (e.target as HTMLElement).closest('[data-respell]')?.textContent;
   if (fixed) {
     f = { ...f, q: fixed };
@@ -770,6 +837,20 @@ async function suggestTitles() {
 /** Typed cities that are real: ones with jobs, or on the list of US cities. "Dalas, TX" is a slip, not a town with no jobs. */
 const realCities = (found: string[]) => found.filter((p) => knownPlaces.includes(p) || !cities || spotOf(cities, p));
 
+const notFound = (text: string) => `We couldn’t find “${text}”. Try a city with its state, like “Dallas, TX”, or a state’s full name.`;
+/** The place a person typed: a state's full name or code, then a city with the towns around it, then any part of a name that fits exactly one state ("tex"). */
+async function placeIn(text: string): Promise<Partial<Filters> | null> {
+  if (!text) return null;
+  const named = Object.entries(STATE_NAMES).find(([, n]) => n === stateNamed(text))?.[0];
+  let places = named ? [] : placesFor(text, knownPlaces);
+  if (places.length) {
+    await readCitiesOnce();
+    places = realCities(places);
+  }
+  const code = named ?? (!places.length && statesMatching(text).length === 1 ? statesMatching(text)[0] : undefined);
+  return code ? { states: [code] } : places.length ? { places, within: NEARBY } : null;
+}
+
 /** First visit with nothing chosen yet: ask where, once. A state, or a city with the towns around it. A phone shows its own picker for the list. */
 function askState() {
   const box = document.querySelector<HTMLFormElement>('#state-pick');
@@ -786,20 +867,13 @@ function askState() {
   box.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    const named = Object.entries(STATE_NAMES).find(([, n]) => n === stateNamed(text))?.[0];
-    // A state's full name or code, then a city, then any part of a name that fits exactly one state ("tex").
-    let places = named ? [] : placesFor(text, knownPlaces);
-    if (places.length) {
-      await readCitiesOnce();
-      places = realCities(places);
-    }
-    const code = named ?? (!places.length && statesMatching(text).length === 1 ? statesMatching(text)[0] : undefined);
-    if (!text || (!code && !places.length)) {
-      msg.textContent = text ? `We couldn’t find “${text}”. Try a city with its state, like “Dallas, TX”, or a state’s full name.` : 'Type a city or state, or press Not now.';
+    const place = await placeIn(text);
+    if (!place) {
+      msg.textContent = text ? notFound(text) : 'Type a city or state, or press Not now.';
       input.focus();
       return;
     }
-    f = code ? { ...readControls(), states: [code] } : { ...readControls(), places, within: NEARBY };
+    f = { ...readControls(), ...place };
     close();
     apply(true);
   });
@@ -849,8 +923,8 @@ form.addEventListener('submit', (e) => {
   clearTimeout(typing);
   f = readControls();
   apply(true);
-  // A sentence that finds nothing as words is read as filters; a search that works is left alone.
-  if (loaded && !newestIn && !current.length) usePlain();
+  // A sentence whose words find nothing, or less than the filters it plainly names, is read as filters.
+  if (loaded && !newestIn) void plainIfBetter();
 });
 qEl.addEventListener('input', () => {
   clearTimeout(typing);

@@ -3,6 +3,7 @@
  */
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { decodeIndex, encodeIndex, FLAG, packIndex } from '../../src/shared.ts';
 import { a11y, addResume, base, launch, listReady, open, overflowsX } from './browser.ts';
 
 let browser: Browser;
@@ -127,4 +128,61 @@ describe('a sentence in the search box', () => {
     expect(await page.locator('[data-plain]').count()).toBe(0);
     await clean();
   });
+});
+
+/** The fixture's list with forty part-time warehouse jobs in Reno, a few of which say so in the title. */
+async function withPartTime(page: Page) {
+  await page.route('**/data/list.json', async (r) => {
+    const file = await (await r.fetch()).json();
+    const jobs = decodeIndex(file);
+    const wh = jobs.find((j) => j.title === 'Warehouse Associate')!;
+    const more = Array.from({ length: 40 }, (_, i) => ({ ...wh, id: `pt${String(i).padStart(8, '0')}`, title: i < 5 ? `Part Time Stocker ${i}` : `Stocker ${i}`, flags: FLAG.partTime, company: `Shop ${i}` }));
+    await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...more], file.day)) });
+  });
+}
+
+describe('a search that says its filters plainly', () => {
+  it('Enter uses the filters when they find more than the words, and the words are one press away', async () => {
+    const { page, clean } = await open(browser, '/about/');
+    await withPartTime(page);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    await page.fill('#q', 'part time stocker');
+    await expect.poll(() => count(page)).toBe(5);
+    await page.press('#q', 'Enter');
+    await expect.poll(() => page.inputValue('#q')).toBe('stocker');
+    expect(await count(page)).toBe(40);
+    expect(await page.locator('.plain').textContent()).toContain('Reading “part time stocker” as filters');
+    expect(await a11y(page)).toEqual([]);
+    await page.click('[data-words]');
+    await expect.poll(() => page.inputValue('#q')).toBe('part time stocker');
+    expect(await count(page)).toBe(5);
+    await page.press('#q', 'Enter'); // asked for the words: Enter keeps them
+    await page.waitForTimeout(300);
+    expect(await page.inputValue('#q')).toBe('part time stocker');
+    await clean();
+  });
+
+  for (const phone of [false, true])
+    it(`“near me” asks where, and looks around it (${phone ? 'phone' : 'desktop'})`, async () => {
+      const { page, clean } = await open(browser, '/', phone ? 'phone' : 'desktop');
+      await listReady(page);
+      await page.fill('#q', 'warehouse jobs near me');
+      await page.press('#q', 'Enter');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('near-me-in');
+      expect(await page.locator('#state-pick').isVisible()).toBe(false); // one question, not two
+      expect(await overflowsX(page)).toBe(false);
+      expect(await a11y(page)).toEqual([]);
+      await page.fill('#near-me-in', 'Nowhereville');
+      await page.click('#near-me button');
+      await expect.poll(() => page.locator('#near-me-msg').textContent()).toContain('couldn’t find “Nowhereville”');
+      await page.fill('#near-me-in', 'Reno');
+      await page.click('#near-me button');
+      await expect.poll(() => page.inputValue('#q')).toBe('warehouse');
+      const p = new URL(page.url()).searchParams;
+      expect([p.get('place'), p.get('within')]).toEqual(['Reno, NV', '25']);
+      expect(await count(page)).toBe(1);
+      expect(await page.locator('#near-me').count()).toBe(0);
+      await clean();
+    });
 });

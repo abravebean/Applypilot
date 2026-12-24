@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPlain } from '../src/plain-search.ts';
+import { readNearMe, readPlain } from '../src/plain-search.ts';
 import { DEFAULT_FILTERS, matches, sortJobs, type Job } from '../src/shared.ts';
 
 const TODAY = '2026-12-23';
@@ -54,6 +54,32 @@ describe('search words', () => {
     // The words in another order still count, as before.
     expect(found('delivery driver', ['Driver, Home Delivery', 'Nurse'])).toEqual(['Driver, Home Delivery']);
     expect(found('warehouse', titles)).toHaveLength(3);
+  });
+
+  it('“no CDL” leaves out the jobs that ask for one, and keeps the ones that say so', () => {
+    const f = { ...DEFAULT_FILTERS, q: 'driver no cdl' };
+    const list = [job('Box Truck Driver'), job('CDL-A Truck Driver'), job('Route Driver', { skills: ['cdl class a'] }), job('Non-CDL Delivery Driver', { skills: ['cdl'] }), job('Cook')];
+    const say = (q: string) => list.filter((j) => matches(j, { ...f, q }, TODAY)).map((j) => j.title);
+    expect(say('driver no cdl')).toEqual(['Box Truck Driver', 'Non-CDL Delivery Driver']);
+    expect(say('non-CDL driver')).toEqual(['Box Truck Driver', 'Non-CDL Delivery Driver']);
+    expect(say('no cdl')).toEqual(['Box Truck Driver', 'Non-CDL Delivery Driver', 'Cook']);
+    expect(say('cdl driver')).toContain('CDL-A Truck Driver');
+    // Only the skill named right after "no": "no touch freight" is a kind of driving, not a driver with no freight.
+    expect(found('driver no touch freight', ['No Touch Freight Driver', 'Driver'])).toEqual(['No Touch Freight Driver']);
+  });
+
+  it('“near me” is not looked for in the listings', () => {
+    expect(found('warehouse jobs near me', ['Warehouse Associate', 'Medical Warehouse Lead', 'Merchandiser']).sort()).toEqual(['Medical Warehouse Lead', 'Warehouse Associate']);
+    expect(readNearMe('part time warehouse jobs near me', [])).toEqual({ q: 'warehouse', kinds: ['part'] });
+    expect(readNearMe('jobs near me', [])).toEqual({ q: '' });
+    expect(readNearMe('nurse near Media, PA', [])).toBeNull();
+  });
+
+  it('package handlers and hotel front desks have their own titles', () => {
+    expect(found('package handler', ['Parcel Sorter', 'Material Handler', 'Package Designer'])).toHaveLength(2);
+    const f = { ...DEFAULT_FILTERS, q: 'hotel front desk' };
+    expect(matches(job('Front Desk Agent', { field: 'hospitality' }), f, TODAY)).toBe(true);
+    expect(matches(job('Dental Front Desk', { field: 'healthcare' }), f, TODAY)).toBe(false);
   });
 
   it('Spanish words find the English postings, and the words between them are not looked for', () => {

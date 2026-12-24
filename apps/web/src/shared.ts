@@ -486,8 +486,33 @@ for (const [skill, implied] of Object.entries(IMPLIED_SKILLS)) for (const name o
  * the ones that include them (a Class A CDL for "cdl"). Words that name no skill ("manager", "dallas") are not
  * in the map.
  */
+/** "Near me": no listing says it, and "me" is not the start of "Medical" there. The list asks which place. */
+export const NEAR_ME = /(?<![\p{L}\p{N}])(?:near(?: by| to)?|around|close to|by) (?:me|my (?:home|house|area))(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])(?:in my area|nearby|near by|close to home|cerca de m[ií])(?![\p{L}\p{N}])/iu;
+/** A skill the search says no to ("driver no cdl"): its names, the ones that include it, and the words typed. */
+interface Without { said: string; skills: Set<string> }
+/** "No CDL", "non-CDL", "without cold calling": the skill named right after goes to `without`; any other "no …" stays in the search. */
+function takeWithout(q: string): { rest: string; without: Without[] } {
+  const without: Without[] = [];
+  let rest = q.toLowerCase().trim();
+  for (const m of [...rest.matchAll(/(?<![a-z0-9])(?:no|non|without)[ -]+(?:an? )?(?=([a-z0-9][^,;]*))/g)].reverse()) {
+    const start = m.index + m[0].length;
+    const hits = skillMentions(m[1]!).filter((x) => m[1]!.toLowerCase().startsWith(x.text.toLowerCase()));
+    const hit = hits.sort((a, b) => b.text.length - a.text.length)[0];
+    if (!hit) continue;
+    without.push({ said: words(hit.text).join(' '), skills: new Set([hit.name, ...(IMPLIED_BY.get(hit.name) ?? [])]) });
+    rest = `${rest.slice(0, m.index)} ${rest.slice(start + hit.text.length)}`.trim();
+  }
+  return { rest, without };
+}
+/** The job asks for something the search said no to. A listing that says "Non-CDL" or "no cold calling" itself is what was asked for. */
+const ruledOut = (j: Job, without: Without[]): boolean =>
+  without.some(({ said, skills }) => {
+    const { text } = haystack(j);
+    if (text.includes(` no ${said}`) || text.includes(` non ${said}`)) return false;
+    return text.includes(` ${said} `) || j.skills.some((s) => skills.has(s));
+  });
 type NamedSkills = { named: Set<string>; including: Set<string> };
-interface Query { q: string; words: string[]; skills: Map<string, NamedSkills>; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+interface Query { q: string; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
 /** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
@@ -496,7 +521,8 @@ function readQuery(q: string): Query {
   const known = queries.find((x) => x.q === q);
   if (known) return known;
   // "Nurse jobs in Dallas" asks for a nurse and Dallas: the small words are in no listing's way.
-  const all = words(q);
+  const { rest, without } = takeWithout(q.replace(NEAR_ME, ' '));
+  const all = words(rest);
   const spanish = all.some((w) => englishFor(w));
   const said = all.filter((w) => !SMALL_WORDS.has(w) && !(spanish && SPANISH_SMALL.has(w)));
   const qw = withNames(said.length ? said : all);
@@ -513,12 +539,12 @@ function readQuery(q: string): Query {
     for (const name of currentSkillNames([text])) if (SKILL_KIND.has(name)) add(name, covered);
   };
   if (qw.length) {
-    const typed = q.toLowerCase().trim();
+    const typed = rest;
     for (const m of skillMentions(typed)) add(m.name, words(m.text));
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { q, words: qw, skills, found: new WeakMap() };
+  const read: Query = { q, words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, 1)];
   return read;
 }
@@ -538,7 +564,8 @@ function foundBy(j: Job, query: Query): string[] | typeof NOT_FOUND {
   return hit;
 }
 const BY_LISTING: string[] = [];
-function findIn(j: Job, { words: qw, skills }: Query): string[] | typeof NOT_FOUND {
+function findIn(j: Job, { words: qw, skills, without }: Query): string[] | typeof NOT_FOUND {
+  if (without.length && ruledOut(j, without)) return NOT_FOUND;
   if (qw.every((w) => inListing(j, w))) return BY_LISTING;
   const found = new Set<string>();
   for (const w of qw) {
@@ -557,7 +584,7 @@ function findIn(j: Job, { words: qw, skills }: Query): string[] | typeof NOT_FOU
 const queryOk = (j: Job, f: Filters, qw: string[]) => {
   if (!f.q) return true;
   // A query with no letters or digits ("🚀", "!!!") matches nothing, rather than everything.
-  if (!qw.length) return false;
+  if (!qw.length && !readQuery(f.q).without.length) return false;
   if (f.exact) return titleRank(j.title, f.q) >= 0;
   // Every word is in the listing, or names a skill the posting asks for.
   return foundBy(j, readQuery(f.q)) !== NOT_FOUND;
