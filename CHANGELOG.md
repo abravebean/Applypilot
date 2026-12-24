@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **My jobs tracks your applications**: "To do now" shows who to follow up with today, and the menu shows how many. Add jobs you applied to on other sites. After you press Apply and come back, one tap marks it applied.
 - **Apply kit**: one button on a job page gets your tailored resume, a short cover letter and your usual answers ready to copy.
 - **My answers**: type common answers once, then copy them with one tap. They stay in your browser.
 - **Quick apply filter**: only jobs whose form opens without making an account.

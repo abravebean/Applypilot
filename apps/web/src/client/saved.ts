@@ -2,8 +2,8 @@ import { trackedCsv } from '../export.ts';
 import { newApplyList } from '../apply-list.ts';
 import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, type IndexFile } from '../shared.ts';
 import { resultsOf } from '../history.ts';
-import { followUpNote, needsFollowUp, thankYouNote } from '../follow-up.ts';
-import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, type Tracked, type TrackState } from './local.ts';
+import { dueStep, followUpNote, needsFollowUp, nextStep, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
+import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const root = document.getElementById('saved-root')!;
@@ -16,18 +16,61 @@ const moved = document.createElement('p');
 moved.className = 'moved';
 moved.setAttribute('role', 'status');
 root.before(moved);
+/** A job applied to somewhere else goes on the same list. The form sits outside the list, so a redraw never clears it. */
+const add = document.createElement('details');
+add.className = 'add-job';
+add.innerHTML = `<summary class="btn ghost sm">+ Add a job from another site</summary><form>
+<label>Job title<input name="title" required maxlength="150" autocomplete="off"></label>
+<label>Company<input name="company" required maxlength="100" autocomplete="off"></label>
+<label>Link (optional)<input name="url" inputmode="url" maxlength="1000" autocomplete="off"></label>
+<label>Applied on<input name="day" type="date" required value="${esc(day)}"></label>
+<button class="btn solid sm" type="submit">Add</button><span class="small" role="status"></span></form>`;
+moved.before(add);
 let undo: { id: string; was: Tracked } | null = null;
 /** Skills the saved jobs ask for, once the job list has loaded (null until then). */
 let gaps: Array<[string, number]> | null = null;
 /** Saved jobs the job list no longer has, once every list file has loaded; empty until then, so none is marked by mistake. */
 let gone = new Set<string>();
 
+/** "Applied Dec 5 · follow up Dec 12": where it stands, and what comes next. */
+function when(t: Tracked): string {
+  const step = nextStep(t);
+  const next = step && step.on > day ? ` · ${step.kind === 'next' ? 'next step' : 'follow up'} ${shortDay(step.on, day)}` : '';
+  return `${LABEL[t.state]} ${shortDay(t.day, day)}${t.state === 'applied' && t.followed ? ` · followed up ${shortDay(t.followed, day)}` : ''}${next}`;
+}
+
+const followBtn = (id: string, t: Tracked) => `<button class="btn solid sm" data-follow="${esc(id)}" type="button" aria-label="Follow up on ${esc(t.job.title)}">Follow up</button>`;
+
+const TODO_SHOWN = 5;
+/** What to do now, on top: follow-ups a week after applying, and next steps whose day has come. */
+function todoHtml(all: Array<[string, Tracked]>): string {
+  const due = all.flatMap(([id, t]) => {
+    const step = dueStep(t, day);
+    return step ? [{ id, t, ...step }] : [];
+  });
+  if (!due.length) return '';
+  // Dates they set themselves come first, then the longest wait.
+  due.sort((a, b) => Number(a.kind === 'follow') - Number(b.kind === 'follow') || a.on.localeCompare(b.on));
+  const row = ({ id, t, on, kind }: (typeof due)[number]) => `<li data-todo="${esc(id)}"><span class="todo-what"><strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}<span class="muted small">${kind === 'follow' ? `Applied ${esc(shortDay(t.day, day))}, no reply yet` : `Next step ${esc(shortDay(on, day))}${t.notes ? `: ${esc(t.notes.length > 80 ? `${t.notes.slice(0, 80)}…` : t.notes)}` : ''}`}</span></span>${needsFollowUp(t, day) && !t.followed ? followBtn(id, t) : ''}<button class="btn ghost sm" data-done="${esc(id)}" type="button" aria-label="Done: ${esc(t.job.title)}">Done</button></li>`;
+  const more = due.slice(TODO_SHOWN);
+  return `<section class="card card-pad todo" aria-labelledby="todo-h"><p class="todo-h" id="todo-h">To do now <span class="n">${due.length}</span></p><ul>${due.slice(0, TODO_SHOWN).map(row).join('')}</ul>${
+    more.length ? `<details class="todo-more"${root.querySelector<HTMLDetailsElement>('.todo-more')?.open ? ' open' : ''}><summary>${more.length} more</summary><ul>${more.map(row).join('')}</ul></details>` : ''
+  }</section>`;
+}
+
+/** The job's page here, or for a job they added, the link they gave (if any). */
+function jobLink(id: string, t: Tracked, inner: string): string {
+  if (!t.job.own) return `<a href="${base}job/?id=${encodeURIComponent(id)}">${inner}</a>`;
+  const url = t.job.url ? safeUrl(t.job.url) : '#';
+  return url === '#' ? `<span class="own" tabindex="-1">${inner}</span>` : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
+}
+
 function item(id: string, t: Tracked): string {
   const next = NEXT[t.state];
-  return `<li data-li="${esc(id)}"><a href="${base}job/?id=${encodeURIComponent(id)}"><strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(t.job.location)}</span>` : ''}</a>
-<span class="muted small">${LABEL[t.state]} ${esc(t.day)}</span>
+  return `<li data-li="${esc(id)}">${jobLink(id, t, `<strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(t.job.location)}</span>` : ''}`)}
+<span class="muted small">${esc(when(t))}</span>
 ${t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
-${needsFollowUp(t, day) ? `<button class="btn solid sm" data-follow="${esc(id)}" type="button" aria-label="Follow up on ${esc(t.job.title)}">Follow up</button>` : ''}
+${needsFollowUp(t, day) && !t.followed && !dueStep(t, day) ? followBtn(id, t) : ''}
 ${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Thank-you note for ${esc(t.job.title)}">Thank-you note</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}
 ${next ? `<button class="btn ghost sm" data-move="${next[0]}" data-id="${esc(id)}" type="button">${next[1]}</button>` : ''}
@@ -63,9 +106,10 @@ function render() {
 }
 
 function draw() {
+  showDue(day);
   const all = Object.entries(getTracked()).sort((a, b) => b[1].day.localeCompare(a[1].day));
   // A note being written stays open, edits and all, when the list redraws around it.
-  const notes = [...root.querySelectorAll<HTMLElement>('.follow-box')].map((box) => ({ box, id: box.closest<HTMLElement>('[data-li]')!.dataset.li!, kind: box.dataset.kind! }));
+  const notes = [...root.querySelectorAll<HTMLElement>('.follow-box')].map((box) => ({ box, id: box.dataset.job!, kind: box.dataset.kind! }));
   if (!all.length) {
     root.innerHTML = `<p>Nothing saved yet. Open any job and press <strong>Save for later</strong> or <strong>Mark as applied</strong>. <a href="${base}">Browse jobs →</a></p>${restoreHtml()}`;
     return;
@@ -85,8 +129,8 @@ function draw() {
   const last = getBackupDay();
   const stale = all.length >= 3 && (!last || (Date.parse(day) - Date.parse(last)) / 86_400_000 > 14);
   root.innerHTML =
+    todoHtml(all) +
     (stale ? `<div class="callout backup-nudge"><b>Keep a copy.</b> This list is stored only in this browser: clearing browsing data deletes it. <button class="btn solid sm" data-backup type="button">Download a backup</button></div>` : '') +
-    `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up (file)</button> ${restoreHtml()}</p>` +
     `<p class="stages muted small">${(['saved', 'applied', 'interview', ...(at('offer').length ? (['offer'] as const) : [])] as const).map(count).join(' → ')}${at('closed').length ? ` · ${count('closed')}` : ''}</p>` +
     resultsHtml() +
     gapsHtml() +
@@ -94,9 +138,10 @@ function draw() {
     group('interview') +
     group('applied') +
     group('saved') +
-    group('closed');
+    group('closed') +
+    `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up (file)</button> ${restoreHtml()}</p>`;
   // Only while its button is still there: a follow-up belongs to an applied job, a thank-you to an interview.
-  for (const { box, id, kind } of notes) root.querySelector(`[data-li="${CSS.escape(id)}"] [data-${kind}]`)?.closest('li')!.append(box);
+  for (const { box, id, kind } of notes) root.querySelector(`[data-${kind}="${CSS.escape(id)}"]`)?.closest('li')!.append(box);
 }
 
 const restoreHtml = () => `<label class="btn ghost sm restore">Restore from backup<input type="file" accept="application/json,.json" data-restore hidden></label>`;
@@ -126,7 +171,7 @@ async function loadGaps() {
   const profile = getProfile();
   const all = getTracked();
   const ids = new Set(Object.keys(all));
-  const saved = [...ids].filter((id) => all[id]!.state === 'saved');
+  const saved = [...ids].filter((id) => all[id]!.state === 'saved' && !all[id]!.job.own);
   const wantsGaps = !!profile && ids.size >= 2;
   if (!saved.length && !wantsGaps) return;
   try {
@@ -163,7 +208,7 @@ function ics(id: string, t: Tracked): string {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ApplyPilot//My jobs//EN', 'BEGIN:VEVENT',
     `UID:${id}-${d}@applypilot`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     `DTSTART;VALUE=DATE:${d}`, `SUMMARY:${esc_(`Next step: ${t.job.title} at ${t.job.company}`)}`,
-    `DESCRIPTION:${esc_(`${t.notes ?? ''}\n${location.origin}${base}job/?id=${id}`)}`, 'END:VEVENT', 'END:VCALENDAR', '',
+    `DESCRIPTION:${esc_(`${t.notes ?? ''}\n${t.job.own ? (t.job.url ?? '') : `${location.origin}${base}job/?id=${id}`}`)}`, 'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');
 }
 
@@ -201,7 +246,7 @@ root.addEventListener('click', (e) => {
     const name = getResume()?.master.contact.name || getGoogle()?.name || '';
     const thanks = el.dataset.thanks !== undefined;
     const note = thanks ? thankYouNote(job.job, name) : followUpNote(job.job, job.day, name);
-    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-kind="${thanks ? 'thanks' : 'follow'}"><p class="small">${thanks ? 'Send it within a day of the interview. Fill in the line in [brackets], then copy.' : 'A short note can move you up the pile. Edit, then copy.'}</p><label class="sr" for="f-${esc(noteId)}">${thanks ? 'Thank-you note' : 'Follow-up note'}</label><textarea id="f-${esc(noteId)}" rows="${thanks ? 11 : 9}">${esc(note)}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
+    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${thanks ? 'thanks' : 'follow'}"><p class="small">${thanks ? 'Send it within a day of the interview. Fill in the line in [brackets], then copy.' : 'A short note can move you up the pile. Edit, then copy.'}</p><label class="sr" for="f-${esc(noteId)}">${thanks ? 'Thank-you note' : 'Follow-up note'}</label><textarea id="f-${esc(noteId)}" rows="${thanks ? 11 : 9}">${esc(note)}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
     li.querySelector<HTMLTextAreaElement>('.follow-box textarea')!.focus();
   }
   if (el.dataset.copyFollow !== undefined) {
@@ -211,6 +256,14 @@ root.addEventListener('click', (e) => {
     if (!navigator.clipboard) status.textContent = 'Press Ctrl+C (or ⌘C) to copy.';
   }
   if (icsId && t[icsId]?.next) save(`applypilot-${icsId}.ics`, ics(icsId, t[icsId]!), 'text/calendar');
+  const doneId = el.dataset.done;
+  if (doneId && t[doneId]) {
+    setTracked(doneId, stepDone(t[doneId]!, day));
+    say('Done.', doneId, t[doneId]!);
+    render();
+    // On to the next thing to do, or Undo when that was the last.
+    (root.querySelector<HTMLElement>('[data-done]') ?? moved.querySelector<HTMLElement>('[data-undo]'))?.focus({ preventScroll: true });
+  }
   if (remove && t[remove]) {
     setTracked(remove, null);
     say(`Removed ${esc(t[remove]!.job.title)}.`, remove, t[remove]!);
@@ -240,7 +293,7 @@ root.addEventListener('click', (e) => {
 });
 /** Keeps the keyboard with the job that just moved, or on Undo when its row is gone or folded away. The page doesn't jump. */
 function focusJob(id?: string) {
-  const a = id ? root.querySelector<HTMLElement>(`[data-li="${CSS.escape(id)}"] > a`) : null;
+  const a = id ? root.querySelector<HTMLElement>(`[data-li="${CSS.escape(id)}"] > :is(a, .own)`) : null;
   // A closed <details> still gives its links a layout parent, so ask the fold itself.
   (a && !a.closest('details:not([open])') ? a : moved.querySelector<HTMLElement>('[data-undo]'))?.focus({ preventScroll: true });
 }
@@ -255,6 +308,26 @@ moved.addEventListener('click', (e) => {
   setTracked(id, undo.was);
   undo = null;
   moved.textContent = 'Put back.';
+  render();
+  focusJob(id);
+});
+add.querySelector('form')!.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.target as HTMLFormElement;
+  const status = form.querySelector('[role="status"]')!;
+  const data = new FormData(form);
+  const get = (k: string) => String(data.get(k) ?? '').trim();
+  const [title, company, link, applied] = [get('title'), get('company'), get('url'), get('day')];
+  if (!title || !company) return void (status.textContent = 'Add the job title and company.');
+  const url = !link ? undefined : /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? link.replace(/^http:/i, 'https:') : `https://${link}`;
+  if (url && (safeUrl(url) === '#' || !URL.canParse(url))) return void (status.textContent = 'That link doesn’t look right.');
+  const id = `my${[...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join('')}`;
+  if (!setTracked(id, { state: 'applied', day: applied, applied, job: { id, title, company, location: '', ...(url ? { url } : {}), own: true } })) return void (status.textContent = 'This browser isn’t letting the site save anything.');
+  form.reset();
+  status.textContent = '';
+  add.open = false;
+  undo = null;
+  moved.textContent = `Added ${title}.`;
   render();
   focusJob(id);
 });

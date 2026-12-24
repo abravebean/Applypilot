@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { glassdoorInterviewUrl, interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
-import { daysSince, followUpNote, needsFollowUp, referralNote, thankYouNote } from '../src/follow-up.ts';
+import { daysSince, dueStep, followUpNote, needsFollowUp, nextStep, referralNote, shortDay, stepDone, thankYouNote } from '../src/follow-up.ts';
 
 const master: MasterResume = {
   contact: { name: 'Sam Rivera', location: 'Austin, TX', phone: '', email: '' },
@@ -84,6 +84,41 @@ describe('follow-up nudge', () => {
     expect(note).toContain('the Barista position at Bean Cafe on December 3');
     expect(note.endsWith('Sam Rivera')).toBe(true);
     expect(followUpNote({ title: 'A', company: 'B' }, '2026-12-03', ' ')).toMatch(/\[Your name\]$/);
+  });
+});
+
+describe('what to do next, and when', () => {
+  const applied = { state: 'applied', day: '2026-12-05' };
+
+  it('one follow-up, a week after applying, that stops asking after a month', () => {
+    expect(nextStep(applied)).toEqual({ on: '2026-12-12', kind: 'follow' });
+    expect(dueStep(applied, '2026-12-11')).toBeNull();
+    expect(dueStep(applied, '2026-12-12')).toEqual({ on: '2026-12-12', kind: 'follow' });
+    expect(dueStep(applied, '2027-01-04')).not.toBeNull();
+    expect(dueStep(applied, '2027-01-05')).toBeNull();
+    expect(nextStep({ state: 'saved', day: '2026-12-05' })).toBeNull();
+    expect(nextStep({ state: 'applied', day: 'broken' })).toBeNull();
+  });
+
+  it('a date they set wins, at any stage but "Not selected"', () => {
+    expect(dueStep({ ...applied, next: '2026-12-20' }, '2026-12-15')).toBeNull();
+    expect(dueStep({ ...applied, next: '2026-12-07' }, '2026-12-07')).toEqual({ on: '2026-12-07', kind: 'next' });
+    expect(dueStep({ state: 'interview', day: '2026-12-05', next: '2026-12-07' }, '2026-12-08')?.kind).toBe('next');
+    expect(dueStep({ state: 'closed', day: '2026-12-05', next: '2026-12-07' }, '2026-12-08')).toBeNull();
+  });
+
+  it('done: an early step leaves the weekly follow-up for later; from a week on it is the follow-up', () => {
+    const early = stepDone({ ...applied, next: '2026-12-07' }, '2026-12-07');
+    expect(nextStep(early)).toEqual({ on: '2026-12-12', kind: 'follow' });
+    const late = stepDone(applied, '2026-12-14');
+    expect(late).toMatchObject({ followed: '2026-12-14' });
+    expect(nextStep(late)).toBeNull();
+  });
+
+  it('says the year only when it is another one', () => {
+    expect(shortDay('2026-12-05', '2026-12-24')).toBe('Dec 5');
+    expect(shortDay('2025-12-05', '2026-12-24')).toBe('Dec 5, 2025');
+    expect(shortDay('broken', '2026-12-24')).toBe('broken');
   });
 });
 
