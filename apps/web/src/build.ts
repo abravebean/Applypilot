@@ -137,6 +137,7 @@ writeFileSync(
   JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID }),
 );
 const typicalOf = typicalPay(jobs);
+const OLD_EXTENSION_FILLS: ReadonlySet<string> = new Set(['greenhouse', 'lever', 'ashby']);
 const packs = new Map<string, IndexedJob[]>();
 for (const j of indexed) {
   const file = packOf(j.id);
@@ -149,8 +150,9 @@ for (const [file, pack] of packs) {
     const job = jobOf.get(j.id)!;
     const typical = typicalOf(job);
     const text = JSON.stringify({ ...job, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
-    // Auto-Apply-Bot still reads one file per US job; these go once it reads the packs (they are most of the site's size).
-    if (job.country !== 'intl') writeFileSync(join(out, 'd', `${j.id}.json`), text);
+    // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
+    // fill a form on the three systems it knows. All of these go once a newer version is in the store.
+    if (job.country !== 'intl' && (OLD_EXTENSION_FILLS.has(j.ats) || isNewest(job, today, newest))) writeFileSync(join(out, 'd', `${j.id}.json`), text);
     return `${JSON.stringify(j.id)}:${text}`;
   });
   writeFileSync(join(out, file), gzipSync(`{${files.join(',')}}`));
