@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apply - Workday, all pages (made up)</title></head><body>
+<!-- Made up after Workday's markup: one address, each page drawn anew after "Save and Continue". -->
+<header><input type="search" placeholder="Search for jobs"><button aria-haspopup="listbox" type="button" aria-label="Language English">English</button></header>
+<main id="main"></main>
+<footer><form><label for="nl">Email for job alerts *</label><input id="nl" type="email" required><button>Subscribe</button></form></footer>
+<script>
+const text = (id, label, req = true) => `<div data-automation-id="formField-${id}"><label for="${id}">${label}${req ? '<abbr>*</abbr>' : ''}</label><input id="${id}" name="${id}" ${req ? 'aria-required="true"' : ''}></div>`;
+const list = (id, label, options) => `<div data-automation-id="formField-${id}"><fieldset><legend>${label}<abbr>*</abbr></legend><button aria-haspopup="listbox" type="button" id="${id}" aria-label="${label} Select One Required" data-list="Select One|${options}">Select One</button></fieldset></div>`;
+const PAGES = [
+  ['Create Account', () => `<label for="acc">Email Address*</label><input id="acc" type="text" required><label for="pw">Password*</label><input id="pw" type="password" required>`, 'Create Account'],
+  ['My Information', () => text('fn', 'Given Name(s)') + text('ln', 'Family Name') + list('st', 'State', 'Colorado|Texas')],
+  ['My Experience', () => `<div role="group" aria-labelledby="Resume-section"><h3 id="Resume-section">Resume/CV</h3><div data-automation-id="file-upload-drop-zone"><label for="cv">Upload a file</label><input id="cv" type="file" data-automation-id="file-upload-input-ref"></div><div id="up"></div></div>` + text('site', 'LinkedIn', false)],
+  ['Application Questions', () => list('q1', 'Are you legally authorized to work in the United States?', 'Yes|No') + list('q2', 'What is your favorite bird?', 'Owl|Wren')],
+  ['Voluntary Disclosures', () => list('gender', 'Gender', 'Female|Male|I do not wish to answer')],
+  ['Self Identify', () => text('selfName', 'Name') + `<div data-automation-id="formField-dateSignedOn"><label>Date<abbr>*</abbr></label><input id="m" data-automation-id="dateSectionMonth-input" role="spinbutton" aria-label="Month"><input id="d" data-automation-id="dateSectionDay-input" role="spinbutton" aria-label="Day"><input id="y" data-automation-id="dateSectionYear-input" role="spinbutton" aria-label="Year"></div>`],
+  ['Review', () => `<p>Check what you entered.</p>`, 'Submit'],
+];
+const saved = (window.saved = []);
+let at = Number(new URLSearchParams(location.search).get('at') ?? 1);
+const values = {};
+const keep = () => { const v = {}; for (const e of main.querySelectorAll('input:not([type=file]), [data-list]')) if (e.id) values[e.id] = v[e.id] = e.tagName === 'BUTTON' ? e.textContent : e.value; saved[at] = v; };
+function draw() {
+  main.innerHTML = '<p>Loading</p>';
+  setTimeout(() => {
+    const [name, body, button = 'Save and Continue'] = PAGES[at];
+    main.innerHTML = `<div data-automation-id="progressBarActiveStep">${name}</div><h2>${name}</h2>${body()}<button type="button" id="back">Back</button><button type="button" id="next" data-automation-id="pageFooterNextButton">${button}</button>`;
+    for (const [id, v] of Object.entries(values)) { const e = document.getElementById(id); if (e) e.tagName === 'BUTTON' ? (e.textContent = v) : (e.value = v); }
+    if (window.uploads?.length && at === 2) up.textContent = window.uploads.join();
+    next.onclick = () => { keep(); if (button === 'Submit') { document.body.dataset.submitted = '1'; return; } at++; draw(); };
+    back.onclick = () => { keep(); at--; draw(); };
+    if (at === 2) cv.onchange = () => { (window.uploads ??= []).push(cv.files[0].name); up.textContent = cv.files[0].name; cv.value = ''; };
+  }, 250);
+}
+document.addEventListener('mousedown', (e) => {
+  const b = e.target.closest?.('[data-list]');
+  if (!b) return;
+  document.querySelector('[role=listbox]')?.remove();
+  const ul = document.createElement('ul');
+  ul.setAttribute('role', 'listbox');
+  ul.onkeydown = (k) => { if (k.key === 'Escape') ul.remove(); };
+  for (const t of b.dataset.list.split('|')) { const o = document.createElement('li'); o.setAttribute('role', 'option'); o.textContent = t; o.onclick = () => { b.textContent = t; ul.remove(); }; ul.append(o); }
+  document.body.append(ul);
+});
+draw();
+</script><script src="_guard.js"></script></body></html>

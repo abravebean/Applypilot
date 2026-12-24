@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fill does long forms page by page**: on Workday and other forms with several pages, press Fill once. Each time you press Next, the new page is filled too. You still sign in, press Next and press Submit.
 - **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.
 - **Hands-on jobs in their town**: foremen, arborists and repair technicians no longer say "Remote".
 - **US means US**: jobs in São Paulo, Toronto or Singapore that were labeled "Remote (United States)" left the US list.
