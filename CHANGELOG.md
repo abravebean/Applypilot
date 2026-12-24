@@ -6,6 +6,7 @@ What changed for people using ApplyPilot, newest first.
 
 - **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.
 - **Searches do what they say**: "part time jobs", "$20 an hour" and "nurse near Dallas" use the filters when that finds more; one press goes back to your words. "Driver no CDL" leaves out jobs that need a CDL. "Package handler" and "hotel front desk" find what employers call them.
+- **The first page shows a real mix of jobs**, not tech companies from A to Z.
 - **Nightly updates keep going out as the job list grows**: the site stays under its host's size limit.
 - **One match score per job**: the job fit report shows the same number as the job's page, and says so plainly when most of what a job asks for isn't on your resume.
 - **Your skills list is truer**: "looking for warehouse work" no longer counts as a warehouse skill, and certificates aren't labeled "Added by you".
