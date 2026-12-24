@@ -108,3 +108,5 @@ LIVE_URL=https://applypilot.kevinvtran.dev npx vitest run -c vitest.live.config.
   attribute. Fixed site-wide with `[hidden] { display: none !important }`.
 - Filter counts and company counts were below the 4.5:1 contrast minimum.
 - Pressing Save or "I applied" with the keyboard lost focus (the buttons were redrawn); focus now returns.
+| Search engines | every sitemap address is a page that exists, names itself and may be indexed; companies with 3+ jobs have a page with facts, newest jobs and breadcrumbs; job pages link to it and keep their page from build to build; the 404 page explains a closed job | `search-pages.test.ts` |
+| Data-saving phones | a small or data-saving phone opens the home page without the older jobs; they come at the first filter or “Show all”; a link with a search gets them at once | `ui/saves-data` |
