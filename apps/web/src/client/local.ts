@@ -12,7 +12,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -135,6 +135,10 @@ export const setHiddenCompanies = (c: string[]) => write(KEYS.hidden, [...new Se
 /** Jobs the visitor marked "Not for me" (newest last, capped). */
 export const getHiddenJobs = (): string[] => read<string[]>(KEYS.hiddenJobs) ?? [];
 export const setHiddenJobs = (ids: string[]) => write(KEYS.hiddenJobs, [...new Set(ids)].slice(-3000));
+/** Resume check fixes the person skipped (`tipKey`), so the next ones show instead. */
+export const getTipsOff = (): string[] => read<string[]>(KEYS.tipsOff) ?? [];
+export const setTipsOff = (t: string[]) => write(KEYS.tipsOff, [...new Set(t)].slice(-100));
+
 /** Kinds of job (roleOf) the visitor doesn't want to see. */
 export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
 export const setHiddenRoles = (r: string[]) => write(KEYS.hiddenRoles, [...new Set(r)].slice(-300));
@@ -175,7 +179,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words'].includes(k)) out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words', 'tipsOff'].includes(k)) out[k] = read(key);
   return out;
 }
 /**
