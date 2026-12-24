@@ -1,19 +1,11 @@
-# Every night: read the public job boards, rebuild the jobs site, publish it on GitHub Pages.
+# Builds the jobs site from the boards crawl.yml last read, and publishes it on GitHub Pages: after every crawl and every push.
 # Free on a public repository (Actions minutes and Pages cost nothing there).
 # One-time setup: DEPLOY.md
 name: Jobs site
 
 on:
-  schedule:
-    - cron: '17 9 * * *' # 09:17 UTC (2:17 a.m. Mountain), off the top of the hour when Actions is busiest
-  workflow_dispatch:
+  workflow_dispatch: # crawl.yml starts this when it has read the boards
     inputs:
-      budget:
-        description: Minutes the crawler may spend reading boards
-        default: '150'
-      only:
-        description: Read only one board system (greenhouse, lever, ashby, workable, workday); empty for all
-        default: ''
       force:
         description: Publish even if the job count dropped by more than 30%
         type: boolean
@@ -30,7 +22,7 @@ permissions:
 concurrency:
   group: jobs-site
   cancel-in-progress: false
-  # Every waiting run keeps its place. By default a new push would cancel a nightly crawl waiting its turn.
+  # Every waiting run keeps its place. By default a new push would cancel a crawl's build waiting its turn.
   queue: max
 
 env:
@@ -38,7 +30,7 @@ env:
   STATE: ${{ github.workspace }}/.crawl-state
 
 jobs:
-  # Pushes that waited together: only the newest one builds. A crawl always runs.
+  # Pushes that waited together: only the newest one builds. A crawl's build always runs.
   newest:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -59,11 +51,11 @@ jobs:
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
-  crawl-build-deploy:
+  build-deploy:
     needs: newest
     if: needs.newest.outputs.build == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 90
     environment:
       name: github-pages
       url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
@@ -115,8 +107,7 @@ jobs:
           npm test -w @applypilot/crawler
           npm test -w @applypilot/web
 
-      # The crawler's memory between nights (first-seen dates, failing boards, robots.txt) lives in the
-      # Actions cache: free, private to this repository, never published.
+      # What the last crawl read (see crawl.yml).
       - name: Restore crawl state
         id: restore
         uses: actions/cache/restore@v4
@@ -124,61 +115,11 @@ jobs:
           path: .crawl-state
           key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: crawl-state-
-
-      - name: Refresh the company list (Mondays, or when there is none yet; other nights only adds newly committed companies)
-        run: |
-          mkdir -p "$STATE"
-          if [ "$(date -u +%u)" = "1" ] || [ ! -f "$STATE/seeds.json" ]; then
-            node apps/crawler/scripts/update-seeds.ts --out "$STATE/seeds.json"
-          else
-            # No downloads: merges seeds/companies.json and the catalog into the saved list.
-            node apps/crawler/scripts/update-seeds.ts --from-dir "$(mktemp -d)" --out "$STATE/seeds.json"
-          fi
-
-      - name: Backfill boards for a newly added job system from Common Crawl (once per system)
-        # When a system the crawler reads (say Breezy HR or Personio) has no boards yet, read Common Crawl's newest
-        # crawls for its board addresses and add them. A marker in the crawl state stops it repeating every night.
-        continue-on-error: true
-        timeout-minutes: 45
-        run: node apps/crawler/scripts/update-seeds.ts --backfill-missing 6 --marker "$STATE/cc-backfill.json" --out "$STATE/seeds.json"
-
-      - name: Note a missing crawl state
+      - name: Stop without a crawl state
         if: steps.restore.outputs.cache-matched-key == ''
-        run: echo "::warning::No saved crawl state; starting fresh (first run, or the cache expired). Posting dates fill in over the next nights."
-
-      - name: Read job boards
-        id: crawl
-        # Pushes rebuild the site from saved state without crawling again.
-        if: github.event_name != 'push'
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
-          BUDGET: ${{ github.event.inputs.budget }}
-          ONLY: ${{ github.event.inputs.only }}
         run: |
-          budget="${BUDGET:-150}"
-          case "$budget" in ''|*[!0-9]*) echo "budget must be a whole number of minutes"; exit 1;; esac
-          only=()
-          case "$ONLY" in '') ;; greenhouse|lever|ashby|workable|workday) only=(--only "$ONLY");; *) echo "unknown board system: $ONLY"; exit 1;; esac
-          node apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget" "${only[@]}"
-
-      - name: Save company logos
-        # Once per company, from its own Greenhouse/Lever/Ashby board page; kept in the crawl state and shrunk to
-        # 64 px thumbnails. A failure here never blocks the site: companies without a logo show their initials.
-        if: steps.crawl.outcome == 'success'
-        continue-on-error: true
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
-        run: |
-          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick >/dev/null)
-          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 10
-
-      - name: Save crawl state
-        # Saved even if a later step fails, but only when this run crawled (pushes change nothing).
-        if: always() && steps.crawl.outcome != 'skipped' && steps.crawl.outcome != ''
-        uses: actions/cache/save@v4
-        with:
-          path: .crawl-state
-          key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
+          echo "::error::No saved crawl state to build from: run the Crawl workflow first. The live site stays."
+          exit 1
 
       - id: pages
         uses: actions/configure-pages@v5

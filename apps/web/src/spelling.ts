@@ -3,7 +3,7 @@
  * the listed job titles and companies, so what is offered is always something the list has. Worked out in the page.
  */
 
-const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}+#]+/u).filter(Boolean);
+const wordsOf = (text: string) => text.toLowerCase().replace(/(?<=\p{L})['’](?=\p{L})/gu, '').split(/[^\p{L}\p{N}+#]+/u).filter(Boolean);
 
 /** Counts a title's words into the dictionary. */
 export function learnWords(seen: Map<string, number>, text: string): void {

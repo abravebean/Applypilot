@@ -341,7 +341,10 @@ export const daysAgo = (posted: string, today: string) => (posted ? Math.max(0, 
 
 /** Lower-case words of a query; a job matches when every word is in its title, company, location or the skills it asks for. */
 // Letters and digits in any script, so "日本語" or "café" is searched for, not dropped.
-const words = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+(?!net$)|\.+$/g, '')).filter((w) => w.length > 0);
+// An apostrophe joins ("Macy's" is "macys", as people type it), and so does "&" between a letter or two: apart, the "h" and
+// the "m" of "H&M" begin a word in most listings.
+const joined = (q: string) => (/['’‘&]/.test(q) ? q.replace(/(?<=\p{L})['’‘](?=\p{L})/gu, '').replace(/(?<![\p{L}\p{N}])(\p{L}{1,2})&(?=\p{L}{1,2}(?![\p{L}\p{N}]))/gu, '$1and') : q);
+const words = (q: string) => joined(q.toLowerCase()).split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+(?!net$)|\.+$/g, '')).filter((w) => w.length > 0);
 /** "$23/hr" is pay, not the HR department. */
 const HOURLY = /(?:\/|\bper )\s?hrs?\b|\d\s?hrs?\b/gi;
 /**
@@ -511,7 +514,17 @@ const ruledOut = (j: Job, without: Without[]): boolean =>
     return text.includes(` ${said} `) || j.skills.some((s) => skills.has(s));
   });
 type NamedSkills = { named: Set<string>; including: Set<string> };
-interface Query { q: string; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+/** Words around an employer's name in a search ("jobs at Target", "Hilton careers"), and what its full name adds to it. */
+const AROUND_NAME = new Set(['career', 'careers', 'employment', 'hiring', 'work', 'working']);
+const COMPANY_ENDING = /(?:[\s,]+(?:inc|llc|llp|ltd|corp|corporation|co|company|companies|plc|pllc|lp|p\.?a|p\.?c)\.?)+$/i;
+/** An employer's name as one word: "Sherwin-Williams", "sherwin williams" and "The Home Depot, Inc." read the way each is typed. */
+const asOne = (ws: readonly string[]) => ws.filter((w) => !SMALL_WORDS.has(w)).join('');
+export const employerKey = memo((company: string): string => asOne(words(company.replace(COMPANY_ENDING, ''))));
+/** A search or a big employer's name, as one word, without "jobs at" and the like. */
+export const nameKey = (text: string): string => asOne(words(text.replace(COMPANY_ENDING, '')).filter((w) => !AROUND_NAME.has(w)));
+/** The search is this job's employer's name, however either is written. */
+const isEmployer = (j: Job, query: Query): boolean => query.employer !== '' && employerKey(j.company) === query.employer;
+interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
 /** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
@@ -543,7 +556,7 @@ function readQuery(q: string): Query {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { q, words: qw, skills, without, found: new WeakMap() };
+  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, 1)];
   return read;
 }
@@ -563,19 +576,22 @@ function foundBy(j: Job, query: Query): string[] | typeof NOT_FOUND {
   return hit;
 }
 const BY_LISTING: string[] = [];
-function findIn(j: Job, { words: qw, skills, without }: Query): string[] | typeof NOT_FOUND {
+function findIn(j: Job, query: Query): string[] | typeof NOT_FOUND {
+  const { words: qw, skills, without } = query;
   if (without.length && ruledOut(j, without)) return NOT_FOUND;
-  if (qw.every((w) => inListing(j, w))) return BY_LISTING;
+  // A letter on its own, once more is typed after it, is a whole word: "t-mobile" is not "Territory Manager, Mobile, AL".
+  const has = (w: string, i: number) => (w.length === 1 && i < qw.length - 1 && /\p{L}/u.test(w) ? haystack(j).text.includes(` ${w} `) : inListing(j, w));
+  if (isEmployer(j, query) || qw.every(has)) return BY_LISTING;
   const found = new Set<string>();
-  for (const w of qw) {
-    if (inListing(j, w)) continue;
+  for (const [i, w] of qw.entries()) {
+    if (has(w, i)) continue;
     const hit = skills.get(w);
     if (!hit) return NOT_FOUND;
     // The skill the search names when the posting asks for it; otherwise one that includes it.
     const named = j.skills.filter((s) => hit.named.has(s));
-    const has = named.length ? named : j.skills.filter((s) => hit.including.has(s));
-    if (!has.length) return NOT_FOUND;
-    for (const s of has) found.add(s);
+    const asked = named.length ? named : j.skills.filter((s) => hit.including.has(s));
+    if (!asked.length) return NOT_FOUND;
+    for (const s of asked) found.add(s);
   }
   return [...found];
 }
@@ -845,6 +861,8 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
 
 /** Relevance a company's 2nd, 3rd … job gives up, so results mix companies. */
 export const COMPANY_REPEAT_PENALTY = 0.12;
+/** What a search for an employer by name gives its own jobs: more than all their repeats take away. */
+const EMPLOYER_FIRST = 10_000;
 
 interface Ranked { j: Job; s: number; day: number }
 /**
@@ -860,7 +878,22 @@ const byScore = (list: readonly Job[], score: (j: Job) => number): Ranked[] =>
     .map((j) => ({ j, s: score(j), day: dayNum(j.posted) })) // the day as a number: undated is -1, so last
     .sort(highest);
 /** The usual order takes two sorts, so a long first list can pause between them: rank, then spread. */
-export const rank = (jobs: readonly Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Ranked[] => byScore(jobs, (j) => relevance(j, f, today, matchOf?.(j)));
+export function rank(jobs: readonly Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Ranked[] {
+  const first = employerFirst(jobs, f);
+  return byScore(jobs, (j) => relevance(j, f, today, matchOf?.(j)) + (first?.(j) ? EMPLOYER_FIRST : 0));
+}
+/**
+ * "Target" asks for jobs at Target, not for a "Target Marketing Manager": whether a job is the named employer's own. Null when
+ * no employer listed has the name, or it is also a word many more titles use ("Clerk" and "Engine" are companies too).
+ */
+function employerFirst(jobs: readonly Job[], f: Filters): ((j: Job) => boolean) | null {
+  const query = f.q && !f.exact ? readQuery(f.q) : null;
+  if (!query?.employer) return null;
+  let own = 0;
+  let titles = 0;
+  for (const j of jobs) if (isEmployer(j, query)) own++; else if (query.words.every((w) => inTitle(j, w) === 1)) titles++;
+  return own > 0 && own >= titles ? (j) => isEmployer(j, query) : null;
+}
 /**
  * Spreads companies out: each further job from the same company drops a little, so one company with forty fresh
  * postings doesn't fill the first page. Filtering to one company is unaffected (same drop for all).
