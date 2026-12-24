@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameCompanies, nameInText, tidyCompany } from '../src/company.ts';
+import { nameCompanies, nameInText, notPublic, tidyCompany } from '../src/company.ts';
 
 describe('employer names', () => {
   it('drops the words that name the board, not the employer', () => {
@@ -60,4 +60,47 @@ describe('employer names', () => {
     expect(named.map((j) => j.company)).toEqual(['Mainspring Energy', 'Mainspring Energy', 'Oak Diner']);
     expect(named[2]).toBe(jobs[2]);
   });
+});
+
+describe('boards that are not for the public', () => {
+  it.each([
+    'Internal Job Board',
+    'Home Chef (Internal Employees)',
+    'Coupang Internal',
+    'UMT - Internal',
+    'SanMar-Internal',
+    'Welcome to the Tarsanet Internal Career Center!',
+    'Vital Farms - Current Crew Members',
+    'Referral Board',
+    'MDB General Referrals',
+    'Dutchie (Referral Application)',
+    'GiveDirectly [Private]',
+    'Private Job Board',
+    'Z. Do Not Use',
+    'Levo API Test',
+  ])('%s', (name) => expect(notPublic(name)).toBe(true));
+  it.each([
+    'Internal Medicine Associates',
+    'Boston Internal Medicine',
+    'Institute of Internal Auditors',
+    'Private Health Management',
+    'Audax Private Equity',
+    'Referral MD',
+    'UMB Staff',
+    'Test Incorporated Limited',
+    'Current Advisors',
+    'Demo Hospital Group',
+    'SanMar - External',
+    'Rubrik Job Board',
+  ])('%s is a real employer', (name) => expect(notPublic(name)).toBe(false));
+  it('reads the address too', () => {
+    expect(notPublic('Jealsa', 'jealsa-demo')).toBe(true);
+    expect(notPublic('Coupang', 'coupanginternal')).toBe(true);
+    expect(notPublic('Democracy Works', 'democracyworks')).toBe(false);
+  });
+});
+
+it('a board named for a town or a page gets the employer its postings name', () => {
+  expect(tidyCompany('Dyersburg, TN', 'dyersburg')).toBe('Newly Weds Foods');
+  expect(tidyCompany('Dyersburg, TN', 'cityofdyersburg')).toBe('Dyersburg, TN');
 });
