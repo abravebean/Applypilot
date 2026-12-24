@@ -6,6 +6,7 @@ What changed for people using ApplyPilot, newest first.
 
 - **Plainly typed resumes read right**: with no bullet marks, something you did ("Led 25 staff") no longer shows up as your next employer, "Cashier Example Mart" is a job and an employer, and a diploma under your jobs is education, not a job.
 - **Your name without the license letters**: "Maria Lopez RN" fills forms and letters as Maria Lopez. "RN" stays on the resume, right under your name.
+- **Fill does long forms page by page**: on Workday and other forms with several pages, press Fill once. Each time you press Next, the new page is filled too. You still sign in, press Next and press Submit.
 - **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
 - **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.
 - **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.

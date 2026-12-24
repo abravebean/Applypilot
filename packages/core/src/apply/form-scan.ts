@@ -208,6 +208,8 @@ export function scanForm(): ScannedField[] {
     const type = el instanceof HTMLSelectElement ? 'select' : el instanceof HTMLTextAreaElement ? 'textarea' : (el.type || 'text').toLowerCase();
     if (['hidden', 'submit', 'button', 'image', 'reset', 'search', 'password'].includes(type)) continue;
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && !visible(el)) continue;
+    // On a page of the form that isn't showing yet. (A styled box is hidden too, but its words are not.)
+    if ((type === 'radio' || type === 'checkbox') && !el.parentElement?.getClientRects().length && ![...(el.labels ?? [])].some((l) => l.getClientRects().length) && !yesNoButtons(el as HTMLInputElement)) continue;
     // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && (!clean(labelFor(el as HTMLElement)) || el.tabIndex < 0)) continue;
 

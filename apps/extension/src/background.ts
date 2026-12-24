@@ -6,6 +6,8 @@ import { fillPayload, MADE_KEY, type MadeResume } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
 import { syncJobSites } from './sites.ts';
+import { follow, followed, stopFollowing } from './following.ts';
+import type { FillNow } from './content/filler.ts';
 import { chromeKV, KEYS } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
@@ -48,7 +50,7 @@ chrome.permissions.onRemoved.addListener(() => void syncJobSites());
 if (DEV) watchForNewBuild();
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; page?: string }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; page?: string; attached?: boolean }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
   if (msg.type === 'ap-site-fill') {
@@ -73,6 +75,20 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
       .then(reply, () => reply({ ok: false, reason: 'setup' }));
     return true;
   }
+  // Forms with several pages: which tab's application they pressed Fill on, so its next page is filled too.
+  const from = sender.tab.id;
+  if (msg.type === 'ap-follow' && typeof msg.url === 'string' && from !== undefined) {
+    void follow(from, { url: msg.url, attached: msg.attached === true });
+    return false;
+  }
+  if (msg.type === 'ap-unfollow' && from !== undefined) {
+    void stopFollowing(from);
+    return false;
+  }
+  if (msg.type === 'ap-following' && typeof msg.url === 'string' && from !== undefined) {
+    followed(from, msg.url).then(reply, () => reply(null));
+    return true;
+  }
   if (msg.type === 'ap-applied' && typeof msg.jobId === 'string') {
     markApplied(chromeKV, msg.jobId).then(
       () => reply({ ok: true }),
@@ -95,3 +111,16 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
   if (msg.type === 'ap-open-setup') void openApp(msg.page === 'answers' ? '#/settings' : '#/setup');
   return false;
 });
+
+// A followed form whose next page is a new document, on a site reached from the toolbar popup: Chrome still lets the
+// filler onto the same site in that tab. Anywhere else this is refused, and nothing happens.
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status !== 'complete') return;
+  void (async () => {
+    if (!(await followed(tabId))) return;
+    const target = { tabId };
+    const [r] = await chrome.scripting.executeScript({ target, func: () => typeof (globalThis as typeof globalThis & { applypilotFill?: FillNow }).applypilotFill });
+    if (r?.result === 'undefined') await chrome.scripting.executeScript({ target, files: ['content/filler.js'] });
+  })().catch(() => undefined);
+});
+chrome.tabs.onRemoved.addListener((tabId) => void stopFollowing(tabId));

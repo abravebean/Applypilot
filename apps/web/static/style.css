@@ -1110,6 +1110,15 @@ body:not(.simple) .not-sure { display: none; }
 .answers-status:not(:empty) { padding: 6px 12px; background: var(--ok-soft); }
 .step-bar { position: sticky; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 16px auto 8px; padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 18px rgba(17, 24, 39, .16); font-size: 14px; }
 .step-bar[hidden] { display: none; }
+.send-list { display: none; }
+@media (pointer: coarse), (max-width: 640px) { .send-list { display: inline-flex; } }
+.start-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.start-list:not(:has([data-start-list])) { margin: 0; }
+@media (max-width: 640px) { .step-bar.picked { gap: 8px; padding: 8px 10px; } .step-bar.picked .btn { padding: 0 11px; } }
+.step-bar [data-sent]:empty { display: none; }
+.incoming { margin-bottom: 12px; }
+.incoming p { margin: 0; }
+.incoming ul { max-height: 240px; margin: 8px 0 12px; padding-left: 20px; overflow-y: auto; }
 @media (max-width: 640px) { .kit { scroll-margin-top: 112px; } .step-bar .btn { min-height: 44px; } }
 
 /* My jobs: what to do now, and adding a job from elsewhere */

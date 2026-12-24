@@ -122,3 +122,24 @@ export async function fillWorkHistory(master: Pick<MasterResume, 'experience'>):
   }
   return report;
 }
+
+/** The date beside the name on Workday's disability form: the day it is filled in. */
+export const SIGNED_ON = '[data-automation-id="formField-dateSignedOn"]';
+export function signToday(report: WorkHistoryReport): void {
+  const block = document.querySelector(SIGNED_ON);
+  if (!block || !block.getClientRects().length) return;
+  const parts = [...block.querySelectorAll<HTMLInputElement>('input[data-automation-id^="dateSection"]')];
+  if (!parts.length || parts.some((p) => p.value.trim())) return; // they wrote it already
+  const now = new Date();
+  const want: Record<string, number> = { Month: now.getMonth() + 1, Day: now.getDate(), Year: now.getFullYear() };
+  for (const p of parts) {
+    const value = want[p.dataset['automationId']!.replace(/^dateSection|-input$/g, '')];
+    if (value === undefined) continue;
+    p.focus();
+    setValue(p, String(value).padStart(2, '0'));
+    leave(p);
+  }
+  const whole = parts.every((p) => Number(p.value) === want[p.dataset['automationId']!.replace(/^dateSection|-input$/g, '')]);
+  if (whole) report.filled.push({ label: 'Date', value: now.toLocaleDateString('en-US') });
+  else report.forYou.push({ label: 'Date', reason: 'today’s date' });
+}

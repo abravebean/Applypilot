@@ -1,7 +1,8 @@
 import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
-import { fillWorkHistory, WORK_BLOCK } from './work-history.ts';
+import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
+import { stepNow, type Step } from './steps.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -17,6 +18,10 @@ export interface FillInput {
   remembered?: RememberedAnswers | undefined;
   /** On a site whose pages aren't known: fill the application only, not a newsletter or search box beside it. */
   oneForm?: boolean;
+  /** A later page of an application they are filling: it may ask no name and only one or two things. */
+  laterPage?: boolean;
+  /** Filling a page they didn't press Fill on: what is already in it stays (they may have come back to it). */
+  onlyEmpty?: boolean;
 }
 
 export interface FillReport {
@@ -32,10 +37,12 @@ export interface FillReport {
   resumeAttached: boolean;
   /** Questions left for the person whose answer can be kept for the next form. */
   canRemember: ScannedField[];
+  /** The page as it was filled, to notice when the next one comes. */
+  step: Step;
 }
 
 /** The fields of the page's application: the form with the most of them. Fields outside any form count as one form. */
-export function applicationFields(): ScannedField[] {
+export function applicationFields(laterPage = false): ScannedField[] {
   const forms = new Map<Element | null, ScannedField[]>();
   for (const f of scanForm()) {
     const el = inputsOf(f)[0];
@@ -44,7 +51,9 @@ export function applicationFields(): ScannedField[] {
     if (form && NOT_APPLICATION.test(`${form.id} ${form.getAttribute('class') ?? ''} ${form.getAttribute('action') ?? ''}`)) continue;
     forms.set(form, [...(forms.get(form) ?? []), f]);
   }
-  return [...forms.values()].filter(looksLikeApplication).sort((a, b) => b.length - a.length)[0] ?? [];
+  const own = (list: ScannedField[]) => list.filter((f) => !inputsOf(f)[0]?.closest('header, footer, nav, aside, [role="search"]'));
+  const asks = (list: ScannedField[]) => list.some((f) => f.type !== 'email' && !/^\W*(e-?mail|search|language|keyword)/i.test(f.label));
+  return [...forms.values()].map((l) => (laterPage ? own(l) : l)).filter((l) => looksLikeApplication(l) || (laterPage && asks(l))).sort((a, b) => b.length - a.length)[0] ?? [];
 }
 
 const NOT_APPLICATION = /\brefer(ral)?[-_]|refer-?a-?friend|newsletter|subscribe|job-?alert/i;
@@ -154,6 +163,18 @@ function answeredByPerson(field: ScannedField): boolean {
   if (els.length === 1 && els[0]!.type === 'checkbox') return true;
   if (field.menu) return false; // opening it is not an answer
   return els.some((el) => (el instanceof HTMLButtonElement ? buttonChosen(el) : el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
+}
+
+/** The page shows an answer, whoever gave it. */
+function hasAnswer(field: ScannedField, files: FillInput['files']): boolean {
+  const els = inputsOf(field);
+  const el = els[0];
+  if (!el) return false;
+  if (field.type === 'file') return Boolean(el.files?.length) || Object.values(files).some((f) => f && document.body.innerText.includes(f.name));
+  if (field.combobox) return Boolean((comboChoice(el) ?? el.value)?.trim());
+  if (el instanceof HTMLSelectElement) return el.selectedIndex > 0;
+  if (els.some((e) => e instanceof HTMLButtonElement || e.type === 'radio' || e.type === 'checkbox')) return els.some((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
+  return el.value.trim() !== '';
 }
 
 /** What the person answered to this question on the page, as text. Null when they haven't. */
@@ -401,10 +422,12 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
 }
 
+const fieldsOf = (input: FillInput) => (input.oneForm || input.laterPage ? applicationFields(input.laterPage) : scanForm());
+
 /** A page can redraw its form (after reading the resume): find the same questions on the new one. */
-function relink(fields: ScannedField[], oneForm: boolean | undefined): void {
+function relink(fields: ScannedField[], input: FillInput): void {
   const key = (f: ScannedField, among: ScannedField[]) => `${f.type}|${f.label}|${among.filter((x) => x.label === f.label && x.type === f.type).indexOf(f)}`;
-  const now = (oneForm ? applicationFields() : scanForm()).filter((f) => !inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`));
+  const now = fieldsOf(input).filter((f) => !inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`));
   const fresh = new Map(now.map((f) => [key(f, now), f.id]));
   // A question that is gone keeps no id, so nothing else can be filled in its place.
   const ids = fields.map((f) => fresh.get(key(f, fields)) ?? 'gone');
@@ -415,14 +438,17 @@ const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.valu
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [], addInSetup: [] };
+  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [], addInSetup: [], step: stepNow([]) };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
   report.forYou.push(...history.forYou);
-  const fields = (input.oneForm ? applicationFields() : scanForm()).filter((f) => {
+  signToday(report);
+  const all = fieldsOf(input);
+  const fields = all.filter((f) => {
+    if (inputsOf(f)[0]?.closest(SIGNED_ON)) return false;
     if (inputsOf(f)[0]?.closest(`[${WORK_BLOCK}]`)) return false; // a past job's boxes, not questions about the person now
-    if (!answeredByPerson(f)) return true;
+    if (!answeredByPerson(f) && !(input.onlyEmpty && hasAnswer(f, input.files))) return true;
     report.kept.push(f.label);
     return false;
   });
@@ -463,7 +489,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       }
     }
     try {
-      if (!inputsOf(field).length) relink(fields, input.oneForm);
+      if (!inputsOf(field).length) relink(fields, input);
       await fill(field, answer, input.files);
       if (answer.kind === 'file' && input.oneForm) await settled();
       const value = answer.kind === 'file' ? (input.files[answer.key]?.name ?? '') : answer.kind === 'check' ? (answer.value ? 'ticked' : 'left unticked') : String(answer.value);
@@ -494,6 +520,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.forYou.push({ label: w.field.label, reason: 'the page changed what was filled in; check this one' });
     markForPerson(w.field);
   }
+  report.step = stepNow(all);
   return report;
 }
 
