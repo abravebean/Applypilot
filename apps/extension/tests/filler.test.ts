@@ -46,12 +46,13 @@ describe('form filler on mock forms', () => {
         runtime: {
           sendMessage: async (m: { type: string }) => {
             (window as unknown as { __apSent: (m: unknown) => void }).__apSent(m);
-            return m.type === 'ap-fill' ? p : { ok: true };
+            return m.type === 'ap-fill' ? p : m.type === 'ap-following' ? null : { ok: true };
           },
         },
       };
     }, payload);
-    await page.goto(pathToFileURL(resolve(FORMS, form)).href);
+    const [file, query] = form.split('?');
+    await page.goto(pathToFileURL(resolve(FORMS, file!)).href + (query ? `?${query}` : ''));
     await page.addScriptTag({ path: SCRIPT });
     return page;
   }
@@ -165,6 +166,69 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('fills every page of a long form as she presses its Next, and never presses Next or Submit', async () => {
+    const page = await open('workday-pages.html', ready);
+    const next = () => page.locator('#next').click();
+    const pageReady = (name: string) => page.getByRole('heading', { name: `Ready for your review: ${name}` }).waitFor({ timeout: 15_000 });
+    await fillButton(page).click();
+    await page.getByText('ApplyPilot fills the next page.').waitFor({ timeout: 15_000 });
+    expect(await page.inputValue('#fn')).toBe('Maria');
+    expect(await page.textContent('#st')).toBe('Colorado');
+    await page.waitForTimeout(1200);
+    expect(await page.textContent('h2')).toBe('My Information'); // it waits for her
+    await next();
+    await pageReady('My Experience');
+    expect(await page.evaluate(() => (window as unknown as { uploads: string[] }).uploads)).toEqual(['Maria_Lopez_Resume.pdf']);
+    // Back to change something: her change stays, and the resume does not go in twice.
+    await page.click('#back');
+    await pageReady('My Information');
+    await page.fill('#fn', 'Mia');
+    await next();
+    await pageReady('My Experience');
+    expect(await page.evaluate(() => (window as unknown as { uploads: string[] }).uploads)).toHaveLength(1);
+    await page.click('#back');
+    await pageReady('My Information');
+    expect(await page.inputValue('#fn')).toBe('Mia');
+    await next();
+    await pageReady('My Experience');
+    await next();
+    await pageReady('Application Questions');
+    expect(await page.textContent('#q1')).toBe('Yes');
+    expect(await page.textContent('#q2')).toBe('Select One'); // hers to answer
+    expect(await page.getByText(/1 question needs you/).count()).toBe(1);
+    await next();
+    await pageReady('Voluntary Disclosures');
+    expect(await page.textContent('#gender')).toBe('I do not wish to answer');
+    await next();
+    await pageReady('Self Identify');
+    expect(await page.inputValue('#selfName')).toBe('Maria Lopez');
+    expect(await page.evaluate(() => ['m', 'd', 'y'].map((id) => Number((document.getElementById(id) as HTMLInputElement).value)))).toEqual([new Date().getMonth() + 1, new Date().getDate(), new Date().getFullYear()]);
+    await next();
+    await page.getByRole('heading', { name: 'Last page' }).waitFor();
+    expect(await page.getByRole('button', { name: 'I submitted it' }).count()).toBe(1);
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    expect(await page.inputValue('#nl')).toBe(''); // the job alerts box is not the application
+    await page.close();
+  }, 60_000);
+
+  it('waits at a sign-in page, goes on after it, and stops when she says so', async () => {
+    const page = await open('workday-pages.html?at=0&apply', ready);
+    await fillButton(page).click();
+    await page.getByRole('heading', { name: 'Sign-in page' }).waitFor();
+    expect(await page.inputValue('#acc')).toBe('');
+    await page.locator('#next').click();
+    await page.getByText('ApplyPilot fills the next page.').waitFor({ timeout: 15_000 });
+    expect(await page.inputValue('#ln')).toBe('Lopez');
+    await page.getByRole('button', { name: 'Stop after this page' }).click();
+    await page.locator('#next').click();
+    await page.locator('#cv').waitFor();
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => 'uploads' in window)).toBe(false);
+    expect(page.sent).toContainEqual({ type: 'ap-unfollow' });
+    await page.close();
+  }, 30_000);
+
   it('leaves the work history alone when there is a job of her own in it', async () => {
     const page = await open('workday-steps.html', ready);
     await page.click('#add');
@@ -240,7 +304,7 @@ describe('form filler on mock forms', () => {
     await fillButton(page).click();
     await page.getByRole('button', { name: 'I submitted it' }).click();
     await expect.poll(() => page.getByText('Recorded as applied').count()).toBe(1);
-    expect(page.sent).toEqual([{ type: 'ap-fill', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-applied', jobId: ready.job!.id }]);
+    expect(page.sent).toEqual([{ type: 'ap-following', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-fill', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-applied', jobId: ready.job!.id }]);
     await page.close();
   });
 
@@ -270,12 +334,12 @@ describe('form filler on mock forms', () => {
     };
     await fillButton(page).click();
     await fillAndRead();
-    expect(await page.getByText(/^Kept 2 answers you had already entered/).count()).toBe(1);
+    expect(await page.getByText(/^Kept 2 answers already there/).count()).toBe(1);
     await page.getByRole('button', { name: 'Close' }).click();
     // What the filler wrote is not hers: a second press fills it again, and still keeps the two.
     await fillButton(page).click();
     await fillAndRead();
-    expect(await page.getByText(/^Kept 2 answers you had already entered/).count()).toBe(1);
+    expect(await page.getByText(/^Kept 2 answers already there/).count()).toBe(1);
     // A box she emptied again is filled.
     await page.getByRole('button', { name: 'Close' }).click();
     await page.locator('#first_name').click({ clickCount: 3 });
@@ -292,11 +356,11 @@ describe('form filler on mock forms', () => {
     await fillButton(page).click();
     await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
     expect(await radio.isChecked()).toBe(true);
-    expect(await page.getByText(/^Kept 1 answer you had already entered/).count()).toBe(1);
+    expect(await page.getByText(/^Kept 1 answer already there/).count()).toBe(1);
     await page.getByRole('button', { name: 'Close' }).click();
     await fillButton(page).click();
     await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
-    expect(await page.getByText(/^Kept 1 answer you had already entered/).count()).toBe(1);
+    expect(await page.getByText(/^Kept 1 answer already there/).count()).toBe(1);
     await page.close();
   });
 
@@ -318,7 +382,7 @@ describe('form filler on mock forms', () => {
     await fillButton(page).click();
     await done();
     expect(await chosen('aa-2')).toEqual(['Yes']);
-    expect(await page.getByText(/^Kept 1 answer you had already entered/).count()).toBe(1);
+    expect(await page.getByText(/^Kept 1 answer already there/).count()).toBe(1);
     await page.close();
   });
 
