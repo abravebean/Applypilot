@@ -230,3 +230,35 @@ describe('one keyword for one thing', () => {
     expect(postingTerms('Senior Manager, Torch Relay', 'Requirements\n- Budgeting', 'Acme').map((t) => t.term)).toEqual(['budgeting']);
   });
 });
+
+describe('keywords, read by eye on real postings', () => {
+  const words = (title: string, text: string) => extractTerms(title, text).map((t) => t.term);
+  const JOB = 'Requirements\n- Forklift experience\n- Inventory control\n';
+
+  it.each([
+    ['Senior Fraud, Waste, and Abuse Operations Associate', 'fraud waste and abuse operations associate'],
+    ['Mid - Senior Level System Engineer (AI)', 'system engineer'],
+    ['Level 2 Systems Administrator', 'systems administrator'],
+    ['In Home Caregiver (Overnights) $200 Hiring Bonus', 'in home caregiver'],
+    ['Temp-to-Perm Staff Attorney, Veterans Practice', 'attorney'],
+    ['QA Engineer, Payments, and Risk', 'qa engineer'],
+    ['The Arc Residential Program Specialist', 'arc residential program specialist'],
+  ])('"%s" is the job "%s"', (title, core) => expect(coreTitle(title)).toBe(core));
+
+  it('pictures and web addresses pasted as letters give no keywords', () => {
+    const plain = words('Warehouse Clerk', JOB);
+    expect(words('Warehouse Clerk', `${JOB}- [data:image/png;base64,iVBORw0KGgo/AAANSUhEUg+4tWR7hlUq8/T03wFPDH/ERP=] https://youtu.be/O8Tora5T7O4?q=CRM,SQL\n`)).toEqual(plain);
+  });
+
+  it('who is encouraged to apply and what to upload are not asks', () => {
+    const got = words('Cook', `${JOB}- Female, LGBTQ+, BIPOC, and diverse candidates are encouraged to apply\n- To complete your application, please upload a Resume, Cover Letter, and References\n`);
+    expect(got.filter((t) => /female|bipoc|cover letter|resume/.test(t))).toEqual([]);
+    expect(words('Agent', `${JOB}- Bilingual Spanish-speaking candidates are encouraged to apply`)).toContain('bilingual spanish');
+  });
+
+  it('a plural and its singular are one keyword, but AWS is no plural', () => {
+    const got = words('Platform Engineer', 'Requirements\n- GPU clusters, GPUs and AWS\n- GPU scheduling on GPUs in AWS\n');
+    expect(got.filter((t) => /^gpus?$/.test(t))).toHaveLength(1);
+    expect(got).toContain('aws');
+  });
+});

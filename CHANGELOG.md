@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fewer junk keywords**: no more cut-off job titles, codes from pasted pictures or links, "cover letter", or the same word twice ("GPU" and "GPUs").
 - **Paste your resume from ChatGPT, Indeed or LinkedIn**: the ## and ** marks go away, and each job keeps its employer, city and dates.
 - **Same word, different job**: billing resumes no longer lead to medical assistant jobs, building architects to software ones, cyber security to guard shifts, or TV production to factory lines. A delivery driver is told when a job needs a commercial license.
 - **Job titles say the job**: "Hiring Immediately!", "$10K Sign-On Bonus", job numbers and staffing codes (a truck driver job called "RN: CDL-A Driver") are out of titles, and pay in a title goes when it is shown beside it. Hiring events that are over are gone.
