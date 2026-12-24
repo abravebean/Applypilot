@@ -34,6 +34,8 @@ describe('tidy job titles', () => {
     ['26-1749 Mental Health Therapist', 'Mental Health Therapist'],
     ['[Mid Level] Retail Designer 5 (18639-1)', 'Retail Designer 5'],
     ['Shift Leader 11.28.26', 'Shift Leader'],
+    ['Animal Control Officer - Closes 12/31/2026', 'Animal Control Officer'],
+    ['Cook (Posted 12/1/26)', 'Cook'],
     ['Demand Planner (Job ID: ANTCEL1EA)', 'Demand Planner'],
     ['Veterinary Technician 700 sign on bonus!', 'Veterinary Technician'],
     ['Field Technician (No Experience Necessary) plus $$SIGN ON BONUS!$$', 'Field Technician (No Experience Necessary)'],
@@ -61,6 +63,7 @@ describe('tidy job titles', () => {
   it.each([
     'Senior Software Engineer, C++',
     'Hiring Manager',
+    'Teacher Aide Starting 1/5/2027',
     'RN - Home Health (Nights)',
     'Vulnerability Researcher ($200k+/year)',
     'PM: Data Center Projects',

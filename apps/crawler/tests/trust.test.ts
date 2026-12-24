@@ -106,3 +106,15 @@ describe('boards that are one recruiting ad for agents', () => {
     expect(companies).toEqual(expect.arrayContaining(['Meron Financial Agency', 'Destinationknot']));
   });
 });
+
+describe('paid to be studied, not hired', () => {
+  it.each([
+    ['Aesthetic Physician - AI Research Participants - United States', true],
+    ['Australian English Voice Recording Participant', true],
+    ['Focus Group Participants Needed', true],
+    ['Research Participant Coordinator', false],
+    ['Study Participant Recruiter', false],
+    ['Research Study Coordinator', false],
+    ['Volunteer Services Manager', false],
+  ])('%s → %s', (title, want) => expect(looksLikeSurveyAd(title, '')).toBe(want));
+});

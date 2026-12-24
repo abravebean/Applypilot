@@ -20,13 +20,16 @@ const SCAM_MORE =
 /** "Survey taker" ads: small sums for opinions, dressed up as home data entry. Not a job, and common bait. */
 const SURVEY_TITLE = /\b(survey|poll) takers?\b|\b(paid|take) (online )?(surveys|polls)\b/i;
 const SURVEY_TEXT = /\b(earn|extra (income|money|cash))\b[^.\n]{0,60}\b(by )?(taking|completing|answering) (paid |online )*(surveys|polls)\b|\b(join|participate in) paid (surveys|polls)\b|\btak(?:e|ing) surveys to earn\b|\bpanelist program\b|\bwork (?:from|at) home\b[^.\n]{0,40}\bresearch panel\b|\bpaid research\s?: you can\b/i;
+/** Paid to be studied or recorded for a day, not hired: "Physicians - AI Research Participants"; not a "Participant Coordinator". */
+const STUDY_TITLE =
+  /\b(?:research|study|survey|focus[- ]group|clinical trial|(?:voice |audio |video |data )?(?:recording|collection)) (?:participants?|volunteers?|subjects?)\b(?! (?:\w+ )?(?:coordinator|recruit\w*|specialist|manager|services|support|experience|liaison|navigator))|\bparticipants? (?:needed|wanted)\b/i;
 /** "APPLY AT : https://track.example.com/5de57": the ad sends people off to an advertiser's click counter. */
 const CLICK_COUNTER = /\b(?:apply(?:\s+(?:at|here))?|link\s+to\s+apply)\s*:?\s*https?:\/\/(?:track\.|[^\s/]*(?:trk|tracking)[^\s/]*)/i;
 
 /** Being paid for one's own opinions, not hired to do work. */
 export function looksLikeSurveyAd(title: string, description: string): boolean {
   const plain = description.replace(/<[^>]+>/g, ' ');
-  return SURVEY_TITLE.test(title) || SURVEY_TEXT.test(plain) || CLICK_COUNTER.test(plain);
+  return SURVEY_TITLE.test(title) || STUDY_TITLE.test(title) || SURVEY_TEXT.test(plain) || CLICK_COUNTER.test(plain);
 }
 
 /** A scam posting by its own words (title and description). Also run on saved jobs, so new rules clear old ones. */

@@ -3,6 +3,7 @@
  * Chrome: no script or handler from a job board may ever run, and the main flows must work.
  */
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFile, mkdtemp } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -19,6 +20,8 @@ const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</sc
 let server: Server;
 let browser: Browser;
 let base = '';
+/** Every file asked of the server, as the server saw it: engines differ in what they report as a request. */
+const served: string[] = [];
 const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
 beforeAll(async () => {
@@ -39,6 +42,7 @@ beforeAll(async () => {
   await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../src/build.ts'), '--state', state, '--out', out, '--today', today]);
   server = createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url!, 'http://x').pathname);
+    served.push(path);
     if (path.endsWith('/')) path += 'index.html';
     try {
       const body = await readFile(join(out, path));
@@ -113,12 +117,28 @@ describe('jobs site in a browser', () => {
     const page = await browser.newPage();
     await page.goto(`${base}/?q=icu`);
     const href = (await page.locator('.row-link').first().getAttribute('href'))!;
-    const asked: string[] = [];
-    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    served.length = 0;
     await page.goto(new URL(href, base).href);
     await page.waitForSelector('.job-actions');
-    expect(asked.filter((p) => p.startsWith('/d/'))).toHaveLength(1);
-    expect(await page.locator('head link[rel=preload][as=fetch]').getAttribute('href')).toMatch(/^\/d\/[0-9a-z]{3}\.gz$/);
+    expect(served.filter((p) => p.startsWith('/d/'))).toHaveLength(1);
+    await page.goto(`${base}/company/?name=${encodeURIComponent('Evil')}`);
+    await page.waitForLoadState('networkidle');
+    expect(served.filter((p) => p.startsWith('/c/'))).toHaveLength(1);
+    await page.close();
+  });
+
+  it('the home page asks for the newest jobs once', async () => {
+    const page = await browser.newPage();
+    served.length = 0;
+    await page.goto(`${base}/`);
+    await page.waitForSelector('body[data-ready="1"]');
+    await page.waitForLoadState('networkidle');
+    expect(served.filter((p) => p === '/data/list.json')).toHaveLength(1);
+    // The page's one inline script, the one its security policy names, asks for it.
+    const html = await (await fetch(`${base}/`)).text();
+    const inline = [...html.matchAll(/<script>([^<]*)<\/script>/g)].map((m) => m[1]!);
+    expect(inline).toHaveLength(1);
+    expect(html).toContain(`'sha256-${createHash('sha256').update(inline[0]!).digest('base64')}'`);
     await page.close();
   });
 

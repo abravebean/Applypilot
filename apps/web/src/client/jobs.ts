@@ -1,3 +1,4 @@
+import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
 import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { isSure, readNearMe, readPlain } from '../plain-search.ts';
@@ -979,7 +980,7 @@ async function load() {
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
   const older = readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
   try {
-    const newest = await decodeInSteps(await readList(base, 'data/list.json'));
+    const newest = await decodeInSteps(await readList(base, 'data/list.json', {}, askedEarly));
     jobs = newest;
     if (f.region === 'any') await loadIntl();
     if ((f.within && f.places.length) || getSearches().some((s) => /[?&]within=/.test(s.query))) await readCitiesOnce();

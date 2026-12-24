@@ -57,7 +57,7 @@ const TRAILING = new RegExp(String.raw`\s*(?:[-–—|:,]\s*${NUMBER}|\(\s*#?${N
 const LEADING = new RegExp(String.raw`^\s*(?:${NUMBER}\s*[-–—|:]\s*|\(\s*#?${NUMBER}\s*\)\s*|\[\s*#?${NUMBER}\s*\]\s*|#\d{4,10}\s*[-–—|:]?\s*)(?=\p{L})`, 'iu');
 /** "26-1749 Mental Health Therapist", "Designer (18639-1)", "Shift Leader 11.28.26", "Planner (Job ID: ANTCEL1EA)", "[Mid Level] Recruiter". */
 const CODE_LEADING = /^\s*\d{2}-\d{4,5}\s+[-–—:]?\s*(?=\p{Lu}\p{L})/u;
-const CODE_TRAILING = /\s*(?:\(\d{5,}-\d{1,2}\)|\((?:job|req|requisition|posting)\.?\s*(?:id|no|number|#)\.?\s*[:#]?\s*[\w-]+\)|[-–—]?\s*\b(?:0?[1-9]|1[0-2])[./](?:0?[1-9]|[12]\d|3[01])[./](?:20)?2\d)\s*$/i;
+const CODE_TRAILING = /\s*(?:\(\d{5,}-\d{1,2}\)|\((?:job|req|requisition|posting)\.?\s*(?:id|no|number|#)\.?\s*[:#]?\s*[\w-]+\)|(?<!\b(?:starts?|starting|through|thru|until|till|to|by|on|from|begins?|ending|ends|event|&|and|-)\s*)[-–—]?\s*\(?(?:(?:closes?|closing|posted|updated|apply by)(?: date)?:?\s*)?\b(?:0?[1-9]|1[0-2])[./](?:0?[1-9]|[12]\d|3[01])[./](?:20)?2\d\)?)\s*$/i;
 const LEVEL_LEADING = /^\s*\[(?:entry|mid|senior|junior|executive)[ -]level\]\s*(?=\p{L})/iu;
 /** A staffing board's client codes: "RN: CDL-A Local Driver" is a truck driver, "JB:CDL-A Intermodal Driver" too. */
 const CLIENT_CODE = /^\s*[A-Z]{2}\s?[:-]\s?(?=(?:[A-Z]\w+ ){0,3}CDL\b)/;
