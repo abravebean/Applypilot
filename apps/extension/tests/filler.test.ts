@@ -3,6 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scanForm } from '@applypilot/core/apply/form-scan.ts';
+import nspell from 'nspell';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { findTypos } from '@applypilot/core/apply/spelling.ts';
 import { remember } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
@@ -23,6 +28,9 @@ const JOB_URL = 'https://job-boards.greenhouse.io/denverhealth/jobs/101';
 /** The school on the made-up nurse's resume, as each mock form shows it. It gives no year, so none is filled. */
 const SCHOOLS = [['Community College of Denver', 'Associates']];
 const ADDED_SCHOOLS = [['Community College of Denver', "Associate's Degree", '', '']];
+/** The word list the extension carries, read here the way the background reads it. */
+const DICTIONARY = dirname(createRequire(import.meta.url).resolve('dictionary-en'));
+const speller = nspell(readFileSync(join(DICTIONARY, 'index.aff'), 'utf8'), readFileSync(join(DICTIONARY, 'index.dic'), 'utf8'));
 
 describe('form filler on mock forms', () => {
   let browser: Browser;
@@ -45,11 +53,13 @@ describe('form filler on mock forms', () => {
     const page = (await browser.newPage()) as Page & { sent: unknown[] };
     page.sent = [];
     await page.exposeFunction('__apSent', (m: unknown) => void page.sent.push(m));
+    await page.exposeFunction('__apSpell', (texts: string[]) => texts.map((t) => findTypos(t, speller)));
     await page.addInitScript((p) => {
       (window as unknown as { chrome: unknown }).chrome = {
         runtime: {
           sendMessage: async (m: { type: string }) => {
             (window as unknown as { __apSent: (m: unknown) => void }).__apSent(m);
+            if (m.type === 'ap-spell') return (window as unknown as { __apSpell: (t: unknown) => unknown }).__apSpell((m as unknown as { texts: unknown }).texts);
             return m.type === 'ap-fill' ? p : ['ap-following', 'ap-opened'].includes(m.type) ? null : { ok: true };
           },
         },
@@ -716,6 +726,35 @@ describe('form filler on mock forms', () => {
     await page.getByRole('button', { name: 'I submitted it' }).click();
     await page.getByText('Recorded as applied').waitFor();
     expect(await page.locator('[data-applypilot-mark]').count()).toBe(0);
+    await page.close();
+  });
+
+  it('points out spelling mistakes in what she wrote, fixes them only on her press, and takes "OK" for a word that is right', async () => {
+    const page = await open('unknown-question.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    const state = () => page.locator('#bug').getAttribute('data-applypilot-mark');
+    await page.locator('#bug').pressSequentially('I recieved a report that teh totals were off by one in Zorblatt.');
+    // Not while she is still typing.
+    await page.waitForTimeout(600);
+    expect(await state()).toBe('filled');
+    await page.locator('#yrs').focus();
+    await expect.poll(state).toBe('check');
+    await page.getByText('spelling: “recieved” → “received”, “teh” → “the”').waitFor();
+    expect(await page.inputValue('#bug')).toContain('recieved'); // nothing changed yet
+    await page.getByRole('button', { name: 'Fix spelling: Describe a bug you found recently' }).click();
+    expect(await page.inputValue('#bug')).toBe('I received a report that the totals were off by one in Zorblatt.');
+    await expect.poll(state).toBe('filled');
+    // Her names and email are never called mistakes.
+    expect(await page.getByText(/spelling:/).count()).toBe(0);
+
+    await page.locator('#bug').fill('The reciept showed the wrong date.');
+    await page.locator('#yrs').focus();
+    await page.getByText('spelling: “reciept” → “receipt”').waitFor();
+    await page.getByRole('button', { name: /^OK, this is right: Describe a bug/ }).click();
+    await expect.poll(state).toBe('filled');
+    expect(await page.inputValue('#bug')).toBe('The reciept showed the wrong date.');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await page.close();
   });
 
