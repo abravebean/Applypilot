@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
+- **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
 - **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.
