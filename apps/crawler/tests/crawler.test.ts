@@ -378,6 +378,10 @@ describe('real-data fixes', () => {
   it('cleans repeated location parts', async () => {
     const { cleanLocation } = await import('../src/crawl.ts');
     expect(cleanLocation('San Carlos, California, California, United States')).toBe('San Carlos, California, United States');
+    for (const none of ['-', '-, - (hybrid)', 'Any, Any (hybrid)', 'TBD', 'Other', 'N/A']) expect(cleanLocation(none)).toBe('');
+    expect(cleanLocation('BLANK, Multiple Locations')).toBe('Multiple Locations');
+    expect(cleanLocation('WPMT-TV Harrisburg')).toBe('Harrisburg');
+    expect(cleanLocation('Kansas City')).toBe('Kansas City');
     expect(cleanLocation('Nashville, TN 37201\n36.164952659\n-86.77738413')).toBe('Nashville, TN 37201');
     expect(cleanLocation('Nashville, TN 37201, 36.164952659, -86.77738413')).toBe('Nashville, TN 37201');
     expect(cleanLocation('San Francisco , California')).toBe('San Francisco, California');

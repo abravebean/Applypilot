@@ -59,3 +59,15 @@ describe('jobs abroad whose place names no country', () => {
     expect(['Curitiba, PR', 'Tortola, British Virgin Islands'].map(at)).not.toContain('us');
   });
 });
+
+describe('a job abroad by its title or its employer’s name', () => {
+  const german = 'Wir suchen eine Person, die gern mit Menschen arbeitet und unsere Kunden in der Filiale freundlich berät. '.repeat(5);
+  it('a German title over a German text, even under "(DE)"', async () => {
+    expect(await countries(raw('1', ['Kassel (DE)'], german, { title: 'Elektriker*in (m/w/d) Smart Meter' }))).toEqual(['intl']);
+    expect(await countries(raw('2', ['Wilmington (DE)'], FILL, { title: 'Store Manager' }))).toEqual(['us']);
+  });
+  it('a board for one country', async () => {
+    expect(await countries(raw('3', ['ALMERE CENTRUM'], FILL, { company: 'JD Sports Netherlands' }), raw('4', ['Headquarters'], FILL, { title: 'Engineer (m/f/d)' }))).toEqual(['intl', 'intl']);
+    expect(await countries(raw('5', ['Headquarters'], `${FILL} We offer a 401(k).`, { company: 'Acme Canada' }), raw('6', ['Headquarters'], FILL, { title: 'Engineer (M&A)' }))).toEqual(['unknown', 'unknown']);
+  });
+});

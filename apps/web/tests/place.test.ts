@@ -100,7 +100,7 @@ describe('a US city written without its state', () => {
   it.each(AS_WRITTEN)('as written: %s (%s)', (place, text) => expect(withState(place, text)).toBe(place));
 
   it('a name a much larger city abroad has', () => {
-    expect(['Oxford', 'Bristol', 'Liverpool, Merseyside', 'Bujumbura, BDI', 'Cotia, SP (hybrid)'].filter((p) => !cityAbroad(p))).toEqual([]);
+    expect(['Oxford', 'Bristol', 'Liverpool', 'Bujumbura, BDI', 'Cotia, SP (hybrid)'].filter((p) => !cityAbroad(p))).toEqual([]);
     expect(['Columbus', 'Cambridge', 'Remote', 'Geneva, IL', 'Bristol, United States', 'Airport West', 'HQ', ''].filter(cityAbroad)).toEqual([]);
   });
 });

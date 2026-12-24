@@ -15,7 +15,7 @@ import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
-import { abroadByText, settleAbroad } from './abroad.ts';
+import { abroadByName, abroadByText, germanJob, settleAbroad } from './abroad.ts';
 import { citiesIn, cityInTitle, cityInWords, withoutPlace, withState } from './place.ts';
 import { FLAG, postingFlags, type Job } from './shared.ts';
 
@@ -77,7 +77,7 @@ export function toJob(posting: IndexedJob, day: string): Job {
   const title = tidyTitle(raw.title);
   const locations = placesShown(posting);
   const named = countryOf(locations);
-  const country = named === 'unknown' && abroadByText(locations, raw.description) ? 'intl' : named;
+  const country = (named === 'unknown' && (abroadByText(locations, raw.description) || abroadByName(raw))) || (named !== 'intl' && germanJob(raw)) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
   const field = fieldOf(raw.title);
