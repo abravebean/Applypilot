@@ -359,7 +359,7 @@ const INVITATION = new RegExp(
 /** Someone who runs a talent pool or a waitlist has a real job. */
 const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
 /** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
-const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume)\W*$/i;
+const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume)\W*$/i;
 export const isPlaceholder = (title: string): boolean =>
   ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 

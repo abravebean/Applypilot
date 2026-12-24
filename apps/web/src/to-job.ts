@@ -9,9 +9,9 @@ import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, 
 import { FROM_HOME, placesIn } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
-import { tidyTitle } from '@applypilot/crawler/src/title.ts';
+import { calmCaps, tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { otherPay } from '@applypilot/core/discovery/pay-other.ts';
+import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
@@ -161,7 +161,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
   const field = fieldOf(raw.title);
-  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : sanePay(payOf(raw) ?? (country === 'us' ? unsigned(raw) : null) ?? byOther(raw), field), field, level: levelOf(raw.title) };
+  const said = country === 'intl' ? null : (sanePay(payOf(raw), field) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
+  const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(location)[0] ?? '';
@@ -182,7 +183,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : 0);
   return {
     id: j.id,
-    title: withoutPlace(withoutRate(title, j.pay), otherPlaces.length ? '' : place),
+    // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.
+    title: calmCaps(withoutPlace(withoutRate(title, j.pay), otherPlaces.length ? '' : place)),
     company: j.company,
     location,
     moreLocations: Math.max(0, j.locations.length - 1),
