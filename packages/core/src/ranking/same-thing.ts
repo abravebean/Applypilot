@@ -37,6 +37,7 @@ user acceptance testing, uat
 root cause analysis, rca
 corrective and preventive action, corrective and preventive actions, capa
 good manufacturing practices, gmp, cgmp
+vital signs, take vital signs, taking vital signs, recording vital signs, vitals, patient vitals
 customer relationship management, crm
 salesforce, salesforce.com, sfdc
 enterprise resource planning, erp

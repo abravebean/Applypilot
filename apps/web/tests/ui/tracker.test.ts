@@ -17,6 +17,17 @@ const store = (page: Page, v: unknown) => page.evaluate((v) => localStorage.setI
 const job = (id: string, title: string) => ({ id, title, company: 'Diner Inc', location: '' });
 
 describe('to do now', () => {
+  it('goes by the person’s own date when the site was built days ago', async () => {
+    const { page, clean } = await open(browser, '/saved/', 'phone');
+    const day = await today(page);
+    await store(page, { due0000001: { state: 'applied', day, job: job('due0000001', 'Line Cook') } });
+    await page.clock.setFixedTime(new Date(Date.parse(`${day}T18:00:00Z`) + 8 * 86_400_000));
+    await page.reload();
+    expect(await page.textContent('#todo-h')).toBe('To do now 1');
+    expect(await page.textContent('header nav .due')).toBe('1 to do now');
+    await clean();
+  }, 30_000);
+
   it('lists due follow-ups and next steps on top, counts them in the menu, and Done clears one', async () => {
     const { page, clean } = await open(browser, '/saved/', 'phone');
     const day = await today(page);

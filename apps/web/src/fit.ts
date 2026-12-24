@@ -153,3 +153,9 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
 
   return { reasons, gaps };
 }
+
+/** A gap that says how sure the match is or where the job is: worth knowing, but nothing a person could add to a resume. */
+export const isNote = (gap: string) =>
+  /^(?:We haven’t read the posting|The posting (?:doesn’t name specific|names only a few) skills|A different line of work|An internship;|Outside the US|Not in a state you picked)|; you want to work near /.test(gap);
+/** A gap that only lists skills, which stand one by one among the missing keywords already. */
+export const isSkillList = (gap: string) => /^(?:Asks for skills|Nice-to-haves) your resume doesn’t name: /.test(gap);

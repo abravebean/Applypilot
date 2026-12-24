@@ -7,6 +7,8 @@
  */
 import { decodeIndex, esc, fromPack, LIST_FILES, packOf, postedLabel, readList, safeUrl, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
+import { isNote, isSkillList } from '../fit.ts';
+import { sameThing } from '@applypilot/core/ranking/same-thing.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume, getTracked } from './local.ts';
@@ -162,6 +164,8 @@ async function liveIndex(): Promise<Job[]> {
 /** Fields for the fictional people only: a random job for your own resume is drawn from every job, so the job file fetched says nothing about you. */
 const PERSONA_FIELD: Record<string, Job['field']> = { swe: 'software', data: 'data', rn: 'healthcare' };
 
+/** A pasted posting with its company left blank. */
+const NO_COMPANY = 'the company';
 async function resolveJob(personaChoice: string): Promise<LabJob | string> {
   const raw = $<HTMLInputElement>('input[name="src"]:checked')?.value;
   const mode: Source = isSource(raw) ? raw : 'sample';
@@ -203,7 +207,7 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
   if (text.length < 80) return 'Paste the whole posting (at least a few lines), including its requirements.';
   const title = $<HTMLInputElement>('#lab-title').value.trim() || text.split('\n').find((l) => l.trim())!.trim().slice(0, 90);
   const location = $<HTMLInputElement>('#lab-location').value.trim().slice(0, 120);
-  return { id: 'pasted', title, company: $<HTMLInputElement>('#lab-company').value.trim() || 'the company', description: text.slice(0, 20000), location, workplace: /\bremote\b/i.test(`${text} ${location}`) ? 'remote' : 'onsite', posted: '', url: '' };
+  return { id: 'pasted', title, company: $<HTMLInputElement>('#lab-company').value.trim() || NO_COMPANY, description: text.slice(0, 20000), location, workplace: /\bremote\b/i.test(`${text} ${location}`) ? 'remote' : 'onsite', posted: '', url: '' };
 }
 
 // ---------------------------------------------------------------- small views
@@ -657,11 +661,12 @@ function waddles(m: Mission, call: string): string {
 function gapsCard(m: Mission): string {
   // The extension's job-analytics scan first (the posting's own words), then dictionary skills it didn't list.
   const fromScan = m.keywords.missing.map((skill) => ({ skill, context: 'other' as const }));
-  const seen = new Set(m.keywords.missing.map((k) => k.toLowerCase()));
+  const seen = new Set(m.keywords.missing.flatMap((k) => sameThing(k.toLowerCase())));
   const kw = [...fromScan, ...m.asked.filter((a) => !a.have && !seen.has(a.skill.toLowerCase())).map(({ skill, context }) => ({ skill, context }))];
   const kwHave = m.keywords.matched.length ? `<p class="muted small">On your resume: ${m.keywords.matched.map(esc).join(', ')}</p>` : '';
   const extTip = `<p class="muted small">For the fullest keyword scan, open the job on the company’s site with the free ApplyPilot Chrome extension. ${ext ? `<a href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome</a>` : `<a href="${base}about/#extension">About the extension</a>`}</p>`;
-  const reqs = [...new Set([...m.critic.gaps, ...m.fit.gaps])];
+  const notes = m.fit.gaps.filter(isNote);
+  const reqs = [...new Set([...m.critic.gaps, ...m.fit.gaps.filter((g) => !isNote(g) && !isSkillList(g))])];
   const o = m.odds;
   const risk = m.checks.length
     ? `<p class="stopline"><strong>${plural(m.checks.length, 'deal-breaker')}:</strong> ${m.checks.map((c) => esc(c.title)).join('; ')}</p>`
@@ -671,14 +676,14 @@ function gapsCard(m: Mission): string {
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
   const step4 = `<h3 class="rs"><span class="sn">4</span> Add what you really have</h3><p class="lab-tip"><img src="${base}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>${kw.length || reqs.length ? 'Tap a keyword only if you <b>really</b> have it. I’ll ask where you used it, then press Retry.' : 'Nothing missing. Nice! Go to step 5.'}</span></p>`;
   return `<div class="gapcard">${step4}
-${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">What if I had all ${kw.length + reqs.length}? See my score</button> <span class="muted small">A what-if, never saved. Rewrite your resume with them only if they’re true.</span></p>` : ''}
+${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">What if I had ${kw.length + reqs.length === 1 ? 'it' : `all ${kw.length + reqs.length}`}? See my score</button> <span class="muted small">A what-if, never saved. Rewrite your resume with them only if they’re true.</span></p>` : ''}
 <div class="gc-cols"><div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
 <label class="sr" for="mc-kw-where">Where</label><select id="mc-kw-where"></select>
 <label class="sr" for="mc-kw-line">Line for your resume</label><input id="mc-kw-line" type="text" autocomplete="off"><div id="mc-kw-ex" class="kw-ex"></div>
 <p><button class="btn solid small" type="submit">Add</button> <button class="btn ghost small" type="button" id="mc-kw-cancel">Cancel</button> <span class="muted small" id="mc-kw-note" role="status" aria-live="polite"></span></p></form>
 ${adds.length || addedReqs.length ? `<p class="added small">Added by you: ${[...adds.map((a) => a.kw), ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 ${reqs.length ? `<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>` : ''}
-<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div></div>
+<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}${notes.length ? `<h4>Good to know</h4><ul class="notes small">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div></div>
 <p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">See my score with <span>0</span> added</button> <span class="muted small">A what-if: it shows your score <b>if</b> these are true.</span></p>
 </div>`;
 }
@@ -772,8 +777,8 @@ function atsLines(m: Mission): string {
   const { title, company } = m.ats;
   const cp = (t: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(t)}" aria-label="Copy ${esc(t)}">Copy</button>`;
   const t = title.found === 'exact' ? `<li class="ok">✓ Role title “${esc(title.text)}”</li>` : `<li class="${title.found === 'role' ? 'mid' : 'no'}">${title.found === 'role' ? `≈ Has “${esc(title.role)}”, not the exact title` : '✗ Role title missing'}: “${esc(title.text)}” ${cp(title.text)}</li>`;
-  const c = company.found ? `<li class="ok">✓ Company “${esc(company.text)}”</li>` : `<li class="no">✗ Company name missing: “${esc(company.text)}” ${cp(company.text)}</li>`;
-  return `<ul class="ats">${t}${c}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both words as written. Add them to your summary or cover letter, only where true.</p>'}`;
+  const c = company.text === NO_COMPANY ? '' : company.found ? `<li class="ok">✓ Company “${esc(company.text)}”</li>` : `<li class="no">✗ Company name missing: “${esc(company.text)}” ${cp(company.text)}</li>`;
+  return `<ul class="ats">${t}${c}</ul>${title.found === 'exact' && (company.found || company.text === NO_COMPANY) ? '' : '<p class="muted small">Scanners search for both words as written. Add them to your summary or cover letter, only where true.</p>'}`;
 }
 async function onCopy(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.copy');
@@ -1004,13 +1009,13 @@ function init() {
   const sel = $<HTMLSelectElement>('#lab-person');
   // With a resume saved, it's already in the list, so the dare to add one goes away.
   if (getResume()) $('#lab-dare').hidden = true;
-  sel.innerHTML = PERSONAS.map((p) => `<option value="${p.id}">${esc(p.label)} (fictional)</option>`).join('') + (getResume() ? '<option value="mine">My resume (saved in this browser)</option>' : '');
+  // Their own resume leads and is picked: left on a sample person, the report would tell them how a stranger fits.
+  sel.innerHTML = (getResume() ? '<option value="mine" selected>My resume (saved in this browser)</option>' : '') + PERSONAS.map((p) => `<option value="${p.id}">${esc(p.label)} (fictional)</option>`).join('');
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="src"]')) r.addEventListener('change', syncSource);
   const job = params.get('job');
   if (job) {
     $<HTMLInputElement>('input[name="src"][value="url"]').checked = true;
     $<HTMLInputElement>('#lab-url').value = `${location.origin}${base}job/?id=${job.replace(/[^a-z0-9]/gi, '')}`;
-    if (getResume()) sel.value = 'mine';
   }
   fillSaved();
   syncSource();

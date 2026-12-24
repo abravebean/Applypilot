@@ -34,6 +34,26 @@ async function startResume(page: Page) {
 }
 
 describe('your resume: quick fixes, edit, download', () => {
+  it('a first job seeker finishes the form with no job, and the fit report opens on their own resume', async () => {
+    const { page, clean } = await open(browser, '/resume/', 'phone');
+    await page.click('#start');
+    await page.fill('input[name="name"]', 'Ty Ng');
+    await page.fill('textarea[name="education"]', 'Example High School, 2026');
+    await page.fill('input[name="skills"]', 'babysitting, cash register');
+    await page.click('button:has-text("Next: check it")');
+    await page.waitForSelector('#review');
+    expect(await page.locator('#own-sections').count()).toBe(0);
+    // Their own words for a skill, not the name matching uses.
+    expect(await page.locator('#skills').textContent()).toContain('cash register');
+    await page.click('[data-first-job="Cashier"]');
+    await page.click('button:has-text("Save and see matches")');
+    await page.waitForSelector('body[data-ready="1"]', { state: 'attached' });
+    await page.goto(page.url().replace(/\/(?:\?.*)?(?:#.*)?$/, '/lab/?pace=0&model=0'));
+    await page.waitForFunction(() => document.querySelectorAll('#lab-person option').length > 3);
+    expect(await page.inputValue('#lab-person')).toBe('mine');
+    await clean();
+  }, 30_000);
+
   it('a first resume gets quick fixes; each one opens the form at the right box, already filled in', async () => {
     const { page, requests, clean } = await open(browser, '/resume/');
     const before = requests.length;

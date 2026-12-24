@@ -226,7 +226,7 @@ interface Item {
 export const rejoin = (before: string, text: string) => (/[a-z]-$/i.test(before) && !/^(?:and|or|to)\b/i.test(text) ? `${before}${text}` : `${before} ${text}`.trim());
 
 /** A line that carries on the one above it: it starts in lowercase, or the one above stops mid-phrase. */
-const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|(?<![\p{L}\d])(?:and|or|the|of|to|for|with|a|an|in|by|on|from|across|at|during|before|after|through|per|via|into|its|their|our|de|del|y|en|el|la|los|las|con|para|por))$/u.test(before);
+export const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|(?<![\p{L}\d])(?:and|or|the|of|to|for|with|a|an|in|by|on|from|across|at|during|before|after|through|per|via|into|its|their|our|de|del|y|en|el|la|los|las|con|para|por))$/u.test(before);
 
 /**
  * Lines as bullets and plain text, with wrapped lines joined back. A line is a bullet when it starts with a bullet
@@ -267,7 +267,7 @@ const isHeaderLine = (i: Item) => !i.bullet && !isProse(i) && !isFact(i) && !isS
 const isDated = (i: Item) => i.dates !== null && !isProse(i) && !isFact(i);
 
 /** What someone did, not where: "Led 25 staff", "Drove 2,500 miles a week". "United Airlines" and "Assisted living aide" are not. */
-const DID = /^(?!(?:assisted|licensed|certified|registered|united) )(?:[A-Z][a-z]+ed|Led|Ran|Drove|Built|Made|Sold|Took|Kept|Gave|Taught|Wrote|Grew|Won|Held|Met|Set|Cut|Did|Oversaw|Spent|Began|Brought|Fed|Swept|Got|Put|Dealt|Rang|Caught|Found|Paid|Spoke|Responsible)(?: up)? (?:[a-z]|\$?\d)/i;
+export const DID = /^(?!(?:assisted|licensed|certified|registered|united) )(?:[A-Z][a-z]+ed|Led|Ran|Drove|Built|Made|Sold|Took|Kept|Gave|Taught|Wrote|Grew|Won|Held|Met|Set|Cut|Did|Oversaw|Spent|Began|Brought|Fed|Swept|Got|Put|Dealt|Rang|Caught|Found|Paid|Spoke|Responsible)(?: up)? (?:[a-z]|\$?\d)/i;
 /** Written like a sentence: a word after the first in lowercase, other than the small words names have ("Bank of the West"). */
 const inLowercase = (s: string) => s.split(' ').slice(1).some((w) => /^[a-z]/.test(w) && !/^(?:of|the|and|for|at|in|on|de|del|la|las|los|by|to|y|a|an)$/.test(w));
 

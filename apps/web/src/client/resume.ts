@@ -2,7 +2,7 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { redated } from '@applypilot/core/onboard/dates.ts';
 import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/onboard/parse-resume.ts';
-import { profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
+import { asWritten, profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
 import { DATE, firstJob, headingsNote, resumeProblems } from '../resume-checks.ts';
@@ -131,7 +131,7 @@ function jobFields(i: number, job?: StartJob, open = i === 0): string {
   const date = (name: string, label: string, hint: string, value = '') => f(name, label, /^(\d{4}-\d{2})?$/.test(value) ? `type="month" placeholder="${hint}"` : `placeholder="${hint} or 2021"`, value);
   const title = job ? [job.title, job.company].filter(Boolean).join(' at ') : '';
   return `<details class="start-job"${open ? ' open' : ''}><summary>${title ? esc(title) : i === 0 ? 'Your most recent job' : `Another job (${i + 1})`}</summary>
-<p class="muted small">Volunteer, school and family work count too.</p>
+<p class="muted small">Volunteer, school and family work count too.${i === 0 && !job ? ' No work yet? Leave this empty.' : ''}</p>
 ${f('title', 'Job title', 'placeholder="Cashier" autocomplete="organization-title"', job?.title)}${f('company', 'Where', 'placeholder="Corner Mart"', job?.company)}${f('location', 'City <span class="muted small">(optional)</span>', 'placeholder="Tulsa, OK"', job?.location)}
 <div class="dates">${date('start', 'Started', 'Jun 2021', job?.start)}${date('end', 'Ended', 'Jun 2023', job?.end)}<label class="check"><input type="checkbox" name="now-${i}"${job?.now ? ' checked' : ''}> I still work here</label></div>
 <label>What you did <span class="muted small">(one per line, e.g. “Served 200 customers a day”)</span><textarea name="did-${i}" rows="${Math.max(4, (job?.did.split('\n').length ?? 0) + 1)}">${esc(job?.did ?? '')}</textarea></label>
@@ -147,7 +147,7 @@ function startView(edit?: Editing) {
   const g = getGoogle();
   const was = edit ? formFromMaster(edit.master) : null;
   const jobCount = edit ? limitsFor(edit.master).jobs : MAX_JOBS;
-  const focusJob = Number(edit?.focus?.match(/^(?:job|dates):(\d+)$/)?.[1] ?? -1);
+  const focusJob = Number(edit?.focus?.match(/^(?:job:|dates:|title-)(\d+)$/)?.[1] ?? -1);
   const kept = edit ? [edit.master.projects.length && 'projects', edit.master.certifications.length && 'certifications'].filter(Boolean).join(' and ') : '';
   root.innerHTML = `<form class="card review" id="start-form">
 <p class="lede">${edit ? 'Change anything. Your words stay exactly as you type them.' : 'Fill in what you can. You can fix it next.'}</p>
@@ -273,7 +273,7 @@ ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?s
 ${shown ? kitHtml(shown) : ''}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
-${p.titles.length ? '' : `<div class="first-jobs" role="group" aria-label="First jobs"><p class="muted small">No jobs on your resume yet? That’s fine. Tap work you’d like:</p>${FIRST_JOBS.map((j) => `<button type="button" class="qchip" data-first-job="${j}" aria-pressed="false">${j}</button>`).join(' ')}</div>`}
+${p.titles.length ? '' : `<div class="first-jobs" role="group" aria-label="First jobs"><p class="muted small">${master?.experience.length ? 'What work would you like? Tap any:' : 'No jobs on your resume yet? That’s fine. Tap work you’d like:'}</p>${FIRST_JOBS.map((j) => `<button type="button" class="qchip" data-first-job="${j}" aria-pressed="false">${j}</button>`).join(' ')}</div>`}
 <fieldset><legend>Skills on your resume</legend><p class="muted small">Grouped by where they appear on your resume. Tap a skill to remove it.</p><div class="tags" id="skills"></div>
 <div class="add"><label class="sr" for="add-skill">Add a skill</label><input id="add-skill" placeholder="Add a skill you have"><button class="btn ghost" type="button" id="add">Add</button></div></fieldset>
 <label>Years of experience<input type="number" name="years" min="0" max="60" step="0.5" value="${p.years}"></label>
@@ -289,6 +289,7 @@ ${tailorFields(master, saved)}
 </form>
 <section class="card danger"><h2>Your data</h2><p class="small">Everything above, including your resume’s text, is stored only in this browser. Deleting it also clears your saved and applied jobs.</p><button class="btn ghost" type="button" id="delete">Delete my data</button></section>`;
   const tags = root.querySelector('#skills')!;
+  const words = master ? asWritten(master) : new Map<string, string>();
   const sources = master ? skillSources(master) : new Map<string, Set<SkillSource>>();
   const GROUPS: Array<[SkillSource | 'other', string]> = [
     ['skills', 'In your Skills section'],
@@ -304,7 +305,7 @@ ${tailorFields(master, saved)}
     }
     // Each skill sits under the first place it appears (Skills list, then experience, then projects).
     const placed = (s: string): SkillSource | 'other' => (['skills', 'experience', 'projects', 'rest'] as const).find((k) => sources.get(s)?.has(k)) ?? 'other';
-    const chip = (s: string) => `<button type="button" class="tag removable" data-s="${esc(s)}" aria-label="Remove ${esc(s)}">${esc(s)} ×</button>`;
+    const chip = (s: string) => `<button type="button" class="tag removable" data-s="${esc(s)}" aria-label="Remove ${esc(words.get(s) ?? s)}">${esc(words.get(s) ?? s)} ×</button>`;
     tags.innerHTML = GROUPS.map(([key, label]) => ({ label, items: skills.filter((s) => placed(s) === key) }))
       .filter((g) => g.items.length)
       .map((g) => `<div class="skill-group"><h3 class="small">${g.label}</h3>${g.items.map(chip).join(' ')}</div>`)
@@ -429,7 +430,7 @@ function tailorFields(m: MasterResume | null, saved: boolean): string {
     )
     .join('');
   return `<fieldset><legend>Tailored resumes</legend>
-<p class="small">${firstJob(m) ? 'No jobs found, and that’s fine for a first job. On each job page you can build a one-page resume from your education, skills and activities. If your resume does list jobs, add it again as a PDF.' : `Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet points. On each job page you can build a one-page resume that uses only these lines, word for word.`}</p>
+<p class="small">${firstJob(m) ? `No jobs found, and that’s fine for a first job. On each job page you can build a one-page resume from your education, skills and activities.${m.sections?.length ? ' If your resume does list jobs, add it again as a PDF.' : ''}` : `Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet ${lines === 1 ? 'point' : 'points'}. On each job page you can build a one-page resume that uses only these lines, word for word.`}</p>
 <label>Name<input name="c-name" value="${esc(c.name)}" autocomplete="name"></label>
 <label>Email<input name="c-email" value="${esc(c.email)}" autocomplete="email"></label>
 <label>Phone<input name="c-phone" value="${esc(c.phone)}" autocomplete="tel"></label>

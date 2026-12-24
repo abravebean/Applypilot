@@ -27,7 +27,7 @@ describe('resume', () => {
     await page.setInputFiles('#pdf', { name: 'resume.pdf', mimeType: 'application/pdf', buffer: resumePdf });
     await page.waitForSelector('#review');
     expect(await page.locator('textarea[name="titles"]').inputValue()).toContain('Registered Nurse, ICU');
-    expect(await page.locator('#skills .tag').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('bls'), expect.stringContaining('epic')]));
+    expect(await page.locator('#skills .tag').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('BLS'), expect.stringContaining('Epic')]));
     expect(await page.locator('input[name="c-name"]').inputValue()).toBe('Maria Lopez');
     expect(await page.locator('input[name="c-email"]').inputValue()).toBe('maria@example.com');
     expect(await page.locator('textarea[name="summary"]').inputValue()).toContain('ICU nurse');

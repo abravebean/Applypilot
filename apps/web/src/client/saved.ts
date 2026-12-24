@@ -4,10 +4,11 @@ import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
 import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
-import { dueStep, followUpNote, needsFollowUp, nextStep, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
+import { dueStep, followUpNote, needsFollowUp, nextStep, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
 
-const { base, day } = boot();
+const { base, day: built } = boot();
+const day = personsDay(built);
 const root = document.getElementById('saved-root')!;
 const LABEL: Record<TrackState, string> = { saved: 'Saved', applied: 'Applied', interview: 'Interview', offer: 'Offer', closed: 'Not selected' };
 const NEXT: Partial<Record<TrackState, [TrackState, string]>> = { saved: ['applied', 'I applied'], applied: ['interview', 'Got an interview'], interview: ['offer', 'Got an offer'] };
@@ -31,6 +32,8 @@ moved.before(add);
 let undo: { id: string; was: Tracked } | null = null;
 /** Skills the saved jobs ask for, once the job list has loaded (null until then). */
 let gaps: Array<[string, number]> | null = null;
+/** True when some skill is asked for by more than one of them: without one there is nothing to say the resume shows. */
+let sharedSkills = false;
 /** Saved jobs the job list no longer has, once every list file has loaded; empty until then, so none is marked by mistake. */
 let gone = new Set<string>();
 
@@ -162,7 +165,7 @@ function resultsHtml(): string {
 function gapsHtml(): string {
   if (!getProfile()) return `<p class="muted small gaps">Add your resume to see which skills your saved jobs ask for that it doesn't show. <a href="${base}resume/">Add my resume</a></p>`;
   if (!gaps) return '';
-  if (!gaps.length) return `<p class="muted small gaps">Your resume shows every skill your saved jobs ask for more than once.</p>`;
+  if (!gaps.length) return !sharedSkills ? '' : `<p class="muted small gaps">Your resume shows every skill your saved jobs ask for more than once.</p>`;
   return `<section class="card card-pad gaps"><h2>Skills your saved jobs ask for</h2><p class="small">Asked for by more than one of your saved jobs, and not on your resume. Worth learning, or worth adding if you really have them.</p><ul class="chips">${gaps.map(([s, n]) => `<li class="chip">${esc(s)} <span class="n">${n} jobs</span></li>`).join('')}</ul></section>`;
 }
 
@@ -195,8 +198,10 @@ async function loadGaps() {
     }
     const have = new Set([...profile.skills, ...profile.skillItems].map((s) => s.toLowerCase()));
     const n = new Map<string, number>();
-    for (const j of parts.flatMap((part) => indexRows(part).flatMap((r, i) => (ids.has(r[0]) ? decodeIndex(part, i, i + 1) : [])))) for (const s of new Set(j.skills)) if (!have.has(s.toLowerCase())) n.set(s, (n.get(s) ?? 0) + 1);
-    gaps = [...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12);
+    for (const j of parts.flatMap((part) => indexRows(part).flatMap((r, i) => (ids.has(r[0]) ? decodeIndex(part, i, i + 1) : [])))) for (const s of new Set(j.skills)) n.set(s, (n.get(s) ?? 0) + 1);
+    const shared = [...n].filter(([, c]) => c >= 2);
+    sharedSkills = shared.length > 0;
+    gaps = shared.filter(([s]) => !have.has(s.toLowerCase())).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12);
     render();
   } catch {
     // Offline: the section just doesn't show.

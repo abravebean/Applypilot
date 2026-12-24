@@ -569,7 +569,7 @@ gtm: GTM | go-to-market
 
 # ---- healthcare
 patient care = direct patient care | bedside care | bedside nursing | patient centered care | nursing care | clinical care
-vital signs = taking vitals | patient vitals | take vitals | obtain vitals | check vitals
+vital signs = taking vitals | take vital signs | taking vital signs | recorded vital signs | patient vitals | take vitals | obtain vitals | check vitals
 medication administration = administer medications | administering medications | med pass | medication management | medication reconciliation
 iv therapy = iv insertion | iv starts | iv infusion | infusion therapy | infusion nursing | intravenous
 wound care = dressing changes
