@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A resume made for each job, attached for you**: Fill builds it from your own lines, word for word, also for jobs you found on your own. The form says which resume is on it; one press swaps in your own file.
+- **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
 - **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.

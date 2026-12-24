@@ -6,6 +6,9 @@ import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboa
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
 import { chromeKV, deleteAllData, getPrefs, KEYS, setPrefs, type KV, type Setup } from '../store.ts';
+import { cannotKeep, getOwnResume, OWN_RESUME_ACCEPT, saveOwnResume } from '../own-resume.ts';
+import { toBase64 } from '../fill-context.ts';
+import { listSent, MOST_FORMS, removeSent, type SentForm } from '../sent.ts';
 import { AUTO_SITES, askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
@@ -32,10 +35,11 @@ function title(t: string, sub = '', actions = '') {
   document.title = `${t} · ApplyPilot`;
 }
 
-const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string; lastName: string; city: string; state: string; titles: string[] } }) | null; v: Record<string, any> } = {
+const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string; lastName: string; city: string; state: string; titles: string[] } }) | null; v: Record<string, any>; file: File | null } = {
   step: 1,
   draft: null,
   v: {},
+  file: null,
 };
 /** Fields picked in setup, and catalog companies she unticked. */
 const STEPS = ['Your resume', 'Confirm 5 things'];
@@ -202,6 +206,7 @@ async function readResume(form: HTMLFormElement) {
   if (file) {
     draft = parseResume(await resumeFileLines(file));
   } else draft = parseResume(textLines(text));
+  wiz.file = file ?? null;
   const [firstName = '', ...rest] = draft.name.replace(/^Dr\.? (?=\S+ \S)/, '').split(/\s+/);
   const [city = '', state = ''] = draft.location.split(/,\s*/);
   const titles = [...new Set(draft.master.experience.map((e) => e.title).filter(Boolean))].slice(0, 3);
@@ -211,6 +216,8 @@ async function readResume(form: HTMLFormElement) {
   wiz.v = had ? answersFrom(had) : {};
 }
 
+
+const keepOwn = async (file: File) => saveOwnResume(kv, { name: file.name, base64: toBase64(new Uint8Array(await file.arrayBuffer())) });
 
 async function finishSetup() {
   const v = wiz.v;
@@ -230,7 +237,9 @@ async function finishSetup() {
     targets: { titles: d.suggest.titles.length ? d.suggest.titles : ['Any'], nearbyCities: cityList(String(v['nearby'] ?? '')), remoteUs: true, industries: [], qaPreset: false, employers: [] },
     answers: savedAnswers(v),
   });
-  Object.assign(wiz, { step: 1, draft: null, v: {} });
+  // The file as it is, so Fill can attach it when they want their own. Pasted text has none, and an old one is out of date.
+  await (wiz.file && !cannotKeep(wiz.file.name, wiz.file.size) ? keepOwn(wiz.file) : kv.remove(KEYS.ownResume)).catch(() => undefined);
+  Object.assign(wiz, { step: 1, draft: null, v: {}, file: null });
   toast(`You're set up, ${v['firstName']}.`);
   scrollTo(0, 0);
   location.hash = '#/settings';
@@ -272,10 +281,38 @@ async function wizardSubmit(form: HTMLFormElement) {
 
 
 // ---------------------------------------------------------------- settings
+/** One sent form: folded up, with every answer inside. */
+function sentRow(f: SentForm): string {
+  const name = [f.title || 'Application', f.company].filter(Boolean).join(' · ');
+  const day = new Date(f.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return `<li data-sent-row><details><summary><b>${esc(name)}</b> <span class="subtle">${esc(day)}</span></summary>
+      ${f.resume ? `<p class="subtle">Resume: ${esc(f.resume.name)}${f.resume.made ? ', made for this job' : ', your own'}</p>` : ''}
+      <dl class="sent">${f.answers.map((a) => `<dt>${esc(a.label)}</dt><dd>${a.hidden ? '<span class="subtle">Private, so not saved</span>' : esc(a.value)}</dd>`).join('')}</dl>
+      <p>${/^https?:/i.test(f.url) ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Open the form</a> ` : ''}<button class="btn btn-ghost" type="button" data-unsend="${esc(f.id)}" aria-label="Delete: ${esc(name)}">Delete</button></p></details></li>`;
+}
+function sentCard(sent: SentForm[], on: boolean): string {
+  return `<div class="card card-pad" data-sent>
+    <div class="card-head"><h2>Answers you sent</h2></div>
+    <label class="check"><input type="checkbox" data-save-sent ${on ? 'checked' : ''}> Save a copy when I press Submit</label>
+    ${sent.length ? `<ul class="plain">${sent.map(sentRow).join('')}</ul>${sent.length > 1 ? '<button class="btn btn-ghost" type="button" data-unsend-all>Delete all</button>' : ''}` : '<p class="subtle">None yet. Use Fill on a form, press its Submit, and your answers show up here.</p>'}
+    <p class="subtle">Only on this computer, for your last ${MOST_FORMS} forms. Never saved: health, race, gender or ID numbers.</p>
+  </div>`;
+}
+function resumeCard(own: string | null, attach: 'made' | 'own'): string {
+  const mine = own !== null && attach === 'own';
+  return `<div class="card card-pad" data-attach>
+    <div class="card-head"><h2>Resume to attach</h2></div>
+    <label class="check"><input type="radio" name="attach" value="made"${mine ? '' : ' checked'}> One made for each job, from your own lines</label>
+    <label class="check"><input type="radio" name="attach" value="own"${mine ? ' checked' : ''}${own === null ? ' disabled' : ''}> My own file${own === null ? '' : `: ${esc(own)}`}</label>
+    <p class="subtle">You can switch on each form too.</p>
+    <label class="btn btn-ghost">${own === null ? 'Choose my file' : 'Choose another file'}<input type="file" data-own-file accept="${OWN_RESUME_ACCEPT}" class="sr-file"></label>
+  </div>`;
+}
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
   const kept = Object.entries((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});
-  const { rememberAnswers: remembering, autoFillSites } = await getPrefs(kv);
+  const { rememberAnswers: remembering, autoFillSites, attachResume, saveSent } = await getPrefs(kv);
+  const [own, sent] = [await getOwnResume(kv), await listSent(kv)];
   const sitesOn = await jobSitesOn();
   // Every site they turned on, also one turned on from a form.
   const autoSites = [...AUTO_SITES.filter((a) => sitesOn || a.always || autoFillSites.includes(a.site)), ...autoFillSites.filter((x) => !AUTO_SITES.some((a) => a.site === x)).map((x) => ({ site: x, name: x }))];
@@ -300,6 +337,7 @@ async function viewSettings(): Promise<string> {
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
     </div>
   </div>
+  ${resumeCard(own?.name ?? null, attachResume)}
   <div class="card card-pad" data-auto>
     <div class="card-head"><h2>Fill as soon as a form opens</h2></div>
     <p class="subtle">On these sites, a form fills when you reach it, without pressing Fill. You still press Next and Submit.</p>
@@ -333,7 +371,8 @@ async function viewSettings(): Promise<string> {
         : '<p class="subtle">None yet. Press Fill on a form, answer what is left, and your answers show up here.</p>'
     }
     <p class="subtle">Never kept: pay, health, race, gender, ID numbers, signatures, or answers about one company.</p>
-  </div>`;
+  </div>
+  ${sentCard(sent, saveSent)}`;
 }
 
 /** Saves the Fill page's details and answers. Contact lines on the resume change only where they were changed here. */
@@ -390,7 +429,7 @@ async function render() {
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites],[data-more]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites],[data-more],[data-unsend],[data-unsend-all]');
   if (!t) return;
   const d = t.dataset;
   try {
@@ -413,12 +452,22 @@ document.addEventListener('click', async (e) => {
       await kv.remove(KEYS.remembered);
       await render();
       toast('Removed');
+    } else if (d['unsend'] !== undefined) {
+      if (!confirm('Delete your copy of these answers? This cannot be undone.')) return;
+      await removeSent(kv, d['unsend']);
+      await render();
+      toast('Deleted');
+    } else if (d['unsendAll'] !== undefined) {
+      if (!confirm('Delete your copies of every form you sent? This cannot be undone.')) return;
+      await kv.remove(KEYS.sent);
+      await render();
+      toast('Deleted');
     } else if (d['redoSetup'] !== undefined) {
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {
       if (!confirm('Delete your resume and answers from this browser? This cannot be undone.')) return;
       await deleteAllData(kv);
-      Object.assign(wiz, { step: 1, draft: null, v: {} });
+      Object.assign(wiz, { step: 1, draft: null, v: {}, file: null });
       location.hash = '#/setup';
       toast('Deleted');
     }
@@ -447,6 +496,29 @@ document.addEventListener('change', async (e) => {
     const on = (t as HTMLInputElement).checked;
     await setPrefs(kv, { autoFillSites: [...(await getPrefs(kv)).autoFillSites.filter((x) => x !== site), ...(on ? [site] : [])] });
     toast(on ? 'Forms there fill as soon as you reach them' : 'Forms there wait for you to press Fill');
+  }
+  if (t.matches('[name=attach]')) {
+    const attachResume = (t as HTMLInputElement).value === 'own' ? 'own' : 'made';
+    await setPrefs(kv, { attachResume });
+    toast(attachResume === 'own' ? 'Fill attaches your own file' : 'Fill attaches a resume made for each job');
+  }
+  if (t.matches('[data-own-file]')) {
+    const file = (t as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      const no = cannotKeep(file.name, file.size);
+      if (no) throw new Error(no);
+      await keepOwn(file);
+      await render();
+      toast('Saved');
+    } catch (err) {
+      toast((err as Error).message, true);
+    }
+  }
+  if (t.matches('[data-save-sent]')) {
+    const on = (t as HTMLInputElement).checked;
+    await setPrefs(kv, { saveSent: on });
+    toast(on ? 'A copy is saved when you press Submit' : 'No copies will be saved');
   }
   if (t.matches('[data-remember-on]')) {
     const on = (t as HTMLInputElement).checked;

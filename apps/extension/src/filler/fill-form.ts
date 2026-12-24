@@ -80,7 +80,7 @@ export function applicationFields(laterPage = false): ScannedField[] {
 
 const NOT_APPLICATION = /\brefer(ral)?[-_]|refer-?a-?friend|newsletter|subscribe|job-?alert/i;
 /** The form around an input, also when the input sits inside web components. */
-function formOf(el: Element): Element | null {
+export function formOf(el: Element): Element | null {
   for (let e: Element | null = el; e; ) {
     const form = e.closest('form');
     if (form) return form;
@@ -433,7 +433,7 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
 }
 
-const fieldsOf = (input: FillInput) => (input.oneForm || input.laterPage ? applicationFields(input.laterPage) : scanForm());
+export const fieldsOf = (input: FillInput) => (input.oneForm || input.laterPage ? applicationFields(input.laterPage) : scanForm());
 
 /** The questions on the page about the person now: not a past job's boxes, nor the date beside a signature. */
 export const questionsOn = (input: FillInput) => fieldsOf(input).filter((f) => !inputsOf(f)[0]?.closest(`${SIGNED_ON}, [${WORK_BLOCK}]`));
@@ -460,7 +460,7 @@ function worthACheck(answer: Answer): string | null {
 const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.value, value);
 
 /** The step, the question and which one of its name it is. */
-const nameOf = (f: ScannedField, all: ScannedField[]) => {
+export const nameOf = (f: ScannedField, all: ScannedField[]) => {
   const same = all.filter((x) => x.label === f.label && x.type === f.type);
   return [currentStep(), f.label, same.length > 1 ? `#${same.indexOf(f) + 1}` : ''].filter(Boolean).join(' | ');
 };
