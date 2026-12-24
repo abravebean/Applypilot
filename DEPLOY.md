@@ -18,7 +18,7 @@ There is no server and no database, so there's nothing to pay for and no persona
    personal data: resumes never reach the repo or the site.
 2. **Push this code** to it (`git push origin main`).
 3. **Turn on Pages**: *Settings → Pages → Build and deployment → Source: GitHub Actions*.
-4. **Run it**: *Actions → Crawl → Run workflow*. It reads the boards for up to 4 hours, then starts *Jobs site*,
+4. **Run it**: *Actions → Crawl → Run workflow*. It reads the boards for up to 5 hours, then starts *Jobs site*,
    which builds and publishes; after that it runs by itself about twice a day.
 5. The site appears at `https://abravebean.github.io/Applypilot/` (or at your own domain, below).
    It lives at **https://applypilot.kevinvtran.dev** since Dec 11 2026.
@@ -53,7 +53,7 @@ request to another host.
 
 1. Tests for the crawler (a failure stops the run; yesterday's site stays up).
 2. On Mondays, refresh the company list from the public job lists named in `apps/crawler/src/seeds.ts`; on other nights, only add companies newly committed to `apps/crawler/seeds/companies.json` (no downloads).
-3. Read boards, oldest first, for up to 240 minutes. Boards not reached are read by the next crawl;
+3. Read boards, oldest first, for up to 300 minutes. Boards not reached are read by the next crawl;
    their jobs stay listed for up to 10 days, and boards that keep failing are retried less often.
 4. Test and build the site. If fewer than 100 jobs come out, nothing is published and yesterday's site stays up.
 5. Publish. The run summary shows boards read, jobs found, new jobs and failures.
