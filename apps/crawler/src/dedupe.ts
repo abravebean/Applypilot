@@ -14,6 +14,48 @@ export function sameJobKey(j: Pick<IndexedJob, 'company' | 'title' | 'locations'
 const better = (a: IndexedJob, b: IndexedJob) =>
   b.description.length !== a.description.length ? b.description.length > a.description.length : b.firstSeen < a.firstSeen;
 
+/** The number a job system gives a posting, in its address. */
+const numberOf = (j: IndexedJob) => /(\d{5,})(?!.*\d{5})/.exec(j.url)?.[1] ?? /\/p\/([0-9a-f]{12})/.exec(j.url)?.[1] ?? '';
+/** Text long enough that two employers would not have written it alike. */
+const OWN_WORDS = 400;
+
+/**
+ * A group and its brands often post one job on both their boards ("Drayer Physical Therapy" and "Upstream
+ * Rehabilitation"), so it showed twice under two names. It is one job when the title, places and whole text are the same
+ * and so is the system's own number, or on Greenhouse, which numbers each copy, the day it was posted. Two hotels or
+ * nursing homes that only share a template keep a job each. The name the text itself uses stays; else the smaller
+ * board's, which is the brand a person would be working for.
+ */
+function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
+  const size = new Map<string, number>();
+  const alike = new Map<string, IndexedJob[]>();
+  for (const j of jobs) {
+    size.set(j.board, (size.get(j.board) ?? 0) + 1);
+    if (j.description.length < OWN_WORDS) continue;
+    const same = j.ats === 'greenhouse' ? j.postedAt?.slice(0, 10) : numberOf(j);
+    if (!same) continue;
+    const k = `${j.ats}|${same}|${sameJobKey({ ...j, company: '' })}`;
+    const l = alike.get(k);
+    if (l) l.push(j);
+    else alike.set(k, [j]);
+  }
+  const drop = new Set<IndexedJob>();
+  for (const l of alike.values()) {
+    if (l.length < 2) continue;
+    const texts = new Map<string, IndexedJob[]>();
+    for (const j of l) texts.set(j.description, [...(texts.get(j.description) ?? []), j]);
+    for (const copies of texts.values()) for (const j of spare(copies)) drop.add(j);
+  }
+  return drop.size ? jobs.filter((j) => !drop.has(j)) : jobs;
+
+  function spare(copies: IndexedJob[]): IndexedJob[] {
+    if (copies.length < 2) return [];
+    const rank = (j: IndexedJob) => (j.description.toLowerCase().includes(j.company.toLowerCase()) ? 0 : 1);
+    const [keep] = [...copies].sort((a, b) => rank(a) - rank(b) || size.get(a.board)! - size.get(b.board)! || (a.id < b.id ? -1 : 1));
+    return copies.filter((j) => j.board !== keep!.board);
+  }
+}
+
 /** One remote text posted under this many titles is one job wearing many names, not many jobs. */
 export const MANY_TITLES = 10;
 const REMOTE_PLACE = /\bremote\b/i;
@@ -56,5 +98,5 @@ export function dedupeJobs(jobs: IndexedJob[]): IndexedJob[] {
     if (!cur || better(cur, j)) keep.set(k, j);
   }
   const chosen = new Set(keep.values());
-  return oneOfManyNames(jobs.filter((j) => chosen.has(j)));
+  return oneOfManyNames(oneJobTwoBoards(jobs.filter((j) => chosen.has(j))));
 }
