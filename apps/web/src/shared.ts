@@ -500,7 +500,7 @@ const partsOf = memo((w: string): string[] | null => (w.includes(' ') ? w.split(
 const OTHER_WORDS: Record<string, RegExp> = {
   account: /^accountab/, animal: /^animat/, art: /^(?!arts?$|artist)/, bar: /^(?!bars?$|barback|bartend|barista)/, car: /^(?!cars?$|carwash)/, care: /^career/, cat: /^(?!cats?$)/, coach: /^coachell/, data: /^datadog/, editor: /creditor|expeditor/, excel: /^excellen/, farm: /^farming(?:ton|dale|ham)|^farmville/, fire: /^firewall|^firebase|^firework/,
   hospital: /^hospitalit/, host: /^hosting/, intern: /^intern(?:al|ation|et)/, lab: /^labor(?!at)|^label/, law: /^lawn/, mechanic: /mechanical/, music: /^musical/, nurse: /^nurser/, office: /officer/, plan: /^plant|^plane/, plant: /^plantation/, product: /producti/,
-  sale: /^salesforce/, sales: /^salesforce/, sap: /^(?!sap$)/, server: /^serverless/, spa: /^(?!spas?$)/, test: /^testament/, tester: /protester/, typing: /[a-z]typing/, vet: /^veteran|^vetted|^vetting/, wash: /^washington/, writer: /underwriter/, zoo: /^zoom|^zoox/,
+  sale: /^salesforce/, sales: /^salesforce/, sap: /^(?!sap$)/, server: /^serverless/, spa: /^(?!spas?$)/, test: /^testament/, tester: /protester/, typing: /[a-z]typing/, cop: /^cop(?!s?$)/, vet: /^veteran|^vetted|^vetting/, wash: /^washington/, writer: /underwriter/, zoo: /^zoom|^zoox/,
 };
 const wordRound = (text: string, at: number) => text.slice(text.lastIndexOf(' ', at) + 1, (text.indexOf(' ', at) + 1 || text.length + 1) - 1);
 /** Where the text has the word, passing over longer words that are other work; -1 when nowhere. */
