@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calmName, nameCompanies, nameInText, notPublic, tidyCompany } from '../src/company.ts';
+import { calmName, nameByStart, nameCompanies, nameInText, notPublic, tidyCompany } from '../src/company.ts';
 
 describe('employer names', () => {
   it('drops the words that name the board, not the employer', () => {
@@ -57,6 +57,19 @@ describe('employer names', () => {
     expect(nameInText('Together', ['to get her there', 'to get her'])).toBeNull();
     expect(nameInText('Bluedoor', ['a Blue Door', 'nothing', 'nothing'])).toBeNull();
     expect(nameInText('Blue Door', ['Blue Door Blue Door'])).toBeNull();
+  });
+
+  it('drops what an address adds to a name the postings write without it', () => {
+    expect(nameByStart('Scribdinc', ['About Scribd: we read.', 'Join Scribd today', 'nothing'])).toBe('Scribd');
+    expect(nameByStart('Ironcladhq', ['At Ironclad, contracts work.'])).toBe('Ironclad');
+    expect(nameByStart('Tamarindbio', ['ABOUT TAMARIND: we'])).toBe('Tamarind');
+    // "NASA" is not the credit union, and once in many postings is not the name.
+    expect(nameByStart('Nasafcu', ['At NASA we bank'])).toBeNull();
+    expect(nameByStart('Nabihealth', ['About Nabi', 'x', 'y'])).toBeNull();
+    expect(tidyCompany('Skillbench Com', 'skillbench-com')).toBe('Skillbench');
+    expect(tidyCompany('Typesafe Ai', 'typesafe-ai')).toBe('Typesafe AI');
+    expect(tidyCompany('Generic', 'eiqu.fa.us6')).toBe('Shore Medical Center');
+    expect(tidyCompany('Fehrandpeers', 'fehrandpeers')).toBe('Fehr & Peers');
   });
 
   it('every posting of a board gets the same name, and unchanged ones are the same object', () => {

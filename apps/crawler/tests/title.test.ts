@@ -218,6 +218,10 @@ describe('tidy job titles', () => {
     '12345',
   ])('leaves alone: %s', (t) => expect(tidyTitle(t)).toBe(t));
 
+  it('the label beside a title already says where the work is', () => {
+    for (const [t, to] of [['REMOTE: Sales Director', 'Sales Director'], ['Onsite - Call Center Agent', 'Call Center Agent'], ['Hybrid - Field Specialist', 'Field Specialist'], ['Remote-Site Engineer', 'Remote-Site Engineer'], ['Remote Sensing Scientist', 'Remote Sensing Scientist']] as const) expect(tidyTitle(t)).toBe(to);
+  });
+
   it.each([
     ['Eyewear Rep $23/hr', 23, 23, 'Eyewear Rep'],
     ['Driver | $25 / HOUR', 25, 25, 'Driver'],

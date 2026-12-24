@@ -167,6 +167,7 @@ describe('jobs a board calls remote', () => {
     ['This role is not remote-only.', 'remote'],
     ['Do you want to work remotely? You need a remote setup.', 'remote'],
   ])('%s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
+  it('a title that starts with Onsite settles it', () => expect(settleWorkplace('Onsite - Medical Assistant', '3 days per week in our office', 'hybrid')).toBe('onsite'));
   it('a title that says remote stands', () => expect(settleWorkplace('Analyst (Remote)', 'This is a hybrid role.', 'remote')).toBe('remote'));
   it.each([
     'Project Manager (Remote, Contract)', 'Care Review Clinician (RN) (Remote - Nevada)', 'Coder I-Remote', 'Program Manager (Payments) REMOTE',

@@ -76,6 +76,18 @@ describe('reading postings for the build', () => {
     expect(toJob(analyst, '2026-12-20').workplace).toBe('remote');
     expect(placesShown(analyst)).toHaveLength(2);
   });
+  it('"California City, California" on a remote job is the state, and the real town on a job in it', () => {
+    const at = (workplace: string, ...locations: string[]) => toJob({ ...raw(1), title: 'Marketing Consultant', workplace, locations } as IndexedJob, '2026-12-20').location;
+    expect(at('remote', 'California City, California, United States')).toBe('California, United States');
+    expect(at('onsite', 'California City, California, United States')).toContain('California City');
+    expect(at('remote', 'Kansas City, Kansas, United States')).toContain('Kansas City');
+  });
+  it('a community manager of apartments runs homes, one of an online community does marketing', () => {
+    const field = (company: string, description: string) => toJob({ ...raw(1), title: 'Community Manager', company, description } as IndexedJob, '2026-12-20').field;
+    expect(field('Avanti Residential', '')).toBe('operations');
+    expect(field('NHE, Inc.', 'Lead leasing and care for residents.')).toBe('operations');
+    expect(field('Pika', 'Grow our creators on Discord.')).toBe('marketing');
+  });
   it('an address and the name of the office there are one place, and the row says the town', () => {
     const at = (...locations: string[]) => ({ ...raw(1), title: 'Data Analyst', workplace: 'onsite', locations }) as IndexedJob;
     const label = (...l: string[]) => locationLabel(toJob(at(...l), '2026-12-20'));
