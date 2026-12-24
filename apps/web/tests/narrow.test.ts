@@ -33,6 +33,10 @@ describe('which kind?', () => {
     const people = [...many(50, 'HR Generalist'), ...many(40, 'Human Resources Generalist'), ...many(60, 'HR Business Partner')];
     expect(labels(people, f({ q: 'hr' }))).toEqual(['HR Business Partner', 'HR Generalist']);
   });
+  it('a kind has every word searched for: “office manager” never offers Product Manager', () => {
+    const offices = [...many(60, 'Business Office Manager'), ...many(50, 'Product Manager, Office Apps'), ...many(40, 'Front Office Manager')];
+    expect(labels(offices, f({ q: 'office manager' }))).toEqual(['Business Office Manager', 'Front Office Manager']);
+  });
   it('asks for the field when the search is only a rank', () => {
     const managers = [...many(60, 'Store Manager', { field: 'sales' }), ...many(40, 'Nurse Manager', { field: 'healthcare' }), ...many(30, 'Manager', { field: 'other' })];
     expect(narrowers(managers, f({ q: 'manager' })).map((x) => x.set)).toEqual([{ fields: ['sales'] }, { fields: ['healthcare'] }]);

@@ -43,6 +43,31 @@ describe('search words', () => {
     expect(found('offic', ['Security Officer', 'Office Manager'])).toHaveLength(2);
   });
 
+  it('“spa”, “car wash” and “farm” don’t find Spanish, Washington or Farmington', () => {
+    expect(found('spa', ['Spanish Teacher', 'Space Engineer', 'Spa Attendant'])).toEqual(['Spa Attendant']);
+    expect(found('car wash', ['Care Aide, Washington', 'Car Wash Attendant', 'Carwash Washer'])).toEqual(['Car Wash Attendant', 'Carwash Washer']);
+    expect(found('farm worker', ['Maintenance Worker, Farmington', 'Farm Worker'])).toEqual(['Farm Worker']);
+  });
+
+  it('titles that say the everyday name itself come before other names for the job', () => {
+    expect(found('handyman', ['Maintenance Technician', 'Handyman'])).toEqual(['Handyman', 'Maintenance Technician']);
+    expect(found('package handler', ['Material Handler', 'Package Handler'])).toEqual(['Package Handler', 'Material Handler']);
+    expect(found('nanny', ['Dog & Pet Sitter', 'Nanny', 'Babysitter'])).toEqual(['Nanny', 'Babysitter']);
+  });
+
+  it('“government jobs”, “city jobs” and “county jobs” lead with those employers’ own jobs', () => {
+    const jobs = ['City of Fort Wayne', 'The City of Fort Worth', 'Wayne County', 'St. Croix County', 'Davis County Government', 'State of Ohio', 'Ansible Government Solutions', 'Harrison County Hospital', 'YMCA of Central Stark County', 'City of Hope', 'ATC Oakland County', 'Hyundai of Union County', 'Travel Lane County', 'Navy Federal Credit Union'].map((company) => job(`Clerk ${company.length}`, { id: company, company }));
+    const own = (q: string) => jobs.filter((j) => matches(j, { ...DEFAULT_FILTERS, q }, TODAY)).map((j) => j.company);
+    expect(own('government jobs')).toEqual(['City of Fort Wayne', 'The City of Fort Worth', 'Wayne County', 'St. Croix County', 'Davis County Government', 'State of Ohio', 'Ansible Government Solutions']);
+    const first = (q: string) => { const f = { ...DEFAULT_FILTERS, q }; return sortJobs([job('Government Affairs Director', { company: 'Banner' }), ...jobs].filter((j) => matches(j, f, TODAY)), f, TODAY).map((j) => j.company); };
+    expect(first('government jobs').slice(-2).sort()).toEqual(['Ansible Government Solutions', 'Banner']);
+    expect(first('county jobs').slice(0, 3).sort()).toEqual(['Davis County Government', 'St. Croix County', 'Wayne County']);
+    expect(first('city jobs').slice(0, 2).sort()).toEqual(['City of Fort Wayne', 'The City of Fort Worth']);
+    expect(bigEmployer('federal jobs', nameKey)?.url).toBe('https://www.usajobs.gov/');
+    expect(bigEmployer('mail carrier', nameKey)?.name).toBe('USPS');
+    expect(bigEmployer('federal sales director', nameKey)).toBeNull();
+  });
+
   it('a word in the job’s own name comes before one in its team or place', () => {
     expect(found('office', ['Medical Assistant - Medina Office', 'Office Clerk'])).toEqual(['Office Clerk', 'Medical Assistant - Medina Office']);
   });

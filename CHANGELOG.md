@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Government jobs" finds them**: jobs at cities, counties and states come first, with a link to the federal government's own site.
+- **The name you type comes first**: "handyman" shows handyman jobs before other maintenance work, and "spa", "car wash" and "nanny" no longer find other work.
 - **The Companies page opens right away on a phone.** It tried to show all 28,000 at once. Type a name to find any of them; "macys" now finds "Macy's".
 - **The front page is ready sooner on slow phones**: about a third faster in our test.
 - **Less repetition in the list.** The same job in many towns ("Veterinarian - Albuquerque, NM", "Veterinarian - Boise, ID"…) is now one row you can open.
