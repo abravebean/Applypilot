@@ -9,6 +9,7 @@ What changed for people using ApplyPilot, newest first.
 - **Why not?** Hide a job, tap why (not this kind, too senior, too far, not this company), and see fewer like it.
 - **Pick which of your past jobs you want more of**: tap a job title above the list to turn it off or on.
 - **Keywords that are really what the job wants**: they now come only from the job's summary, its duties and its required skills. No more words from the company story, perks or legal text, no filler like "data" or "performance", and no repeats.
+- **Cover letters that fit the job**: the two resume lines in the letter are ones that show what the job asks for. A data job no longer gets "Supervised 11 cashiers".
 - **Better tailored resumes**: lines are picked by what the job itself asks for, not by the company story or the perks. Lines that show a skill the job wants are no longer dropped because another line starts with the same word, newer jobs count more, and more lines fit on the page.
 - **More jobs in the right category**: about 10,000 jobs like Patrol Officer, Bar Manager and Client Associate had no category. Now they show up in one.
 - **The extension fills more forms**: press "Show the Fill button on job sites" once and it shows by itself on Workday, BambooHR, iCIMS and about 35 more systems. It picks from more kinds of lists (state, yes/no), fills forms inside another page, and on Workday it copies your past jobs from your resume.

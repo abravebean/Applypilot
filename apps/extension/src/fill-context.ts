@@ -153,7 +153,7 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
     if (r.ok && r.pdf) {
       const name = config.profile.display_name;
       resume = { name: resumeFileName(name), base64: toBase64(r.pdf) };
-      const letter = writeCoverLetter(r.resume, job);
+      const letter = writeCoverLetter(r.resume, { ...job, description: job.descriptionText });
       const pdf = await renderCoverLetterPdf(letter, name);
       coverLetter = { ...letter, file: { name: coverLetterFileName(name, job.company), base64: toBase64(pdf.pdf) } };
     }
