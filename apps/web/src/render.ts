@@ -29,7 +29,7 @@ export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, job
   `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
 
 export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; why?: string }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
-  const pay = formatPay(j.pay);
+  const pay = formatPay(j.pay, j.flags);
   const badge = match
     ? `<span class="match ${match.score >= 70 ? 'hi' : match.score >= 50 ? 'mid' : 'lo'}" title="${match.full ? 'Match from the full posting' : 'Quick estimate from the title and listed skills'}">${match.score}%</span>`
     : '';

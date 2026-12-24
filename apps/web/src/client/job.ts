@@ -377,7 +377,7 @@ function render(d: Detail) {
   document.title = `${d.title} at ${d.company} · ApplyPilot`;
   const profile = getProfile();
   const tracked = getTracked()[d.id];
-  const pay = formatPay(d.pay);
+  const pay = formatPay(d.pay, d.flags);
   const commission = paysOnlyCommission(d.title, d.description);
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;

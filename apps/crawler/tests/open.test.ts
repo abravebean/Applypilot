@@ -24,11 +24,20 @@ describe('postings that are not a job to get now', () => {
     ['Secondary Literacy Coach', 'There are no current vacancies for this role.'],
     ['Engineering Apprentice', 'We’re excited to announce that this position has been filled by a candidate.'],
     ['Cook', '<p>We are no longer accepting applications.</p>'],
+    ['Coordinator, Climate and Culture (Qualified Candidate Under Consideration)', ''],
+    ['Office Manager [closed to new applicants]', ''],
+    ['Welder - ON HOLD', ''],
+    ['Assistant Principal Pool - Secondary', ''],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
   it.each([
     ['Director, Talent Network - Private Equity', 'You will run our talent network.'],
     ['Talent Community Manager', ''],
+    ['Staff Pharmacist, Entry Level - Closed Door', ''],
+    ['Pharmacist for Closed Door Pharmacy', ''],
+    ['Research Intern, Closed-Loop RL', ''],
+    ['Pool Attendant', ''],
+    ['Nurse Manager, Resource Pool', ''],
     ['Account Executive', 'Success in this role is defined by your ability to build a pipeline. This is a pipeline generation role.'],
     ['Data Engineer', 'This position is responsible for our data pipeline and future opportunities to grow.'],
     ['Partnerships Intern', 'This is a research and pipeline role sitting at the center of our team.'],

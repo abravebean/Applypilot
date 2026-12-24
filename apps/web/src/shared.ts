@@ -51,7 +51,7 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384 } as const;
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
 export type DegreeKey = 'none' | 'associate' | 'bachelor' | 'master' | 'phd';
@@ -1110,10 +1110,12 @@ export function foldRepeats(sorted: readonly Job[]): { rows: Job[]; more: Map<st
 
 // ------------------------------------------------------------------ display
 
-export function formatPay(p: Job['pay']): string {
+/** `flags` tells a lone amount that is the most ("Up to $100/hr") or the least ("From $22/hr") a posting offers. */
+export function formatPay(p: Job['pay'], flags = 0): string {
   if (!p) return '';
   const f = (n: number) => (p.period === 'year' ? `$${Math.round(n / 1000)}k` : `$${Number.isInteger(n) ? n : n.toFixed(2)}`);
-  const r = p.min === p.max ? f(p.min) : `${f(p.min)} - ${f(p.max)}`;
+  const edge = flags & FLAG.payMost ? 'Up to ' : flags & FLAG.payLeast ? 'From ' : '';
+  const r = p.min === p.max ? edge + f(p.min) : `${f(p.min)} - ${f(p.max)}`;
   return p.period === 'hour' ? `${r}/hr` : r;
 }
 

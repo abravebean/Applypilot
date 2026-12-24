@@ -1,4 +1,5 @@
 import { nameFromSlug } from './classify.ts';
+import { NAMED_BY_TEXT } from './employer-names.ts';
 
 /**
  * The employer's name as a person would write it. Job boards are often named for the board, not the employer ("Mayo Career
@@ -21,23 +22,6 @@ const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$/i;
 const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|internship opportunities|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))$`, 'i');
 /** An employer the rules can't name from what is left of its board's name. */
 const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic' };
-/** Boards named for a town, a page or nothing, by address; the employer is the one their postings name. */
-const NAMED_BY_TEXT: Record<string, string> = {
-  'fa-eoic-saasfaprod1.fa.ocs': 'Hermès',
-  '0621bea9-645c-4ffb-b625-ddbc90d3fcec': 'La La Land Kind Cafe',
-  '1cad296e-c651-47b6-aa32-8c3efdde2202': 'La La Land Kind Cafe',
-  'newlywedsfoods-chicagoil': 'Newly Weds Foods',
-  'newlywedsfoods-broadviewil': 'Newly Weds Foods',
-  'newlywedsfoods-corporate': 'Newly Weds Foods',
-  dyersburg: 'Newly Weds Foods',
-  joblist: 'SkyDrive',
-  'deaa6ad2-d184-436b-b69e-17f761da1d94': 'Spring Health',
-  '13f02dfd-73b0-40c3-b15f-5125ff5bd5f6': 'Alarm New England',
-  'eeik.fa.us2': 'University of Wyoming',
-  'eoko.fa.us2': 'Entertainment Partners',
-  launchpotato: 'Launch Potato',
-  wr: 'World Relief',
-};
 
 const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", '#39': "'", reg: '', trade: '', nbsp: ' ' };
 
@@ -77,6 +61,7 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
     .replace(/[™®]/g, '')
     .replace(/^\d{5,6}\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond"
+    .replace(/^join (?:the )?(?!the team|our team)(\S.*?) team!?$/i, '$1') // "Join the AVANT Team"
     .replace(/([a-z])(?:CareerSite|CareerPage|JobBoard)$/, '$1')
     .replace(/\.(?:Com|Org|Net|Io|Ai|Co)\b(?:\.[A-Z][a-z]\b)?/g, (dot) => dot.toLowerCase())
     .replace(/\s+/g, ' ')

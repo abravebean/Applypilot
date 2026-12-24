@@ -211,6 +211,8 @@ describe('display', () => {
   it('pay, posted, type', () => {
     expect(formatPay({ min: 90000, max: 120000, period: 'year' })).toBe('$90k - $120k');
     expect(formatPay({ min: 85, max: 100, period: 'hour' })).toBe('$85 - $100/hr');
+    expect(formatPay({ min: 100, max: 100, period: 'hour' }, FLAG.payMost | FLAG.onsite)).toBe('Up to $100/hr');
+    expect(formatPay({ min: 60000, max: 60000, period: 'year' }, FLAG.payLeast)).toBe('From $60k');
     expect(postedLabel(today, today)).toBe('today');
     expect(postedLabel('2026-11-25', today)).toBe('2w ago');
     expect(jobType({ title: 'RN - PRN', level: 'mid' })).toBe('Part-time');
