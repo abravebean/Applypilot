@@ -20,7 +20,7 @@ const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|
  */
 const REMOTE_IN = /\bremote \((GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR|CA|IN|DE|CO|AR|IL|MA|ID)\)/i;
 const abroad = (place: string) =>
-  INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || Object.values(ABROAD).some((re) => re.test(place));
+  INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || REMOTE_DASH.test(place) || OTHER_COUNTRY.test(place) || Object.values(ABROAD).some((re) => re.test(place));
 /** Canadian provinces after a comma: none is a US state code. */
 const PROVINCE = /,\s*(ON|BC|AB|QC|MB|SK|NS|NB)\b/;
 
@@ -44,6 +44,10 @@ const ABROAD: Record<string, RegExp> = {
   MT: /\b(valletta|sliema)\b/i,
   WA: /\b(perth|western australia|australia)\b/i,
 };
+/** Another country written out last: the letters before it are its own ("Várzea Grande, MT, Brazil"), and so is "Baja California". */
+const OTHER_COUNTRY = /,\s*(?:brazil|brasil|australia|india|canada|mexico|argentina|colombia|germany|italy|spain|malaysia|philippines)\s*$|\bbaja california\b/i;
+/** "Remote - MX": a country no US state shares its letters with. */
+const REMOTE_DASH = /\bremote\s*[-–,:]\s*(?:GB|UK|IE|FR|ES|IT|NL|BE|CH|PL|PT|SE|NO|DK|FI|CZ|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|EG|ZA|KE|NG|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR)\s*$/i;
 
 /** Big cities boards often write with no state. Only names that mean one place to a US job seeker. */
 const CITY_STATE: Array<[string, RegExp]> = [
@@ -51,7 +55,7 @@ const CITY_STATE: Array<[string, RegExp]> = [
   ['NY', /\b(nyc|brooklyn|manhattan(?! beach))\b/i],
   ['IL', /\bchicago\b/i],
   ['WA', /\b(seattle|bellevue|bothell|redmond|renton)\b/i],
-  ['MA', /\b(boston|woburn|waltham|needham|danvers)\b/i],
+  ['MA', /\b(boston|woburn|waltham(?! forest)|needham|danvers)\b/i],
   ['CO', /\bdenver\b/i],
   ['GA', /\b(atlanta|alpharetta)\b/i],
   ['TX', /\b(austin|dallas|houston|san antonio|lewisville|fort worth|dfw)\b/i],
@@ -93,7 +97,7 @@ const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function statesInPlace(place: string): string[] {
-  if (REMOTE_IN.test(place)) return [];
+  if (REMOTE_IN.test(place) || (OTHER_COUNTRY.test(place) && !US_WORDS.test(place) && !US_CODE.test(place))) return [];
   if (/\bwashington,?\s*(d\.?\s?c\b|dist(?:rict|\.) of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|dist(?:rict|\.) of columbia)/gi, ', DC');
   const saysUs = US_WORDS.test(place) || US_CODE.test(place);
   const byCode = STATES.filter(({ code, code1, code2 }) => {

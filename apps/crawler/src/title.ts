@@ -49,6 +49,9 @@ function calmCaps(title: string): string {
 
 /** A job number: "10506", "R-0012345", "JR104482", "2026-11873", "REQ#4471", but not a year, a store's short number or pay. */
 const NUMBER = String.raw`(?:(?:job|req|requisition|posting|position|ref)?\.?\s*(?:id|no|number)?\.?\s*[#:]?\s*)(?:(?!(?:19|20)\d\d\b)(?:JR|R|REQ|ID)?[-_#]?\d{5,10}|20\d\d-(?!20\d\d)\d{3,6})`;
+/** "00731 Store Manager", "Claims Representative 612725": a long number with nothing between, but not "Territory 756241". */
+const BARE_LEADING = /^\s*#?\d{5,10}\s+(?=\p{Lu}\p{L})/u;
+const BARE_TRAILING = /(?<!\b(?:territory|store|zone|route|unit|district|region|zip|branch|location|site|suite|room|code|series|group|area))\s+\d{6,10}\s*$/i;
 const TRAILING = new RegExp(String.raw`\s*(?:[-–—|:,]\s*${NUMBER}|\(\s*#?${NUMBER}\s*\)|\[\s*#?${NUMBER}\s*\]|(?:[-–—|:,]\s*)?(?:\b(?:job|req|requisition|posting|ref)\.?\s*(?:id|no)?\.?\s*)?#\s*\d{4,10})\s*$`, 'i');
 const LEADING = new RegExp(String.raw`^\s*(?:${NUMBER}\s*[-–—|:]\s*|\(\s*#?${NUMBER}\s*\)\s*|\[\s*#?${NUMBER}\s*\]\s*|#\d{4,10}\s*[-–—|:]?\s*)(?=\p{L})`, 'iu');
 /** Emoji anywhere, and stars and lines around the words. */
@@ -62,7 +65,7 @@ export function tidyTitle(raw: string): string {
   const signs = raw.replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
   // "Copy of": left by the job system when someone started from an older posting.
   let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '');
-  t = trim(trim(t.replace(LEADING, '')).replace(TRAILING, ''));
+  t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
   t = calmCaps(t.replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();

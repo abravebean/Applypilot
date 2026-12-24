@@ -5,6 +5,13 @@ import { countryOf, fieldOf, levelOf, settleWorkplace, statesIn, workplaceFrom }
 const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
   // One state's name inside another place's name.
   ['Charleston, West Virginia', 'WV', 'us'],
+  // Another country's own letters and names.
+  ['Várzea Grande, MT, Brazil', '', 'intl'],
+  ['Tijuana, Baja California', '', 'intl'],
+  ['Remote - MX', '', 'intl'],
+  ['Remote - CA', 'CA', 'us'],
+  ['Waltham Forest', '', 'unknown'],
+  ['Waltham', 'MA', 'us'],
   ['West Virginia; Virginia', 'VA WV', 'us'],
   ['Kansas City, MO', 'MO', 'us'],
   ['Kansas City, Missouri', 'MO', 'us'],
