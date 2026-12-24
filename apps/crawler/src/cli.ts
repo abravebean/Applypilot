@@ -5,7 +5,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { networkErrorText, PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { crawl } from './crawl.ts';
-import { CRAWL_RATE_GROUPS } from './rates.ts';
+import { CRAWL_RATE_GROUPS, WORKERS_PER_HOST } from './rates.ts';
 import { Robots, BOT_TOKEN } from './robots.ts';
 import { FileStore, readExclusions } from './store.ts';
 import type { Seed } from './types.ts';
@@ -84,7 +84,7 @@ const report = await crawl({
   robots,
   now: new Date(),
   budgetMs: budgetMin * 60_000,
-  workersPerHost: { 'boards-api.greenhouse.io': 2, 'api.lever.co': 2, 'api.ashbyhq.com': 2 },
+  workersPerHost: WORKERS_PER_HOST,
   log: (l) => console.log(l),
   exclusions: await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname),
 });

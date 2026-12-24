@@ -47,7 +47,7 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - Commit as `Kevin Tran <abravebean@users.noreply.github.com>` (`git config user.name/user.email` in a fresh clone).
 - Pushing to `main` is approved and auto-deploys. Push nowhere else without asking. If a cloud session blocks a direct
   main push, push the thread branch and open a PR for Kevin.
-- CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 7 hours ago, so about twice a day, up to 240 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
+- CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 6 hours ago, so about twice a day, up to 300 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
   `jobs-site.yml` (crawler + web tests, build from the saved crawl state, deploy: on every push and after a crawl),
   `extension.yml`, `runner.yml`. Each runs only when its paths change.
 - After pushing, watch the run instead of guessing:

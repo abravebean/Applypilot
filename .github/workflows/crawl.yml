@@ -14,7 +14,7 @@ on:
     inputs:
       budget:
         description: Minutes the crawler may spend reading boards
-        default: '240'
+        default: '300'
       only:
         description: Read only one board system (greenhouse, lever, ashby, workable, workday); empty for all
         default: ''
@@ -33,7 +33,7 @@ env:
   STATE: ${{ github.workspace }}/.crawl-state
 
 jobs:
-  # A crawl takes about four hours and is saved at its end, so seven hours after that makes two a day.
+  # A crawl takes about five hours and is saved at its end, so six hours after that makes two a day.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -48,7 +48,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             # When this can't be read, crawl: a crawl too many costs less than a day without one.
             saved=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=crawl-state-&sort=created_at&direction=desc&per_page=1" --jq '.actions_caches[0].created_at // empty') || saved=
-            if [ -n "$saved" ] && [ $(( $(date +%s) - $(date -d "$saved" +%s) )) -lt $(( 7 * 3600 )) ]; then go=false; fi
+            if [ -n "$saved" ] && [ $(( $(date +%s) - $(date -d "$saved" +%s) )) -lt $(( 6 * 3600 )) ]; then go=false; fi
             echo "last crawl saved: ${saved:-unknown}; crawl now: $go"
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
@@ -57,7 +57,7 @@ jobs:
     needs: due
     if: needs.due.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 345
+    timeout-minutes: 360 # the most GitHub allows
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,7 +103,7 @@ jobs:
           BUDGET: ${{ github.event.inputs.budget }}
           ONLY: ${{ github.event.inputs.only }}
         run: |
-          budget="${BUDGET:-240}"
+          budget="${BUDGET:-300}"
           case "$budget" in ''|*[!0-9]*) echo "budget must be a whole number of minutes"; exit 1;; esac
           only=()
           case "$ONLY" in '') ;; greenhouse|lever|ashby|workable|workday) only=(--only "$ONLY");; *) echo "unknown board system: $ONLY"; exit 1;; esac
