@@ -196,7 +196,7 @@ export function suggestAnswers(field: FormField, saved: RememberedAnswers | unde
     .sort((a, b) => b.score - a.score || b.r.at.localeCompare(a.r.at))
     .forEach(({ r }) => {
       const fit = fits(field, r.value);
-      if (fit) add({ value: fit.value, why: r.label });
+      if (fit) add({ value: fit.value, why: `Your answer to “${r.label}”` });
     });
   // "Do you have experience with Excel?" with Excel on the resume. Never for an amount of it, or for two things at once.
   if (pickable(field) && YES_NO_SKILL.test(field.label) && !/\d|\b(years?|and|or|not)\b|,|\//i.test(field.label)) {

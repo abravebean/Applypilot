@@ -57,5 +57,21 @@ describe('one job on the boards of a group and its brand', () => {
     expect(names([hotel('hampton', 2937304), hotel('residence', 2937399)])).toHaveLength(2);
     expect(names([hotel('hampton', 2937304), hotel('hvmg', 2937304)])).toHaveLength(1);
   });
+  it('is one when Greenhouse gives both posts the same opening, whatever the day and the text', () => {
+    const drayer = (over: Partial<IndexedJob> = {}) => job({ opening: '77', locations: ['Meridian Idaho', 'Meridian, Idaho'], ...over });
+    const group = (over: Partial<IndexedJob> = {}) => parent({ opening: '77', locations: ['Action - Meridian, ID', 'Meridian, Idaho'], postedAt: '2026-11-05T10:00:00Z', description: 'Fix garage doors.', ...over });
+    expect(names([drayer(), group()])).toHaveLength(1);
+    expect(names([drayer(), group({ opening: '78' })])).toHaveLength(2);
+    // One opening may be posted for several towns.
+    expect(names([drayer(), group({ locations: ['Boise, ID'] })])).toHaveLength(2);
+    expect(names([drayer(), drayer({ locations: ['Meridian, Idaho'] })])).toHaveLength(2);
+  });
+  it('is one when an investor repeats a job word for word and the text names the employer', () => {
+    const text = `OpenArt AI makes pictures move. ${'You will plan prices and write reports. '.repeat(15)}`;
+    const at = (company: string, over: Partial<IndexedJob> = {}) => job({ ats: 'ashby', board: `ashby:${company}`, company, locations: ['San Carlos, CA'], description: text, url: `https://jobs.ashbyhq.com/${company}/a`, ...over });
+    expect(names([at('Embedding VC', { locations: ['San Carlos, California, USA'] }), at('OpenArt AI')])).toEqual(['OpenArt AI']);
+    expect(names([at('Embedding VC'), at('Elm Studio')])).toHaveLength(2);
+    expect(names([at('Embedding VC', { locations: ['Austin, TX'] }), at('OpenArt AI')])).toHaveLength(2);
+  });
   it('short text proves nothing', () => expect(names([job({ description: 'Treat patients.' }), parent({ description: 'Treat patients.' })])).toHaveLength(2));
 });

@@ -1,4 +1,5 @@
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import { mark } from './marks.ts';
 import { leave, setChecked, setValue } from './fill-form.ts';
 
 /**
@@ -42,24 +43,24 @@ function addButton(): HTMLButtonElement | null {
   return null;
 }
 
-/** Writes a date's month and year boxes. False when a box the page has is still empty. */
-function setDate(block: Element, which: 'startDate' | 'endDate', date: string): boolean {
+/** Writes a date's month and year boxes. Returns the boxes the page has that are still empty or wrong. */
+function setDate(block: Element, which: 'startDate' | 'endDate', date: string): HTMLInputElement[] {
   const part = (name: 'Month' | 'Year') =>
     block.querySelector<HTMLInputElement>(`input[id*="--${which}"][id*="dateSection${name}"], [data-automation-id="formField-${which}"] input[data-automation-id="dateSection${name}-input"]`);
   const [year = '', month = ''] = date.split('-');
-  let whole = true;
+  const left: HTMLInputElement[] = [];
   for (const [el, value] of [[part('Month'), month], [part('Year'), year]] as const) {
     if (!el) continue;
     if (!value) {
-      whole = false;
+      left.push(el);
       continue;
     }
     el.focus();
     setValue(el, value);
     leave(el);
-    if (Number(el.value) !== Number(value)) whole = false;
+    if (Number(el.value) !== Number(value)) left.push(el);
   }
-  return whole;
+  return left;
 }
 
 export async function fillWorkHistory(master: Pick<MasterResume, 'experience'>): Promise<WorkHistoryReport> {
@@ -87,7 +88,7 @@ export async function fillWorkHistory(master: Pick<MasterResume, 'experience'>):
         break;
       }
     }
-    const block = blockOf(title);
+    const block = blockOf(title) as HTMLElement;
     block.setAttribute(WORK_BLOCK, '1');
     const put = (el: HTMLInputElement | HTMLTextAreaElement | null, value: string | null) => {
       if (!el || !value) return;
@@ -99,26 +100,34 @@ export async function fillWorkHistory(master: Pick<MasterResume, 'experience'>):
     put(one<HTMLInputElement>(block, 'companyName') ?? one<HTMLInputElement>(block, 'company'), job.company);
     put(one<HTMLInputElement>(block, 'location'), job.location);
     const left: string[] = [];
+    const boxes: HTMLInputElement[] = [];
     const now = one<HTMLInputElement>(block, 'currentlyWorkHere');
     if (job.end === 'present' && now) {
       try {
         setChecked(now, true); // its "To" date goes away
       } catch {
         left.push('“I currently work here”');
+        boxes.push(now);
       }
       await sleep(100);
     }
-    if (!setDate(block, 'startDate', job.start)) left.push('start date');
-    if (job.end !== 'present' && !setDate(block, 'endDate', job.end)) left.push('end date');
+    for (const [which, date, name] of [['startDate', job.start, 'start date'], ['endDate', job.end, 'end date']] as const) {
+      const empty = date === 'present' ? [] : setDate(block, which, date);
+      if (empty.length) left.push(name);
+      boxes.push(...empty);
+    }
     put(one<HTMLTextAreaElement>(block, 'roleDescription', 'textarea') ?? one<HTMLTextAreaElement>(block, 'description', 'textarea'), job.bullets.map((b) => b.text).join('\n'));
     await sleep(150);
     const label = `Work experience: ${job.title}, ${job.company}`;
     if (title.isConnected && words(title.value) !== words(job.title)) {
       report.forYou.push({ label, reason: 'the page did not keep it; check this one' });
+      mark({ label, field: null, els: [title], around: block }, 'you', 'the page did not keep it; check this one');
       continue;
     }
     report.filled.push({ label, value: 'copied from your resume' });
-    if (left.length) report.forYou.push({ label, reason: `check the ${left.join(' and ')}` });
+    const check = `check the ${left.join(' and ')}`;
+    if (left.length) report.forYou.push({ label, reason: check });
+    mark({ label, field: null, els: left.length ? boxes : [title], around: block }, left.length ? 'you' : 'filled', left.length ? check : 'copied from your resume');
   }
   return report;
 }
@@ -140,6 +149,7 @@ export function signToday(report: WorkHistoryReport): void {
     leave(p);
   }
   const whole = parts.every((p) => Number(p.value) === want[p.dataset['automationId']!.replace(/^dateSection|-input$/g, '')]);
+  mark({ label: 'Date', field: null, els: parts, around: block as HTMLElement }, whole ? 'filled' : 'you', 'today’s date');
   if (whole) report.filled.push({ label: 'Date', value: now.toLocaleDateString('en-US') });
   else report.forYou.push({ label: 'Date', reason: 'today’s date' });
 }

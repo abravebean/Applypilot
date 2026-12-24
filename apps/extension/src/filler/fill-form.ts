@@ -1,8 +1,9 @@
-import { canRemember, correctedAnswer, questionKey, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { canRemember, correctedAnswer, learnsCorrection, questionKey, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
+import { allMarks, clearMarks, mark, type State } from './marks.ts';
 import { currentStep, stepNow, type Step } from './steps.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
@@ -55,6 +56,8 @@ export interface FillReport {
   kept: string[];
   /** Questions left for the person, with why. */
   forYou: Array<{ label: string; reason: string }>;
+  /** Questions with a mark on the page. */
+  marked: string[];
   notes: string[];
   /** What to add in setup so fewer questions are left next time. */
   addInSetup: string[];
@@ -62,8 +65,6 @@ export interface FillReport {
   resumeAttached: boolean;
   /** Filled with what they answered on an earlier form. */
   fromEarlier: string[];
-  /** Filled from an earlier question that says the same in slightly other words. */
-  reworded: Array<{ label: string; from: string; value: string }>;
   /** Left empty, with answers to pick from. */
   suggested: Suggested[];
   /** Questions whose answers from before the page closed were put back. */
@@ -103,36 +104,19 @@ function formOf(el: Element): Element | null {
   return null;
 }
 /** The inputs of a question, wherever they sit on the page. */
-const inputsOf = (field: ScannedField) => deepAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`);
+export const inputsOf = (field: ScannedField) => deepAll<HTMLInputElement>(`[data-aab-id="${field.id}"]`);
 /** What was really clicked or typed in: events from inside a web component name only the component. */
 const targetOf = (e: Event) => (e.composedPath()[0] ?? e.target) as EventTarget | null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const MARK = 'data-applypilot-left';
 
-/** A field marked "needs you" so the person can find it. */
-function markForPerson(field: ScannedField): void {
-  for (const el of inputsOf(field)) {
-    const box = (el.type === 'radio' || el.type === 'checkbox' ? el.closest<HTMLElement>('fieldset, [role="radiogroup"], [role="group"]') : el instanceof HTMLButtonElement ? el.parentElement : null) ?? el;
-    box.setAttribute(MARK, '1');
-    box.style.outline = '3px solid #f59e0b';
-    box.style.outlineOffset = '2px';
-  }
-}
-
-function clearMark(el: HTMLElement): void {
-  el.removeAttribute(MARK);
-  el.style.outline = '';
-  el.style.outlineOffset = '';
-}
-
-function clearMarks(): void {
-  for (const el of deepAll<HTMLElement>(`[${MARK}]`)) clearMark(el);
-}
+/** Marks a question by its state: filled, worth a check, or the person's to answer. See marks.ts. */
+const markField = (field: ScannedField, state: State, why: string) => mark({ label: field.label, field, els: inputsOf(field) }, state, why);
 
 /** Inputs the person changed themselves, and drop-downs they picked an option in. */
 const touched = new WeakSet<Element>();
 const picked = new WeakSet<Element>();
+export const wasTouched = (el: Element): boolean => touched.has(el);
 /** True while the filler itself ticks a box: a click made by a script still sends a "trusted" change. */
 let ticking = false;
 
@@ -145,9 +129,6 @@ export function watchPerson(): void {
     const target = targetOf(e);
     if (!e.isTrusted || ticking || !(target instanceof Element)) return;
     touched.add(target);
-    // Their answer clears the "needs you" outline.
-    const box = target.closest<HTMLElement>(`[${MARK}]`);
-    if (box) clearMark(box);
   };
   document.addEventListener('input', changed, true);
   document.addEventListener('change', changed, true);
@@ -157,10 +138,7 @@ export function watchPerson(): void {
     (e) => {
       const target = targetOf(e);
       const button = e.isTrusted && target instanceof Element ? target.closest('button') : null;
-      if (!button) return;
-      touched.add(button);
-      const box = button.closest<HTMLElement>(`[${MARK}]`);
-      if (box) clearMark(box);
+      if (button) touched.add(button);
     },
     true,
   );
@@ -172,11 +150,7 @@ export function watchPerson(): void {
     const inList = target instanceof Element && target.closest(OPTION_SELECTOR);
     const opener = target instanceof Element ? target.closest('[aria-haspopup="listbox"], [role="combobox"]:not(input)') : null;
     if (opener) menu = opener;
-    if (menu && inList && (e.type === 'mousedown' || (e as KeyboardEvent).key === 'Enter')) {
-      picked.add(menu);
-      const box = menu.closest<HTMLElement>(`[${MARK}]`);
-      if (box) clearMark(box);
-    }
+    if (menu && inList && (e.type === 'mousedown' || (e as KeyboardEvent).key === 'Enter')) picked.add(menu);
     let input = document.activeElement;
     while (input?.shadowRoot?.activeElement) input = input.shadowRoot.activeElement;
     if (!input) return;
@@ -190,7 +164,7 @@ export function watchPerson(): void {
 }
 
 /** The person has answered this question on the page. A box they emptied again counts as not answered. */
-function answeredByPerson(field: ScannedField, els = inputsOf(field)): boolean {
+export function answeredByPerson(field: ScannedField, els = inputsOf(field)): boolean {
   if (els.some((el) => picked.has(el))) return true;
   if (!els.some((el) => touched.has(el))) return false;
   // One box alone: unticking it is an answer too.
@@ -200,15 +174,33 @@ function answeredByPerson(field: ScannedField, els = inputsOf(field)): boolean {
 }
 
 /** The page shows an answer, whoever gave it. */
-function hasAnswer(field: ScannedField, files: FillInput['files']): boolean {
+export function hasAnswer(field: ScannedField, files: FillInput['files']): boolean {
   const els = inputsOf(field);
   const el = els[0];
   if (!el) return false;
   if (field.type === 'file') return Boolean(el.files?.length) || Object.values(files).some((f) => f && document.body.innerText.includes(f.name));
-  if (field.combobox) return Boolean((comboChoice(el) ?? el.value)?.trim());
+  if (field.combobox) {
+    const choice = comboChoice(el);
+    // Half a search in an open list is not an answer.
+    return Boolean((choice ?? (el.getAttribute('aria-expanded') === 'true' ? '' : el.value))?.trim());
+  }
   if (el instanceof HTMLSelectElement) return el.selectedIndex > 0;
   if (els.some((e) => e instanceof HTMLButtonElement || e.type === 'radio' || e.type === 'checkbox')) return els.some((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
   return el.value.trim() !== '';
+}
+
+/** What the page shows as the answer, as text, whoever gave it. */
+export function shownAnswer(field: ScannedField, els: HTMLInputElement[]): string {
+  const el = els[0];
+  if (!el) return '';
+  if (field.type === 'file') return [...(el.files ?? [])].map((f) => f.name).join(', ');
+  if (field.combobox) return (comboChoice(el) ?? el.value ?? '').trim();
+  if (el instanceof HTMLSelectElement) return el.selectedIndex >= 0 ? el.selectedOptions[0]!.text.trim() : '';
+  if (el instanceof HTMLButtonElement || el.type === 'radio' || el.type === 'checkbox') {
+    const on = els.filter((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
+    return field.group || field.type === 'radio' ? on.map(optionText).join(', ') : on.length ? 'ticked' : '';
+  }
+  return el.value.trim();
 }
 
 /** What the person answered to this question on the page, as text. Null when they haven't. */
@@ -232,8 +224,6 @@ export async function answerFor({ field, els }: Suggested, value: string): Promi
   for (const el of els) {
     touched.add(el);
     if (field.menu || field.combobox) picked.add(el);
-    const box = el.closest<HTMLElement>(`[${MARK}]`);
-    if (box) clearMark(box);
   }
 }
 
@@ -467,6 +457,9 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
 
 const fieldsOf = (input: FillInput) => (input.oneForm || input.laterPage ? applicationFields(input.laterPage) : scanForm());
 
+/** The questions on the page about the person now: not a past job's boxes, nor the date beside a signature. */
+export const questionsOn = (input: FillInput) => fieldsOf(input).filter((f) => !inputsOf(f)[0]?.closest(`${SIGNED_ON}, [${WORK_BLOCK}]`));
+
 /** A page can redraw its form (after reading the resume): find the same questions on the new one. */
 function relink(fields: ScannedField[], input: FillInput): void {
   const key = (f: ScannedField, among: ScannedField[]) => `${f.type}|${f.label}|${among.filter((x) => x.label === f.label && x.type === f.type).indexOf(f)}`;
@@ -475,6 +468,15 @@ function relink(fields: ScannedField[], input: FillInput): void {
   // A question that is gone keeps no id, so nothing else can be filled in its place.
   const ids = fields.map((f) => fresh.get(key(f, fields)) ?? 'gone');
   fields.forEach((f, i) => (f.id = ids[i]!));
+}
+
+/** Answers that are right for most jobs but not surely for this one. */
+function worthACheck(answer: Answer): string | null {
+  if (answer.kind === 'unknown' || answer.kind === 'skip') return null;
+  if (answer.key === 'remembered') return 'from an earlier form';
+  if (answer.key === 'salary') return 'is this pay right for this job?';
+  if (answer.kind === 'text' && (answer.key === 'cover_letter' || answer.key === 'why_interested')) return 'written from your resume; read it once';
+  return null;
 }
 
 const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.value, value);
@@ -507,12 +509,17 @@ async function putBack(field: ScannedField, value: string, input: FillInput): Pr
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, fromEarlier: [], reworded: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
+  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
   report.forYou.push(...history.forYou);
   const kept: ScannedField[] = [];
+  /** Left for the person: listed, and outlined. */
+  const forPerson = (field: ScannedField, reason: string) => {
+    report.forYou.push({ label: field.label, reason });
+    markField(field, 'you', reason);
+  };
   signToday(report);
   const all = fieldsOf(input);
   const fields = all.filter((f) => {
@@ -521,6 +528,8 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     if (!answeredByPerson(f) && !(input.onlyEmpty && hasAnswer(f, input.files))) return true;
     report.kept.push(f.label);
     kept.push(f);
+    if (answeredByPerson(f)) markField(f, 'filled', 'your answer');
+    else markField(f, 'check', 'already on the page');
     return false;
   });
   for (const f of fields) if (f.menu) f.options = await menuOptions(inputsOf(f)[0]!).catch(() => []);
@@ -540,7 +549,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   const keep = (field: ScannedField, a: Answer, corrected = false) => {
     if (!reusable(field)) return;
     if (uncovered(a)) toKeep.push({ field });
-    else if (a.kind === 'text' || a.kind === 'option') toKeep.push({ field, setupSays: a.value, corrected });
+    else if ((a.kind === 'text' || a.kind === 'option') && learnsCorrection(a.key)) toKeep.push({ field, setupSays: a.value, corrected });
   };
   for (const f of kept) keep(f, answerField(f, ctx));
   const suggested: Array<Omit<Suggested, 'els'>> = [];
@@ -583,8 +592,8 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       if (field.required) {
         const missing = addInSetup(answer);
         if (missing && !report.addInSetup.includes(missing)) report.addInSetup.push(missing);
-        report.forYou.push({ label: field.label, reason: missing ? 'not in your setup yet' : answer.reason.includes('answers.yaml') ? 'only you can answer this' : answer.reason });
-        markForPerson(field);
+        const offered = suggested.at(-1)?.field === field;
+        forPerson(field, offered ? 'tap an answer under it, or answer it yourself' : missing ? 'not in your setup yet' : answer.reason.includes('answers.yaml') ? 'only you can answer this' : answer.reason);
       }
       continue;
     }
@@ -594,8 +603,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       const findings = toneFindings(prose);
       const held = findings.filter((x) => x.severity === 'hold');
       if (held.length) {
-        report.forYou.push({ label: field.label, reason: `the letter reads machine-written (${held.map(describeFinding).join(', ')}); write this one yourself` });
-        markForPerson(field);
+        forPerson(field, `the letter reads machine-written (${held.map(describeFinding).join(', ')}); write this one yourself`);
         continue;
       }
     }
@@ -603,19 +611,22 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       if (!inputsOf(field).length) relink(fields, input);
       await fill(field, answer, input.files);
       if (answer.kind === 'file' && input.oneForm) await settled();
+      // Written by Fill from here on, even in a box they once typed in and emptied.
+      for (const e of inputsOf(field)) {
+        touched.delete(e);
+        picked.delete(e);
+      }
       const value = answer.kind === 'file' ? (input.files[answer.key]?.name ?? '') : answer.kind === 'check' ? (answer.value ? 'ticked' : 'left unticked') : String(answer.value);
       report.filled.push({ label: field.label, value });
       if (answer.key === 'remembered') report.fromEarlier.push(field.label);
-      if (from !== undefined) report.reworded.push({ label: field.label, from, value });
       if (answer.kind === 'file' && answer.key === 'resume') report.resumeAttached = true;
+      const why = from !== undefined ? `your answer to “${from}”` : worthACheck(answer);
+      if (answer.kind !== 'check' || answer.value) markField(field, why ? 'check' : 'filled', why ?? 'from your setup');
       const el = inputsOf(field)[0];
       if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: valueFor(field, el, answer.value) });
     } catch (err) {
       // Optional and not fillable: left blank. Required: the person's.
-      if (field.required) {
-        report.forYou.push({ label: field.label, reason: `couldn't fill it: ${(err as Error).message}` });
-        markForPerson(field);
-      }
+      if (field.required) forPerson(field, `couldn't fill it: ${(err as Error).message}`);
     }
   }
   // Look again: a page can clear or replace what was written (a board reading the resume does). Write it once
@@ -631,15 +642,14 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     if (touched.has(w.el) || holds(w.el, w.value)) continue;
     report.filled = report.filled.filter((f) => f.label !== w.field.label);
     report.fromEarlier = report.fromEarlier.filter((l) => l !== w.field.label);
-    report.reworded = report.reworded.filter((r) => r.label !== w.field.label);
-    report.forYou.push({ label: w.field.label, reason: 'the page changed what was filled in; check this one' });
-    markForPerson(w.field);
+    forPerson(w.field, 'the page changed what was filled in; check this one');
   }
   // Theirs, as if typed now: Fill never replaces them.
   for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));
   report.asked = all.filter((f) => !['file', 'checkbox'].includes(f.type) && !f.group).map((field) => ({ field, els: inputsOf(field), key: names.get(field)! }));
   report.canRemember = toKeep.map((k) => ({ ...k, els: inputsOf(k.field) }));
   report.suggested = suggested.map((s) => ({ ...s, els: inputsOf(s.field) })).filter((s) => s.els.length > 0);
+  report.marked = allMarks().map((m) => m.label);
   report.step = stepNow(all);
   return report;
 }

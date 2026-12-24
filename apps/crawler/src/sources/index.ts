@@ -49,6 +49,7 @@ const fromRaw = (r: RawJob, remote?: boolean): Posting => ({
   postedAt: r.postedAt,
   pay: r.pay,
   workType: r.workType,
+  opening: r.opening,
   ...(remote === undefined ? {} : { remote }),
 });
 

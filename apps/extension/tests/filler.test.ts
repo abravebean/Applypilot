@@ -132,7 +132,7 @@ describe('form filler on mock forms', () => {
     await page.locator('[role=option]', { hasText: 'Blue' }).click();
     await page.getByRole('button', { name: 'Close' }).click();
     await fillButton(page).click();
-    await page.getByText(/Kept 1 answer .*Favorite Color/).waitFor();
+    await page.getByText(/Kept 1 answer .*Favorite Color/).waitFor({ state: 'attached' });
     expect(await page.textContent('.f:nth-of-type(6) .v')).toBe('Blue');
     expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await page.close();
@@ -256,7 +256,7 @@ describe('form filler on mock forms', () => {
     await page.keyboard.type('!');
     await page.getByRole('button', { name: 'Close' }).click();
     await fillButton(page).click();
-    await page.getByText(/Kept 1 answer .*Favorite robot/).waitFor();
+    await page.getByText(/Kept 1 answer .*Favorite robot/).waitFor({ state: 'attached' });
     expect(await page.locator('x-box input').nth(3).inputValue()).toBe('R2-D2!');
     await page.close();
   });
@@ -318,7 +318,7 @@ describe('form filler on mock forms', () => {
     await fillButton(page).click();
     await expect.poll(() => page.getByText(/need(s)? you/).count()).toBe(1);
     expect(await page.inputValue('#bug')).toBe('');
-    expect(await page.$eval('#bug', (t) => t.getAttribute('data-applypilot-left'))).toBe('1');
+    expect(await page.$eval('#bug', (t) => t.getAttribute('data-applypilot-mark'))).toBe('you');
     await expect.poll(() => page.getByText(/Describe a bug you found recently:/).count()).toBe(1);
     expect(await page.inputValue('#fn')).toBe('Maria');
     await page.close();
@@ -395,12 +395,12 @@ describe('form filler on mock forms', () => {
     const page = await open('ashby-unknown.html', ready);
     await fillButton(page).click();
     await expect.poll(() => page.getByText(/Have you ever kept bees\?/).count()).toBeGreaterThan(1);
-    const marked = page.locator('[data-field-path="cc-1"] [data-applypilot-left]');
+    const marked = page.locator('[data-field-path="cc-1"] [data-applypilot-mark="you"]');
     expect(await marked.count()).toBe(1);
     expect(await page.locator('[data-field-path="cc-1"] [aria-pressed="true"]').count()).toBe(0);
     expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
     await page.locator('[data-field-path="cc-1"]').getByRole('button', { name: 'No' }).click();
-    expect(await marked.count()).toBe(0);
+    await expect.poll(() => marked.count()).toBe(0);
     await page.close();
   });
 
@@ -413,12 +413,12 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
-  it('clears the orange outline once she answers the question', async () => {
+  it('turns the red outline green once she answers the question', async () => {
     const page = await open('unknown-question.html', ready);
     await fillButton(page).click();
-    await expect.poll(() => page.locator('#bug[data-applypilot-left]').count()).toBe(1);
+    await expect.poll(() => page.locator('#bug[data-applypilot-mark="you"]').count()).toBe(1);
     await page.locator('#bug').pressSequentially('A date off by one');
-    expect(await page.locator('#bug[data-applypilot-left]').count()).toBe(0);
+    await expect.poll(() => page.locator('#bug').getAttribute('data-applypilot-mark')).toBe('filled');
     // Pressing Fill again keeps her words and no longer asks for them.
     await page.getByRole('button', { name: 'Close' }).click();
     await fillButton(page).click();
@@ -572,7 +572,7 @@ describe('form filler on mock forms', () => {
     await fillButton(next).click();
     await expect.poll(() => next.getByText('Ready for your review').count()).toBe(1);
     expect(await next.locator('[data-field-path="cc-1"] [aria-pressed="true"]').allTextContents()).toEqual(['Yes']);
-    expect(await next.getByText('From your earlier forms: Have you ever kept bees?.').count()).toBe(1);
+    expect(await next.getByText('Have you ever kept bees?: “Yes”, from an earlier form').count()).toBe(1);
     // A question she never answered is still hers.
     expect(await next.getByText(/^Do you hold a beekeeping license\?:/).count()).toBe(1);
     // What Fill wrote is not her answer; changing it is.
@@ -584,6 +584,77 @@ describe('form filler on mock forms', () => {
 
   /** Adds questions to a mock form, before Fill. */
   const ask = (page: Page, html: string) => page.evaluate((h) => document.querySelector('form')!.insertAdjacentHTML('afterbegin', h), html);
+
+  it('lists what is blank or worth a check, goes to it when pressed, and keeps the colors true as she answers', async () => {
+    const page = await open('unknown-question.html', { ...ready, remembered: remember({}, [{ label: 'Have you ever kept bees?', value: 'Yes, two hives' }]) });
+    await ask(page, `<label for="bees">Have you ever kept bees? *</label><input id="bees" required><label for="opt">Favorite song</label><input id="opt">
+      <div style="height:1500px"></div>`);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    const state = (id: string) => page.locator(id).getAttribute('data-applypilot-mark');
+    expect([await state('#fn'), await state('#bees'), await state('#bug'), await state('#opt')]).toEqual(['filled', 'check', 'you', null]);
+    // Each color has its own line and its own words.
+    expect(await page.$$eval('#fn, #bees, #bug', (els) => els.map((e) => (e as HTMLElement).style.outlineStyle + (e as HTMLElement).style.outlineWidth))).toEqual(['dashed3px', 'solid2px', 'solid4px']);
+    const tag = page.locator('applypilot-filler .tag:visible');
+    const status = page.locator('applypilot-filler [role="status"]');
+    await expect.poll(() => status.textContent()).toMatch(/^1 question needs you · 1 to check · 5 filled$/);
+    expect(await page.getByText('1 optional left blank').count()).toBe(1);
+
+    // Pressing one goes to it, with the cursor in it.
+    await page.getByRole('button', { name: /^Describe a bug/ }).click();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('bug');
+    await expect.poll(() => tag.allTextContents()).toContain('! Needs you');
+    await page.keyboard.type('Off by one');
+    await expect.poll(() => state('#bug')).toBe('filled');
+    await expect.poll(() => status.textContent()).toMatch(/^1 to check · 6 filled$/);
+    await page.locator('#bug').fill('');
+    await expect.poll(() => state('#bug')).toBe('you');
+
+    // "OK" is enough for one that is right, until the page changes it.
+    await page.getByRole('button', { name: /^OK, this is right: Have you ever kept bees/ }).click();
+    await expect.poll(() => state('#bees')).toBe('filled');
+    await page.evaluate(() => {
+      document.querySelector<HTMLInputElement>('#bees')!.value = 'No';
+      document.body.append(document.createElement('i'));
+    });
+    await expect.poll(() => state('#bees')).toBe('check');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
+  it('marks what the form complains about, a question that shows up later, and a box drawn again', async () => {
+    const page = await open('unknown-question.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    const state = (id: string) => page.locator(id).getAttribute('data-applypilot-mark');
+    await page.locator('#em').fill('maria.lopez');
+    await expect.poll(() => state('#em')).toBe('you');
+    await page.locator('#em').fill('maria@example.com');
+    await expect.poll(() => state('#em')).toBe('filled');
+    await page.evaluate(() => document.querySelector('#fn')!.setAttribute('aria-invalid', 'true'));
+    await expect.poll(() => state('#fn')).toBe('you');
+    await page.evaluate(() => document.querySelector('#fn')!.setAttribute('aria-invalid', 'false'));
+    await expect.poll(() => state('#fn')).toBe('filled');
+    await ask(page, '<label for="why">If yes, explain *</label><input id="why" required>');
+    await expect.poll(() => state('#why')).toBe('you');
+    await page.evaluate(() => {
+      const old = document.querySelector<HTMLInputElement>('#ln')!;
+      const fresh = old.cloneNode() as HTMLInputElement;
+      fresh.removeAttribute('style');
+      fresh.removeAttribute('data-applypilot-mark');
+      fresh.value = old.value;
+      old.replaceWith(fresh);
+    });
+    await expect.poll(() => state('#ln')).toBe('filled');
+    // Closed, the list is one press away with what is left; sent, the colors go.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: /^Check list: \d left$/ }).click();
+    await page.getByText('Ready for your review').waitFor();
+    await page.getByRole('button', { name: 'I submitted it' }).click();
+    await page.getByText('Recorded as applied').waitFor();
+    expect(await page.locator('[data-applypilot-mark]').count()).toBe(0);
+    await page.close();
+  });
 
   it('keeps an answer when Next clears the page at once, optional ones too, and never private or repeated ones', async () => {
     const page = await open('greenhouse.html', ready);
@@ -618,14 +689,14 @@ describe('form filler on mock forms', () => {
     await fillButton(page).click();
     await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
     expect(await page.inputValue('#k1')).toBe('4');
-    expect(await page.getByText('You answered this for “How many years of SQL experience do you have?”').count()).toBe(1);
+    expect(await page.getByText('your answer to “How many years of SQL experience do you have?”').count()).toBe(1);
     expect(await page.inputValue('#k2')).toBe('');
     expect(await page.inputValue('#k3')).toBe('');
     expect(await page.locator('applypilot-suggest').count()).toBe(2);
     if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
     // One tap answers it, and the new wording is kept too.
     const nights = page.getByRole('group', { name: 'Suggested answers: Can you work evenings?' });
-    await nights.getByRole('button', { name: 'Yes Are you OK with nights?' }).click();
+    await nights.getByRole('button', { name: 'Yes Your answer to “Are you OK with nights?”' }).click();
     await expect.poll(() => nights.count()).toBe(0);
     expect(await page.$eval('#k2', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('Yes');
     await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Can you work evenings?', value: 'Yes' }] }]);
@@ -672,7 +743,7 @@ describe('form filler on mock forms', () => {
     await fillButton(next).click();
     await expect.poll(() => next.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
     expect(await next.inputValue('#k1')).toBe('Yes');
-    expect(await next.getByText(`From your earlier forms: ${q}`).count()).toBe(1);
+    expect(await next.getByText('“Yes”, from an earlier form').count()).toBe(1);
     await next.locator('#k1').focus();
     await next.keyboard.press('n');
     await next.keyboard.press('Tab');

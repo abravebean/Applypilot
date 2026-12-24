@@ -25,7 +25,8 @@ const OWN_WORDS = 400;
  * A group and its brands often post one job on both their boards ("Drayer Physical Therapy" and "Upstream
  * Rehabilitation"), so it showed twice under two names. It is one job when the title, places and whole text are the same
  * and so is the system's own number, or on Greenhouse, which numbers each copy, the day it was posted. Two hotels or
- * nursing homes that only share a template keep a job each. Two Greenhouse boards with this many jobs in common are a
+ * nursing homes that only share a template keep a job each. Greenhouse also numbers the opening itself, the same on every
+ * board, and that settles it whatever the texts say. Two Greenhouse boards with this many jobs in common are a
  * group and its brand whatever the day. The name the text itself uses stays; else the smaller
  * board's, which is the brand a person would be working for.
  */
@@ -43,6 +44,7 @@ function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
     else alike.set(k, [j]);
   }
   const drop = new Set<IndexedJob>();
+  for (const copies of [...oneOpening(jobs), ...postedForAnother(jobs)]) for (const j of spare(copies)) drop.add(j);
   const sameNumber: IndexedJob[][] = [];
   const onGreenhouse: IndexedJob[][] = [];
   for (const l of alike.values()) {
@@ -80,6 +82,43 @@ function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
     return copies.filter((j) => j.board !== keep!.board);
   }
 }
+
+const placeKeys = (j: IndexedJob) => j.locations.map((l) => cleanLocation(l).toLowerCase()).filter(Boolean);
+const groupsOf = (jobs: readonly IndexedJob[], key: (j: IndexedJob) => string): IndexedJob[][] => {
+  const groups = new Map<string, IndexedJob[]>();
+  for (const j of jobs) {
+    const k = key(j);
+    if (!k) continue;
+    const l = groups.get(k);
+    if (l) l.push(j);
+    else groups.set(k, [j]);
+  }
+  return [...groups.values()].filter((l) => new Set(l.map((j) => j.board)).size > 1);
+};
+
+/** One Greenhouse opening posted on two boards under one title, with an office or town in common. */
+const oneOpening = (jobs: readonly IndexedJob[]): IndexedJob[][] =>
+  groupsOf(jobs, (j) => (j.opening ? `${j.opening}|${normalizeTitle(tidyTitle(j.title))}` : '')).flatMap((l) => {
+    const [first, ...rest] = l;
+    const at = new Set(placeKeys(first!));
+    const same = [first!, ...rest.filter((j) => (!at.size && !j.locations.length) || placeKeys(j).some((p) => at.has(p)))];
+    return new Set(same.map((j) => j.board)).size > 1 ? [same] : [];
+  });
+
+/** Only the start of a place: one board writes "San Carlos, CA, USA" and the other "San Carlos, California". */
+const townKey = (j: IndexedJob) => cleanLocation(j.locations[0] ?? '').split(',')[0]!.trim().toLowerCase();
+/**
+ * An investor or a recruiter that lists another employer's job word for word ("Embedding VC" and "OpenArt AI"): the same
+ * whole text, title and town, and the text names only one of the two. `spare` keeps that one. Greenhouse has its numbers.
+ */
+const postedForAnother = (jobs: readonly IndexedJob[]): IndexedJob[][] =>
+  groupsOf(jobs, (j) => (j.ats !== 'greenhouse' && j.description.length >= OWN_WORDS ? j.description : '')).flatMap((l) =>
+    groupsOf(l, (j) => `${normalizeTitle(tidyTitle(j.title))}|${townKey(j)}`).filter((same) => {
+      const text = same[0]!.description.toLowerCase();
+      const names = [...new Set(same.map((j) => j.company.toLowerCase()))];
+      return names.length > 1 && names.filter((n) => text.includes(n)).length === 1;
+    }),
+  );
 
 /** Texts are compared by their longest sentences, which say what the job is; shorter than this, they say too little. */
 const LONG = 90;

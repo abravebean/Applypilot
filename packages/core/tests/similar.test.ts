@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormField } from '../src/apply/questions.ts';
-import { correctedAnswer, remember } from '../src/apply/remembered.ts';
+import { correctedAnswer, learnsCorrection, remember } from '../src/apply/remembered.ts';
 import { likeness, rewordedAnswer, sameQuestion, suggestAnswers } from '../src/apply/similar.ts';
 
 const YN = ['Yes', 'No'];
@@ -52,9 +52,9 @@ describe('answers to pick from', () => {
   it('offers the answer to a close question, with that question', () => {
     const saved = save(['Are you OK with nights?', 'Yes']);
     expect(rewordedAnswer(field('Can you work evenings?'), saved)).toBeNull();
-    expect(suggestAnswers(field('Can you work evenings?'), saved)).toEqual([{ value: 'Yes', why: 'Are you OK with nights?' }]);
+    expect(suggestAnswers(field('Can you work evenings?'), saved)).toEqual([{ value: 'Yes', why: 'Your answer to “Are you OK with nights?”' }]);
     // The same question whose list says it with more words.
-    expect(suggestAnswers(field('Are you OK with nights?', ['Yes, any night', 'No']), saved)).toEqual([{ value: 'Yes, any night', why: 'Are you OK with nights?' }]);
+    expect(suggestAnswers(field('Are you OK with nights?', ['Yes, any night', 'No']), saved)).toEqual([{ value: 'Yes, any night', why: 'Your answer to “Are you OK with nights?”' }]);
     expect(suggestAnswers(field('Are you OK with nights?', ['Yes, some', 'Yes, all', 'No']), saved)).toEqual([]);
   });
 
@@ -79,6 +79,11 @@ describe('answers to pick from', () => {
   it('never for private questions', () => {
     expect(suggestAnswers(field('Do you have a disability?'), { x: { label: 'Do you have any disability?', value: 'No', at: '' } })).toEqual([]);
   });
+});
+
+it('learns corrections of answers, not of who they are or what one job pays', () => {
+  for (const k of ['first_name', 'email', 'location', 'salary', 'eeo_gender', 'start_date']) expect(learnsCorrection(k), k).toBe(false);
+  for (const k of ['drivers_license', 'sponsorship', 'travel', 'years_experience']) expect(learnsCorrection(k), k).toBe(true);
 });
 
 it('a correction beats setup until setup changes', () => {

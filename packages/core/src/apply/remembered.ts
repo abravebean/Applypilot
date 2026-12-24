@@ -82,6 +82,13 @@ export function rememberedAnswer(field: FormField, saved: RememberedAnswers | un
   return { kind: 'text', value: hit.value, key: 'remembered' };
 }
 
+/**
+ * Answers whose change on one form isn't learned: who and where they are belongs in setup, and a nickname typed once
+ * must not become their name everywhere. The rest is about one job.
+ */
+const NOT_LEARNED = /^(first_name|last_name|full_name|preferred_name|pronouns|email|phone|address|city_state_zip|zip|location|state|country|linkedin|github|website|salary\w*|start_date|notice_period|cover_letter|why_interested|how_did_you_hear|position_applied|referred|previously_\w+|relative_at_company|follow_up|consent|marketing_opt_in|eeo_\w+)$/;
+export const learnsCorrection = (key: string) => !NOT_LEARNED.test(key);
+
 /** The person's correction of what setup would answer to this same question. A changed setup ends it. */
 export function correctedAnswer(field: FormField, setupSays: string, saved: RememberedAnswers | undefined): Answer | null {
   const key = questionKey(field.label);

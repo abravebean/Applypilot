@@ -16,6 +16,8 @@ describe('amounts a job sells, handles or gives away are not its pay', () => {
     'Our app helps creators earn more, paying out over $500K to creators every month.',
     'Clients commit $250,000 to $300,000 or more, and the sale takes several talks.',
     'Generate $35,000–$40,000 or more in new sales opportunities each week.',
+    'Basic Life and AD&D Insurance equal to one-time annual salary, up to $500,000.',
+    'Earn up to $20,000 in student loan contributions!',
     'Life insurance (1x your annual base earnings up to a maximum of $350,000).',
     'Manage a portfolio of customers with an estimated value of $500,000 - $1,000,000 USD.',
     '20 employees a year, each earning a $250,000 equity grant.',
