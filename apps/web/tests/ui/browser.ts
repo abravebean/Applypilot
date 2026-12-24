@@ -63,8 +63,9 @@ export async function open(browser: Browser, path = '/', size: keyof typeof VIEW
   });
   page.on('request', (r) => requests.push(r.url()));
   if (!opts.manualDialogs) page.on('dialog', (d) => void d.accept());
-  // Most filter groups start folded; tests that use them open them all first, as a person would one by one.
-  if (opts.openFilters !== false) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { for (const d of document.querySelectorAll('details.fgroup')) (d as HTMLDetailsElement).open = true; }));
+  // The home page starts with the search box alone, and most filter groups folded: tests that use the filters bring them
+  // all out first, as a person would with the Filters button.
+  if (opts.openFilters !== false) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.body.classList.remove('simple'); for (const d of document.querySelectorAll('details.fgroup')) (d as HTMLDetailsElement).open = true; }));
   if (path) await page.goto(base() + path);
   return {
     page,

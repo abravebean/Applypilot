@@ -94,7 +94,7 @@ describe('every page', () => {
   it('the jobs list says jobs are checked for scams and links to how', async () => {
     const { page, clean } = await open(browser, '/');
     const line = page.locator('.hero .trust-line');
-    expect(await line.textContent()).toMatch(/Checked for scams\..*posted in the last \d+ days.*report it/);
+    expect(await line.textContent()).toMatch(/Checked for scams\. Never pay to apply\./);
     expect(await line.locator('a[href$="about/#scams"]').count()).toBe(1);
     await clean();
   });

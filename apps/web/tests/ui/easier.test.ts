@@ -17,6 +17,7 @@ describe('easier to use', () => {
   it('quick filters, folded groups, and the last search comes back with a way to start over', async () => {
     const { page, clean } = await open(browser, '/', 'desktop', { openFilters: false });
     const total = await listReady(page);
+    await page.click('#show-filters');
     // Only Workplace and Posted start open; the rest are one click away.
     const open_ = await page.locator('details.fgroup[open]').evaluateAll((ds) => ds.map((d) => (d as HTMLElement).dataset.group));
     expect(open_).toEqual(['workplace', 'posted']);

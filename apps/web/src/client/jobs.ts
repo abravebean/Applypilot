@@ -44,7 +44,8 @@ import {
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
-import { boot, getHiddenCompanies, getHiddenJobs, getLastSearch, getProfile, getSearches, getSeen, getTracked, lastVisit, saveLastSearch, setHiddenCompanies, setHiddenJobs, setSearches, setApplyList, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { onSwipe } from './swipe.ts';
+import { boot, getHiddenCompanies, getHiddenJobs, getLastPage, getLastSearch, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, setApplyList, setHiddenCompanies, setHiddenJobs, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -80,7 +81,7 @@ let touched = false;
 const resumed = !location.search && getLastSearch();
 let f: Filters = filtersFromQuery(resumed || location.search);
 let pageNo = 0;
-const startPage = Math.max(0, (Number(new URLSearchParams(location.search).get('page')) || 1) - 1);
+const startPage = resumed ? getLastPage(day) : Math.max(0, (Number(new URLSearchParams(location.search).get('page')) || 1) - 1);
 /** Jobs posted after the visitor's previous visit (yyyy-mm-dd), and whether the list shows only those. */
 const since = (() => {
   const t = lastVisit();
@@ -106,6 +107,12 @@ const myFields = profile ? fieldsOf(profile) : undefined;
 /** Coming from the resume page: the list starts where the person said they want to work, until they change a filter. */
 let startNear = Boolean(profile && location.hash === '#near' && (profile.near || profile.states.length));
 const matchCache = new Map<string, Match>();
+
+/**
+ * The home page starts with one search box and one button. The quick filters, the filter panel and the rest come with
+ * the first search or a press on Filters, and stay. A visit that starts from a search has them from the start.
+ */
+const showTools = () => document.body.classList.remove('simple');
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
@@ -379,6 +386,7 @@ async function makeStartView() {
 }
 
 function apply(pushUrl: boolean) {
+  if (!isDefault() || onlyNew) showTools();
   // With nothing chosen, the rows built ahead of time are already the whole list's: they stay until it is in.
   if (newestIn && pushUrl) touched = true;
   if (newestIn && !isStartView()) loaded = true;
@@ -408,6 +416,7 @@ function apply(pushUrl: boolean) {
     history.replaceState(null, '', filtersToQuery(f));
     const q = filtersToQuery({ ...f, sort: filtersFromQuery('').sort });
     saveLastSearch(q === filtersToQuery(filtersFromQuery('')) ? null : filtersToQuery(f));
+    saveLastPage(day, 0);
   }
 }
 
@@ -467,6 +476,7 @@ function pageToUrl() {
   if (pageNo) p.set('page', String(pageNo + 1));
   else p.delete('page');
   history.replaceState(null, '', `?${p.toString()}`);
+  saveLastPage(day, pageNo);
 }
 
 // Quick filters under the search box: one tap for the most-used choices.
@@ -535,44 +545,64 @@ rowsEl.addEventListener('click', (e) => {
   rowsEl.querySelector<HTMLElement>(`[data-same="${id}"]`)?.focus({ preventScroll: true });
 });
 
-// Save and "Not for me" on each row. Both stay in this browser.
-rowsEl.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save], [data-hide], [data-unhide]');
-  if (!b || !loaded) return;
-  const id = b.dataset.save ?? b.dataset.hide ?? b.dataset.unhide!;
+// Save and "Not for me" on each row, by button or by swipe. Both stay in this browser.
+type RowAct = 'save' | 'hide' | 'unhide';
+function actOn(li: Element, id: string, act: RowAct): boolean {
   const j = current.find((x) => x.id === id);
-  const li = b.closest('li');
-  if (!j || !li) return;
+  if (!j || !loaded) return false;
   // As saved now: another tab may have moved the job since this row was drawn.
   const was = getTracked()[id];
-  let focus = `[data-save="${id}"]`;
-  if (b.dataset.save) {
+  if (act === 'save') {
     if (was?.state === 'saved') {
-      if ((was.notes || was.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return;
+      if ((was.notes || was.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return false;
       setTracked(id, null);
     } else if (!was && !setTracked(id, { state: 'saved', day, job: { id, title: j.title, company: j.company, location: j.location } })) {
       alert('This browser isn’t letting the site save anything (private window or storage turned off).');
-      return;
+      return false;
     }
   } else {
     // Read again before writing, so jobs hidden in another tab stay hidden.
     const ids = getHiddenJobs().filter((x) => x !== id);
-    if (b.dataset.hide) {
+    if (act === 'hide') {
       hiddenJobs.add(id);
       ids.push(id);
-      focus = `[data-unhide="${id}"]`;
-    } else {
-      hiddenJobs.delete(id);
-      focus = `[data-hide="${id}"]`;
-    }
+    } else hiddenJobs.delete(id);
     setHiddenJobs(ids);
     renderQuick();
   }
-  // Only this row changes: the list keeps its place, and the keyboard stays where it was.
+  // Only this row changes: the list keeps its place.
   li.outerHTML = hiddenJobs.has(id) ? hiddenRowHtml(j) : rowOf(j, getTracked()[id]?.state);
   markViewed();
-  if (b.dataset.save) drawPicked();
-  (rowsEl.querySelector<HTMLElement>(focus) ?? rowsEl.querySelector<HTMLElement>(`[data-hide="${id}"]`))?.focus();
+  if (act === 'save') drawPicked();
+  return true;
+}
+rowsEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-save], [data-hide], [data-unhide]');
+  const li = b?.closest('li');
+  if (!b || !li) return;
+  const act: RowAct = b.dataset.save ? 'save' : b.dataset.hide ? 'hide' : 'unhide';
+  const id = b.dataset.save ?? b.dataset.hide ?? b.dataset.unhide!;
+  if (!actOn(li, id, act)) return;
+  // The keyboard stays where it was.
+  const next = { save: 'save', hide: 'unhide', unhide: 'hide' }[act];
+  (rowsEl.querySelector<HTMLElement>(`[data-${next}="${id}"]`) ?? rowsEl.querySelector<HTMLElement>(`[data-hide="${id}"]`))?.focus();
+});
+
+// On a phone: swipe a job right to save it, left to hide it. The buttons do the same.
+const tipEl = $<HTMLElement>('#swipe-tip');
+const swipeKnown = () => {
+  setKnowsSwipe();
+  tipEl.hidden = true;
+};
+tipEl.querySelector('button')!.addEventListener('click', swipeKnown);
+const swipeTip = () => (tipEl.hidden = knowsSwipe() || !matchMedia('(pointer: coarse)').matches || !rowsEl.querySelector('[data-hide]'));
+onSwipe(rowsEl, {
+  // A swipe only ever saves; taking a job off again is the star's work.
+  can: (li, way) => loaded && Boolean(li.querySelector(way === 'right' ? '[data-save][aria-pressed="false"]' : '[data-hide]')),
+  done: (li, way) => {
+    const id = li.querySelector<HTMLElement>('[data-hide]')?.dataset.hide;
+    if (id && actOn(li, id, way === 'right' ? 'save' : 'hide')) swipeKnown();
+  },
 });
 
 /** After a star is pressed: how many jobs are saved, and the way to apply to them one after another. */
@@ -772,6 +802,7 @@ function personalBanner() {
   const hero = document.querySelector('.promo');
   if (!hero) return;
   if (profile) {
+    document.body.classList.add('has-resume');
     hero.innerHTML = `<p><strong>Ranked for your resume</strong> · ${esc(profile.titles.slice(0, 2).join(', ') || 'your experience')} · <a href="${base}resume/">Edit</a></p>`;
   }
 }
@@ -811,6 +842,7 @@ function learnJobs() {
 }
 
 async function load() {
+  if (!isDefault() || startNear || startPage) document.body.classList.remove('home', 'simple');
   syncControls();
   personalBanner();
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
@@ -823,6 +855,7 @@ async function load() {
     learnJobs();
     await breathe();
     guideBtn.hidden = false;
+    quickStart.disabled = false;
     newestIn = true;
     olderNote = '<span class="where"> so far, loading older ones…</span>';
     f = readControls(); // anything changed while the list was loading (already in the URL)
@@ -862,7 +895,8 @@ async function load() {
     pageToUrl();
   }
   if (link) [...rowsEl.querySelectorAll('a')].find((a) => a.href === link)?.focus({ preventScroll: true });
-  askState();
+  renderLeftOff();
+  swipeTip();
   await breathe();
   await suggestTitles();
   await counted;
@@ -899,15 +933,37 @@ async function placeIn(text: string): Promise<Partial<Filters> | null> {
   return code ? { states: [code] } : places.length ? { places, within: NEARBY } : null;
 }
 
-/** First visit with nothing chosen yet: ask where, once. A state, or a city with the towns around it. A phone shows its own picker for the list. */
+/** Jobs the visitor opened last, to go back to: still listed, and not hidden or applied to since. Read from the list already here. */
+function renderLeftOff() {
+  const el = $<HTMLElement>('#left-off');
+  if (!seen.size || (location.search && !resumed)) return;
+  const tracked = getTracked();
+  const last = [...seen].reverse().slice(0, 30);
+  const byId = new Map(jobs.filter((j) => last.includes(j.id)).map((j) => [j.id, j]));
+  const back = last.flatMap((id) => byId.get(id) ?? []).filter((j) => !hiddenJobs.has(j.id) && !hiddenCos.has(j.company) && (tracked[j.id]?.state ?? 'saved') === 'saved').slice(0, 3);
+  if (!back.length) return;
+  el.innerHTML = `<h2>Pick up where you left off</h2><ul>${back.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}"><b>${esc(j.title)}</b> <span>${esc(j.company)}</span></a></li>`).join('')}</ul>`;
+  el.hidden = false;
+}
+
+/** After the first search, when it names no place: ask where, once. A state, or a city with the towns around it. A phone shows its own picker for the list. */
+/** A place in the filters, or in the words themselves ("nurse jobs in Texas", "Dallas"). */
+function saysWhere(): boolean {
+  const p = plainNow();
+  const named = (g: Partial<Filters>) => Boolean(g.places?.length || g.states?.length || g.workplaces?.length);
+  return named(f) || (p !== null && named(p)) || Boolean(nearMe() || stateNamed(f.q) || placesFor(f.q, knownPlaces).length);
+}
+let askedBefore = false;
 function askState() {
   const box = document.querySelector<HTMLFormElement>('#state-pick');
-  if (!box || location.search || resumed || stateAsked()) return;
+  if (!box || !box.hidden || stateAsked() || saysWhere()) return;
   const input = box.querySelector<HTMLInputElement>('#state-pick-in')!;
   const msg = box.querySelector<HTMLElement>('#state-pick-msg')!;
   // The states are in the page already; the busiest cities join them now that the list is in.
-  document.getElementById('state-pick-list')!.insertAdjacentHTML('beforeend', knownPlaces.slice(0, 100).map((p) => `<option value="${esc(p)}"></option>`).join(''));
+  if (!askedBefore) document.getElementById('state-pick-list')!.insertAdjacentHTML('beforeend', knownPlaces.slice(0, 100).map((p) => `<option value="${esc(p)}"></option>`).join(''));
   box.hidden = false;
+  if (askedBefore) return; // its buttons already work
+  askedBefore = true;
   const close = () => {
     setStateAsked();
     box.hidden = true;
@@ -979,7 +1035,7 @@ form.addEventListener('submit', (e) => {
   f = readControls();
   apply(true);
   // A sentence whose words find nothing, or less than the filters it plainly names, is read as filters.
-  if (loaded && !newestIn) void plainIfBetter();
+  if (loaded && !newestIn) void plainIfBetter().then(() => f.q && askState());
 });
 qEl.addEventListener('input', () => {
   clearTimeout(typing);
@@ -1108,7 +1164,8 @@ cityIn.addEventListener('change', (e) => e.stopPropagation());
 // "Help me search": a few questions that set the filters.
 let fieldOrder = FIELDS;
 const guideBtn = $<HTMLButtonElement>('#guide-open');
-guideBtn.addEventListener('click', () => {
+const quickStart = $<HTMLButtonElement>('#quick-start');
+const guideMe = () => {
   void readCitiesOnce();
   openGuide($<HTMLDialogElement>('#guide'), {
     start: f,
@@ -1117,6 +1174,8 @@ guideBtn.addEventListener('click', () => {
     count: (g) => jobs.reduce((n, j) => n + (matches(j, g, day) ? 1 : 0), 0),
     done: (g) => {
       f = g;
+      setStateAsked(); // one of the questions was where
+      showTools();
       apply(true);
       for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) d.open = false;
       renderGroups(true);
@@ -1124,12 +1183,20 @@ guideBtn.addEventListener('click', () => {
       countEl.focus({ preventScroll: true });
     },
   });
-});
+};
+guideBtn.addEventListener('click', guideMe);
+quickStart.addEventListener('click', guideMe);
 
 const toggle = $<HTMLButtonElement>('#toggle-filters');
 toggle.addEventListener('click', () => {
   const open = document.body.classList.toggle('filters-open');
   toggle.setAttribute('aria-expanded', String(open));
+});
+// On the simple home page: brings out the quick filters and the panel (on a phone, opens its sheet).
+$('#show-filters').addEventListener('click', () => {
+  showTools();
+  if (toggle.offsetParent) toggle.click();
+  filtersEl.querySelector<HTMLElement>(toggle.offsetParent ? '#filters-done' : 'summary')?.focus({ preventScroll: true });
 });
 // On a phone the filters open as a sheet over the list; "Show roles" closes it.
 $('#filters-done').addEventListener('click', () => {
