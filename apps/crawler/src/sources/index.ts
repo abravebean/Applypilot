@@ -8,6 +8,7 @@ import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sourc
 import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
 import { countryOf } from '../classify.ts';
+import { bambooForm, jazzForm, recruiteeForm, type BambooForm, type RecruiteeForm } from './forms.ts';
 import { HIREOLOGY_FIRST_RECENT } from '../seeds.ts';
 import { MAX_AGE_DAYS } from '../store.ts';
 import { trustedUrl } from '../trust.ts';
@@ -168,7 +169,7 @@ async function workable(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
 }
 
 interface RecruiteeOffers {
-  offers: Array<{
+  offers: Array<RecruiteeForm & {
     id: number | string;
     slug: string;
     title: string;
@@ -205,6 +206,7 @@ export function parseRecruitee(data: RecruiteeOffers, slug: string): BoardRead {
         url: `https://${slug}.recruitee.com/o/${encodeURIComponent(o.slug)}`,
         postedAt: o.published_at ?? o.created_at ?? null,
         workType: o.employment_type_code,
+        form: recruiteeForm(o),
         ...(o.remote ? { remote: true } : {}),
       };
     }),
@@ -255,11 +257,11 @@ export function parseBambooHr(data: BambooList, slug: string): BoardRead {
 }
 
 interface BambooDetail {
-  result?: { jobOpening?: { description?: string | null; compensation?: string | null; datePosted?: string | null; employmentStatusLabel?: string | null } };
+  result?: { jobOpening?: { description?: string | null; compensation?: string | null; datePosted?: string | null; employmentStatusLabel?: string | null }; formFields?: BambooForm | null };
 }
 
 /** What a BambooHR job's own page adds: its text, with the pay and job type the company filled in, and the day it was posted. */
-export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'description' | 'postedAt'> | null {
+export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'description' | 'postedAt' | 'form'> | null {
   const o = data.result?.jobOpening;
   if (!o) return null;
   const facts = [
@@ -269,7 +271,7 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
   const text = htmlToText(o.description ?? '').trim();
   const day = /^\d{4}-\d{2}-\d{2}/.exec(o.datePosted ?? '')?.[0] ?? null;
   // Dates before 2015 count as broken elsewhere; here they are real, and very old.
-  return { description: text ? [...facts, text].join('\n') : '', postedAt: day && day < '2015-01-01' ? '2015-01-01' : day };
+  return { description: text ? [...facts, text].join('\n') : '', postedAt: day && day < '2015-01-01' ? '2015-01-01' : day, form: bambooForm(data.result?.formFields) };
 }
 
 /** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
@@ -658,7 +660,7 @@ async function jazzhr(seed: Seed, context: ReadContext): Promise<BoardRead> {
   // A name JazzHR doesn't know answers with a page that has no job list at all: no such board.
   if (!/resumator-jobboard|job-board-list/i.test(html)) throw new HttpError(404, url, 'not a JazzHR careers page');
   const read = parseJazzHr(html);
-  await readJobPages(seed, read.postings, context);
+  await readJobPages(seed, read.postings, context, (page) => ({ ...parseJobPage(page), form: jazzForm(page) }));
   return read;
 }
 

@@ -3,6 +3,7 @@
  * matching a person to these jobs happens in that person's own browser.
  */
 
+import type { FormSize } from '@applypilot/core/apply/form-time.ts';
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
 export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday';
@@ -50,6 +51,8 @@ export interface Posting {
   workType?: string | null;
   /** On a board whose list has no text: true when only the list was read this time (what an earlier night read still stands), false when the job's own page was read too. */
   listOnly?: boolean;
+  /** How long its application form is, when what was read says so. */
+  form?: FormSize | null;
   /** Where the job stands on a board that numbers its jobs in order. */
   order?: number;
   /** The employer this one job is for, on a board that several share (a dealer group's stores). */
@@ -121,6 +124,10 @@ export interface IndexedJob {
   description: string;
   url: string;
   postedAt: string | null;
+  /** How long its application form is; left out when the board doesn't say. */
+  form?: FormSize;
+  /** Greenhouse: the day the form's questions were asked for, which is done once. */
+  formRead?: string;
   /** The day the job's own page was read, on boards whose list has no text. */
   pageRead?: string;
   /**

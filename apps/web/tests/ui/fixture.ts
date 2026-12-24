@@ -36,8 +36,8 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
     {
       seed: { ats: 'greenhouse', slug: 'hope', name: 'Hope Health' },
       postings: [
-        ...Array.from({ length: 70 }, (_, i) => p(`rn${i}`, i ? `Registered Nurse - ICU (Req R${100 + i})` : 'Registered Nurse - ICU', [i % 3 ? 'Dallas, TX' : 'Denver, CO'], nurseDesc, i % 40)),
-        p('cna', 'Certified Nursing Assistant', ['Houston, TX'], 'Requirements: CNA certification, BLS. $18 - $22 per hour', 3),
+        ...Array.from({ length: 70 }, (_, i) => p(`rn${i}`, i ? `Registered Nurse - ICU (Req R${100 + i})` : 'Registered Nurse - ICU', [i % 3 ? 'Dallas, TX' : 'Denver, CO'], nurseDesc, i % 40, i % 2 ? {} : { form: { contact: 5, choice: 9, typed: 2, written: 0, files: 0 } })),
+        p('cna', 'Certified Nursing Assistant', ['Houston, TX'], 'Requirements: CNA certification, BLS. $18 - $22 per hour', 3, { form: { contact: 4, choice: 0, typed: 0, written: 0, files: 0 } }),
         p('chg', 'Charge Nurse (Night Shift)', ['Austin, TX'], nurseDesc, null),
       ],
     },

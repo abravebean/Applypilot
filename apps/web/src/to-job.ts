@@ -4,6 +4,7 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
+import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { FROM_HOME, placesIn } from './place-words.ts';
@@ -20,7 +21,7 @@ import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
-import { FLAG, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
+import { FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -202,7 +203,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
-  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0);
+  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
   const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
   // The board's own field wins; else the posting's words. Neither: the site says the type isn't stated.

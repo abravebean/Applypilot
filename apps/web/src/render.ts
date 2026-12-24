@@ -1,5 +1,6 @@
 /** HTML pieces shared by the build (first page, rendered ahead of time) and the browser. */
-import { companyUrl, esc, FIELD_LABELS, FLAG, formatPay, jobType, lacksText, locationLabel, postedLabel, type Job } from './shared.ts';
+import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
+import { companyUrl, esc, FIELD_LABELS, FLAG, formatPay, jobType, lacksText, locationLabel, minutesToApply, postedLabel, type Job } from './shared.ts';
 
 export function initials(company: string): string {
   const w = company.replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/);
@@ -28,6 +29,9 @@ export const COMPANIES_AT_ONCE = 200;
 export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string): string =>
   `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
 
+/** Said wherever a time is shown. */
+export const TIME_NOTE = 'Our estimate, from the questions this form requires and with your resume ready';
+
 export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; why?: string }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
   const pay = formatPay(j.pay, j.flags);
   const badge = match
@@ -44,6 +48,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   const note = catches ? catches : !why && lacksText(j) ? '<span class="asks notext" title="This company\u2019s job list has no description. The full text is on the company\u2019s page.">Details on company page</span>' : '';
   // Why the match is what it is, from the resume's own titles, skills and years (`whyFits`).
   const fit = match?.why ? `<span class="fit">${esc(match.why)}</span>` : '';
+  const minutes = minutesToApply(j);
   const name = `${j.title} at ${j.company}`;
   // Moved past Saved, the job is managed on My jobs. Built ahead of time ('wait'), they are off until the list is in.
   const off = buttons === 'wait' ? ' disabled' : '';
@@ -51,7 +56,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
     ? `<span class="row-acts">${!state || state === 'saved' ? `<button type="button" class="row-act" data-save="${esc(j.id)}" aria-pressed="${state === 'saved'}" aria-label="Save ${esc(name)}" title="Save"${off}>${state === 'saved' ? '★' : '☆'}</button>` : ''}<button type="button" class="row-act" data-hide="${esc(j.id)}" aria-label="Not for me: hide ${esc(name)}" title="Not for me"${off}>✕</button></span>`
     : '';
   return `<li class="row${buttons ? ' has-acts' : ''}"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
-<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${why}${note}</span>${fit}</span></span>
+<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${why}${note}${minutes ? `<span class="time" title="${TIME_NOTE}">${minutesLabel(minutes)} to apply</span>` : ''}</span>${fit}</span></span>
 <span class="c-company">${esc(j.company)}</span>
 <span class="c-loc">${esc(locationLabel(j, near?.place))}${near && near.miles >= 1 ? ` <span class="away">${Math.round(near.miles)} mi away</span>` : ''}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
 ${jobType(j) ? `<span class="c-type">${jobType(j)}</span>` : ''}

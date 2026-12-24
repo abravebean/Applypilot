@@ -8,6 +8,7 @@ import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, stat
 import { sameJobKey } from './dedupe.ts';
 import { readable } from './readable.ts';
 import type { Robots } from './robots.ts';
+import { greenhouseForm, greenhouseJobId, type GreenhouseForm } from './sources/forms.ts';
 import { hostOf, oracleList, PAGES_A_VISIT, READERS } from './sources/index.ts';
 import { MAX_AGE_DAYS } from './store.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
@@ -92,6 +93,9 @@ export interface SourceCounts {
   /** On systems whose list has no text: job pages read tonight, and jobs on the boards read that still wait for theirs. */
   pagesRead?: number;
   pagesWaiting?: number;
+  /** Greenhouse: forms whose questions were asked for tonight, and jobs still waiting for that. */
+  formsRead?: number;
+  formsWaiting?: number;
 }
 
 const DAY = 86_400_000;
@@ -141,6 +145,17 @@ function pagesOf(jobs: readonly IndexedJob[], today: string): { read: number; wa
   return { read: jobs.filter((j) => j.pageRead === today).length, waiting: jobs.filter(waits).length };
 }
 
+/** Forms asked for on one turn of a board, so a board is saved now and then. */
+const FORMS_A_TURN = 50;
+
+/** Greenhouse jobs the site shows whose form hasn't been asked for yet, newest first. Its job list leaves the questions out. */
+function formsWaiting(jobs: readonly IndexedJob[], today: string): IndexedJob[] {
+  const oldest = isoDay(new Date(Date.parse(today) - MAX_AGE_DAYS * DAY));
+  return jobs
+    .filter((j) => j.ats === 'greenhouse' && !j.formRead && j.country !== 'intl' && (j.postedAt ?? j.firstSeen).slice(0, 10) >= oldest && greenhouseJobId(j.url))
+    .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
+}
+
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number; closed: ClosedJob[] } {
   const key = seedKey(seed);
@@ -174,6 +189,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     const locations = p.locations.map(cleanLocation).filter(Boolean);
     // Only the list was read tonight: what the job's own page said on an earlier night still stands.
     const read = p.listOnly && old && old.title === title && hasDetail(old) ? old : null;
+    const form = p.form ?? old?.form;
     const text = read ? '' : readable(p.description);
     const description = read?.description ?? storedDescription(text);
     // Pay and years are read from the whole posting, not the stored part.
@@ -200,6 +216,8 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,
+      ...(form ? { form } : {}),
+      ...(old?.formRead ? { formRead: old.formRead } : {}),
       ...(p.numbered ? { numbered: p.numbered } : {}),
       ...(p.listOnly === false ? { pageRead: today } : read ? { pageRead: read.pageRead } : {}),
     });
@@ -330,6 +348,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   // Oldest-read boards first, so a run that runs out of time picks up tomorrow where it stopped.
   // Only the day is kept here: all the saved boards together are larger than the memory (it ran out on Dec 24, 2026).
   const planned: Array<{ seed: Seed; lastRead: string; more?: () => Promise<void> }> = [];
+  /** Read earlier today, with forms still to ask for. */
+  const formsOnly: Array<{ seed: Seed; waiting: number }> = [];
   const unique = new Map(opts.seeds.map((s) => [seedKey(s), s]));
   for (const seed of unique.values()) {
     const prev = await opts.store.readBoard(seedKey(seed));
@@ -338,7 +358,11 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       continue;
     }
     // Read earlier today: only a board with job pages left to read is worth a second look, after all the others.
-    if (prev?.lastRead === today && !pagesOf(prev.jobs, today).waiting) continue;
+    if (prev?.lastRead === today && !pagesOf(prev.jobs, today).waiting) {
+      const waiting = formsWaiting(prev.jobs, today).length;
+      if (waiting) formsOnly.push({ seed, waiting });
+      continue;
+    }
     planned.push({ seed, lastRead: prev?.lastRead ?? '' });
   }
   planned.sort((a, b) => a.lastRead.localeCompare(b.lastRead));
@@ -351,6 +375,54 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     if (!byHost.has(h)) byHost.set(h, []);
     byHost.get(h)!.push(p);
   }
+
+  /** After every list is read: how long the forms of one board's jobs are, some at a time. */
+  const queueForms = (seed: Seed) => {
+    const h = hostOf(seed);
+    if (!byHost.has(h)) byHost.set(h, []);
+    byHost.get(h)!.push({ seed, lastRead: today, more: () => readForms(seed) });
+  };
+  const startForms = (seed: Seed, waiting: number) => {
+    if (!waiting) return;
+    const c = count(seed.ats);
+    c.formsRead ??= 0;
+    c.formsWaiting = (c.formsWaiting ?? 0) + waiting;
+    queueForms(seed);
+  };
+  const readForms = async (seed: Seed) => {
+    // Loaded again on each turn, not held: all the boards together are larger than the memory.
+    const state = await opts.store.readBoard(seedKey(seed));
+    if (!state || excluded.has(state.key) || excludedCompanies.has(state.company.toLowerCase())) return;
+    const waiting = formsWaiting(state.jobs, today);
+    const c = count(seed.ats);
+    let done = 0;
+    let stopped = false;
+    for (const j of waiting.slice(0, FORMS_A_TURN)) {
+      const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(seed.slug)}/jobs/${greenhouseJobId(j.url)}?questions=true`;
+      if (clock() > deadline || (await opts.robots.check(url)) !== 'allowed') {
+        stopped = true;
+        break;
+      }
+      try {
+        const form = greenhouseForm(await opts.http.json<GreenhouseForm>(url));
+        if (form) j.form = form;
+      } catch (err) {
+        // Closed since the list was read: its form isn't asked for again. Anything else: the next run tries.
+        const status = err instanceof HttpError ? err.status : 0;
+        if (status !== 404 && status !== 410) {
+          stopped = true;
+          break;
+        }
+      }
+      j.formRead = today;
+      done++;
+    }
+    if (done) await opts.store.writeBoard(state);
+    c.formsRead! += done;
+    c.formsWaiting! -= done;
+    if (!stopped && waiting.length > done) queueForms(seed);
+  };
+  for (const { seed, waiting } of formsOnly) startForms(seed, waiting);
 
   const excluded = new Set(opts.exclusions?.boards.map((b) => b.toLowerCase()) ?? []);
   const excludedCompanies = new Set(opts.exclusions?.companies.map((c) => c.toLowerCase()) ?? []);
@@ -418,6 +490,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       };
       const indexed = indexPostings(seed, read, prev, today);
       await save(indexed);
+      startForms(seed, formsWaiting(indexed.jobs, today).length);
       if (read.truncated) {
         report.boardsTruncated++;
         log(`  ${key}: more jobs than the page cap; read the first ${read.postings.length}`);
@@ -489,7 +562,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       `${report.boardsNotReached} not reached (kept for next run), ${report.boardsBackedOff} backed off, ${report.boardsTruncated} capped; ${report.requests} requests in ${Math.round(report.elapsedMs / 1000)}s`,
   );
   for (const [ats, c] of Object.entries(report.bySource).sort()) {
-    log(`  source ${ats}: read ${c.read}/${c.planned}, not reached ${c.notReached}, gone ${c.gone}, failed ${c.failed}, blocked by robots.txt ${c.blockedByRobots}${c.pagesRead === undefined ? '' : `; job pages read ${c.pagesRead}, still waiting ${c.pagesWaiting}`}`);
+    log(`  source ${ats}: read ${c.read}/${c.planned}, not reached ${c.notReached}, gone ${c.gone}, failed ${c.failed}, blocked by robots.txt ${c.blockedByRobots}${c.pagesRead === undefined ? '' : `; job pages read ${c.pagesRead}, still waiting ${c.pagesWaiting}`}${c.formsRead === undefined ? '' : `; forms read ${c.formsRead}, still waiting ${c.formsWaiting}`}`);
   }
   log(`  time: ${Math.round(report.elapsedMs / 60_000)} of ${Math.round(opts.budgetMs / 60_000)} minutes used`);
   return report;

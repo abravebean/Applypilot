@@ -15,6 +15,7 @@ What changed for people using ApplyPilot, newest first.
 - **More jobs in your state**: a job that names only a town or a building now shows in its state when its employer's other jobs settle which one.
 - **Not for the US? Not on the list**: jobs whose place says "Outside of US" are off the US list.
 - **Manager trainees are entry level**: "Store Manager Trainee" and "Manager in Training" no longer count as management jobs.
+- **See how long applying takes**: jobs say "About 2 min to apply", worked out from the questions the form asks, and "Quickest to apply" puts the shortest first. Jobs whose form can't be read say nothing.
 - **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
 - **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.
 - **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.

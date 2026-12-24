@@ -4,12 +4,13 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { askedEarly } from './asked.ts';
-import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
-import { hue, initials } from '../render.ts';
+import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
 import { appliedIn, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
+import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
@@ -31,6 +32,16 @@ let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | 
 type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer, edits included; null when nothing on the resume fits. */ why: string | null };
 let tailorProblems: string[] = [];
 let tailorError = '';
+
+/** How long the form takes, when its length is known, and that it needs no account. */
+function applyLabel(flags = 0): string {
+  const minutes = minutesToApply({ flags });
+  const quick = flags & FLAG.quickApply;
+  if (!minutes && !quick) return '';
+  const label = minutes ? `${minutesLabel(minutes)}${quick ? ', no account' : ' to apply'}` : 'Quick apply';
+  const why = [minutes ? `${TIME_NOTE}.` : '', quick ? 'The form opens from the posting. You don’t make an account first.' : ''].filter(Boolean).join(' ');
+  return `<span title="${esc(why)}">⚡ ${esc(label)}</span>`;
+}
 
 /**
  * The apply kit: a resume and cover letter for this job, and the person's usual answers to copy into the form.
@@ -423,7 +434,7 @@ function render(d: Detail) {
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${(d.flags ?? 0) & FLAG.quickApply ? '<span title="The form opens from the posting. You don’t make an account first.">⚡ Quick apply</span>' : ''}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
