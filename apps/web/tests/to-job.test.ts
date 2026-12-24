@@ -104,6 +104,8 @@ describe('pay worth showing', () => {
     expect(sanePay(year(60_000, 960_000), 'healthcare')).toBeNull();
     expect(sanePay(year(50_000, 1_000_000), 'sales')).toBeNull();
     expect(sanePay(hour(19, 221), 'admin')).toBeNull();
+    // One employer's range for every job it has, from support to engineers.
+    expect(sanePay({ min: 49_996.8, max: 290_004, period: 'year' }, 'support')).toBeNull();
     expect(sanePay(hour(250, 250), 'trades')).toBeNull();
     expect(sanePay(year(750_000, 750_000), 'engineering')).toBeNull();
   });

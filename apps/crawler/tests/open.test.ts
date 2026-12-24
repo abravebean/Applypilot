@@ -133,6 +133,16 @@ describe('jobs a board calls remote', () => {
     ['For employees based in Austin, this is a hybrid role with 3 days per week at our office.', 'remote'],
     ['If you live within 30 miles of 100 E. Main Street, you’ll be required to work onsite 4 days per week.', 'remote'],
     ['New hires must work 5 days per week in the office for the first 60 days.', 'remote'],
+    ['**This position is not remote, it is located in Washington, DC**', 'onsite'],
+    ['This role is in person Monday to Friday in our Troy, MI office.', 'onsite'],
+    ['This is an onsite role located in Southfield, Michigan. 2 Work-from-Home days per month.', 'onsite'],
+    ['This is a fully on-site assignment in Arlington, about three days a week.', 'onsite'],
+    ['Not a fit if you want a fully remote internship. This role is on-site 4 days per week.', 'hybrid'],
+    ['This role is onsite 2-3 days per week in Springfield, VA.', 'hybrid'],
+    ['This is not a fully remote position. You will spend time in our Chicago office.', 'hybrid'],
+    ['We are a remote-first, but not remote-only company.', 'remote'],
+    ['This role is not remote-only.', 'remote'],
+    ['Do you want to work remotely? You need a remote setup.', 'remote'],
   ])('%s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
   it('a title that says remote stands', () => expect(settleWorkplace('Analyst (Remote)', 'This is a hybrid role.', 'remote')).toBe('remote'));
   it.each([

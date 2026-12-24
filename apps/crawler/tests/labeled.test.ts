@@ -4,6 +4,9 @@ import { fieldOf, levelOf } from '../src/classify.ts';
 // Hand-labeled real-world titles: what a job seeker would expect each to be filed under.
 // Add a row whenever a title lands in the wrong place on the site.
 const LEVELS: Array<[string, ReturnType<typeof levelOf>]> = [
+  ['Caregiver for Senior Client', 'mid'],
+  ['Senior Client Partner', 'senior'],
+  ['Student - TA Methods 4', 'mid'],
   ['Staff Nurse', 'mid'],
   ['Staff Accountant', 'mid'],
   ['Staff Software Engineer', 'senior'],
