@@ -1,5 +1,3 @@
-import { scan } from '../ranking/keyword-scan.ts';
-import { firstPerson } from './why-here.ts';
 
 /**
  * Answers to "Tell us about a time when…". A resume line says what someone did, hardly ever what was going on or how
@@ -11,22 +9,25 @@ export interface StoryTopic {
   id: string;
   /** Ends "Tell us about a time when…". */
   when: string;
+  /** A form's question is about this. */
+  asks: RegExp;
   /** Wording that shows a line may be about this. None: a resume doesn't tell these. */
   shows?: RegExp;
 }
 
 export const STORY_TOPICS: readonly StoryTopic[] = [
-  { id: 'problem', when: 'you solved a hard problem', shows: /\b(troubleshoot\w*|troubleshot|diagnos\w*|resolv\w*|solv\w*|debug\w*|root causes?|investigat\w*|repair\w*|fix(ed|es|ing)?)\b/i },
-  { id: 'customer', when: 'you helped a customer or patient', shows: /\b(customers?|clients?|patients?|guests?|residents?|callers?|shoppers?|famil(y|ies)|complaints?)\b/i },
-  { id: 'team', when: 'you worked with a team', shows: /\b(teams?|teammates?|collaborat\w*|cross-functional|partner(ed|ing) with|work(ed|ing) with|coordinat\w* with|alongside|co-?workers)\b/i },
-  { id: 'pressure', when: 'you were very busy or had a tight deadline', shows: /\b(deadlines?|fast-paced|high[- ]volume|peak|rush|busy|same[- ]day|urgent|emergenc(y|ies)|on time|under pressure|prioriti\w*|triag\w*|\d[\d,]*\+? .*(per|an?|each|every) (day|shift|hour|night))\b/i },
-  { id: 'lead', when: 'you led or trained people', shows: /\b(led (?!to\b)|supervis\w*|train(ed|ing) (?!in\b|on\b)|mentor\w*|coach\w*|oversaw|onboard(ed|ing)|manag\w+ (a |the )?(team|staff|crew|people|\d+))/i },
-  { id: 'mistake', when: 'you caught a mistake', shows: /\b(caught|errors?|mistakes?|defects?|bugs?|discrepanc(y|ies)|accuracy|audit(ed|s|ing)?|inspect(ed|ing)?|reconcil\w*|double-check\w*)\b/i },
-  { id: 'better', when: 'you made something work better', shows: /\b(improv\w*|reduc\w*|streamlin\w*|automat(ed|ing)|increas\w*|cut (?=.*(\d|costs?|times?|waste|waits?|errors?))|redesign\w*|introduc\w*|simplif\w*|sped up|saved (?=.*(\d|time|money|costs?|hours?)))\b/i },
-  { id: 'learn', when: 'you had to learn something fast', shows: /\b(learn(ed|ing|t)?|cross-trained|trained (in|on)|new (system|software|tool|process|equipment)|migrat\w*|transition\w*|adopted)\b/i },
-  { id: 'conflict', when: 'you disagreed with someone at work' },
-  { id: 'failure', when: 'something went wrong' },
+  { id: 'problem', when: 'you solved a hard problem', asks: /\b(problems?|challeng\w*|obstacles?|troubleshoot\w*|difficult (task|situation|issue))\b/i, shows: /\b(troubleshoot\w*|troubleshot|diagnos\w*|resolv\w*|solv\w*|debug\w*|root causes?|investigat\w*|repair\w*|fix(ed|es|ing)?)\b/i },
+  { id: 'customer', when: 'you helped a customer or patient', asks: /\b(customers?|clients?|patients?|guests?)\b/i, shows: /\b(customers?|clients?|patients?|guests?|residents?|callers?|shoppers?|famil(y|ies)|complaints?)\b/i },
+  { id: 'team', when: 'you worked with a team', asks: /\b(teams?|teamwork|collaborat\w*|work(ed|ing)? with others)\b/i, shows: /\b(teams?|teammates?|collaborat\w*|cross-functional|partner(ed|ing) with|work(ed|ing) with|coordinat\w* with|alongside|co-?workers)\b/i },
+  { id: 'pressure', when: 'you were very busy or had a tight deadline', asks: /\b(deadlines?|pressure|stress\w*|busy|priorit\w*|fast-paced|workload|too much to do)\b/i, shows: /\b(deadlines?|fast-paced|high[- ]volume|peak|rush|busy|same[- ]day|urgent|emergenc(y|ies)|on time|under pressure|prioriti\w*|triag\w*|\d[\d,]*\+? .*(per|an?|each|every) (day|shift|hour|night))\b/i },
+  { id: 'lead', when: 'you led or trained people', asks: /\b(led|lead|leading|leadership|trained|training others|mentor\w*|supervis\w*|coach\w*)\b/i, shows: /\b(led (?!to\b)|supervis\w*|train(ed|ing) (?!in\b|on\b)|mentor\w*|coach\w*|oversaw|onboard(ed|ing)|manag\w+ (a |the )?(team|staff|crew|people|\d+))/i },
+  { id: 'mistake', when: 'you caught a mistake', asks: /\b(caught|found|noticed|spotted|prevented)\b.{0,40}\b(mistakes?|errors?|problem)\b|\battention to detail\b/i, shows: /\b(caught|errors?|mistakes?|defects?|bugs?|discrepanc(y|ies)|accuracy|audit(ed|s|ing)?|inspect(ed|ing)?|reconcil\w*|double-check\w*)\b/i },
+  { id: 'better', when: 'you made something work better', asks: /\b(improv\w*|more efficient|better way|streamlin\w*|took (the )?initiative)\b/i, shows: /\b(improv\w*|reduc\w*|streamlin\w*|automat(ed|ing)|increas\w*|cut (?=.*(\d|costs?|times?|waste|waits?|errors?))|redesign\w*|introduc\w*|simplif\w*|sped up|saved (?=.*(\d|time|money|costs?|hours?)))\b/i },
+  { id: 'learn', when: 'you had to learn something fast', asks: /\b(learn\w*|new skill|unfamiliar|pick(ed)? up)\b/i, shows: /\b(learn(ed|ing|t)?|cross-trained|trained (in|on)|new (system|software|tool|process|equipment)|migrat\w*|transition\w*|adopted)\b/i },
+  { id: 'conflict', when: 'you disagreed with someone at work', asks: /\b(conflicts?|disagree\w*|difficult (co-?worker|colleague|person|manager|boss|team ?mate)|didn['’]t (get along|agree))\b/i },
+  { id: 'failure', when: 'something went wrong', asks: /\b(fail\w*|went wrong|setbacks?|didn['’]t go (well|as planned)|(you|your)( own)? (made|make) a mistake|your (own )?mistake)\b/i },
 ];
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 export const storyTopic = (id: string): StoryTopic | undefined => STORY_TOPICS.find((t) => t.id === id);
 
 /** One of the person's own lines, said in the first person, and the job or project it is from. */
@@ -36,46 +37,6 @@ export interface StoryLine {
   at: string;
   /** "This was at Hope Hospital, in my job as Charge Nurse." */
   scene: string;
-}
-
-interface Role { title: string; company: string; bullets: ReadonlyArray<{ text: string }> }
-interface Project { name: string; bullets: ReadonlyArray<{ text: string }> }
-export interface StoryResume { experience: readonly Role[]; projects: readonly Project[] }
-
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-const FEW_WORDS = 3;
-/** "Fixed income reporting" is a trade, not a repair. */
-const NO_VERB = /^fixed[- ](income|assets?|price|rate|term|cost)/i;
-
-/** "I was responsible for ..." is how that line is said; other lines without a plain verb can't start a story. */
-const said = (line: string) => NO_VERB.test(line) ? null : firstPerson(line) ?? (/^responsible for \w/i.test(line) ? `I was r${line.slice(1)}` : null);
-
-/**
- * The person's lines that may be about this topic, the likeliest first. Empty when none is: they tell it themselves.
- * `job` puts lines that show what its posting asks for ahead.
- */
-export function storyLines(resume: StoryResume, topic: StoryTopic, job?: { title: string; company: string; description?: string }): StoryLine[] {
-  const { shows } = topic;
-  if (!shows) return [];
-  const places = [
-    ...resume.experience.map((e) => {
-      const [title, company] = [squash(e.title), squash(e.company)];
-      return { at: company ? `At ${company}` : `As ${title}`, scene: company ? `This was at ${company}${title ? `, in my job as ${title}` : ''}.` : `This was in my job as ${title}.`, bullets: e.bullets };
-    }),
-    ...resume.projects.map((p) => ({ at: `In my project ${squash(p.name)}`, scene: `This was in my project ${squash(p.name)}.`, bullets: p.bullets })),
-  ];
-  return places
-    .flatMap(({ at, scene, bullets }) =>
-      bullets.flatMap((b) => {
-        const line = squash(b.text).replace(/[\s.;,]+$/, '');
-        const text = line.split(' ').length >= FEW_WORDS && shows.test(line) ? said(line) : null;
-        if (!text) return [];
-        const asked = job?.description ? scan(line, job.description, job.title, job.company).matched.length : 0;
-        return [{ line: { text, at, scene }, rank: asked + (hasResult(text) ? 1 : 0) }];
-      }),
-    )
-    .sort((a, b) => b.rank - a.rank)
-    .map((x) => x.line);
 }
 
 /** The line itself says how it ended: "cut wait times by 20%". */
@@ -164,4 +125,31 @@ export function readStories(raw: unknown): SavedStory[] {
     out.push({ topic: s.topic, line: str(s.line), at: str(s.at, 200), scene: str(s.scene, 400), parts });
   }
   return out;
+}
+
+/** A question that asks for a story, not a fact: "Tell us about a time…", "Describe a situation where…". */
+const ASKS_STORY = /\b(tell (us|me) about|describe|give (us |me )?an example|share an example|an example of)\b.{0,60}\b(time|situation|example|experience|when|where)\b|\b(a time|a situation) (when|where|that|in which|you)\b/i;
+/** These are their own questions: a story about a team is no answer to one about a disagreement. */
+const ALONE = ['conflict', 'failure'];
+
+export interface StoryChoice {
+  value: string;
+  why: string;
+}
+
+/**
+ * The person's finished stories that answer this form question, for them to tap: never filled by itself, and never a
+ * story with a blank left in it. One story comes in each finished length; several come at medium length.
+ */
+export function storyChoices(label: string, stories: readonly SavedStory[]): StoryChoice[] {
+  if (!ASKS_STORY.test(label)) return [];
+  const about = STORY_TOPICS.filter((t) => t.asks.test(label));
+  const alone = about.filter((t) => ALONE.includes(t.id));
+  const told = (alone.length ? alone : about).flatMap((t) => stories.filter((s) => s.topic === t.id).map((s) => ({ t, s })));
+  const tell = ({ t, s }: (typeof told)[number], length: StoryLength): StoryChoice[] => {
+    const made = writeStory(s.parts, length, s.scene ? s : undefined);
+    return made.blanks || !made.text ? [] : [{ value: made.text, why: `Your story: ${t.when} (${length})` }];
+  };
+  const out = told.length === 1 ? STORY_LENGTHS.flatMap((l) => tell(told[0]!, l)) : told.flatMap((x) => tell(x, 'medium'));
+  return out.filter((c, i) => out.findIndex((o) => o.value === c.value) === i).slice(0, 3);
 }

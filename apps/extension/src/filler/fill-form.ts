@@ -1,4 +1,5 @@
 import { canRemember, correctedAnswer, learnsCorrection, questionKey, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { storyChoices, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
@@ -19,6 +20,8 @@ export interface FillInput {
   files: Partial<Record<string, File>>;
   /** Answers from earlier forms, used for the same question only. */
   remembered?: RememberedAnswers | undefined;
+  /** Their own stories, offered on a “Tell us about a time” box and never filled in for them. */
+  stories?: readonly SavedStory[] | undefined;
   /** On a site whose pages aren't known: fill the application only, not a newsletter or search box beside it. */
   oneForm?: boolean;
   /** A later page of an application they are filling: it may ask no name and only one or two things. */
@@ -598,6 +601,11 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
           if (choices.length) suggested.push({ field, choices });
         }
       }
+    }
+    // "Tell us about a time when…": a story they finished on the website, to tap. Never one Fill writes.
+    if (uncovered(answer) && (field.type === 'textarea' || field.type === 'text') && suggested.at(-1)?.field !== field && input.stories?.length) {
+      const choices = storyChoices(field.label, input.stories);
+      if (choices.length) suggested.push({ field, choices });
     }
     if (answer.kind === 'skip') continue;
     if (answer.kind === 'unknown') {

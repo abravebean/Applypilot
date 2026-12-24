@@ -2,7 +2,8 @@
  * "Tell us about a time when…": pick a question, start from a line of your resume, fill in what the resume doesn't
  * say, copy it short, medium or long. On My answers and in the apply kit. Kept in this browser only.
  */
-import { NO_PARTS, STORY_ASKS, STORY_LENGTHS, STORY_TOPICS, storyLines, storyParts, storyTopic, MAX_PART, writeStory, type SavedStory, type StoryLength, type StoryLine, type StoryPart } from '@applypilot/core/tailoring/story.ts';
+import { NO_PARTS, STORY_ASKS, STORY_LENGTHS, STORY_TOPICS, storyParts, storyTopic, MAX_PART, writeStory, type SavedStory, type StoryLength, type StoryLine, type StoryPart } from '@applypilot/core/tailoring/story.ts';
+import { storyLines } from '@applypilot/core/tailoring/story-lines.ts';
 import { esc } from '../shared.ts';
 import { copyFrom } from './copy.ts';
 import { getResume, getStories, setStories } from './local.ts';

@@ -1,4 +1,5 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { readStories } from '@applypilot/core/tailoring/story.ts';
 import { forget, remember, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { markApplied } from './applications.ts';
@@ -83,9 +84,14 @@ async function resumeForPosting(p: Partial<Posting> | undefined): Promise<Payloa
 }
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; next?: unknown; answers?: unknown; texts?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean; posting?: Partial<Posting>; file?: PayloadFile }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; next?: unknown; answers?: unknown; stories?: unknown; texts?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean; posting?: Partial<Posting>; file?: PayloadFile }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
+  if (msg.type === 'ap-site-stories') {
+    // Read again here: only stories in the known shape are kept, and none is one the page could make Fill type by itself.
+    if (sender.url?.startsWith(`${SITE}/job/`)) void chromeKV.set(KEYS.stories, readStories(msg.stories));
+    return false;
+  }
   if (msg.type === 'ap-site-fill') {
     if (!sender.url?.startsWith(`${SITE}/job/`) || typeof msg.id !== 'string') return false;
     const http = new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500, retries: 1, timeoutMs: 15_000 });
