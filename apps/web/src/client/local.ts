@@ -7,10 +7,10 @@ import { readApplyList, type ApplyList } from '../apply-list.ts';
 import { dueStep } from '../follow-up.ts';
 import type { MatchProfile } from '../match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
-import type { Job } from '../shared.ts';
+import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -82,8 +82,16 @@ export function setTracked(id: string, t: Tracked | null): boolean {
 }
 
 /** The last search on the jobs list (its URL query), so a return visit starts there. */
+/** The filters that came from the last search's own words, and what they were before it (jobs.ts). */
+export interface SearchWords { q: string; set: Partial<Filters>; before: Partial<Filters> }
+export const getSearchWords = () => read<SearchWords>(KEYS.words);
+export const saveSearchWords = (w: SearchWords | null) => (w ? write(KEYS.words, w) : (localStorage.removeItem(KEYS.words), true));
 export const getLastSearch = () => read<string>(KEYS.search);
-export const saveLastSearch = (q: string | null) => (q ? write(KEYS.search, q) : (localStorage.removeItem(KEYS.search), true));
+export const saveLastSearch = (q: string | null) => {
+  if (q) return write(KEYS.search, q);
+  for (const k of [KEYS.search, KEYS.words]) localStorage.removeItem(k);
+  return true;
+};
 
 /** The page of the last search the visitor was on. Kept for the day only: tomorrow's list starts with tomorrow's jobs. */
 export const getLastPage = (day: string) => {
@@ -168,7 +176,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe'].includes(k)) out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words'].includes(k)) out[k] = read(key);
   return out;
 }
 /**

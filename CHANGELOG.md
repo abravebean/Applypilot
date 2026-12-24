@@ -5,6 +5,9 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.
+- **A new search starts fresh**: search "entry level analyst" and then "nurse", and the second one no longer keeps the entry-level filter. Filters you pick yourself stay.
+- **"Jobs hiring immediately" works**: it shows the jobs posted this week.
+- **More of your own kind of job first**: supply chain analysts, claims adjusters, office managers and construction project managers see jobs that name their work before ones that only share a word.
 - **Fewer jobs abroad in US results**: jobs in Bermuda, Germany, Canada, the Philippines and more that didn't name their country are recognized, and places typed as "-", "BLANK" or "Any" are no longer shown.
 - **Fewer junk keywords**: no more cut-off job titles, codes from pasted pictures or links, "cover letter", or the same word twice ("GPU" and "GPUs").
 - **Faster on iPhone**: Safari downloaded the job list twice on the home page, and a job's details twice on its page. Now once.

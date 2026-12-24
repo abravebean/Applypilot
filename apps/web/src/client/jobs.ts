@@ -50,7 +50,7 @@ import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
 import { onSwipe } from './swipe.ts';
 import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
-import { boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day } = boot();
 const PAGE = 50;
@@ -763,6 +763,24 @@ async function readTitleWords() {
 const countOf = (g: Filters) => jobsMatching(jobs, g, day).length;
 /** The sentence last read as filters, the filters before it, and the list it made. */
 let readFrom: { typed: string; list: string; before: Filters } | null = null;
+/** The filters the last search's own words set. They belong to that search: "entry level analyst", then "nurse", is not asking for entry-level nurses. */
+let fromWords = resumed || location.search === getLastSearch() ? getSearchWords() : null;
+/** `g` without what an earlier search's words set, unless the person has changed it since. */
+function withoutLastWords(g: Filters): Filters {
+  if (!fromWords) return g;
+  const out: Record<string, unknown> = { ...g };
+  const before = fromWords.before as Record<string, unknown>;
+  for (const [k, v] of Object.entries(fromWords.set)) if (k !== 'q' && JSON.stringify(out[k]) === JSON.stringify(v)) out[k] = before[k];
+  fromWords = null;
+  saveSearchWords(null);
+  return out as unknown as Filters;
+}
+/** The search box and filters as they stand; a new search leaves the last one's words behind, one made longer or shorter keeps them. */
+function readSearch(): Filters {
+  const g = readControls();
+  const [was, now] = [fromWords?.q.toLowerCase() ?? '', g.q.trim().toLowerCase()];
+  return !was || now.includes(was) || (now && was.startsWith(now)) ? g : withoutLastWords(g);
+}
 /** Nothing found: perhaps a slip. Offered only when the search put right does find something here. */
 async function offerRespell(q: string) {
   const fixed = respell(q, await (titleWords ??= readTitleWords()));
@@ -815,8 +833,11 @@ function renderPlain() {
 function usePlain(typed = true) {
   const p = plainNow();
   if (!p) return;
-  const g = { ...f, ...p };
-  readFrom = { typed: f.q, list: filtersToQuery(g), before: f };
+  const before = withoutLastWords(f);
+  const g = { ...before, ...p };
+  readFrom = { typed: f.q, list: filtersToQuery(g), before };
+  fromWords = { q: g.q, set: p, before };
+  saveSearchWords(fromWords);
   f = g;
   apply(typed);
   // A link someone opened is not their own last search: only the address changes.
@@ -1176,15 +1197,19 @@ let typing: number | undefined;
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   clearTimeout(typing);
-  f = readControls();
+  f = readSearch();
   apply(true);
+  if (!current.length && fromWords && f.q !== fromWords.q) {
+    f = withoutLastWords(f);
+    apply(true);
+  }
   // A sentence whose words find nothing, or less than the filters it plainly names, is read as filters.
   if (loaded && !newestIn) void plainIfBetter().then(() => f.q && askState());
 });
 qEl.addEventListener('input', () => {
   clearTimeout(typing);
   typing = window.setTimeout(() => {
-    f = readControls();
+    f = readSearch();
     apply(true);
   }, 250);
 });

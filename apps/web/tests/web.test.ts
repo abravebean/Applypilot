@@ -247,8 +247,10 @@ describe('matching', () => {
   it('titles: shared words, level words ignored, field fallback', () => {
     expect(titleFit('Senior Registered Nurse - ICU', nurse.titles, new Set(['healthcare']), 'healthcare')).toBe(1);
     expect(titleFit('Clinical Pharmacist', nurse.titles, new Set(['healthcare']), 'healthcare')).toBe(0.35);
-    // Finance is one kind of work, healthcare many: being in the same field says more there.
-    expect(titleFit('Payroll Specialist', ['Staff Accountant'], new Set(['finance']), 'finance')).toBe(0.6);
+    // Marketing is one kind of work, healthcare many: being in the same field says more there. (Finance was here until the
+    // real list gave a claims adjuster controllers and appraisers, Dec 24 2026: it holds accounting, insurance and lending.)
+    expect(titleFit('Brand Strategist', ['Content Writer'], new Set(['marketing']), 'marketing')).toBe(0.6);
+    expect(titleFit('Controller', ['Claims Adjuster'], new Set(['finance']), 'finance')).toBe(0.35);
     // The title held now counts most; a narrower job, a client's name and another line of work count less.
     const ops = (t: string, field: Field = 'operations') => titleFit(t, ['Operations Manager'], new Set(['operations']), field);
     expect(ops('Operations Manager')).toBe(1);

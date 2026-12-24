@@ -12,6 +12,7 @@ import type { Level } from '@applypilot/crawler/src/types.ts';
 export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience' | 'quickApply'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
+const HIRING_NOW = / (?:(?:now|urgently|immediately|currently|actively) hiring|hiring (?:now|immediately|asap|urgently|today)|immediate(?:ly)? (?:start|hire|hiring|openings?)|start(?:ing)? (?:immediately|asap|today))(?= )/i;
 const TEENS = / (?:(?:my |a |your )?(?:very )?first(?:[- ]time)?(?= jobs? )|for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -100,6 +101,8 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
     }
   }
 
+  // "Jobs hiring immediately" and nothing else: no posting is sure to say so; the newest ones are where someone is hiring now.
+  if (Object.keys(out).length === 1 && HIRING_NOW.test(t) && !searchWords(t.replace(HIRING_NOW, ' '))) return { q: '', posted: '7' };
   if (Object.keys(out).length === 1) return null;
   out.q = searchWords(t);
   return out;
