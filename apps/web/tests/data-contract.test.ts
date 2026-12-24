@@ -36,11 +36,18 @@ describe('data other programs read', () => {
     });
   });
 
-  it('every indexed job has a file with its link, system, places, text, country and workplace', async () => {
+  it('every new job, and every job the extension in the store can fill, has a file with its link, system, places, text, country and workplace', async () => {
     const index = (await json('data/index.json')) as IndexFile;
     expect(index.v).toBe(1);
     const files = new Set(await readdir(join(out, 'd')));
-    expect(index.jobs.filter((r) => !files.has(`${r[0]}.json`))).toEqual([]);
+    const newest = new Set(decodeIndex((await json('data/list.json')) as PackedIndex).map((j) => j.id));
+    const without: string[] = [];
+    for (const [id] of index.jobs) {
+      const { ats } = (await fromPack<{ id: string; ats: string }>(new Response(await readFile(join(out, packOf(id)))), id))!;
+      expect([id, files.has(`${id}.json`)]).toEqual([id, newest.has(id) || ['greenhouse', 'lever', 'ashby'].includes(ats)]);
+      if (!files.has(`${id}.json`)) without.push(ats);
+    }
+    expect(without.length).toBeGreaterThan(0);
     const row = index.jobs.find((r) => r[1] === 'QA Analyst')!;
     expect(await json(`d/${row[0]}.json`)).toMatchObject({
       id: row[0], title: 'QA Analyst', company: 'Acme Software', url: 'https://jobs.lever.co/acme/qa', ats: 'lever', locations: ['Hybrid - Chicago, IL'], country: 'us', workplace: 'hybrid', description: expect.stringContaining('Playwright'),
