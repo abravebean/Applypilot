@@ -5,7 +5,7 @@
 
 /** "New York – Job Pool", "Literacy Coach (Accepting Interest Only)", "Reverse Engineer – FUTURE NEED"; not a "Talent Network Manager". */
 const POOL_TITLE =
-  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b/i;
+  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b/i;
 
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
@@ -36,14 +36,14 @@ const ENDS_INTERNAL = /[-–—(]\s*internal\s*\)?\s*$/i;
 /** "Account Manager - Internal" works on the inside, and anyone may apply. */
 const WORKS_INSIDE = /\b(?:sales|accounts?|wholesal\w*|recruit\w*|audit\w*|comm\w*|consult\w*|market\w*|support|engineer\w*|developer|design\w*|product|counsel|events?)\b/i;
 const STAFF_TEXT = new RegExp(
-  String.raw`\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b`,
+  String.raw`\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\b(?:do not|don['’]?t) want this job going out\b|\bplease upload (?:walk-in )?candidates?\b|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b`,
   'i',
 );
 
 /** Only people who already work there can apply. */
 export function staffOnly(title: string, description: string): boolean {
   if (STAFF_TITLE.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
-  if (!/\b(?:current|internal|existing)\b/i.test(description)) return false;
+  if (!/\b(?:current|internal|existing|going out|please upload)\b/i.test(description)) return false;
   return STAFF_TEXT.test(plainOf(description));
 }
 
