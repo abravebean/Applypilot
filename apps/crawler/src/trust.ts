@@ -45,6 +45,9 @@ export function looksLikeScam(title: string, description: string): boolean {
 const UNPAID_TITLE = /\b(unpaid|volunteer)\b/i;
 const UNPAID =
   /\bunpaid\b|\b(this|the) (is an? |position is an? |role is an? )?volunteer (position|role|opportunity|basis)\b|\bvolunteer (position|role|opportunity|basis)\b|\bon a volunteer basis\b|\b(no|without) (monetary |financial )?(compensation|pay|salary)\b|\b(compensation|pay) is not (provided|offered|included)\b|\bequity[- ]only\b|\bcommission[- ]only\b|\bfor (academic |course |college )?credit only\b/i;
+/** Said of the seat itself, whatever else the sentence speaks of: "Paid board: No (all roles are voluntary)", "This is a volunteer leadership position". */
+const VOLUNTEER_SEAT =
+  /\ball (?:board )?(?:roles|positions|members|seats) (?:are|serve as) (?:unpaid|volunt(?:eers?|ary))\b|\bpaid board: ?no\b|\bthis (?:\w+ )?(?:is|position is|role is) an? (?:unpaid |fully |part-time |strictly )?(?:volunteer|unpaid)(?: (?!coordinat|manage|engage|service|program|recruit|relation|outreach|support)[\w-]+){0,2} (?:position|role|opportunity|internship)\b|\bis an? volunteer (?:position|role)\b|\b(?:this|the) (?:position|role|internship|appointment) is (?:strictly |entirely |purely |completely )?(?:voluntary|unpaid|a volunteer)\b(?!-| (?:coordinat|manage|leader|engage|service|program|and paid))/i;
 /** "Paid volunteer time off", "unpaid leave", "paid and unpaid experience counts": about benefits or the applicant, not the pay. */
 const UNPAID_NOT_THE_JOB =
   /\b(paid )?volunteer(ing)? (time|hours|days?|program|programs|events?|opportunities in|leave)\b|\bvto\b|\bvolunteer(ing)? in (the|our|your) communit|\b(unpaid|without pay) (leave|time off|breaks?|meal)|\bleave without pay\b|\b(paid (and|or|&) )?(unpaid|volunteer) (experience|work (experience)?|service|activities)\b|\b(includ\w*|count\w*|credit for|consider\w*|such as)\b[^.]{0,40}\b(unpaid|volunteer)\b|\b(never|not|isn't|won't)\b[^.]{0,30}\b(unpaid|without (pay|compensation))\b/i;
@@ -53,7 +56,7 @@ const UNPAID_NOT_THE_JOB =
 export function looksUnpaid(title: string, description: string): boolean {
   if (UNPAID_TITLE.test(title) || /^Job type: (unpaid|volunteer)/im.test(description)) return true;
   const plain = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
-  return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line));
+  return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => VOLUNTEER_SEAT.test(line) || (UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line)));
 }
 
 /** Words that make a sentence a warning about scams, not a scam. */

@@ -9,7 +9,7 @@ const POOL_TITLE =
 
 /** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary"; and what is no job at all: a scholarship, a seat on a city's "Trails Advisory Committee". */
 const TAKEN_TITLE =
-  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
+  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship(?: application)?\s*(?:\(20\d\d\))?\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
 
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
@@ -35,19 +35,19 @@ const NOT_NOW = [
 ];
 /** "(INTERNAL APPLICANTS ONLY)", "Internal Job Posting: ...", "NOC Admin - internal hire only": for people who work there already. */
 const STAFF_TITLE =
-  /^\W*internal (?:hires?|candidates?|posting)\s*[-–—:]|\binternal\b[^()|]{0,25}\bonly\b|\binternal (?:applicants?|candidates?|employees?|hires?|staff|transfers?)\s*[)\]*]|\binternal (?:job |interest )?(?:posting|opening|opportunity|position application)\b|\binternal (?:employee applying|referral program)\b|\bdepartment transfer request\b|\b(?:current|existing) (?:employees?|staff)(?: members)? only\b/i;
+  /^\W*internal (?:hires?|candidates?|posting)\s*[-–—:]|\binternal\b[^()|]{0,25}\bonly\b|\binternal (?:applicants?|candidates?|employees?|hires?|staff|transfers?)\s*[)\]*]|\binternal (?:job |interest )?(?:posting|opening|opportunity|position application)\b|\binternal (?:employee applying|referral program)\b|\bdepartment transfer request\b|\b(?:current|existing|returning) (?:employees?|staff)(?: members)? only\b|^returning (?:\w+ ){0,4}(?:staff|employees?)\b|\breturning staff application\b/i;
 const ENDS_INTERNAL = /[-–—(]\s*internal\s*\)?\s*$/i;
 /** "Account Manager - Internal" works on the inside, and anyone may apply. */
 const WORKS_INSIDE = /\b(?:sales|accounts?|wholesal\w*|recruit\w*|audit\w*|comm\w*|consult\w*|market\w*|support|engineer\w*|developer|design\w*|product|counsel|events?)\b/i;
 const STAFF_TEXT = new RegExp(
-  String.raw`\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\b(?:do not|don['’]?t) want this job going out\b|\bplease upload (?:walk-in )?candidates?\b|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b`,
+  String.raw`\b(?:(?:this )?(?:\w+ )?${JOB}(?: is| are)?|this|(?<=^|[*.!\n]\s*)open) (?:is |are )?(?:only )?(?:(?:for|to|open to)|posted for\b[^.\n]{0,40}\b(?:internal|by)) (?:all )?(?:current|existing|returning) (?:(?!and |or |external |college |students? )[\w'’]+ ){0,5}(?:employees?|staff|team members|associates) only\b|\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\b(?:do not|don['’]?t) want this job going out\b|\bplease upload (?:walk-in )?candidates?\b|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b`,
   'i',
 );
 
 /** Only people who already work there can apply. */
 export function staffOnly(title: string, description: string): boolean {
   if (STAFF_TITLE.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
-  if (!/\b(?:current|internal|existing|going out|please upload)\b/i.test(description)) return false;
+  if (!/\b(?:current|internal|existing|returning|going out|please upload)\b/i.test(description)) return false;
   return STAFF_TEXT.test(plainOf(description));
 }
 
@@ -127,6 +127,8 @@ export function eventOver(title: string, today: string): boolean {
 /** The month a season's jobs are over by; winter runs into the next year. */
 const OVER_AFTER: Record<string, number> = { spring: 5, summer: 8, fall: 11, autumn: 11 };
 const SEASON = /\b(spring|summer|fall|autumn)\b\W{0,3}(?:(?:spring|summer|fall|autumn|winter)\W{0,3})?(20\d\d)\b|\b(20\d\d)\b\W{0,3}(spring|summer|fall|autumn)\b/gi;
+/** "Summer Camp 2026", "Summer (2 weeks) 2026" */
+const SEASON_SPLIT = /\b(spring|summer|fall|autumn) (?:camps?|programs?|session|season|semester|term|\([^()]*\)) (?=20\d\d\b)/gi;
 const SCHOOL_YEAR = /\b(20\d\d)\s?[-–/]\s?(?:20)?(\d\d)\b(?![-\d])/g;
 const SCHOOL = /\b(?:school|academic|teach\w*|tutor|sy|coach|educat\w*|counselor|para\w*|instruct\w*|substitute|aide)\b/i;
 
@@ -134,7 +136,7 @@ const SCHOOL = /\b(?:school|academic|teach\w*|tutor|sy|coach|educat\w*|counselor
 export function seasonOver(title: string, today: string): boolean {
   const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
   const over: boolean[] = [];
-  let left = title;
+  let left = title.replace(SEASON_SPLIT, '$1 ');
   if (SCHOOL.test(title)) {
     left = left.replace(SCHOOL_YEAR, (all, a: string, b: string) => {
       const end = 2000 + Number(b);

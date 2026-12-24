@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { FLAG } from '../src/shared.ts';
+import { FLAG, locationLabel } from '../src/shared.ts';
 import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
@@ -53,6 +53,31 @@ describe('reading postings for the build', () => {
     const analyst = { ...painter, title: 'Data Analyst' };
     expect(toJob(analyst, '2026-12-20').workplace).toBe('remote');
     expect(placesShown(analyst)).toHaveLength(2);
+  });
+  it('an address and the name of the office there are one place, and the row says the town', () => {
+    const at = (...locations: string[]) => ({ ...raw(1), title: 'Data Analyst', workplace: 'onsite', locations }) as IndexedJob;
+    const label = (...l: string[]) => locationLabel(toJob(at(...l), '2026-12-20'));
+    expect(label('665 Clyde Avenue, Mountain View, CA, USA', 'Mountain View, CA')).toBe('Mountain View, CA');
+    expect(label('Mountain View, CA', '665 Clyde Avenue, Mountain View, CA, USA')).toBe('Mountain View, CA');
+    expect(label('7111 Pav Way, Prescott Valley, AZ 86314', 'Prescott Valley Branch')).toBe('Prescott Valley, AZ');
+    expect(label('Austin, TX (Hybrid - 2 days in-office)', 'IDEOlogy Health')).toBe('Austin, TX');
+    expect(label('8 N Plank Rd Newburgh, NY', '0202|Newburgh - NY - Dispensary')).toBe('Newburgh, NY');
+    // The job's page keeps the address.
+    expect(placesShown(at('665 Clyde Avenue, Mountain View, CA, USA', 'Mountain View, CA'))).toEqual(['665 Clyde Avenue, Mountain View, CA']);
+    // The office, the state or the country a town is in, said again.
+    for (const [first, second] of [['Denver, CO', 'HQ - US'], ['Dallas, TX', 'Dallas Division'], ['Folsom, CA', 'Folsom'], ['Tucson, AZ', 'Arizona'], ['Parsippany, NJ', 'US - NJ'], ['Orlando, FL', 'United States']]) expect(label(first!, second!)).toBe(first);
+    expect(label('Hybrid', 'Austin, TX')).toBe('Austin, TX');
+    const remote = (...locations: string[]) => locationLabel(toJob({ ...at(...locations), workplace: 'remote' } as IndexedJob, '2026-12-20'));
+    expect(remote('United States', 'Remote (United States)')).toBe('Remote (United States)');
+    expect(remote('Remote', 'Prolific Expert Network')).toBe('Remote');
+    expect(remote('Remote (United States)', 'Dearborn, MI')).toBe('Remote (United States) +1');
+    expect(remote('New York, NY', 'United States')).toBe('New York, NY +1');
+    expect(placesShown(at('0010-2471 Sterling Heights, MI', 'Sterling Heights, MI'))).toEqual(['Sterling Heights, MI']);
+    // Two places are two places.
+    expect(label('Chicago, IL', 'Austin, TX')).toBe('Chicago, IL +1');
+    expect(label('New York, NY', 'London')).toBe('New York, NY +1');
+    expect(label('1 Main St, Dallas, TX 75201', '9 Elm St, Dallas, TX 75202')).toBe('Dallas, TX +1');
+    expect(label('Arlington, VA', 'Woburn, MA', 'Arlington')).toBe('Arlington, VA +1');
   });
   it('pay follows today’s rules, not those of the night the posting was read', () => {
     const pay = (description: string, saved: IndexedJob['pay'], ats: IndexedJob['ats'] = 'greenhouse') => payOf({ ats, title: 'Clerk', description, pay: saved });

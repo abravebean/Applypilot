@@ -57,11 +57,18 @@ const BARE_TRAILING = /(?<!\b(?:territory|store|zone|route|unit|district|region|
 const TRAILING = new RegExp(String.raw`\s*(?:[-–—|:,]\s*${NUMBER}|\(\s*#?${NUMBER}\s*\)|\[\s*#?${NUMBER}\s*\]|(?:[-–—|:,]\s*)?(?:\b(?:job|req|requisition|posting|ref)\.?\s*(?:id|no)?\.?\s*)?#\s*\d{4,10})\s*$`, 'i');
 const LEADING = new RegExp(String.raw`^\s*(?:${NUMBER}\s*[-–—|:]\s*|\(\s*#?${NUMBER}\s*\)\s*|\[\s*#?${NUMBER}\s*\]\s*|#\d{4,10}\s*[-–—|:]?\s*)(?=\p{L})`, 'iu');
 /** "26-1749 Mental Health Therapist", "Designer (18639-1)", "Shift Leader 11.28.26", "Planner (Job ID: ANTCEL1EA)", "[Mid Level] Recruiter". */
-const CODE_LEADING = /^\s*\d{2}-\d{4,5}\s+[-–—:]?\s*(?=\p{Lu}\p{L})/u;
+const CODE_LEADING = /^\s*(?:\d{2}-(?:\d{4,5}|0\d{2})|\(\d{3}\))\s+[-–—:]?\s*(?=\p{Lu}\p{L})/u;
 const CODE_TRAILING = /\s*(?:\(\d{5,}-\d{1,2}\)|\((?:job|req|requisition|posting)\.?\s*(?:id|no|number|#)\.?\s*[:#]?\s*[\w-]+\)|(?<!\b(?:starts?|starting|through|thru|until|till|to|by|on|from|begins?|ending|ends|event|&|and|-)\s*)[-–—]?\s*\(?(?:(?:closes?|closing|posted|updated|apply by)(?: date)?:?\s*)?\b(?:0?[1-9]|1[0-2])[./](?:0?[1-9]|[12]\d|3[01])[./](?:20)?2\d\)?)\s*$/i;
 const LEVEL_LEADING = /^\s*\[(?:entry|mid|senior|junior|executive)[ -]level\]\s*(?=\p{L})/iu;
 /** A staffing board's client codes: "RN: CDL-A Local Driver" is a truck driver, "JB:CDL-A Intermodal Driver" too. */
 const CLIENT_CODE = /^\s*[A-Z]{2}\s?[:-]\s?(?=(?:[A-Z]\w+ ){0,3}CDL\b)/;
+/** "Lube Technician (612)", "Direct Care Staff LPH20260921", "Mechanic I - (27-MS-811006-189)", "Research Scientist (210-2026-58)", "School Counselor-elementary.1503" */
+const CODE_LAST = /\s*(?:[-–—]\s*)?\((?=[^)]*\d{3})\d{2,3}(?:-[A-Z\d]{1,6}){1,2}-\d{2,3}\)\s*$|(?<=\p{L}{3})\.\d{3,5}$|\s[A-Z]{2,5}20\d{6}$|\s*\(\d{3}\)$|\s\(\d{4}\)(?=\s\()/u;
+/** A school district's "Asst.Nutrition Services", "Elementary.School Counselor": a full stop where a space or a dash goes. "Node.JS" and "ASP.Net" are names. */
+const DOT_JOINED = /(?<=\p{L}{3})\.(?=\p{Lu}\p{Ll}{3})/gu;
+const SHORTENED = /\b(?:asst|assoc|dept|asso|admin|coord|spec|supv|supt|tech|instr)$/i;
+/** "Nutrition Services- Old Center", "RN -ICU": a dash with a space on one side only. "Part- Time" is one word. */
+const LOPSIDED = /(?<=[\p{L})]{2})(?<!\b(?:[Ee]ntry|[Pp]art|[Ff]ull|[Hh]alf|[Mm]id|[Pp]re|[Pp]ost|[Nn]on|[Mm]ulti|[Cc]o|[Ss]emi|[Oo]n|[Oo]ff|[Ii]n|[Ss]elf|[Ll]ong|[Ss]hort|[Pp]er|[Ss]ub|X|[Ee]|[Ff]ollow|[Ss]tart|[Pp]ick|[Dd]rop|[Cc]heck))- (?=\p{Lu})|(?<=[\p{L})]{2}) [-–](?=\p{Lu}\p{L})/gu;
 /** "0000000178.Program Manager.Road and Bridge" */
 const DOTTED = /^\s*\d{9,}\.(?=\p{L})/u;
 /** One chain's titles: "LEAD SALES ASSOCIATE-PT - 21 and older only - in WESTPORT WA S21154". The town is the job's place. */
@@ -90,12 +97,13 @@ export function tidyTitle(raw: string): string {
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
   const chain = CHAIN_STORE.exec(t);
   if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;
-  t = t.replace(OWN_FIRST, '');
+  t = t.replace(OWN_FIRST, '').replace(CODE_LAST, '');
+  t = t.replace(DOT_JOINED, (_, at: number, all: string) => (SHORTENED.test(all.slice(0, at)) ? '. ' : ' - '));
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
   t = trim(t.replace(OWN_LAST, '').replace(STORE_LAST, '').replace(HASH, '').replace(GLUED, '').replace(BARE_LAST, ''));
   t = trim(trim(withoutAds(t)).replace(OWN_LAST, ''));
-  t = calmCaps(t.replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
+  t = calmCaps(t.replace(LOPSIDED, ' - ').replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();
 }

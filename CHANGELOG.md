@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The town, not the street address**: a job at "10777 Westheimer Road, Suite 400, Houston, Texas 77042" now says "Houston, TX" in the list, and the address is on the job's page. The "+1" after a place now always means another place, not the office's name or the state again.
+- **Employers under their real names**: "IHOP 3024 Bryan" is IHOP Bryan, "Bjakcareer" is BJAK, "Rice University Minimal Template" is Rice University, and "OPTCONNECT MANAGEMENT, LLC" is no longer in capitals.
+- **Not real jobs, gone**: a job system's demo jobs, unpaid seats on city boards and volunteer posts, and more jobs only current staff can get.
+- **Cleaner titles**: the last kinds of store and job numbers ("Lube Technician (612)") are out.
 - **Apprentice jobs are entry level**: "Apprentice Electrician" was listed as an internship.
 - **One job, one row**: a job posted by both a parent company and its own clinic or school (Upstream Rehabilitation and Results Physiotherapy) shows once.
 - **Fewer jobs under "Other"**: medical coders, microbiologists, casino supervisors, car salesmen, treasurers and more are in their own category. Scholarships and seats on a city's advisory committee are gone.

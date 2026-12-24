@@ -1153,7 +1153,8 @@ export function shortPlace(text: string): string {
 
 export function locationLabel(j: Job, here = ''): string {
   // Found by another of its places: lead with that one, or "Austin, TX +1" looks wrong in a search near Dallas.
-  const where = (here !== j.place && here) || shortPlace(j.location) || (j.workplace === 'remote' ? 'Remote' : 'Location not listed');
+  // "665 Clyde Avenue, Mountain View, CA" is for the job's own page; a row says the town.
+  const where = (here !== j.place && here) || (/\d/.test(j.location) && j.place) || shortPlace(j.location) || (j.workplace === 'remote' ? 'Remote' : 'Location not listed');
   return j.moreLocations ? `${where} +${j.moreLocations}` : where;
 }
 

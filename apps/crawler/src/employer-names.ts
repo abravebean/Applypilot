@@ -4,6 +4,28 @@
  * initials people know (IBM, SAIC, UCSF) stay as they are.
  */
 export const NAMED_BY_TEXT: Record<string, string> = {
+  // The address with "careers" or "jobs" run into it
+  bjakcareer: 'BJAK',
+  echeloncareers: 'Echelon',
+  frontcareers: 'Front',
+  jellyfishcareers: 'Jellyfish',
+  tesslcareers: 'Tessl',
+  workwhilejobs: 'WorkWhile',
+  xbowcareers: 'XBOW',
+  ghsmartjobs: 'ghSMART',
+  lrgcareers: 'LRG',
+  svenskavetcareers: 'Svenska Vet',
+  cartrackasiacareerpage: 'Cartrack',
+  'voltai.careers': 'Voltai',
+  'emdz.fa.us2': 'Rice University',
+  'fa-evkm-saasfaprod1.fa.ocs': 'Eni',
+  '2c5b0932-8611-4140-bf76-d18bb3856571': 'Indimade Brands',
+  '35133e02-5eef-44ce-92f1-44bb03c88836': 'Park Avenue Lifestyle',
+  '1561e938-6457-4574-bc44-1066eba42139': 'hfco',
+  '0428eaad-3f06-4c81-895c-da5b2b5e826b': 'M2 Ingredients',
+  '09ea157c-56d9-44c6-9840-9518733a21f1': 'Roundup River Ranch',
+  hlb90067: 'Haus Labs',
+  ffcujobs: 'First Financial Credit Union',
   // Named for a town or a page
   'fa-eoic-saasfaprod1.fa.ocs': 'Hermès',
   '0621bea9-645c-4ffb-b625-ddbc90d3fcec': 'La La Land Kind Cafe',
