@@ -26,8 +26,8 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
 /** Companies on the companies page before "Show more": the page held all 28,000 at once, 5 MB that froze a phone. */
 export const COMPANIES_AT_ONCE = 200;
 /** A row of the companies page. */
-export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string): string =>
-  `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
+export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string, href = companyUrl(base, name)): string =>
+  `<li><a href="${esc(href)}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
 
 /** Said wherever a time is shown. */
 export const TIME_NOTE = 'Our estimate, from the questions this form requires and with your resume ready';
