@@ -18,6 +18,20 @@ describe('reading postings for the build', () => {
     expect(alone[0]!.skills).toEqual(expect.arrayContaining(['python', 'sql']));
     expect(await toJobs(raws, '2026-12-20', 2)).toEqual(alone);
   });
+  it('a title that says part-time or temporary is believed over the board’s default', () => {
+    const flags = (title: string, description: string, workType: string | null = null) => toJob({ ...raw(1), title, description, workType } as IndexedJob, '2026-12-20').flags ?? 0;
+    const has = (f: number, bit: number) => (f & bit) !== 0;
+    const pt = flags('Part-Time Ophthalmic Technician', 'Job type: full-time\nThis position is eligible for a hiring incentive.');
+    expect([has(pt, FLAG.partTime), has(pt, FLAG.fullTime)]).toEqual([true, false]);
+    const field = flags('Medical Assistant - Part Time', 'Assist our doctors.', 'Full-Time');
+    expect([has(field, FLAG.partTime), has(field, FLAG.fullTime)]).toEqual([true, false]);
+    // No word in the title: the board's field stands, and a contract it names is kept beside a title's hours.
+    expect(has(flags('Medical Assistant', 'Assist our doctors.', 'Full-Time'), FLAG.fullTime)).toBe(true);
+    expect(has(flags('Part-Time Tutor', 'Help students.', 'Contract'), FLAG.contract)).toBe(true);
+    expect(has(flags('Seasonal Truck Driver', 'Deliver propane to homes.'), FLAG.contract)).toBe(true);
+    expect(has(flags('Avionics Technician - 1st Shift (Contract)', 'Repair avionics.'), FLAG.contract)).toBe(true);
+    expect(has(flags('Contract Specialist', 'Write and review contracts.'), FLAG.contract)).toBe(false);
+  });
   it('a title’s own city is said once, and is read when the posting names no other', () => {
     const job = (title: string, locations: string[], workplace = 'onsite') => {
       const j = toJob({ ...raw(1), title, locations, workplace } as IndexedJob, '2026-12-20');

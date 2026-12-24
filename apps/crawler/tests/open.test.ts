@@ -100,6 +100,13 @@ describe('deadlines', () => {
     expect(deadlinePassed('Application Deadline: December 10', null, TODAY)).toBe(false);
   });
 
+  it('reads a date with no space after its comma, a time before the day, and a deadline that was moved', () => {
+    expect(deadlineOf('Apply By: November 30,2026')).toBe('2026-11-30');
+    expect(deadlineOf('This posting expires at 11:59PM on Friday, October 9, 2026')).toBe('2026-10-09');
+    expect(deadlineOf('The Application Deadline has been extended to 12/16/2026.')).toBe('2026-12-16');
+    expect(deadlineOf('Applications will be accepted through November 2, 2026, but this window may be extended.')).toBeNull();
+  });
+
   it('is over the day after, and only when it makes sense next to the posting day', () => {
     const due = (day: string) => `Application deadline: ${day}`;
     expect(deadlinePassed(due('December 23, 2026'), '2026-12-01', TODAY)).toBe(true);
