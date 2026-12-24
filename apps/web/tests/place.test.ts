@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citiesIn, cityAbroad, withState } from '../src/place.ts';
+import { citiesIn, cityAbroad, cityInTitle, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -102,5 +102,30 @@ describe('a US city written without its state', () => {
   it('a name a much larger city abroad has', () => {
     expect(['Oxford', 'Bristol', 'Liverpool, Merseyside', 'Bujumbura, BDI', 'Cotia, SP (hybrid)'].filter((p) => !cityAbroad(p))).toEqual([]);
     expect(['Columbus', 'Cambridge', 'Remote', 'Geneva, IL', 'Bristol, United States', 'Airport West', 'HQ', ''].filter(cityAbroad)).toEqual([]);
+  });
+});
+
+describe('a place in a title', () => {
+  it.each([
+    ['Emergency Veterinarian - Albuquerque, NM', 'Albuquerque, NM', 'Emergency Veterinarian'],
+    ['Specialty Account Manager, AUVELITY (Belleville, IL)', 'Belleville, IL', 'Specialty Account Manager, AUVELITY'],
+    ['Topeka, KS- Part-time Behavioral Interventionist', 'Topeka, KS', 'Part-time Behavioral Interventionist'],
+    ['Store Manager - Saint Louis, Missouri', 'St. Louis, MO', 'Store Manager'],
+    ['Team Member - Avon', 'Avon, IN', 'Team Member'],
+    ['Nurse in Waco, TX', 'Waco, TX', 'Nurse'],
+  ])('leaves the title when it is the job’s own: %s', (title, place, left) => expect(withoutPlace(title, place)).toBe(left));
+  it.each([
+    ['Staff Nurse - Austin, TX', 'Waco, TX'],
+    ['Account Executive, Enterprise', 'Enterprise, AL'],
+    ['Nurse - Dallas/Fort Worth', 'Dallas, TX'],
+    ['Director, Dallas Office', 'Dallas, TX'],
+    ['Boston Market Cook', 'Boston, MA'],
+    ['Jobs in Dallas', 'Dallas, TX'],
+    ['Staff Nurse - Austin, TX', ''],
+  ])('stays otherwise: %s (%s)', (title, place) => expect(withoutPlace(title, place)).toBe(title));
+  it('gives the city to a posting that names none', () => {
+    expect(cityInTitle('Field Service Technician - Tulsa, OK')).toBe('Tulsa, OK');
+    expect(cityInTitle('(Hutchinson, KS) Part-Time Interventionist')).toBe('Hutchinson, KS');
+    for (const t of ['Attorney - Labor, DC', 'Manager, Quality, PA', 'Registered Nurse', 'Driver - Home, KS']) expect(cityInTitle(t)).toBe('');
   });
 });

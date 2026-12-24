@@ -398,25 +398,25 @@ for (const j of staticJobs) {
   const ld = {
     '@context': 'https://schema.org/',
     '@type': 'JobPosting',
-    title: j.title,
+    title: job.title,
     // The same words, headings and lists the page shows: search engines want both to agree, and HTML rather than one block.
     description: j.about,
     datePosted: j.postedAt,
     hiringOrganization: { '@type': 'Organization', name: j.company },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
     ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
-    ...(j.pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', minValue: j.pay.min, maxValue: j.pay.max, unitText: j.pay.period === 'hour' ? 'HOUR' : 'YEAR' } } } : {}),
+    ...(job.pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', minValue: job.pay.min, maxValue: job.pay.max, unitText: job.pay.period === 'hour' ? 'HOUR' : 'YEAR' } } } : {}),
     ...(types.length ? { employmentType: types } : {}),
     directApply: false,
   };
   write(
     `j/${job.id}`,
     page({
-      title: `${j.title} at ${j.company} · ${NAME}`,
-      description: `${j.title} at ${j.company}${locs[0] ? `, ${locs[0]}` : job.workplace === 'remote' ? ', remote' : ''}. Free, no account: see the posting and apply on the company's own site.`,
+      title: `${job.title} at ${j.company} · ${NAME}`,
+      description: `${job.title} at ${j.company}${locs[0] ? `, ${locs[0]}` : job.workplace === 'remote' ? ', remote' : ''}. Free, no account: see the posting and apply on the company's own site.`,
       path: `/j/${job.id}/`,
       body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
-<h1>${esc(j.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay))}` : ''}</p>
+<h1>${esc(job.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
 <h2>About the role</h2><div class="desc">${j.about}</div>
 <p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>

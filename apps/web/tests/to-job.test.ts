@@ -17,6 +17,17 @@ describe('reading postings for the build', () => {
     expect(alone[0]!.skills).toEqual(expect.arrayContaining(['python', 'sql']));
     expect(await toJobs(raws, '2026-12-20', 2)).toEqual(alone);
   });
+  it('a title’s own city is said once, and is read when the posting names no other', () => {
+    const job = (title: string, locations: string[], workplace = 'onsite') => {
+      const j = toJob({ ...raw(1), title, locations, workplace } as IndexedJob, '2026-12-20');
+      return [j.title, j.location, j.place, j.states.join()];
+    };
+    expect(job('Veterinarian - Dallas, TX', ['Dallas, TX'])).toEqual(['Veterinarian', 'Dallas, TX', 'Dallas, TX', 'TX']);
+    expect(job('Veterinarian - Tulsa, OK', ['United States'])).toEqual(['Veterinarian', 'Tulsa, OK', 'Tulsa, OK', 'OK']);
+    expect(job('Veterinarian - Tulsa, OK', ['Texas'])[1]).toBe('Texas'); // the two disagree: the board's own field stands
+    expect(job('Account Executive - Tulsa, OK', ['United States'], 'remote')[0]).toBe('Account Executive - Tulsa, OK');
+    expect(job('Veterinarian - Dallas, TX', ['Dallas, TX', 'Austin, TX'])[0]).toBe('Veterinarian - Dallas, TX');
+  });
   it('pay follows today’s rules, not those of the night the posting was read', () => {
     const pay = (description: string, saved: IndexedJob['pay'], ats: IndexedJob['ats'] = 'greenhouse') => payOf({ ats, title: 'Clerk', description, pay: saved });
     const year = (min: number, max = min) => ({ min, max, period: 'year' as const });

@@ -33,6 +33,13 @@ function cityOf(text: string, state: string): string {
   return [3, 2, 1].map((n) => words.slice(-n).join(' ')).find((c) => words.length > 2 && c !== text && known(c, state)) ?? text;
 }
 
+function memoOf<V>(fn: (k: string) => V): (k: string) => V {
+  const seen = new Map<string, V>();
+  return (k) => {
+    if (!seen.has(k)) seen.set(k, fn(k));
+    return seen.get(k)!;
+  };
+}
 const known = (city: string, state: string) => (!NOT_CITY.test(city) || /^key west$/i.test(city)) && spotOf(CITIES, `${city}, ${state}`) !== undefined;
 
 function placesInPart(part: string): string[] {
@@ -185,3 +192,39 @@ export function withState(location: string, text = ''): string {
 
 /** A place with no country whose name belongs to a much larger city abroad: "Bristol", "Oxford", "Liverpool, Merseyside". */
 export const cityAbroad = (location: string): boolean => countryOf([location]) === 'unknown' && !namesUs(location) && ABROAD.has(cityKey(location.replace(/\s*\([^)]*\)/g, '').split(',')[0]!));
+
+/** City names that are also words of a title ("Account Executive, Enterprise"): the title has to give the state too. */
+const ALSO_WORDS = new Set(['mobile', 'enterprise', 'commerce', 'industry', 'normal', 'union', 'energy', 'media', 'independence', 'liberty', 'home', 'golf', 'price', 'pharr', 'reading', 'bath', 'orange', 'surprise', 'university', 'university park', 'college park', 'college station', 'universal city', 'temple', 'sales', 'hospital', 'early', 'central', 'gas city', 'steelton', 'midway', 'plant city', 'defiance', 'hope', 'grace', 'bishop', 'chef', 'baker', 'mason', 'butler', 'cook', 'ranger', 'page', 'king']);
+const RE = memoOf((place: string): { end: RegExp; start: RegExp } | null => {
+  const [, city, state] = /^(.+), ([A-Z]{2})$/.exec(place) ?? [];
+  if (!city || !state) return null;
+  const said = `${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/^St\\\. /, '(?:St\\.?|Saint) ')}${place === 'New York, NY' ? '|NYC|New York City' : ''}`;
+  const name = `(?:${said})(?:,? ?(?:${state}|${STATE_NAMES[state]})(?: \\d{5})?(?:, ?(?:USA?|United States))?)`;
+  const whole = `${name}${ALSO_WORDS.has(cityKey(city)) ? '' : '?'}`;
+  return {
+    end: new RegExp(`(?:\\s*[-–—|:]\\s*|,\\s*|\\s+in\\s+(?=\\S))${whole}$|\\s*[([]\\s*${whole}\\s*[)\\]]$`, 'i'),
+    start: new RegExp(`^(?:${whole}\\s*(?:[-–—|:])\\s*|[([]\\s*${whole}\\s*[)\\]]\\s*[-–—|:]?\\s*)(?=\\p{L})`, 'iu'),
+  };
+});
+/**
+ * "Emergency Veterinarian - Albuquerque, NM" in Albuquerque: the place is beside the title already, and without it the
+ * same job in forty towns is one row in the list. Only the job's own place is taken off, never another.
+ */
+export function withoutPlace(title: string, place: string): string {
+  const re = RE(place);
+  if (!re) return title;
+  const left = title.replace(re.end, '').replace(re.start, '').replace(/[\s,|:–—-]+$/, '');
+  // "Jobs in Dallas" or "RN": something that names a job has to be left.
+  return /\p{L}{2}/u.test(left) && !/^(?:jobs?|careers?|openings?|now hiring|hiring|work)$/i.test(left) && !/\b(?:in|at|of|for|the|and|or|near|to)$/i.test(left) ? left : title;
+}
+
+const TITLE_END = /(?:\s[-–—|]\s*|[,(|[]\s*|\sin\s+)(\p{Lu}[\p{L} .'’-]+,\s*[A-Z]{2})\s*[)\]]?$/u;
+const TITLE_START = /^[([]?(\p{Lu}[\p{L} .'’-]+,\s*[A-Z]{2})\s*(?:[)\]]|\s[-–—|:]|[-–—|:]\s)/u;
+/** The city a title gives with its state, "Field Service Technician - Tulsa, OK", for a posting whose own place names no city. */
+export function cityInTitle(title: string): string {
+  for (const said of [TITLE_END.exec(title)?.[1], TITLE_START.exec(title)?.[1]]) {
+    const [city, state] = said?.split(/,\s*/) ?? [];
+    if (city && state && CODE.has(state.toLowerCase()) && known(city, state)) return spelled(city, state);
+  }
+  return '';
+}
