@@ -315,7 +315,8 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .g-count strong { color: var(--ok); }
 .g-nav { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
 .g-nav span { flex: 1; }
-.tour .g-nav { gap: 6px; }
+.tour .g-nav { gap: 6px; flex-wrap: wrap; }
+.tour .g-nav .btn { white-space: nowrap; }
 .tour-line { margin-top: -4px; }
 .tour p { margin: 0; color: var(--ink-2); }
 .tour .linkish { min-height: 40px; }

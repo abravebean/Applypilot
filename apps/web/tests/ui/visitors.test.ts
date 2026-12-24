@@ -95,8 +95,8 @@ describe('quick tour', () => {
         expect(await tour.locator('[data-skip]').isVisible()).toBe(true);
         expect(await a11y(page)).toEqual([]);
         expect(await overflowsX(page)).toBe(false);
-        // Every button stays inside the card's padding.
-        expect(await tour.locator('.g-nav').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+        // Every button stays inside the card, whatever the font's width.
+        expect(await tour.locator('.g-nav').evaluate((n) => { const box = n.closest('dialog')!.getBoundingClientRect(); return [...n.querySelectorAll('.btn')].every((b) => b.getBoundingClientRect().right <= box.right - 8 && b.getBoundingClientRect().left >= box.left + 8); })).toBe(true);
         if (i < 4) await tour.locator('[data-next]').click();
       }
       expect(await tour.locator('a[href$="/resume/"]').count()).toBe(1);
@@ -138,10 +138,12 @@ describe('report a wrong job', () => {
       await page.click('[data-report]'); // from the foot of the page
       expect(await page.locator('.report-in').isVisible()).toBe(true);
       await page.click('.report-in button'); // no reason yet: nothing goes
+      await expect.poll(() => page.locator('.report-said').textContent()).toContain('Tap what’s wrong first');
       expect(sent).toBeNull();
       expect(await a11y(page)).toEqual([]);
       expect(await overflowsX(page)).toBe(false);
       await page.locator('.r-tap', { hasText: 'Wrong pay' }).click();
+      expect(await page.locator('.r-tap input[value=pay]').isChecked()).toBe(true);
       await page.fill('#report-more', 'It pays $20');
       expect(requests.some((u) => u.includes('formsubmit'))).toBe(false); // nothing before Send
       await page.click('.report-in button');
