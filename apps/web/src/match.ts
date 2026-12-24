@@ -6,7 +6,7 @@ import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { currentSkillNames, findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { qualityGap } from './quality.ts';
+import { workGap } from './twins.ts';
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 import { otherNames } from './everyday.ts';
@@ -135,6 +135,8 @@ const LICENSED: ReadonlyArray<readonly [named: RegExp, held: RegExp]> = [
   [/\bveterinarian\b/i, /\bveterinarian\b/i],
   [/\b(dietitian|dietician)\b/i, /\b(dietitian|dietician|nutritionist)\b/i],
   [/\b(attorney|lawyer)\b/i, /\b(attorney|lawyer|counsel)\b/i],
+  // A van needs no commercial license; a semi or a roll-off truck does.
+  [/(?<!\b(?:non|no|without)[- ])\b(cdl(?! not)|class [ab] driver|class a|roll[- ]?off|tractor[- ]trailer|semi[- ]truck|over the road|otr)\b/i, /\b(cdl|class [ab]|truck driver|tractor[- ]trailer|otr|commercial driver)\b/i],
   [/\b(journeyman|master|licensed) electrician\b/i, /\b(electrician|journeyman)\b/i],
   [/\b(journeyman|master|licensed) plumber\b/i, /\b(plumber|journeyman)\b/i],
 ];
@@ -156,6 +158,41 @@ const ADVANCED = /\b(crna|(nurse )?anesthetist|nurse practitioner|aprn|[a-z]*np|
 const ANY_WORK = new Set('technician tech worker specialist supervisor manager director coordinator representative rep agent operator clerk officer consultant administrator executive advisor member team crew attendant aide helper handler trainee professional head vice president general shift part full time day night engineer analyst'.split(' '));
 /** Engineers and analysts move between lines of work more than technicians do. */
 const MOVES = new Set(['engineer', 'analyst']);
+/** What a title says the person is: "assistant" in "Production Assistant", "designer" in "Senior Designer, Wovens"; '' when it only names the place of work ("Security"). */
+const ROLES: ReadonlyArray<readonly [name: string, words: RegExp]> = [
+  ['expert', /\b(engineer|analyst|scientist|architect|administrator|consultant|advisor)s?$/],
+  ['boss', /\b(supervisor|manager|director|head|foreman|president|superintendent)s?$/],
+  ['helper', /\b(assistant|aide|helper|technician|tech|trainee)s?$/],
+  ['staff', /\b(associate|clerk|attendant|officer|guard|worker|member|crew|handler|agent|representative|rep|cashier|operator)s?$/],
+  ['desk', /\b(scheduler|receptionist|coder|biller|secretary)s?$/],
+  ['teacher', /\b(instructor|trainer|teacher|educator)s?$/],
+  ['specialist', /\b(specialist|coordinator|generalist|professional)s?$/],
+];
+const roleOfTitle = new Map<string, string>();
+function roleIn(title: string): string {
+  let role = roleOfTitle.get(title);
+  if (role === undefined) {
+    const name = (title.split(/\s*[,(|–—/]\s*|\s+-\s*|-\s+/)[0] ?? title).toLowerCase().replace(/-/g, ' ').replace(/\b(i{1,3}|iv|v|\d+|part|full|time|remote|senior|sr|junior|jr|lead)\b/g, ' ').trim();
+    roleOfTitle.set(title, (role = (ROLES.find(([, words]) => words.test(name)) ?? ROLES.find(([, words]) => words.test(name.split(' ')[0]!)))?.[0] ?? ''));
+  }
+  return role;
+}
+/** Titles whose shared word is only the topic ("medical" in "Medical Billing Specialist" and "Medical Assistant", "sales" in "Sales Engineer" and "Sales Associate") name different jobs. */
+const TOPIC_ONLY = 0.5;
+/** Office help goes by any of these. */
+const ANY_ROLE = /\b(administrative|office|clerical|data entry|front desk|customer service|customer support)\b/i;
+function topicOnly(mine: string, job: string): boolean {
+  const [a, b] = [roleIn(mine), roleIn(job)];
+  if (a === b || !a || ANY_ROLE.test(mine)) return false;
+  if (a !== 'expert' && a !== 'boss' && !b) return false;
+  const [x, y] = [titleWords(mine).core, titleWords(job).core];
+  return [...x].filter((w) => y.has(w) && !ANY_WORK.has(w)).length <= 1;
+}
+/** "Designer" alone, or "Designer, Upholstery", for an interior designer: the same craft, maybe not the same kind of it. */
+const CRAFT = new Set(['designer', 'architect', 'developer', 'writer', 'artist', 'teacher', 'instructor', 'coach']);
+const CRAFT_ONLY = 0.75;
+const craftOnly = (mine: Set<string>, job: Set<string>) => mine.size > 1 && ((s) => s.length === 1 && CRAFT.has(s[0]!))([...mine].filter((w) => job.has(w)));
+
 function overlap(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
   const shared = [...a].filter((w) => b.has(w));
@@ -199,8 +236,9 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
     const mine = titleWords(t);
     const shared = Math.max(overlap(mine.all, job.core), overlap(mine.core, job.core));
     // A loose match is already low: only a real one is narrowed.
-    const named = shared > 0.4 ? shared * narrowed(mine.all, job.core, elsewhere) : shared;
-    best = Math.max(best, Math.max(named, overlap(mine.all, job.all) * AFTER_NAME * (elsewhere ? OTHER_FIELD : 1)) * byOrder(i));
+    const apart = topicOnly(t, jobTitle) ? TOPIC_ONLY : craftOnly(mine.core, job.core) ? CRAFT_ONLY : 1;
+    const named = shared > 0.4 ? shared * apart * narrowed(mine.all, job.core, elsewhere) : shared;
+    best = Math.max(best, Math.max(named, overlap(mine.all, job.all) * AFTER_NAME * apart * (elsewhere ? OTHER_FIELD : 1)) * byOrder(i));
   }
   // One shared word across lines of work is a coincidence: "Retail Associate" and "Solution Architect - Retail".
   if (best > 0.4 && jobField !== 'other' && !myFields.has(jobField) && !titles.some((t) => sharedWords(t, jobTitle) > 1 || titleWords(t).core.size === titleWords(jobTitle).core.size)) best = 0.4;
@@ -215,14 +253,14 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
   return Math.min(1, best);
 }
 
-/** Testing software and checking parts, food or claims go by the same titles: the other kind shares the words, not the work. */
-const OTHER_QUALITY = 0.25;
-const UNSAID_QUALITY = 0.85;
+/** Some titles name two lines of work (twins.ts): the other one shares the words, not the work. */
+const OTHER_WORK = 0.25;
+const UNSAID_WORK = 0.8;
 /** `titleFit` for a listed job and the titles the person wants (or one of them). */
 export function jobFit(job: Pick<Job, 'title' | 'field' | 'skills'>, p: MatchProfile, myFields: Set<Field>, titles = titlesWanted(p)): number {
   const fit = titleFit(job.title, titles, myFields, job.field);
-  const gap = qualityGap(job, p, titlesWanted(p));
-  return gap === 'other' ? Math.min(OTHER_QUALITY, fit) : gap === 'unsaid' ? fit * UNSAID_QUALITY : fit;
+  const gap = workGap(job, p, titlesWanted(p));
+  return gap === 'other' ? Math.min(OTHER_WORK, fit) : gap === 'unsaid' ? fit * UNSAID_WORK : fit;
 }
 
 function seniorityFit(job: Pick<Job, 'yearsMin' | 'level'>, years: number): number {
@@ -295,7 +333,7 @@ function combine(skillPart: number, job: Job, p: MatchProfile, myFields: Set<Fie
     seniority = first && !job.yearsMin ? 1 : seniorityFit(job, 0);
   }
   const sum = W.skills * skillPart + W.title * title + W.seniority * seniority + W.location * locationFit(job, p);
-  const offField = title < 0.3 && (!myFields.has(job.field) || qualityGap(job, p, titlesWanted(p)) === 'other') && !studying;
+  const offField = title < 0.3 && (!myFields.has(job.field) || workGap(job, p, titlesWanted(p)) === 'other') && !studying;
   return Math.round(offField ? sum * OFF_FIELD : lacksLicense(job, p) ? sum * LICENSE_CUT : sum);
 }
 
