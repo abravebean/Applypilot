@@ -12,7 +12,7 @@ import type { Level } from '@applypilot/crawler/src/types.ts';
 export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience' | 'quickApply'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
-const TEENS = / (?:for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
+const TEENS = / (?:(?:my |a |your )?(?:very )?first(?:[- ]time)?(?= jobs? )|for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Without the words that only hold a sentence together. */

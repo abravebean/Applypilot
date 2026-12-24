@@ -1,5 +1,5 @@
-/** "Help me search": the step-by-step questions that set the list's filters. */
-import type { Browser } from 'playwright';
+/** Quick start: three taps (job, place, pay) that set the list's filters. */
+import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launch, listReady, open } from './browser.ts';
 
@@ -9,54 +9,71 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-describe('Help me search', () => {
-  it('walks through the questions, shows a live count, and sets the filters', async () => {
+const isOpen = (page: Page) => page.locator('dialog#guide').evaluate((d: HTMLDialogElement) => d.open);
+const step = (page: Page) => page.locator('dialog#guide .g-step').textContent();
+
+describe('Quick start', () => {
+  it('three taps: a job, anywhere, any pay, and the jobs show', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     await page.click('#guide-open');
     const dialog = page.locator('dialog#guide');
-    await expect.poll(() => dialog.evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
-    expect(await dialog.locator('.g-step').textContent()).toMatch(/Question 1 of \d+/);
+    await expect.poll(() => isOpen(page)).toBe(true);
+    expect(await step(page)).toBe('1 of 3');
     expect(await dialog.locator('[data-back]').isDisabled()).toBe(true);
-    await dialog.locator('input[name="g-field"][value="healthcare"]').check();
-    await expect.poll(() => dialog.locator('.g-count').textContent()).toMatch(/\d+ jobs match/);
-    await dialog.locator('[data-next]').click();
+    await dialog.locator('[data-job="Nurse"]').click();
+    expect(await step(page)).toBe('2 of 3');
     // Back keeps the answer.
     await dialog.locator('[data-back]').click();
-    expect(await dialog.locator('input[name="g-field"][value="healthcare"]').isChecked()).toBe(true);
+    expect(await dialog.locator('[data-job="Nurse"]').getAttribute('aria-pressed')).toBe('true');
     await dialog.locator('[data-next]').click();
-    // Skip every other question to the end.
-    for (let i = 0; i < 10 && (await dialog.evaluate((d: HTMLDialogElement) => d.open)); i++) {
-      const next = dialog.locator('[data-next]');
-      if ((await next.textContent())?.includes('Show jobs')) await next.click();
-      else await dialog.locator('[data-skip]').click();
-    }
-    await expect.poll(() => dialog.evaluate((d: HTMLDialogElement) => d.open)).toBe(false);
-    const n = await listReady(page);
-    expect(n).toBeGreaterThan(0);
-    expect(new URL(page.url()).searchParams.get('field')).toBe('healthcare');
-    expect((await page.locator('.row-link .sub').allTextContents()).every((s) => s.startsWith('Healthcare'))).toBe(true);
+    await expect.poll(() => dialog.locator('.g-count').textContent()).toMatch(/\d+ jobs? so far/);
+    await dialog.locator('[data-where="any"]').click();
+    // Each pay says how many jobs it leaves; one that leaves none can't be picked.
+    await expect.poll(() => dialog.locator('[data-pay="150000"]').textContent()).toMatch(/\d+ jobs?$/);
+    for (const b of await dialog.locator('[data-pay]').all()) expect(await b.isDisabled()).toBe(/· 0 jobs$/.test((await b.textContent())!));
+    await dialog.locator('[data-pay="0"]').click();
+    await expect.poll(() => isOpen(page)).toBe(false);
+    expect(await listReady(page)).toBeGreaterThan(0);
+    expect(new URL(page.url()).searchParams.get('q')).toBe('Nurse');
+    expect(await page.locator('.row-link .title').first().textContent()).toMatch(/nurse|\bRN\b/i);
     await clean();
   });
 
-  it('adds a city by typing, explains one it can\'t find, and closes with × or Escape without changing filters', async () => {
+  it('a typed job and city; explains a place it can\'t find; “Not sure?” picks a kind of work', async () => {
     const { page, clean } = await open(browser, '/');
-    const total = await listReady(page);
+    await listReady(page);
     await page.click('#guide-open');
     const dialog = page.locator('dialog#guide');
-    for (let i = 0; i < 6 && !(await dialog.locator('#g-city').count()); i++) await dialog.locator('[data-skip]').click();
-    await dialog.locator('#g-city').fill('Nowhereville');
-    await dialog.locator('[data-add-city]').click();
-    await expect.poll(() => dialog.locator('#g-city-msg').textContent()).toMatch(/couldn.t find/);
-    await dialog.locator('#g-city').fill('denver colorado');
-    await dialog.locator('#g-city').press('Enter');
-    await expect.poll(() => dialog.locator('.g-cities .chip').allTextContents()).toEqual([expect.stringContaining('Denver, CO')]);
+    await dialog.locator('.g-unsure summary').click();
+    await dialog.locator('[data-field="healthcare"]').click();
+    await dialog.locator('#g-place').fill('Nowhereville');
+    await dialog.locator('#g-place').press('Enter');
+    await expect.poll(() => dialog.locator('#g-place-msg').textContent()).toMatch(/couldn.t find/);
+    await dialog.locator('#g-place').fill('denver colorado');
+    await dialog.locator('#g-place').press('Enter');
+    await expect.poll(() => step(page)).toBe('3 of 3');
+    await dialog.locator('[data-next]').click();
+    await expect.poll(() => isOpen(page)).toBe(false);
+    const q = new URL(page.url()).searchParams;
+    expect([q.get('field'), q.get('place'), q.get('within')]).toEqual(['healthcare', 'Denver, CO', '25']);
+    await clean();
+  });
+
+  it('× and Escape close it without changing anything, and it fits a phone', async () => {
+    const { page, clean } = await open(browser, '/');
+    const total = await listReady(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.locator('#guide-open').evaluate((b: HTMLElement) => b.click());
+    const dialog = page.locator('dialog#guide');
+    await dialog.locator('[data-job="Cook"]').click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await dialog.locator('[data-close]').click();
-    await expect.poll(() => dialog.evaluate((d: HTMLDialogElement) => d.open)).toBe(false);
+    await expect.poll(() => isOpen(page)).toBe(false);
     expect(await listReady(page)).toBe(total);
-    await page.click('#guide-open');
+    await page.locator('#guide-open').evaluate((b: HTMLElement) => b.click());
     await page.keyboard.press('Escape');
-    await expect.poll(() => dialog.evaluate((d: HTMLDialogElement) => d.open)).toBe(false);
+    await expect.poll(() => isOpen(page)).toBe(false);
     expect(await listReady(page)).toBe(total);
     await clean();
   });

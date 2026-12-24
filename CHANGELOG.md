@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Search shows the job you typed first**, however you sort. With a resume, other jobs that match it better no longer push yours down.
+- **No more look-alike words**: "office" doesn't find security officers, "writer" underwriters, "mechanic" mechanical engineers or "intern" internal auditors. "Butcher", "event planner", "game developer", "esthetician" and "correctional officer" find what employers call them.
+- **Quick start**: tap a job, a place and a pay, and see the jobs.
+- **Why each job fits**, in one short line: "Your kind of job · 4 of 6 skills: excel, sql, tableau · wants 5+ years".
+- **Resume matches lead with the job you have now or want next**, and your exact job ranks above narrower ones.
 - **My jobs tracks your applications**: "To do now" shows who to follow up with today, and the menu shows how many. Add jobs you applied to on other sites. After you press Apply and come back, one tap marks it applied.
 - **Apply kit**: one button on a job page gets your tailored resume, a short cover letter and your usual answers ready to copy.
 - **My answers**: type common answers once, then copy them with one tap. They stay in your browser.

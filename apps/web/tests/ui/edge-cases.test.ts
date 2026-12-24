@@ -296,32 +296,6 @@ describe('edge cases', () => {
     await clean();
   });
 
-  it('Help me search: picking internships asks which term, and unpicking takes the question away', async () => {
-    const { page, clean } = await open(browser, '/');
-    await listReady(page);
-    await page.click('#guide-open');
-    const d = page.locator('dialog#guide');
-    await d.locator('[data-skip]').click(); // field
-    await d.locator('input[name="g-level"][value="intern"]').check();
-    await d.locator('[data-next]').click();
-    expect(await d.locator('input[name="g-term"]').count()).toBeGreaterThan(0);
-    await d.locator('input[name="g-term"][value="summer"]').check();
-    await d.locator('[data-back]').click();
-    // Back lands on the level question with the answer kept.
-    expect(await d.locator('input[name="g-level"][value="intern"]').isChecked()).toBe(true);
-    await d.locator('input[name="g-level"][value="intern"]').uncheck();
-    await d.locator('[data-next]').click();
-    expect(await d.locator('input[name="g-term"]').count()).toBe(0);
-    // Intern-only searches skip "What type of job?"; others are asked it.
-    const asked: string[] = [];
-    for (let i = 0; i < 8 && (await d.evaluate((x: HTMLDialogElement) => x.open)); i++) {
-      asked.push((await d.locator('#guide-h').textContent())!);
-      await d.locator('[data-skip]').click();
-    }
-    expect(asked.some((q) => /type of job/i.test(q))).toBe(true);
-    await clean();
-  });
-
   it('a posting with a hard requirement gets "Check before you apply", quoted from the posting', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);

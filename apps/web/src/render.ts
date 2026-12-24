@@ -22,7 +22,7 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
   return `<span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
 }
 
-export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; have?: number; of?: number }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
+export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; why?: string }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
   const pay = formatPay(j.pay);
   const badge = match
     ? `<span class="match ${match.score >= 70 ? 'hi' : match.score >= 50 ? 'mid' : 'lo'}" title="${match.full ? 'Match from the full posting' : 'Quick estimate from the title and listed skills'}">${match.score}%</span>`
@@ -31,8 +31,8 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   // Found by a skill the posting asks for, not by its title: say which, so the result makes sense.
   const why = asks.length ? `<span class="asks">Asks for ${esc(asks.slice(0, 2).join(', '))}</span>` : '';
   const note = !why && lacksText(j) ? '<span class="asks notext" title="This company\u2019s job list has no description. The full text is on the company\u2019s page.">Details on company page</span>' : '';
-  // Why the match is what it is: the resume's own skills among those the listing names.
-  const fit = match?.of ? `<span class="asks fit" title="Skills this job lists that are on your resume">${match.have} of ${match.of} skills</span>` : '';
+  // Why the match is what it is, from the resume's own titles, skills and years (`whyFits`).
+  const fit = match?.why ? `<span class="fit">${esc(match.why)}</span>` : '';
   const name = `${j.title} at ${j.company}`;
   // Moved past Saved, the job is managed on My jobs. Built ahead of time ('wait'), they are off until the list is in.
   const off = buttons === 'wait' ? ' disabled' : '';
@@ -40,7 +40,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
     ? `<span class="row-acts">${!state || state === 'saved' ? `<button type="button" class="row-act" data-save="${esc(j.id)}" aria-pressed="${state === 'saved'}" aria-label="Save ${esc(name)}" title="Save"${off}>${state === 'saved' ? '★' : '☆'}</button>` : ''}<button type="button" class="row-act" data-hide="${esc(j.id)}" aria-label="Not for me: hide ${esc(name)}" title="Not for me"${off}>✕</button></span>`
     : '';
   return `<li class="row${buttons ? ' has-acts' : ''}"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
-<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${fit}${why}${note}</span></span></span>
+<span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${why}${note}</span>${fit}</span></span>
 <span class="c-company">${esc(j.company)}</span>
 <span class="c-loc">${esc(locationLabel(j, near?.place))}${near && near.miles >= 1 ? ` <span class="away">${Math.round(near.miles)} mi away</span>` : ''}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
 ${jobType(j) ? `<span class="c-type">${jobType(j)}</span>` : ''}
