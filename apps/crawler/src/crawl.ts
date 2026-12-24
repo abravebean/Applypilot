@@ -6,6 +6,7 @@ import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, workplaceFrom } from './classify.ts';
 import { sameJobKey } from './dedupe.ts';
+import { readable } from './readable.ts';
 import type { Robots } from './robots.ts';
 import { hostOf, oracleList, PAGES_A_VISIT, READERS } from './sources/index.ts';
 import { MAX_AGE_DAYS } from './store.ts';
@@ -169,7 +170,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     const locations = p.locations.map(cleanLocation).filter(Boolean);
     // Only the list was read tonight: what the job's own page said on an earlier night still stands.
     const read = p.listOnly && old && old.title === title && hasDetail(old) ? old : null;
-    const description = read?.description ?? storedDescription(p.description);
+    const description = read?.description ?? storedDescription(readable(p.description));
     // Pay and years are read from the whole posting, not the stored part.
     const pay = read ? read.pay : (p.pay ?? parsePay(`${title}\n${p.description}`));
     jobs.push({

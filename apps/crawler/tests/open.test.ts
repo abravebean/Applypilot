@@ -9,6 +9,8 @@ describe('postings that are not a job to get now', () => {
   it.each([
     ['New York – Job Pool', ''],
     ['Reverse Engineer / Malware Analyst - FUTURE NEED', ''],
+    ['Open to Opportunities', ''],
+    ['Keep me in mind for future growth', ''],
     ['Elementary Math Coach (Accepting Interest Only)', ''],
     ['School Psychologist (Posted to Create A Candidate Pipeline)', ''],
     ['Barista', 'Come and join us.\nTHIS IS A TALENT POOL, NOT A JOB OPENING. We keep your details.'],
