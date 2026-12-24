@@ -44,8 +44,10 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (
       if (out.has(j.id)) continue;
       const text = textOf(j.id).replace(/\s+/g, ' ').trim();
       if (text.length < ENOUGH) continue;
-      const first = kept.get(text);
-      if (!first) kept.set(text, j);
+      // Under one title in one town, texts of the very same words and numbers (a comma or the order apart) are one job.
+      const words = [...new Set(text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [])].sort().join(' ');
+      const first = kept.get(words);
+      if (!first) kept.set(words, j);
       else if (!j.pay || (first.pay && samePay(j, first))) out.add(j.id);
     }
   }

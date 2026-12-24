@@ -453,6 +453,8 @@ export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank.
   const title = (RECRUITS_EARLY.test(full) ? full.replace(RECRUITS_EARLY, ' recruiter ') : full).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ');
   if (/\b(interns?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
+  // Hired to learn the job, not to run it yet.
+  if (/\b(?:manager|director|supervisor|administrator|leader)[ -]+(?:trainee|in[ -]training)\b|^(?:manager|management) (?:trainee|in training)\b/i.test(title)) return 'entry';
   if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   // An "Associate Director" or "Associate Principal" is years in, whatever stands before it ("AI Product Manager, Associate Director").
@@ -460,12 +462,12 @@ export function levelOf(full: string): Level {
   if (/\bassociate (?:principal|partner)\b/i.test(title)) return 'senior';
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
   if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
-  if (/\b(associate|assistant|deputy) general counsel\b/i.test(title)) return 'senior';
+  if (/\b(associate|assistant|deputy) general counsel\b|\blead (?:technical )?(?:product|program|project) manager\b|\bgroup product manager\b/i.test(title)) return 'senior';
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
   if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
   if (!/\bnew grad/i.test(title) && /\bassociate (veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor)\b/i.test(title)) return 'mid';
-  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
+  if (/\b(new grad(uate)?s?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }
 

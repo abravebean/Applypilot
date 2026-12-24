@@ -67,7 +67,9 @@ describe('classify', () => {
     expect(countryOf(['London, UK'])).toBe('intl');
     // "Non USA" is not the US.
     expect(countryOf(['Mexico City, NOAM (Non USA)'])).toBe('intl');
-    expect(countryOf(['Remote - Non-US'])).toBe('unknown');
+    // Was 'unknown', which put these on the US list: the place itself says it isn't there.
+    expect(countryOf(['Remote - Non-US'])).toBe('intl');
+    expect(countryOf(['Remote - Outside of US', 'Remote'])).toBe('intl');
     expect(countryOf(['San Francisco, CA', 'Toronto, Canada'])).toBe('mixed');
     expect(countryOf([])).toBe('unknown');
   });
