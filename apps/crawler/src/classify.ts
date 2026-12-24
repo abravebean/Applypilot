@@ -1,4 +1,5 @@
 import type { Field, Level, Workplace } from './types.ts';
+import { statesIn } from '@applypilot/core/config/places.ts';
 
 export { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 
@@ -234,6 +235,7 @@ const INVITATION = new RegExp(
     String.raw`\bregister your interest\b`,
     String.raw`\binterest form\b`,
     String.raw`\bwait ?list\b`,
+    String.raw`\b(employment|job|internship interest) application\W*$`,
   ].join('|'),
   'i',
 );
@@ -273,6 +275,8 @@ export const FIELD_LABELS: Record<Field, string> = {
 const FOR_SENIORS = /\bsenior(?= (living|citizens?|caregivers?|companions?|helpers?|centers?|adults?|community center)\b| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
 /** Someone who runs an internship or apprenticeship program is not the intern. */
 const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?)( and \w+)?( programs?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b/i;
+/** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */
+const RECRUITS_EARLY = /\b(?:early (?:career|talent)|new grad(?:uate)?s?|interns?(?:hips?)?)\b[ &,/\w]{0,30}\brecruit(?:er|ing|ment)\b|\brecruit(?:er|ing|ment)\b[ ,–—|(-]+(?:early (?:career|talent)|new grad(?:uate)?s?|interns?(?:hips?)?|campus)\b|(?<=\b(?:manager|director|lead|coordinator)\s?[,–—|-]\s?)intern(?:ship)?s? (?:experience|programs?)\b/i;
 /** "Staff Engineer" is a rank. "Kitchen Staff", "Staff Member" and "Tax Staff" are not. */
 const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|professional|attorney|counsel|pharmacist|physician|therapist|auditor))(?=.*\b(engineer(ing)?|scientist|developer|designer|researcher|architect|product|program|tpm|software|data|recruiter|technologist|tester|planner|partner|maker)\b)|\btechnical staff\b|\b(engineer|scientist|developer|designer|manager|analyst)[\s,(–-]+staff\b/i;
 /** A grade after the role ("Engineer 3"). Not a shop, a shift or ages ("Store 5", "Shift 3", "K-5", "1:1"). */
@@ -282,7 +286,7 @@ const graded = (title: string, digits: string) =>
 
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank.
-  const title = full.replace(/\blead (gen(eration)?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ');
+  const title = (RECRUITS_EARLY.test(full) ? full.replace(RECRUITS_EARLY, ' recruiter ') : full).replace(/\blead (gen(eration)?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ');
   if (/\b(interns?(hips?)?|co-?ops?|apprentice(ship)?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
   if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
@@ -293,7 +297,7 @@ export function levelOf(full: string): Level {
   if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
   if (!/\bnew grad/i.test(title) && /\bassociate (veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor)\b/i.test(title)) return 'mid';
-  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|assistant( \w+)? manager|trainee|i|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
+  if (/\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }
 
@@ -369,6 +373,24 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   return workplace;
 }
 
+/** Work done with the hands, where the customer, the building or the truck is. */
+const HANDS_ON =
+  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?) driver|driver[-/ ]warehouse|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator)s?\b/i;
+/** A title that names such work to coach, sell to, hire or manage the people who do it. */
+const NOT_HANDS_ON = /\b(?:coach|recruiter|recruiting|manager|director|growth|sales|coordinator|scheduler|dispatch\w*|trainer|instructor|support (?:specialist|associate|representative)|engineer(?! (?:i|ii|iii)\b)|analyst|consultant|outreach|administrator|remote|virtual|tele\w*|online|from home|wfh)\b/i;
+const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;
+const REMOTE_PLACE = /\bremote\b/i;
+
+/**
+ * Painters, drivers and caregivers whose board ticked "remote" (or means "no fixed office"). Nobody paints from home, so
+ * the job is on-site in the town it names. Null when the job names no town, says itself that it is remote, or isn't such work.
+ */
+export function handsOnPlaces(title: string, text: string, locations: string[]): string[] | null {
+  if (!HANDS_ON.test(title) || (NOT_HANDS_ON.test(title) && !/\bfield service engineer\b/i.test(title)) || TEXT_SAYS_REMOTE.test(text)) return null;
+  const towns = locations.filter((l) => !REMOTE_PLACE.test(l));
+  return towns.some((l) => statesIn(l).length > 0) ? towns : null;
+}
+
 /** Short, stable, URL-safe id from a posting's identity (FNV-1a, 2×32 bits, base36). */
 export function jobId(boardKey: string, sourceJobId: string): string {
   const s = `${boardKey}#${sourceJobId}`;
@@ -392,6 +414,8 @@ export function nameFromSlug(slug: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** "Scientist I" asking for five years is not a first job, whatever the company numbers it; "Entry-Level" and "Junior" mean it. */
+const SAYS_ENTRY_IN_WORDS = /\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|trainee|apprentice)\b/i;
 const SAYS_ENTRY = /\b(new grad(uate)?|graduate|junior|jr\.?|entry[- ]level|early career|trainee|i|(level|tier) 1|l1|apprentice)\b|[a-z] 1$/i;
 
 /** An "Associate" that starts at this much a year is no first job. */
@@ -400,14 +424,14 @@ const ENTRY_PAYS_UNDER = 100_000;
 /**
  * The level a job is shown at. The title decides when it names one; the posting's own ask corrects it in the clear
  * cases only: a plain title that needs no experience is entry level, one that asks for 8+ years is senior, and
- * "Associate" asking for 4+ years is no entry job. Any title that says its level outright ("Junior", "Entry-Level",
- * "Engineer I", "Senior", "Manager") keeps it: there the years are more likely misread than the title is wrong.
+ * "Associate" or "Engineer I" asking for 4+ years is no entry job. Any title that says its level in words ("Junior",
+ * "Entry-Level", "Senior", "Manager") keeps it: there the years are more likely misread than the title is wrong.
  */
 export function levelFor(title: string, yearsMin: number | null, noExperience: boolean, yearlyMin = 0): Level {
   const named = levelOf(title);
   // A law firm's or a fund's "Associate" at $225k is years in.
   if (named === 'entry' && !noExperience && yearlyMin >= ENTRY_PAYS_UNDER && !SAYS_ENTRY.test(title)) return 'mid';
   if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 ? 'senior' : 'mid';
-  if (named === 'entry' && (yearsMin ?? 0) >= 4 && !SAYS_ENTRY.test(title)) return 'mid';
+  if (named === 'entry' && (yearsMin ?? 0) >= 4 && !SAYS_ENTRY_IN_WORDS.test(title)) return 'mid';
   return named;
 }

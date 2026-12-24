@@ -17,7 +17,6 @@ import { build as esbuild } from 'esbuild';
 import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
-import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { nameCompanies, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
@@ -26,7 +25,7 @@ import { landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from '.
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
-import { toJobs } from './to-job.ts';
+import { placesShown, toJobs } from './to-job.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
   filtersFromQuery,
@@ -157,7 +156,7 @@ for (const j of indexed) {
 const jobFile = (j: IndexedJob): string => {
   const job = jobOf.get(j.id)!;
   const typical = typicalOf(job);
-  return JSON.stringify({ ...job, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+  return JSON.stringify({ ...job, logo: undefined, locations: placesShown(j), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
 for (const [file, pack] of packs) {
@@ -339,7 +338,7 @@ const rowsHtml = (sorted: Job[], buttons?: 'wait') => {
   const { rows, more } = foldRepeats(sorted);
   return rows
     .slice(0, 50)
-    .map((j) => `${rowHtml(j, today, BASE, undefined, undefined, [], buttons)}${more.has(j.id) ? moreHtml(j, more.get(j.id)!.length, buttons ?? 'text') : ''}`)
+    .map((j) => `${rowHtml(j, today, BASE, undefined, undefined, [], buttons)}${more.has(j.id) ? moreHtml(j, more.get(j.id)!, buttons ?? 'text') : ''}`)
     .join('');
 };
 const firstList = sortJobs(jobs.filter((j) => j.country !== 'intl'), f, today);
@@ -469,7 +468,7 @@ const staticJobs = indexed
   .filter((j) => j.about);
 for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
-  const locs = j.locations.map(cleanLocation).filter(Boolean);
+  const locs = placesShown(j);
   // City and state as search engines want them; "Remote - US" is not a city, and a place we can't split goes as written.
   const hubs = [job.place, ...job.otherPlaces].filter(Boolean).map((p) => ({ addressLocality: p.slice(0, -4), addressRegion: p.slice(-2) }));
   const spots = hubs.length ? hubs : locs.filter((l) => !/\bremote\b/i.test(l)).map((l) => ({ addressLocality: l.split(',')[0]!.trim() }));

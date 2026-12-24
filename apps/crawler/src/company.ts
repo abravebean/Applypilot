@@ -31,6 +31,12 @@ const NAMED_BY_TEXT: Record<string, string> = {
   'newlywedsfoods-corporate': 'Newly Weds Foods',
   dyersburg: 'Newly Weds Foods',
   joblist: 'SkyDrive',
+  'deaa6ad2-d184-436b-b69e-17f761da1d94': 'Spring Health',
+  '13f02dfd-73b0-40c3-b15f-5125ff5bd5f6': 'Alarm New England',
+  'eeik.fa.us2': 'University of Wyoming',
+  'eoko.fa.us2': 'Entertainment Partners',
+  launchpotato: 'Launch Potato',
+  wr: 'World Relief',
 };
 
 const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", '#39': "'", reg: '', trade: '', nbsp: ' ' };
@@ -70,6 +76,7 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
     .replace(/[™®]/g, '')
+    .replace(/^\d{5,6}\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond"
     .replace(/([a-z])(?:CareerSite|CareerPage|JobBoard)$/, '$1')
     .replace(/\.(?:Com|Org|Net|Io|Ai|Co)\b(?:\.[A-Z][a-z]\b)?/g, (dot) => dot.toLowerCase())
     .replace(/\s+/g, ' ')

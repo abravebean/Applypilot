@@ -55,9 +55,18 @@ ${jobType(j) ? `<span class="c-type">${jobType(j)}</span>` : ''}
 </a>${acts}</li>`;
 }
 
-/** Under a job the company also posts elsewhere: how many more, and a button that lists them ('wait': before the list is in). */
-export const moreHtml = (j: Job, n: number, state: 'open' | 'shut' | 'wait' | 'text'): string => {
-  const label = `Same job in ${n.toLocaleString('en-US')} more ${n === 1 ? 'place' : 'places'}`;
+/** "Same job in 12 more places"; a company that posts it again for the same town has more openings, not more places. */
+function moreLabel(j: Job, rest: readonly Job[]): string {
+  const n = rest.length;
+  const places = new Set(rest.filter((r) => r.moreLocations || r.location !== j.location).map((r) => `${r.location}|${r.moreLocations}`)).size;
+  const count = (k: number, one: string) => `${k.toLocaleString('en-US')} more ${one}${k === 1 ? '' : 's'}`;
+  if (places === n) return `Same job in ${count(n, 'place')}`;
+  return places ? `Same job, ${count(n, 'opening')}, some in other places` : `Same job here, ${count(n, 'opening')}`;
+}
+
+/** Under a job the company posts more than once: how many more, and a button that lists them ('wait': before the list is in). */
+export const moreHtml = (j: Job, rest: readonly Job[], state: 'open' | 'shut' | 'wait' | 'text'): string => {
+  const label = moreLabel(j, rest);
   if (state === 'text') return `<li class="row-more">${label}</li>`;
   return `<li class="row-more"><button type="button" data-same="${esc(j.id)}" aria-expanded="${state === 'open'}"${state === 'wait' ? ' disabled' : ''}>${label}<span class="sr">: ${esc(j.title)} at ${esc(j.company)}</span></button></li>`;
 };

@@ -103,4 +103,7 @@ describe('boards that are not for the public', () => {
 it('a board named for a town or a page gets the employer its postings name', () => {
   expect(tidyCompany('Dyersburg, TN', 'dyersburg')).toBe('Newly Weds Foods');
   expect(tidyCompany('Dyersburg, TN', 'cityofdyersburg')).toBe('Dyersburg, TN');
+  expect(tidyCompany('Deaa6ad2 D184 436b B69e 17f761da1d94', 'deaa6ad2-d184-436b-b69e-17f761da1d94')).toBe('Spring Health');
+  expect(tidyCompany('149824 Golden Pond')).toBe('Golden Pond');
+  expect(tidyCompany('1010 Data')).toBe('1010 Data');
 });
