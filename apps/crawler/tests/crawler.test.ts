@@ -48,7 +48,7 @@ describe('classify', () => {
     ['Product Manager', 'mid'],
     ['Senior Account Manager', 'senior'],
     ['Case Manager - RN', 'mid'],
-    ['Assistant Manager', 'entry'],
+    ['Assistant Manager', 'mid'],
     ['Registered Nurse', 'mid'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 

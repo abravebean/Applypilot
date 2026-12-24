@@ -189,7 +189,7 @@ describe('categories for titles that used to be misfiled', () => {
 });
 
 describe('postings that are not a job', () => {
-  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'General', 'No job posted? No problem.', 'Internal Employee Referral Application', 'Summer Internship 2027- Interest Form', 'WISE Waitlist'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
+  it.each(['General Application', 'Open Application - Berlin', 'General Interest - Engineering', 'Expression of Interest', 'Speculative Application', 'Join Our Team!', 'Future Opportunities', 'Talent Community', 'Join Our Talent Community - Clinical Roles', 'PPC Manager (Remote US) - Future Opening', 'High School Teacher - General Application', 'Don’t see a role that fits?', 'Submit Your Resume!', 'Work With Us!', 'General Position', 'General', 'No job posted? No problem.', 'Internal Employee Referral Application', 'Summer Internship 2027- Interest Form', 'WISE Waitlist', 'Reinicke Athens Inc Employment Application', 'Internship Interest Application'])('%s', (t) => expect(isPlaceholder(t)).toBe(true));
   it.each(['General Manager', 'Join our team as a Registered Nurse', 'Application Developer', 'Future Opportunities Program Manager', 'Applications Engineer', 'Talent Partner', 'Talent Community Experience Manager', 'Director of Talent Pipeline', 'Join Our Team in Spring, TX: Part Time Behavior Technician', 'Senior Software Engineer (Data Pipeline Team)', 'Cloud Engineer (2 Open Positions)', 'Security Officer - Evergreen', 'Open Porter Position', 'Driver Application', 'General Laborer', 'Pipeline Integrity Engineer'])('a job: %s', (t) => expect(isPlaceholder(t)).toBe(false));
 });
 
@@ -200,9 +200,12 @@ describe('the level a job is shown at', () => {
     ['Account Executive', 5, false, 'mid'],
     ['Associate Product Manager', 5, false, 'mid'],
     ['Warehouse Associate', 1, false, 'entry'],
-    // A title that says its level keeps it.
+    // A company's own "I" on a job that asks for years is not a first job.
+    ['Scientist I, Research', 8, false, 'mid'],
+    ['Scientist I, Research', 2, false, 'entry'],
+    ['Engineer 1', 5, false, 'mid'],
+    // A title that says its level in words keeps it.
     ['Entry-level Auto Technician', 5, false, 'entry'],
-    ['Scientist I, Research', 8, false, 'entry'],
     ['Senior Accountant', 2, false, 'senior'],
     ['Store Manager', 1, false, 'lead'],
     ['Marketing Intern', 0, true, 'intern'],

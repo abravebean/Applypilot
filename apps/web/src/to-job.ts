@@ -4,7 +4,7 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import { countryOf, fieldOf, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
@@ -15,7 +15,7 @@ import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByText, settleAbroad } from './abroad.ts';
-import { citiesIn, cityInTitle, withoutPlace, withState } from './place.ts';
+import { citiesIn, cityInTitle, cityInWords, withoutPlace, withState } from './place.ts';
 import { FLAG, postingFlags, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -28,6 +28,19 @@ function skillsOf(raw: IndexedJob): string[] {
 
 /** Systems that give pay as its own field, which wins over the text: what was saved from them stands. */
 const OWN_PAY = new Set<IndexedJob['ats']>(['ashby', 'hireology', 'isolved', 'lever']);
+/** Work that is never paid $150 an hour or half a million a year: there the number is a typo, a day's pay or a bonus. */
+const PLAIN_PAY = new Set<Job['field']>(['trades', 'hospitality', 'admin']);
+/**
+ * Pay worth showing. "$60,000 - $960,000", "$19 - $221 an hour" and "$25,000 - $500,000" are slips or say nothing, and
+ * they would lead every list sorted by pay. The posting's own words still show on the job's page.
+ */
+export function sanePay(pay: Job['pay'], field: Job['field']): Job['pay'] {
+  if (!pay) return null;
+  if (pay.max >= pay.min * 8) return null;
+  if (PLAIN_PAY.has(field) && pay.max > (pay.period === 'hour' ? 150 : 500_000)) return null;
+  if (field === 'engineering' && pay.max > (pay.period === 'hour' ? 300 : 700_000)) return null;
+  return pay;
+}
 /** The pay the rules read today. The crawler read the whole posting, so pay it found past the saved part of the text stands. */
 export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'pay'>): IndexedJob['pay'] {
   if (OWN_PAY.has(raw.ats) || !raw.description) return raw.pay;
@@ -41,19 +54,33 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
   return written.some((w) => text.toLowerCase().includes(`$${w}`)) ? null : raw.pay;
 }
 
-export function toJob(raw: IndexedJob, day: string): Job {
+/** Where a job is, as its page and its row both say it: towns with their state, and none of a board's stand-ins. */
+export function placesShown(posting: IndexedJob): string[] {
+  const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
+  const listed = [...new Set((towns ?? posting.locations).map((l) => withState(cleanLocation(l), posting.description)).filter(Boolean))];
+  // A remote job's title names a territory, not where the work is.
+  if ((posting.workplace === 'remote' && !towns) || countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
+  const title = tidyTitle(posting.title);
+  // "Join Our Team in Willingboro, NJ: Part Time Technician" under "All of New York State": the title names the town.
+  const inWords = listed.length < 3 ? cityInWords(title) : '';
+  if (inWords) return [inWords];
+  // "United States" or "Texas" on a job titled "Field Rep - Tulsa, OK".
+  const inTitle = listed.length < 3 ? cityInTitle(title) : '';
+  return inTitle && !statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? [inTitle] : listed;
+}
+
+export function toJob(posting: IndexedJob, day: string): Job {
+  const raw: IndexedJob = posting.workplace === 'remote' && handsOnPlaces(posting.title, posting.description, posting.locations) ? { ...posting, workplace: 'onsite' } : posting;
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
-  const listed = [...new Set(raw.locations.map((l) => withState(cleanLocation(l), raw.description)).filter(Boolean))];
   const title = tidyTitle(raw.title);
-  // "United States" or "Texas" on a job titled "Field Rep - Tulsa, OK" (not a remote one: there the title names a territory).
-  const inTitle = listed.length < 2 && raw.workplace !== 'remote' && countryOf(listed) !== 'intl' && !listed.some((l) => citiesIn(l).length) ? cityInTitle(title) : '';
-  const locations = inTitle && !statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? [inTitle] : listed;
+  const locations = placesShown(posting);
   const named = countryOf(locations);
   const country = named === 'unknown' && abroadByText(locations, raw.description) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
-  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : payOf(raw), field: fieldOf(raw.title), level: levelOf(raw.title) };
+  const field = fieldOf(raw.title);
+  const j = { ...raw, locations, states, country, pay: country === 'intl' ? null : sanePay(payOf(raw), field), field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(location)[0] ?? '';

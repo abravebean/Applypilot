@@ -13,6 +13,8 @@ What changed for people using ApplyPilot, newest first.
 - **Setup is easier to change**: fix your phone, address or any answer in one place, and a new resume keeps your answers.
 - **Quality analyst jobs are quality analyst jobs**: software testers no longer see restaurant, lab or factory "QA" as a match, and "software quality analyst" finds QA Analyst and Software Tester jobs.
 - **More resume PDFs read right**: one common design (dates in a narrow column) could not be opened at all. Phone and email in a sidebar no longer end up inside a job, and an employer or city to the left of a job goes with it.
+- **Truer facts on jobs**: pay slips like "$60,000 to $960,000" no longer top the list by pay; assistant managers and "Engineer I, 5+ years" are no longer called entry level; painters, drivers and caregivers are no longer listed as Remote; jobs under "All of New York State" show their real town.
+- **"Same job here, 3 more openings"** when a company posts one job again in the same town. It used to say "3 more places".
 - **Keywords that know two names for one thing**: "PostgreSQL" on your resume counts for "Postgres", and "SOPs" for "standard operating procedures". Each shows once.
 - **Keywords for hands-on jobs**: housekeepers, drivers, cooks and teachers now get the words their jobs really use, like "laundry", "load boards" or "lesson plans".
 - **More resumes read right**: ones with icons, dates like "01-2021", campus jobs, schools as employers, or pasted from LinkedIn.
