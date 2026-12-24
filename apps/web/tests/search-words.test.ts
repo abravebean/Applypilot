@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readNearMe, readPlain } from '../src/plain-search.ts';
-import { DEFAULT_FILTERS, matches, sortJobs, type Job } from '../src/shared.ts';
+import { bigEmployer } from '../src/elsewhere.ts';
+import { DEFAULT_FILTERS, matches, nameKey, sortJobs, type Job } from '../src/shared.ts';
 
 const TODAY = '2026-12-23';
 const job = (title: string, o: Partial<Job> = {}): Job => ({
@@ -105,5 +106,44 @@ describe('search words', () => {
 
   it('"high paying" offers a pay filter the person can change', () => {
     expect(readPlain('high paying sales jobs', [])).toMatchObject({ payMin: 100_000 });
+  });
+});
+
+describe('searching for an employer', () => {
+  const at = (company: string, title = 'Sales Associate', o: Partial<Job> = {}) => job(title, { id: `${company} ${title}`, company, ...o });
+  const finds = (q: string, j: Job) => matches(j, { ...DEFAULT_FILTERS, q }, TODAY);
+
+  it('is typed the way people type: no apostrophe, no dash, two words as one', () => {
+    for (const [q, company] of [['macys', "Macy's"], ["macy's", 'Macy’s'], ['mcdonalds crew', "McDonald's Crew Stores"], ['sherwin williams', 'Sherwin-Williams'], ['wal mart', 'Walmart Inc.'], ['Joe and the Juice', 'Joe & the Juice'], ['morgan and morgan', 'Morgan & Morgan, P.A.'], ['h&m', 'H&M'], ['jobs at at&t', 'AT&T'], ['home depot careers', 'The Home Depot, Inc.'], ['working at click up', 'ClickUp']]) expect(finds(q!, at(company!)), q).toBe(true);
+    // The letters of "H&M" are not two words that start half the listings.
+    expect(finds('h&m', at('Harbor Medical', 'Host'))).toBe(false);
+    expect(finds('womens', at('Oak Store', 'Women’s Shoes Associate'))).toBe(true);
+  });
+
+  it('puts its own jobs before the word in other titles, all of them, freshest first', () => {
+    const own = Array.from({ length: 30 }, (_, i) => at('Target', `Stocker ${i}`, { posted: '2026-11-01' }));
+    const other = at('Oak Agency', 'Target Marketing Manager', { posted: TODAY, pay: { min: 90_000, max: 99_000, period: 'year' } });
+    const sorted = sortJobs([other, ...own], { ...DEFAULT_FILTERS, q: 'target jobs' }, TODAY);
+    expect(sorted).toHaveLength(31);
+    expect(sorted.at(-1)).toBe(other);
+  });
+
+  it('knows the big employers whose jobs aren’t here, however they are typed', () => {
+    const named = (q: string) => bigEmployer(q, nameKey)?.name;
+    for (const [q, name] of [['walmart', 'Walmart'], ['jobs at Wal-Mart', 'Walmart'], ['walmart cashier', 'Walmart'], ['part time amazon warehouse', 'Amazon'], ['mcdonalds', 'McDonald’s'], ['home depot careers', 'The Home Depot'], ['lowe’s', 'Lowe’s'], ['chick fil a', 'Chick-fil-A'], ['t-mobile', 'T-Mobile'], ['target jobs', 'Target'], ['tj maxx', 'TJX (T.J. Maxx, Marshalls)'], ['chase', 'JPMorganChase'], ['bank of america teller', 'Bank of America']]) expect(named(q!), q).toBe(name);
+    // Words that are also a name mean the employer only on their own.
+    for (const q of ['target marketing', 'apple picking', 'meta analysis', 'chase nurse', 'ups technician', 'nurse', '', '&']) expect(named(q), q).toBeUndefined();
+  });
+
+  it('a company named like a kind of work doesn’t push that work down', () => {
+    const jobs = [at('Clerk', 'Account Executive', { posted: '2026-11-01' }), at('Oak Store', 'Night Clerk'), at('Elm Store', 'File Clerk')];
+    expect(sortJobs(jobs, { ...DEFAULT_FILTERS, q: 'clerk' }, TODAY).at(-1)).toBe(jobs[0]);
+  });
+
+  it('a letter on its own is a whole word once more is typed', () => {
+    expect(finds('t-mobile', at('Oak Care', 'Territory Manager, Mobile'))).toBe(false);
+    expect(finds('t-mobile', at('T-Mobile'))).toBe(true);
+    expect(finds('x ray', at('Oak Care', 'X-Ray Technician'))).toBe(true);
+    expect(finds('nurse d', at('Oak Care', 'Nurse, Dialysis'))).toBe(true);
   });
 });
