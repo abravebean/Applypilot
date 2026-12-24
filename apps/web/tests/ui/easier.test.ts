@@ -41,6 +41,19 @@ describe('easier to use', () => {
     await clean();
   });
 
+  it('a minimum pay says how many jobs list no pay, and one tap shows them', async () => {
+    const { page, clean } = await open(browser, '/?pay=40000', 'phone');
+    const total = await listReady(page);
+    const note = page.locator('#pay-note');
+    const more = Number(/^([\d,]+) more/.exec((await note.textContent())!)![1]!.replace(/\D/g, ''));
+    expect(more).toBeGreaterThan(0);
+    await note.locator('button').click();
+    await expect.poll(() => page.locator('#count strong').textContent()).toBe((total + more).toLocaleString('en-US'));
+    expect(await note.isVisible()).toBe(false);
+    expect(new URL(page.url()).searchParams.get('payunk')).toBe('1');
+    await clean();
+  });
+
   it('the page number is in the link, so a reload or Back keeps the page', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);

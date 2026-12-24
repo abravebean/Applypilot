@@ -5,6 +5,9 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **More Word resumes read right**: contact details in the page footer or a sidebar are found, hidden text is left out, and a zip code no longer adds a digit to your phone number.
+- **Jobs that don't list pay aren't lost**: pick a minimum pay and the list says how many more jobs don't say, with one tap to show them.
+- **Easier to read on a phone**: "Charlotte, NC" instead of "Charlotte, North Carolina, United States", job titles get the full width, and the Add my resume page is one short line.
+- **Company counts agree**: the companies list and a company's own page now show the same number of jobs.
 - **The extension fills more of each form**: your address, ZIP code, start date, hourly pay, "have you worked here before?", "may we text you?" and more. Add them once on its Fill page.
 - **Wrong answers fixed**: "authorized to work without sponsorship?" no longer says No for someone who needs none, and "If yes, name the employee" no longer gets your own name.
 - **Setup is easier to change**: fix your phone, address or any answer in one place, and a new resume keeps your answers.
