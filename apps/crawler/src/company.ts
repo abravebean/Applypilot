@@ -17,9 +17,11 @@ const HEAD = /^(?:welcome to (?:the )?(?=.*\b(?:careers?|jobs?)\b)|(?:careers?|j
 /** Words a board adds with no mark before them. Written this way only, so "Unite Us" and "Corporate Travel" stay whole. */
 const PLAIN_TAIL = / (?:NEW|Default|Corporate|Internal Career Center!?)$/;
 /** An invitation, or the number a job system added: "Costa Farms - Come Grow With Us!", "Biotage 1708019070". */
-const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$/i;
+const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|\s*\[\d{4,}\]$|\s+minimal template$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
+/** Which of a chain's stores: "The UPS Store #3814", "IHOP 3024 Bryan", "Precision Tune Auto Care - 2430 Tune Inc", "Cactus Jack's Auto - 2440 W Camelback RD". */
+const STORE_NUMBER = /\s+#\d{2,5}(?:, ?#\d{2,5})*$|(?<=^(?:IHOP|Dairy Queen))\s\d{3,5}\b|(?<=^Precision Tune Auto Care) - .*$|\s+-\s+\d{2,5} (?:[NSEW]\.? )?[\w. ]+ (?:rd|st|ave|blvd|fwy|hwy|dr|ln|pkwy|road|street|avenue)\.?$/i;
 /** Nothing but the board's own words: no employer is named. */
-const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|internship opportunities|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))$`, 'i');
+const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))$`, 'i');
 /** An employer the rules can't name from what is left of its board's name. */
 const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic' };
 
@@ -38,12 +40,12 @@ const NOT_PUBLIC = new RegExp(
     String.raw`\b(?:employees?|staff|crew(?: members)?|associates) only\b|\bcurrent (?:employees?|crew|staff|associates|team members)\b`,
     String.raw`\breferrals?(?:\s+(?:only|board|application|job board))?\W*$`,
     String.raw`[-–—|(\[]\s*private\s*[)\]]?$|\bprivate (?:job )?board$`,
-    String.raw`\b(?:do not use|api test)\b|\bdemo$`,
+    String.raw`\b(?:do not use|api test)\b|\bdemo$|^demo ?corp$`,
   ].join('|'),
   'i',
 );
 /** Some boards say it only in their address: "acme-demo", "coupanginternal". */
-const NOT_PUBLIC_SLUG = /-(?:demo|test)(?:-|$)|(?:^|[a-z-])internal(?:jobs?|careers?|openings?|board|mobility|postings?|employees)?$/i;
+const NOT_PUBLIC_SLUG = /-(?:demo|test)(?:-|$)|^blanksite$|(?:^|[a-z-])internal(?:jobs?|careers?|openings?|board|mobility|postings?|employees)?$/i;
 export const notPublic = (company: string, slug = ''): boolean => NOT_PUBLIC.test(company) || NOT_PUBLIC_SLUG.test(slug);
 
 /** The employer in a board's address ("cloudbedsthirdpartyboard", "internaljobsatlush"), or '' when it is only an id. */
@@ -60,7 +62,9 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
     .replace(/[™®]/g, '')
-    .replace(/^\d{5,6}\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond"
+    .replace(/^\d{5,6}(?:\s*-)?\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond", "168636 - Stone Environmental"
+    .replace(/\b(Rent - a - Car|Harley - Davidson|Winston - Salem|Mercedes - Benz)\b/g, (n) => n.replace(/ - /g, '-'))
+    .replace(STORE_NUMBER, '')
     .replace(/^join (?:the )?(?!the team|our team)(\S.*?) team!?$/i, '$1') // "Join the AVANT Team"
     .replace(/([a-z])(?:CareerSite|CareerPage|JobBoard)$/, '$1')
     .replace(/\.(?:Com|Org|Net|Io|Ai|Co)\b(?:\.[A-Z][a-z]\b)?/g, (dot) => dot.toLowerCase())
@@ -78,6 +82,26 @@ export function tidyCompany(raw: string, slug = ''): string {
 
 /** One word with no capital inside, as an address gives it: "Mainspringenergy", "zerohash". */
 const GLUED = /^[A-Za-z][a-z0-9]{5,}$/;
+/** "OPTCONNECT MANAGEMENT, LLC": two words or more and no small letter. One word may be how the brand is written. */
+const SHOUTED = /^(?=.*[A-Z]{4})[^a-z]*[A-Z][ ,&/-]+[^a-z]*[A-Z][^a-z]*$/;
+const SHORT_WORD: Record<string, string> = Object.fromEntries('Inc Co Ltd The New One Big Sun Bay Red Old Sky Top All Air Car Fun Art Sea Spa Pet Oak Ice Fox Tax Law Eye Ear Bar Inn Gas Oil Key Up Ace Dev'.split(' ').map((w) => [w.toUpperCase(), w]));
+const JOINING = /^(?:AND|OF|FOR|THE|IN|BY|AT|TO|ON|DE|DU|LA|LE)$/;
+
+/** A shouted name in normal case: each word as the postings write it ("OptConnect", "UCLA"), or with one capital. */
+export function calmName(name: string, texts: readonly string[]): string {
+  const all = texts.join('\n');
+  return name.replace(/[A-Z]+(?:['’][A-Z]+)*/g, (w, at: number) => {
+    if (at > 0 && JOINING.test(w) && !/[A-Z]\.$/.test(name.slice(0, at))) return w.toLowerCase();
+    if (w.length < 4) return SHORT_WORD[w] ?? w;
+    const forms = new Map<string, number>();
+    for (const [form] of all.matchAll(new RegExp(String.raw`(?<![\w@./-])${w}(?![\w@-]|\.[a-z])`, 'gi'))) forms.set(form, (forms.get(form) ?? 0) + 1);
+    const best = [...forms].filter(([f]) => /^[A-Z]/.test(f) && f !== w).sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (best) return best;
+    if (!/[AEIOUY]/.test(w) || (w.length < 6 && forms.has(w))) return w;
+    return w.toLowerCase().replace(/^[a-z]|(?<=^[a-z]['’])[a-z]/g, (c) => c.toUpperCase());
+  });
+}
+
 /** Enough postings to see how an employer writes its own name. */
 const POSTINGS_READ = 30;
 const SMALL_WORD = /^(?:and|of|for|the|in|by|at|to|on)$/;
@@ -117,10 +141,10 @@ export function nameCompanies<T extends { company: string; board: string; descri
   const texts = new Map<string, string[]>();
   const tidied = jobs.map((j) => {
     const company = tidyCompany(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
-    if (GLUED.test(company)) texts.set(company, [...(texts.get(company) ?? []), ...(j.description ? [j.description] : [])].slice(0, POSTINGS_READ));
+    if (GLUED.test(company) || SHOUTED.test(company)) texts.set(company, [...(texts.get(company) ?? []), ...(j.description ? [j.description] : [])].slice(0, POSTINGS_READ));
     return company;
   });
-  const own = new Map([...texts].map(([company, t]) => [company, nameInText(company, t) ?? company]));
+  const own = new Map([...texts].map(([company, t]) => [company, SHOUTED.test(company) ? calmName(company, t) : (nameInText(company, t) ?? company)]));
   const named = tidied.map((c) => own.get(c) ?? c);
   const spelled = oneSpelling(named);
   return jobs.map((j, i) => {

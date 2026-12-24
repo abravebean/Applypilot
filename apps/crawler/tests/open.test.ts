@@ -88,7 +88,7 @@ describe('deadlines', () => {
 });
 
 describe('seasons', () => {
-  it.each(['Outside Sales Intern Fall 2026', '2026 Fall Engineering Intern', 'Digital Fellow (Spring/Summer 2026)', 'Lead Preschool Teacher (2025-2026 School Year)', '2024-25 Special Education Teacher'])('"%s" is over', (t) =>
+  it.each(['Outside Sales Intern Fall 2026', '2026 Fall Engineering Intern', 'Digital Fellow (Spring/Summer 2026)', 'Lead Preschool Teacher (2025-2026 School Year)', '2024-25 Special Education Teacher', 'Writing Instructor for Summer Camp 2026', 'Online Mock Trial Instructor Summer (2 weeks) 2026'])('"%s" is over', (t) =>
     expect(seasonOver(t, TODAY)).toBe(true));
   it.each([
     'Summer 2027 Intern',
@@ -98,6 +98,7 @@ describe('seasons', () => {
     'Driver (2025-0075)',
     'Accountant 2026',
     'Summer Camp Teacher',
+    'Summer Camp 2027 Counselor',
   ])('"%s" is not', (t) => expect(seasonOver(t, TODAY)).toBe(false));
   it('a fall job is still on in the fall', () => expect(seasonOver('Coach Fall 2026', '2026-10-01')).toBe(false));
 });
@@ -183,6 +184,13 @@ describe('only for people who work there', () => {
     ['Case Manager III', 'THIS POSITION IS OPEN TO CURRENT OKDHS EMPLOYEES ONLY. Apply today.', true],
     ['Paralegal', '(This role is open to internal applicants only)', true],
     ['Account Executive', 'Only internal applicants (current employees) will be considered for this vacancy.', true],
+    ['Court Associate', 'This position is posted for bidding and internal application by current Judicial Branch employees only.', true],
+    ['Solutions Engineer', '***Open to Current EWN Employees Only***', true],
+    ['Camp Staff', 'This posting is for Returning YMCA Camp Staff ONLY', true],
+    ['Returning Staff Application', '', true],
+    ['Co-op', 'This position is open to current College Students only.', false],
+    ['Loader', 'This application is considered current for ninety (90) days only.', false],
+    ['Nurse', 'The 401k is open to current employees only after 90 days', false],
     ['Physician - Internal Medicine', 'Open to all.', false],
     ['Internal Auditor', '', false],
     ['Internal Travel RN - Emergency Dept', '', false],

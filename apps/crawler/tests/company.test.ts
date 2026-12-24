@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameCompanies, nameInText, notPublic, tidyCompany } from '../src/company.ts';
+import { calmName, nameCompanies, nameInText, notPublic, tidyCompany } from '../src/company.ts';
 
 describe('employer names', () => {
   it('drops the words that name the board, not the employer', () => {
@@ -24,7 +24,7 @@ describe('employer names', () => {
   });
 
   it('leaves names that only look like it', () => {
-    for (const name of ['Center for Employment Opportunities', 'Youth Opportunity Investments, LLC', 'Career Success Schools', 'Career.io', 'Unite Us', 'Rocket Lab USA', 'Full Circle Recruiting', 'Hidden Talent', 'Portal Space Systems', 'Visiting Angels - Auburn', 'City of Baltimore, Mayor’s Office of Employment Development', 'WM', 'Dairy Queen 18968', 'Stanley 1913', 'Welcome to the Jungle', 'omni:us'])
+    for (const name of ['Center for Employment Opportunities', 'Youth Opportunity Investments, LLC', 'Career Success Schools', 'Career.io', 'Unite Us', 'Rocket Lab USA', 'Full Circle Recruiting', 'Hidden Talent', 'Portal Space Systems', 'Visiting Angels - Auburn', 'City of Baltimore, Mayor’s Office of Employment Development', 'WM', 'Stanley 1913', 'Welcome to the Jungle', 'omni:us'])
       expect(tidyCompany(name)).toBe(name);
   });
 
@@ -59,6 +59,25 @@ describe('employer names', () => {
     const named = nameCompanies(jobs);
     expect(named.map((j) => j.company)).toEqual(['Mainspring Energy', 'Mainspring Energy', 'Oak Diner']);
     expect(named[2]).toBe(jobs[2]);
+  });
+  it('drops a chain’s store numbers and what a board is called', () => {
+    for (const [raw, want] of [
+      ['IHOP 3024 Bryan', 'IHOP Bryan'], ['The UPS Store #3814', 'The UPS Store'], ['The UPS Store #0318, #6132, #5901', 'The UPS Store'], ['The UPS Store Mount Pocono #5501', 'The UPS Store Mount Pocono'],
+      ['Precision Tune Auto Care - 2430 Tune Inc', 'Precision Tune Auto Care'], ["Cactus Jack's Auto - 2440 W Camelback RD", "Cactus Jack's Auto"], ['Dairy Queen 18968', 'Dairy Queen'],
+      ['SendCutSend Inc [175255]', 'SendCutSend Inc'], ['168636 - Stone Environmental, Inc.', 'Stone Environmental, Inc.'], ['Raft Company Website', 'Raft'], ['McClure Oil Corporation - McClure Website', 'McClure Oil Corporation'],
+      ['Rice University Minimal Template', 'Rice University'], ['Azra Games - Open Application', 'Azra Games'], ['3D Glass Solutions, Inc-', '3D Glass Solutions, Inc'], ["Teddy Morse's Cowboy Harley - Davidson of Alamo City", "Teddy Morse's Cowboy Harley-Davidson of Alamo City"],
+      ['401 Auto', '401 Auto'], ['700 Credit', '700 Credit'], ['Bank of 1889', 'Bank of 1889'], ['The Website Company', 'The Website Company'], ['Liquid I.V.', 'Liquid I.V.'],
+    ])
+      expect(tidyCompany(raw!)).toBe(want);
+    expect(notPublic('DemoCorp')).toBe(true);
+  });
+  it('writes a shouted name in normal case, each word as the postings do', () => {
+    const texts = ['At OptConnect we connect things. OPTCONNECT is hiring.', 'UCLA is a university, and UCLA cares.'];
+    for (const [raw, want] of [
+      ['OPTCONNECT MANAGEMENT, LLC', 'OptConnect Management, LLC'], ['UCLA HEALTH', 'UCLA Health'], ['YOUNG MENS CHRISTIAN ASSOCIATION OF SOUTH HAMPTON', 'Young Mens Christian Association of South Hampton'],
+      ['C.A.C. INDUSTRIES, INC.', 'C.A.C. Industries, Inc.'], ['HTO EMP LLC', 'HTO EMP LLC'], ["MEN'S WEARHOUSE", "Men's Wearhouse"], ['BANK OF BRIDGER N A', 'Bank of Bridger N A'],
+    ])
+      expect(calmName(raw!, texts)).toBe(want);
   });
 });
 

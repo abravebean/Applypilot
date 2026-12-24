@@ -17,7 +17,7 @@ import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, germanJob, placesAbroad, remoteAbroad, settleAbroad } from './abroad.ts';
-import { citiesIn, cityInTitle, cityInWords, withoutPlace, withState } from './place.ts';
+import { citiesIn, cityInTitle, cityInWords, known, withoutPlace, withState } from './place.ts';
 import { FLAG, postingFlags, shortPlace, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -69,8 +69,48 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
 /** "TX", "SC, United States": the state's name. "GA" alone may be a country, and `statesIn` knows. */
 const stateInFull = (place: string): string => place.replace(/^[A-Z]{2}(?=$|, United States$)/, (code) => (statesIn(place)[0] === code ? STATE_NAMES[code]! : code));
 
+/**
+ * One place, said once. Boards list the place and then the office's name, the state or the country ("665 Clyde Avenue,
+ * Mountain View, CA" and "Mountain View, CA", "Dallas, TX" and "Dallas Division", "Denver, CO" and "HQ - US"), so one
+ * job in six looked like it was in two places.
+ */
+function eachOnce(listed: string[], remote: boolean): string[] {
+  if (listed.length < 2) return listed;
+  const read = listed.map((text) => {
+    const cities = citiesIn(text);
+    return { text, cities, states: statesIn(text), country: countryOf([text]), plain: cities.length === 1 && shortPlace(text) === cities[0], exact: /\d[NSEW]?\.? \p{L}/u.test(text) && !/^\d{3,4}-\d{3,4}\b/.test(text), remote: /\b(?:remote|hybrid|virtual|anywhere)\b/i.test(text) };
+  });
+  const towns = new Set(read.flatMap((p) => p.cities));
+  const states = new Set([...towns].map((c) => c.slice(-2)));
+  const out = read.filter((p) => {
+    if (p.cities.length > 1) return true;
+    if (p.cities.length === 1) {
+      const same = read.filter((q) => q !== p && q.cities.length === 1 && q.cities[0] === p.cities[0]);
+      // "NVNLC - North Las Vegas, NV: Losee Pkwy": the same words again behind a code.
+      if (same.some((q) => !q.plain && q.text !== p.text && p.text.includes(q.text))) return false;
+      if (p.exact) return true;
+      return !same.some((q) => q.exact) && (p.plain ? !same.some((q) => q.plain && read.indexOf(q) < read.indexOf(p)) : !same.some((q) => q.plain));
+    }
+    if (!/\p{L}{2}/u.test(p.text)) return false;
+    if (/^\W*(?:hybrid|on-?site|in[- ]?office)\W*$/i.test(p.text)) return false;
+    if (p.remote && !remote && read.some((q) => q.country === 'us' && !q.remote && !q.cities.length && !q.states.length)) return false;
+    if (p.remote) return !(/^\W*remote\W*$/i.test(p.text) && read.some((q) => q !== p && q.remote && q.text !== p.text));
+    // A state or the country a town here is in.
+    if (p.states.length) return !p.states.every((s) => states.has(s));
+    if (p.country === 'us') return remote ? !read.some((q) => q !== p && q.remote && q.country === 'us') : !towns.size && !read.some((q) => q !== p && q.states.length);
+    if (p.country !== 'unknown') return true;
+    // Neither a town, a state nor a country: the office's or the team's own name, unless it is a town in one of these states.
+    if (!states.size) return !remote || !read.some((q) => q.remote);
+    const here = [...states].map((s) => `${p.text}, ${s}`);
+    return !here.some((c) => towns.has(c)) && [...states].some((s) => known(p.text, s));
+  });
+  return out.length ? out.map((p) => p.text) : listed;
+}
+
 /** Where a job is, as its page and its row both say it: towns with their state, and none of a board's stand-ins. */
-export function placesShown(posting: IndexedJob): string[] {
+export const placesShown = (posting: IndexedJob): string[] => eachOnce(placesRead(posting), posting.workplace === 'remote');
+
+function placesRead(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
   const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
