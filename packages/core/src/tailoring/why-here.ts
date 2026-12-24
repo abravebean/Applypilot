@@ -55,10 +55,25 @@ const NOW = /^(?:manage|develop|maintain|provide|assist|perform|create|prepare|e
 export function firstPerson(line: string): string | null {
   const [first = '', second = ''] = line.split(' ');
   const verb = /^[a-z]+ly$/i.test(first) ? second : first;
+  // "Trained by the lead": done to them, so "I trained by" would be wrong.
+  if (/^by$/i.test(verb === first ? second : (line.split(' ')[2] ?? ''))) return null;
   if (!/^[a-z]+$/i.test(verb) || NOT_DONE.test(verb) || !(PAST.test(verb) || NOW.test(verb))) return null;
   // "LED lighting" and other names in capitals are no verb.
   if (first.length > 1 && first === first.toUpperCase()) return null;
   return `I ${first[0]!.toLowerCase()}${line.slice(1)}`;
+}
+
+/**
+ * The line says the person did not do it: "no experience with SQL", "plan to learn Python", "developers who wrote Selenium
+ * suites", "SQL (learning)". Such a line is no proof of the skill, so the answer never claims it.
+ */
+const NOT_MINE_BEFORE =
+  /\b(?:no|not|never|without|lack(?:s|ed|ing)?|unfamiliar|yet to|plan(?:s|ned|ning)? to|want(?:s|ed|ing)? to|hop(?:e|es|ed|ing) to|eager to|looking to|aim(?:s|ed|ing)? to|will|learning|who|whom|whose)\b[^.;]*$|\bwhile (?:the )?(?:developers?|engineers?|others|team|they|colleagues|vendors?)\b[^.;]*$/i;
+const NOT_MINE_AFTER = /^\s*[(:–-]?\s*(?:none|not yet|learning|in progress|no experience|beginner)\b/i;
+function claims(line: string, term: string): boolean {
+  const at = line.toLowerCase().indexOf(term.toLowerCase());
+  if (at < 0) return !NOT_MINE_BEFORE.test(line);
+  return !NOT_MINE_BEFORE.test(line.slice(0, at)) && !NOT_MINE_AFTER.test(line.slice(at + term.length));
 }
 
 interface Line {
@@ -149,7 +164,7 @@ export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Len
       .map((b) => squash(b.text))
       .filter((text) => text.split(' ').length >= FEW_WORDS && text.length <= LONGEST_LINE)
       .map((text) => {
-        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '') : [];
+        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '' && claims(text, t)) : [];
         return { text, title: r.title, where: r.where, terms: shows.filter((t) => !inTitle(t)), ofTitle: shows.some((t) => inTitle(t) && !A_PERSON.test(t)) };
       }),
   );

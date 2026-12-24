@@ -12,6 +12,7 @@ What changed for people using ApplyPilot, newest first.
 - **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
 - **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
 - **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
+- **"Why do you want to work here?" never claims what your resume doesn't**: a line such as "no experience with SQL", "plan to learn Python" or "helped developers who wrote Selenium tests" is no longer read as experience with it.
 - **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
