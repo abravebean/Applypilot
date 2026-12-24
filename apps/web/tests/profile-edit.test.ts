@@ -74,7 +74,18 @@ describe('profile after a resume edit', () => {
     const g = formFromMaster(before);
     g.jobs.push({ title: 'Tutor', company: 'City College', location: '', start: '2016', end: '2017', now: false, did: 'Tutored 5 students in math' });
     expect(profileAfterEdit(ten, before, draftFromEdit(before, g, NOW).master, NOW).titles).toEqual(ten.titles);
-    expect(profileAfterEdit({ ...ten, titles: ten.titles.slice(0, 9) }, before, draftFromEdit(before, g, NOW).master, NOW).titles).toEqual(['Tutor', ...ten.titles.slice(0, 9)]);
+    expect(profileAfterEdit({ ...ten, titles: ten.titles.slice(0, 9) }, before, draftFromEdit(before, g, NOW).master, NOW).titles).toEqual(['Support Engineer', 'Barista', 'Tutor', ...ten.titles.slice(2, 9)]);
+  });
+
+  it('puts the newest job’s title in front, an old one after the jobs above it, and no title for years at home', () => {
+    const add = (title: string, start: string, end: string, now = false) => {
+      const f = formFromMaster(before);
+      f.jobs.push({ title, company: 'City College', location: '', start, end, now, did: 'Helped 5 people a day' });
+      return profileAfterEdit(profile(), before, draftFromEdit(before, f, NOW).master, NOW).titles;
+    };
+    expect(add('Support Lead', '2025-02', '', true)).toEqual(['Support Lead', 'Support Engineer', 'Barista']);
+    expect(add('Tutor', '2016', '2017')).toEqual(['Support Engineer', 'Barista', 'Tutor']);
+    expect(add('Stay-at-home mom', '2025-02', '', true)).toEqual(['Support Engineer', 'Barista']);
   });
 
   it('years follow an edit even when the profile was saved months ago and a current job has added time since', () => {

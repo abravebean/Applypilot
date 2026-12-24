@@ -52,6 +52,12 @@ function licensedTitles(m: MasterResume, held: string[]): string[] {
   return found && !held.some((t) => found[2].test(t)) ? [found[1]] : [];
 }
 
+/** A title on the resume as jobs are searched for by it: in English, and empty for one that is no job to look for ("Homemaker", a plain "Volunteer"). */
+export const searchTitle = (title: string): string => {
+  const t = englishTitle(title) ?? title.trim();
+  return NOT_WORK.test(t) || /^volunteer$/i.test(t) ? '' : t;
+};
+
 /** The profile a resume gives by itself, before the person changes anything on the review screen. */
 export function profileFromMaster(m: MasterResume, years: number, now = new Date()): MatchProfile {
   const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
@@ -69,7 +75,7 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
   // What the summary says they want next leads; the person sees both in one box and can change them.
   const wanted = wantedTitles(m.summaries.map((s) => s.text).join('\n'));
   // "Ayudante de cocina" is matched as "Kitchen Helper": the postings are in English. The resume keeps its own words.
-  const held = m.experience.map((e) => englishTitle(e.title) ?? e.title.trim()).filter((t) => t && !NOT_WORK.test(t));
+  const held = m.experience.map((e) => searchTitle(e.title)).filter(Boolean);
   const titles = [...new Set([...wanted, ...licensedTitles(m, held), ...held])].slice(0, 6);
   // Someone leaving teaching for project coordination isn't asking for teaching jobs: those titles start turned off, one tap from back on.
   const next = new Set(wanted.map(fieldOf));
