@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseResume, textLines } from '@applypilot/core/onboard/parse-resume.ts';
-import { profileFromDraft } from '../src/match.ts';
-import { wantedTitles } from '../src/wanted.ts';
+import { profileFromDraft, skillSources } from '../src/match.ts';
+import { wantedTitles, withoutWishes } from '../src/wanted.ts';
 
 describe('the job a summary asks for', () => {
   it.each([
@@ -25,6 +25,17 @@ describe('the job a summary asks for', () => {
     'Experienced cook seeking a new position',
     'Looking for remote work',
   ])('names no job: %s', (summary) => expect(wantedTitles(summary)).toEqual([]));
+
+  it('a wish is not a skill the person has, and what they say they know stays', () => {
+    expect(withoutWishes('Cashier looking for warehouse work.')).toBe('Cashier work.');
+    expect(withoutWishes('Seeking a data analyst role where I can use SQL and Python.')).toBe('role where I can use SQL and Python.');
+    expect(withoutWishes('Line cook with six years on the grill.')).toBe('Line cook with six years on the grill.');
+    const d = parseResume(textLines('Meg Fox\nmeg@example.com\n\nSUMMARY\nBilingual cashier looking for warehouse work.\n\nEXPERIENCE\nCashier, Fresh Mart, Dallas, TX\nJan 2023 - Present\n- Handle cash for 200 customers a day\n\nCERTIFICATIONS\nForklift Certified\n\nSKILLS\nCash handling'));
+    expect(profileFromDraft(d).skills).not.toContain('warehouse');
+    expect(profileFromDraft(d).skills).toEqual(expect.arrayContaining(['bilingual', 'forklift certification', 'cash handling']));
+    // Said in the summary or as a certificate: on the resume, not "Added by you".
+    expect(skillSources(d.master).get('forklift certification')).toEqual(new Set(['rest']));
+  });
 
   it('leads the titles a resume is matched by, before the ones held', () => {
     const d = parseResume(textLines('Meg Fox\nmeg@example.com\n\nSUMMARY\nFormer teacher moving into project coordination.\n\nEXPERIENCE\nMiddle School Teacher, Wake Schools, Raleigh, NC\nAug 2015 - Jun 2026\n- Planned lessons for 120 students\n\nSKILLS\nAsana, scheduling'));

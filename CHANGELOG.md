@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Your skills list is truer**: "looking for warehouse work" no longer counts as a warehouse skill, and certificates aren't labeled "Added by you".
 - **Changing careers? Say so in your summary**: "moving into project coordination" puts project coordinator jobs in your matches, next to the work you've done.
 - **Matches know other names for your job**: a custodian sees janitor and day porter jobs, a help desk technician sees desktop support. Sharing only a word like "technician" or "supervisor" no longer counts.
 - **One certificate on its own line is read** in pasted resumes ("LMSW", "CISSP").
