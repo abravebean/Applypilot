@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settleWorkplace } from '../src/classify.ts';
+import { handsOnPlaces, settleWorkplace } from '../src/classify.ts';
 import { deadlineOf, deadlinePassed, saysNotOpen, seasonOver } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
@@ -120,4 +120,16 @@ describe('jobs a board calls remote', () => {
   ])('%s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
   it('a title that says remote stands', () => expect(settleWorkplace('Analyst (Remote)', 'This is a hybrid role.', 'remote')).toBe('remote'));
   it('a title that says hybrid settles it', () => expect(settleWorkplace('Paralegal / Hybrid Schedule', '', 'remote')).toBe('hybrid'));
+});
+
+describe('hands-on work a board calls remote', () => {
+  const at = ['Tampa, Florida, United States', 'Remote (United States)'];
+  it.each(['Professional Painter', 'Field Service Technician I', 'Caregiver- Butler County', 'Truck Driver-Warehouse Associate', 'Solar Journeyman Electrician', 'Direct Support Professional (DSP) Marion County', 'HVAC Service Technician – Mobile', 'Part-Time In-Home Behavior Technician (BT/RBT)', 'Swing, Driver- Benefits Day One'])('%s is in its town', (t) =>
+    expect(handsOnPlaces(t, '', at)).toEqual(['Tampa, Florida, United States']));
+  it.each(['Caregiver Coach', 'Caregiver Recruiter - Home Care', 'Help Desk Technician', 'Pharmacy Technician', 'NIC Kernel Driver Managing Engineer', 'Director of Driver Growth', 'Data Warehouse Engineer', 'Electrician Support (Remote)'])('%s stays as the board says', (t) =>
+    expect(handsOnPlaces(t, '', at)).toBeNull());
+  it('stays remote when the posting says so, or names no town', () => {
+    expect(handsOnPlaces('Service Technician', 'This is a fully remote role.', at)).toBeNull();
+    expect(handsOnPlaces('Millwork Installer', '', ['Remote (United States)'])).toBeNull();
+  });
 });

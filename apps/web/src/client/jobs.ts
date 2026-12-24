@@ -338,7 +338,7 @@ function renderRows() {
           const rest = folded.more.get(j.id);
           if (!rest) return one(j);
           const open = opened.has(j.id);
-          return `${one(j)}${moreHtml(j, rest.length, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
+          return `${one(j)}${moreHtml(j, rest, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
         })
         .join('')
     : newestIn

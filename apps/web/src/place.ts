@@ -228,3 +228,10 @@ export function cityInTitle(title: string): string {
   }
   return '';
 }
+
+const TITLE_MIDDLE = /\bin (\p{Lu}[\p{L} .'’-]+,\s*[A-Z]{2})(?=\s*[:–—|(,-]|\s+(?:[Ww]ith|for|at)\b)/u;
+/** The city in the middle of a title that is a sentence: "Now Hiring in Willingboro, NJ: Behavior Technician". */
+export function cityInWords(title: string): string {
+  const [city, state] = TITLE_MIDDLE.exec(title)?.[1]?.split(/,\s*/) ?? [];
+  return city && state && CODE.has(state.toLowerCase()) && known(city, state) ? spelled(city, state) : '';
+}

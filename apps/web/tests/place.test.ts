@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citiesIn, cityAbroad, cityInTitle, withoutPlace, withState } from '../src/place.ts';
+import { citiesIn, cityAbroad, cityInTitle, cityInWords, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -127,5 +127,16 @@ describe('a place in a title', () => {
     expect(cityInTitle('Field Service Technician - Tulsa, OK')).toBe('Tulsa, OK');
     expect(cityInTitle('(Hutchinson, KS) Part-Time Interventionist')).toBe('Hutchinson, KS');
     for (const t of ['Attorney - Labor, DC', 'Manager, Quality, PA', 'Registered Nurse', 'Driver - Home, KS']) expect(cityInTitle(t)).toBe('');
+  });
+});
+
+describe('the town in a title that is a sentence', () => {
+  it('reads it', () => {
+    expect(cityInWords('Join Our Team in Albany, NY: Part Time Behavior Technician, We Train You')).toBe('Albany, NY');
+    expect(cityInWords('Now Hiring in Austin, TX (Nights)')).toBe('Austin, TX');
+    expect(cityInWords('Start Your Career in Albany, NY With Us')).toBe('Albany, NY');
+  });
+  it('takes nothing that is not a known town and state', () => {
+    for (const t of ['Expert in Excel, VB: Analyst', 'Specialist in Billing, HR: Lead', 'Nurse in Training, RN - Nights', 'Cook in Austin']) expect(cityInWords(t)).toBe('');
   });
 });

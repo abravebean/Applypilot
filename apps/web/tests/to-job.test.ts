@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { payOf, toJob, toJobs } from '../src/to-job.ts';
+import { payOf, placesShown, toJob, toJobs, sanePay } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
   ({
@@ -27,6 +27,16 @@ describe('reading postings for the build', () => {
     expect(job('Veterinarian - Tulsa, OK', ['Texas'])[1]).toBe('Texas'); // the two disagree: the board's own field stands
     expect(job('Account Executive - Tulsa, OK', ['United States'], 'remote')[0]).toBe('Account Executive - Tulsa, OK');
     expect(job('Veterinarian - Dallas, TX', ['Dallas, TX', 'Austin, TX'])[0]).toBe('Veterinarian - Dallas, TX');
+    expect(job('Now Hiring in Tulsa, OK: Technician, We Train You', ['All of New York State'])[1]).toBe('Tulsa, OK');
+  });
+  it('a painter a board calls remote works in the town, on the list and on the job’s page', () => {
+    const painter = { ...raw(1), title: 'Professional Painter', locations: ['Tampa, Florida, United States', 'Remote (United States)'], workplace: 'remote' } as IndexedJob;
+    const j = toJob(painter, '2026-12-20');
+    expect([j.workplace, j.place, j.moreLocations]).toEqual(['onsite', 'Tampa, FL', 0]);
+    expect(placesShown(painter)).toEqual([j.location]);
+    const analyst = { ...painter, title: 'Data Analyst' };
+    expect(toJob(analyst, '2026-12-20').workplace).toBe('remote');
+    expect(placesShown(analyst)).toHaveLength(2);
   });
   it('pay follows today’s rules, not those of the night the posting was read', () => {
     const pay = (description: string, saved: IndexedJob['pay'], ats: IndexedJob['ats'] = 'greenhouse') => payOf({ ats, title: 'Clerk', description, pay: saved });
@@ -43,5 +53,21 @@ describe('reading postings for the build', () => {
   it('a posting that can’t be read fails the build instead of losing jobs', async () => {
     const raws = [...Array.from({ length: 1_500 }, (_, i) => raw(i)), { ...raw(1), locations: null } as unknown as IndexedJob];
     await expect(toJobs(raws, '2026-12-20', 2)).rejects.toThrow();
+  });
+});
+
+describe('pay worth showing', () => {
+  const year = (min: number, max: number) => ({ min, max, period: 'year' as const });
+  const hour = (min: number, max: number) => ({ min, max, period: 'hour' as const });
+  it('leaves out slips and ranges that say nothing', () => {
+    expect(sanePay(year(60_000, 960_000), 'healthcare')).toBeNull();
+    expect(sanePay(year(50_000, 1_000_000), 'sales')).toBeNull();
+    expect(sanePay(hour(19, 221), 'admin')).toBeNull();
+    expect(sanePay(hour(250, 250), 'trades')).toBeNull();
+    expect(sanePay(year(750_000, 750_000), 'engineering')).toBeNull();
+  });
+  it('keeps high pay where it is real', () => {
+    for (const [p, f] of [[hour(150, 250), 'healthcare'], [year(500_000, 850_000), 'science'], [year(400_000, 1_000_000), 'sales'], [hour(16, 40), 'hospitality'], [year(35_000, 150_000), 'sales'], [year(238_000, 561_000), 'education'], [hour(200, 350), 'support']] as const) expect(sanePay(p, f)).toEqual(p);
+    expect(sanePay(null, 'sales')).toBeNull();
   });
 });
