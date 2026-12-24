@@ -224,9 +224,10 @@ export function scanForm(): ScannedField[] {
   const yesNoPairs = new Set<Element>();
   for (const found of all<HTMLElement>(QUESTION)) {
     if (found.matches(MENU)) {
-      // Not the page's own menus: its language picker, a filter in the header.
+      // Not the page's own menus: its language picker, a filter in the header. A form's question about a language
+      // (Workday's Languages) has a label of its own.
       if (!visible(found) || found.closest('header, nav, footer') || found.getAttribute('aria-disabled') === 'true' || (found as HTMLButtonElement).disabled) continue;
-      if (/\b(language|sprache|idioma|langue|locale)\b/i.test(`${found.getAttribute('aria-label') ?? ''} ${found.className}`)) continue;
+      if (!(found as HTMLButtonElement).labels?.length && /\b(language|sprache|idioma|langue|locale)\b/i.test(`${found.getAttribute('aria-label') ?? ''} ${found.className}`)) continue;
       const rawLabel = menuLabel(found);
       if (!clean(rawLabel)) continue;
       const id = `aab${n++}`;

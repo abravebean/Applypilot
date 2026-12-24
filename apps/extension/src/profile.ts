@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
+import { configFromSetup, LANGUAGE_LEVELS } from '@applypilot/core/onboard/setup.ts';
 import { MasterResumeSchema } from '@applypilot/core/config/schema.ts';
 import type { BotConfig } from '@applypilot/core/config/types.ts';
 import { isWorkdaySite, type WorkdaySite } from '@applypilot/core/discovery/sources/workday.ts';
@@ -60,6 +60,7 @@ export const SetupSchema = z.object({
     essentialDutiesOk: z.boolean().optional(),
     reliableTransportation: z.boolean().optional(),
     backgroundCheckOk: z.boolean().optional(),
+    languages: z.array(z.object({ language: z.string().trim().min(1).max(60), level: z.enum(LANGUAGE_LEVELS).optional() })).max(5).optional(),
     consentDataProcessing: z.boolean(),
   }),
 });

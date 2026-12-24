@@ -44,7 +44,7 @@ $('add-cert').onclick = () => setTimeout(() => panel('certs', 'cert', 'Certifica
   pick(k, 'certification', 'Certification', 'ACLS|Basic Life Support (BLS)|Registered Nurse (RN)', true) + `<div data-automation-id="formField-certificationNumber"><label for="${k}--certificationNumber">Certification Number</label><input id="${k}--certificationNumber"></div>` +
   year(k, 'issuedDate', 'Issued Date') + year(k, 'expirationDate', 'Expiration Date')), 80);
 $('add-lang').onclick = () => setTimeout(() => panel('langs', 'lang', 'Languages', (k) =>
-  menu(k, 'language', 'Language', 'English|Spanish', true) + `<input type="checkbox" id="${k}--native"><label for="${k}--native">I am fluent in this language.</label>` + menu(k, 'overall', 'Overall', 'Beginner|Fluent', true)), 80);
+  menu(k, 'language', 'Language', 'English|Spanish|French', true) + `<input type="checkbox" id="${k}--native"><label for="${k}--native">I am fluent in this language.</label>` + menu(k, 'reading', 'Reading', 'Beginner|Intermediate|Advanced|Fluent', true) + menu(k, 'overall', 'Overall', 'Beginner|Intermediate|Advanced|Fluent', true)), 80);
 $('add-site').onclick = () => setTimeout(() => panel('sites', 'site', 'Websites', (k) => `<div data-automation-id="formField-url"><label for="${k}--url">URL<abbr>*</abbr></label><input id="${k}--url" aria-required="true"></div>`), 80);
 // Search-and-pick: the list shows on Enter; words that were not picked go when the box is left.
 const close = () => document.querySelector('[role=listbox]')?.remove();

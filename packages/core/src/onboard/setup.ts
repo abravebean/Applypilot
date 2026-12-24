@@ -5,6 +5,9 @@ import { titleLooksRelevant } from '../discovery/normalize.ts';
 import { STATE_NAMES } from '../config/states.ts';
 import { educationFrom } from './education.ts';
 
+export const LANGUAGE_LEVELS = ['basic', 'conversational', 'fluent', 'native'] as const;
+export type LanguageLevel = (typeof LANGUAGE_LEVELS)[number];
+
 /**
  * Creates a profile for another person from their reviewed resume draft and the answers THEY gave.
  *
@@ -73,6 +76,8 @@ export interface PersonSetup {
     essentialDutiesOk?: boolean;
     reliableTransportation?: boolean;
     backgroundCheckOk?: boolean;
+    /** Languages they know and how well, as they picked it. Unset: a form's languages are left for the person. */
+    languages?: Array<{ language: string; level?: LanguageLevel }>;
     /** Lets the bot tick required privacy/terms boxes on application forms. */
     consentDataProcessing: boolean;
   };
@@ -210,6 +215,7 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         ...(typeof s.answers.essentialDutiesOk === 'boolean' ? { essential_duties_ok: s.answers.essentialDutiesOk } : {}),
         ...(typeof s.answers.reliableTransportation === 'boolean' ? { reliable_transportation: s.answers.reliableTransportation } : {}),
       },
+      ...(s.answers.languages?.length ? { languages: s.answers.languages } : {}),
       ...(s.answers.howDidYouHear?.trim() ? { how_did_you_hear: { default: s.answers.howDidYouHear.trim() } } : {}),
       // From their own resume lines, and only where those are clear.
       ...(Object.keys(education).length ? { education } : {}),

@@ -1,5 +1,5 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
-import { cityList } from '@applypilot/core/onboard/setup.ts';
+import { cityList, LANGUAGE_LEVELS, type LanguageLevel } from '@applypilot/core/onboard/setup.ts';
 import { keepable, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
@@ -86,6 +86,23 @@ function readYesNo(f: FormData): Record<string, boolean> {
 }
 
 
+/** The languages they know: only what they type and pick here, never read from the resume or guessed. */
+const LEVEL_NAMES: Record<LanguageLevel, string> = { basic: 'Basic', conversational: 'Conversational (intermediate)', fluent: 'Fluent', native: 'Native' };
+const COMMON_LANGUAGES = ['English', 'Spanish', 'Vietnamese', 'Chinese', 'Mandarin', 'Cantonese', 'Tagalog', 'Arabic', 'French', 'Korean', 'Russian', 'Portuguese', 'Haitian Creole', 'Hindi', 'German', 'Polish', 'Italian', 'Urdu', 'Japanese', 'American Sign Language'];
+const languageFields = (list: Array<{ language: string; level?: LanguageLevel }>) =>
+  `<fieldset class="field langs"><legend>Languages you know, and how well</legend>
+          ${Array.from({ length: Math.min(5, Math.max(3, list.length + 1)) }, (_, i) => `<div class="pay"><input name="lang" list="lang-list" aria-label="Language ${i + 1}" value="${esc(list[i]?.language ?? '')}" maxlength="60"><select name="langlevel" aria-label="How well, language ${i + 1}"><option value="">How well?</option>${LANGUAGE_LEVELS.map((l) => `<option value="${l}"${list[i]?.level === l ? ' selected' : ''}>${LEVEL_NAMES[l]}</option>`).join('')}</select></div>`).join('')}
+          <datalist id="lang-list">${COMMON_LANGUAGES.map((l) => `<option value="${l}"></option>`).join('')}</datalist>
+        </fieldset>`;
+function readLanguages(f: FormData): Array<{ language: string; level?: LanguageLevel }> {
+  const levels = f.getAll('langlevel').map(String);
+  const all = f.getAll('lang').map((l, i) => {
+    const level = LANGUAGE_LEVELS.find((x) => x === levels[i]);
+    return { language: trimmed(l), ...(level ? { level } : {}) };
+  });
+  return all.filter((l, i) => l.language && all.findIndex((o) => o.language.toLowerCase() === l.language.toLowerCase()) === i);
+}
+
 type Values = Record<string, any>;
 const trimmed = (x: unknown) => String(x ?? '').trim();
 
@@ -104,17 +121,18 @@ function answerFields(v: Values): string {
         <div class="field"><span>Pay you expect (USD)</span><div class="pay"><input name="salary" aria-label="Pay you expect (USD)" value="${esc(v['salary'] ?? '')}" type="number" min="0" step="any"><select name="per" aria-label="Per year or per hour"><option value="year">per year</option><option value="hour"${v['per'] === 'hour' ? ' selected' : ''}>per hour</option></select></div></div>
         ${field('hear', 'How you hear about jobs (e.g. Company website, Job board)', v['hear'] ?? '', 'maxlength="80"')}
         ${nearbyField(v['nearby'])}
+        ${languageFields(v['languages'] ?? [])}
         ${yesNoFields(v['yesNo'] ?? {}, true)}
       </div>
       <p class="subtle">“Worked before”: with No, ApplyPilot still asks you when a company on your resume is named.</p>
       <label class="check"><input type="checkbox" name="consent"${v['consent'] ? ' checked' : ''}> ApplyPilot may tick required "I agree to the privacy policy" boxes on application forms</label>`;
 }
 const readAnswers = (f: FormData): Values => ({
-  yesNo: readYesNo(f), arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), per: f.get('per'), hear: f.get('hear'), nearby: f.get('nearby'), consent: f.get('consent') === 'on',
+  yesNo: readYesNo(f), languages: readLanguages(f), arrangements: f.getAll('arr'), notice: f.get('notice'), salary: f.get('salary'), per: f.get('per'), hear: f.get('hear'), nearby: f.get('nearby'), consent: f.get('consent') === 'on',
 });
 /** The same values from a saved setup, to show them again. */
 const answersFrom = (s: Setup): Values => ({
-  yesNo: s.answers, arrangements: s.answers.arrangements, notice: s.answers.noticeWeeks, salary: s.answers.salaryUsd ?? s.answers.hourlyUsd ?? '', per: !s.answers.salaryUsd && s.answers.hourlyUsd ? 'hour' : 'year',
+  yesNo: s.answers, languages: s.answers.languages ?? [], arrangements: s.answers.arrangements, notice: s.answers.noticeWeeks, salary: s.answers.salaryUsd ?? s.answers.hourlyUsd ?? '', per: !s.answers.salaryUsd && s.answers.hourlyUsd ? 'hour' : 'year',
   hear: s.answers.howDidYouHear ?? '', nearby: s.targets.nearbyCities.join('; '), consent: s.answers.consentDataProcessing, street: s.location.street, zip: s.location.zip,
 });
 const savedAnswers = (v: Values) => ({
@@ -123,6 +141,7 @@ const savedAnswers = (v: Values) => ({
   hourlyUsd: v['salary'] && v['per'] === 'hour' ? Number(v['salary']) : null,
   howDidYouHear: trimmed(v['hear']) || null,
   ...(trimmed(v['notice']) ? { noticeWeeks: Number(v['notice']) } : {}),
+  ...(v['languages']?.length ? { languages: v['languages'] } : {}),
   arrangements: v['arrangements'] ?? [], consentDataProcessing: v['consent'] === true,
 });
 const placeOf = (v: Values) => ({
