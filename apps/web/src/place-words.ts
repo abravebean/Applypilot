@@ -76,8 +76,26 @@ function townInWords(whole: string): string | null {
   return name && !/\b(?:remote|hybrid)\b/i.test(text) && known(name, state!) && statesIn(text).length === 1 ? `${name}, ${state}` : null;
 }
 
+/** "MILL VALLEY, CA", "DAYTON, OH, United States", "CHICAGO": a town in capitals, written as towns are. */
+function calm(text: string): string {
+  const [, town, rest] = /^(\p{Lu}[\p{Lu} .'’-]{3,}?)(,.*)?$/u.exec(text) ?? [];
+  if (!town || (stateOf(town) && !rest) || /\b(?:REMOTE|HYBRID|USA|HQ|VIRTUAL|ONSITE)\b/.test(town)) return text;
+  const lower = town.toLowerCase();
+  const plain = lower.replace(/(^|[\s-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
+  const state = rest?.slice(1).split(',').map((p) => stateOf(p.trim())).find(Boolean);
+  // "MCALLEN, TX" is McAllen: the list of towns knows how each is spelled.
+  const spelled = (!state || known(plain, state) ? citiesIn(state ? `${plain}, ${state}` : plain)[0] : undefined)?.replace(/, [A-Z]{2}$/, '');
+  if (spelled?.toLowerCase() === lower) return `${spelled}${rest ?? ''}`;
+  // A short word in a name the list doesn't know may be initials ("NASA AMES, CA").
+  return state && !/(?<!\p{Lu})\p{Lu}{1,4}(?!\p{Lu})/u.test(town) ? `${plain}${rest}` : text;
+}
+
 function onePlace(raw: string): string {
-  let text = raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim();
+  let text = calm(raw.replace(NOTE, '').replace(/^US-[A-Z]{2}-Remote,\s*/, '').trim());
+  // "Remote (HOME)", "Remote Office, United States"
+  text = text.replace(/^remote[ ,]*(?:\((?:home|home office)\)|(?:home )?office\b)/i, 'Remote');
+  // "48085, Troy, United States", "77385, Texas"
+  text = text.replace(/^\d{5}(?:-\d{4})?,\s*(?=\p{Lu}[\p{L} .'’-]+(?:,|$))/u, '');
   if (!text || /^(?:hq|headquarters|corporate office)$/i.test(text)) return text;
   if (FROM_HOME.test(text)) return COUNTRY_INSIDE.test(text) || /\bus\b/i.test(text) ? 'Remote (United States)' : 'Remote';
   // "US > Arizona > Phoenix"

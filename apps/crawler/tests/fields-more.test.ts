@@ -3,6 +3,19 @@ import { fieldOf, isPlaceholder, levelFor } from '../src/classify.ts';
 
 describe('categories for titles that used to be misfiled', () => {
   it.each([
+    ['Pipeline Controller I', 'trades'],
+    ['Container Delivery', 'trades'],
+    ['Entry Level Day Program Specialist', 'healthcare'],
+    ['Client Value Partner, Electrical & Industrial Manufacturing', 'sales'],
+    ['Student - Teaching Assistant Econ 200W/Finance 200W', 'education'],
+    ["Children's Ministry Filmmaker", 'marketing'],
+    ['Video Editor and Motion Designer', 'design'],
+    ['Extended Day Program Assistant', 'admin'],
+    ['Multi-Axis CNC Programmer', 'trades'],
+    ["To Go - Traders Pointe Chili's", 'hospitality'],
+    ['Assistant Resident Care Director', 'healthcare'],
+    ['First Assistant PRN', 'healthcare'],
+    ['First Assistant Store Manager', 'hospitality'],
     // Technicians by what they work on, not all "engineering".
     ['Registered Behavior Technician (RBT)', 'healthcare'],
     ['Now Hiring Behavior Technicians: Paid Training', 'healthcare'],

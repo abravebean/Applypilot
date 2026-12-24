@@ -182,8 +182,8 @@ for (const [file, pack] of packs) {
 }
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
-// give way when the crawl grows: GitHub Pages took uploads of 1.05 GB, and a site that can't be published helps nobody.
-const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 850) * 1_000_000;
+// give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 200 MB of one), and a site that can't be published helps nobody.
+const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 820) * 1_000_000;
 /** How much smaller the upload makes one of these files. */
 const UPLOAD_SHRINKS = 2.2;
 let ownBytes = 0;
