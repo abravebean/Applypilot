@@ -1,6 +1,6 @@
 import { canRemember, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
-import { answerField, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { fillWorkHistory, WORK_BLOCK } from './work-history.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
@@ -26,6 +26,8 @@ export interface FillReport {
   /** Questions left for the person, with why. */
   forYou: Array<{ label: string; reason: string }>;
   notes: string[];
+  /** What to add in setup so fewer questions are left next time. */
+  addInSetup: string[];
   /** The resume went into a file box. (Pages often remove the box afterwards, so it can't be checked later.) */
   resumeAttached: boolean;
   /** Questions left for the person whose answer can be kept for the next form. */
@@ -325,6 +327,9 @@ async function resumeRead(): Promise<void> {
   for (let i = 0; i < 75 && reading(); i++) await sleep(200);
 }
 
+/** What goes into the box: a calendar day in the shape the box takes. */
+const valueFor = (field: ScannedField, el: HTMLInputElement, value: string) => (field.type === 'date' ? dateFor(el.type, el.getAttribute('placeholder'), value) : value);
+
 async function fill(field: ScannedField, answer: Answer, files: FillInput['files']): Promise<void> {
   const els = inputsOf(field);
   const el = els[0];
@@ -337,6 +342,19 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
     return pickFromMenu(el, answer.kind === 'option' ? (opts) => opts.find((o) => o === want) : (answer.key === 'location' ? cityOptionMatcher : textOptionMatcher)(want));
   }
   if (field.combobox) {
+    // Already chosen by the page ("United States" on Paylocity).
+    const shown = comboChoice(el)?.toLowerCase();
+    if (shown && (answer.kind === 'option' || answer.kind === 'text') && (shown === answer.value.toLowerCase() || (answer.key === 'country' && isUs(answer.value) && isUs(shown)))) return;
+    // Address boxes suggest places while you type, but take what is typed.
+    if (answer.kind === 'text' && answer.key === 'address') {
+      el.focus();
+      setValue(el, answer.value);
+      await sleep(300);
+      escape(el);
+      leave(el);
+      if (!el.isConnected || !sameText('text', el.value, answer.value)) throw new Error('pick your address from the list yourself');
+      return;
+    }
     if (answer.kind === 'option') {
       const want = answer.value;
       return pickFromCombo(el, want.replace(/\s*\+\d+$/, '').slice(0, 40), (opts) => opts.find((o) => o === want));
@@ -357,7 +375,7 @@ async function fill(field: ScannedField, answer: Answer, files: FillInput['files
   }
   switch (answer.kind) {
     case 'text':
-      setValue(el, answer.value);
+      setValue(el, valueFor(field, el, answer.value));
       return leave(el);
     case 'option': {
       const select = el as unknown as HTMLSelectElement;
@@ -397,7 +415,7 @@ const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.valu
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [] };
+  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, canRemember: [], addInSetup: [] };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
@@ -411,7 +429,12 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   for (const f of fields) if (f.menu) f.options = await menuOptions(inputsOf(f)[0]!).catch(() => []);
   else if (f.combobox) f.options = await comboOptions(inputsOf(f)[0]!);
   const shown = postedPlaces();
-  const ctx: AnswerContext = shown.length ? { ...input.ctx, places: shown } : input.ctx;
+  const ctx: AnswerContext = {
+    ...input.ctx,
+    ...(shown.length ? { places: shown } : {}),
+    page: `${input.ctx.page ?? ''} ${document.title} ${location.hostname} ${location.pathname}`,
+    cityBox: fields.some((f) => CITY_BOX.test(f.label)),
+  };
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
   for (const field of fields) {
     let answer = answerField(field, ctx);
@@ -420,7 +443,9 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     if (answer.kind === 'skip') continue;
     if (answer.kind === 'unknown') {
       if (field.required) {
-        report.forYou.push({ label: field.label, reason: answer.reason });
+        const missing = addInSetup(answer);
+        if (missing && !report.addInSetup.includes(missing)) report.addInSetup.push(missing);
+        report.forYou.push({ label: field.label, reason: missing ? 'not in your setup yet' : answer.reason.includes('answers.yaml') ? 'only you can answer this' : answer.reason });
         if (canRemember(field)) report.canRemember.push(field);
         markForPerson(field);
       }
@@ -445,7 +470,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       report.filled.push({ label: field.label, value });
       if (answer.kind === 'file' && answer.key === 'resume') report.resumeAttached = true;
       const el = inputsOf(field)[0];
-      if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: answer.value });
+      if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: valueFor(field, el, answer.value) });
     } catch (err) {
       // Optional and not fillable: left blank. Required: the person's.
       if (field.required) {

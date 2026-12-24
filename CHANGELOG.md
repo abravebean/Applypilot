@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The extension fills more of each form**: your address, ZIP code, start date, hourly pay, "have you worked here before?", "may we text you?" and more. Add them once on its Fill page.
+- **Wrong answers fixed**: "authorized to work without sponsorship?" no longer says No for someone who needs none, and "If yes, name the employee" no longer gets your own name.
+- **Setup is easier to change**: fix your phone, address or any answer in one place, and a new resume keeps your answers.
 - **Quality analyst jobs are quality analyst jobs**: software testers no longer see restaurant, lab or factory "QA" as a match, and "software quality analyst" finds QA Analyst and Software Tester jobs.
 - **More resume PDFs read right**: one common design (dates in a narrow column) could not be opened at all. Phone and email in a sidebar no longer end up inside a job, and an employer or city to the left of a job goes with it.
 - **Keywords that know two names for one thing**: "PostgreSQL" on your resume counts for "Postgres", and "SOPs" for "standard operating procedures". Each shows once.

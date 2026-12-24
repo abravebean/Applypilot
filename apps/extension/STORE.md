@@ -41,6 +41,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • On Greenhouse, Lever and Ashby application forms, press “Fill with ApplyPilot”. Allow it, and the button also shows on Workday, BambooHR, iCIMS and other job sites.
 > • On any other form, click the ApplyPilot icon and press “Fill this form”.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
+> • It tells you what to add to your setup, so the next form has fewer questions left.
 > • It never presses Submit. You check every answer and submit it yourself.
 > • It stops at sign-in and create-account pages, never touches CAPTCHAs, and never fills forms on LinkedIn or Indeed.
 >
@@ -88,9 +89,9 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 
 **Data usage.** What to tick, and why:
 
-- **Personally identifiable information: yes.** The resume and setup hold name, email, phone, city and links.
+- **Personally identifiable information: yes.** The resume and setup hold name, email, phone, address (street and ZIP are optional) and links.
   They are stored only on the device and typed into an employer's form only when the person presses Fill.
-- **Location: yes** (city and state, typed into application forms that ask).
+- **Location: yes** (address, city and state, typed into application forms that ask).
 - **Website content: yes, to be safe.** It reads the job posting when the person asks for a scan, and application forms
   to fill them; all of it stays on the device.
 - Health, financial, authentication, personal communications, web history, user activity: **no.**

@@ -53,6 +53,9 @@ export const ProfileSchema = z.object({
     state: z.string(),
     country: z.string(),
     timezone: z.string(),
+    /** For forms that ask for a full address. */
+    street: z.string().optional(),
+    postal_code: z.string().optional(),
   }),
   experience_years: z.number().nonnegative(),
   goals: z

@@ -22,7 +22,7 @@ export interface PersonSetup {
   /** IANA time zone of the person. Defaults to America/Chicago for profiles made before this existed. */
   timezone?: string;
   contact: { firstName: string; lastName: string; email: string; phone: string; linkedin?: string; github?: string };
-  location: { city: string; state: string };
+  location: { city: string; state: string; street?: string; zip?: string };
   experienceYears: number;
   master: MasterResume;
   targets: {
@@ -46,6 +46,8 @@ export interface PersonSetup {
     requiresSponsorship: boolean;
     /** Expected yearly base salary in USD. Empty: salary questions are left for the person. */
     salaryUsd: number | null;
+    /** Expected pay per hour in USD, for forms that ask by the hour. */
+    hourlyUsd?: number | null;
     /** Their answer to "How did you hear about this job?" (e.g. "Company website", "Job board"). Empty: left for the person. */
     howDidYouHear?: string | null;
     noticeWeeks: number;
@@ -62,6 +64,13 @@ export interface PersonSetup {
     /** Holds an active security clearance now ("able to obtain one?" is a different question, never answered from this). */
     activeClearance?: boolean;
     willingToTravel?: boolean;
+    /** Employers may text them about an application. Unset counts as No. */
+    textsOk?: boolean;
+    /** Worked before for companies they apply to. False: "ever worked here?" is No unless the company is on the resume. */
+    workedForThemBefore?: boolean;
+    /** Can do a job's essential duties, with or without accommodation. */
+    essentialDutiesOk?: boolean;
+    reliableTransportation?: boolean;
     backgroundCheckOk: boolean;
     /** Lets the bot tick required privacy/terms boxes on application forms. */
     consentDataProcessing: boolean;
@@ -119,7 +128,8 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         ...(url(s.contact.linkedin) ? { linkedin_url: url(s.contact.linkedin) } : {}),
         ...(url(s.contact.github) ? { github_url: url(s.contact.github) } : {}),
       },
-      current_location: { city: s.location.city, state, country: 'US', timezone: s.timezone ?? 'America/Chicago' },
+      current_location: { city: s.location.city, state, country: 'US', timezone: s.timezone ?? 'America/Chicago',
+        ...(s.location.street?.trim() ? { street: s.location.street.trim() } : {}), ...(s.location.zip?.trim() ? { postal_code: s.location.zip.trim() } : {}) },
       experience_years: s.experienceYears,
       master_resume: 'master-resume.yaml',
       ...(s.managedBy ? { managed_by: s.managedBy } : {}),
@@ -173,7 +183,9 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         authorized_to_work_in_us: s.answers.authorizedToWorkInUs,
         requires_sponsorship_now_or_future: s.answers.requiresSponsorship,
       },
-      ...(s.answers.salaryUsd ? { compensation: { expected_annual_salary_usd: s.answers.salaryUsd, answer_only_if_required: false } } : {}),
+      ...(s.answers.salaryUsd || s.answers.hourlyUsd
+        ? { compensation: { ...(s.answers.salaryUsd ? { expected_annual_salary_usd: s.answers.salaryUsd } : {}), ...(s.answers.hourlyUsd ? { expected_hourly_usd: s.answers.hourlyUsd } : {}), answer_only_if_required: false } }
+        : {}),
       availability: {
         notice_period_weeks: s.answers.noticeWeeks,
         start_date_answer: s.answers.noticeWeeks ? `${s.answers.noticeWeeks} weeks after offer acceptance` : 'Immediately',
@@ -193,6 +205,11 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         ...(typeof s.answers.activeClearance === 'boolean' ? { active_security_clearance: s.answers.activeClearance } : {}),
       },
       ...(typeof s.answers.willingToTravel === 'boolean' ? { travel: { willing: s.answers.willingToTravel } } : {}),
+      standing: {
+        ...(typeof s.answers.workedForThemBefore === 'boolean' ? { worked_for_employers_before: s.answers.workedForThemBefore } : {}),
+        ...(typeof s.answers.essentialDutiesOk === 'boolean' ? { essential_duties_ok: s.answers.essentialDutiesOk } : {}),
+        ...(typeof s.answers.reliableTransportation === 'boolean' ? { reliable_transportation: s.answers.reliableTransportation } : {}),
+      },
       ...(s.answers.howDidYouHear?.trim() ? { how_did_you_hear: { default: s.answers.howDidYouHear.trim() } } : {}),
       // From their own resume lines, and only where those are clear.
       ...(Object.keys(education).length ? { education } : {}),
@@ -211,7 +228,7 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
         pronouns: 'decline',
       },
       learned: [],
-      consent: { data_processing: s.answers.consentDataProcessing },
+      consent: { data_processing: s.answers.consentDataProcessing, ...(typeof s.answers.textsOk === 'boolean' ? { text_messages: s.answers.textsOk } : {}) },
     },
   };
 }

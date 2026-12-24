@@ -36,6 +36,8 @@ export function scanForm(): ScannedField[] {
     if (!node) return '';
     const clone = node.cloneNode(true) as Element;
     clone.querySelectorAll('input, select, textarea, button, script, style').forEach((n) => n.remove());
+    // Paylocity's label also wraps the list it names, with the current choice in it ("State" + "Select a state").
+    clone.querySelectorAll('[aria-haspopup="listbox"]').forEach((n) => n.remove());
     // Teamtailor ends a label with the word "Required" in a tag of its own: that's the star, not the question.
     for (const e of clone.querySelectorAll('*')) if (!e.children.length && REQUIRED_WORD.test(e.textContent ?? '')) e.textContent = ' *';
     return (clone.textContent ?? '').replace(/\(required\)/gi, ' *');
@@ -69,7 +71,7 @@ export function scanForm(): ScannedField[] {
   /** What a file box says about itself on every form, whatever it is for. */
   const FILE_BUTTON = /\b(choose|upload|attach|browse|select)( an?| your)? files?\b\s*\*?|\bno files? (selected|chosen)\b|\bfile[- ]?(input|upload)\b|\bclick to upload\b( or)?|\bdrag (and|&) drop\b( (a |your )?files?)?( here)?/gi;
   /** A box's grey hint that shows how to answer, not what is asked. */
-  const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*)?\W*$/i;
+  const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*|start typing.*|type to search.*)?\W*$/i;
   const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
   const starred = (t: string) => /[*✱]/.test(t);
   // Greenhouse labels every file box "Attach"; the group around it says what to attach.
@@ -307,7 +309,7 @@ export function scanForm(): ScannedField[] {
     const id = `aab${n++}`;
     el.dataset['aabId'] = id;
     // Lever's location box is a type-to-search one too, without saying so.
-    if ((el.getAttribute('role') === 'combobox' || el.matches('.location-input')) && el instanceof HTMLInputElement) {
+    if ((el.getAttribute('role') === 'combobox' || el.matches('.location-input') || (el.getAttribute('aria-autocomplete') === 'list' && el.closest('[aria-haspopup="listbox"]'))) && el instanceof HTMLInputElement) {
       // Options load when it opens; discoverFields' caller reads them.
       fields.push({ id, label: clean(rawLabel), type: 'select', combobox: true, required: el.required || el.getAttribute('aria-required') === 'true' || starred(rawLabel) || requiredTitle(el), options: [] });
       continue;
@@ -371,9 +373,23 @@ export function comboChoice(input: Element): string | null {
     const shown = (input.textContent ?? '').replace(/\s+/g, ' ').trim();
     return /^[\s–—-]*((please )?(select|choose)\b.*)?$/i.test(shown) ? '' : shown;
   }
+  // Paylocity shows the choice inside the box around the input.
+  const wrap = input.getAttribute('role') === 'combobox' ? null : input.closest('[aria-haspopup="listbox"]');
+  if (wrap) {
+    const shown = (wrap.textContent ?? '').replace(/\s+/g, ' ').trim();
+    return /^((please )?(select|choose)\b.*)?$/i.test(shown) ? '' : shown;
+  }
   const control = input.closest('.select__control');
   if (!control) return null;
   return [...control.querySelectorAll('.select__single-value, .select__multi-value')].map((e) => (e.textContent ?? '').trim()).join(', ');
+}
+
+/** A calendar day (yyyy-mm-dd) as a box wants it: a date box takes it as it is, a text box in the order its hint shows. */
+export function dateFor(inputType: string, placeholder: string | null, iso: string): string {
+  if (inputType === 'date') return iso;
+  const [y = '', m = '', d = ''] = iso.split('-');
+  const hint = placeholder && /m/i.test(placeholder) && /d/i.test(placeholder) && /y/i.test(placeholder) ? placeholder : 'mm/dd/yyyy';
+  return hint.replace(/y+/i, (w) => (w.length > 2 ? y : y.slice(2))).replace(/m+/i, m).replace(/d+/i, d).trim();
 }
 
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
