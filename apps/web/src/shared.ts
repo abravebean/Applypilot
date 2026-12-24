@@ -1157,24 +1157,10 @@ export async function readList(base: string, file: (typeof LIST_FILES)[number], 
   return (await res.json()) as PackedIndex;
 }
 
-/** A job's id on the site (`/job/?id=`). */
-export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
-
-/**
- * The file that holds a job's full text: a gzip of `{ "<id>": job }` for every job whose id ends in the same three
- * characters (ids are hashes, so a handful each). Zipped together they take about a third of the space.
- */
-export const packOf = (id: string) => `d/${id.slice(-3)}.gz`;
+export { companyPackOf, packOf, SITE_JOB_ID } from './packs.ts';
 
 /** A company's page on the site, by the name its jobs show. */
 export const companyUrl = (base: string, name: string) => `${base}company/?name=${encodeURIComponent(name)}`;
-
-/** The file that holds a company's facts: a gzip of `{ "<name>": facts }`, a few dozen companies in each. */
-export function companyPackOf(name: string): string {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 1_000_003;
-  return `c/${(h % 1024).toString(36)}.gz`;
-}
 
 /** Can this browser unzip a job's file? (Safari from 16.4, Firefox from 113, Chrome from 80.) */
 export const canUnpack = () => typeof DecompressionStream === 'function';
