@@ -229,6 +229,10 @@ describe('titles that used to be filed under Other', () => {
     expect(fieldOf('Shift Lead, Warehouse')).toBe('trades');
     expect(fieldOf('Shift Supervisor - Security')).toBe('security');
     expect(fieldOf('General Application')).toBe('other');
+    expect(fieldOf('Limited X-ray Machine Operator - Urgent Care')).toBe('healthcare');
+    expect(fieldOf('Mid-Level PDR Technician (2nd Shift)')).toBe('trades');
+    expect(fieldOf('Instructional Assistant')).toBe('education');
+    expect(fieldOf('Senior Director - Client Development')).toBe('sales');
   });
 });
 

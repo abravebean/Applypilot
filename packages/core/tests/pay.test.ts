@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPay, parsePay, workplaceOf } from '../src/discovery/pay.ts';
+import { formatPay, parsePay, payEdge, workplaceOf } from '../src/discovery/pay.ts';
 
 describe('parsePay: the pay range a posting states', () => {
   it.each([
@@ -44,4 +44,53 @@ describe('workplaceOf', () => {
     // A remote mention that isn't about this job doesn't make it remote.
     expect(workplaceOf(['Aurora, CO'], 'Our remote patient monitoring program...')).toBe('onsite');
   });
+});
+
+describe('money that is not the pay', () => {
+  it.each([
+    ['Travel ICU nurse. Student Loan Repayment (up to $20,000)', null],
+    ['Uncapped earnings. Sign-on bonus. ($20,000-$25,000). Full benefits.', null],
+    ['Medical Director + $30k Director Stipend and 13 weeks off', null],
+    ['Competitive hourly pay rates. Living Out Allowance (LOA) of $150.00 USD paid daily', null],
+    ['Compensation base equivalent of $36k for first 2-4 weeks, then commission', null],
+    ['Learn on the job with $25,000 of tools', null],
+    ['Employer paid life insurance 1x annual salary up to $100k', null],
+    ['Salary: 85,000 - 95,000 PLN', null],
+    ['Compensation: CAD $130,000–$160,000 base salary, plus bonus', null],
+  ])('%s', (text, want) => expect(parsePay(text)).toEqual(want));
+
+  it.each([
+    ['Total package: $184,500 - $100,000 salary - $36,000 annual housing stipend', 100_000, 100_000, 'year'],
+    ['Minimum Salary: $28,480 Maximum Salary: $52,093', 28_480, 52_093, 'year'],
+    ['Starting Salary: $28,482– Maximum Earnings Potential $47,769.', 28_482, 47_769, 'year'],
+    ['Shift: Day Base Salary Min: 83000 Base Salary Max: 175000 Vice President', 83_000, 175_000, 'year'],
+    ['Minimum Salary: 60,000 Maximum Salary: 85,000 Worthiness', 60_000, 85_000, 'year'],
+    ['Salary Description 65,000-75,000', 65_000, 75_000, 'year'],
+    ['The salary range for this role is $170,000 -…\n$270,000.', 170_000, 270_000, 'year'],
+    ['annual pay range of $80,000…\n- $100,000 depending on experience', 80_000, 100_000, 'year'],
+    ['Pay: $25.00 to $30.00 paid per hour', 25, 30, 'hour'],
+    ['Minimum: $140,000.00 - Maximum: $150,000.00 USD', 140_000, 150_000, 'year'],
+    ['Base Salary Range: $110,000 - $140,000 plus bonus', 110_000, 140_000, 'year'],
+    ['Payscale: $150,000-$200,000 Bonus: this position is eligible', 150_000, 200_000, 'year'],
+    ['No revenue quota. What you get - $70,000–$85,000 annual base salary', 70_000, 85_000, 'year'],
+    ['Salary Range: $35.75 - $44.68 Grant-funded position?: No', 35.75, 44.68, 'hour'],
+    ['Minimum hourly rate: $21.50 Maximum hourly rate: $30.25 per hour', 21.5, 30.25, 'hour'],
+  ])('%s', (text, min, max, period) => expect(parsePay(text)).toMatchObject({ min, max, period }));
+});
+
+describe('the most or the least a posting offers', () => {
+  const edge = (text: string) => payEdge(text, parsePay(text)!);
+  it.each([
+    ['NEW DEALERSHIP OPENING! Earn up to $100 per hour!', 'most'],
+    ['Salary offered is up to $80/hr depending on experience', 'most'],
+    ['Pay starts at $22 per hour', 'least'],
+    ['The starting hourly rate for this role is $60 per hour', 'least'],
+    ['Pay: $17.50+ per hour', 'least'],
+    ['Compensation: $25/hr and up', 'least'],
+    ['Pay: $24 per hour', null],
+    ['Pay: $16/hour + weekly performance bonuses', null],
+    ['Pay: $18+ an hour', 'least'],
+    ['Pay: up to $22 - $25 per hour', null],
+  ])('%s', (text, want) => expect(edge(text)).toBe(want));
+  it('reads past a bonus of the same size', () => expect(payEdge('Bonus up to $50,000. Salary: $50,000 per year', { min: 50_000, max: 50_000 })).toBeNull());
 });

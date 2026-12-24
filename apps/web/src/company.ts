@@ -6,7 +6,7 @@
  */
 import { dedupeKey, normalizeCompany } from '@applypilot/core/discovery/dedupe.ts';
 import { isCompanyBlurb, sentences } from '@applypilot/core/ranking/sections.ts';
-import { daysAgo, isRankOnly, roleOf, type Job } from './shared.ts';
+import { daysAgo, FLAG, isRankOnly, roleOf, type Job } from './shared.ts';
 
 export interface CompanyFacts {
   name: string;
@@ -128,7 +128,7 @@ const MIN_SHARE_PAID = 0.1;
 
 /** The middle half of the pay its jobs list, by the hour or the year, whichever most of them use. */
 export function usualPay(jobs: readonly Job[]): UsualPay | undefined {
-  const paid = jobs.filter((j) => j.pay && j.level !== 'intern').map((j) => j.pay!);
+  const paid = jobs.filter((j) => j.pay && !((j.flags ?? 0) & FLAG.payMost) && j.level !== 'intern').map((j) => j.pay!);
   const period = paid.filter((p) => p.period === 'hour').length * 2 > paid.length ? 'hour' : 'year';
   const mid = paid.filter((p) => p.period === period).map((p) => (p.min + p.max) / 2).sort((a, b) => a - b);
   // Five jobs of a thousand don't show what the company usually pays.

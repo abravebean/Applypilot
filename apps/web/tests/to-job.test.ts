@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
+import { FLAG } from '../src/shared.ts';
 import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
@@ -28,6 +29,21 @@ describe('reading postings for the build', () => {
     expect(job('Account Executive - Tulsa, OK', ['United States'], 'remote')[0]).toBe('Account Executive - Tulsa, OK');
     expect(job('Veterinarian - Dallas, TX', ['Dallas, TX', 'Austin, TX'])[0]).toBe('Veterinarian - Dallas, TX');
     expect(job('Now Hiring in Tulsa, OK: Technician, We Train You', ['All of New York State'])[1]).toBe('Tulsa, OK');
+  });
+  it('keeps the pay of a posting cut short, where the pay line lost its heading', () => {
+    const pay = { min: 17, max: 20, period: 'hour' as const };
+    const cut = (end: string, start = 'We care for families') => payOf({ ats: 'greenhouse', title: 'Behavior Technician', description: `${start}…\n${end}`, pay });
+    expect(cut('$17—$20 USD')).toEqual(pay);
+    expect(cut('Sign-on bonuses and gift cards for our team members come to $17 or $20 for every friend you refer')).toBeNull();
+    expect(cut('$17—$20 USD', 'Lunch worth $17')).toBeNull();
+    expect(cut('We are committed to fair pay', 'Pay is $17 per hour -')).toEqual({ ...pay, max: 17 });
+    expect(cut('We are committed to fair pay', 'The hourly pay range is $17 -')).toEqual(pay);
+  });
+  it('says when a lone amount is the most or the least a posting offers', () => {
+    const flags = (description: string) => (toJob({ ...raw(1), title: 'Sales Associate', description } as IndexedJob, '2026-12-20').flags ?? 0) & (FLAG.payMost | FLAG.payLeast);
+    expect(flags('Earn up to $100 per hour!')).toBe(FLAG.payMost);
+    expect(flags('Pay starts at $22 per hour.')).toBe(FLAG.payLeast);
+    expect(flags('Pay: $22 per hour.')).toBe(0);
   });
   it('a painter a board calls remote works in the town, on the list and on the job’s page', () => {
     const painter = { ...raw(1), title: 'Professional Painter', locations: ['Tampa, Florida, United States', 'Remote (United States)'], workplace: 'remote' } as IndexedJob;

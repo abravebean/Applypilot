@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_COMPANIES, typicalPay } from '../src/typical-pay.ts';
-import { filtersFromQuery, matches, moreLike, type Job } from '../src/shared.ts';
+import { filtersFromQuery, FLAG, matches, moreLike, type Job } from '../src/shared.ts';
 
 let n = 0;
 const job = (company: string, min: number, max: number, over: Partial<Job> = {}): Job => ({ id: `j${n++}`, title: 'Registered Nurse - ICU', company, location: 'Dallas, TX', moreLocations: 0, states: ['TX'], country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: { min, max, period: 'hour' }, posted: '2026-12-10', skills: [], yearsMin: null, place: 'Dallas, TX', otherPlaces: [], ...over });
@@ -14,6 +14,9 @@ describe('what similar jobs pay', () => {
   it('counts a company once, however many jobs it posts', () => {
     const flood = Array.from({ length: 50 }, () => job('A', 30, 34));
     expect(typicalPay([...five, ...flood])(ask())).toEqual(typicalPay(five)(ask()));
+  });
+  it('leaves out pay that is only the most someone might earn', () => {
+    expect(typicalPay([...five, job('F', 100, 100, { flags: FLAG.payMost })])(ask())).toEqual(typicalPay(five)(ask()));
   });
   it('says nothing with too few companies, another level or role, or a title that spreads too widely', () => {
     expect(five).toHaveLength(MIN_COMPANIES);

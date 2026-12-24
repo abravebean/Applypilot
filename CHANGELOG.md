@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Pay means what the posting says**: "Earn up to $100 per hour" shows as "Up to $100/hr" and "starting at $22" as "From $22/hr", on about 3,500 jobs. Loan repayment, stipends and allowances no longer show as pay, and pay written as "Minimum Salary: 60,000 Maximum Salary: 85,000" is now read.
+- **Real employer names**: about 7,000 jobs listed under initials or a page's name ("RSC", "EHC", "Candidate Experience Site") now say Chili's & Maggiano's, Encompass Health, Goldman Sachs and so on.
+- **Taken jobs are gone**: titles that say "candidate under consideration", "closed to new applicants" or "on hold".
 - **Plain job titles**: "SALES ASSOCIATE in COLUMBUS OH S11851" is "Sales Associate", and store numbers and job codes are gone from about 4,000 titles.
 - **Maryland isn't a doctor**: "Sales Associate, Bethesda MD" was under Healthcare, and assistant managers were under Office. Both moved, and about 2,000 jobs left "Other".
 - **Places read cleanly**: "Seattle, WA, US, Washington, United States" is "Seattle, WA", and a job in five cities lists five cities.

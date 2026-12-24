@@ -11,7 +11,7 @@ import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { parsePay } from '@applypilot/core/discovery/pay.ts';
+import { parsePay, payEdge } from '@applypilot/core/discovery/pay.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
@@ -49,10 +49,19 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
   if (OWN_PAY.has(raw.ats) || !raw.description) return raw.pay;
   const text = `${raw.title}\n${raw.description}`;
   const now = parsePay(text);
-  if (now) return { min: now.min, max: now.max, period: now.period };
+  // Cut inside its range ("is $137,500 -…"): the crawler read the other end.
+  const half = now && raw.pay && now.min === now.max && raw.pay.min === now.min && raw.pay.max > now.max && /\$[\d,.]+k?\s*(?:-|–|—|to)?\s*…/i.test(text);
+  if (now) return half ? raw.pay : { min: now.min, max: now.max, period: now.period };
   if (!raw.pay) return null;
   const { min } = raw.pay;
   const written = [min.toLocaleString('en-US'), min.toFixed(2), String(min), ...(min % 1000 === 0 ? [`${min / 1000}k`] : [])];
+  // A long posting is saved cut short, with its pay line kept after the cut but not the heading that said what it was:
+  // "$17—$20 USD". The crawler read both.
+  const cut = text.lastIndexOf('…\n');
+  if (cut > 0 && !written.some((w) => text.slice(0, cut).toLowerCase().includes(`$${w}`))) {
+    const line = text.slice(cut).toLowerCase().split('\n').find((l) => written.some((w) => l.includes(`$${w}`)));
+    if (line && line.length <= 60) return raw.pay;
+  }
   // The amount is in the text read here, and is no longer taken for pay.
   return written.some((w) => text.toLowerCase().includes(`$${w}`)) ? null : raw.pay;
 }
@@ -109,6 +118,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
   const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0);
+  const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
+  const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
   // The board's own field wins; else the posting's words. Neither: the site says the type isn't stated.
   const type = typeFromField(raw.workType) ?? typeFromText(j.description);
   const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
@@ -122,7 +133,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     country: j.country,
     workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
-    level: levelFor(raw.title, j.yearsMin, noExperience, j.pay ? (j.pay.period === 'hour' ? j.pay.min * 2080 : j.pay.min) : 0),
+    level: levelFor(raw.title, j.yearsMin, noExperience, j.pay && edge !== 'most' ? (j.pay.period === 'hour' ? j.pay.min * 2080 : j.pay.min) : 0),
     pay: j.pay,
     posted: postedDay(j, day) ?? '',
     skills: skillsOf(raw),
@@ -130,7 +141,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     place,
     otherPlaces,
     firstSeen: j.firstSeen,
-    ...(flags | typeFlags ? { flags: flags | typeFlags } : {}),
+    ...(flags | typeFlags | edgeFlag ? { flags: flags | typeFlags | edgeFlag } : {}),
   };
 }
 

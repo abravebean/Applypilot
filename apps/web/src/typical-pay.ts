@@ -4,7 +4,7 @@
  * few companies nothing is shown. It is about other postings, never a guess of this job's own pay.
  */
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { isRankOnly, roleOf, type Job } from './shared.ts';
+import { FLAG, isRankOnly, roleOf, type Job } from './shared.ts';
 
 export interface TypicalPay {
   /** The middle half of the companies' pay. */
@@ -39,7 +39,8 @@ const keyOf = (j: Job, state: string) => {
 export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null {
   const byKey = new Map<string, Job[]>();
   for (const j of jobs) {
-    if (!j.pay || j.country === 'intl') continue;
+    // "Up to $100 an hour" is the most someone might earn, not what the job pays.
+    if (!j.pay || (j.flags ?? 0) & FLAG.payMost || j.country === 'intl') continue;
     for (const state of ['', ...j.states]) {
       const key = keyOf(j, state);
       if (key) add(byKey, key, j);

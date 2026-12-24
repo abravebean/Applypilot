@@ -40,7 +40,7 @@ describe('employer names', () => {
     expect(tidyCompany('Third-Party Job Posts', 'cloudbedsthirdpartyboard')).toBe('Cloudbeds');
     expect(tidyCompany('Internal Job Board', 'internaljobsatlush')).toBe('Lush');
     // An address that is only an id says nothing: the board's name stays.
-    for (const slug of ['', '05483f00-ed23-4bd5-81cf-357dd783b559', 'ebtw.fa.us2']) expect(tidyCompany('Career Page', slug)).toBe('Career Page');
+    for (const slug of ['', '0a1b2c3d-ed23-4bd5-81cf-357dd783b559', 'abcd.fa.us2']) expect(tidyCompany('Career Page', slug)).toBe('Career Page');
   });
 
   it('one glued word is written the way the postings write it', () => {
@@ -104,6 +104,11 @@ it('a board named for a town or a page gets the employer its postings name', () 
   expect(tidyCompany('Dyersburg, TN', 'dyersburg')).toBe('Newly Weds Foods');
   expect(tidyCompany('Dyersburg, TN', 'cityofdyersburg')).toBe('Dyersburg, TN');
   expect(tidyCompany('Deaa6ad2 D184 436b B69e 17f761da1d94', 'deaa6ad2-d184-436b-b69e-17f761da1d94')).toBe('Spring Health');
+  expect(tidyCompany('Candidate Experience Site - Campus', 'hdpc.fa.us2')).toBe('Goldman Sachs');
+  expect(tidyCompany('RSC', 'fa-etjg-saasfaprod1.fa.ocs')).toBe("Chili's & Maggiano's");
+  expect(tidyCompany('RSC', 'rscstaffing')).toBe('RSC');
+  expect(tidyCompany('Join the FOLX Team!')).toBe('FOLX');
+  expect(tidyCompany('Join The Team')).toBe('Join The Team');
   expect(tidyCompany('149824 Golden Pond')).toBe('Golden Pond');
   expect(tidyCompany('1010 Data')).toBe('1010 Data');
 });
