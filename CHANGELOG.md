@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **No more jobs abroad among US jobs**: about 900 jobs in the UK, Canada, Chile and other countries were listed as US jobs because the employer also has a US office, or because the place didn't name its country. They now show only when you ask for jobs in other countries.
 - **The town, not the street address**: a job at "10777 Westheimer Road, Suite 400, Houston, Texas 77042" now says "Houston, TX" in the list, and the address is on the job's page. The "+1" after a place now always means another place, not the office's name or the state again.
 - **Employers under their real names**: "IHOP 3024 Bryan" is IHOP Bryan, "Bjakcareer" is BJAK, "Rice University Minimal Template" is Rice University, and "OPTCONNECT MANAGEMENT, LLC" is no longer in capitals.
 - **Not real jobs, gone**: a job system's demo jobs, unpaid seats on city boards and volunteer posts, and more jobs only current staff can get.

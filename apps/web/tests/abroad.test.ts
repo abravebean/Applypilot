@@ -82,4 +82,36 @@ describe('a job abroad by its title or its employer’s name', () => {
     const [home, office] = await toJobs([raw('11', ['Work From Home'], FILL), raw('12', ['Austin, TX'], FILL)], '2026-12-23');
     expect([home!.workplace, home!.location, office!.workplace]).toEqual(['remote', 'Remote', 'onsite']);
   });
+  it('a job abroad that Greenhouse also files under a US office', async () => {
+    const job = (id: string, locations: string[], text = '', title = 'Product Manager') => raw(`20${id}`, locations, `${FILL} ${text}`, { title, workplace: 'remote' });
+    expect(
+      await countries(
+        job('1', ['Remote - Chile', 'US']),
+        job('2', ['London, United Kingdom', 'Chicago', 'London', 'New York']),
+        job('3', ['Toronto, Ontario', 'United States'], 'The range is $142,800 - $184,800 CAD.'),
+      ),
+    ).toEqual(['intl', 'intl', 'intl']);
+    // It takes people here, pays in US dollars, or its own place names both.
+    expect(
+      await countries(
+        job('4', ['Canada, Remote', 'United States, Remote'], 'This is a remote role based in the United States or Canada.'),
+        job('5', ['Toronto, Ontario', 'United States'], 'The range is $115,000 - $150,000 USD.'),
+        job('7', ['Austin, TX', 'London, United Kingdom']),
+        job('9', ['Belgium', 'United States'], 'The salary range for this role is $130,000 - $190,000.'),
+        job('8', ['Remote - Canada', 'US'], '', 'Account Executive, US'),
+      ),
+    ).toEqual(['mixed', 'mixed', 'mixed', 'mixed', 'mixed']);
+    expect(await countries(job('6', ['Mexico, San Francisco', 'San Francisco']))).not.toEqual(['intl']);
+  });
+  it('a place that names no country, paid only in money from elsewhere', async () => {
+    expect(await countries(raw('30', ['Warrington, Cheshire'], `${FILL} You will call shops across the UK and US. £35,000 a year.`), raw('31', ['Remote'], `${FILL} €45,000 a year. WHY WORK WITH US`, { workplace: 'remote' }))).toEqual(['intl', 'intl']);
+    expect(
+      await countries(raw('32', ['Remote'], `${FILL} Open to people in the US. €45,000 a year.`, { workplace: 'remote' }), raw('33', ['Roseland'], `${FILL} $20 an hour at a €2bn company.`), raw('34', ['Roseland'], `${FILL} We are a €2bn company in the US.`)),
+    ).toEqual(['unknown', 'unknown', 'unknown']);
+    // The title says where, whatever money the text talks about.
+    expect(await countries(raw('35', ['Statistician Network'], `${FILL} Paid in GBP 20 a match.`, { title: 'Sports Data Collector - Brookings, South Dakota' }))).not.toEqual(['intl']);
+  });
+  it('Georgia beside Poland and Ukraine is the country', async () => {
+    expect(await countries(raw('40', ['Poland', 'Georgia', 'Ukraine'], FILL), raw('41', ['Georgia', 'Ontario, Canada'], FILL), raw('42', ['Georgia', 'Alabama'], FILL))).toEqual(['intl', 'mixed', 'us']);
+  });
 });
