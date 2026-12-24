@@ -14,6 +14,8 @@ describe('scam postings', () => {
     'Send your bank login to apply before the interview.',
     'Email your resume to hiring.team.hr@gmail.com today.',
     'Deposit the check we mail you and buy your equipment.',
+    'You must pay for the training before you start.',
+    'No interview required, start today.',
   ])('flags: %s', (line) => {
     expect(looksLikeScam('Remote assistant', `About the role.\n${line}`)).toBe(true);
   });
@@ -24,8 +26,31 @@ describe('scam postings', () => {
     'ApplyCo does not charge a registration fee. Report scams to security@applyco.com.',
     'Our engineers process payments at scale and own the money transfer platform.',
     '<p>Note: we never request your <b>social security number</b> before an offer.</p>',
+    // Read on the real list (Dec 24 2026): each of these hid a real job.
+    'Aqua-Tots Water Safety Instructor Certification - we provide and pay for training!',
+    'Savio will pay for training for therapists to provide Multisystemic Therapy.',
+    'We pay your registration fee and don’t require PTO for you to attend!',
+    'No placement fee will be paid in the event a candidate is hired as a result of the referral.',
+    'Assist students with admissions applications and application fee waiver processes.',
+    'Process cash, gift card, and debit payments for in-store and online customer purchases.',
+    'Process refunds, exchanges, money orders and transfers, bill pay, gift cards, purchase orders, equipment rentals',
+    'And a Starbucks Gift Card every year to buy a treat for your Birthday!',
+    'Prepare checks with any special mailing instructions and send check out according to specific instructions.',
+    'Average Mystery Shopper Bonus - $.50/Hour',
+    'No interview booking needed: just walk into our site on any Wednesday with a copy of your resume.',
+    'Comfortable working independently in Microsoft Office, WhatsApp, text message platforms, travel and expense software',
+    'Experience with fault-injection methods, including sensor signal manipulation and network-message corruption.',
+    'We will never:\n- Send you a check in advance of your employment\n- Ask you to buy gift cards or equipment',
+    'Review and apply enrollment and application fee payments.',
+    'What we offer:\n- No placement or processing fee',
+    'The MED Employee License application fee is $100.00 and is the responsibility of the applicant',
   ])('keeps an honest posting: %s', (line) => {
     expect(looksLikeScam('Software Engineer', `Build great things.\n${line}`)).toBe(false);
+  });
+
+  it('a package handler in a warehouse is a real job', () => {
+    expect(looksLikeScam('PACKAGE HANDLER 6:00 PM- 10:00 PM Shift', 'Load and unload trucks.')).toBe(false);
+    expect(looksLikeScam('Package forwarding agent', 'Work from home.')).toBe(true);
   });
 });
 

@@ -194,6 +194,11 @@ describe('cities, job types and internship terms', () => {
 
   it('job type filter', () => {
     expect(kindsOf(job({ title: 'Contract Recruiter' }))).toEqual(['contract']);
+    // Work on contracts is not work by contract, and a hot oven is no temp job.
+    expect(kindsOf(job({ title: 'Contract Specialist' }))).toEqual(['full']);
+    expect(kindsOf(job({ title: 'High-Temp Composites Engineer' }))).toEqual(['full']);
+    expect(kindsOf(job({ title: 'Cashier - Evenings - FT' }))).toEqual(['full']);
+    expect(jobType(job({ title: 'Seasonal Truck Driver' }))).toBe('Contract');
     expect(kindsOf(job({ title: 'Nurse PRN' }))).toEqual(['part']);
     expect(kindsOf(job({ level: 'intern' }))).toEqual(['intern']);
     expect(matches(job({}), { ...DEFAULT_FILTERS, kinds: ['part'] }, today)).toBe(false);

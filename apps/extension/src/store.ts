@@ -26,6 +26,15 @@ export const chromeKV: KV = {
   remove: (key) => chrome.storage.local.remove(key),
 };
 
+/** Emptied when Chrome closes. */
+export const sessionKV: KV = {
+  async get<T>(key: string) {
+    return (await chrome.storage.session.get(key))[key] as T | undefined;
+  },
+  set: (key, value) => chrome.storage.session.set({ [key]: value }),
+  remove: (key) => chrome.storage.session.remove(key),
+};
+
 export function memoryKV(seed: Record<string, unknown> = {}): KV & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = structuredClone(seed);
   return {
@@ -73,8 +82,12 @@ export interface Prefs {
   rememberAnswers: boolean;
   /** Sites (sites.ts fillSite) where a form is filled as soon as it opens. */
   autoFillSites: string[];
+  /** Which resume Fill attaches: one made for each job, or their own file. */
+  attachResume: 'made' | 'own';
+  /** Keep a copy of the answers on each form they send. */
+  saveSent: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true, autoFillSites: [] };
+export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true, autoFillSites: [], attachResume: 'made', saveSent: true };
 
 export interface ResumeResult {
   ok: boolean;
@@ -97,7 +110,7 @@ export interface Application {
   history: Array<{ status: ApplicationStatus; at: string; note?: string }>;
 }
 
-export const KEYS = { setup: 'setup', jobs: 'jobs', resumes: 'resumes', applications: 'applications', feed: 'feedMeta', prefs: 'prefs', remembered: 'remembered', places: 'places' } as const;
+export const KEYS = { setup: 'setup', jobs: 'jobs', resumes: 'resumes', applications: 'applications', feed: 'feedMeta', prefs: 'prefs', remembered: 'remembered', places: 'places', stories: 'stories', ownResume: 'ownResume', sent: 'sent' } as const;
 /** The toolbar popup's resume scan keeps its own resume and added keywords. */
 export const SCAN_KEYS = { resume: 'scanResume', adds: 'scanAdds' } as const;
 

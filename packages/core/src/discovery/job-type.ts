@@ -20,6 +20,31 @@ const wordsIn = (value: string): WorkType | null => {
 /** What a job board's own "employment type" field says: "PartTime", "fulltime_fixed_term", "Regular Full-Time". */
 export const typeFromField = (value: string | null | undefined): WorkType | null => (value ? wordsIn(value) : null);
 
+/** "Full-time MBA Program": the program, not the hours. */
+const PROGRAM = /\b(?:full|part)[-_ ]?time (?:mba|program|students?|faculty (?:recruit|develop))/gi;
+const SHIFT = '(?:[Dd]ays?|DAYS?|[Nn]ights?|NIGHTS?|[Ee]venings?|EVENINGS?|[Ww]eekends?|WEEKENDS?)';
+/** "Security Officer - Evenings - FT", "RN NICU PT Days", "Cashier (FT/PT)". Not "FT Worth". */
+const FT = new RegExp(String.raw`\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,)/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
+const PT = new RegExp(String.raw`\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|\bPT ${SHIFT}\b`);
+/** Full or part time as the title says it: "Ophthalmic Technician, Part-Time", "RN - PRN Nights". */
+export function typeFromTitle(title: string): WorkType | null {
+  const t = title.replace(PROGRAM, ' ');
+  const full = FULL.test(t) || FT.test(t);
+  // "PT" is also a physical therapist.
+  const part = PART.test(t) || (PT.test(t) && !/therap|rehab|\bPTA\b/i.test(t));
+  return full || part ? { full, part, contract: false } : null;
+}
+
+/** Someone who hires for, or works on, such jobs: "Recruiter, Seasonal Hiring", "Temporary Staffing Manager", "Temporary Structures Engineer". */
+const NOT_TEMPORARY = /\b(?:temporary|seasonal|temp) (?:(?:&|and) early|(?:staffing|labor|help|hiring|products?|merchand\w*|inventory|planner|buyer|decor|structures?|power|works|traffic|housing|exhibit\w*|protection|assistance|heat\w*|cooling|fenc\w*|controls?|services|employment|store manager|disability)\b)|\bpermanent contract\b/i;
+/** Work on contracts, not work by contract: "Contract Specialist", "Grant and Contract Administrator", "Contract Manufacturing Engineer". */
+const ABOUT_CONTRACTS =
+  /\bcontract (?:&|(?:and|or|specialist|manager|management|administrat\w+|admin|analyst|negotiat\w+|coordinator|officer|compliance|operations|associate|director|lead|supervisor|clerk|support|review\w*|pricing|billing|close-?out|logistics|law|manufactur\w+|sales|furniture|packag\w+|research|security|cleaning|drilling|services?|processor|development|lifecycle|performance|data|surety|glazing|flooring|interiors?|carpet|renewals?|execution|strategy|drafter|auditor|representative|advisor|liaison|planner|governance|oversight|monitor\w*|labor|staffing|vehicles?|food|dining|logistics|pharma\w*|assembly|rate|award|types?|change|formation|terms|language|database|systems?|intake|desk|team|department|model\w*|portfolio|exp\w*|instructors?)\b)|\b(?:government|govt|federal|grants?|sub|procurement|purchasing|commercial|vendor|supplier|customer|client|payer|payor|provider|managed care|union|labor|sales|legal|construction|defense|dod|gsa|it|service) (?:and |& )?contract\b/i;
+/** The job itself ends: "Avionics Technician (Contract)", "Seasonal Driver", "Temp Bellperson", "Contract Software Engineer". Not "High-Temp Composites". */
+const TEMPORARY =
+  /\btemporary\b|\bseasonal\b|\bfreelance\b|\b1099\b|\bcontract\b|\bindependent[- ]contractors?\b|\((?:[^)]*\W)?contractor(?:\W[^)]*)?\)|[-–—|,:/]\s*contractor\s*(?:$|[-–—|,(/])|(?<!\bgeneral )\bcontractor\W*$|\btemp[- ]to[- ](?:hire|perm\w*)\b|^\W*temp\b(?!erature| control| sensor)|(?<!\b(?:high|low|hi|room)[- ])\btemp\b(?=\.?\s*(?:$|[-–—|,(/)]|(?:hourly|pool|worker|position|role|assignment|staff|employee|help|co-?ops?|ft|pt|full|part)\b))|\bfixed[- ]term\b/i;
+export const isTemporary = (title: string): boolean => TEMPORARY.test(title) && !NOT_TEMPORARY.test(title) && !(ABOUT_CONTRACTS.test(title) && !/\b(?:temporary|seasonal|freelance|1099|fixed[- ]term|temp)\b|\(contract\)|\bcontract\W*$/i.test(title.replace(ABOUT_CONTRACTS, ' ')));
+
 /** "Job Type: Part-time", "Employment Status - PRN": a line that names the type. */
 const TYPE_LINE = /^[^\p{L}\n]{0,6}(?:job|employment|position|work|role|engagement|FLSA)[ /]*(?:types?|status|classification|category)\s*(?::|-|–|\n)\s*([^\n]{2,70})/gimu;
 /** "Schedule: Part-time (weekends)": hours, so only full and part are read from it ("Schedule: contract hours vary"). */

@@ -3,6 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { scanForm } from '@applypilot/core/apply/form-scan.ts';
+import nspell from 'nspell';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { findTypos } from '@applypilot/core/apply/spelling.ts';
 import { remember } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
@@ -19,6 +24,13 @@ import { boardFetch, nurseSetup } from './helpers.ts';
 const FORMS = resolve('../runner/tests/fixtures/forms');
 const SCRIPT = resolve('dist/content/filler.js');
 const JOB_URL = 'https://job-boards.greenhouse.io/denverhealth/jobs/101';
+
+/** The school on the made-up nurse's resume, as each mock form shows it. It gives no year, so none is filled. */
+const SCHOOLS = [['Community College of Denver', 'Associates']];
+const ADDED_SCHOOLS = [['Community College of Denver', "Associate's Degree", '', '']];
+/** The word list the extension carries, read here the way the background reads it. */
+const DICTIONARY = dirname(createRequire(import.meta.url).resolve('dictionary-en'));
+const speller = nspell(readFileSync(join(DICTIONARY, 'index.aff'), 'utf8'), readFileSync(join(DICTIONARY, 'index.dic'), 'utf8'));
 
 describe('form filler on mock forms', () => {
   let browser: Browser;
@@ -37,20 +49,22 @@ describe('form filler on mock forms', () => {
   afterAll(async () => browser?.close());
 
   /** Opens a mock form with the filler loaded; `payload` is what the background answers. */
-  async function open(form: string, payload: FillPayload): Promise<Page & { sent: unknown[] }> {
+  async function open(form: string, payload: FillPayload, tailored: unknown = null): Promise<Page & { sent: unknown[] }> {
     const page = (await browser.newPage()) as Page & { sent: unknown[] };
     page.sent = [];
     await page.exposeFunction('__apSent', (m: unknown) => void page.sent.push(m));
-    await page.addInitScript((p) => {
+    await page.exposeFunction('__apSpell', (texts: string[]) => texts.map((t) => findTypos(t, speller)));
+    await page.addInitScript(([p, made]) => {
       (window as unknown as { chrome: unknown }).chrome = {
         runtime: {
           sendMessage: async (m: { type: string }) => {
             (window as unknown as { __apSent: (m: unknown) => void }).__apSent(m);
-            return m.type === 'ap-fill' ? p : ['ap-following', 'ap-opened'].includes(m.type) ? null : { ok: true };
+            if (m.type === 'ap-spell') return (window as unknown as { __apSpell: (t: unknown) => unknown }).__apSpell((m as unknown as { texts: unknown }).texts);
+            return m.type === 'ap-fill' ? p : m.type === 'ap-tailor' ? made : ['ap-following', 'ap-opened'].includes(m.type) ? null : { ok: true };
           },
         },
       };
-    }, payload);
+    }, [payload, tailored] as const);
     const [file, query] = form.split('?');
     await page.goto(pathToFileURL(resolve(FORMS, file!)).href + (query ? `?${query}` : ''));
     await page.addScriptTag({ path: SCRIPT });
@@ -157,15 +171,61 @@ describe('form filler on mock forms', () => {
     expect(got).toEqual(
       jobs.map((j) => ({ title: j.title, company: j.company, month: j.start.split('-')[1] ?? '', year: j.start.split('-')[0], endYear: j.end === 'present' ? '' : j.end.split('-')[0], now: j.end === 'present', text: j.bullets.map((b) => b.text).join('\n') })),
     );
-    // Only the work section's Add was pressed, and the step was not sent on.
+    // Her school too, and the step was not sent on.
+    const school = await page.$$eval('#schools > div', (els) => els.map((e) => [e.querySelector<HTMLInputElement>('[id$="--schoolName"]')!.value, e.querySelector('[id$="--degree"]')!.textContent]));
+    expect(school).toEqual(SCHOOLS);
     expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({});
     // Again: no job twice.
     await page.getByRole('button', { name: 'Close' }).click();
     await fillButton(page).click();
     await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
     expect(await page.locator('#jobs > div').count()).toBe(jobs.length);
+    expect(await page.locator('#schools > div').count()).toBe(SCHOOLS.length);
     await page.close();
   });
+
+  /** Each past job and school as the form shows it. */
+  const entries = (page: Page) =>
+    page.evaluate(() => {
+      const v = (e: Element, q: string) => e.querySelector<HTMLInputElement>(q)!.value;
+      return {
+        jobs: [...document.querySelectorAll('#jobs .entry')].map((e) => [v(e, '.title'), v(e, '.company'), v(e, '.sm'), v(e, '.sy'), v(e, '.ey'), e.querySelector<HTMLInputElement>('.now')!.checked, v(e, '.why')]),
+        schools: [...document.querySelectorAll('#schools .entry')].map((e) => [v(e, '.school'), v(e, '.degree'), v(e, '.grad'), v(e, '.gpa')]),
+      };
+    });
+
+  it('adds each job and school of her resume with "Add another", word for word, and nothing twice', async () => {
+    const page = await open('add-another.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    const got = await entries(page);
+    expect(got.jobs).toEqual(
+      ready.config.master.experience.map((j) => [j.title, j.company, String(Number(j.start.split('-')[1] ?? '') || ''), j.start.split('-')[0], j.end === 'present' ? '' : j.end.split('-')[0], j.end === 'present', '']),
+    );
+    if (process.env['SCREENSHOTS']) await page.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'add-another.png'), fullPage: true });
+    expect(got.schools).toEqual(ADDED_SCHOOLS);
+    // References ask the same words about other people.
+    expect(await page.inputValue('#refs input')).toBe(''); // a reference's name is not hers
+    expect(await page.inputValue('#ref-title')).toBe('');
+    expect(await page.inputValue('#ref-company')).toBe('');
+    expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({});
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    expect(await entries(page)).toEqual(got);
+    await page.close();
+  }, 60_000);
+
+  it('leaves the jobs alone when one there is not on her resume', async () => {
+    const page = await open('add-another.html', ready);
+    await page.fill('#jobs .title', 'Lifeguard');
+    await fillButton(page).click();
+    await page.getByText(/Work experience has entries already/).waitFor({ timeout: 30_000 });
+    const got = await entries(page);
+    expect(got.jobs).toEqual([['Lifeguard', '', '', '', '', false, '']]);
+    expect(got.schools).toEqual(ADDED_SCHOOLS);
+    await page.close();
+  }, 30_000);
 
   it('fills every page of a long form as she presses its Next, and never presses Next or Submit', async () => {
     const page = await open('workday-pages.html', ready);
@@ -309,7 +369,8 @@ describe('form filler on mock forms', () => {
     await page.getByRole('button', { name: 'I submitted it' }).click();
     await expect.poll(() => page.getByText('Recorded as applied').count()).toBe(1);
     const opening = ['ap-following', 'ap-opened']; // asked on every form, before she presses anything
-    expect(page.sent.filter((m) => !opening.includes((m as { type: string }).type))).toEqual([{ type: 'ap-fill', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-applied', jobId: ready.job!.id }]);
+    // Since copies of sent answers are kept, pressing it also notes what is on the form.
+    expect(page.sent.filter((m) => !opening.includes((m as { type: string }).type))).toEqual([{ type: 'ap-fill', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-applied', jobId: ready.job!.id }, expect.objectContaining({ type: 'ap-sent', final: true })]);
     await page.close();
   });
 
@@ -550,6 +611,99 @@ describe('form filler on mock forms', () => {
     await withBox.close();
   });
 
+  const POSTED = resolve('tests/fixtures/posting-and-form.html');
+  /** A job that isn't in her list: no resume comes with the answers. */
+  const unlisted = (more: object = {}) => ({ ...ready, job: null, resume: null, coverLetter: null, ...more }) as typeof ready;
+  const OWN = { name: 'Maria Lopez RN.pdf', base64: Buffer.from('%PDF-1.4 her own file').toString('base64') };
+
+  it('makes a resume for the job from the posting on the form\'s own page, says which is attached, and swaps to her own on one press', async () => {
+    const page = await open(POSTED, unlisted({ own: OWN }), { name: 'Maria_Lopez_Resume.pdf', base64: ready.resume!.base64 });
+    await fillButton(page).click();
+    await page.getByText('Resume made for this job').waitFor();
+    expect(await page.locator('applypilot-filler [data-resume]').textContent()).toContain(': Night Nurse, Telemetry');
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    const asked = page.sent.find((m) => (m as { type: string }).type === 'ap-tailor') as { posting: { title: string; company: string; text: string } };
+    expect(asked.posting).toMatchObject({ title: 'Night Nurse, Telemetry', company: 'Harbor Clinic' });
+    expect(asked.posting.text).toContain('- Monitor cardiac rhythms');
+    expect(asked.posting.text).not.toMatch(/First Name|Subscribe|window\.x/); // the description, not the form or the page's scripts
+    await page.getByRole('button', { name: 'Use my own instead' }).click();
+    await page.getByText('Your own resume').waitFor();
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria Lopez RN.pdf');
+    expect(await page.inputValue('#first_name')).toBe('Maria');
+    await page.getByRole('button', { name: 'Use one made for this job' }).click();
+    await page.getByText('Resume made for this job').waitFor();
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    expect(page.sent.filter((m) => (m as { type: string }).type === 'ap-tailor')).toHaveLength(1); // built once
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
+  it('attaches her own file when she chose that, or when the page says nothing about the job, and never reads the posting for it', async () => {
+    const chosen = await open(POSTED, unlisted({ own: OWN, attach: 'own' }), { name: 'x.pdf', base64: ready.resume!.base64 });
+    await fillButton(chosen).click();
+    await chosen.getByText('Your own resume').waitFor();
+    expect(await chosen.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria Lopez RN.pdf');
+    expect(chosen.sent.some((m) => (m as { type: string }).type === 'ap-tailor')).toBe(false);
+    await chosen.close();
+    // A form alone, with no description of the job anywhere.
+    const bare = await open('greenhouse.html', unlisted({ own: OWN }));
+    await fillButton(bare).click();
+    await bare.getByText('Couldn’t read this job’s description here, so your own went in.').waitFor();
+    expect(await bare.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria Lopez RN.pdf');
+    expect(bare.sent.some((m) => (m as { type: string }).type === 'ap-tailor')).toBe(false);
+    await bare.close();
+    // And with no file of her own either, it says so and attaches nothing.
+    const none = await open('greenhouse.html', unlisted());
+    await fillButton(none).click();
+    await none.getByText(/^No resume to attach: this job’s description couldn’t be read here/).waitFor();
+    expect(await none.$eval('#resume', (i: HTMLInputElement) => i.files?.length)).toBe(0);
+    await none.close();
+  });
+
+  it('lets her pick her own file on the form when none is saved yet', async () => {
+    const page = await open(POSTED, unlisted(), { name: 'Maria_Lopez_Resume.pdf', base64: ready.resume!.base64 });
+    await fillButton(page).click();
+    await page.getByText('Resume made for this job').waitFor();
+    await page.locator('applypilot-filler input[type=file]').setInputFiles({ name: 'mine.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK her file') });
+    await page.getByText('Your own resume: mine.docx').waitFor();
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => [i.files?.[0]?.name, i.files?.[0]?.type])).toEqual(['mine.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+    expect(page.sent.find((m) => (m as { type: string }).type === 'ap-own-resume')).toMatchObject({ file: { name: 'mine.docx' } });
+    await page.close();
+  });
+
+  it('notes what is on the form when she presses its Submit, and not before, nor when she has that turned off', async () => {
+    const sentIn = (p: { sent: unknown[] }) => p.sent.filter((m) => (m as { type: string }).type === 'ap-sent') as Array<{ final: boolean; title: string; company: string; resume?: object; answers: Array<{ label: string; value: string }> }>;
+    const page = await open('greenhouse.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    await page.getByText('When you press Submit, a copy of your answers is saved on').waitFor();
+    await page.fill('#phone', '303-555-0199');
+    await page.waitForTimeout(400);
+    expect(sentIn(page)).toEqual([]);
+    await page.click('#submit_app');
+    await expect.poll(() => sentIn(page).length).toBe(1);
+    const [copy] = sentIn(page);
+    expect(copy).toMatchObject({ final: true, title: 'Registered Nurse - Telemetry', company: 'Denver Health', resume: { name: 'Maria_Lopez_Resume.pdf', made: true } });
+    const by = Object.fromEntries(copy!.answers.map((a) => [a.label, a.value]));
+    expect(by).toMatchObject({ 'First Name': 'Maria', Phone: '303-555-0199', 'Resume/CV': 'Maria_Lopez_Resume.pdf', 'Are you legally authorized to work in the United States?': 'Yes', 'How did you hear about this job?': '' });
+    await page.close();
+    const off = await open('greenhouse.html', { ...ready, saveSent: false });
+    await fillButton(off).click();
+    await off.getByText('Ready for your review').waitFor();
+    expect(await off.getByText(/a copy of your answers is saved/).count()).toBe(0);
+    await off.click('#submit_app');
+    await off.waitForTimeout(500);
+    expect(sentIn(off)).toEqual([]);
+    await off.close();
+    // A form she never pressed Fill on is none of ApplyPilot's business.
+    const untouched = await open('greenhouse.html', ready);
+    await untouched.fill('#first_name', 'Someone');
+    await untouched.click('#submit_app');
+    await untouched.waitForTimeout(500);
+    expect(sentIn(untouched)).toEqual([]);
+    await untouched.close();
+  });
+
   it('remembers what she answers after Fill by itself, and fills the same question next time', async () => {
     const page = await open('ashby-unknown.html', ready);
     await fillButton(page).click();
@@ -610,6 +764,19 @@ describe('form filler on mock forms', () => {
     await page.locator('#bug').fill('');
     await expect.poll(() => state('#bug')).toBe('you');
 
+    // One key goes to the next one that needs her, wherever the cursor is; with none left, to those to check.
+    expect(await page.getByText(/^(Alt|Option)\+N jumps to the next one\.$/).count()).toBe(1);
+    await page.locator('#fn').focus();
+    await page.keyboard.press('Alt+KeyN');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('bug');
+    await page.keyboard.type('Off by one');
+    await expect.poll(() => state('#bug')).toBe('filled');
+    await page.keyboard.press('Alt+KeyN');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('bees');
+    expect(await page.inputValue('#bug')).toBe('Off by one'); // the key typed nothing
+    await page.locator('#bug').fill('');
+    await expect.poll(() => state('#bug')).toBe('you');
+
     // "OK" is enough for one that is right, until the page changes it.
     await page.getByRole('button', { name: /^OK, this is right: Have you ever kept bees/ }).click();
     await expect.poll(() => state('#bees')).toBe('filled');
@@ -656,6 +823,35 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('points out spelling mistakes in what she wrote, fixes them only on her press, and takes "OK" for a word that is right', async () => {
+    const page = await open('unknown-question.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor();
+    const state = () => page.locator('#bug').getAttribute('data-applypilot-mark');
+    await page.locator('#bug').pressSequentially('I recieved a report that teh totals were off by one in Zorblatt.');
+    // Not while she is still typing.
+    await page.waitForTimeout(600);
+    expect(await state()).toBe('filled');
+    await page.locator('#yrs').focus();
+    await expect.poll(state).toBe('check');
+    await page.getByText('spelling: “recieved” → “received”, “teh” → “the”').waitFor();
+    expect(await page.inputValue('#bug')).toContain('recieved'); // nothing changed yet
+    await page.getByRole('button', { name: 'Fix spelling: Describe a bug you found recently' }).click();
+    expect(await page.inputValue('#bug')).toBe('I received a report that the totals were off by one in Zorblatt.');
+    await expect.poll(state).toBe('filled');
+    // Her names and email are never called mistakes.
+    expect(await page.getByText(/spelling:/).count()).toBe(0);
+
+    await page.locator('#bug').fill('The reciept showed the wrong date.');
+    await page.locator('#yrs').focus();
+    await page.getByText('spelling: “reciept” → “receipt”').waitFor();
+    await page.getByRole('button', { name: /^OK, this is right: Describe a bug/ }).click();
+    await expect.poll(state).toBe('filled');
+    expect(await page.inputValue('#bug')).toBe('The reciept showed the wrong date.');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
   it('keeps an answer when Next clears the page at once, optional ones too, and never private or repeated ones', async () => {
     const page = await open('greenhouse.html', ready);
     await ask(page, `<label for="k1">Favorite kind of hive</label><input id="k1">
@@ -675,6 +871,26 @@ describe('form filler on mock forms', () => {
     await page.evaluate(() => document.querySelector<HTMLElement>('#next')!.click());
     expect(keptIn(page).at(-1)).toEqual({ type: 'ap-remember', answers: [{ label: 'Favorite kind of hive', value: 'Top bars' }] });
     expect(JSON.stringify(keptIn(page))).not.toMatch(/Single|North High/);
+    await page.close();
+  });
+
+  it('offers her finished story on a "Tell us about a time" box, and types nothing until she taps', async () => {
+    const parts = { before: 'A patient was scared before surgery', hard: '', did: 'I sat with her and explained each step', after: 'She went in calm', learned: '' };
+    const stories = [{ topic: 'customer', line: '', at: '', scene: '', parts }, { topic: 'team', line: '', at: '', scene: '', parts: { ...parts, after: '' } }];
+    const page = await open('greenhouse.html', { ...ready, stories });
+    await ask(page, `<div><label for="k1">Tell us about a time when you helped a patient. *</label><textarea id="k1" required></textarea></div>
+      <div><label for="k2">Describe a time you worked on a team.</label><textarea id="k2"></textarea></div>`);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#k1')).toBe('');
+    // The team story still has a blank, so it is not offered.
+    expect(await page.locator('applypilot-suggest').count()).toBe(1);
+    const offer = page.getByRole('group', { name: 'Suggested answers: Tell us about a time when you helped a patient.' });
+    expect(await offer.getByRole('button').count()).toBe(2);
+    await offer.getByRole('button', { name: /\(medium\)/ }).click();
+    await expect.poll(() => page.inputValue('#k1')).toBe('A patient was scared before surgery. I sat with her and explained each step. She went in calm.');
+    expect(await page.inputValue('#k2')).toBe('');
+    expect(JSON.stringify(keptIn(page))).not.toContain('scared');
     await page.close();
   });
 

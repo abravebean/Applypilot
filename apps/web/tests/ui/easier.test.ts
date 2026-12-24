@@ -1,6 +1,5 @@
 /**
- * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, "new since your
- * last visit", folded filter groups; the job page's summary line and main actions; the resume check's sample
+ * Easier to use: the jobs list remembers the last search, quick filters, the page in the link, folded filter groups; the job page's summary line and main actions; the resume check's sample
  * button and step bar.
  */
 import type { Browser } from 'playwright';
@@ -98,20 +97,6 @@ describe('easier to use', () => {
     await clean();
   });
 
-  it('"new since your last visit" counts jobs posted after the previous visit, and filters to them', async () => {
-    const { page, clean } = await open(browser, '/');
-    // A previous visit long ago (and quiet for hours since), so this visit starts a new one.
-    await page.evaluate(() => localStorage.setItem('ap.visit.v1', JSON.stringify({ prev: null, cur: Date.parse('2000-01-01'), seen: Date.parse('2000-01-01') })));
-    await page.reload();
-    const total = await listReady(page);
-    const chip = page.locator('[data-quick=new]');
-    expect(await chip.textContent()).toMatch(/new since your last visit/);
-    await chip.click();
-    await expect.poll(() => chip.getAttribute('aria-pressed')).toBe('true');
-    expect(Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''))).toBeLessThanOrEqual(total);
-    await clean();
-  });
-
   it('job page: a summary line, Apply as the main button, resume check next to it', async () => {
     const { page, clean } = await open(browser, '/?q=warehouse');
     await listReady(page);
@@ -155,6 +140,47 @@ describe('easier to use', () => {
     await page.click('[data-quick=unhide]');
     await expect.poll(() => page.locator('.row-link.viewed').count()).toBeGreaterThan(0);
     await clean();
+  });
+
+  it('a saved search opens on its new jobs, from the row or from a reminder', async () => {
+    for (const device of ['desktop', 'phone'] as const) {
+      const { page, clean } = await open(browser, '/?q=nurse', device);
+      const all = await listReady(page);
+      await page.click('[data-quick=save]');
+      const chip = page.locator('#searches [data-search]');
+      await chip.waitFor();
+      expect(await chip.textContent()).not.toContain('new');
+      // As if three of them were listed since it was last opened, later the same day.
+      const back = () => page.evaluate(() => {
+        for (const k of Object.keys(localStorage)) {
+          const v = JSON.parse(localStorage.getItem(k)!);
+          if (Array.isArray(v) && v[0]?.query) localStorage.setItem(k, JSON.stringify(v.map((s) => ({ ...s, had: s.had.slice(3) }))));
+        }
+      });
+      const shown = async () => Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
+      await back();
+      await page.goto(`${base()}/?new=1`);
+      await listReady(page);
+      const fresh = await shown();
+      expect([fresh, all > 3]).toEqual([3, true]);
+      expect(new URL(page.url()).searchParams.get('q')).toBe('nurse');
+      expect(await page.locator('#new-jobs').textContent()).toContain('new in this search');
+      await page.click('[data-new]');
+      await expect.poll(shown).toBe(all);
+      // Opened once, nothing is new any more.
+      await page.goto(`${base()}/?new=1`);
+      await listReady(page);
+      expect(await shown()).toBe(all);
+      expect(await page.locator('.step-bar').first().textContent()).toContain('No new jobs');
+      // The reminder: two calendars to pick from, and a real file for the phone's own.
+      await page.click('[data-remind]');
+      expect(await page.locator('#remind a').count()).toBe(2);
+      const ics = await page.request.get(new URL((await page.locator('#remind a[href$=".ics"]').getAttribute('href'))!, page.url()).href);
+      expect(await ics.text()).toContain('RRULE:FREQ=DAILY');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.screenshot({ path: `/tmp/remind-${device}.png` });
+      await clean();
+    }
   });
 
   it('Visa & degree filter goes in the link and shows a chip', async () => {

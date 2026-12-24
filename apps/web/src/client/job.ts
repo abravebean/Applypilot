@@ -8,19 +8,24 @@ import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
-import { appliedIn, stepOf } from '../apply-list.ts';
+import { appliedIn, restOf, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
+import { reportHtml, setupReport } from './report.ts';
+import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { personsDay, referralNote } from '../follow-up.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
+import { scamSign, warnsOfFakes } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
+import type { StoryLength } from '@applypilot/core/tailoring/story.ts';
+import type { Lengths } from '@applypilot/core/tailoring/why-here.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
-const { base, day, ext } = boot();
+const { base, day, ext, report } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -29,7 +34,7 @@ type Detail = Job & { locations: string[]; description: string; url: string; ats
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
 /** `text` is what the person sees (their edits included); `made` is the text the current PDF was made from. */
-type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer, edits included; null when nothing on the resume fits. */ why: string | null };
+type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer in each length, edits included, and the one shown; null when nothing on the resume fits. */ why: (Lengths & { shown: StoryLength }) | null };
 let tailorProblems: string[] = [];
 let tailorError = '';
 
@@ -52,6 +57,7 @@ function kitBox(d: Detail): string {
   const has = !!getResume();
   return `<section class="card kit" id="kit" aria-labelledby="kit-h"${kitOpen ? '' : ' hidden'}><h2 id="kit-h" tabindex="-1">Your apply kit</h2>
 <div class="kit-part"${has ? ' id="tailor-out" aria-live="polite"' : ''}>${has ? '' : `<p class="small"><a href="${base}resume/">Add my resume</a> to get a resume and cover letter made for this job.</p>`}</div>
+<div class="kit-part" id="kit-story"></div>
 <div class="kit-part" id="kit-answers">${answersHtml()}</div>
 <p class="kit-go"><a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Open the application ↗</a></p></section>`;
 }
@@ -72,6 +78,7 @@ function openKit(d: Detail, focus: boolean) {
     kit.scrollIntoView({ behavior: 'smooth', block: 'start' });
     root.querySelector<HTMLElement>('#kit-h')!.focus({ preventScroll: true });
   }
+  mountStory(root.querySelector<HTMLElement>('#kit-story')!, base, d);
   if (getResume()) void tailor(d);
 }
 
@@ -101,7 +108,7 @@ async function tailor(d: Detail) {
       const url = res.pdf ? pdfUrl(res.pdf) : '';
       // Only a resume that passed every check gets a letter: the letter is built from its lines.
       const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company, description: d.description ?? '' }, renderCoverLetterPdf) : null;
-      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone, why: cl.why } : null;
+      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone, why: cl.why && { ...cl.why, shown: 'medium' as const } } : null;
       tailored = { out: res, url, file: resumeFileName(stored.master.contact.name), letter };
     }
   } catch {
@@ -163,7 +170,16 @@ function wireLetter() {
     a.click();
   });
   const why = root.querySelector<HTMLTextAreaElement>('#why-text');
-  why?.addEventListener('input', () => (letter.why = why.value));
+  const said = letter.why;
+  if (why && said) {
+    why.addEventListener('input', () => (said[said.shown] = why.value));
+    for (const b of root.querySelectorAll<HTMLElement>('#why-lengths [data-length]'))
+      b.addEventListener('click', () => {
+        said.shown = b.dataset['length'] as StoryLength;
+        why.value = said[said.shown] ?? '';
+        for (const x of root.querySelectorAll<HTMLElement>('#why-lengths [data-length]')) x.setAttribute('aria-pressed', String(x === b));
+      });
+  }
   const whyCopy = root.querySelector<HTMLButtonElement>('#why-copy');
   if (why) whyCopy?.addEventListener('click', () => void copyFrom(whyCopy, why.value, () => why.select()));
   const copy = root.querySelector<HTMLButtonElement>('#letter-copy');
@@ -179,7 +195,7 @@ function wireLetter() {
 function whyHtml(l: Letter): string {
   const h = '<h3 class="kit-h" id="why-h">Why do you want to work here?</h3>';
   if (l.why === null) return `${h}<p class="muted small">Your resume and this posting share too little to write this one from. Say it in your own words.</p>`;
-  return `${h}<textarea id="why-text" class="letter" rows="6" spellcheck="true" aria-labelledby="why-h">${esc(l.why)}</textarea>
+  return `${h}<div id="why-lengths">${lengthChips(l.why.shown, l.why.long ? undefined : ['short', 'medium'])}</div><textarea id="why-text" class="letter" rows="6" spellcheck="true" aria-labelledby="why-h">${esc(l.why[l.why.shown] ?? '')}</textarea>
 <div class="row-btns"><button class="btn solid" type="button" id="why-copy">Copy answer</button></div>
 <p class="muted small">Made from your resume and this posting. Add one thing you like about them.</p>`;
 }
@@ -206,13 +222,16 @@ function extensionBox(d: Detail): string {
   // Once the extension is in the Chrome Web Store, EXTENSION_URL at build time adds an "Add to Chrome" link.
   const add = ext ? ` <a class="btn ghost sm" href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome, free</a>` : '';
   const from = extensionFills(d.url);
+  // Going through saved jobs one by one: the extension is told which come next, so the form can open the next one.
+  const rest = restOf(getApplyList(), id);
   if (!from)
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
 <p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It can also fill the company’s form from your answers, for you to check and submit. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
 <div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>${from === 'popup' ? `
 <p class="small">On the company’s page, press the Fill button if you see it. If not, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
-<button class="btn solid" type="button" data-applypilot-fill="${esc(id)}">Fill with extension</button>
+<button class="btn solid" type="button" data-applypilot-fill="${esc(id)}"${rest.length ? ` data-applypilot-next="${esc(rest.join(','))}"` : ''}>Fill with extension</button>${rest.length ? `
+<p class="small muted">After you submit, press “I submitted it, next job” on the form. Your next saved job opens there.</p>` : ''}
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
 <div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
 }
@@ -223,6 +242,15 @@ function showExtension() {
   for (const el of root.querySelectorAll<HTMLElement>('[data-ext-hint]')) el.hidden = on;
 }
 document.addEventListener('applypilot-extension', showExtension);
+// The extension says this job was recorded as submitted on the company's form: My jobs and the list say so too.
+document.addEventListener('applypilot-applied', () => {
+  if (document.documentElement.dataset['applypilotApplied'] !== id || !shown) return;
+  const now = getTracked()[id];
+  if ((!now || now.state === 'saved') && !setTracked(id, trackedAs(shown, 'applied', now))) return;
+  drawTrack(id);
+  const list = getApplyList();
+  if (list && stepOf(list, id)) setApplyList(appliedIn(list, id));
+});
 
 function resumeFacts(): ResumeFacts | undefined {
   const r = getResume()?.master;
@@ -317,6 +345,19 @@ ${people ? `<p class="small prep-real"><a href="${esc(people)}" target="_blank" 
 const monthDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** Before they apply: earlier applications at this company from My jobs, so nobody sends the same one twice by accident. */
+/**
+ * What to check before sharing details or money, in the posting's own terms. Never an accusation: the first says what
+ * the posting asks for, the second passes on the company's own warning about people who pretend to be it.
+ */
+function checkHtml(d: Detail): string {
+  const sign = scamSign(d.title, d.description);
+  const fakes = sign ? null : warnsOfFakes(d.description);
+  if (sign) return `<p class="before small check-first" id="check-first"><strong>Worth checking first.</strong> ${esc(sign.says)} ${esc(sign.check)}</p>\n`;
+  if (!fakes) return '';
+  const from = fakes.from.map((x) => `@${x}`).join(' or ');
+  return `<p class="before small check-first" id="check-first"><strong>Check who contacts you.</strong> ${esc(d.company)} warns that scammers pretend to be its recruiters.${from ? ` It says its real emails come from ${esc(from)}.` : ''}</p>\n`;
+}
+
 function beforeHtml(d: Detail): string {
   const { same, others } = appliedBefore(getTracked(), d);
   const link = (t: Tracked) => `<a href="${base}${t.job.own ? 'saved/' : `job/?id=${encodeURIComponent(t.job.id)}`}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
@@ -436,7 +477,7 @@ function render(d: Detail) {
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
-${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${beforeHtml(d)}
+${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
@@ -446,11 +487,11 @@ ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This jo
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
 ${kitBox(d)}
-<p class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
+<div class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
-<details class="report"><summary class="linkish">Report this job</summary><span class="report-in"><label class="sr" for="report-why">What's wrong?</label><select id="report-why"><option value="scam">Looks like a scam</option><option value="closed">It's closed</option><option value="pay">Wrong pay or details</option><option value="other">Something else</option></select><a class="btn ghost sm" id="report-go" href="${base}feedback/?job=${encodeURIComponent(d.id)}&reason=scam">Report</a></span></details>
-${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</p>
+${reportHtml()}
+${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</div>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
@@ -474,7 +515,7 @@ ${checksBox(d)}
 ${atsBox(d)}
 ${keywordsBox(d)}
 ${extensionBox(d)}
-<p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <a href="${base}bot/#removal">Report it</a>.</p>
+<p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
 </aside></div>`;
   showExtension();
   // Back to the list goes back in history when we came from it, so its page and filters are kept.
@@ -489,8 +530,7 @@ ${extensionBox(d)}
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy-answer]');
     if (b) void copyFrom(b, b.dataset['copyAnswer']!);
   });
-  const why = root.querySelector<HTMLSelectElement>('#report-why');
-  why?.addEventListener('change', () => root.querySelector<HTMLAnchorElement>('#report-go')!.href = `${base}feedback/?job=${encodeURIComponent(d.id)}&reason=${why.value}`);
+  setupReport(root, d, base, report ?? '');
   root.querySelector('[data-hide-company]')?.addEventListener('click', (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const hidden = getHiddenCompanies();

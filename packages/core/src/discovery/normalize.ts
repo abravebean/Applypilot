@@ -188,10 +188,10 @@ export function locationKey(locations: string[], fit: LocationFit, metro: MetroC
 // ------------------------------------------------------------------ experience
 
 const NUMBER_WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
 };
 
-const YEARS_NUMBER = String.raw`(?<!\d\.)\d{1,2}(?:\.\d)?|one|two|three|four|five|six|seven|eight|nine|ten`;
+const YEARS_NUMBER = String.raw`(?<!\d\.)\d{1,2}(?:\.\d)?|zero|one|two|three|four|five|six|seven|eight|nine|ten`;
 const YEARS = new RegExp(
   String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+ or more|\+|plus|or more)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\b\.?)(?![a-z])[^.\n]{0,60}?\bexperience`,
   'gi',
@@ -201,7 +201,7 @@ const YEARS = new RegExp(
  * Only as an ask (`YEARS_ASKED`), since a posting also says "4 years in a row" and "after 5 years of service".
  */
 const YEARS_OF_WORK = new RegExp(
-  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\.?)['’]?(?:\s*\([^)\n]{1,30}\))?(?:\s+or\s+\d{1,2}\+?\s*years?\s*\([^)\n]{1,30}\))?\s+(?!of (?:driving|age|service|employment|tenure|growth|operations?|history|success\b|innovation|excellence|college|school|education|study)\b|in (?:a row|business|operation|the (?:industry|making|past|future|us)\b|existence|length|duration|total|service|our|college|school)\b|with (?:us|the company|our)\b|(?:running|starting|ending|beginning|including|following|depending|pending)\b)(?:of|in|as|with|post[- ](?:under|college|bacc|bach|mba|licens|residen|qualif|certif|doc|grad)[a-z]*|[a-z]{3,}ing)\b`,
+  String.raw`\b(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?|yrs?\.?)['’]?(?:\s*\([^)\n]{1,30}\))?(?:\s+or\s+\d{1,2}\+?\s*years?\s*\([^)\n]{1,30}\))?\s+(?!of (?:driving|age|service|employment|tenure|growth|operations?|history|success\b|innovation|excellence|college|school|education|study|(?:your |full-time )?(?:under)?graduate (?:stud\w+|school|course\w*|degree|education|program)|university (?:stud\w+|education|course\w*)|post-?secondary|high school|coursework|studies)\b|in (?:a row|business|operation|the (?:industry|making|past|future|us)\b|existence|length|duration|total|service|our|college|school)\b|with (?:us|the company|our)\b|(?:running|starting|ending|beginning|including|following|depending|pending)\b)(?:of|in|as|with|post[- ](?:under|college|bacc|bach|mba|licens|residen|qualif|certif|doc|grad)[a-z]*|[a-z]{3,}ing)\b`,
   'gi',
 );
 /** "Experience: 4+ years", "Years of Experience: 5+", "Experience Level - 3 to 5 years". */
@@ -218,6 +218,10 @@ const YEARS_AFTER = new RegExp(
 const YEARS_ASKED = /(?:^|[\n(])[\s\-•*·▪●◦–—]*(?:[\w'’&/ -]{1,40}:\s*)?(?:about |approximately |typically |around )?$|\b(?:you|you['’]ve(?: spent)?|have|has|having|bring|minimum(?: of)?|min\.?|at least|with|requires?|required|must|tenure|proven|someone)\b[^.\n;]{0,25}$/i;
 /** The employer's own years ("our team has 10 years of experience"), or children's ages. */
 const NOT_THE_PERSON = /\bI (?:spent|have|had)\b|\bhas spent\b|\b(?:we|we['’]ve|our)\b(?!.*\b(?:look|seek|requir|need|want|ask|expect|hir|you\b|candidate|applicant|someone|join))|\b(?:ages?|aged|children|after|within|next|past|last|every|for (?:over|more than|nearly|almost))\b[^.\n;,]{0,20}$/i;
+/** A most, not a least: "must have fewer than two years of full-time work". */
+const AT_MOST = /(?<!\bno )(?<!\bnot )\b(?:fewer|less) than\s*$|\bno more than\s*$|\bmaximum(?: of)?\s*$|\bnot (?:to )?exceed(?:ing)?\s*$/i;
+/** An aside about something else that is nice to have: "2+ years with HVAC (commercial preferred)". Not "(preferred)" itself. */
+const NICE_ASIDE = /\((?!\s*(?:strongly |highly |but )?(?:preferred|desired))[^()\n]{8,}?\b(?:a plus|preferred|desired)\b[^()\n]*\)/gi;
 /** "With over 11 years of experience, Acme grows…": the company talking about itself. */
 const COMPANY_AGE = /(?:^|[.!?\n]\s*)With (?:over |more than |nearly |almost |about )?$/;
 /** Highest first: "Master's or PhD" beside one amount is about the lower of the two, read last. */
@@ -244,6 +248,7 @@ export function extractYearsRequired(text: string): number | null {
   const byDegree: Array<{ n: number; degree: string }> = [];
   const read = (part: string) => {
     if (!/y(?:ea)?r/i.test(part)) return; // most lines, and the three patterns below are slow
+    part = part.replace(NICE_ASIDE, (aside) => (/\d|\b(?:years?|yrs?)\b/i.test(aside) ? aside : ' '));
     const found = new Map<number, { n: number; end: number }>();
     for (const re of [YEARS, YEARS_OF_WORK, YEARS_AFTER]) {
       for (const m of part.matchAll(re)) {
@@ -255,7 +260,8 @@ export function extractYearsRequired(text: string): number | null {
         const before = /[^.\n;,]*$/.exec(lead)![0];
         const rest = part.slice(m.index + m[0].length, m.index + m[0].length + 60);
         const after = /^[^.\n;,]*/.exec(rest)![0];
-        if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after) || NOT_THE_PERSON.test(before)) continue;
+        // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
+        if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:--|[–—(])\s*ideally\b.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before)) continue;
         if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
         // "many having 10+ years of experience with us": the people who work there.
         if (/^(?: experience)? (?:with|at) (?:us|our (?:company|team|dealership|organization))\b/i.test(rest)) continue;

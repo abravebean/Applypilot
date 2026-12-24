@@ -10,8 +10,9 @@ import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
 import { MAX_MINUTES } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { isTemporary, typeFromTitle } from '@applypilot/core/discovery/job-type.ts';
 import type { OtherPeriod } from '@applypilot/core/discovery/pay-other.ts';
-import { NO_SPONSORSHIP, requiredDegree } from '@applypilot/core/ranking/blockers.ts';
+import { requiredDegree, visaSponsorship } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 
@@ -55,10 +56,10 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432 } as const;
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
-/** livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
+/** checkFirst, bit 25: the posting asks for something worth checking before sharing details or money (core `discovery/scam-signs.ts`). livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
 const MINUTES_SHIFT = 19;
 export const minutesFlag = (minutes: number): number => Math.min(MAX_MINUTES, minutes) << MINUTES_SHIFT;
 export const minutesToApply = (j: { flags?: number }): number => ((j.flags ?? 0) >> MINUTES_SHIFT) & MAX_MINUTES;
@@ -78,8 +79,8 @@ export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & F
 export function postingFlags(text: string): number {
   let f = 0;
   const t = text.replace(/\s+/g, ' ');
-  if (NO_SPONSORSHIP.test(t)) f |= FLAG.noSponsor;
-  else if (/\b(visa|h-?1b|immigration) sponsorship (is )?(available|provided|offered)|\bsponsorship available\b|\b(will|we|can) sponsor (an? |your |the |work |employment )*(visas?|h-?1b|green cards?|immigration|(qualified |right )?(candidates?|applicants?|person))\b|\bopen to sponsor/i.test(t)) f |= FLAG.sponsors;
+  const visa = visaSponsorship(text);
+  if (visa) f |= visa === 'no' ? FLAG.noSponsor : FLAG.sponsors;
   if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
   const lv = requiredDegree(classifyLines(text));
   if (lv) f |= lv << DEGREE_SHIFT;
@@ -806,12 +807,11 @@ const readKinds = (j: KindFacts): Kind[] => {
 /** What the title says, with what the posting says (flags). A title's "Part-time" outranks a text that names both. */
 const typeOf = (j: KindFacts) => {
   const fl = j.flags ?? 0;
-  const part = /\b(part[- ]time|prn|per diem)\b/i.test(j.title);
-  const full = /\bfull[- ]time\b/i.test(j.title);
+  const said = typeFromTitle(j.title);
   return {
-    part: part || (!full && (fl & FLAG.partTime) !== 0),
-    full: full || (!part && (fl & FLAG.fullTime) !== 0),
-    contract: /\b(contract(or)?|temporary|temp|freelance|1099|seasonal)\b/i.test(j.title) || (fl & FLAG.contract) !== 0,
+    part: said?.part || (!said?.full && (fl & FLAG.partTime) !== 0),
+    full: said?.full || (!said?.part && (fl & FLAG.fullTime) !== 0),
+    contract: isTemporary(j.title) || (fl & FLAG.contract) !== 0,
   };
 };
 type Spots = ReadonlyMap<string, Spot>;

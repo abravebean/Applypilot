@@ -2,6 +2,8 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import type { SavedSearch } from '../alerts.ts';
+import { readStories, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import { readAnswers, type SavedAnswer } from '../answers.ts';
 import { readApplyList, type ApplyList } from '../apply-list.ts';
 import { dueStep, personsDay } from '../follow-up.ts';
@@ -10,7 +12,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -133,22 +135,27 @@ export const setHiddenCompanies = (c: string[]) => write(KEYS.hidden, [...new Se
 /** Jobs the visitor marked "Not for me" (newest last, capped). */
 export const getHiddenJobs = (): string[] => read<string[]>(KEYS.hiddenJobs) ?? [];
 export const setHiddenJobs = (ids: string[]) => write(KEYS.hiddenJobs, [...new Set(ids)].slice(-3000));
+/** Resume check fixes the person skipped (`tipKey`), so the next ones show instead. */
+export const getTipsOff = (): string[] => read<string[]>(KEYS.tipsOff) ?? [];
+export const setTipsOff = (t: string[]) => write(KEYS.tipsOff, [...new Set(t)].slice(-100));
+
 /** Kinds of job (roleOf) the visitor doesn't want to see. */
 export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
 export const setHiddenRoles = (r: string[]) => write(KEYS.hiddenRoles, [...new Set(r)].slice(-300));
 
-/** Saved searches: a name, the list's URL query, and the day it was last opened (for "N new"). */
-export interface SavedSearch {
-  name: string;
-  query: string;
-  seen: string;
-}
 export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
 export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
 
 /** The usual form answers, as the person typed them (My answers page). */
 export const getAnswers = (): SavedAnswer[] => readAnswers(read(KEYS.answers));
 export const setAnswers = (a: SavedAnswer[]) => write(KEYS.answers, a);
+/** Their “Tell us about a time when…” stories, in their own words, one per question. */
+export const getStories = (): SavedStory[] => readStories(read(KEYS.stories));
+export const setStories = (s: SavedStory[]) => write(KEYS.stories, s);
+
+/** What the phone's Fill bookmark is made from, as typed on /phone/ (phone/setup.ts checks it). */
+export const getPhone = (): unknown => read(KEYS.phone);
+export const setPhone = (p: unknown) => write(KEYS.phone, p);
 
 /** The saved jobs being gone through one by one: this tab only, gone when it closes. */
 const APPLY_LIST = 'ap.apply-list.v1';
@@ -176,7 +183,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words'].includes(k)) out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words', 'tipsOff'].includes(k)) out[k] = read(key);
   return out;
 }
 /**
@@ -214,7 +221,9 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   if (Array.isArray(d['hiddenRoles'])) setHiddenRoles([...getHiddenRoles(), ...(d['hiddenRoles'] as unknown[]).filter((x): x is string => typeof x === 'string' && x.length <= 60)]);
   // Answers here now win over the backup's; it only adds the ones missing.
   if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
-  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
+  if (d['phone'] && typeof d['phone'] === 'object' && !getPhone()) setPhone(d['phone']);
+  if (Array.isArray(d['stories'])) setStories(readStories([...getStories(), ...(d['stories'] as unknown[])]));
+  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? ''), ...(Array.isArray(s.had) ? { had: s.had.filter((x) => typeof x === 'string').slice(0, 500) } : {}) })));
   return { restored, kept, resume };
 }
 
@@ -241,7 +250,7 @@ export function showDue(day: string) {
   if (n) link.insertAdjacentHTML('beforeend', ` <span class="n due">${n}<span class="sr"> to do now</span></span>`);
 }
 
-export function boot(): { base: string; day: string; ext?: string; google?: string } {
+export function boot(): { base: string; day: string; ext?: string; google?: string; report?: string } {
   // The page's file is the same for everyone; someone with a resume saved here is not asked to add one.
   if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {

@@ -12,6 +12,8 @@ import type { TailoredResume } from './types.ts';
 
 const MAX_TERMS = 3;
 const MAX_LINES = 2;
+/** The long version tells about this many lines. */
+const LONG_LINES = 4;
 const LONGEST_LINE = 260;
 const LONGEST_ABOUT = 150;
 /** Fewer words than this say little ("Chart in Epic"). */
@@ -50,13 +52,28 @@ const PAST = /^(?:\w{2,}ed|led|built|ran|wrote|made|kept|took|taught|sold|won|gr
 const NOW = /^(?:manage|develop|maintain|provide|assist|perform|create|prepare|ensure|coordinate|conduct|operate|write|teach|oversee|collaborate|deliver|analyze|investigate|execute|implement|supervise|organize|communicate|serve|resolve|identify|verify|diagnose|install|administer|assemble)$/i;
 
 /** "I cared for 4 patients": the line said in the first person, or null when it doesn't start with a plain verb. */
-function firstPerson(line: string): string | null {
+export function firstPerson(line: string): string | null {
   const [first = '', second = ''] = line.split(' ');
   const verb = /^[a-z]+ly$/i.test(first) ? second : first;
+  // "Trained by the lead": done to them, so "I trained by" would be wrong.
+  if (/^by$/i.test(verb === first ? second : (line.split(' ')[2] ?? ''))) return null;
   if (!/^[a-z]+$/i.test(verb) || NOT_DONE.test(verb) || !(PAST.test(verb) || NOW.test(verb))) return null;
   // "LED lighting" and other names in capitals are no verb.
   if (first.length > 1 && first === first.toUpperCase()) return null;
   return `I ${first[0]!.toLowerCase()}${line.slice(1)}`;
+}
+
+/**
+ * The line says the person did not do it: "no experience with SQL", "plan to learn Python", "developers who wrote Selenium
+ * suites", "SQL (learning)". Such a line is no proof of the skill, so the answer never claims it.
+ */
+const NOT_MINE_BEFORE =
+  /\b(?:no|not|never|without|lack(?:s|ed|ing)?|unfamiliar|yet to|plan(?:s|ned|ning)? to|want(?:s|ed|ing)? to|hop(?:e|es|ed|ing) to|eager to|looking to|aim(?:s|ed|ing)? to|will|learning|who|whom|whose)\b[^.;]*$|\bwhile (?:the )?(?:developers?|engineers?|others|team|they|colleagues|vendors?)\b[^.;]*$/i;
+const NOT_MINE_AFTER = /^\s*[(:–-]?\s*(?:none|not yet|learning|in progress|no experience|beginner)\b/i;
+function claims(line: string, term: string): boolean {
+  const at = line.toLowerCase().indexOf(term.toLowerCase());
+  if (at < 0) return !NOT_MINE_BEFORE.test(line);
+  return !NOT_MINE_BEFORE.test(line.slice(0, at)) && !NOT_MINE_AFTER.test(line.slice(at + term.length));
 }
 
 interface Line {
@@ -122,7 +139,17 @@ function sameWork(mine: string, theirs: string): boolean {
 
 const list = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
-export function writeWhyHere(resume: TailoredResume, job: LetterJob): string | null {
+/** One answer in three lengths, each made of the same facts. A length that would say the same as a shorter one is left out. */
+export interface Lengths {
+  short: string;
+  medium: string;
+  long?: string;
+}
+
+export const writeWhyHere = (resume: TailoredResume, job: LetterJob): string | null => writeWhyHereLengths(resume, job)?.medium ?? null;
+
+/** Short: what they do and what matches. Medium: with the one or two lines that show it. Long: with up to four. */
+export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Lengths | null {
   const name = saidCompany(job.company);
   const role = roleName(job.title);
   const description = job.description ?? '';
@@ -137,7 +164,7 @@ export function writeWhyHere(resume: TailoredResume, job: LetterJob): string | n
       .map((b) => squash(b.text))
       .filter((text) => text.split(' ').length >= FEW_WORDS && text.length <= LONGEST_LINE)
       .map((text) => {
-        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '') : [];
+        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '' && claims(text, t)) : [];
         return { text, title: r.title, where: r.where, terms: shows.filter((t) => !inTitle(t)), ofTitle: shows.some((t) => inTitle(t) && !A_PERSON.test(t)) };
       }),
   );
@@ -172,5 +199,14 @@ export function writeWhyHere(resume: TailoredResume, job: LetterJob): string | n
   const does = whichDoes(name, job);
   const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
   const open = !name || UNNAMED.test(name) ? `I’d like this job because ${match}.` : does ? `I’d like to work at ${name}, ${does}. ${cap(match)}.` : `I’d like to work at ${name} because ${match}.`;
-  return [open, ...picked.map((l, i) => sayLine(l, picked[i - 1]))].join(' ');
+  const tell = (all: readonly Line[]) => [open, ...all.map((l, i) => sayLine(l, all[i - 1]))].join(' ');
+  const medium = tell(picked);
+  // More lines that show something the posting asks for, each next to the others from the same job.
+  const more = lines
+    .filter((l) => !picked.includes(l) && (l.terms.length || l.ofTitle) && firstPerson(l.text))
+    .sort((a, b) => b.terms.length - a.terms.length)
+    .slice(0, LONG_LINES - picked.length);
+  const places = [...new Set([...picked, ...more].map((l) => l.where))];
+  const long = tell(places.flatMap((w) => [...picked, ...more].filter((l) => l.where === w)));
+  return { short: open, medium, ...(more.length ? { long } : {}) };
 }

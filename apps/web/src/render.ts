@@ -26,8 +26,8 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
 /** Companies on the companies page before "Show more": the page held all 28,000 at once, 5 MB that froze a phone. */
 export const COMPANIES_AT_ONCE = 200;
 /** A row of the companies page. */
-export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string): string =>
-  `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
+export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string, href = companyUrl(base, name)): string =>
+  `<li><a href="${esc(href)}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
 
 /** Said wherever a time is shown. */
 export const TIME_NOTE = 'Our estimate, from the questions this form requires and with your resume ready';
@@ -41,7 +41,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   // Found by a skill the posting asks for, not by its title: say which, so the result makes sense.
   const why = asks.length ? `<span class="asks">Asks for ${esc(asks.slice(0, 2).join(', '))}</span>` : '';
   // What a visitor should know before opening it, in the posting's own terms.
-  const catches = [(j.flags ?? 0) & FLAG.ifWon ? ['Starts if a contract is won', 'The posting says this job depends on a contract the company hasn\u2019t won yet'] : null, (j.flags ?? 0) & FLAG.commission ? ['Commission only', 'The posting says pay is all commission'] : null, (j.flags ?? 0) & FLAG.notAllBase ? ['Not all base pay', 'The posting says this is what you could make in all, not the base pay'] : null, (j.flags ?? 0) & FLAG.unnamed ? ['Employer not named', 'A recruiter or job site posted this for a company it doesn\u2019t name'] : null]
+  const catches = [(j.flags ?? 0) & FLAG.checkFirst ? ['Worth checking first', 'The posting asks for something to check before you share details or money. The job page says what'] : null, (j.flags ?? 0) & FLAG.ifWon ? ['Starts if a contract is won', 'The posting says this job depends on a contract the company hasn\u2019t won yet'] : null, (j.flags ?? 0) & FLAG.commission ? ['Commission only', 'The posting says pay is all commission'] : null, (j.flags ?? 0) & FLAG.notAllBase ? ['Not all base pay', 'The posting says this is what you could make in all, not the base pay'] : null, (j.flags ?? 0) & FLAG.unnamed ? ['Employer not named', 'A recruiter or job site posted this for a company it doesn\u2019t name'] : null]
     .filter((x) => x !== null)
     .map(([label, more]) => `<span class="asks" title="${esc(more!)}">${esc(label!)}</span>`)
     .join('');

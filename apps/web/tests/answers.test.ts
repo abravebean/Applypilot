@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contactAnswers, readAnswers, withAnswer } from '../src/answers.ts';
-import { appliedIn, newApplyList, readApplyList, stepOf } from '../src/apply-list.ts';
+import { appliedIn, newApplyList, readApplyList, restOf, stepOf } from '../src/apply-list.ts';
 import { rowHtml } from '../src/render.ts';
 import { decodeIndex, encodeIndex, filtersFromQuery, filtersToQuery, FLAG, minutesToApply, sortJobs } from '../src/shared.ts';
 import { toJob } from '../src/to-job.ts';
@@ -29,6 +29,11 @@ describe('apply list', () => {
     expect(stepOf(list, 'aaaaaaaaaa')).toEqual({ at: 1, of: 2, next: 'bbbbbbbbbb' });
     expect(stepOf(list, 'bbbbbbbbbb')!.next).toBeNull();
     expect(stepOf(list, 'cccccccccc')).toBeNull();
+    // What the extension is told comes next: only what is left to apply to.
+    expect(restOf(newApplyList(['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc']), 'aaaaaaaaaa')).toEqual(['bbbbbbbbbb', 'cccccccccc']);
+    expect(restOf(appliedIn(newApplyList(['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc']), 'bbbbbbbbbb'), 'aaaaaaaaaa')).toEqual(['cccccccccc']);
+    expect(restOf(list, 'cccccccccc')).toEqual([]);
+    expect(restOf(null, 'aaaaaaaaaa')).toEqual([]);
     expect(appliedIn(appliedIn(list, 'aaaaaaaaaa'), 'aaaaaaaaaa').applied).toEqual(['aaaaaaaaaa']);
   });
   it('reads back nothing from junk', () => {

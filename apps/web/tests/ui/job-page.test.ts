@@ -104,6 +104,26 @@ describe('job page', () => {
     expect(await page.locator('.facts').textContent()).toContain('you have to live in Colorado, Indiana, Michigan or Ohio.');
     await clean();
   });
+  it('says what to check first, in the posting’s own terms, and never calls a job a scam', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let over: Record<string, unknown> = { description: 'Teach math.\nApplicants are responsible for the cost of their own background check.' };
+    await changeJobs(page, () => over);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    const note = () => page.locator('#check-first').textContent();
+    expect(await note()).toBe('Worth checking first. It asks you to pay for something before you start. Ask the company why, and don’t pay until you have a signed offer.');
+    // The company's own warning about people who pretend to be it, with the address it says is real and not the fake one.
+    over = { description: 'Teach math.\nBeware of recruiting scams.\nOur recruiters will only contact you from @acmeschools.org email addresses.\nThe domain @acmeschools-jobs.com is fraudulent.' };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await note()).toMatch(/^Check who contacts you\. .+ warns that scammers pretend to be its recruiters\. It says its real emails come from @acmeschools\.org\.$/);
+    over = { description: 'Teach math.\nWe will never ask you to pay for training or contact you on Telegram.' };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#check-first').count()).toBe(0);
+    await clean();
+  });
   it('says when the posting’s pay is all commission, with or without a figure', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);
@@ -207,6 +227,40 @@ describe('job page', () => {
     // The button names only this job; the extension's script writes its status into the page.
     expect(await button.getAttribute('data-applypilot-fill')).toBe(id);
     expect(await page.locator('[data-applypilot-status]').getAttribute('role')).toBe('status');
+    expect(await button.getAttribute('data-applypilot-next')).toBeNull(); // not going through a list
+    await clean();
+  });
+
+  it('going through saved jobs, tells the extension which come next and marks the job applied when the extension says so', async () => {
+    const { page, clean } = await open(browser, '/?q=qa%20analyst');
+    await listReady(page);
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('#ext-h');
+    const id = new URL(page.url()).searchParams.get('id')!;
+    await page.evaluate((id) => sessionStorage.setItem('ap.apply-list.v1', JSON.stringify({ ids: ['aaaaaaaaaa', id, 'bbbbbbbbbb', 'cccccccccc'], applied: ['cccccccccc'] })), id);
+    await page.reload();
+    await page.locator('.step-bar', { hasText: 'Job 2 of 4' }).waitFor();
+    await page.evaluate(() => {
+      document.documentElement.dataset['applypilotExtension'] = '1';
+      document.dispatchEvent(new Event('applypilot-extension'));
+    });
+    const button = page.getByRole('button', { name: 'Fill with extension' });
+    await button.waitFor();
+    expect(await button.getAttribute('data-applypilot-next')).toBe('bbbbbbbbbb');
+    expect(await page.getByText('Your next saved job opens there.').isVisible()).toBe(true);
+    // Another job's id changes nothing; this job's marks it applied, here and in the list.
+    const say = (job: string) =>
+      page.evaluate((job) => {
+        document.documentElement.dataset['applypilotApplied'] = job;
+        document.dispatchEvent(new Event('applypilot-applied'));
+      }, job);
+    const state = () => page.evaluate((id) => (JSON.parse(localStorage.getItem('ap.tracked.v1') ?? '{}') as Record<string, { state: string }>)[id]?.state, id);
+    await say('bbbbbbbbbb');
+    expect(await state()).toBeUndefined();
+    await say(id);
+    expect(await state()).toBe('applied');
+    expect(await page.locator('#track [data-track=applied]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ap.apply-list.v1')!).applied)).toEqual(['cccccccccc', id]);
     await clean();
   });
 

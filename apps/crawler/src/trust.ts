@@ -1,3 +1,4 @@
+import { linesNotDenied } from '@applypilot/core/discovery/scam-signs.ts';
 import type { Posting, Seed } from './types.ts';
 
 /**
@@ -11,11 +12,18 @@ const FILLER_TITLE =
 
 /** Common job-scam asks. A real employer's ATS posting never needs any of these. */
 const SCAM_TEXT =
-  /\b(whats\s?app|telegram|signal)\b[^.\n]{0,40}\b(contact|message|text|reach|interview|hr|recruiter)\b|\b(contact|message|text|reach)\b[^.\n]{0,40}\b(whats\s?app|telegram)\b|\b(send|deposit|cash)\s+(a\s+|the\s+)?(check|cheque)\b|\b(purchase|buy)\s+(your\s+own\s+)?(equipment|laptop|software)\b[^.\n]{0,80}\breimburs|\b(pay|fee)\s+(for|of)\s+(the\s+)?(training|background\s+check|onboarding|starter\s+kit)\b|\b(no\s+interview|hired\s+immediately|instant\s+hire)\b/i;
+  /\b(?:whats\s?app|telegram)\b[^.\n]{0,40}\b(?:contact|reach|interview|hr|recruiter|to\s+apply)\b|\b(?:contact|message|text|reach)\b[^.\n]{0,40}\b(?:whats\s?app|telegram)\b|\b(?:deposit|cash)\s+(?:a\s+|the\s+|our\s+)(?:check|cheque)\b|\b(?:purchase|buy)\s+(?:your\s+own\s+)?(?:equipment|laptop|software)\b[^.\n]{0,80}\breimburs|\b(?:pay|fee)\s+(?:for|of)\s+(?:the\s+)?(?:training|background\s+check|onboarding|starter\s+kit)\b|\bno\s+interview\s+(?:is\s+)?(?:required|needed|necessary)\b|\b(?:hired\s+immediately|instant\s+hire)\b/i;
 
 /** More scam asks: odd payments, money mules, up-front personal data, and "HR" on a personal email. */
 const SCAM_MORE =
-  /\bgift\s?cards?\b[^.\n]{0,60}\b(buy|purchase|pay|send|reimburs)|\b(buy|purchase|pay|send)\b[^.\n]{0,40}\bgift\s?cards?\b|\b(paid|pay|payment|salary)\b[^.\n]{0,30}\b(in|with|via)\s+(bitcoin|crypto(currency)?|usdt)\b|\b(reshipp?ing|re-shipping|package\s+(forwarding|handler|inspector)|receive\s+(and\s+)?(re)?ship\s+packages)\b|\b(application|registration|processing|placement)\s+fee\b|\b(payment|money)\s+(processing|transfer)\s+(agent|representative|specialist)\b|\bmystery\s+shopper\b|\b(send|provide|share)\b[^.\n]{0,40}\b(bank\s+(login|password|account\s+details)|online\s+banking|social\s+security\s+number|ssn)\b[^.\n]{0,40}\b(to\s+apply|before|upfront|up\s+front|first)\b|\b(hr|recruiter|hiring\s+manager|resume|cv|apply)\b[^.\n]{0,40}\b[a-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|aol|proton(mail)?)\.(com|me)\b/i;
+  /\b(?:buy|purchase|send)\b[^.\n]{0,40}\bgift\s?cards?\b|\bgift\s?cards?\b[^.\n]{0,60}\breimburs|\b(paid|pay|payment|salary)\b[^.\n]{0,30}\b(in|with|via)\s+(bitcoin|crypto(currency)?|usdt)\b|\b(reshipp?ing|re-shipping|package\s+forwarding|receive\s+(and\s+)?(re)?ship\s+packages)\b|\b(application|registration|processing|placement)\s+fee\b|\b(payment|money)\s+(processing|transfer)\s+(agent|representative|specialist)\b|\b(?:as|become|be)\s+an?\s+mystery\s+shopper\b|\b(send|provide|share)\b[^.\n]{0,40}\b(bank\s+(login|password|account\s+details)|online\s+banking|social\s+security\s+number|ssn)\b[^.\n]{0,40}\b(to\s+apply|before|upfront|up\s+front|first)\b|\b(hr|recruiter|hiring\s+manager|resume|cv|apply)\b[^.\n]{0,40}\b[a-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|aol|proton(mail)?)\.(com|me)\b/i;
+/**
+ * The same words in an honest sentence: the employer pays ("we pay for training"), it is the work itself (a cashier
+ * sells gift cards, a clerk takes application fees from students), an agency is told it gets no fee, or a state
+ * board charges for a license.
+ */
+const HONEST =
+  /\b(?:we|we['’]ll|company|employer|will|to|and|also|gladly|paid|\w+ (?:pays?|covers?))\s+(?:pay|pays|cover|covers)\s+(?:for\s+)?(?:the\s+|your\s+|all\s+|any\s+)?(?:training|background|registration|application|onboarding)|\b(?:customers?|guests?|members?|students?|residents?|tenants?|clients?|patients?|vendors?|invoices?|tuition|waivers?|licens\w+|visa|i-140|unsolicited|referrals?|payments|without|no\s+(?:\w+\s+or\s+)?(?:placement|processing|application|registration)|agenc\w+|your share|point[- ]of[- ]sale|pos|registers?|transactions?|bonus|mailing)\b/i;
 
 /** "Survey taker" ads: small sums for opinions, dressed up as home data entry. Not a job, and common bait. */
 const SURVEY_TITLE = /\b(survey|poll) takers?\b|\b(paid|take) (online )?(surveys|polls)\b/i;
@@ -37,9 +45,7 @@ export function looksLikeScam(title: string, description: string): boolean {
   // Sentence by sentence, skipping the anti-scam warnings real employers add ("we will never ask for an
   // application fee or contact you on WhatsApp"), so honest postings aren't caught by their own warning.
   const plain = `${title}\n${description}`.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
-  return plain
-    .split(/(?<=[.!?])\s+|\n+/)
-    .some((line) => !WARNING.test(line) && (SCAM_TEXT.test(line) || SCAM_MORE.test(line)));
+  return linesNotDenied(plain, WARNING).some((line) => !(HONEST.test(line) && !/\breimburs/i.test(line)) && (SCAM_TEXT.test(line) || SCAM_MORE.test(line)));
 }
 /** Unpaid or volunteer roles: not a job, and a common bait ("unpaid until funding is secured"). */
 const UNPAID_TITLE = /\b(unpaid|volunteer)\b/i;

@@ -9,6 +9,7 @@
 import { gzipSync } from 'node:zlib';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
+import { reminderFile } from './alerts.ts';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
@@ -61,8 +62,11 @@ import {
   newestDays,
   LIST_FILES,
   companyPackOf,
+  companyUrl,
 } from './shared.ts';
 import { postingHtml } from './posting-text.ts';
+import { companyHtml } from './company-html.ts';
+import { breadcrumbs, companySlugs, ldScript, sitemapFiles, steadyPick } from './search-pages.ts';
 import { repostedElsewhere, sameRows } from './same-row.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -183,7 +187,7 @@ for (const [file, pack] of packs) {
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
 // give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 200 MB of one), and a site that can't be published helps nobody.
-const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 820) * 1_000_000;
+const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 780) * 1_000_000;
 /** How much smaller the upload makes one of these files. */
 const UPLOAD_SHRINKS = 2.2;
 let ownBytes = 0;
@@ -199,6 +203,7 @@ for (const j of wantOwn) {
   writeFileSync(join(out, 'd', `${j.id}.json`), text);
 }
 // One small file for every few dozen companies, read when someone opens a company's page.
+let allFacts: CompanyFacts[] = [];
 {
   const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
   const textsOf = new Map<string, string[]>();
@@ -210,6 +215,7 @@ for (const j of wantOwn) {
   }
   const old = oldJobs.filter((j) => forEveryone(j) && !isPlaceholder(j.title)).map((j) => ({ ...j, company: shownName.get(`${j.board}|${j.company}`) ?? j.company }));
   const facts = companyFacts(jobs, textsOf, old, new Set(indexed.filter((j) => j.reposted).map((j) => j.id)), today);
+  allFacts = facts;
   const byFile = new Map<string, Record<string, CompanyFacts>>();
   for (const c of facts) {
     const file = companyPackOf(c.name);
@@ -278,7 +284,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
 }
 
 const scripts = await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
@@ -291,6 +297,19 @@ const scripts = await esbuild({
   legalComments: 'none',
   logLevel: 'warning',
   define: { __LAB_MODEL__: JSON.stringify(labModel) },
+});
+// The phone's Fill bookmark runs on a company's page, so it is one plain script with nothing to load (client/phone.ts puts the person's answers in front of it).
+await esbuild({
+  entryPoints: { 'phone-fill': join(here, 'phone/fill.ts') },
+  outdir: join(out, 'assets'),
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['chrome110', 'firefox115', 'safari16'],
+  minify: true,
+  charset: 'ascii',
+  legalComments: 'none',
+  logLevel: 'warning',
 });
 /** Every file a page's script starts with, by its name: the browser would otherwise learn of them only once the first has arrived. */
 const startsWith = new Map<string, string[]>();
@@ -320,11 +339,11 @@ function page(opts: { title: string; description: string; path: string; body: st
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
 <html lang="${opts.lang ?? 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${opts.path === '/' ? ` 'sha256-${createHash('sha256').update(ASK_LIST).digest('base64')}'` : ''}${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${opts.path === '/' ? ` 'sha256-${createHash('sha256').update(ASK_LIST).digest('base64')}'` : ''}${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<script>${ASK_LIST}</script>` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}"><meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
+${opts.path === '/' ? `<script>${ASK_LIST}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
 </head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
@@ -335,7 +354,7 @@ ${opts.path === '/' ? `<script>${ASK_LIST}</script>` : ''}<link rel="icon" href=
 <main id="main">${opts.body}</main>
 <footer class="foot"${opts.lang ? ' lang="en"' : ''}><div class="wrap foot-in">
 <div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
-<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}answers/">My answers</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
+<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}answers/">My answers</a><a href="${BASE}phone/">Fill on a phone</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
 <nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
 </div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
 ${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}?v=${BUILD_ID}"></script>`).join('')}
@@ -398,14 +417,16 @@ const jobsBody = `
 <div class="start">
 <div class="promo"><a class="btn ghost" href="${BASE}resume/">Add my resume</a><p>See the jobs that fit you first. It stays in your browser.</p></div>
 <p class="not-sure">Not sure? <button type="button" class="linkish" id="quick-start" disabled>Answer a few questions</button></p>
+<p class="not-sure tour-line">New here? <button type="button" class="linkish" id="tour-open">Take the quick tour</button></p>
 </div>
-<dialog id="guide" aria-labelledby="guide-h"></dialog>
+<dialog id="guide" aria-labelledby="guide-h"></dialog><dialog id="tour" aria-labelledby="tour-h"></dialog>
 <form class="state-pick" id="state-pick" aria-labelledby="state-pick-h" hidden>
 <label id="state-pick-h" for="state-pick-in">Where do you want to work?</label>
 <input id="state-pick-in" type="text" list="state-pick-list" placeholder="City, state or ZIP code" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-describedby="state-pick-msg"><datalist id="state-pick-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).filter(([c]) => counts.states.get(c)).map(([c, n]) => `<option value="${esc(n)}" label="${c} · ${fmt(counts.states.get(c) ?? 0)} jobs">`).join('')}</datalist>
 <button class="btn solid sm" type="submit">Show jobs</button><button class="btn ghost sm" type="button" id="state-pick-skip">Not now</button>
 <span class="muted small state-note">Saved in this browser. Edit in Filters.</span><span class="small state-msg" id="state-pick-msg" role="status"></span>
 </form>
+<div class="left-off new-jobs" id="new-jobs" role="region" aria-label="New since your last visit" hidden></div>
 <div class="left-off" id="left-off" hidden></div>
 <div class="quick" id="quick" role="group" aria-label="Quick filters"></div>
 <div class="quick searches" id="searches" role="group" aria-label="Saved searches" hidden></div>
@@ -472,19 +493,31 @@ write(
     noindex: true,
     scripts: ['assets/early.js', 'assets/job.js'],
     body: `<div class="wrap narrow" id="job"><p class="muted">Loading the job…</p><noscript><p>This page needs JavaScript to show the job. <a href="${BASE}">Back to all jobs</a></p></noscript></div>
-<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(EXTENSION_URL ? { ext: EXTENSION_URL } : {}) }).replace(/</g, '\\u003c')}</script>`,
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, report: FEEDBACK_ACTION, ...(EXTENSION_URL ? { ext: EXTENSION_URL } : {}) }).replace(/</g, '\\u003c')}</script>`,
   }),
 );
 
 // One static page per recent US job with a stated date, for search engines (the /job/ page is built in the browser and
 // not indexed). Google's job listings read the JobPosting data; nothing here is invented: no date, no page.
 const searchTypes = (j: Job) => (jobType(j) ? kindsOf(j).map((k) => ({ full: 'FULL_TIME', part: 'PART_TIME', contract: 'CONTRACTOR', intern: 'INTERN' })[k]) : []);
-const staticJobs = indexed
-  .filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl')
-  .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''))
-  .slice(0, 3000)
+/** Companies with a page search engines can read: those with a few jobs here, the biggest first. The rest keep the page built in the browser. */
+const COMPANY_PAGES = { most: 8000, jobs: 3 };
+const companyPages = companySlugs(
+  allFacts
+    .filter((c) => c.jobs >= COMPANY_PAGES.jobs)
+    .sort((a, b) => b.jobs - a.jobs || a.name.localeCompare(b.name))
+    .slice(0, COMPANY_PAGES.most)
+    .map((c) => c.name),
+);
+const companyPath = (name: string) => `/companies/${companyPages.get(name)}/`;
+/** A company's page: the one search engines read when it has one. */
+const companyLink = (name: string) => (companyPages.has(name) ? `${BASE}${companyPath(name).slice(1)}` : companyUrl(BASE, name));
+const JOB_PAGES = 9000;
+const couldHavePage = indexed.filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl');
+const staticJobs = steadyPick(couldHavePage, JOB_PAGES)
   .map((j) => ({ ...j, about: postingHtml(j.description, j.company) }))
   .filter((j) => j.about);
+console.log(`search pages: ${staticJobs.length} of ${couldHavePage.length} dated US jobs with text, ${companyPages.size} companies`);
 for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
   const locs = placesShown(j);
@@ -499,7 +532,8 @@ for (const j of staticJobs) {
     // The same words, headings and lists the page shows: search engines want both to agree, and HTML rather than one block.
     description: j.about,
     datePosted: j.postedAt,
-    hiringOrganization: { '@type': 'Organization', name: j.company },
+    // The logo is the company's own, from its job board; only said when this site serves it.
+    hiringOrganization: { '@type': 'Organization', name: j.company, ...(SITE_URL && job.logo ? { logo: `${SITE_URL}/logos/${job.logo}` } : {}) },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: (job.flags ?? 0) & FLAG.livesThere ? job.states.map((s) => ({ '@type': 'State', name: `${STATE_NAMES[s]}, USA` })) : { '@type': 'Country', name: 'USA' } } : {}),
     ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
     // Search engines ask for the base salary; an amount with commission in it is not one.
@@ -510,15 +544,15 @@ for (const j of staticJobs) {
   write(
     `j/${job.id}`,
     page({
-      title: `${job.title} at ${j.company} · ${NAME}`,
+      title: `${job.title} at ${j.company}${hubs[0] ? ` in ${job.place || job.otherPlaces[0]}` : job.workplace === 'remote' ? ' (remote)' : ''} · ${NAME}`,
       description: `${job.title} at ${j.company}${locs[0] ? `, ${locs[0]}` : job.workplace === 'remote' ? ', remote' : ''}. Free, no account: see the posting and apply on the company's own site.`,
       path: `/j/${job.id}/`,
-      body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
+      body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a>${companyPages.has(j.company) ? ` › <a href="${esc(companyLink(j.company))}">${esc(j.company)}</a>` : ''}</nav>
 <h1>${esc(job.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay, job.flags))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
 <h2>About the role</h2><div class="desc">${j.about}</div>
 <p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></section>`,
+${ldScript(ld)}${SITE_URL && companyPages.has(j.company) ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], [j.company, companyPath(j.company)], [job.title, `/j/${job.id}/`]])) : ''}</section>`,
     }),
   );
 }
@@ -548,7 +582,8 @@ for (const l of pages) {
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <ol class="rows">${rows}</ol>
 ${cities.length ? `<p class="browse-grid"><span>By city:</span> ${cities.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(c.place)}</a>`).join(' ')}</p>` : ''}
-${here.length ? `<p class="browse-grid"><span>More in ${esc(l.place)}:</span> ${here.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(landingTitle(c).replace(` in ${c.place}`, ''))}</a>`).join(' ')}</p>` : ''}</section>`,
+${here.length ? `<p class="browse-grid"><span>More in ${esc(l.place)}:</span> ${here.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(landingTitle(c).replace(` in ${c.place}`, ''))}</a>`).join(' ')}</p>` : ''}
+${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ...(parent ? [[landingTitle(parent), parent.path] as const] : []), [title, l.path]])) : ''}</section>`,
     }),
   );
 }
@@ -648,12 +683,32 @@ write(
     body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
 <label class="sr" for="cq">Find a company</label><input id="cq" class="filter-box" type="search" placeholder="Find a company" autocomplete="off">
 <p id="cq-said" class="muted small" role="status">${companyRows.length > COMPANIES_AT_ONCE ? 'The ones with the most jobs first.' : ''}</p>
-<ul class="company-list" id="company-list">${companyRows.slice(0, COMPANIES_AT_ONCE).map((c) => companyRowHtml(c, BASE)).join('')}</ul>
+<ul class="company-list" id="company-list">${companyRows.slice(0, COMPANIES_AT_ONCE).map((c) => companyRowHtml(c, BASE, companyLink(c[0]))).join('')}</ul>
 <p><button type="button" class="btn ghost" id="more-companies"${companyRows.length > COMPANIES_AT_ONCE ? '' : ' hidden'}>Show more</button></p></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
     scripts: ['assets/companies.js'],
   }),
 );
+
+// A page per company with a few jobs here, for search engines and for anyone without scripts: the same facts, counts and
+// newest jobs the page built in the browser shows, all from its own postings.
+{
+  const jobsWord = (n: number) => `${fmt(n)} open ${n === 1 ? 'job' : 'jobs'}`;
+  for (const c of allFacts) {
+    if (!companyPages.has(c.name)) continue;
+    const where = c.places.slice(0, 2).map(([p]) => p);
+    write(
+      companyPath(c.name).slice(1, -1),
+      page({
+        title: `${c.name} jobs (${fmt(c.jobs)} open) · ${NAME}`,
+        description: `${jobsWord(c.jobs)} at ${c.name}${where.length ? ` in ${where.join(' and ')}${c.places.length > 2 ? ' and more' : ''}` : ''}${c.pay ? `. Usual pay ${formatPay(c.pay)}` : ''}. Read from its own job board on ${today}; you apply on its site.`,
+        path: companyPath(c.name),
+        body: `<div class="wrap narrow" id="company">${companyHtml(c, { base: BASE, day: today, linkTo: companyLink })}
+${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ['Companies', '/companies/'], [c.name, companyPath(c.name)]])) : ''}</div>`,
+      }),
+    );
+  }
+}
 
 write(
   'resume',
@@ -664,7 +719,7 @@ write(
     scripts: ['assets/resume.js'],
     google: true,
     body: `<section class="wrap narrow" id="resume-app"><h1>Add my resume</h1>
-<p class="lede">See the jobs that fit you first. Your resume stays <strong>in this browser</strong>: no account, no upload.</p>
+<p class="lede">See the jobs that fit you first, and what to fix on your resume. It stays <strong>in this browser</strong>: no account, no upload.</p>
 <noscript><p>Resume matching needs JavaScript.</p></noscript><div id="resume-root"></div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(GOOGLE_CLIENT_ID ? { google: GOOGLE_CLIENT_ID } : {}) })}</script>`,
   }),
@@ -684,6 +739,19 @@ write(
 );
 
 write(
+  'phone',
+  page({
+    title: `Fill job forms on your phone · ${NAME}`,
+    description: 'A free bookmark that fills job application forms on an iPhone or Android phone from your own answers. No app, no account.',
+    path: '/phone/',
+    scripts: ['assets/phone.js'],
+    body: `<section class="wrap narrow"><h1>Fill forms on your phone</h1><p class="lede">A bookmark that fills job forms from your answers. Free. No app. You check and submit.</p><noscript><p>Making the bookmark needs JavaScript.</p></noscript><div id="phone-root"></div>
+<details class="more"><summary>Good to know</summary><ul><li>Phone browsers don't take the Chrome extension, so this is a bookmark instead.</li><li>Your details are inside the bookmark, on your phone. Nothing is sent to us or anyone when you tap it.</li><li>It doesn't attach files: add your resume yourself.</li><li>It leaves any question it isn't sure of, sign-in pages and CAPTCHAs to you, and never works on LinkedIn or Indeed.</li><li>A few job sites block bookmarks like this (Ashby is one). There, copy from <a href="${BASE}answers/">My answers</a>.</li></ul></details></section>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+write(
   'answers',
   page({
     title: `My answers · ${NAME}`,
@@ -691,7 +759,7 @@ write(
     path: '/answers/',
     noindex: true,
     scripts: ['assets/answers.js'],
-    body: `<section class="wrap narrow"><h1>My answers</h1><p class="lede">Type them once. Copy them into any form. They stay in this browser.</p><noscript><p>Saving answers needs JavaScript.</p></noscript><div id="answers-root"></div><p class="answers-status small" id="answers-status" role="status"></p></section>
+    body: `<section class="wrap narrow"><h1>My answers</h1><p class="lede">Type them once. Copy them into any form. They stay in this browser. On a phone? <a href="${BASE}phone/">Fill forms with one tap</a>.</p><noscript><p>Saving answers needs JavaScript.</p></noscript><div id="answers-root"></div><div id="story-root"></div><p class="answers-status small" id="answers-status" role="status"></p></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
   }),
 );
@@ -703,19 +771,23 @@ write(
     description: `How ${NAME} finds jobs and matches them to your resume without collecting your data.`,
     path: '/about/',
     body: `<article class="wrap narrow prose"><h1>How it works</h1>
-<p class="lede">Free, no account. Your resume stays in your browser.</p>
+<p class="lede">Free, no account. Your resume stays in your browser. <a href="${BASE}#tour">Take the quick tour</a></p>
 <ol class="flow" aria-label="How it works in five steps"><li><b>We look</b><span>Company job pages, every night</span></li><li><b>You search</b><span>By job, place and pay</span></li><li><b>We match</b><span>Your resume, in your browser only</span></li><li><b>You tailor</b><span>A one-page resume from your own lines</span></li><li><b>You apply</b><span>On the company’s own site</span></li></ol>
 <h2 id="scams">How we keep scams out</h2><p>We work hard to keep fake jobs off ${NAME}:</p><ul>
 <li><strong>Real companies only.</strong> Jobs come from the public job boards of real employers. Every listing links to the company's own posting, never a third-party site.</li>
 <li><strong>Fresh jobs only.</strong> We hide anything posted more than ${MAX_AGE_DAYS} days ago, and anything the company has taken down. We also leave out postings that say the job is filled, the deadline has passed, it’s a “talent pool” with no job yet, or only current employees may apply.</li>
 <li><strong>Scam check on every job.</strong> We leave out postings with common scam signs: asking you to pay a fee, buy gift cards or equipment, take payment in crypto, reship packages, share bank or Social Security details up front, or contact "HR" on WhatsApp, Telegram or a personal email.</li>
+<li><strong>A note when something is worth checking.</strong> A few real postings ask for things to check first, such as paying for your own background check or writing to a personal email address. We keep them and say what the posting asks. When a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.</li>
 <li><strong>Paid jobs only.</strong> We leave out unpaid and volunteer roles, "unpaid until funding comes in" offers, and "get paid to take surveys" or "be in our study" ads. We also leave out a few companies whose board is one ad for sales agents, travel agents or start-up founders, repeated in dozens of cities with no pay stated.</li>
 <li><strong>One job, one listing.</strong> When a company posts the same work-from-home job under ten or more titles, or a company and its brand both post one job, we list it once.</li></ul>
-<p>No filter is perfect. If a job asks for money or feels off, stop and <a href="${BASE}feedback/">let us know</a>. We'll remove it.</p>
-<h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts. (The only thing we receive is feedback you choose to send.)</li><li>Use ad trackers, analytics cookies or third-party scripts${GOOGLE_CLIENT_ID ? ' (except Google’s sign-in, on Add my resume, only after you press “Continue with Google”)' : ''}.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>
+<p>No filter is perfect. If a job asks for money or feels off, stop and press “Report a wrong job” on its page. We'll check it.</p>
+<h2>What we never do</h2><ul><li>Upload, store or sell your resume or any personal data. There are no accounts. (The only things we receive are feedback and job reports you choose to send.)</li><li>Use ad trackers, analytics cookies or third-party scripts${GOOGLE_CLIENT_ID ? ' (except Google’s sign-in, on Add my resume, only after you press “Continue with Google”)' : ''}.</li><li>Apply to a job for you. You review and submit every application yourself.</li><li>Crawl or automate LinkedIn or Indeed, or get around any site's access controls. (The extension's resume scan reads a posting you have open, on any site, only when you press Scan.)</li></ul>
+<h2 id="phone">On a phone</h2><p>Phone browsers don't take the extension. <a href="${BASE}phone/">Fill on a phone</a> makes a bookmark that fills a form from your answers when you tap it. You check and submit.</p>
 <h2 id="extension">The Chrome extension</h2><ul>
 <li><strong>Scans a posting.</strong> On the job posting you have open, on any site, its toolbar button shows a match score and the keywords your resume has and doesn't, underlined on the page in green and red.</li>
-<li><strong>Fills forms for you to check.</strong> On Greenhouse, Lever and Ashby with a button on the form, and on Workday, BambooHR, iCIMS and other job sites too if you allow it. Elsewhere (never LinkedIn or Indeed) press “Fill this form” in the toolbar popup. With it installed, job pages here show “Fill with extension”, which opens the company's form with your answers ready to fill.</li>
+<li><strong>Fills forms for you to check.</strong> On Greenhouse, Lever and Ashby with a button on the form, and on Workday, BambooHR, iCIMS and other job sites too if you allow it. Elsewhere (never LinkedIn or Indeed) press “Fill this form” in the toolbar popup. With it installed, job pages here show “Fill with extension”, which opens the company's form with your answers ready to fill. Going through your saved jobs, “I submitted it, next job” on a form opens the next one.</li>
+<li><strong>A resume for each job.</strong> Fill attaches a one-page resume made for that job from your own lines, word for word. One press swaps in your own file.</li>
+<li><strong>A copy of what you sent.</strong> When you press Submit, your answers are saved by job on your computer. Delete any of them, or turn it off.</li>
 <li><strong>Never submits.</strong> You check every answer and press Submit yourself. A required question it has no answer for is left for you.</li></ul>
 <p>It doesn't look for jobs itself: finding jobs is what this website is for.</p>
 <h2>The details</h2>
@@ -725,7 +797,8 @@ write(
 <details class="more"><summary><h2>Fit reasons and things to check</h2></summary><p>With your resume added, a job page lists why the job fits and where it falls short: skills the posting asks for that your resume names or doesn't (split into requirements and nice-to-haves), years asked versus yours, how close the title is to roles you've held, the job's level, and location. Every job page with a description also points out requirements that can rule someone out (a security clearance, US citizenship, no visa sponsorship, a degree with no experience alternative) and wording common in spam job posts, quoting the posting's own words. If you've added your resume, your browser compares the degree and clearance lines with it. These are checks to help you read the posting, not decisions: read the full posting to be sure.</p></details>
 <details class="more"><summary><h2>Tailored resumes and the apply kit</h2></summary><p>On any job page, “Get my apply kit” puts together a tailored resume, a short cover letter and the answers you saved on <a href="${BASE}answers/">My answers</a>, for you to copy into the company's form. “Apply one by one” on My jobs takes you through your saved jobs in turn. Saved them on your phone? Press “Send to computer” and open the link there. You apply on each company's site yourself. The resume is a one-page PDF built from your own resume: it picks the bullet points that fit the job best, keeps every role with its real title and dates, and fills one page with the most relevant lines (a second page is used only when one page can't hold every job). Your own section headings and the subheadings inside a job stay. Every line is copied word for word from your resume; nothing is added, reworded or invented, and a check refuses any line it can't trace back. The PDF is made in your browser and downloaded to your device; read it over before you send it.</p></details>
 <details class="more"><summary><h2>Cover letters</h2></summary><p>Next to the tailored resume you get a short cover letter: a greeting to the company's hiring team, one sentence naming the job, your resume's summary, up to three of the tailored resume's bullet points (each with the role it came from), a closing line, and your name, email and phone from your resume. Those lines are copied word for word; nothing is added about you. If your resume's wording reads as stock or machine-written, the page says so and leaves it as you wrote it. You can edit the letter on the page; the text and PDF are made in your browser, are not stored, and are not sent anywhere.</p></details>
-<details class="more"><summary><h2>“Why do you want to work here?”</h2></summary><p>The apply kit also writes a short answer to this question. It uses two things only: what the posting says (what the company does, what the job asks for) and one or two lines of your resume, with at most “I” put in front. If your resume and the posting share nothing, it writes no answer and leaves it to you. The extension uses the same answer when a form requires the question. Read it and add your own reason before you send it.</p></details>
+<details class="more"><summary><h2>“Why do you want to work here?”</h2></summary><p>The apply kit also writes a short answer to this question. It uses two things only: what the posting says (what the company does, what the job asks for) and one or two lines of your resume, with at most “I” put in front. If your resume and the posting share nothing, it writes no answer and leaves it to you. The extension uses the same answer when a form requires the question. Read it and add your own reason before you send it. Pick short, medium or long.</p></details>
+<details class="more"><summary><h2>“Tell us about a time when…”</h2></summary><p>In the apply kit and on <a href="${BASE}answers/">My answers</a>, pick the question and a line of your resume to start from. A resume doesn't say what was going on or how it ended, so those parts are marked blanks for you to fill; nothing is made up. Copy it short, medium or long. Your story is kept in your browser and works for the next job too. With the extension, Fill offers your finished stories under a matching question on a company's form; you tap one to use it.</p></details>
 <section class="case" id="case-study" aria-labelledby="case-h"><h2 id="case-h">Case study: how it was built</h2>
 <figure class="demo"><img src="${BASE}demo.gif" width="800" height="509" alt="The job fit report running: twelve helpers check a sample job for a made-up person, then the report shows the score, the missing keywords and a new resume to download." loading="lazy"><figcaption>The job fit report on a sample job and a made-up person. Nothing is sent.</figcaption></figure>
 <p><b>Problem.</b> Job seekers spend hours copying the same answers into forms and rewriting resumes, and AI tools that “tailor” a resume often invent experience. Job sites also collect a lot of personal data. ${NAME} set out to cut the busywork without inventing anything or collecting anyone's data.</p>
@@ -835,14 +908,14 @@ write(
     description: `${NAME} privacy policy.`,
     path: '/privacy/',
     body: `<article class="wrap narrow prose"><h1>Privacy</h1><p class="muted">Effective ${esc(today)}</p>
-<p><strong>Short version:</strong> ${NAME} does not collect personal information, except feedback you choose to send. Your resume and everything you save stay in your own browser.</p>
-<h2>What stays on your device</h2><p>If you use “Add my resume”, your browser reads the PDF (the file itself is not kept), or what you type into “Start one here” if you have no resume yet, and stores, in this browser's local storage, a matching profile (job titles and which of them you want more of, skills, years of experience, what you are studying, where you want to work) and the text read from your resume, with the corrections and edits you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications) and any keyword you add to it on a job page, which is used to build tailored resumes. A tailored resume, a PDF of your whole resume and a cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. The “Quick fixes” on the resume page are worked out in your browser from your resume and are not stored. Jobs you save or mark as applied, an interview, an offer or “Not selected” are stored in local storage too, with the day you applied, the day you followed up and any notes and next-step dates you add to them, and so are jobs from other sites that you type in on the My jobs page (title, company, link and the day you applied), as are your last search on the jobs list (so your next visit starts there; “Start over” clears it), the page of it you were on that day, searches you save, companies, jobs and kinds of job you hide, which job pages you opened (to mark them “Viewed” and list the last few under “Pick up where you left off”), whether you have seen the tip about swiping, when you last visited (to show which jobs are new since then), and the answers you type on the My answers page (such as your address, work authorization or the pay you want), which are only copied when you press them. While you go through saved jobs with “Apply one by one”, the list of those jobs is kept in that browser tab until you finish or close it. “Send to computer” makes a link that holds only which jobs you saved, in a part of the address browsers don't send to us; you choose how to send it, and whoever opens it can see those jobs. “Back up” on the My jobs page saves all of this to a file on your device, and “Restore from backup” reads such a file back, in your browser. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste, or a saved job you pick or compare there, is only looked up in this site's own files, never fetched from the employer. Unless you turn it off (or your browser asks to save data), it uses an on-device AI model: your browser downloads the model (all-MiniLM-L6-v2) and the ONNX Runtime engine from this site, checks each file against a fingerprint built into the page, and runs them in the page; the text it reads never leaves your device. If you turn it on, it also downloads a larger entailment model (nli-deberta-v3-small, about 172 MB) the same way, checked the same way, and runs it in the page too. Interview practice questions on job pages are made in your browser from the job and your resume; follow-up and thank-you notes on the My jobs page are made from the job you saved, the day you marked it applied and your name; the referral note on a job page is made from the job, the link to the company's posting and your name. None of these is stored or sent: you copy the text and send it yourself. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
+<p><strong>Short version:</strong> ${NAME} does not collect personal information, except feedback and job reports you choose to send. Your resume and everything you save stay in your own browser.</p>
+<h2>What stays on your device</h2><p>If you use “Add my resume”, your browser reads the PDF (the file itself is not kept), or what you type into “Start one here” if you have no resume yet, and stores, in this browser's local storage, a matching profile (job titles and which of them you want more of, skills, years of experience, what you are studying, where you want to work) and the text read from your resume, with the corrections and edits you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications) and any keyword you add to it on a job page, which is used to build tailored resumes. It also remembers which quick fixes for your resume you skipped. A tailored resume, a PDF of your whole resume and a cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. The “Quick fixes” on the resume page are worked out in your browser from your resume and are not stored. Jobs you save or mark as applied, an interview, an offer or “Not selected” are stored in local storage too, with the day you applied, the day you followed up and any notes and next-step dates you add to them, and so are jobs from other sites that you type in on the My jobs page (title, company, link and the day you applied), as are your last search on the jobs list (so your next visit starts there; “Start over” clears it), the page of it you were on that day, searches you save (with which of their jobs were there when you last opened them, to count the new ones), companies, jobs and kinds of job you hide, which job pages you opened (to mark them “Viewed” and list the last few under “Pick up where you left off”), whether you have seen the tip about swiping, when you last visited (to show which jobs are new since then), and the answers you type on the My answers page (such as your address, work authorization or the pay you want), and the stories you write for “Tell us about a time when…”, which are only copied when you press them. If you make a Fill bookmark on the “Fill on a phone” page, the details you type there (name, email, phone, city, state, whether you can work in the US and whether you need sponsorship) are stored in local storage as well, and the bookmark itself, which you save in your own browser, holds those details, your resume's text and your saved answers; when you tap it on a company's form it fills that form in your browser and sends nothing to us or to anyone else, and what you then submit goes only to that company. While you go through saved jobs with “Apply one by one”, the list of those jobs is kept in that browser tab until you finish or close it. “Send to computer” makes a link that holds only which jobs you saved, in a part of the address browsers don't send to us; you choose how to send it, and whoever opens it can see those jobs. “Back up” on the My jobs page saves all of this to a file on your device, and “Restore from backup” reads such a file back, in your browser. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste, or a saved job you pick or compare there, is only looked up in this site's own files, never fetched from the employer. Unless you turn it off (or your browser asks to save data), it uses an on-device AI model: your browser downloads the model (all-MiniLM-L6-v2) and the ONNX Runtime engine from this site, checks each file against a fingerprint built into the page, and runs them in the page; the text it reads never leaves your device. If you turn it on, it also downloads a larger entailment model (nli-deberta-v3-small, about 172 MB) the same way, checked the same way, and runs it in the page too. Interview practice questions on job pages are made in your browser from the job and your resume; follow-up and thank-you notes on the My jobs page are made from the job you saved, the day you marked it applied and your name; the referral note on a job page is made from the job, the link to the company's posting and your name. None of these is stored or sent: you copy the text and send it yourself. “Remind me daily” adds an event to your own calendar: the same one for everyone, with a link back to this site and nothing about your searches. If you pick Google Calendar, it opens Google's site, under Google's privacy policy; we don't know who added it. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 ${GOOGLE_CLIENT_ID ? `<h2 id="google">Continue with Google (optional)</h2><p>“Add my resume” offers “Continue with Google” to fill in your name and email. Google's sign-in script loads only after you press it, and only on that page. Google then gives your browser a sign-in token; the page reads your name and email from it and keeps just those two in this browser's local storage, to fill your profile and the start-a-resume form, and to sign the follow-up, thank-you and referral notes when your resume has no name. Nothing is sent to ${NAME} (there is no ${NAME} server or account), and the token is not kept. Google sees that you signed in to ${NAME}, under <a href="https://policies.google.com/privacy" rel="noopener">Google's privacy policy</a>. “Delete my data” removes the name and email; you can also remove ${NAME} from your Google account's third-party connections.</p>` : ''}
 <h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the companies that host it receive standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse: Cloudflare, which serves this address, and GitHub Pages, which stores the files. See Cloudflare's and GitHub's privacy statements. Cloudflare may set a security cookie of its own to tell visitors from automated traffic. Filters on the jobs list, such as a city, are part of the page's address, so the host sees them if you reload the page or open a link that has them. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, a company's facts are fetched only when you open that company's page, and a job's full text is fetched only when you open that job, or, on the Job fit report page, when you pick it or press “Compare all saved” (which fetches each saved job's file). The ${NAME} Chrome extension downloads only the file of a job you press “Fill with extension” on; your resume and answers stay in the extension. ${NAME} itself runs no analytics, sets no cookies of its own, and loads no third-party scripts or ads.</p>
-<h2 id="extension">The Chrome extension</h2><p>The ${NAME} extension keeps your resume, your contact details, your answers (with the answers you type or pick on a company's form after pressing Fill there, and your changes to what Fill put in, kept so it can answer the same question on the next form and offer you the answer for a similar one; it leaves out pay, health, demographics, ID numbers and signatures, and you can change or remove each one, or turn this off, on its Fill page), the jobs you sent to it with “Fill with extension” and the applications you mark as submitted in Chrome's storage for the extension, on your computer only; it has no account and no server of its own, and it is not synced. It sends nothing about you to ${NAME} or anyone else. It makes one kind of request from your browser: the file of a job you pressed “Fill with extension” on (Cloudflare and GitHub Pages see these, as above). It reads no company's job board itself. On ${NAME}'s job pages it tells the page it is installed, so the page can show “Fill with extension”; when you press it, the page gets back only a status message. Your details reach an employer only through that employer's own form, when the extension fills it at your request: when you press Next or Submit, or sooner if the form saves as it is filled (many upload a resume as soon as it is attached). Its resume scan keeps the text of the resume you upload to it in that same storage; when you press Scan, it reads the text of the job posting in your current tab, on your computer, keeps none of it, and underlines the keywords on that page (green: on your resume; red: not yet) until you reload it. A resume you build there is kept until you close Chrome, so it can be attached to that job's form. On Greenhouse, Lever and Ashby pages it looks for an application form so it can show its Fill button. If you press “Show the Fill button on job sites”, Chrome asks you, and it then does the same on the job sites Chrome lists (Workday, BambooHR, iCIMS and others); you can turn that off on its Fill page. It fills nothing until you press Fill, unless you turn on “Fill forms as soon as I open one” for a site; then a form on that site is filled when it comes onto your screen, until you turn that off. After you press Fill, it also keeps what you type on that form for two weeks on your computer, so a page that closed can be put back; it leaves out ID numbers, health and demographic answers, and deletes it when you record the application. On a form with several pages, it also fills the next pages of that same application in that tab as you press Next, for up to an hour, until you press “Stop after this page” or record the application; to do that it notes that page's address until you close Chrome. It never presses Next or Submit. It never reads any other page unless you press Scan, “Fill this form” or “Copy this form’s layout” there. The last one copies how the form is built (its questions and field names, not your answers) to your clipboard, and sends it nowhere. Removing the extension, or “Delete all my data” in its settings, deletes what it stored.</p>
-<h2 id="feedback">Feedback</h2><p>If you use the <a href="${BASE}feedback/">feedback form</a>, what you type (your message, the topic you pick and your email if you give one) is sent through FormSubmit (formsubmit.co), a form-to-email service, and arrives as an email to ${NAME}'s owner. It is used only to improve ${NAME} and to reply if you asked, and is never sold or shared. The form loads no scripts from FormSubmit. FormSubmit sees the message and your request information; see its privacy policy. To have a message deleted, ask at ${mailto}.</p>
+<h2 id="extension">The Chrome extension</h2><p>The ${NAME} extension keeps your resume, your contact details, your answers (with the answers you type or pick on a company's form after pressing Fill there, and your changes to what Fill put in, kept so it can answer the same question on the next form and offer you the answer for a similar one; it leaves out pay, health, demographics, ID numbers and signatures, and you can change or remove each one, or turn this off, on its Fill page), the stories you wrote on this site for “Tell us about a time when…” (it reads them from this browser when you open a job page here, and offers a finished one for you to tap on a company's form), the jobs you sent to it with “Fill with extension” and the applications you mark as submitted in Chrome's storage for the extension, on your computer only; it has no account and no server of its own, and it is not synced. It sends nothing about you to ${NAME} or anyone else. It makes two kinds of request from your browser: the file of a job you pressed “Fill with extension” on, or of the next saved job when you press “I submitted it, next job” (Cloudflare and GitHub Pages see these, as above), and, when Fill runs on a form whose page doesn't show the job's description, that job's own page on the same site, to make your resume for it; that request carries nothing about you. It reads no company's job board itself. On ${NAME}'s job pages it tells the page it is installed, so the page can show “Fill with extension”; when you press it, the page gets back only a status message. While you go through your saved jobs one by one, that page also tells it which jobs come next (kept until you close Chrome), so “I submitted it, next job” on a company's form can open the next company's form in that tab and fill it when it comes onto your screen. When you record a job as submitted there, it tells that job's page here which job it was, so My jobs shows it as applied; that stays in your browser. Your details reach an employer only through that employer's own form, when the extension fills it at your request: when you press Next or Submit, or sooner if the form saves as it is filled (many upload a resume as soon as it is attached). Its resume scan keeps the text of the resume you upload to it in that same storage; when you press Scan, it reads the text of the job posting in your current tab, on your computer, keeps none of it, and underlines the keywords on that page (green: on your resume; red: not yet) until you reload it. A resume you build there is kept until you close Chrome, so it can be attached to that job's form. When Fill finds a box for a resume, it makes a one-page resume for that job on your computer, from the job's description and your own resume's lines, word for word, and attaches it; the form's panel says which resume is on the form, shows it, and swaps in your own file on one press. Your own resume file is kept in that same storage for this, and the Fill page chooses which one is attached. When you press a form's Submit after Fill, it saves a copy of the answers on that form, by job, in that same storage, for your last 300 forms, so you can look up what you sent; health, demographic and ID answers are left out of the copy, each copy has a Delete button on the Fill page, and you can turn the copies off there. On Greenhouse, Lever and Ashby pages it looks for an application form so it can show its Fill button. If you press “Show the Fill button on job sites”, Chrome asks you, and it then does the same on the job sites Chrome lists (Workday, BambooHR, iCIMS and others); you can turn that off on its Fill page. It fills nothing until you press Fill, unless you turn on “Fill forms as soon as I open one” for a site; then a form on that site is filled when it comes onto your screen, until you turn that off. After you press Fill, it also keeps what you type on that form for two weeks on your computer, so a page that closed can be put back; it leaves out ID numbers, health and demographic answers, and deletes it when you record the application. Its spelling check uses a word list inside the extension: what you write is checked on your computer and sent nowhere. On a form with several pages, it also fills the next pages of that same application in that tab as you press Next, for up to an hour, until you press “Stop after this page” or record the application; to do that it notes that page's address until you close Chrome. It never presses Next or Submit. It never reads any other page unless you press Scan, “Fill this form” or “Copy this form’s layout” there. The last one copies how the form is built (its questions and field names, not your answers) to your clipboard, and sends it nowhere. Removing the extension, or “Delete all my data” in its settings, deletes what it stored.</p>
+<h2 id="feedback">Feedback</h2><p>If you use the <a href="${BASE}feedback/">feedback form</a>, what you type (your message, the topic you pick and your email if you give one) is sent through FormSubmit (formsubmit.co), a form-to-email service, and arrives as an email to ${NAME}'s owner. It is used only to improve ${NAME} and to reply if you asked, and is never sold or shared. “Report a wrong job” on a job's page goes the same way when you press Send: it holds the job, the reason you pick and any details you type, nothing else. Neither loads scripts from FormSubmit. FormSubmit sees the message and your request information; see its privacy policy. To have a message deleted, ask at ${mailto}.</p>
 <h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
-<h2>Your rights</h2><p>Apart from feedback you choose to send, ${NAME} holds no personal information about you, so there is nothing for us to access, correct, delete or sell. Residents of California, Colorado, Virginia, Texas and other states with privacy laws: we do not sell or share personal information and do not use it for targeted advertising or profiling. Questions: ${mailto}.</p>
+<h2>Your rights</h2><p>Apart from feedback and job reports you choose to send, ${NAME} holds no personal information about you, so there is nothing for us to access, correct, delete or sell. Residents of California, Colorado, Virginia, Texas and other states with privacy laws: we do not sell or share personal information and do not use it for targeted advertising or profiling. Questions: ${mailto}.</p>
 <h2>Children</h2><p>${NAME} is meant for job seekers aged 16 and over and does not knowingly collect information from anyone.</p>
 <h2>Changes</h2><p>If this policy changes, the new version will be posted here with a new effective date.</p></article>`,
   }),
@@ -881,13 +954,13 @@ write(
 <li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li></ul>
 <h2 id="removal">Corrections and removal requests</h2><p>If you represent an employer and want a listing corrected or removed, or want your company left out entirely, contact ${mailto} with the company name and a job link. Removals are added to ${NAME}'s exclusion list, usually within 3 business days: excluded companies are no longer read and their jobs come off the site at the next nightly update.</p>
 <p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR, Breezy HR, Personio, Gem, Teamtailor, JazzHR, Hireology, Paylocity, Oracle or iSolved, whose robots.txt the provider controls, please use the contact above.</p>
-<p>To report a problem with a listing (a scam, a closed job, wrong details), use the same contact.</p></article>`,
+<p>To report a problem with a listing (a scam, a closed job, wrong details), press “Report a wrong job” on its page, or use the same contact.</p></article>`,
   }),
 );
 
 writeFileSync(
   join(out, '404.html'),
-  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. <a href="${BASE}">See all open jobs</a>.</p></section>` }),
+  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. If it was a job, the company has taken it down or filled it.</p><p><a class="btn solid" href="${BASE}">See all open jobs</a></p></section>` }),
 );
 // Job data files stay out of search engines. Auto-Apply-Bot, this project's own local agent, may read the US index
 // and single jobs; their format is held by tests/data-contract.test.ts. (A crawler with its own group ignores "*".)
@@ -912,12 +985,21 @@ writeFileSync(
   [secContact && `Contact: ${secContact}`, `Expires: ${Number(today.slice(0, 4)) + 1}${today.slice(4)}T00:00:00.000Z`, SITE_URL && `Canonical: ${SITE_URL}/.well-known/security.txt`, 'Preferred-Languages: en'].filter(Boolean).join('\n') + '\n',
 );
 if (SITE_URL) {
-  const urls = ['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...facetFields.map((x) => `/?field=${x}&sort=rel`), ...topPlaces.map(([p]) => `/?place=${encodeURIComponent(p)}&sort=rel`), ...pages.map((l) => l.path), ...staticJobs.map((j) => `/j/${j.id}/`)];
-  writeFileSync(
-    join(out, 'sitemap.xml'),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(SITE_URL + u)}</loc><lastmod>${today}</lastmod></url>`).join('')}</urlset>\n`,
+  // A job's page last changed the day it was posted; the lists and counts on every other page are from today.
+  const now = (paths: string[]) => paths.map((path) => ({ path, lastmod: today }));
+  const files = sitemapFiles(
+    SITE_URL,
+    {
+      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
+      companies: now([...companyPages.keys()].map(companyPath)),
+      jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: j.postedAt!.slice(0, 10) > today ? today : j.postedAt!.slice(0, 10) })),
+    },
+    today,
   );
+  for (const [file, text] of files) writeFileSync(join(out, file), text);
 }
+// The daily reminder for saved searches: a real file, because an iPhone offers to add one to its calendar only then.
+writeFileSync(join(out, 'new-jobs.ics'), reminderFile(`${SITE_URL}${BASE}`, today));
 writeFileSync(join(out, '.nojekyll'), '');
 cpSync(join(here, '../static'), out, { recursive: true });
 if (usedLogos.size) {

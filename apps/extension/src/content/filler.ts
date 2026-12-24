@@ -1,12 +1,17 @@
 import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
-import type { FillPayload, PayloadFile } from '../fill-context.ts';
+import { answerField } from '@applypilot/core/apply/questions.ts';
+import type { FillPayload } from '../fill-context.ts';
+import { jobName } from '../filler/posting.ts';
+import { asFile, chooseResume, resumePart, takeOff, type Chosen, type ResumeMsg } from '../filler/resume-part.ts';
+import { sentNow, stopSent, watchSent, type SentMsg } from '../filler/sent-page.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
 import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
 import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
 import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillInput, type FillReport } from '../filler/fill-form.ts';
 import { allMarks, clearMarks, jumpTo, placeTags, TAG_CSS, type Mark, type State } from '../filler/marks.ts';
-import { leftBlank, okay, startReview, stopReview } from '../filler/review.ts';
+import type { Typo } from '@applypilot/core/apply/spelling.ts';
+import { fixSpelling, leftBlank, okay, startReview, stopReview, typosIn } from '../filler/review.ts';
 import { keepAnswers, keepSoon, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
 import { clearSuggestions, showSuggestions } from './suggest.ts';
 
@@ -21,10 +26,8 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | { type: 'ap-following'; url: string };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-next' } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | ResumeMsg | SentMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
-
-const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
 
 const CSS = `
 :host{all:initial}
@@ -52,6 +55,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #2563eb;outline-off
 ${TAG_CSS}
 .ap{z-index:2}
 .auto{display:block;margin-top:10px;cursor:pointer}
+.hint{color:#4b5563;font-size:12px}
 .ap.top{position:absolute;top:8px;bottom:auto}
 `;
 
@@ -106,8 +110,9 @@ function checkRow(box: HTMLElement, m: Mark): HTMLLIElement {
   const jump = el('button', '', 'jump');
   jump.dataset['key'] = `jump ${m.label}`;
   // What was filled, where it helps to judge it: not a whole letter.
-  const answer = m.state === 'check' && m.value ? `“${short(m.value)}”, ` : '';
-  jump.append(el('b', short(m.label)), el('span', ': ', 'sr'), el('span', `${answer}${m.why}`));
+  const typos = m.state === 'check' ? typosIn(m) : [];
+  const says = typos.length ? `spelling: ${typos.map((t) => `“${t.word}” → “${t.fix}”`).join(', ')}` : `${m.state === 'check' && m.value ? `“${short(m.value)}”, ` : ''}${m.why}`;
+  jump.append(el('b', short(m.label)), el('span', ': ', 'sr'), el('span', says));
   jump.onclick = () => {
     jumpTo(m);
     // On a small window the panel would sit on the question.
@@ -115,6 +120,13 @@ function checkRow(box: HTMLElement, m: Mark): HTMLLIElement {
     if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) closeReport(box);
   };
   li.append(icon, jump);
+  if (typos.length) {
+    const fix = el('button', 'Fix', 'ok');
+    fix.dataset['key'] = `fix ${m.label}`;
+    fix.setAttribute('aria-label', `Fix spelling: ${m.label}`);
+    fix.onclick = () => fixSpelling(m);
+    li.append(fix);
+  }
   if (m.state === 'check') {
     const ok = el('button', 'OK', 'ok');
     ok.dataset['key'] = `ok ${m.label}`;
@@ -130,18 +142,54 @@ let redraw: () => void = () => undefined;
 /** The report of the page filled last, to open again after Close. */
 let openReport: (() => void) | null = null;
 
+/** The key that jumps, as this computer's keyboard names it. */
+const JUMP_KEY = /mac/i.test(navigator.platform) ? 'Option+N' : 'Alt+N';
+
+/**
+ * The next question to look at from where the cursor is: those that need the person first, then those worth a check,
+ * in the list's own order, around again at the end.
+ */
+function nextToCheck(): Mark | null {
+  const you = allMarks().filter((m) => m.state === 'you');
+  const left = you.length ? you : allMarks().filter((m) => m.state === 'check');
+  if (!left.length) return null;
+  let at: Element | null = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  if (!at || at === document.body) return left[0]!;
+  const here = left.findIndex((m) => m.els.includes(at as HTMLInputElement) || m.box.contains(at));
+  if (here >= 0) return left[(here + 1) % left.length]!;
+  return left.find((m) => at.compareDocumentPosition(m.box) & Node.DOCUMENT_POSITION_FOLLOWING) ?? left[0]!;
+}
+
+/** One key to the next question, wherever the cursor is on the page. Other keys are never touched. */
+function jumpKey(): void {
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyN' || e.repeat) return;
+      const next = nextToCheck();
+      if (!next) return;
+      e.preventDefault();
+      e.stopPropagation();
+      jumpTo(next);
+    },
+    true,
+  );
+}
+
 function checkPart(box: HTMLElement): HTMLElement {
   const part = el('div');
   const say = el('p');
   say.setAttribute('role', 'status');
   const rows = el('ul', '', 'check-list');
+  const key = el('p', `${JUMP_KEY} jumps to the next one.`, 'hint');
   const blank = el('details');
-  part.append(say, rows, blank);
+  part.append(say, rows, key, blank);
   let drawn = '';
   redraw = () => {
     if (!allMarks().length && drawn) return; // the form is gone (sent, or on its next page)
     const left = [...allMarks().filter((m) => m.state === 'you'), ...allMarks().filter((m) => m.state === 'check')];
-    const now = JSON.stringify([left.map((m) => [m.label, m.state, m.why, m.value]), leftBlank(), count('filled')]);
+    const now = JSON.stringify([left.map((m) => [m.label, m.state, m.why, m.value, typosIn(m)]), leftBlank(), count('filled')]);
     if (now === drawn) return;
     drawn = now;
     const [you, check, filled] = [count('you'), count('check'), count('filled')];
@@ -150,6 +198,7 @@ function checkPart(box: HTMLElement): HTMLElement {
     const focused = (rows.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
     const at = focused && rows.contains(focused) ? focused.dataset['key'] : undefined;
     rows.hidden = !left.length;
+    key.hidden = !left.length;
     rows.replaceChildren(...left.map((m) => checkRow(box, m)));
     if (at !== undefined) ([...rows.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset['key'] === at) ?? rows.querySelector('button'))?.focus();
     const open = blank.open;
@@ -180,9 +229,10 @@ function closeReport(box: HTMLElement): void {
   box.replaceChildren(row);
 }
 
-function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
-  openReport = () => showReport(box, r, payload);
+function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>, resume: Chosen | null): void {
+  openReport = () => showReport(box, r, payload, resume);
   const parts: Node[] = [checkPart(box)];
+  if (resume && r.resumeAttached) parts.push(resumePart(resume, payload.own ?? null, send, () => void swapResume(box, resume)));
   // Not on the form at all, so nothing to jump to: a past job the page opened no boxes for.
   const unmarked = r.forYou.filter((q) => !r.marked.includes(q.label));
   if (unmarked.length) parts.push(el('p', 'Also yours to add:', 'warn'), list(unmarked.map((q) => `${q.label}: ${q.reason}`)));
@@ -190,6 +240,13 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
     const add = el('button', 'Add to my setup', 'btn sec');
     add.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
     parts.push(el('p', `Add once and Fill answers it next time: ${r.addInSetup.join(', ')}.`), add);
+  }
+  if (payload.saveSent !== false) {
+    const see = el('button', 'your Fill page', 'link');
+    see.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
+    const p = el('p', 'When you press Submit, a copy of your answers is saved on ');
+    p.append(see, '.');
+    parts.push(p);
   }
   if (payload.remember !== false) parts.push(rememberPart(r.canRemember.length > 0));
   if (r.putBack.length) parts.push(el('p', `Put back what you typed here before: ${r.putBack.join(', ')}.`));
@@ -216,14 +273,26 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
 
 /** "I submitted it": records the job, so it is never filled twice. */
 function submittedButton(box: HTMLElement, jobId: string): HTMLButtonElement {
-  const done = el('button', 'I submitted it', 'btn');
+  // Going through saved jobs from the website: the same press opens the next one's form here.
+  const more = (opened?.next ?? 0) > 0;
+  const done = el('button', more ? 'I submitted it, next job' : 'I submitted it', 'btn');
   done.onclick = async () => {
+    done.disabled = true;
     const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Reload this page and try again.' }));
     if (res.ok) {
+      sentNow();
       stopFollowing();
       stopReview();
       clearMarks();
       placeTags(tagLayer);
+    }
+    if (res.ok && more) {
+      panel(box, 'Recorded as applied', el('p', 'Opening the next job on your list…'));
+      const next = await send<{ ok: boolean }>({ type: 'ap-next' }).catch(() => ({ ok: false }));
+      if (next.ok) return;
+      opened!.next = 0;
+      panel(box, 'Recorded as applied', el('p', 'That was the last job on your list that ApplyPilot can fill. The others are on your ApplyPilot tab.'), closeButton(box));
+      return;
     }
     panel(box, res.ok ? 'Recorded as applied' : 'Not recorded', el('p', res.ok ? 'ApplyPilot won’t fill this form again.' : (res.error ?? 'Try again.')), closeButton(box));
   };
@@ -275,6 +344,7 @@ function onPageChange(box: HTMLElement): void {
     step = stepNow([]);
     void send<FillPayload>({ type: 'ap-fill', url: location.href }).then((payload) => {
       if (following !== before) return;
+      if (payload.ok && !payload.appliedAt && payload.saveSent !== false) watchSent(null, { title: payload.job?.title ?? '', company: payload.job?.company ?? '' }, send);
       const row = el('div', '', 'row');
       if (payload.ok && payload.job) row.append(submittedButton(box, payload.job.id));
       row.append(closeButton(box));
@@ -291,6 +361,27 @@ function signInPanel(box: HTMLElement): void {
   panel(box, 'Sign-in page', el('p', 'ApplyPilot never signs in or creates accounts for you. Do this step yourself; the next page is then filled for you.'), closeButton(box));
 }
 
+/** The page has a box for the resume, so one is worth making. */
+const asksResume = (payload: Extract<FillPayload, { ok: true }>, later: boolean) =>
+  (KNOWN && !later ? scanForm() : applicationFields(later)).some((f) => {
+    if (f.type !== 'file') return false;
+    const a = answerField(f, { config: payload.config, source: payload.source, resumePath: 'resume.pdf' });
+    return a.kind === 'file' && a.key === 'resume';
+  });
+
+/** The other resume, on their press: the first one comes off, and Fill runs again with the new one. */
+async function swapResume(box: HTMLElement, now: Chosen): Promise<void> {
+  if (running) return;
+  running = true;
+  try {
+    panel(box, 'Changing your resume…');
+    await takeOff(now.file.name, () => [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => /resume|\bcv\b/i.test(`${i.id} ${i.name}`) && !i.files?.length));
+    await fillPage(box, following !== null, false, now.file.name);
+  } finally {
+    running = false;
+  }
+}
+
 /** `byItself`: they didn't press Fill on this page, so nothing already in it is changed. */
 async function run(box: HTMLElement, laterPage = false, byItself = laterPage): Promise<void> {
   if (running) return;
@@ -302,13 +393,14 @@ async function run(box: HTMLElement, laterPage = false, byItself = laterPage): P
   }
 }
 
-async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean): Promise<void> {
+async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean, instead = ''): Promise<void> {
   stopKeeping();
   clearSuggestions();
   stopReview();
   clearMarks();
   redraw = () => undefined;
   leavePlace();
+  stopSent();
   panel(box, 'Filling…');
   let payload: FillPayload;
   try {
@@ -336,11 +428,15 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
     return;
   }
   const files: Partial<Record<string, File>> = {};
-  if (payload.resume) files['resume'] = fileOf(payload.resume);
-  if (payload.coverLetter) files['cover_letter'] = fileOf(payload.coverLetter.file);
+  const asks = asksResume(payload, laterPage || following !== null);
+  if (asks && !payload.resume) panel(box, 'Making your resume for this job…');
+  const resume = asks ? await chooseResume(payload, send) : null;
+  if (resume) files['resume'] = asFile(resume.file);
+  if (payload.coverLetter) files['cover_letter'] = asFile(payload.coverLetter.file);
   const input: FillInput = {
     files,
     remembered: payload.remembered,
+    stories: payload.stories,
     oneForm: !KNOWN,
     onlyEmpty: byItself,
     place: payload.place,
@@ -348,7 +444,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
     ctx: {
       config: payload.config,
       source: payload.source,
-      resumePath: payload.resume?.name ?? '',
+      resumePath: resume?.file.name ?? '',
       ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places, page: payload.job.company } : {}),
       ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name, ...(payload.coverLetter.why ? { why: payload.coverLetter.why } : {}) } } : {}),
     },
@@ -360,18 +456,25 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
   step = report.step;
   if (next || attached) {
     // The resume is in already, or a later page may ask for it.
-  } else if (!payload.resume) report.notes.push('No resume to attach. On the job posting, press “Get tailored resume” in the ApplyPilot popup, then Fill again. Or attach yours yourself.');
+  } else if (instead) report.notes.push('The form didn’t take the other resume. Remove the one on it, then press Fill again.');
+  else if (asks && !resume) report.notes.push('No resume to attach: this job’s description couldn’t be read here. Attach yours yourself, or add it on your Fill page for next time.');
   else if (!document.querySelector('.file-upload__filename') && ![...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length)) {
     report.notes.push('ApplyPilot did not attach your resume: it found no resume box here. Attach it yourself if the form asks for one.');
   }
+  if (instead && resume && report.resumeAttached && instead !== resume.file.name && stillShown(instead)) report.notes.push(`Both resumes may be on the form. Remove ${instead} if you see it.`);
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
-  startReview(input, tagLayer, () => redraw());
+  startReview(input, tagLayer, () => redraw(), (texts) => send<Typo[][]>({ type: 'ap-spell', texts }));
   if (payload.remember !== false) keepPlace(report.asked, send);
   showSuggestions(report.suggested, () => keepSoon());
-  showReport(box, report, payload);
+  if (payload.saveSent !== false) {
+    const name = payload.job ?? jobName();
+    watchSent(input, { title: laterPage ? '' : name.title, company: name.company, ...(resume && report.resumeAttached ? { resume: { name: resume.file.name, made: resume.which === 'made' } } : {}) }, send);
+  }
+  showReport(box, report, payload, resume);
 }
+const stillShown = (name: string) => document.body.innerText.includes(name);
 
 /** What is known of the form on this page, once it was found. */
 let opened: Opened | null = null;
@@ -393,6 +496,7 @@ function start(): void {
     return;
   }
   watchPerson();
+  jumpKey();
   let shown: HTMLElement | null = null;
   let timer = 0;
   const check = () => {
@@ -424,7 +528,7 @@ function start(): void {
         opened = o;
         if (o.place && !running && !step && !following) box.replaceChildren(fillButton(box));
         // Another page of a form they are filling goes its own way (onPageChange).
-        if (o.auto && !following) whenSeen(applicationFields(), () => !step && !following && void run(box, false, true));
+        if ((o.auto || o.arrived) && !following) whenSeen(applicationFields(), () => !step && !following && void run(box, false, true));
       },
       () => undefined,
     );
