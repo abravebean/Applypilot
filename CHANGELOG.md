@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Places read cleanly**: "Seattle, WA, US, Washington, United States" is "Seattle, WA", and a job in five cities lists five cities.
+- **Remote jobs say remote**: hundreds titled "(Remote, Contract)" or "Coder - REMOTE", or listed as "Work From Home", were marked on-site.
+- **More jobs in the right category**: insurance attorneys, accounting lecturers, lab analysts and school custodians.
 - **ZIP codes work**: type yours in quick start, "Where do you want to work?", the City filter or after a job ("nurse 75201") to see jobs within 25 miles.
 - **"Anything" or "not sure" shows every job** instead of none.
 - **Companies with US jobs come first** on the Companies page; ones hiring only in other countries say "abroad".

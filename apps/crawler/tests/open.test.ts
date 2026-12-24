@@ -121,6 +121,15 @@ describe('jobs a board calls remote', () => {
     ['New hires must work 5 days per week in the office for the first 60 days.', 'remote'],
   ])('%s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
   it('a title that says remote stands', () => expect(settleWorkplace('Analyst (Remote)', 'This is a hybrid role.', 'remote')).toBe('remote'));
+  it.each([
+    'Project Manager (Remote, Contract)', 'Care Review Clinician (RN) (Remote - Nevada)', 'Coder I-Remote', 'Program Manager (Payments) REMOTE',
+    'Director, Creative - Freelance - US Remote', 'Solutions Architect (Remote Position)', 'Advisor | Remote Position', 'Director, Healthcare Services (Remote in MO)',
+    'Pharmacy Customer Service Rep, Remote (Must Reside in Florida)', 'Fintech Co-Founder (100 % remote) (m/f/d)', 'Documentation Team Lead (REMOTE, FT)',
+  ])('%s is remote on a board that says nothing', (title) => expect(settleWorkplace(title, '', 'onsite')).toBe('remote'));
+  it.each([
+    'Primary Care Physician - 4 days in clinic, 1 day remote', 'Behavior Analyst (BCBA)- 50% Remote', 'Dispatcher IN-OFFICE, NON-REMOTE', 'Engineer (AI)- NOT REMOTE',
+    'Radiologist Grand Rapids or Remote', 'Remote Pilot Operator', 'Remote Sensing Data Scientist', 'Director, Enablement (Remote Eligible)', 'Billing Rep (Onsite, Hybrid, Remote)',
+  ])('%s is not', (title) => expect(settleWorkplace(title, '', 'onsite')).not.toBe('remote'));
   it('a title that says hybrid settles it', () => expect(settleWorkplace('Paralegal / Hybrid Schedule', '', 'remote')).toBe('hybrid'));
 });
 

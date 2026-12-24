@@ -4,8 +4,9 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
-import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
+import { FROM_HOME, placesIn } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
@@ -15,9 +16,9 @@ import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discov
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
-import { abroadByName, abroadByText, germanJob, settleAbroad } from './abroad.ts';
+import { abroadByName, abroadByText, germanJob, placesAbroad, remoteAbroad, settleAbroad } from './abroad.ts';
 import { citiesIn, cityInTitle, cityInWords, withoutPlace, withState } from './place.ts';
-import { FLAG, postingFlags, type Job } from './shared.ts';
+import { FLAG, postingFlags, shortPlace, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -56,10 +57,14 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
   return written.some((w) => text.toLowerCase().includes(`$${w}`)) ? null : raw.pay;
 }
 
+/** "TX", "SC, United States": the state's name. "GA" alone may be a country, and `statesIn` knows. */
+const stateInFull = (place: string): string => place.replace(/^[A-Z]{2}(?=$|, United States$)/, (code) => (statesIn(place)[0] === code ? STATE_NAMES[code]! : code));
+
 /** Where a job is, as its page and its row both say it: towns with their state, and none of a board's stand-ins. */
 export function placesShown(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
-  const listed = [...new Set((towns ?? posting.locations).map((l) => withState(cleanLocation(l), posting.description)).filter(Boolean))];
+  // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
+  const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
   // A remote job's title names a territory, not where the work is.
   if ((posting.workplace === 'remote' && !towns) || countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
   const title = tidyTitle(posting.title);
@@ -82,14 +87,16 @@ export function yearsOf(raw: Pick<IndexedJob, 'title' | 'description' | 'yearsMi
   return /…(?:\n|$)/.test(raw.description) ? (raw.yearsMin ?? now) : now;
 }
 
-export function toJob(posting: IndexedJob, day: string): Job {
+export function toJob(crawled: IndexedJob, day: string): Job {
+  // "Work From Home", "Virtual" and "Distributed" as the place, on a board that has no field for remote work.
+  const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && crawled.locations.every((l) => FROM_HOME.test(l.trim())) ? { ...crawled, workplace: 'remote' as const } : crawled;
   const raw: IndexedJob = { ...posting, yearsMin: yearsOf(posting), ...(posting.workplace === 'remote' && handsOnPlaces(posting.title, posting.description, posting.locations) ? { workplace: 'onsite' as const } : {}) };
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
   const title = tidyTitle(raw.title);
   const locations = placesShown(posting);
   const named = countryOf(locations);
-  const country = (named === 'unknown' && (abroadByText(locations, raw.description) || abroadByName(raw))) || (named !== 'intl' && germanJob(raw)) ? 'intl' : named;
+  const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || abroadByName(raw))) || (named !== 'intl' && (germanJob(raw) || remoteAbroad(raw.title, locations))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
   const field = fieldOf(raw.title);

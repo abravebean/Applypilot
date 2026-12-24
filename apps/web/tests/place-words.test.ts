@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { placesIn } from '../src/place-words.ts';
+import { shortPlace } from '../src/shared.ts';
+
+describe('a place as a person writes it', () => {
+  it.each([
+    ['Seattle, WA, US, Washington, United States', 'Seattle, WA'],
+    ['Seattle, WA, Washinton, United States', 'Seattle, WA'],
+    ['Sunnyvale, United States, Califonia, US', 'Sunnyvale, CA'],
+    ['New York, NY (HQ), NY, USA', 'New York, NY'],
+    ['New York, New York, United States', 'New York, NY'],
+    ['San Francisco HQ, California, United States', 'San Francisco, CA'],
+    ['San Francisco, CA - US, California, USA', 'San Francisco, CA'],
+    ['US-CA-Menlo Park, California, United States', 'Menlo Park, CA'],
+    ['US-CA-Menlo Park', 'Menlo Park, CA'],
+    ['US - San Francisco, California, United States', 'San Francisco, CA'],
+    ['US, CA, Santa Clara', 'Santa Clara, CA'],
+    ['Denver, CO Office, Colorado, United States', 'Denver, CO'],
+    ['Denver, Colorado, United States, AMER', 'Denver, CO'],
+    ['Austin, TX., Texas, United States', 'Austin, TX'],
+    ['Washington, D.C., District of Columbia, United States', 'Washington, DC'],
+    ['Stanford, CA, United States (hybrid)', 'Stanford, CA'],
+    ['Dover, DE 19901 | |', 'Dover, DE'],
+    ['Las Vegas, NV 89117, Nevada, United States', 'Las Vegas, NV'],
+    ['Vail Village, Vail, CO (10167)', 'Vail Village, Vail, CO'],
+    ['cedar rapids, Iowa, United States', 'Cedar Rapids, IA'],
+    ['Los Angeles, United States', 'Los Angeles, CA'],
+    ['United States, 00000', 'United States'],
+    ['United States of America (USA), Texas', 'Texas'],
+    ['US-CT-Remote, Connecticut, United States', 'Connecticut'],
+    ['Utah | Hybrid', 'Utah'],
+    ['Remote - US, United States', 'Remote (United States)'],
+    ['United States (Remote)', 'Remote (United States)'],
+    ['Remote (unspecified)', 'Remote'],
+  ])('%s → %s', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual([to]));
+
+  it.each([
+    ['Broomfield, Colorado, United States; Fort Collins, CO', ['Broomfield, CO', 'Fort Collins, CO']],
+    ['San Francisco, CA | New York City, NY', ['San Francisco, CA', 'New York, NY']],
+    ['New York, NY / San Francisco, CA', ['New York, NY', 'San Francisco, CA']],
+    ['Boston, MA, United States, New York, NY', ['Boston, MA', 'New York, NY']],
+    ['San Francisco, CA, US; Remote, US', ['San Francisco, CA', 'Remote (United States)']],
+  ])('%s is several', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual(to));
+
+  it.each([
+    '302 Silver Ave. San Francisco, CA 94112',
+    'California, New Mexico, Florida, Massachusetts',
+    'Remote (United States | Canada)',
+    'Remote (GB)',
+    'London, England, United Kingdom',
+    'San Antonio, TX: Redland Rd / Loop 1604',
+    'Boston (Somerville), MA',
+    'Home Office, TX',
+    'Toronto, ON, Canada',
+    'McLean, VA',
+    'New York',
+  ])('%s stays', (place) => expect(placesIn(place).map(shortPlace)).toEqual([place === 'New York' ? 'New York, NY' : place]));
+});
+
+describe('more ways job systems write a place', () => {
+  it.each([
+    ['US > Arizona > Phoenix', 'Phoenix, AZ'],
+    ['San Mateo, CA United States', 'San Mateo, CA'],
+    ['Olathe KS', 'Olathe, KS'],
+    ['Irving Texas', 'Irving, TX'],
+    ['Washington D.C.', 'Washington, DC'],
+    ['New York, N.Y.', 'New York, NY'],
+    ['New York Office', 'New York, NY'],
+    ['Brownsville, WI Corporate Office', 'Brownsville, WI'],
+    ['Denver, CO - Hybrid', 'Denver, CO'],
+    ['Hybrid - San Francisco', 'San Francisco, CA'],
+    ['Santa Clara, CA or Remote', 'Santa Clara, CA'],
+    ['Boston - Massachusetts', 'Boston, MA'],
+    ['Georgia: Atlanta', 'Atlanta, GA'],
+    ['Las Vegas, Nevada, États-Unis', 'Las Vegas, NV'],
+    ['541-RS-IL-Aurora', 'Aurora, IL'],
+    ['Remote - CA', 'California'],
+    ['Texas, USA, Remote', 'Texas'],
+    ['Work From Home', 'Remote'],
+    ['100% Remote', 'Remote'],
+    ['Anywhere in the United States', 'Remote (United States)'],
+  ])('%s → %s', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual([to]));
+
+  it.each(['Remote (IN)', 'Remote - Global', 'Home Office', 'West Virginia', 'Remote in San Francisco Bay Area, Los Angeles, Seattle'])('%s stays', (place) => expect(placesIn(place)).toEqual([place]));
+});

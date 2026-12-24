@@ -200,6 +200,14 @@ export function coreRole(title: string): string {
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['healthcare', /\b(front desk|receptionist)\b.*\b(endodont\w*|periodont\w*|orthodont\w*|pediatric\w*|dental|medical|dermatolog\w*|physical therapy)\b/i],
   ['finance', /\banalyst,? accounts? (payable|receivable)\b/i],
+  // "Insurance Defense Attorney", "Non-Credit Lecturer", "Lab Analyst": the profession, not the topic before it.
+  ['legal', /\b(insurance|tax|financ\w*|securities|credit|claims|loan|audit)\b.*\b(attorney|lawyer|paralegal)\b(?!.*\b(recruit\w*|sales|marketing)\b)/i],
+  ['education', /\b(credit|financ\w*|accounting|accountancy|insurance|trading|marketing|sales)\b.*\b(lecturer|professor|adjunct|faculty)\b/i],
+  ['science', /\blab(oratory)? analyst\b/i],
+  ['engineering', /\b(water|wastewater|roadway|highway|bridge|structur\w*|civil|environmental|survey) (department|group|practice) manager\b/i],
+  ['marketing', /\banalyst relations\b/i],
+  ['finance', /\b(investment|equity|credit) (research|risk) (analyst|associate)\b/i],
+  ['trades', /\b(general production|manufacturing|assembly|warehouse) (team|crew) member|\b(custodian|custodial|janitor\w*)\b(?!.*\b(teacher|instructor|sales|account)\b)/i],
   ['sales', /\brevenue\b.*\bbdr\b|\bmanager,? account development\b/i],
 ];
 
@@ -316,6 +324,16 @@ export function workplaceFrom(locations: string[], text: string, boardSaysRemote
 
 const TITLE_HYBRID = /[(\[–—|,/-]\s*hybrid\s*(?:$|[()\[\]/|,–—-]|role\b|position\b|schedule\b|remote\b)|^\s*hybrid\s*[-–—:|]|\([^()]*\bhybrid\s*\)/i;
 const TITLE_REMOTE = /[(\[]\s*(?:(?:fully|100%|us|usa) )?remote(?:[ ,/-]+(?:us|usa|u\.s\.|nationwide|united states))?\s*[)\]]|\s[-–—|]\s*(?:fully |100% )?remote\s*$|^\s*remote\s*[-–—:|]\s/i;
+/** "(Remote, Contract)", "(Remote in MO)", "(Clinical - Remote)", "Coder-REMOTE", "Advisor | Remote Position", "Rep, Remote (Must Reside in Florida)". */
+const TITLE_REMOTE_TOO = new RegExp(
+  '[(\\[](?:[^()\\[\\]]*[,/|;:–—-]\\s*)?(?:(?:fully|100 ?%|us|usa) )?remote(?:\\s*[,/|;:–—-][^()\\[\\]]*|\\s+(?:opportunity|position|role|job|work|(?:in|within|from) [^()\\[\\]]*))?\\s*[)\\]]' +
+    '|(?:[-–—|:,)]\\s*|\\b(?:us|usa) )(?:(?:fully|100 ?%) )?remote(?: (?:position|role|opportunity|job|in [A-Z]{2}))?\\s*(?:\\((?:must|based|anywhere|us)\\b[^()]*\\)\\s*)?$',
+  'i',
+);
+const REMOTE_LAST = /[\p{L})] REMOTE\s*$/u;
+/** Only some of the time, only for some, or not at all. */
+const PARTLY = /\b(?:hybrid|on-?site|in[- ](?:office|clinic|person)|partial\w*|partly|occasional\w*|some|days?|or remote|and remote|non[- ]remote|not remote|no remote|remote (?:eligible|option\w*|friendly|possible|sites?))\b|(?<!\b100 ?)% remote/i;
+const titleRemote = (title: string) => /remote/i.test(title) && (TITLE_REMOTE.test(title) || (!PARTLY.test(title) && (TITLE_REMOTE_TOO.test(title) || REMOTE_LAST.test(title))));
 const N = '(\\d|one|two|three|four|five)';
 const IN_OFFICE = "\\bin[- ](?:the |our |an? )?(?:[A-Z][\\w.]* ){0,3}office\\b";
 /** "3 days per week in the office", "in our Dallas office 2-3 days a week". */
@@ -362,7 +380,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   // "(Remote/Hybrid)" offers both: what the board says stands.
   if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
   if (workplace === 'onsite') {
-    if (TITLE_REMOTE.test(title)) return 'remote';
+    if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
     return days ? 'hybrid' : 'onsite';
   }

@@ -70,4 +70,16 @@ describe('a job abroad by its title or its employer’s name', () => {
     expect(await countries(raw('3', ['ALMERE CENTRUM'], FILL, { company: 'JD Sports Netherlands' }), raw('4', ['Headquarters'], FILL, { title: 'Engineer (m/f/d)' }))).toEqual(['intl', 'intl']);
     expect(await countries(raw('5', ['Headquarters'], `${FILL} We offer a 401(k).`, { company: 'Acme Canada' }), raw('6', ['Headquarters'], FILL, { title: 'Engineer (M&A)' }))).toEqual(['unknown', 'unknown']);
   });
+  it('a county, or the country in its title', async () => {
+    expect(await countries(raw('7', ['Banbury, Oxfordshire'], FILL), raw('8', ['Lasalle'], FILL, { title: 'Mapping Driver in Lasalle, France (Company Car Provided)' }))).toEqual(['intl', 'intl']);
+    expect(await countries(raw('9', ['Lasalle'], `${FILL} We offer a 401(k).`, { title: 'Sales Manager, Canada' }), raw('10', ['Roseland'], FILL, { title: 'Teacher, French' }))).toEqual(['unknown', 'unknown']);
+  });
+  it('a remote job for people in another country', async () => {
+    const sdr = (title: string, place = 'United States') => raw(title.length.toString(), [place], FILL, { title, workplace: 'remote' });
+    expect(await countries(sdr('SDR (Contract, Remote within South Africa)'), sdr('SDR (Remote, US or Canada)'), sdr('SDR (Contract, Remote)'))).toEqual(['intl', 'us', 'us']);
+  });
+  it('a job done from home says so where the board has no field for it', async () => {
+    const [home, office] = await toJobs([raw('11', ['Work From Home'], FILL), raw('12', ['Austin, TX'], FILL)], '2026-12-23');
+    expect([home!.workplace, home!.location, office!.workplace]).toEqual(['remote', 'Remote', 'onsite']);
+  });
 });
