@@ -477,6 +477,13 @@ function nameFirst(lines: ResumeLine[]): ResumeLine[] {
 }
 
 /** Splits a list on commas, semicolons, bars and bullets (or spaced slashes, when there are only those) that are outside brackets, so "Office (Word, Excel)" stays whole. */
+const SKILL_LEVEL = /^(?:\d+\+?\s*(?:years?|yrs?|months?)\b[^,]*|(?:native|fluent|bilingual|conversational|advanced|intermediate|beginner|basic|novice|proficient|expert)(?: (?:level|user|speaker|proficiency))?)$/i;
+/** Stands for a comma that is part of a sentence while a list of skills is split. */
+const IN_SENTENCE = '\u0001';
+/** "Proficient in Excel, Word, and PowerPoint; SQL": the sentence is one skill, or its halves would be printed in another order. */
+const sentencesWhole = (text: string) =>
+  text.replace(/(?<=^|[.;]\s+)(?:highly )?(?:proficien|experience|skilled|knowledge|familiar|able|ability|strong|excellent|solid|working|hands-on)[^.;:|]*(?=$|[.;](?:\s|$))/gi, (one) => (one.length <= 100 && /, (?:and|or|&) /.test(one) ? one.replaceAll(',', IN_SENTENCE) : one));
+
 export function splitOutsideParens(s: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -718,13 +725,14 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         rawSkills.push({ category: text.replace(/[\s:]+$/, ''), text: '' });
         continue;
       }
-      const m = text.match(/^([^:,()]{2,40}):\s*(.+)$/) ?? text.match(/^([^:,()–—]{2,40})\s+[–—-]\s+(.+,.+)$/);
+      // "NetSuite: 5 years", "Spanish: Fluent" is one skill, not a group with its years in it.
+      const m = /^[^:,;|()]{2,40}:\s*[^,;|]+$/.test(text) && SKILL_LEVEL.test(text.replace(/^[^:]*:\s*/, '')) ? null : text.match(/^([^:,()]{2,40}):\s*(.+)$/) ?? text.match(/^([^:,()–—]{2,40})\s+[–—-]\s+(.+,.+)$/);
       const [label, ...columns] = line.cells ?? [];
       if (m) rawSkills.push({ category: m[1]!.replace(BULLET, '').trim(), text: m[2]! });
       // "Languages      Python, Java": the category in a column of its own.
       else if (label && columns.length === 1 && !/,/.test(label) && /,/.test(columns[0]!)) rawSkills.push({ category: label.replace(BULLET, '').trim(), text: columns[0]! });
       else {
-        const own = line.cells ? line.cells.map((c) => c.replace(BULLET, '')).join(', ') : text;
+        const own = line.cells ? line.cells.map((c) => c.replace(BULLET, '')).join(', ') : sentencesWhole(text);
         if (!last) rawSkills.push({ category: 'Skills', text: own });
         else {
           // A line wraps when the file says so, or when the list above it was cut off mid-way on a full line.
@@ -736,7 +744,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
     }
     const categories: string[] = [];
     for (const { category, text } of rawSkills) {
-      const items = splitOutsideParens(text.replace(/\s*[★☆⭐●○◉◯]{3,}/g, ' ')).map((x) => x.trim()).filter((x) => x).filter((x) => x.length <= 100 && !/^\d{1,3} ?%$/.test(x));
+      const items = splitOutsideParens(text.replace(/\s*[★☆⭐●○◉◯]{3,}/g, ' ')).map((x, n) => (n ? x.replace(/^(?:and|&) (?=\S)/, '') : x).replaceAll(IN_SENTENCE, ',').trim()).filter((x) => x).filter((x) => x.length <= 100 && !/^\d{1,3} ?%$/.test(x));
       if (!items.length) continue;
       const existing = skills.find((x) => x.category === category);
       if (existing) existing.items.push(...items);

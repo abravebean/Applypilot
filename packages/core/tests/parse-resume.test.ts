@@ -258,3 +258,17 @@ it('two roles on one line are two jobs at that employer, with the points under t
   ]);
   expect(parseResume(textLines(HEAD + text + TAIL)).master.experience.map((e) => e.bullets.length)).toEqual([2, 0, 1]);
 });
+
+describe('skills as people write them', () => {
+  const skills = (text: string) => parseResume(textLines(`${HEAD}Nurse\nHope Hospital, Dallas, TX\n2020 - Present\n- Cared for 4 patients a shift\nSKILLS\n${text}`)).master.skills.map((s) => [s.category, s.items]);
+
+  it('years or a level after a colon belong to the skill', () => {
+    expect(skills('Excel - 8 years\nNetSuite: 5 years\nSpanish: Fluent')).toEqual([['Skills', ['Excel - 8 years', 'NetSuite: 5 years', 'Spanish: Fluent']]]);
+    expect(skills('Tools: Excel, NetSuite\nLanguages: Spanish')).toEqual([['Tools', ['Excel', 'NetSuite']], ['Languages', ['Spanish']]]);
+  });
+
+  it('a sentence with a list in it stays whole, and a list loses its last "and"', () => {
+    expect(skills('Proficient in Microsoft Excel, Word, and PowerPoint; experienced with NetSuite.\nAble to lift 50 pounds.')).toEqual([['Skills', ['Proficient in Microsoft Excel, Word, and PowerPoint', 'experienced with NetSuite', 'Able to lift 50 pounds']]]);
+    expect(skills('Inventory, scheduling, Office (Word, Excel), and customer service.')).toEqual([['Skills', ['Inventory', 'scheduling', 'Office (Word, Excel)', 'customer service']]]);
+  });
+});
