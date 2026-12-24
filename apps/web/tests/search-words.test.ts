@@ -150,6 +150,11 @@ describe('search words', () => {
     ['operador de máquina', 'Machine Operator', 'Machine Learning Engineer'], ['mudanzas', 'Mover', 'Driver'], ['electricistas', 'Electrician', 'Electrical Engineer'], ['pintores', 'Painter', 'Printer'], ['limpiadora', 'Cleaner', 'Clerk'],
   ])('“%s” finds %s, not %s', (q, right, wrong) => expect(found(q, [right, wrong])).toEqual([right]));
 
+  it('“ayudante general” is a general laborer before an assistant general manager', () => {
+    expect(found('ayudante general', ['Assistant General Manager', 'General Laborer', 'Laborer'])[0]).toMatch(/Laborer/);
+    expect(found('trabajo de ayudante general', ['Assistant General Manager', 'General Laborer'])[0]).toBe('General Laborer');
+  });
+
   it('Spanish sentences become filters', () => {
     expect(readPlain('trabajo en casa', [])).toEqual({ q: '', workplaces: ['remote'] });
     const at = ['Dallas, TX', 'Houston, TX'];
