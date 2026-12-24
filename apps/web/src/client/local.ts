@@ -2,6 +2,7 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import type { SavedSearch } from '../alerts.ts';
 import { readAnswers, type SavedAnswer } from '../answers.ts';
 import { readApplyList, type ApplyList } from '../apply-list.ts';
 import { dueStep, personsDay } from '../follow-up.ts';
@@ -137,12 +138,6 @@ export const setHiddenJobs = (ids: string[]) => write(KEYS.hiddenJobs, [...new S
 export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
 export const setHiddenRoles = (r: string[]) => write(KEYS.hiddenRoles, [...new Set(r)].slice(-300));
 
-/** Saved searches: a name, the list's URL query, and the day it was last opened (for "N new"). */
-export interface SavedSearch {
-  name: string;
-  query: string;
-  seen: string;
-}
 export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
 export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
 
@@ -214,7 +209,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   if (Array.isArray(d['hiddenRoles'])) setHiddenRoles([...getHiddenRoles(), ...(d['hiddenRoles'] as unknown[]).filter((x): x is string => typeof x === 'string' && x.length <= 60)]);
   // Answers here now win over the backup's; it only adds the ones missing.
   if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
-  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
+  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? ''), ...(Array.isArray(s.had) ? { had: s.had.filter((x) => typeof x === 'string').slice(0, 500) } : {}) })));
   return { restored, kept, resume };
 }
 
