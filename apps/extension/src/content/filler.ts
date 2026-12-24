@@ -26,7 +26,7 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | ResumeMsg | SentMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-next' } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | ResumeMsg | SentMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
 
 const CSS = `
@@ -55,6 +55,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #2563eb;outline-off
 ${TAG_CSS}
 .ap{z-index:2}
 .auto{display:block;margin-top:10px;cursor:pointer}
+.hint{color:#4b5563;font-size:12px}
 .ap.top{position:absolute;top:8px;bottom:auto}
 `;
 
@@ -141,13 +142,49 @@ let redraw: () => void = () => undefined;
 /** The report of the page filled last, to open again after Close. */
 let openReport: (() => void) | null = null;
 
+/** The key that jumps, as this computer's keyboard names it. */
+const JUMP_KEY = /mac/i.test(navigator.platform) ? 'Option+N' : 'Alt+N';
+
+/**
+ * The next question to look at from where the cursor is: those that need the person first, then those worth a check,
+ * in the list's own order, around again at the end.
+ */
+function nextToCheck(): Mark | null {
+  const you = allMarks().filter((m) => m.state === 'you');
+  const left = you.length ? you : allMarks().filter((m) => m.state === 'check');
+  if (!left.length) return null;
+  let at: Element | null = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  if (!at || at === document.body) return left[0]!;
+  const here = left.findIndex((m) => m.els.includes(at as HTMLInputElement) || m.box.contains(at));
+  if (here >= 0) return left[(here + 1) % left.length]!;
+  return left.find((m) => at.compareDocumentPosition(m.box) & Node.DOCUMENT_POSITION_FOLLOWING) ?? left[0]!;
+}
+
+/** One key to the next question, wherever the cursor is on the page. Other keys are never touched. */
+function jumpKey(): void {
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyN' || e.repeat) return;
+      const next = nextToCheck();
+      if (!next) return;
+      e.preventDefault();
+      e.stopPropagation();
+      jumpTo(next);
+    },
+    true,
+  );
+}
+
 function checkPart(box: HTMLElement): HTMLElement {
   const part = el('div');
   const say = el('p');
   say.setAttribute('role', 'status');
   const rows = el('ul', '', 'check-list');
+  const key = el('p', `${JUMP_KEY} jumps to the next one.`, 'hint');
   const blank = el('details');
-  part.append(say, rows, blank);
+  part.append(say, rows, key, blank);
   let drawn = '';
   redraw = () => {
     if (!allMarks().length && drawn) return; // the form is gone (sent, or on its next page)
@@ -161,6 +198,7 @@ function checkPart(box: HTMLElement): HTMLElement {
     const focused = (rows.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
     const at = focused && rows.contains(focused) ? focused.dataset['key'] : undefined;
     rows.hidden = !left.length;
+    key.hidden = !left.length;
     rows.replaceChildren(...left.map((m) => checkRow(box, m)));
     if (at !== undefined) ([...rows.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset['key'] === at) ?? rows.querySelector('button'))?.focus();
     const open = blank.open;
@@ -235,8 +273,11 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
 
 /** "I submitted it": records the job, so it is never filled twice. */
 function submittedButton(box: HTMLElement, jobId: string): HTMLButtonElement {
-  const done = el('button', 'I submitted it', 'btn');
+  // Going through saved jobs from the website: the same press opens the next one's form here.
+  const more = (opened?.next ?? 0) > 0;
+  const done = el('button', more ? 'I submitted it, next job' : 'I submitted it', 'btn');
   done.onclick = async () => {
+    done.disabled = true;
     const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Reload this page and try again.' }));
     if (res.ok) {
       sentNow();
@@ -244,6 +285,14 @@ function submittedButton(box: HTMLElement, jobId: string): HTMLButtonElement {
       stopReview();
       clearMarks();
       placeTags(tagLayer);
+    }
+    if (res.ok && more) {
+      panel(box, 'Recorded as applied', el('p', 'Opening the next job on your list…'));
+      const next = await send<{ ok: boolean }>({ type: 'ap-next' }).catch(() => ({ ok: false }));
+      if (next.ok) return;
+      opened!.next = 0;
+      panel(box, 'Recorded as applied', el('p', 'That was the last job on your list that ApplyPilot can fill. The others are on your ApplyPilot tab.'), closeButton(box));
+      return;
     }
     panel(box, res.ok ? 'Recorded as applied' : 'Not recorded', el('p', res.ok ? 'ApplyPilot won’t fill this form again.' : (res.error ?? 'Try again.')), closeButton(box));
   };
@@ -446,6 +495,7 @@ function start(): void {
     return;
   }
   watchPerson();
+  jumpKey();
   let shown: HTMLElement | null = null;
   let timer = 0;
   const check = () => {
@@ -477,7 +527,7 @@ function start(): void {
         opened = o;
         if (o.place && !running && !step && !following) box.replaceChildren(fillButton(box));
         // Another page of a form they are filling goes its own way (onPageChange).
-        if (o.auto && !following) whenSeen(applicationFields(), () => !step && !following && void run(box, false, true));
+        if ((o.auto || o.arrived) && !following) whenSeen(applicationFields(), () => !step && !following && void run(box, false, true));
       },
       () => undefined,
     );

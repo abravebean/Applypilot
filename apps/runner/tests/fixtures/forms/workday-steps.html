@@ -9,7 +9,7 @@
 <div data-automation-id="formField-countryRegion"><label for="st">State<abbr>*</abbr></label><div><button aria-haspopup="listbox" type="button" id="st" name="countryRegion" value="" aria-label="State Select One Required" data-list="Select One|Colorado|Texas">Select One</button></div></div>
 <div data-automation-id="formField-sponsor"><label for="sp">Will you now or in the future require sponsorship for an employment visa?<abbr>*</abbr></label><div><button aria-haspopup="listbox" type="button" id="sp" value="" aria-label="Sponsorship Select One Required" data-list="Select One|Yes|No">Select One</button></div></div>
 <div role="group" aria-labelledby="Work-Experience-section"><h3 id="Work-Experience-section">Work Experience</h3><div id="jobs"></div><button type="button" data-automation-id="add-button" id="add">Add</button></div>
-<div role="group" aria-labelledby="Education-section"><h3 id="Education-section">Education</h3><button type="button" data-automation-id="add-button" onclick="document.body.dataset.education='added'">Add</button></div>
+<div role="group" aria-labelledby="Education-section"><h3 id="Education-section">Education</h3><div id="schools"></div><button type="button" data-automation-id="add-button" id="add-school">Add</button></div>
 <button type="button" id="next" onclick="document.body.dataset.next='pressed'">Save and Continue</button></main>
 <script>
 const kept = (window.kept = {});
@@ -28,7 +28,18 @@ add.onclick = () => setTimeout(() => {
   jobs.append(box);
   add.textContent = 'Add Another';
 }, 80);
-for (const b of document.querySelectorAll('[data-list]')) b.onmousedown = () => {
+let schoolsMade = 0;
+document.getElementById('add-school').onclick = () => setTimeout(() => {
+  const k = `education-${++schoolsMade}`;
+  const box = document.createElement('div');
+  box.innerHTML = `<div role="group" aria-labelledby="Education-${schoolsMade}-panel"><h4 id="Education-${schoolsMade}-panel">Education ${schoolsMade}</h4>
+  <label for="${k}--schoolName">School or University<abbr>*</abbr></label><input id="${k}--schoolName" name="schoolName">
+  <label for="${k}--degree">Degree<abbr>*</abbr></label><div><button aria-haspopup="listbox" type="button" id="${k}--degree" name="degree" value="" aria-label="Degree Select One Required" data-list="Select One|Associates|Bachelor's Degree|Master's Degree">Select One</button></div>
+  <div><label for="${k}--gpa">Overall Result (GPA)</label><input id="${k}--gpa"></div></div>`;
+  schools.append(box);
+  for (const b of box.querySelectorAll('[data-list]')) listOn(b);
+}, 80);
+const listOn = (b) => b.onmousedown = () => {
   document.querySelector('[role=listbox]')?.remove();
   const list = document.createElement('ul');
   list.setAttribute('role', 'listbox');
@@ -42,4 +53,5 @@ for (const b of document.querySelectorAll('[data-list]')) b.onmousedown = () => 
   }
   document.body.append(list);
 };
+for (const b of document.querySelectorAll('[data-list]')) listOn(b);
 </script><script src="_guard.js"></script></body></html>

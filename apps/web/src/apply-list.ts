@@ -22,3 +22,9 @@ export function stepOf(list: ApplyList | null, id: string): { at: number; of: nu
 }
 
 export const appliedIn = (list: ApplyList, id: string): ApplyList => (list.applied.includes(id) ? list : { ...list, applied: [...list.applied, id] });
+
+/** The jobs after `id` still to apply to, in order. Empty for a job that isn't in the list. */
+export function restOf(list: ApplyList | null, id: string): string[] {
+  const i = list ? list.ids.indexOf(id) : -1;
+  return list && i >= 0 ? list.ids.slice(i + 1).filter((x) => !list.applied.includes(x)) : [];
+}

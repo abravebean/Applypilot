@@ -1,7 +1,9 @@
-/** The feedback page, opened from "Report this job": names the job and the reason, so the person only adds details. */
+/** The feedback page, also where "Report a wrong job" sends people when it can't send: names the job and the reason, so the person only adds details. */
+import { postForm } from './post-form.ts';
+
 const p = new URLSearchParams(location.search);
 const id = (p.get('job') ?? '').replace(/[^0-9a-z]/g, '').slice(0, 20);
-const REASONS: Record<string, string> = { scam: 'Looks like a scam', closed: 'The job is closed', pay: 'Wrong pay or details', other: 'Something else' };
+const REASONS: Record<string, string> = { scam: 'Looks like a scam', closed: 'The job is closed', pay: 'Wrong pay', place: 'Wrong place', other: 'Something else' };
 if (id) {
   const about = document.querySelector<HTMLSelectElement>('#fb-about')!;
   about.value = 'A job listing';
@@ -21,16 +23,13 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   const done = document.querySelector<HTMLElement>('#fb-done')!;
   const status = document.querySelector<HTMLElement>('#fb-status')!;
-  const body = JSON.stringify(Object.fromEntries([...new FormData(form)].filter(([k]) => k !== '_next')));
+  const fields = Object.fromEntries([...new FormData(form)].filter(([k]) => k !== '_next'));
   form.hidden = true;
   done.hidden = false;
   done.focus();
   scrollTo(0, 0);
-  // keepalive: the message still goes if the person moves on to another page.
-  fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body, keepalive: true })
-    .then((r) => r.json())
-    .then((r: { success?: unknown }) => {
-      if (String(r.success) !== 'true') throw new Error('not sent');
+  postForm(form.action, fields)
+    .then(() => {
       status.textContent = '✓ Sent.';
     })
     .catch(() => {

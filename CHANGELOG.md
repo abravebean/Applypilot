@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One job after another**: going through your saved jobs with the extension, press “I submitted it, next job” on a form. The next job's form opens in that tab, filled for you to check, and the job you finished shows as applied on My jobs.
+- **“Add another” job or school**: on forms that ask for each past job and school in boxes of their own, Fill adds each one from your resume, word for word. Dates your resume doesn't give are left for you.
+- **References stay yours**: Fill no longer puts your own name in a reference's or emergency contact's box.
+- **Jump to the next question**: after Fill, press Alt+N (Option+N on a Mac) to go to the next question that needs you.
 - **A resume made for each job, attached for you**: Fill builds it from your own lines, word for word, also for jobs you found on your own. The form says which resume is on it; one press swaps in your own file.
 - **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
 - **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
@@ -11,6 +15,8 @@ What changed for people using ApplyPilot, newest first.
 - **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
+- **Easier to find in search engines**: companies with a few open jobs get a page of their own, three times as many jobs do, and a job keeps its page until it closes.
+- **Lighter on phones**: a phone that saves data, is on a slow connection or has little memory gets the newest jobs first and the rest at the first search, not 10 MB up front.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
 - **Fill keeps fewer private answers**: questions about wages, age, health, tobacco, arrests, bankruptcy, family, faith, politics and ID numbers are never remembered, however a form words them.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.

@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Job application (made up)</title></head><body>
+<!-- Made up after forms that ask for each past job and school in boxes of its own, with "Add another" under them. -->
+<form id="application-form"><h1>Registered Nurse</h1>
+<label for="first_name">First Name *</label><input id="first_name" required><label for="last_name">Last Name *</label><input id="last_name" required>
+<label for="email">Email *</label><input id="email" type="email" required><label for="resume">Resume *</label><input id="resume" type="file" required>
+<label for="cur">Current company</label><input id="cur">
+<div class="part"><h2>Employment</h2><div id="jobs"></div><button type="button" id="add-job">Add another</button></div>
+<div class="part"><h2>Education</h2><div id="schools"></div><button type="button" id="add-school">Add another</button></div>
+<div class="part"><h2>References</h2><div id="refs"><label>Name <input></label><label>Title <input id="ref-title"></label><label>Company <input id="ref-company"></label></div><button type="button" id="add-ref" onclick="document.body.dataset.ref='added'">Add another</button></div>
+<button type="submit">Submit application</button></form>
+<script>
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const months = '<option value="">Month</option>' + MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+let n = 0;
+const job = () => {
+  const k = `job-${n++}`, d = document.createElement('div');
+  d.className = 'entry';
+  d.innerHTML = `<div><label for="${k}-c">Company name *</label><input id="${k}-c" class="company" required></div><div><label for="${k}-t">Title *</label><input id="${k}-t" class="title" required></div>
+  <div><label for="${k}-sm">Start date month *</label><select id="${k}-sm" class="sm" required>${months}</select><label for="${k}-sy">Start date year *</label><input id="${k}-sy" class="sy" type="number" required></div>
+  <div class="ends"><label for="${k}-em">End date month</label><select id="${k}-em" class="em">${months}</select><label for="${k}-ey">End date year</label><input id="${k}-ey" class="ey" type="number"></div>
+  <div><input type="checkbox" id="${k}-now" class="now"><label for="${k}-now">Current role</label></div>
+  <div><label for="${k}-why">Reason for leaving</label><input id="${k}-why" class="why"></div>`;
+  d.querySelector('.now').onchange = (e) => { d.querySelector('.ends').hidden = e.target.checked; };
+  jobs.append(d);
+};
+const school = () => {
+  const k = `school-${n++}`, d = document.createElement('div');
+  d.className = 'entry';
+  d.innerHTML = `<div><label for="${k}-s">School *</label><input id="${k}-s" class="school" required></div>
+  <div><label for="${k}-d">Degree</label><select id="${k}-d" class="degree"><option value="">Select...</option><option>High School</option><option>Associate's Degree</option><option>Bachelor's Degree</option><option>Master's Degree</option></select></div>
+  <div><label for="${k}-f">Discipline</label><input id="${k}-f" class="field"></div><div><label for="${k}-g">Graduation year *</label><input id="${k}-g" class="grad" required></div><div><label for="${k}-gpa">GPA</label><input id="${k}-gpa" class="gpa"></div>`;
+  schools.append(d);
+};
+job(); school();
+document.getElementById('add-job').onclick = () => setTimeout(job, 60);
+document.getElementById('add-school').onclick = () => setTimeout(school, 60);
+document.getElementById('application-form').onsubmit = (e) => { e.preventDefault(); document.body.dataset.submitted = '1'; };
+</script><script src="_guard.js"></script></body></html>
