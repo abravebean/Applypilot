@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Search by employer**: "macys", "h&m" or "jobs at Hilton" now show that company's own jobs first. For big employers we don't list, like Walmart or Amazon, you get a link to their careers page.
 - **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
 - **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
 - **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.
