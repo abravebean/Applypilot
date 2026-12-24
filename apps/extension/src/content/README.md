@@ -18,6 +18,16 @@ can't reach is offered in a tab of its own. Lists opened by a button (`menu` fie
 opened and picked from, never typed in. Workday's work history is copied from the resume (`work-history.ts`). "Copy this
 form's layout" (`form-layout.ts`) gives a form's structure without answers, to fix what Fill missed.
 
+Which resume goes on the form (`filler/resume-part.ts`): one made for the job, unless the person chose their own file
+on the Fill page or on this form. For a job that isn't in their list, `filler/posting.ts` reads the posting on the
+form's own page, or on the page the form belongs to on the same site, and the background builds the same one-page resume
+from it (`ap-tailor`). No description found: their own file goes in, and the panel says so. The panel names the resume,
+shows it, and swaps on one press.
+
+A copy of what was sent (`filler/sent-page.ts`, `src/sent.ts`): when the person presses the form's own Next or Submit on
+a form they used Fill on, the answers on it are noted; they count as sent once Submit is pressed. Private answers are
+stored as "answered" only. The Fill page lists the copies by job, each with Delete.
+
 How it works:
 
 - When the page shows an application form (core `looksLikeApplication`), it adds one "Fill with ApplyPilot"
@@ -32,6 +42,11 @@ green "✓" is filled, yellow dashed "? Check" is filled but worth a look (from 
 letter, something the page put there), thick red "! Needs you" is empty or refused by the form. `filler/review.ts` keeps
 them true while the person answers: it only reads the page. The panel lists the red and yellow ones; pressing one goes
 to it, and "OK" turns a yellow one green. To mark a question, call `mark()`; never set an outline elsewhere.
+
+Spelling: once a written answer's box is left, the background checks it (`src/spell.ts`: nspell with the US English
+list copied into `dist/spell/` at build, plus `static/spell/job-words.txt`, words that 12 or more employers' postings
+use and the list lacks). Rules are core `apply/spelling.ts`: few and sure, never names. A mistake makes the question
+yellow with "Fix" (changes the box only on that press) and "OK" (the word is right). Nothing is sent or stored.
 
 Rules it keeps: fill only from the person's own answers; a required question it can't answer is left empty,
 outlined and listed (never guessed); a sign-in or create-account step stops it; a CAPTCHA is left to the person;

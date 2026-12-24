@@ -27,6 +27,10 @@ const stamp = () => {
 };
 const copyStatic = () => {
   cpSync(join(here, 'static'), out, { recursive: true });
+  // The spelling check's word list, with its license.
+  mkdirSync(join(out, 'spell'), { recursive: true });
+  const dictionary = dirname(fileURLToPath(import.meta.resolve('dictionary-en')));
+  for (const [from, to] of [['index.aff', 'en.aff'], ['index.dic', 'en.dic'], ['license', 'LICENSE.txt']]) cpSync(join(dictionary, from), join(out, 'spell', to));
   stamp();
 };
 const reportAndStamp = {

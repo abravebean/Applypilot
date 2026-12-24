@@ -7,9 +7,15 @@ What changed for people using ApplyPilot, newest first.
 - **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
 - **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
 - **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
+- **A resume made for each job, attached for you**: Fill builds it from your own lines, word for word, also for jobs you found on your own. The form says which resume is on it; one press swaps in your own file.
+- **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
+- **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
+- **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
+- **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
+- **Fill keeps fewer private answers**: questions about wages, age, health, tobacco, arrests, bankruptcy, family, faith, politics and ID numbers are never remembered, however a form words them.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
 - **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.
 - **Adding an old job to your resume** no longer puts it first in your matches; your newest work still leads.
