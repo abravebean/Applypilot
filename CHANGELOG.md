@@ -4,11 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
-<<<<<<< HEAD
 - **My jobs tracks your applications**: "To do now" shows who to follow up with today, and the menu shows how many. Add jobs you applied to on other sites. After you press Apply and come back, one tap marks it applied.
-=======
 - **Search by employer**: "macys", "h&m" or "jobs at Hilton" now show that company's own jobs first. For big employers we don't list, like Walmart or Amazon, you get a link to their careers page.
->>>>>>> 63d8bf5d7dd142941872a904ede3da41411c2480
 - **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
 - **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
 - **Type "jobs near me" and we ask which city**, or use the one on your resume, then show what's around it.
