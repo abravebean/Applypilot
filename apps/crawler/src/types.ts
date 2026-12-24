@@ -49,6 +49,8 @@ export interface Posting {
   pay?: Pay | null;
   /** The board's own words for full-time, part-time or contract, when it has such a field. */
   workType?: string | null;
+  /** The system's number for the opening itself, the same on every posting of it, on whichever board. */
+  opening?: string | null;
   /** On a board whose list has no text: true when only the list was read this time (what an earlier night read still stands), false when the job's own page was read too. */
   listOnly?: boolean;
   /** How long its application form is, when what was read says so. */
@@ -118,6 +120,8 @@ export interface IndexedJob {
   pay: { min: number; max: number; period: 'year' | 'hour' } | null;
   /** The board's own field for full-time, part-time or contract, as it writes it. */
   workType?: string;
+  /** Greenhouse: the number of the opening, the same on every board it is posted on. */
+  opening?: string;
   yearsMin: number | null;
   /** Built-in skill names the posting mentions (for fast matching before the full text loads). */
   skills: string[];

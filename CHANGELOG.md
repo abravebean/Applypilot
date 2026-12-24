@@ -10,6 +10,10 @@ What changed for people using ApplyPilot, newest first.
 - **Adding an old job to your resume** no longer puts it first in your matches; your newest work still leads.
 - **"Where do you want to work?"** on the jobs list starts with the city from your resume, so it takes one tap.
 - **Restore from backup** says when your resume came back too, not only your jobs.
+- **One job, one row**: when a parent company and its brand post the same opening, you see it once.
+- **More jobs show up for your state**: about 700 jobs that gave only a town, a ZIP code or a building now say which state they are in.
+- **Fewer jobs from other countries**: places like "Kingston" or "Whanganui" at employers that only hire abroad no longer show on the US list.
+- **Pay that isn't pay**: a nurse's life insurance ("up to $500,000") and student loan help are no longer read as the salary.
 - **Job fit report uses your resume**: with your resume saved, it opened on a made-up sample person, so your score could be someone else's. Yours is picked now. Notes like "location not listed" are no longer offered as something to add.
 - **Follow-ups on the right day**: My jobs goes by today's date where you are, not the day the site was last updated.
 - **No job yet? Start a resume anyway**: school or skills are enough. Years at home or in school no longer count as work or as the job you want next; you tap the work you'd like instead.

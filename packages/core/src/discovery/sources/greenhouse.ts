@@ -5,6 +5,8 @@ import type { RawJob, SourceContext } from '../types.ts';
 export interface GreenhouseResponse {
   jobs: Array<{
     id: number;
+    /** The opening this is a posting of. A group and its brand post one opening on both their boards. */
+    internal_job_id?: number | null;
     title: string;
     absolute_url: string;
     location?: { name?: string } | null;
@@ -37,6 +39,7 @@ export function parseGreenhouse(data: GreenhouseResponse, employer: Employer): R
       locations: [...new Set(locations)],
       descriptionText: htmlToText(j.content ?? ''),
       workType: workTypeOf(j.metadata),
+      opening: j.internal_job_id ? String(j.internal_job_id) : null,
       listingUrl: j.absolute_url,
       // Greenhouse's hosted application form, even when the company embeds it elsewhere.
       applyUrl: `https://job-boards.greenhouse.io/${board}/jobs/${j.id}`,

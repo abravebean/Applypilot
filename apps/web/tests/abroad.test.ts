@@ -46,6 +46,19 @@ describe('jobs abroad whose place names no country', () => {
     expect(job!.pay).toBeNull();
   });
 
+  it('an employer with only jobs abroad has this one there too, whatever its fine print says', async () => {
+    const there = Array.from({ length: 5 }, (_, i) => raw(`2${i}`, ['Giza, Egypt']));
+    const last = async (j: IndexedJob, n = 5) => (await countries(...there.slice(0, n), j)).at(-1);
+    expect(await last(raw('1', ['Millfield'], `${FILL} We are an equal opportunity employer.`))).toBe('intl');
+    expect(await last(raw('1', ['Millfield'], `${FILL} We offer a 401(k).`))).toBe('unknown');
+    expect(await last(raw('1', ['Millfield'], `${FILL} Pay: $18 an hour.`), 2)).toBe('unknown');
+    // No place at all: only when the posting never speaks of the US, and never a remote job, which may be open to anyone.
+    expect(await last(raw('1', [], FILL), 3)).toBe('intl');
+    expect(await last(raw('1', [], `${FILL} We offer a 401(k).`))).toBe('unknown');
+    expect(await last(raw('1', ['Remote'], FILL, { workplace: 'remote' }))).toBe('unknown');
+    expect((await countries(...there, raw('3', ['Austin, TX']), raw('1', ['Millfield'], `${FILL} We offer a 401(k).`))).at(-1)).toBe('unknown');
+  });
+
   it('BambooHR’s region after the city, when it isn’t a state', async () => {
     const bamboo = { ats: 'bamboohr' as const, board: 'bamboohr:acme' };
     expect(await countries(raw('1', ['Norwich, Norfolk'], '', bamboo), raw('2', ['Watford (hybrid)'], '', bamboo))).toEqual(['intl', 'intl']);

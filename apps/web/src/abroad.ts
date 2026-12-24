@@ -166,6 +166,9 @@ const BOARD_OF = /(?:^|[\s/(])(?:the )?(?:netherlands|nederland|deutschland|germ
 export const abroadByName = (raw: Pick<IndexedJob, 'title' | 'company' | 'description'>): boolean =>
   !saysUs(raw.description) && (BOARD_OF.test(raw.company) || GERMAN_FORM.test(raw.title));
 
+/** Nobody outside the US is offered these. */
+const US_BENEFITS = /\b401\s?\(?k\)?|\bW-?2\b|\bFMLA\b|\bFLSA\b|\bE-Verify\b/;
+const ALL_ABROAD = 3;
 /**
  * An employer with jobs known to be abroad and none known to be in the US: its unplaced cities are abroad too, and so
  * is a city whose name belongs to a much larger one abroad, unless all the employer's known jobs are in the US.
@@ -190,6 +193,9 @@ export function settleAbroad(jobs: readonly Job[], raws: readonly IndexedJob[]):
     const n = boards.get(raw.board)!;
     // "Manchester" at a British employer whose posting mentions an equal opportunity policy or a US office is still in England.
     const likely = raw.locations.every(cityAbroad) || (n.abroad > 0 && !n.us);
+    // An employer with this many jobs abroad and none here: a place nobody knows is abroad too, whatever its fine print
+    // says short of a 401(k), and so is a job with no place whose posting never speaks of the US.
+    if (j.country === 'unknown' && !n.us && n.abroad >= ALL_ABROAD && (namesPlace(raw.locations) ? !US_BENEFITS.test(raw.description) : j.workplace !== 'remote' && raw.description && !saysUs(raw.description))) return abroad(i);
     if (j.country !== 'unknown' || !namesPlace(raw.locations) || (likely ? worksInUs : saysUs)(raw.description)) return;
     // "Oxford" at an employer with only US jobs is more likely a small US town.
     if (n.us ? n.abroad && raw.locations.every(cityAbroad) : n.abroad || raw.locations.every(cityAbroad)) abroad(i);
