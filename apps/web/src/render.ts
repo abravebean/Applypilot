@@ -1,5 +1,5 @@
 /** HTML pieces shared by the build (first page, rendered ahead of time) and the browser. */
-import { esc, FIELD_LABELS, formatPay, jobType, lacksText, locationLabel, postedLabel, type Job } from './shared.ts';
+import { companyUrl, esc, FIELD_LABELS, formatPay, jobType, lacksText, locationLabel, postedLabel, type Job } from './shared.ts';
 
 export function initials(company: string): string {
   const w = company.replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/);
@@ -21,6 +21,12 @@ export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowI
   if (allowImage && j.logo) return `<span class="logo img" aria-hidden="true"><img src="${base}logos/${esc(j.logo)}" alt="" width="28" height="28" loading="lazy" decoding="async"></span>`;
   return `<span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
 }
+
+/** Companies on the companies page before "Show more": the page held all 28,000 at once, 5 MB that froze a phone. */
+export const COMPANIES_AT_ONCE = 200;
+/** A row of the companies page. */
+export const companyRowHtml = ([name, jobs]: readonly [string, number], base: string): string =>
+  `<li><a href="${esc(companyUrl(base, name))}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}</span></li>`;
 
 export function rowHtml(j: Job, today: string, base: string, match?: { score: number; full: boolean; why?: string }, state?: 'saved' | 'applied' | 'interview' | 'offer' | 'closed', asks: readonly string[] = [], buttons?: 'on' | 'wait', near?: { place: string; miles: number } | null): string {
   const pay = formatPay(j.pay);
