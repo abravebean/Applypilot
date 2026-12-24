@@ -11,7 +11,7 @@ import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { tidyTitle } from '@applypilot/crawler/src/title.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
-import { needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
+import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
@@ -70,8 +70,19 @@ export function placesShown(posting: IndexedJob): string[] {
   return inTitle && !statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? [inTitle] : listed;
 }
 
+/** "Entry-Level Auto Technician" listed with "Experienced Technician (min 5 years)": the second line is another job. */
+const FIRST_JOB = /\bentry[- ]level\b|\bapprentice\b|\btrainee\b/i;
+const HIGHER_RUNG = /^[^\p{L}\n]*(?:experienced|senior|master|lead|journey\w*)\s[^\n]*$/gimu;
+/** The years the rules read today. The crawler read the whole posting, so for a text cut to length its reading stands. */
+export function yearsOf(raw: Pick<IndexedJob, 'title' | 'description' | 'yearsMin'>): number | null {
+  if (!raw.description) return raw.yearsMin;
+  if (FIRST_JOB.test(raw.title) && (raw.yearsMin ?? 0) >= 3) return extractYearsRequired(raw.description.replace(HIGHER_RUNG, ''));
+  const now = extractYearsRequired(raw.description);
+  return /…(?:\n|$)/.test(raw.description) ? (raw.yearsMin ?? now) : now;
+}
+
 export function toJob(posting: IndexedJob, day: string): Job {
-  const raw: IndexedJob = posting.workplace === 'remote' && handsOnPlaces(posting.title, posting.description, posting.locations) ? { ...posting, workplace: 'onsite' } : posting;
+  const raw: IndexedJob = { ...posting, yearsMin: yearsOf(posting), ...(posting.workplace === 'remote' && handsOnPlaces(posting.title, posting.description, posting.locations) ? { workplace: 'onsite' as const } : {}) };
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
   const title = tidyTitle(raw.title);

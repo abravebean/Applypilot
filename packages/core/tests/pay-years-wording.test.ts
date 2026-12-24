@@ -172,5 +172,27 @@ describe('years by degree, and the company\'s own years', () => {
     ["- Bachelor's degree and 4+ years of experience, or a Master's and 2+ years of experience\n- 6+ years of experience leading teams", 6],
     ['Based in Sacramento. With over 11 years experience, Acme specializes in growing. We are hiring.', null],
     ['With 5+ years of experience, you will lead the team.', 5],
+    ['With over 15 years of proven success and exceptional past performance, we help clients.', null],
+    ['With over 5 years of experience, the ideal candidate leads the team.', 5],
+    ['We employ 1000 people, with many having 10+ years of experience with us!', null],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});
+
+describe('years written other ways', () => {
+  it.each([
+    ['- Requires a minimum of 1.5 to 2 years of plumbing experience.', 1],
+    ['- Approximately 10+ or more years of communications experience in biotechnology', 10],
+    ['Experience: 4+ years\nWork Authorization: US Citizens', 4],
+    ['Years of Experience: 5+\nLocation: Austin', 5],
+    ['Experience Level: 3-5 years', 3],
+    ['Experience: 2 years preferred', null],
+    ['Requirements\n- Previous home care experience of 1+ years.', 1],
+    ['- Proven experience ( 5 - 7 years ) as a Technical Project Manager', 5],
+    ['Experience:\n- Caregiving: 1 year (Required)\n- Driving: 2 years (Preferred)', 1],
+    ['- Must be a minimum of 21 years at the time of hire', null],
+    ['Our experience of 25 years sets us apart.', null],
+    ['Work experience: a plus\n5 years ago we began', null],
+    ['- 5+ years post-undergrad at a top strategy firm', 5],
+    ['- At least one year post-high school', null],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });

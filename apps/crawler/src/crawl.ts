@@ -170,9 +170,10 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     const locations = p.locations.map(cleanLocation).filter(Boolean);
     // Only the list was read tonight: what the job's own page said on an earlier night still stands.
     const read = p.listOnly && old && old.title === title && hasDetail(old) ? old : null;
-    const description = read?.description ?? storedDescription(readable(p.description));
+    const text = read ? '' : readable(p.description);
+    const description = read?.description ?? storedDescription(text);
     // Pay and years are read from the whole posting, not the stored part.
-    const pay = read ? read.pay : (p.pay ?? parsePay(`${title}\n${p.description}`));
+    const pay = read ? read.pay : (p.pay ?? parsePay(`${title}\n${text}`));
     jobs.push({
       id,
       board: key,
@@ -187,7 +188,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
       ...(p.workType?.trim() ? { workType: p.workType.trim().slice(0, 60) } : {}),
-      yearsMin: read ? read.yearsMin : extractYearsRequired(p.description),
+      yearsMin: read ? read.yearsMin : extractYearsRequired(text),
       skills: postingSkills(title, description, p.company?.trim() || company),
       description,
       url: trustedUrl(seed, p)!,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { payOf, placesShown, toJob, toJobs, sanePay } from '../src/to-job.ts';
+import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
   ({
@@ -69,5 +69,19 @@ describe('pay worth showing', () => {
   it('keeps high pay where it is real', () => {
     for (const [p, f] of [[hour(150, 250), 'healthcare'], [year(500_000, 850_000), 'science'], [year(400_000, 1_000_000), 'sales'], [hour(16, 40), 'hospitality'], [year(35_000, 150_000), 'sales'], [year(238_000, 561_000), 'education'], [hour(200, 350), 'support']] as const) expect(sanePay(p, f)).toEqual(p);
     expect(sanePay(null, 'sales')).toBeNull();
+  });
+});
+
+describe('years of experience', () => {
+  const years = (title: string, description: string, yearsMin: number | null) => yearsOf({ title, description, yearsMin } as IndexedJob);
+  it('are read again at each build, unless the text was cut or never read', () => {
+    expect(years('Analyst', 'With over 15 years of proven success, we grow. You have 2 years of experience.', 15)).toBe(2);
+    expect(years('Analyst', 'We help people…\nSponsorship is not offered', 6)).toBe(6);
+    expect(years('Analyst', '', 3)).toBe(3);
+  });
+  it('an entry-level job listed with its higher rungs asks for none of theirs', () => {
+    const both = '- Entry-level Technician: learn repairs\n- Experienced Technician (min 5 years of professional experience): heavy engine work';
+    expect(years('Entry-level Auto Technician', both, 5)).toBeNull();
+    expect(years('Auto Technician', both, 5)).toBe(5);
   });
 });
