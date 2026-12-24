@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citiesIn, cityAbroad, cityInTitle, cityInWords, withoutPlace, withState } from '../src/place.ts';
+import { citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -139,5 +139,19 @@ describe('the town in a title that is a sentence', () => {
   });
   it('takes nothing that is not a known town and state', () => {
     for (const t of ['Expert in Excel, VB: Analyst', 'Specialist in Billing, HR: Lead', 'Nurse in Training, RN - Nights', 'Cook in Austin']) expect(cityInWords(t)).toBe('');
+  });
+});
+
+describe('a town for a posting whose place names none', () => {
+  it('the city at the end of the title, when only one state has it', () => {
+    expect(cityAlone('Pastry Cook-Full Time - The Langham, Chicago')).toBe('Chicago, IL');
+    expect(cityAlone('Product Manager (Austin)')).toBe('Austin, TX');
+    for (const t of ['Account Executive, Enterprise', 'Clerk - Springfield', 'Nurse, Texas', 'Analyst, Growth', 'Partner Services - Lead', 'Cook']) expect(cityAlone(t)).toBe('');
+  });
+  it('the only town the text names, unless it is the head office’s', () => {
+    expect(onlyTownIn('We are a public school in Cleveland, Ohio. Families in Cleveland, OH love us.')).toBe('Cleveland, OH');
+    expect(onlyTownIn('Our school is in Cleveland, Ohio, near Columbus, Ohio.')).toBe('');
+    expect(onlyTownIn('Acme is headquartered in Chicago, IL.')).toBe('');
+    expect(onlyTownIn('Knowledge of Excel, IT and HR. Business Analysts, QA.')).toBe('');
   });
 });

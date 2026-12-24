@@ -59,6 +59,7 @@ function nameFromAddress(slug: string): string {
 export function tidyCompany(raw: string, slug = ''): string {
   if (Object.hasOwn(NAMED_BY_TEXT, slug)) return NAMED_BY_TEXT[slug]!;
   let name = raw
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '') // marks nobody sees, which made "ConnectWise" two employers
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
     .replace(/[™®]/g, '')

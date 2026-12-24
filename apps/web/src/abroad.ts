@@ -104,6 +104,23 @@ export const workAbroad = (title: string): boolean => {
   const country = /\bin (?:\p{Lu}[\p{L}.' ]+, )?(\p{Lu}[\p{L} ]+)$/u.exec(title)?.[1];
   return country !== undefined && !namesUs(title) && /^(?:japan|germany|italy|spain|korea|south korea|united kingdom|england|france|mexico|canada|india|china|philippines|australia|brazil|poland|portugal|ireland)$/i.test(country);
 };
+/** Large cities abroad with no namesake a US job would mean. */
+const CITY_ABROAD =
+  's[aã]o paulo|singapore|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|gurugram|noida|tel aviv|dubai|abu dhabi|riyadh|barcelona|stockholm|z[uü]rich|seoul|tokyo|osaka|mexico city|bogot[aá]|buenos aires|manila|cebu|nairobi|toronto|montr[eé]al|calgary|sydney|brisbane|auckland|munich|frankfurt|hamburg|antwerp|brussels|copenhagen|helsinki|prague|budapest|bucharest|kuala lumpur|jakarta|bangkok|hanoi|shanghai|beijing|shenzhen|hong kong|taipei|istanbul|greater london|london metro';
+/** Cities abroad that share a name with US towns: only when the job is listed abroad too. */
+const CITY_EITHER = 'london|paris|madrid|berlin|dublin|amsterdam|milan|rome|lisbon|warsaw|krak[oó]w|oslo|vienna|melbourne|ottawa|vancouver|manchester|cambridge|edinburgh|geneva|birmingham';
+const titleCity = (names: string) => new RegExp(`(?:^\\(\\s*|[-–—|:(]\\s*|,\\s+|\\(for )(${names})(?:[- ]based| metro| office| area)?\\s*(?:[);]|$)|(?<=[-–—|(),] ?)(${names})[- ]based\\b`, 'iu');
+const IN_CITY_ABROAD = titleCity(CITY_ABROAD);
+const IN_CITY_EITHER = titleCity(CITY_EITHER);
+/** "Product Manager - London" listed in New York and London, "Account Director - São Paulo" listed as "Remote (United States)": the title says which. */
+export function titleCityAbroad(raw: Pick<IndexedJob, 'title' | 'locations'>): boolean {
+  if (namesUs(raw.title) || STATE.test(raw.title)) return false;
+  const here = (city: string) => raw.locations.some((l) => l.toLowerCase().includes(city.toLowerCase()) && statesIn(l).length > 0);
+  const sure = IN_CITY_ABROAD.exec(raw.title);
+  if (sure) return !here(sure[1] ?? sure[2]!);
+  const either = IN_CITY_EITHER.exec(raw.title);
+  return either !== null && !here(either[1] ?? either[2]!) && raw.locations.some((l) => countryOf([l]) === 'intl');
+}
 /** "Location: Philippines Only". */
 const TEXT_ONLY_THERE = /\blocation\s*:\s*(?:remote\W+)?([A-Z][\p{L} ]{3,30}?) only\b/iu;
 export const onlyAbroad = (text: string): boolean => {

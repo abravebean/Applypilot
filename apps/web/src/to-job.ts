@@ -18,8 +18,8 @@ import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discov
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
-import { abroadByName, abroadByText, foreignLetters, germanJob, officeOnly, onlyAbroad, paidAbroad, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, workAbroad } from './abroad.ts';
-import { citiesIn, cityInTitle, cityInWords, known, withoutPlace, withState } from './place.ts';
+import { abroadByName, abroadByText, foreignLetters, germanJob, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
+import { citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
 import { FLAG, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -47,6 +47,12 @@ export function sanePay(pay: Job['pay'], field: Job['field']): Job['pay'] {
   if (field === 'engineering' && pay.max > (pay.period === 'hour' ? 300 : 700_000)) return null;
   return pay;
 }
+/** A caregiver's "$300 /hr" is for a whole day, and a psychiatrist's "$20,000 - $25,000" is the bonus. */
+const CAREGIVER = /\b(?:cna|caregivers?|home health aides?|hha|nurs(?:e|ing) (?:aide|assistant)s?|companions?)\b/i;
+const DOCTOR = /^(?!.*\b(?:assistant|liaison|recruit\w*|coordinator|scheduler|relations|resident|residency|fellow\w*|scribe|part[- ]time)\b).*\b(?:psychiatrist|physician|surgeon|anesthesiologist|dentist)\b/i;
+const likely = (title: string, pay: Job['pay']): Job['pay'] =>
+  pay && ((pay.period === 'hour' && pay.max > 100 && CAREGIVER.test(title)) || (pay.period === 'year' && pay.max < 60_000 && DOCTOR.test(title))) ? null : pay;
+
 /** "$1,400 - $1,800 per week", "$80 per visit": as the posting says it. */
 const byOther = (raw: Pick<IndexedJob, 'title' | 'description'>): Job['pay'] => otherPay(raw.title, raw.description);
 
@@ -125,6 +131,9 @@ export const placesShown = (posting: IndexedJob): string[] => eachOnce(placesRea
 /** "California City, California" on a remote job: the board's form asked for a city, and the recruiter meant the state. */
 const STATE_AS_CITY = /^(California|Colorado|Florida|Texas|Illinois|Arizona|Virginia) City, (?:\1|[A-Z]{2})(?=, United States$|$)/;
 
+/** The country and nothing else. */
+const JUST_US = /^(?:the )?(?:united states(?: of america)?|usa?)$/i;
+
 function placesRead(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
@@ -136,8 +145,11 @@ function placesRead(posting: IndexedJob): string[] {
   const inWords = listed.length < 3 ? cityInWords(posting.title) : '';
   if (inWords) return [inWords];
   // "United States" or "Texas" on a job titled "Field Rep - Tulsa, OK".
-  const inTitle = listed.length < 3 ? cityInTitle(title) : '';
-  return inTitle && !statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? [inTitle] : listed;
+  const inTitle = listed.length < 3 ? cityInTitle(title) || (listed.length === 1 && JUST_US.test(listed[0]!) ? cityAlone(title) : '') : '';
+  if (inTitle) return statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? listed : [inTitle];
+  // "West Park Bilingual Academy": a name, and the text says which town it is in.
+  const town = listed.length === 1 && countryOf(listed) === 'unknown' && namesPlace(listed) && !cityAbroad(listed[0]!) ? onlyTownIn(posting.description) : '';
+  return town ? [`${listed[0]}, ${town}`] : listed;
 }
 
 /** "Entry-Level Auto Technician" listed with "Experienced Technician (min 5 years)": the second line is another job. */
@@ -159,6 +171,13 @@ const HOMES = /\b(?:apartments?|residents?|residential|leasing|tenants?|HOA|home
 const runsHomes = (raw: Pick<IndexedJob, 'title' | 'company' | 'description'>): boolean =>
   /^\W*(?:senior |sr\.? )?community manager\b/i.test(raw.title) && [raw.title, raw.company, raw.description].some((s) => HOMES.test(s));
 
+/** "Automation Engineer" says nothing of what is automated: machines on a plant's floor, unless the text is about software. */
+function automates(raw: Pick<IndexedJob, 'title' | 'description'>): Job['field'] | null {
+  if (!/\bautomation engineers?\b/i.test(raw.title) || fieldOf(raw.title) !== 'qa' || /\b(?:qa|test\w*|quality|sdet)\b/i.test(raw.title)) return null;
+  if (!raw.description || /\bPLCs?\b|\bSCADA\b|\bHMIs?\b|\bservos?\b/.test(raw.description)) return 'engineering';
+  return /\btest (?:automation|cases?|plans?|suites?|frameworks?)\b|\bautomated tests?\b|\bselenium\b|\bplaywright\b|\bcypress\b/i.test(raw.description) ? null : 'software';
+}
+
 export function toJob(crawled: IndexedJob, day: string): Job {
   // "Work From Home", "Virtual" and "Distributed" as the place, on a board that has no field for remote work.
   const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && crawled.locations.every((l) => FROM_HOME.test(l.trim())) ? { ...crawled, workplace: 'remote' as const } : crawled;
@@ -168,11 +187,11 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const title = tidyTitle(raw.title);
   const locations = placesShown(posting);
   const named = countryOf(locations);
-  const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description))) || (named === 'mixed' && officeOnly(raw)) || (named !== 'intl' && (germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title))) ? 'intl' : named;
+  const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description))) || (named === 'mixed' && officeOnly(raw)) || (named !== 'intl' && (germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
-  const field = runsHomes(raw) ? 'operations' : fieldOf(raw.title);
-  const said = country === 'intl' ? null : (sanePay(payOf(raw), field) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
+  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldOf(raw.title);
+  const said = country === 'intl' ? null : (likely(raw.title, sanePay(payOf(raw), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';

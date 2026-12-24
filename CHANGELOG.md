@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.
+- **Hands-on jobs in their town**: foremen, arborists and repair technicians no longer say "Remote".
+- **US means US**: jobs in São Paulo, Toronto or Singapore that were labeled "Remote (United States)" left the US list.
+- **More jobs found by city**: about 470 jobs that named only a school, an office or "United States" now show their town.
+- **Jobs under the right type**: about 700 more, like "Python Engineer" under software and "Law Clerk" under legal.
 - **Real employer names**: about 200 employers showed as "Generic", "Closed" or words run together. They now show their real name.
 - **Apartment managers aren't marketers**: "Community Manager" jobs at apartments moved to operations.
 - **More honest recruiter ads**: about 700 more jobs say the employer isn't named.

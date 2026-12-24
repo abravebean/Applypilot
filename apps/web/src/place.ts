@@ -229,6 +229,39 @@ export function cityInTitle(title: string): string {
   return '';
 }
 
+/** "Pastry Cook - The Langham, Chicago" under "United States": a city at the end that is in one state only, and is nothing else. */
+const CITY_LAST = /(?:\s[-–—|]\s*|,\s+|\()(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})\)?$/u;
+export function cityAlone(title: string): string {
+  const city = CITY_LAST.exec(title)?.[1] ?? '';
+  const key = cityKey(city);
+  if (!city || NOT_CITY.test(city) || CODE.has(city.toLowerCase()) || OTHER_MEANING.has(key) || ALSO_WORDS.has(key) || /^(?:lead|willow|montgomery)$/.test(key)) return '';
+  const state = only(LIKELY.get(key));
+  return state ? spelled(city, state) : '';
+}
+
+const TOWN_IN_TEXT = new RegExp(`(\\p{Lu}[\\p{L}.'’-]*(?: \\p{Lu}[\\p{L}.'’-]*){0,3}),? (${Object.values(STATE_NAMES).join('|')}|[A-Z]{2})\\b`, 'gu');
+/** The employer's own seat or history, not where this job is. */
+const NOT_HERE = /\b(?:headquarter\w*|based|founded|offices?|born|started|corporate|hq|main campus|locations? in)\b[^.\n]{0,40}$/i;
+/** The one US town a posting's text names with its state, for a place that is only a school's or an office's name ("West Park Bilingual Academy"); '' when it names more or none. */
+export function onlyTownIn(text: string): string {
+  const towns = new Set<string>();
+  for (const m of text.matchAll(TOWN_IN_TEXT)) {
+    const state = CODE.get(m[2]!.toLowerCase());
+    if (!state || (m[2]!.length === 2 && text[m.index + m[0].length - 3] !== ' ')) continue;
+    const words = m[1]!.split(' ');
+    for (let i = 0; i < words.length; i++) {
+      const city = words.slice(i).join(' ');
+      if (!known(city, state)) continue;
+      // Any other town in the text, the head office's too, leaves the question open.
+      if (NOT_HERE.test(text.slice(Math.max(0, m.index - 60), m.index))) return '';
+      towns.add(spelled(city, state));
+      break;
+    }
+    if (towns.size > 1) return '';
+  }
+  return [...towns][0] ?? '';
+}
+
 const TOWN_STATE = /(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){0,4}), ([A-Z]{2})\b/gu;
 /** The first town an ad names anywhere, "Be the First Technician on a New Case: Odessa, TX | 15 hrs": the longest name that is a real town. */
 export function townIn(title: string): string {
