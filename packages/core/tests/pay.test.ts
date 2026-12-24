@@ -65,6 +65,7 @@ describe('money that is not the pay', () => {
     ['Starting Salary: $28,482– Maximum Earnings Potential $47,769.', 28_482, 47_769, 'year'],
     ['Shift: Day Base Salary Min: 83000 Base Salary Max: 175000 Vice President', 83_000, 175_000, 'year'],
     ['Min Salary: $31.55/hr Mid Salary: $35.28/hr Max Salary: $39.00/hr Job', 31.55, 39, 'hour'],
+    ['Pay Range: $604,136.00 Minimum- $944,258.00 Pay Range Statement', 604_136, 944_258, 'year'],
     ['Salary (Annual/Hourly): $82,477 (Minimum) - $115,974 (Midpoint) - $149,471 (Maximum)', 82_477, 149_471, 'year'],
     ['Minimum Salary: 60,000 Maximum Salary: 85,000 Worthiness', 60_000, 85_000, 'year'],
     ['Salary Description 65,000-75,000', 65_000, 75_000, 'year'],

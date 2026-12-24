@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { homeStates } from '../src/home-state.ts';
+import { homeStates, mended } from '../src/home-state.ts';
 
 const job = (location: string | null, over: Record<string, unknown> = {}) =>
-  ({ company: 'Elm Cabinets', title: 'Material Handler', description: 'Lift and load.', workplace: 'onsite' as const, locations: location === null ? [] : [location], ...over });
+  ({ ats: 'greenhouse' as const, company: 'Elm Cabinets', title: 'Material Handler', description: 'Lift and load.', workplace: 'onsite' as const, locations: location === null ? [] : [location], ...over });
 const many = (location: string, n = 5) => Array.from({ length: n }, () => job(location));
 /** What the last job's place becomes. */
 const last = (...jobs: ReturnType<typeof job>[]) => homeStates(jobs).at(-1)!.locations;
@@ -26,6 +26,50 @@ describe('a job whose posting leaves its state out', () => {
   });
   it('knows a town next to "United States" by the employer’s other jobs there', () => {
     expect(last(...many('Aurora, IL', 3), ...many('Berlin, Germany', 2), job('Aurora, United States'))).toEqual(['Aurora, IL']);
+  });
+  it('reads a ZIP code, a comma in the wrong place and a misspelled state', () => {
+    for (const [said, is] of [
+      ['78741, United States', 'Austin, TX'],
+      ['1400 Rail Head Blvd Naples FL, 34110', 'Naples, FL'],
+      ['Overlook @ Gabriels 1434 - 175 Washington Street, Brighton, MA, 02135', 'Brighton, MA'],
+      ['49 Forest Road Monroe, NY, 10950', 'Monroe, NY'],
+      ['Tysons Corner, VA, 22102', 'Tysons Corner, VA'],
+      ['Middletown, Pennslyvania', 'Middletown, Pennsylvania'],
+      ['Jackson, Mississipp', 'Jackson, Mississippi'],
+      ['Columbia, South Caroline', 'Columbia, South Carolina'],
+      ['Los Alamitos, Ca.', 'Los Alamitos, CA'],
+      ['Middletown, Pennsylvania', 'Middletown, Pennsylvania'],
+      ['Knoxville, Tennessee', 'Knoxville, Tennessee'],
+      ['Meridian, Mississippi', 'Meridian, Mississippi'],
+      ['Lynn, Massachusetts', 'Lynn, Massachusetts'],
+      ['Building 40210', 'Building 40210'],
+      ['Moncton, Nb', 'Moncton, Nb'],
+    ]) expect(mended(said!), said).toBe(is);
+  });
+  it('is the town whose name the employer has', () => {
+    expect(last(job('Water/WW', { company: 'The City of Fort Worth' }))).toEqual(['Fort Worth, TX']);
+    expect(last(job('Duarte Campus', { company: 'City of Hope' }))).toEqual(['Duarte Campus']);
+    expect(last(job('Multiple Locations', { company: 'City of Boston Credit Union' }))).toEqual(['Multiple Locations']);
+    const shop = (at: string) => job(at, { company: 'Hawthorne Machinery Co.' });
+    expect(last(...['Honolulu, HI', 'Honolulu, HI', 'San Diego, CA', 'San Diego, CA', 'Irvine, CA'].map(shop), shop('Hawthorne - Maui'))).toEqual(['Hawthorne - Maui']);
+  });
+  it('is the town an employer in many states can only mean', () => {
+    const wide = [...many('Phoenix, AZ', 6), ...many('Boston, MA', 6), ...many('Akron, OH', 6), ...many('Trenton, NJ', 6)];
+    expect(last(...wide, job('Quincy'))).toEqual(['Quincy, MA']);
+    expect(last(...wide, job('Frackville'))).toEqual(['Frackville, PA']);
+    expect(last(...wide, job('Portsmouth'))).toEqual(['Portsmouth, OH']);
+    expect(last(...wide, job('Reading Room'))).toEqual(['Reading Room']);
+    expect(last(...wide, ...many('Tampa, FL'), job('Springfield'))).toEqual(['Springfield']);
+  });
+  it('reads each of several places', () => {
+    expect(last(...many('Lancaster, PA', 3), ...many('Trenton, NJ', 3), { ...job(null), locations: ['PA', 'Trenton'] })).toEqual(['Pennsylvania, United States', 'Trenton, NJ']);
+    // Mexico is a town in New York too.
+    expect(last(...many('Buffalo, NY'), { ...job(null), locations: ['Mexico, Colombia, El Salvador, Argentina', 'US'] })).toEqual(['Mexico, Colombia, El Salvador, Argentina', 'US']);
+  });
+  it('takes two capitals for a state on a system only US employers use', () => {
+    expect(last(job('GA', { ats: 'paylocity' }))).toEqual(['Georgia, United States']);
+    expect(last(job('LA', { ats: 'paylocity' }))).toEqual(['LA']);
+    expect(last(job('GA'))).toEqual(['GA']);
   });
   it.each([
     ['a small town of a name better known elsewhere', [...many('Dallas, TX'), job('Tampa, FL'), job('Dayton, OH'), job('McLean')], ['McLean']],

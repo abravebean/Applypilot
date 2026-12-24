@@ -3,26 +3,61 @@
  * jobs are all in Pennsylvania is Mifflintown, PA, and a posting with no place at all from a school with thirty jobs in
  * one city is in that state. Without a state such a job was missing from every search for its state.
  */
+import { readFileSync } from 'node:fs';
 import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { cityAbroad, known, likelyIn, withState } from './place.ts';
+import { cityOfZip, type CityFile } from './near.ts';
+import { cityAbroad, known, likelyIn, likelyStates, withState } from './place.ts';
 
 /** Enough openings with a state to say where an employer hires, and that it hires nowhere else. */
 const SOME = 3;
-const MANY = 5;
+const MANY = 4;
+/** An employer with this many openings in the US and none abroad means the US town when it names one. */
+const NATIONAL = 20;
 /** An employer in more states than this may have opened in one more, so a small town there proves less. */
 const FEW_STATES = 2;
 /** Work that moves around, or a place that isn't one: "(Multiple states)", "Worldwide", "Any station location". */
 const NOWHERE = /\b(?:remote|hybrid|virtual|home|multiple|various|any|all|anywhere|nationwide|national|world ?wide|global|international|travel\w*|field|americas?|amer|emea|apac|latam|europe|asia|countries|states|regions?|online|tour(?:ing)?|roving|site specific|guantanamo|puerto rico|san juan|pr|virgin islands|usvi|guam|samoa|mariana\w*|saipan)\b/i;
 const MOVES = /\b(?:remote|travel(?:ing|ling)?|national|nationwide|regional|territory|touring|overseas|abroad|international)\b/i;
 
+const ZIPS = JSON.parse(readFileSync(new URL('../data/us-zips.json', import.meta.url), 'utf8')) as CityFile;
+/** States as people misspell them after a comma. */
+const MISSPELLED: Array<[RegExp, string]> = [
+  [/\bPenn?s(?:yl|ly)?v?(?:an|ann)+[iy]?a?\b(?<!Pennsylvania)/, 'Pennsylvania'],
+  [/\bMiss?iss?ip+i?\b(?<!Mississippi)/, 'Mississippi'],
+  [/\b(South|North) Caroline\b/, '$1 Carolina'],
+  [/\bMass?achuss?et+e?s?\b(?<!Massachusetts)/, 'Massachusetts'],
+  [/\bTenn?ess?ee?\b(?<!Tennessee)/, 'Tennessee'],
+  [/\bCali(?:fronia|forna|foria|fornai)\b/, 'California'],
+  [/\bIllin(?:ios|os|iois)\b/, 'Illinois'],
+  [/\bFl(?:ordia|orda|oirda)\b/, 'Florida'],
+];
+/**
+ * "78741, United States" is Austin, "1400 Rail Head Blvd Naples FL, 34110" is Naples, and "Middletown, Pennslyvania" is
+ * in Pennsylvania: read before anything asks for the state.
+ */
+export function mended(location: string): string {
+  const zip = /^(\d{5})(?:-\d{4})?(?:,\s*(?:United States|USA?))?$|^(.*?),?\s([A-Z]{2}),\s*(\d{5})$/.exec(location.trim());
+  const town = zip?.[2]?.split(',').at(-1)!.trim();
+  if (town && known(town, zip![3]!)) return `${town}, ${zip![3]}`;
+  const at = zip && cityOfZip(ZIPS, zip[1] ?? zip[4]!);
+  if (at && (zip[1] || zip[3] === at[1])) return `${at[0].replace(/(?<![\p{L}'\u2019])\p{L}/gu, (c) => c.toUpperCase())}, ${at[1]}`;
+  for (const [wrong, right] of MISSPELLED) if (wrong.test(location)) return location.replace(wrong, right);
+  return location.replace(/, ([A-Z])([a-z])\.?$/, (all, a: string, b: string) => (known(location.split(',')[0]!, a + b.toUpperCase()) ? `, ${a}${b.toUpperCase()}` : all));
+}
+/** "The City of Fort Worth" and its "Water" department. City of Hope is a hospital. */
+const TOWN_OFFICE = /^(?:the )?(?:city|town|village|borough) of (?!hope\b|refuge\b|god\b)(\p{Lu}[\p{L} .'\u2019-]+)$/iu;
+
+const US_SYSTEMS: ReadonlySet<string> = new Set(['paylocity', 'isolved', 'hireology']);
+
 interface Home { states: Map<string, number>; towns: Map<string, Set<string>>; placed: number; abroad: boolean }
 
 const townOf = (location: string): string => location.replace(/\s*\([^)]*\)/g, '').split(/,|\s[-\u2013\u2014]\s/)[0]!.trim();
 const inUs = (code: string): string => `${STATE_NAMES[code]!}, United States`;
 
-export function homeStates<T extends Pick<IndexedJob, 'company' | 'title' | 'locations' | 'workplace' | 'description'>>(jobs: readonly T[]): T[] {
+export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title' | 'locations' | 'workplace' | 'description'>>(raw: readonly T[]): T[] {
+  const jobs = raw.map((j) => (j.locations.some((l) => mended(l) !== l) ? { ...j, locations: j.locations.map(mended) } : j));
   const homes = new Map<string, Home>();
   const unplaced: number[] = [];
   jobs.forEach((j, i) => {
@@ -40,28 +75,46 @@ export function homeStates<T extends Pick<IndexedJob, 'company' | 'title' | 'loc
       home.placed++;
       for (const s of states) home.states.set(s, (home.states.get(s) ?? 0) + 1);
     } else if (countryOf(j.locations) === 'intl') home.abroad = true;
-    else if (j.workplace !== 'remote' && j.locations.length <= 1) unplaced.push(i);
+    else if (j.workplace !== 'remote') unplaced.push(i);
   });
   const out = [...jobs];
   for (const i of unplaced) {
     const j = jobs[i]!;
     const home = homes.get(j.company)!;
-    const whole = (j.locations[0] ?? '').trim();
-    const said = whole.replace(/,\s*(?:United States(?: of America)?|USA?)$|^(?:United States|USA) - (?=\p{Lu})/iu, '');
-    const saysUs = said !== whole;
-    if ((home.abroad && !saysUs) || home.placed < SOME) continue;
-    // "United States" alone means it: the job is not in one place.
-    if (said && (NOWHERE.test(said) || /^(?:United States|USA?)\b/i.test(said) || statesIn(withState(whole, j.description)).length)) continue;
-    const at = stateOf(said, home, j.title, saysUs);
+    if (j.locations.length > 1) {
+      const locations = j.locations.map((l) => placed(l.trim(), j, home, false) ?? l);
+      if (locations.some((l, k) => l !== j.locations[k])) out[i] = { ...j, locations };
+      continue;
+    }
+    const at = placed((j.locations[0] ?? '').trim(), j, home, true);
     if (at) out[i] = { ...j, locations: [at] };
   }
   return out;
 }
 
-function stateOf(said: string, home: Home, title: string, saysUs: boolean): string | null {
+/** Where a place without a state is, or null. `alone`: it is the job's only place, so its employer's one state is its state too. */
+function placed(whole: string, j: Pick<IndexedJob, 'ats' | 'company' | 'title' | 'description'>, home: Home, alone: boolean): string | null {
+  // These systems sell to US employers only, so two capitals are a state there. "LA" may still be Los Angeles.
+  if (US_SYSTEMS.has(j.ats) && whole !== 'LA' && Object.hasOwn(STATE_NAMES, whole)) return inUs(whole);
+  const own = TOWN_OFFICE.exec(j.company)?.[1];
+  const at = own ? statesIn(withState(`${own}, United States`, j.description)) : [];
+  if (alone && at.length === 1 && known(own!, at[0]!) && !home.abroad && home.states.size <= 1 && !statesIn(withState(whole, j.description)).length) return `${own}, ${at[0]}`;
+  const said = whole.replace(/,\s*(?:United States(?: of America)?|USA?)$|^(?:United States|USA) - (?=\p{Lu})/iu, '');
+  const saysUs = said !== whole;
+  if ((home.abroad && !saysUs) || home.placed < SOME || (!saysUs && countryOf([whole]) === 'intl')) return null;
+  // "Hawthorne - Maui" is an office of Hawthorne Machinery, not the town of Hawthorne.
+  if (/\s[-\u2013]\s/.test(said) && j.company.toLowerCase().startsWith(`${townOf(said).toLowerCase()} `)) return null;
+  // "United States" alone means it: the job is not in one place.
+  if (said && (NOWHERE.test(said) || /^(?:United States|USA?)\b/i.test(said) || statesIn(withState(whole, j.description)).length)) return null;
+  return stateOf(said, home, j.title, saysUs, alone);
+}
+
+function stateOf(said: string, home: Home, title: string, saysUs: boolean, alone: boolean): string | null {
   // "PA" alone may be Panama, but not at an employer in Pennsylvania. "LA" is as often Los Angeles.
   if (/^[A-Z]{2}$/.test(said)) return home.states.has(said) && !(said === 'LA' && home.states.has('CA')) ? inUs(said) : null;
-  const town = townOf(said);
+  // "Old Orchard, Skokie": the shopping center first.
+  const [first, second, ...more] = said.split(/,\s*/);
+  const town = second && !more.length && !likelyStates(first!).length && likelyStates(second).some((s) => home.states.has(s)) ? second : townOf(said);
   if (town) {
     // "School Security Officer - Charleston, SC" says it itself.
     const named = new RegExp(`(?<!\\p{L})${town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, ?([A-Z]{2})\\b`, 'iu').exec(title)?.[1]?.toUpperCase();
@@ -70,9 +123,13 @@ function stateOf(said: string, home: Home, title: string, saysUs: boolean): stri
     if (same?.size === 1) return `${town}, ${[...same][0]}`;
     const fits = [...home.states.keys()].filter((s) => known(town, s));
     if (fits.length === 1 && (home.states.size <= FEW_STATES || likelyIn(town, fits[0]!))) return `${town}, ${fits[0]}`;
+    const likely = home.placed >= MANY ? likelyStates(town) : [];
+    const here = likely.filter((s) => home.states.has(s));
+    if (here.length === 1) return `${town}, ${here[0]}`;
+    if (likely.length === 1 && home.placed >= NATIONAL && home.states.size >= MANY) return `${town}, ${likely[0]}`;
     if (fits.length || saysUs) return null;
   }
-  if (home.states.size !== 1 || home.placed < MANY || MOVES.test(title)) return null;
+  if (!alone || home.states.size !== 1 || home.placed < MANY || MOVES.test(title)) return null;
   const [state] = home.states.keys();
   // Nor is "Full Time Year Round" a place.
   if (!said || /\b(?:full|part)[ -]time\b|\bseasonal\b/i.test(said) || title.toLowerCase().includes(said.toLowerCase())) return inUs(state!);
