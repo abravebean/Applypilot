@@ -5,11 +5,11 @@
 
 /** "New York – Job Pool", "Literacy Coach (Accepting Interest Only)", "Reverse Engineer – FUTURE NEED"; not a "Talent Network Manager". */
 const POOL_TITLE =
-  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b/i;
+  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b|^future (?:[\w&]+ ){1,5}(?:opportunities|openings)\s*$/i;
 
-/** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary"; and what is no job at all: a scholarship, a seat on a city's "Trails Advisory Committee". */
+/** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary"; and what is no job at all: a scholarship, an "Options 201 Course", a seat on a city's "Trails Advisory Committee". */
 const TAKEN_TITLE =
-  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship(?: application)?\s*(?:\(20\d\d\))?\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
+  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship(?: application)?\s*(?:\(20\d\d\))?\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b\d{3} course\s*$|^start your (?:own\b|(?:\w+ )?practice\b)|\bspeculative applications?\b|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
 
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
@@ -29,6 +29,8 @@ const NOT_NOW = [
   new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} (?:is|exists|serves) (?:solely |only |strictly |also )?(?:for|to|(?:a )?part of|designed|intended|meant|used|being used|posted|created)\b[^.\n]{0,60}\b(?:(?:talent|candidate) (?:pipeline|pool|community|network)|build (?:a|our) (?:\w+ )?(?:pipeline|pool))\b`, 'i'),
   new RegExp(String.raw`\bthis is an? (?:(?!and |sales )\w+[ /]){0,2}(?:pipeline|pipelining|general interest|interest|talent pool|talent pipeline|prospective)(?:/\w+)? ${POSTING}\b`, 'i'),
   /\bthis is an? (?:general |evergreen )?(?:job )?(?:posting|requisition|listing) for (?:potential )?future (?:openings?|roles?|opportunit\w+|positions?|needs?|hiring)\b/i,
+  // "This posting is intended to gather interest in potential future opportunities", "not an application for a specific job"
+  new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} is (?:\w+ )?to gather interest\b|\bnot an application for an? (?:specific|particular|open) ${JOB}\b`, 'i'),
   // "This position has been filled", "We are no longer accepting applications"
   new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate))`, 'i'),
   new RegExp(String.raw`\b(?:we are|we['’]re|this (?:\w+ )?${JOB} is) (?:no longer|not (?:currently|presently)) accepting (?:new |any )?(?:applications|applicants|candidates|resumes)\b`, 'i'),
@@ -54,10 +56,14 @@ export function staffOnly(title: string, description: string): boolean {
 /** "until the position is filled", "if this role has been filled", "we are not currently accepting applications from agencies". */
 const NOT_SAID = /\b(?:until|till|once|if|when|whenever|after|unless|may|might|before|will|should|even|whether|by the time|agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
 
+/** "When a candidate is selected, their profile is activated in our talent pool": what applying gets is a place on a list. */
+const ON_A_LIST = /\btheir profiles? (?:is|are) (?:activated|added|placed) (?:in|to|into) our talent pool\b/i;
+
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
   if (TAKEN_TITLE.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title))) return true;
   const text = plainOf(description);
+  if (ON_A_LIST.test(text)) return true;
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
   return text
     .split(/(?<=[.!?])\s+|\n+/)
@@ -65,12 +71,17 @@ export function saysNotOpen(title: string, description: string): boolean {
 }
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-const DATE = String.raw`(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?,? )?((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? 20\d\d|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d\d-\d\d)\b`;
+const DAY_NAME = String.raw`(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?,? )?`;
+const DATE = String.raw`${DAY_NAME}((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? 20\d\d|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d\d-\d\d)\b`;
+/** "Posting Expires: 12/22", "Application Deadline: December 10": the year is left out. */
+const NO_YEAR = String.raw`${DAY_NAME}((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?!\d|,? ?20\d\d)|\d{1,2}/\d{1,2}(?![\d/]))\b`;
 /** "Application deadline: December 1, 2026", "applications will be accepted through 11/7/26", "Posting Close Date: 12/01/2026". */
-const DEADLINE = [
-  new RegExp(String.raw`\b(?:apply by|application window|(?:application|posting|job|position|submission|final|closing)s? (?:deadline|clos(?:e|ing) date|end date|closes|expires|ends)|deadline of|deadline (?:to apply|for (?:applications|this (?:job|position|role)(?: posting)?|submission\w*|applying)|date)|clos(?:e|ing) (?:date|on)|^\W*deadline)(?: (?:is|will be|on|closes|until|for this (?:job|position|role)))*\s*[-:–*]*\s*${DATE}`, 'im'),
-  new RegExp(String.raw`\b(?:apply|applications?(?: for this \w+)?(?: \w+){0,3} (?:accepted|submitted|received|open|considered|due)|accept(?:ing)? applications(?: \w+){0,4}|application window(?: \w+){0,2}) (?:by|before|until|through|no later than|on or before|closes?(?: on)?|on)(?: \d{1,2}(?::\d\d)? ?[ap]\.?m\.?(?: \w+)?(?: on)?)?(?: \w+){0,1}?,? ?${DATE}`, 'i'),
+const deadlines = (date: string) => [
+  new RegExp(String.raw`\b(?:apply by|application window|(?:appli\w*tion|posting|job|position|submission|final|closing)s? (?:deadline|clos(?:e|ing) date|end date|closes|closing|expires|ends)|closes(?= ?:)|deadline of|deadline (?:to apply|for (?:applications|this (?:job|position|role)(?: posting)?|submission\w*|applying)|date)|clos(?:e|ing) (?:date|on)|^\W*deadline)(?: (?:is|will be|on|closes|until|for this (?:job|position|role)))*\s*[-:–*]*\s*${date}`, 'im'),
+  new RegExp(String.raw`\b(?:apply|applications?(?: for this \w+)?(?: \w+){0,3} (?:accepted|submitted|received|open|considered|due)|accept(?:ing)? applications(?: \w+){0,4}|application window(?: \w+){0,2}) (?:by|before|until|through|no later than|on or before|closes?(?: on)?|on)(?: \d{1,2}(?::\d\d)? ?[ap]\.?m\.?(?: \w+)?(?: on)?)?(?: \w+){0,1}?,? ?${date}`, 'i'),
 ];
+const DEADLINE = deadlines(DATE);
+const DEADLINE_NO_YEAR = deadlines(NO_YEAR);
 /** The date is a floor, a guess, or of something else than the last day to apply. */
 const SOFT = /\b(?:at least|expected|anticipated|estimated|approximately|until filled|filled|priority|first|initial|early|preferred|consideration|review(?:ed)?|extended|rolling|ongoing|or later)\b/i;
 
@@ -85,15 +96,24 @@ const DAY = 86_400_000;
 /** How long ago an undated posting's deadline may be: January 5 of this year, said in December, is most likely a slip for next year. */
 const LONG_AGO = 200;
 
-/** The last day to apply, when the posting gives one plainly. */
-export function deadlineOf(description: string): string | null {
+/** A day with no year, in the year that puts it closest to `near`. */
+function closest(said: string, near: string): string | null {
+  const year = Number(near.slice(0, 4));
+  const days = [year - 1, year, year + 1].map((y) => dayOf(/^\d/.test(said) ? `${said}/${y}` : `${said}, ${y}`)).filter((d) => d !== null);
+  const away = (d: string) => Math.abs(Date.parse(d) - Date.parse(near));
+  return days.sort((a, b) => away(a) - away(b))[0] ?? null;
+}
+
+/** The last day to apply, when the posting gives one plainly. A day with no year counts when the day it was posted is known. */
+export function deadlineOf(description: string, posted: string | null = null): string | null {
   if (!/\b(?:deadline|clos(?:e|es|ing)|appl(?:y|ications?)|end date|expires)\b/i.test(description)) return null;
   const text = plainOf(description);
-  if (!DEADLINE.some((re) => re.test(text))) return null;
+  const plain = DEADLINE.some((re) => re.test(text));
+  if (!plain && !(posted && DEADLINE_NO_YEAR.some((re) => re.test(text)))) return null;
   for (const line of text.split(/(?<=[.!?]) +(?=[A-Z])|\n+/)) {
-    for (const re of DEADLINE) {
+    for (const re of plain ? DEADLINE : DEADLINE_NO_YEAR) {
       const said = re.exec(line);
-      if (said && !SOFT.test(line)) return dayOf(said[1]!);
+      if (said && !SOFT.test(line)) return plain ? dayOf(said[1]!) : closest(said[1]!, posted!);
     }
   }
   return null;
@@ -104,7 +124,7 @@ export function deadlineOf(description: string): string | null {
  * December) or left from an earlier round, so it says nothing.
  */
 export function deadlinePassed(description: string, posted: string | null, today: string): boolean {
-  const last = deadlineOf(description);
+  const last = deadlineOf(description, posted?.slice(0, 10));
   if (!last || last >= today) return false;
   return posted ? last >= posted.slice(0, 10) : (Date.parse(today) - Date.parse(last)) / DAY <= LONG_AGO;
 }
@@ -117,9 +137,7 @@ export function eventOver(title: string, today: string): boolean {
   if (!EVENT.test(title)) return false;
   const days = [...title.matchAll(EVENT_DAY)].map(([, m, d, y]) => {
     if (y) return dayOf(`${m}/${d}/${y}`);
-    const year = Number(today.slice(0, 4));
-    const near = [year - 1, year, year + 1].map((n) => dayOf(`${m}/${d}/${n}`)).filter((x) => x !== null);
-    return near.sort((a, b) => Math.abs(Date.parse(a) - Date.parse(today)) - Math.abs(Date.parse(b) - Date.parse(today)))[0] ?? null;
+    return closest(`${m}/${d}`, today);
   });
   return days.length > 0 && days.every((d) => d !== null && d < today);
 }

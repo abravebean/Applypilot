@@ -57,18 +57,18 @@ const BARE_TRAILING = /(?<!\b(?:territory|store|zone|route|unit|district|region|
 const TRAILING = new RegExp(String.raw`\s*(?:[-–—|:,]\s*${NUMBER}|\(\s*#?${NUMBER}\s*\)|\[\s*#?${NUMBER}\s*\]|(?:[-–—|:,]\s*)?(?:\b(?:job|req|requisition|posting|ref)\.?\s*(?:id|no)?\.?\s*)?#\s*\d{4,10})\s*$`, 'i');
 const LEADING = new RegExp(String.raw`^\s*(?:${NUMBER}\s*[-–—|:]\s*|\(\s*#?${NUMBER}\s*\)\s*|\[\s*#?${NUMBER}\s*\]\s*|#\d{4,10}\s*[-–—|:]?\s*)(?=\p{L})`, 'iu');
 /** "26-1749 Mental Health Therapist", "Designer (18639-1)", "Shift Leader 11.28.26", "Planner (Job ID: ANTCEL1EA)", "[Mid Level] Recruiter". */
-const CODE_LEADING = /^\s*(?:\d{2}-(?:\d{4,5}|0\d{2})|\(\d{3}\))\s+[-–—:]?\s*(?=\p{Lu}\p{L})/u;
+const CODE_LEADING = /^\s*(?:\d{2}-(?:\d{4,5}[A-Z]?|0\d{2})|\(\d{3}\)|#\d{1,3}(?=\s+[-–—]))\s+[-–—:]?\s*(?=\p{Lu}\p{L})/u;
 const CODE_TRAILING = /\s*(?:\(\d{5,}-\d{1,2}\)|\((?:job|req|requisition|posting)\.?\s*(?:id|no|number|#)\.?\s*[:#]?\s*[\w-]+\)|(?<!\b(?:starts?|starting|through|thru|until|till|to|by|on|from|begins?|ending|ends|event|&|and|-)\s*)[-–—]?\s*\(?(?:(?:closes?|closing|posted|updated|apply by)(?: date)?:?\s*)?\b(?:0?[1-9]|1[0-2])[./](?:0?[1-9]|[12]\d|3[01])[./](?:20)?2\d\)?)\s*$/i;
 const LEVEL_LEADING = /^\s*\[(?:entry|mid|senior|junior|executive)[ -]level\]\s*(?=\p{L})/iu;
 /** A staffing board's client codes: "RN: CDL-A Local Driver" is a truck driver, "JB:CDL-A Intermodal Driver" too. */
 const CLIENT_CODE = /^\s*[A-Z]{2}\s?[:-]\s?(?=(?:[A-Z]\w+ ){0,3}CDL\b)/;
 /** "Lube Technician (612)", "Direct Care Staff LPH20260921", "Mechanic I - (27-MS-811006-189)", "Research Scientist (210-2026-58)", "School Counselor-elementary.1503" */
-const CODE_LAST = /\s*(?:[-–—]\s*)?\((?=[^)]*\d{3})\d{2,3}(?:-[A-Z\d]{1,6}){1,2}-\d{2,3}\)\s*$|(?<=\p{L}{3})\.\d{3,5}$|\s[A-Z]{2,5}20\d{6}$|\s*\(\d{3}\)$|\s\(\d{4}\)(?=\s\()/u;
+const CODE_LAST = /\s*(?:[-–—]\s*)?\((?=[^)]*\d{3})\d{2,3}(?:-[A-Z\d]{1,6}){1,2}-\d{2,3}\)\s*$|(?<=\p{L}{3})\.\d{3,5}$|\s[A-Z]{2,5}20\d{6}$|\s*\(\d{3}\)$|\s+-\d{4}(?:-\d{1,2}){1,2}$|\s*#20\d\d-\d{2,4}$|\s\(\d{4}\)(?=\s\()/u;
 /** A school district's "Asst.Nutrition Services", "Elementary.School Counselor": a full stop where a space or a dash goes. "Node.JS" and "ASP.Net" are names. */
 const DOT_JOINED = /(?<=\p{L}{3})\.(?=\p{Lu}\p{Ll}{3})/gu;
 const SHORTENED = /\b(?:asst|assoc|dept|asso|admin|coord|spec|supv|supt|tech|instr)$/i;
 /** "Nutrition Services- Old Center", "RN -ICU": a dash with a space on one side only. "Part- Time" is one word. */
-const LOPSIDED = /(?<=[\p{L})]{2})(?<!\b(?:[Ee]ntry|[Pp]art|[Ff]ull|[Hh]alf|[Mm]id|[Pp]re|[Pp]ost|[Nn]on|[Mm]ulti|[Cc]o|[Ss]emi|[Oo]n|[Oo]ff|[Ii]n|[Ss]elf|[Ll]ong|[Ss]hort|[Pp]er|[Ss]ub|X|[Ee]|[Ff]ollow|[Ss]tart|[Pp]ick|[Dd]rop|[Cc]heck))- (?=\p{Lu})|(?<=[\p{L})]{2}) [-–](?=\p{Lu}\p{L})/gu;
+const LOPSIDED = /(?<=[\p{L})]{2})(?<!\b(?:[Ee]ntry|[Pp]art|[Ff]ull|[Hh]alf|[Mm]id|[Pp]re|[Pp]ost|[Nn]on|[Mm]ulti|[Cc]o|[Ss]emi|[Oo]n|[Oo]ff|[Ii]n|[Ss]elf|[Ll]ong|[Ss]hort|[Pp]er|[Ss]ub|X|[Ee]|[Ff]ollow|[Ss]tart|[Pp]ick|[Dd]rop|[Cc]heck))- (?=\p{Lu}|\$)|(?<=[\p{L})]{2}) [-–](?=\p{Lu}\p{L})/gu;
 /** "0000000178.Program Manager.Road and Bridge" */
 const DOTTED = /^\s*\d{9,}\.(?=\p{L})/u;
 /** One chain's titles: "LEAD SALES ASSOCIATE-PT - 21 and older only - in WESTPORT WA S21154". The town is the job's place. */
@@ -81,6 +81,10 @@ const OWN_LAST = /\s*(?:\((?:(?!(?:AZ|SC|MS|AI|DP|PL|SAA|NFPA|ISO|AS|IATF|API|AS
 /** "Pizza Crew Member-6019", "Director 10760", "Beauty Advisor 2639": four or more digits last are the employer's own, unless the word before says what they number. */
 const BARE_LAST = /(?<!\b(?:territory|store|zone|route|unit|district|region|zip|branch|location|site|suite|room|code|series|group|area|grade|building|bldg|level|hwy|highway|street|iso|as|section|title|class|model|form|dynamics|windows|server|oracle|sap|nfpa|api|local)\s*[-–—#]?\s*|,\s?[A-Z]{2}\s*)(?:\s*[-–—]\s*|\s+)(?!1099\b|(?:19|20)\d\d\b)\d{4,6}\.?\s*$/i;
 const OWN_FIRST = /^\s*(?:(?:JR|JT|RID|REQ|(?:B-)?CPT)-?\d{3,9}\s*[-–—:]?\s+|(?![MO]365\b)[A-Z]{1,3}\d{3,5}\s+[-–—:]\s+|(?!1099\b|(?:19|20)\d\d\b)\d{3,5}\s+[-–—:]\s+)(?=\p{Lu})/u;
+/** "3148 Dairy Manager": four digits first and nothing between, unless they are part of the words ("1099 Driver", "1500 Ton Press Operator"). */
+const FOUR_FIRST = /^(?!10(?:31|40|99)\b|(?:19|20)\d\d\b)\d{4}\s+(?=\p{Lu}[\p{L}/&.]*\s+\p{L}{2})(?!(?:Tons?|Hours?|Lbs?|Pounds?|Sq|Volts?|Gallons?|Hrs?|Series|Class|Bed|Seat|Watt|[NSEW]\.?|North|South|East|West|Bar|Steakhouse|Grill|Restaurant|Tavern|Kitchen|Club|Caf[eé])\b)(?!.*\b(?:St|Ave|Avenue|Street|Rd|Road|Blvd|Hwy|Expressway|Pkwy|Dr)\b)/iu;
+/** "Store Manager 03222 Houma, LA", "Direct Support Professional, FT -56210#" */
+const STORE_BEFORE_PLACE = /(?<!\b[A-Z]{2})\s+0\d{4}(?=\s+\p{Lu}\p{L})|\s*-?\s*\d{4,6}#$/u;
 /** "General Manager6013": a store's number run into the last word. */
 const GLUED = /(?<=\p{Ll}{3})\d{4,6}$/u;
 /** Emoji anywhere, and stars and lines around the words. */
@@ -93,11 +97,12 @@ export function tidyTitle(raw: string): string {
   // One star between letters is German for both genders ("Projektleiter*in").
   const signs = raw.replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
   // "Copy of": left by the job system when someone started from an older posting.
-  let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
+  // "Michigan: Forklift Operator MI-->3rd Shift", "Sales Manager_Austin, TX", "Swim Instructor - Palm Harbor^"
+  let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
   const chain = CHAIN_STORE.exec(t);
   if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;
-  t = t.replace(OWN_FIRST, '').replace(CODE_LAST, '');
+  t = t.replace(OWN_FIRST, '').replace(FOUR_FIRST, '').replace(STORE_BEFORE_PLACE, '').replace(CODE_LAST, '');
   t = t.replace(DOT_JOINED, (_, at: number, all: string) => (SHORTENED.test(all.slice(0, at)) ? '. ' : ' - '));
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));

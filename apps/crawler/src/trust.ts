@@ -7,7 +7,7 @@ import type { Posting, Seed } from './types.ts';
 
 /** Template, test and placeholder postings that some boards leave public. */
 const FILLER_TITLE =
-  /\b(default|sample|example|dummy|test|demo)\s+(job|posting|position|role|opening|requisition|template)\b|\bjob\s+template\b|\bdo\s+not\s+(apply|use|post)\b|\blorem\s+ipsum\b|^(test|testing|template|tbd|n\/?a|placeholder)$|\b(internal\s+use\s+only|test\s+only)\b/i;
+  /\b(default|sample|example|dummy|test|demo)\s+(job|posting|position|role|opening|requisition|template)\b|\bjob\s+template\b|^\W*\{\s*template\b|\bdo\s+not\s+(apply|use|post)\b|\blorem\s+ipsum\b|^(test|testing|template|tbd|n\/?a|placeholder)$|\b(internal\s+use\s+only|test\s+only)\b/i;
 
 /** Common job-scam asks. A real employer's ATS posting never needs any of these. */
 const SCAM_TEXT =
@@ -47,7 +47,7 @@ const UNPAID =
   /\bunpaid\b|\b(this|the) (is an? |position is an? |role is an? )?volunteer (position|role|opportunity|basis)\b|\bvolunteer (position|role|opportunity|basis)\b|\bon a volunteer basis\b|\b(no|without) (monetary |financial )?(compensation|pay|salary)\b|\b(compensation|pay) is not (provided|offered|included)\b|\bequity[- ]only\b|\bcommission[- ]only\b|\bfor (academic |course |college )?credit only\b/i;
 /** Said of the seat itself, whatever else the sentence speaks of: "Paid board: No (all roles are voluntary)", "This is a volunteer leadership position". */
 const VOLUNTEER_SEAT =
-  /\ball (?:board )?(?:roles|positions|members|seats) (?:are|serve as) (?:unpaid|volunt(?:eers?|ary))\b|\bpaid board: ?no\b|\bthis (?:\w+ )?(?:is|position is|role is) an? (?:unpaid |fully |part-time |strictly )?(?:volunteer|unpaid)(?: (?!coordinat|manage|engage|service|program|recruit|relation|outreach|support)[\w-]+){0,2} (?:position|role|opportunity|internship)\b|\bis an? volunteer (?:position|role)\b|\b(?:this|the) (?:position|role|internship|appointment) is (?:strictly |entirely |purely |completely )?(?:voluntary|unpaid|a volunteer)\b(?!-| (?:coordinat|manage|leader|engage|service|program|and paid))/i;
+  /\ball (?:board )?(?:roles|positions|members|seats) (?:are|serve as) (?:unpaid|volunt(?:eers?|ary))\b|\bpaid board: ?no\b|\bthis (?:\w+ )?(?:is|position is|role is) an? (?:unpaid |fully |part-time |strictly )?(?:volunteer|unpaid)(?: (?!coordinat|manage|engage|service|program|recruit|relation|outreach|support)[\w-]+){0,2} (?:position|role|opportunity|internship)\b|\bis an? volunteer (?:position|role)\b|\bconsidered for this volunteer (?:position|role)\b|\b(?:this|the) (?:position|role|internship|appointment) is (?:strictly |entirely |purely |completely )?(?:voluntary|unpaid|a volunteer)\b(?!-| (?:coordinat|manage|leader|engage|service|program|and paid))/i;
 /** "Paid volunteer time off", "unpaid leave", "paid and unpaid experience counts": about benefits or the applicant, not the pay. */
 const UNPAID_NOT_THE_JOB =
   /\b(paid )?volunteer(ing)? (time|hours|days?|program|programs|events?|opportunities in|leave)\b|\bvto\b|\bvolunteer(ing)? in (the|our|your) communit|\b(unpaid|without pay) (leave|time off|breaks?|meal)|\bleave without pay\b|\b(paid (and|or|&) )?(unpaid|volunteer) (experience|work (experience)?|service|activities)\b|\b(includ\w*|count\w*|credit for|consider\w*|such as)\b[^.]{0,40}\b(unpaid|volunteer)\b|\b(never|not|isn't|won't)\b[^.]{0,30}\b(unpaid|without (pay|compensation))\b/i;

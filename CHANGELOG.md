@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fewer dead ends**: about 300 more postings are out: jobs whose last day to apply has passed, talent pools dressed up as jobs, a paid course, "start your own practice" ads and volunteer posts.
+- **Titles without the ads**: "$7500 Hiring Incentive!", "Free Employee Healthcare!" and store numbers like "3148 Dairy Manager" no longer sit in job titles.
 - **"Remote" that means it**: jobs tagged remote whose own text says they are on-site or part of the week in an office now say so.
 - **Pay you can use**: ranges too wide to mean anything ("$49,997 to $290,004") are no longer shown, and a 401(k) is no longer read as $401,000.
 - **More jobs with their description**: about 117,000 jobs still show only a title because their page hasn't been read yet. The reading of those pages is now about three times as fast, so pay, skills and a match should appear on most of them within days.

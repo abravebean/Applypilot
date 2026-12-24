@@ -39,7 +39,7 @@ describe('unpaid roles', () => {
     expect(looksUnpaid(title, `About us.\n${line}`)).toBe(true);
   });
 
-  it.each(['Paid board: No (all roles are voluntary)', 'This is a volunteer leadership position that supports our volunteer programs.', 'The Financial Advisor is a volunteer position that helps with volunteer events.', 'The role is voluntary.'])('a volunteer seat is no job: %s', (line) => {
+  it.each(['Paid board: No (all roles are voluntary)', 'This is a volunteer leadership position that supports our volunteer programs.', 'The Financial Advisor is a volunteer position that helps with volunteer events.', 'The role is voluntary.', 'Remote candidates may be considered for this volunteer position.'])('a volunteer seat is no job: %s', (line) => {
     expect(looksUnpaid('Board Member', line)).toBe(true);
   });
 
