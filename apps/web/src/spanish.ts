@@ -6,24 +6,30 @@
 /** Words for jobs and workplaces, without accents, and what an English posting calls them. */
 const WORDS: Record<string, string[]> = {
   'cajero cajera cajeros cajeras': ['cashier'], 'cocinero cocinera cocineros cocineras': ['cook'], cocina: ['kitchen', 'cook'],
-  'mesero mesera meseros meseras camarero camarera': ['@server', 'waiter', 'waitress'], lavaplatos: ['dishwasher'], 'panadero panadera': ['baker', 'bakery'], 'carnicero carnicera': ['butcher', 'meat cutter'],
-  restaurante: ['restaurant'], 'tienda tiendas': ['store', 'retail'], limpieza: ['cleaner', 'cleaning', 'janitor', 'custodian', 'housekeep'], 'mucama camarista': ['housekeep', 'room attendant'], conserje: ['janitor', 'custodian'],
+  'mesero mesera meseros meseras camarero': ['@server', 'waiter', 'waitress'], camarera: ['@server', 'waitress', 'room attendant', 'housekeep'], lavaplatos: ['dishwasher'], 'panadero panadera': ['baker', 'bakery'], 'carnicero carnicera': ['butcher', 'meat cutter'],
+  restaurante: ['restaurant'], 'tienda tiendas': ['store', 'retail'], 'limpieza limpiador limpiadora': ['cleaner', 'cleaning', 'janitor', 'custodian', 'housekeep'], 'mucama camarista': ['housekeep', 'room attendant'], conserje: ['janitor', 'custodian'],
   'chofer choferes conductor conductora conductores': ['driver'], 'camionero camioneros camion camiones': ['truck driver', 'cdl', 'truck'], 'repartidor repartidora entregas': ['delivery'], montacargas: ['forklift'],
   'almacen bodega': ['warehouse'], 'empacador empacadora empaque': ['packer', 'packag'], 'operador operadora': ['operator'], 'ensamblador ensambladora': ['assembl'], 'fabrica produccion': ['production', 'manufacturing', 'factory'],
   construccion: ['construction'], 'obrero obrera obreros peon': ['laborer', 'labor'], albanil: ['mason', 'concrete'], 'carpintero carpintera': ['carpenter'], electricista: ['electrician'], 'plomero plomeros fontanero': ['plumber'],
   'pintor pintora': ['painter'], 'soldador soldadora soldadores': ['welder'], 'mecanico mecanica mecanicos': ['mechanic'], 'jardinero jardineria jardineros': ['landscap', 'groundskeep'], mantenimiento: ['maintenance'],
   'enfermero enfermera enfermeros enfermeras enfermeria': ['nurse', 'nursing'], 'cuidador cuidadora cuidadores': ['caregiver', 'home health aide', 'home care'], medico: ['medical', 'physician'], farmacia: ['pharmacy'], dentista: ['dentist', 'dental'],
   'maestro maestra maestros maestras profesor profesora': ['teacher'], 'ninera nineras': ['nanny', 'babysitter', 'child care', 'childcare'], escuela: ['school'],
-  recepcionista: ['receptionist', 'front desk'], secretaria: ['secretary', 'administrative assistant'], oficina: ['office', 'administrative'], asistente: ['assistant'], 'ayudante ayudantes': ['helper', 'assistant'], 'gerente gerentes': ['manager'],
+  recepcionista: ['receptionist', 'front desk'], secretaria: ['secretary', 'administrative assistant'], 'oficina oficinas': ['office', 'administrative'], asistente: ['assistant'], 'ayudante ayudantes': ['helper', 'assistant', 'laborer', 'prep cook'], auxiliar: ['assistant', 'aide'], 'gerente gerentes': ['manager'],
   'vendedor vendedora vendedores ventas': ['sales'], 'contador contadora contable contabilidad': ['accountant', 'accounting'], 'abogado abogada': ['attorney', 'lawyer'], 'ingeniero ingeniera': ['engineer'], 'programador programadora': ['software', 'developer'],
   'guardia guardias': ['security guard', 'security officer', 'guard'], seguridad: ['security'], servicio: ['service'], 'cliente clientes': ['customer', 'client'], 'traductor traductora': ['translator'], interprete: ['interpreter'],
   'peluquero peluquera estilista': ['stylist', 'barber'], 'costurera costurero': ['sewing', 'seamstress'], 'bilingue bilingues': ['bilingual', 'spanish'], espanol: ['spanish', 'bilingual'],
+  cuidado: ['care ', 'caregiver', 'childcare'], 'ninos ninas nino nina': ['child', 'kids', 'nanny', 'preschool', 'daycare'], 'ancianos ancianas mayores': ['caregiver', 'senior', 'elder', 'home care', 'home health aide'],
+  'casa casas': ['house', 'home', 'residential'], 'noche noches nocturno nocturna': ['night', 'overnight'], 'maquina maquinas maquinaria': ['machine'], 'mudanza mudanzas': ['mover', 'moving'], 'techador techadores techos': ['roof'],
+  lavanderia: ['laundry'], 'barbero barbera': ['barber'], supermercado: ['grocery', 'supermarket'], 'mensajero mensajera': ['courier'],
 };
 const ENGLISH = new Map(Object.entries(WORDS).flatMap(([es, en]) => es.split(' ').map((w) => [w, en] as const)));
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /** What an English posting says for a Spanish word; undefined for any other word. */
-export const englishFor = (word: string): string[] | undefined => ENGLISH.get(plain(word));
+export const englishFor = (word: string): string[] | undefined => {
+  const w = plain(word);
+  return ENGLISH.get(w) ?? (w.endsWith('s') ? (ENGLISH.get(w.slice(0, -1)) ?? ENGLISH.get(w.slice(0, -2))) : undefined); // "electricistas", "pintores"
+};
 
 /** Little words of a Spanish search, never what is looked for. "de" and "en" count only beside a Spanish word: DE is Delaware. */
 export const SPANISH_SMALL = new Set(['a', 'al', 'busco', 'cerca', 'con', 'de', 'del', 'el', 'empleo', 'empleos', 'en', 'la', 'las', 'los', 'mi', 'para', 'por', 'que', 'trabajo', 'trabajos', 'un', 'una', 'y']);
@@ -34,6 +40,7 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\b(?:de |a )?(?:tiempo completo|jornada completa)\b/g, 'full-time'],
   [/\bsin (?:ninguna )?experiencia\b/g, 'no experience'],
   [/\bsin (?:titulo|estudios|diploma)\b/g, 'no degree'],
+  [/\b(?:trabajos?|empleos?) en (?:mi )?casa\b/g, 'remote jobs'],
   [/\b(?:remotos?|remotas?|desde (?:mi |la )?casa)\b/g, 'remote'],
   [/\b(?:bien pagad[oa]s?|mejor pagad[oa]s?)\b/g, 'high paying'],
   [/\bcerca de\b/g, 'near'],

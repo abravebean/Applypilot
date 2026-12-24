@@ -143,7 +143,15 @@ describe('search words', () => {
     expect(found('cajero', ['Cajero bilingüe', 'Cook'])).toEqual(['Cajero bilingüe']);
   });
 
+  it.each([
+    ['cuidado de niños', 'Child Care Worker', 'Dog Walker'], ['niñera', 'Nanny', 'Nurse'], ['ayudante de cocina', 'Prep Cook', 'Dental Assistant'], ['ayudante general', 'General Laborer', 'General Counsel'],
+    ['camarera', 'Room Attendant', 'Parking Attendant'], ['cuidadora de ancianos', 'Caregiver', 'Career Coach'], ['techador', 'Roofer', 'Plumber'], ['lavandería', 'Laundry Attendant', 'Parking Attendant'],
+    ['auxiliar de enfermería', 'Certified Nursing Assistant', 'Dental Assistant'], ['trabajos de noche', 'Night Shift Associate', 'Day Porter'], ['limpieza de casas', 'House Cleaner', 'Office Manager'], ['limpieza de oficinas', 'Office Cleaner', 'Office Manager'],
+    ['operador de máquina', 'Machine Operator', 'Machine Learning Engineer'], ['mudanzas', 'Mover', 'Driver'], ['electricistas', 'Electrician', 'Electrical Engineer'], ['pintores', 'Painter', 'Printer'], ['limpiadora', 'Cleaner', 'Clerk'],
+  ])('“%s” finds %s, not %s', (q, right, wrong) => expect(found(q, [right, wrong])).toEqual([right]));
+
   it('Spanish sentences become filters', () => {
+    expect(readPlain('trabajo en casa', [])).toEqual({ q: '', workplaces: ['remote'] });
     const at = ['Dallas, TX', 'Houston, TX'];
     expect(readPlain('trabajo de limpieza medio tiempo en Dallas', at)).toEqual({ q: 'limpieza', kinds: ['part'], places: ['Dallas, TX'] });
     expect(readPlain('cajero sin experiencia', at)).toEqual({ q: 'cajero', noExperience: true });

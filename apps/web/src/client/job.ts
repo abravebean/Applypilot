@@ -245,13 +245,13 @@ ${k.missing.length ? `<p class="small">Tap one you really have to add it to your
 <p class="muted small" id="kw-note" role="status" aria-live="polite">${k.matched.length ? `On your resume: ${k.matched.map(esc).join(', ')}` : ''}</p></section>`;
 }
 
-/** Recruiter-style scan, in this browser only: does the resume name this exact role title and this company? */
+/** Recruiter-style scan, in this browser only: does the resume name this exact role title? The company is named only when it is there: nobody lists the place they are applying to. */
 function atsBox(d: Detail): string {
   const f = resumeFacts();
   if (!f) return '';
   const { title, company } = atsScan(f.text, d.title, d.company);
   const li = (ok: boolean | 'mid', what: string) => `<li class="${ok === true ? 'ok' : ok ? 'mid' : 'no'}">${ok === true ? '✓' : ok ? '≈' : '✗'} ${what}</li>`;
-  return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${li(company.found, company.found ? `Company “${esc(company.text)}” is on your resume` : `Company name “${esc(company.text)}” isn’t on your resume`)}</ul>${title.found === 'exact' && company.found ? '' : '<p class="muted small">Scanners search for both as written. Add them to your summary or cover letter, only where true.</p>'}</section>`;
+  return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${company.found ? li(true, `Company “${esc(company.text)}” is on your resume`) : ''}</ul>${title.found === 'exact' ? '' : '<p class="muted small">Recruiters often search by job title. Add it to your summary, only where true.</p>'}</section>`;
 }
 
 /** Interview practice: open when the job is marked Interview, folded otherwise. Built here; nothing is stored. */
