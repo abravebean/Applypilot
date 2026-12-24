@@ -254,7 +254,10 @@ async function chooseLabelled(target: Locator, value: string): Promise<void> {
   for (const el of await target.all()) {
     const [text, isButton] = await el.evaluate((e) => {
       const button = e.tagName === 'BUTTON';
-      return [(button ? e.textContent : (e as HTMLInputElement).labels?.[0]?.textContent) ?? (e as HTMLInputElement).value, button] as const;
+      // The label of this choice alone, not one around the whole group.
+      const labels = [...((e as HTMLInputElement).labels ?? [])];
+      const own = labels.find((l) => !labels.some((o) => o !== l && l.contains(o)));
+      return [(button ? e.textContent : own?.textContent) ?? (e as HTMLInputElement).value, button] as const;
     });
     if (text.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim() === value) return isButton ? chooseButton(el) : setBox(el, true);
   }
@@ -332,7 +335,8 @@ async function lostAnswers(page: Page, written: Written[]): Promise<Written[]> {
     const now = await target.evaluateAll((els) =>
       els.map((e) => {
         const el = e as HTMLInputElement;
-        const text = (el.tagName === 'BUTTON' ? el.textContent : el.labels?.[0]?.textContent) ?? el.value;
+        const labels = [...(el.labels ?? [])];
+        const text = (el.tagName === 'BUTTON' ? el.textContent : labels.find((l) => !labels.some((o) => o !== l && l.contains(o)))?.textContent) ?? el.value;
         const select = el.tagName === 'SELECT' ? (el as unknown as HTMLSelectElement).selectedOptions[0]?.text.trim() : undefined;
         return { type: el.type, value: select ?? el.value, checked: el.checked, button: el.tagName === 'BUTTON', text };
       }),

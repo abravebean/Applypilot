@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Apply: Service Technician</title>
+<!--
+  Like Hireology's form, seen live on Dec 24 2026: answers are kept by their place in a list, picking a degree adds
+  "School name" and "Year graduated" a moment later, and an answer written before the page has drawn them lands in
+  the box that took its place. A bar of the page's own sits over the bottom corner.
+-->
+<h1>Service Technician</h1>
+<form id="f" onsubmit="document.body.dataset.submitted='1';return false"></form>
+<div id="chat" style="position:fixed;right:0;bottom:0;width:320px;height:90px;z-index:1000;background:#eee">Chat with us</div>
+<script>
+let rows = [
+  { id: 'fn', label: 'First name (required)' },
+  { id: 'ln', label: 'Last name (required)' },
+  { id: 'em', label: 'Email address (required)', type: 'email' },
+  { id: 'highest_grade', label: 'Highest level of education completed', options: ['High School', "Associate's Degree", "Bachelor's Degree"] },
+  { id: 'c1', label: 'If hired, can you furnish proof that you are at least 18 years of age?', area: true },
+  { id: 'c2', label: 'Do you have friends or relatives working here?', area: true },
+];
+const values = rows.map(() => '');
+function draw() {
+  document.getElementById('f').innerHTML = rows.map((r, i) => r.options
+    ? `<select id="${r.id}" aria-required="true"><option value=""></option>${r.options.map((o) => `<option${values[i] === o ? ' selected' : ''}>${o}</option>`).join('')}</select><label for="${r.id}">${r.label}</label>`
+    : r.area ? `<label for="${r.id}">${r.label}</label><textarea id="${r.id}"></textarea>`
+    : `<input id="${r.id}" type="${r.type || 'text'}" placeholder=" "><label for="${r.id}">${r.label}</label>`).join('<br>') + '<br><button type="submit">SUBMIT YOUR APPLICATION</button>';
+  rows.forEach((r, i) => {
+    const el = document.getElementById(r.id);
+    if (!r.options) el.value = values[i];
+    // `i` is the place in the list as it was when this was drawn.
+    el.addEventListener('input', () => {
+      values[i] = el.value;
+      if (r.options && el.value && !rows.some((x) => x.id === 'school')) {
+        const at = rows.indexOf(r) + 1;
+        rows = [...rows.slice(0, at), { id: 'school', label: 'School name (required)' }, { id: 'year', label: 'Year graduated (required)' }, ...rows.slice(at)];
+        values.splice(at, 0, '', '');
+        setTimeout(draw, 40);
+      }
+    });
+  });
+}
+draw();
+</script>
