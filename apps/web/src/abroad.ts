@@ -85,12 +85,44 @@ export function abroadByText(locations: readonly string[], description: string):
   return namesPlace(locations) && ELSEWHERE.test(description);
 }
 
+/** A title that says where its people are: "Software Engineer (LatAm Only)", "Provider Specialist (Mexico)", "Principal Data Engineer - Canada". */
+const TITLE_ENDS = /(?:[-–—|,:(]\s*)([\p{L}][\p{L}.'’& ]{2,40}?)\s*\)?\s*$/u;
+const PART_OF_WORLD = /^(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)$/i;
+const ONLY_THERE = /\s+(?:only|based|applicants only|candidates only|residents|remote)$/i;
+/** Asked only when no place says the country. A company's "EMEA" manager paid in dollars may well sit in the US; one for "Mexico" does not. */
+export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'description'>): boolean {
+  if (namesUs(raw.title) || STATE.test(raw.title)) return false;
+  const said = TITLE_ENDS.exec(raw.title)?.[1]?.trim();
+  if (!said) return false;
+  const only = ONLY_THERE.test(said);
+  const where = said.replace(ONLY_THERE, '').trim();
+  if (PART_OF_WORLD.test(where)) return only || !saysUs(raw.description);
+  return isCountry(where) && (only || !US_WORK.test(raw.description));
+}
+/** "Licensed Clinical Social Worker in Okinawa, Japan", listed in the recruiter's own Seattle. */
+export const workAbroad = (title: string): boolean => {
+  const country = /\bin (?:\p{Lu}[\p{L}.' ]+, )?(\p{Lu}[\p{L} ]+)$/u.exec(title)?.[1];
+  return country !== undefined && !namesUs(title) && /^(?:japan|germany|italy|spain|korea|south korea|united kingdom|england|france|mexico|canada|india|china|philippines|australia|brazil|poland|portugal|ireland)$/i.test(country);
+};
+/** "Location: Philippines Only". */
+const TEXT_ONLY_THERE = /\blocation\s*:\s*(?:remote\W+)?([A-Z][\p{L} ]{3,30}?) only\b/iu;
+export const onlyAbroad = (text: string): boolean => {
+  const where = TEXT_ONLY_THERE.exec(text)?.[1];
+  return where !== undefined && (PART_OF_WORLD.test(where) || countryOf([where]) === 'intl');
+};
+
+/** A title in Greek, Thai, Armenian, Cyrillic or Hebrew letters with no words of ours beside it, where the place says only "Remote". */
+const OTHER_LETTERS = /[\p{Script=Greek}\p{Script=Thai}\p{Script=Armenian}\p{Script=Cyrillic}\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Georgian}\p{Script=Devanagari}]{3,}/u;
+export const foreignLetters = (raw: Pick<IndexedJob, 'title' | 'description'>): boolean => OTHER_LETTERS.test(raw.title) && !saysUs(raw.description);
+
 /** Counties, regions and towns with no namesake in the US, on boards that leave the country out. */
 const REGIONS_ABROAD =
   /\b(?:(?:oxford|cambridge|buckingham|hertford|bedford|northampton|leicester|nottingham|derby|stafford|shrop|warwick|worcester|gloucester|wilt|lanca|york)shire|(?:west|east) sussex|greater manchester|merseyside|tyne and wear|viet nam|selangor|castries|gros islet|ciudad ju[aá]rez|glasgow city|inverness, highland)\b|,\s*(?:cornwall|surrey|west lothian|new south wales|queensland|south australia|western australia|tasmania|baden-w[uü]rttemberg|jalisco|incheon|kanagawa|shizuoka|pichincha)$/i;
 const FAR_AWAY = /^(?:nz|apj|asia|northeast asia|europe)$/i;
 /** "Mapping Driver in Lasalle, France", "Product Quality Manager, Thailand": the title names the country the place leaves out. */
 const TITLE_COUNTRY = /(?:\bin [^,(]+,|,| - | – )\s*([A-Z][\p{L} ]+?)(?:\s*\([^)]*\))?\s*$/u;
+/** "Security Engineer, GRC" is governance, not Greece, and "Teacher, French" is a language. */
+const isCountry = (name: string): boolean => name.length > 3 && /\p{Script=Latin}/u.test(name) && !/^[A-Z]+$/.test(name) && !/^(?:french|german|dutch|greek|spanish|italian|portuguese|polish|chinese|japanese|korean|arabic|russian|turkish|hebrew|hindi|thai|vietnamese)$/i.test(name) && countryOf([name]) === 'intl';
 export function placesAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'description'>): boolean {
   const bare = raw.locations.map((l) => l.replace(/\s*\((?:hybrid|remote)\)$/i, ''));
   // An American employer's posting speaks of the US wherever the job is; "Banbury, Oxfordshire" is in England all the same.
@@ -98,7 +130,7 @@ export function placesAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'desc
   if (saysUs(raw.description)) return false;
   if (bare.some((l) => FAR_AWAY.test(l))) return true;
   const country = TITLE_COUNTRY.exec(raw.title.replace(/\s*\([^)]*\)\s*$/, ''))?.[1];
-  return country !== undefined && countryOf([country]) === 'intl';
+  return country !== undefined && isCountry(country);
 }
 
 /** "Elektriker*in (m/w/d)": the letters German law asks for in a job title. No US employer writes them. */

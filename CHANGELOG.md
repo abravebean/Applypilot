@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Entry-level means entry-level**: about 360 jobs that ask for 3 or more years no longer say entry level.
+- **Remote jobs you can really take**: "(LatAm Only)", "(Mexico)" and "- Canada" jobs left the US list.
+- **Pay on about 260 more jobs**: "$23 p/h" and "Pay: Starting at $20" now show as pay.
+- **No more empty posts**: "All Positions", test postings and career days that are over are gone.
 - **Job titles you can read**: "Caregiver Needed!" is now "Caregiver", and "Willing to Train!" or "NEW Gym Opening!" no longer fill the title. Pay written only in a title now shows as pay.
 - **Fewer leftovers**: jobs that started long ago or are only for current staff are out.
 - **Know who you're applying to**: about 1,500 jobs from recruiters who don't name the employer now say so, and 300 that copy the employer's own posting are gone.

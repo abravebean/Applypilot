@@ -4,6 +4,10 @@ import { tidyTitle } from '../src/title.ts';
 
 describe('tidy job titles', () => {
   it.each([
+    ['SQL Developer & Analyst (Remote Opportunity)', 'SQL Developer & Analyst (Remote)'],
+    ['Oral Surgeon Opening', 'Oral Surgeon'],
+    ['Medical Assistant Float (Seasonal Position)', 'Medical Assistant Float (Seasonal)'],
+    ['Primary Care Physician: Ownership Opportunity', 'Primary Care Physician: Ownership Opportunity'],
     ['REGISTERED NURSE - FULL TIME', 'Registered Nurse - Full Time'],
     ['RN CASE MANAGER - HOME HEALTH - 10506', 'RN Case Manager - Home Health'],
     ['CDL-A TRUCK DRIVER (OTR)', 'CDL-A Truck Driver (OTR)'],

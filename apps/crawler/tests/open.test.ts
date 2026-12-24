@@ -38,6 +38,7 @@ describe('postings that are not a job to get now', () => {
     ['Senior Manager, Operations', 'This posting is intended to gather interest in potential future opportunities. There is no confirmed hiring timeline.'],
     ['Controller', 'THIS IS NOT AN APPLICATION FOR A SPECIFIC JOB. Join our network.'],
     ['Project Manager', 'When a candidate is selected, their profile is activated in our talent pool for this specialty.'],
+    ['Driver Application', 'Although you may not see a current opening for a driver position, we still encourage you to apply.'],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
   it.each([
@@ -201,6 +202,9 @@ describe('a hiring event that is over', () => {
     ['Hiring Event 1/8', false],
     ['Data Center Security Officer Hiring Event', false],
     ['Nurse 12/2 Schedule', false],
+    ['Open Interviews for Assistant Teachers / Teachers, December 10th', true],
+    ['Open Interviews January 10th', false],
+    ['May Hiring Event', false],
   ])('%s → %s', (t, want) => expect(eventOver(t, '2026-12-24')).toBe(want));
 });
 

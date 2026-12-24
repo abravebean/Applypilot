@@ -31,7 +31,7 @@ describe('a posting reads as text', () => {
   ])('leaves ordinary words alone: %s', (text) => expect(readable(text)).toBe(text));
 
   it('says nothing when the posting says nothing', () => {
-    for (const x of ['.', 'TBD', 'Job type: full-time\nTBD', 'Job description', '#LI-JC1', '']) expect(postingText(x)).toBe('');
+    for (const x of ['.', 'TBD', 'Job type: full-time\nTBD', 'Job description', 'TEST', 'Job type: Full-Time\nEnter Job Description Here', '#LI-JC1', '']) expect(postingText(x)).toBe('');
     expect(postingText('Custodial & floor tech roles for Fort Bliss.')).toBe('Custodial & floor tech roles for Fort Bliss.');
   });
 

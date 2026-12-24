@@ -69,8 +69,11 @@ const NEEDED =
 /** "Hiring Caregivers", "RIGHT ACCORD is HIRING a Care Manager"; not a "Hiring Manager" or "Hiring Events Lead". */
 const HIRING = /^(?:hiring\s+(?:for\s+)?(?:an?\s+|\d{1,3}\s+)?(?!manager|events?|coordinator|operations|success|partner|and\b|&)(?=(?:[\p{L}-]+\s+){0,3}(?:\p{L}|-)*(?:ers|ors|operator|ists|ians|ants|nurses|aides|cooks|drivers?|caregivers?|technicians?|cna|hha|rn|lpn)\b)|[^!:|–—]{2,40}?\s+is\s+(?:now\s+)?hiring\s+(?:for\s+)?(?:an?\s+)?(?=\p{L}{3}))/iu;
 
+/** "SQL Developer (Remote Opportunity)", "Oral Surgeon Opening", "Medical Assistant Float (Seasonal Position)": the word adds nothing. */
+const NOTHING_MORE = /(?<=\(\s*(?:fully )?(?:remote|seasonal|hybrid|temporary|part[- ]time|full[- ]time|casual|per diem|bilingual|after-school|on-?site)(?: (?:remote|seasonal|telehealth))?) (?:opportunity|position)(?=\s*\))|(?<=(?:\p{L}{2}(?:er|or|ist|ian|ant)|nurse|aide|surgeon|clerk|cook)s?) (?:job )?(?:positions?|openings?)\W*$/giu;
+
 export function withoutAds(title: string): string {
-  const quiet = withoutNoise(title);
+  const quiet = withoutNoise(title).replace(NOTHING_MORE, '');
   // "Dishwasher!", "Caregivers! East Pasco"; a brand keeps its own: "MONOPOLY GO!"
   if (/\b(?:go|yahoo|jeopardy)!/i.test(quiet)) return quiet;
   const calm = quiet.replace(/\s*!+(?=\s*(?:$|[-–—|(,&+)]))/g, '').replace(/(?<=\p{L})!+\s+(?=\p{Lu})/gu, ' - ');

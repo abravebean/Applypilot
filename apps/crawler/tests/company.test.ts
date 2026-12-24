@@ -8,6 +8,7 @@ describe('employer names', () => {
       ['Rubrik Job Board', 'Rubrik'],
       ['Horace Mann - Agent Opportunities', 'Horace Mann'],
       ['Careers at KKR', 'KKR'],
+      ['Working at Signature Aviation', 'Signature Aviation'],
       ['Employment Opportunities at BuzzFeed, Inc.', 'BuzzFeed, Inc.'],
       ['OPEX Careers(EMEA)', 'OPEX'],
       ['MLB (Job Board Only)', 'MLB'],

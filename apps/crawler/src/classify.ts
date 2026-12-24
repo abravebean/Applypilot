@@ -8,6 +8,14 @@ export { countryOf, statesIn } from '@applypilot/core/config/places.ts';
  * "Nurse Manager" is healthcare before it is a manager, "Sales Engineer" is sales before engineering.
  */
 const FIELD_RULES: Array<[Field, RegExp]> = [
+  // Seen among random rows of the live list (DECISIONS 233).
+  ['trades', /^(?!.*\bsales\b).*\b(fabricator|welder)s?\b|\b(electrical|electronics|electro-?mechanical) assemblers?\b|\b(poultry|livestock|animal|swine|hog|cattle|equine) caretakers?\b/i],
+  ['education', /^(?!.*(medic|surg|nurs|clinic|physician|oncolog|patholog|psychiatr|pediatr|cardi|radiolog|neurolog|dermatolog|anesthes|obstetr|gynecolog|orthop|urolog|ophthalm|hospital|surger|dent\b|dental|dentist|pharm|therap|veterinar|-np\b|\bsom\b)).*\bprofessor\b|\b(school|grades? k?\s?-?\d+(\s?-\s?\d+)?|guidance) counselors?\b/i],
+  ['legal', /\blitigation support\b/i],
+  ['healthcare', /\b(triage technician|technologist\W+(mri|ct|x-?ray|ultrasound|mammo\w*|nuclear)|specimen (technician|processor)|youth peer support)\b/i],
+  ['trades', /\b(field laborers?|driller|groundsman|grounds ?keeper|trades tech(nician)?)\b/i],
+  ['sales', /\boutside sales\b/i],
+  ['support', /\b((311|911)? ?call cent(er|re) analyst|consumer support|portal services rep(resentative)?)\b/i],
   // Read on the first rows of common searches (DECISIONS 231): the job named by the words around "technician", "designer" or "clerk".
   ['healthcare', /\b(ir (rad(iology)? )?tech(nologist|nician)?|interventional radiolog\w*|spd[- ](certified|tech\w*)|(drg|denials?|clinical documentation) (reviewer|specialist|auditor|validator)|(stroke|trauma|transplant) (unit )?(program )?(director|manager|coordinator))\b/i],
   ['operations', /^(?!.*\b(instructor|sales|engineer)\b).*\bair traffic\b/i],
@@ -133,6 +141,13 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
  * Common titles from the Reading report's list of jobs filed under Other.
  */
 const LAST_RULES: Array<[Field, RegExp]> = [
+  ['security', /\bcriminal investigator\b/i],
+  ['finance', /(?<!(?:quality|mission|product|software|revenue|safety|information|compliance|design|flight|care) )\bassurance (intern(ship)?|associate|staff|senior|manager)\b/i],
+  ['operations', /\bcommodity management\b/i],
+  ['trades', /\b(detail associate|drywallers?|miners?|order pullers?|make[- ]ready|snow remov\w*|(spray|heavy) equipment repair\w*|printing associate|[abc][- ]level tech(nician)?)\b/i],
+  ['hospitality', /\b(wireless specialist|dietary (aid|worker)|dept leader|(cheese|home|floral|grocery|produce|meat|deli|bakery) department leader|night crew (supervisor|manager)|(fresh cut|driveup & go) (lead|supervisor))\b/i],
+  ['admin', /\b(document(ation)? (specialist|processor|coordinator)|(case |client |transaction )?processing specialist|registration rep(resentative)?)\b/i],
+  ['engineering', /\bmetallurg\w*/i],
   ['legal', /\b(personal injury|litigation) case manager\b|\b\dl summer associate\b|\blitigation (associate|specialist)\b|\bpatent\b|\blaw (student|clerk)\b|\bintellectual property\b/i],
   ['security', /\b(cybersecurity|private investigator|(executive|close) protection|access control|(asset|loss) prevention|campus safety)\b/i],
   ['healthcare', /\b(case manager|intervention(al)? specialist|behaviou?ral interventionist|child welfare|child autism|community support worker|bcba|direct care|athletic trainer|optician|peer (navigator|specialist|support)|health information specialist|aide [àa] domicile|ergotherapeut\w*|clinic manager|practice manager|intake specialist)\b/i],
@@ -273,6 +288,8 @@ export function coreRole(title: string): string {
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  // "Team Member, Experienced Fabricator / Welder": a factory's word for its people, not a restaurant's.
+  ['trades', /^team member\W.*\b(welder|fabricat\w*|machin\w*|warehouse|production|assembl\w*|maintenance|forklift)\b/i],
   ['software', /\bSAP\b.*\b[Aa]rchitect\b/],
   ['it', /\bSAP\b.*\b([Cc]onsultant|[Aa]nalyst|[Aa]dministrator|[Ll]ead)\b/],
   ['education', /\b(assistant|head|volunteer|jv|varsity)\b.*\b(track|soccer|football|basketball|baseball|softball|volleyball|swim|tennis|golf|lacrosse|cross country|wrestling|cheer)\b.*\bcoach\b/i],
@@ -359,7 +376,7 @@ const INVITATION = new RegExp(
 /** Someone who runs a talent pool or a waitlist has a real job. */
 const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
 /** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
-const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume)\W*$/i;
+const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume|all positions|general (?:job )?(?:postings?|candidates?|opening\W+create your own role)|(?:sales |career )?opportunities|(?:practicum\/)?internship (?:application|opportunit(?:y|ies)))\W*$|\b(?:all positions|(?:job|pool) posting)\W*$|\bgeneral \w{2,12} application$/i;
 export const isPlaceholder = (title: string): boolean =>
   ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 
@@ -410,6 +427,9 @@ export function levelOf(full: string): Level {
   if (/\b(interns?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
   if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
+  // An "Associate Director" or "Associate Principal" is years in, whatever stands before it ("AI Product Manager, Associate Director").
+  if (/\bassociate (?:director|vice president|vp)\b/i.test(title)) return 'lead';
+  if (/\bassociate (?:principal|partner)\b/i.test(title)) return 'senior';
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
   if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
   if (/\b(associate|assistant|deputy) general counsel\b/i.test(title)) return 'senior';
@@ -558,7 +578,7 @@ const ENTRY_PAYS_UNDER = 100_000;
 /**
  * The level a job is shown at. The title decides when it names one; the posting's own ask corrects it in the clear
  * cases only: a plain title that needs no experience is entry level, one that asks for 8+ years is senior, and
- * "Associate" or "Engineer I" asking for 4+ years is no entry job. Any title that says its level in words ("Junior",
+ * "Associate" or "Engineer I" asking for 3+ years is no entry job. Any title that says its level in words ("Junior",
  * "Entry-Level", "Senior", "Manager") keeps it: there the years are more likely misread than the title is wrong.
  */
 export function levelFor(title: string, yearsMin: number | null, noExperience: boolean, yearlyMin = 0): Level {
@@ -566,6 +586,6 @@ export function levelFor(title: string, yearsMin: number | null, noExperience: b
   // A law firm's or a fund's "Associate" at $225k is years in.
   if (named === 'entry' && !noExperience && yearlyMin >= ENTRY_PAYS_UNDER && !SAYS_ENTRY.test(title)) return 'mid';
   if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 ? 'senior' : 'mid';
-  if (named === 'entry' && (yearsMin ?? 0) >= 4 && !SAYS_ENTRY_IN_WORDS.test(title)) return 'mid';
+  if (named === 'entry' && (yearsMin ?? 0) >= 3 && !SAYS_ENTRY_IN_WORDS.test(title)) return 'mid';
   return named;
 }
