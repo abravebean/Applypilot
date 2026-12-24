@@ -50,11 +50,12 @@ export interface PersonSetup {
     hourlyUsd?: number | null;
     /** Their answer to "How did you hear about this job?" (e.g. "Company website", "Job board"). Empty: left for the person. */
     howDidYouHear?: string | null;
-    noticeWeeks: number;
-    willingToRelocate: boolean;
+    /** The next ones may be left out of a quick setup: unset, those questions are left for the person. */
+    noticeWeeks?: number;
+    willingToRelocate?: boolean;
     /** Work arrangements the person accepts, preferred first. */
     arrangements: Array<'remote' | 'hybrid' | 'onsite'>;
-    over18: boolean;
+    over18?: boolean;
     /** "Do you have a relative working here?" Unset: that question is left for the person. */
     relativeAtCompany?: boolean;
     /** The rest are optional too: unset, that question is left for the person. */
@@ -71,7 +72,7 @@ export interface PersonSetup {
     /** Can do a job's essential duties, with or without accommodation. */
     essentialDutiesOk?: boolean;
     reliableTransportation?: boolean;
-    backgroundCheckOk: boolean;
+    backgroundCheckOk?: boolean;
     /** Lets the bot tick required privacy/terms boxes on application forms. */
     consentDataProcessing: boolean;
   };
@@ -186,18 +187,17 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
       ...(s.answers.salaryUsd || s.answers.hourlyUsd
         ? { compensation: { ...(s.answers.salaryUsd ? { expected_annual_salary_usd: s.answers.salaryUsd } : {}), ...(s.answers.hourlyUsd ? { expected_hourly_usd: s.answers.hourlyUsd } : {}), answer_only_if_required: false } }
         : {}),
-      availability: {
-        notice_period_weeks: s.answers.noticeWeeks,
-        start_date_answer: s.answers.noticeWeeks ? `${s.answers.noticeWeeks} weeks after offer acceptance` : 'Immediately',
-      },
-      relocation: { willing_to_relocate: s.answers.willingToRelocate },
+      ...(typeof s.answers.noticeWeeks === 'number'
+        ? { availability: { notice_period_weeks: s.answers.noticeWeeks, start_date_answer: s.answers.noticeWeeks ? `${s.answers.noticeWeeks} weeks after offer acceptance` : 'Immediately' } }
+        : {}),
+      ...(typeof s.answers.willingToRelocate === 'boolean' ? { relocation: { willing_to_relocate: s.answers.willingToRelocate } } : {}),
       ...(s.answers.arrangements.length
         ? { work_arrangement: { preferred: s.answers.arrangements[0], accepts: s.answers.arrangements } }
         : {}),
       // Only what the person told us. "Previously employed here?" etc. stay unanswered, so those forms go to review.
       legal: {
-        over_18: s.answers.over18,
-        background_check_ok: s.answers.backgroundCheckOk,
+        ...(typeof s.answers.over18 === 'boolean' ? { over_18: s.answers.over18 } : {}),
+        ...(typeof s.answers.backgroundCheckOk === 'boolean' ? { background_check_ok: s.answers.backgroundCheckOk } : {}),
         ...(typeof s.answers.relativeAtCompany === 'boolean' ? { relative_employed_by_company: s.answers.relativeAtCompany } : {}),
         ...(typeof s.answers.drugScreenOk === 'boolean' ? { drug_screen_ok: s.answers.drugScreenOk } : {}),
         ...(typeof s.answers.boundByNonCompete === 'boolean' ? { bound_by_non_compete_or_non_solicit: s.answers.boundByNonCompete } : {}),

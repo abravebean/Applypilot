@@ -40,6 +40,9 @@ const ONE_JOB = /\b(your (company|team|mission|organi[sz]ation|hospital|school|s
 /** True for one country only, so it can be kept only when the question names the country. */
 const BY_COUNTRY = /\b(sponsor\w*|visas?|work permit|authori[sz]\w*|eligib\w*|citizen\w*|right to work|relocat\w*)\b/i;
 
+/** Never written down anywhere, not even for the form it was typed on. */
+export const tooPrivate = (label: string, value: string): boolean => NEVER.test(label) || PRIVATE_VALUE.test(value);
+
 export function canRemember(field: FormField): boolean {
   return (
     ['text', 'textarea', 'number', 'tel', 'url', 'select', 'radio'].includes(field.type) &&

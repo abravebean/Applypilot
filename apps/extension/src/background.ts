@@ -5,10 +5,13 @@ import { markApplied } from './applications.ts';
 import { fillPayload, MADE_KEY, type MadeResume } from './fill-context.ts';
 import { SITE } from './index-feed.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
-import { syncJobSites } from './sites.ts';
+import { dropPlace, placeFor, savePlace } from './places.ts';
+import { getSetup } from './profile.ts';
+import { fillSite, syncJobSites } from './sites.ts';
+import type { Opened } from './content/auto.ts';
 import { follow, followed, stopFollowing } from './following.ts';
 import type { FillNow } from './content/filler.ts';
-import { chromeKV, getPrefs, KEYS } from './store.ts';
+import { chromeKV, getPrefs, KEYS, setPrefs } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
@@ -58,8 +61,12 @@ function changeRemembered(change: (saved: RememberedAnswers) => RememberedAnswer
   return next;
 }
 
+/** One change at a time, or two quick ones would each save without the other. */
+let placing: Promise<void> = Promise.resolve();
+const changePlaces = (change: () => Promise<void>): Promise<void> => (placing = placing.catch(() => undefined).then(change));
+
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; label?: string; page?: string; attached?: boolean }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
   if (msg.type === 'ap-site-fill') {
@@ -98,9 +105,35 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
     followed(from, msg.url).then(reply, () => reply(null));
     return true;
   }
+  // A form opened: is its site one to fill by itself, and did they start this one before?
+  if (msg.type === 'ap-opened' && typeof msg.url === 'string') {
+    const site = fillSite(sender.url ?? '');
+    Promise.all([getSetup(chromeKV), getPrefs(chromeKV), placeFor(chromeKV, msg.url)]).then(
+      ([setup, prefs, place]) => reply({ site, auto: Boolean(setup && site && prefs.autoFillSites.includes(site)), place: place !== null } satisfies Opened),
+      () => reply(null),
+    );
+    return true;
+  }
+  if (msg.type === 'ap-auto') {
+    const site = fillSite(sender.url ?? '');
+    const on = msg.on === true;
+    if (!site) return false;
+    getPrefs(chromeKV)
+      .then((p) => setPrefs(chromeKV, { autoFillSites: [...p.autoFillSites.filter((s) => s !== site), ...(on ? [site] : [])] }))
+      .then(() => reply({ ok: true }), () => reply({ ok: false }));
+    return true;
+  }
+  if (msg.type === 'ap-place' && typeof msg.url === 'string' && msg.answers && typeof msg.answers === 'object') {
+    const { url, answers } = msg;
+    changePlaces(() => savePlace(chromeKV, url, answers as Record<string, unknown>)).then(() => reply({ ok: true }), () => reply({ ok: false }));
+    return true;
+  }
   if (msg.type === 'ap-applied' && typeof msg.jobId === 'string') {
     markApplied(chromeKV, msg.jobId).then(
-      () => reply({ ok: true }),
+      () => {
+        if (sender.url) void changePlaces(() => dropPlace(chromeKV, sender.url!)).catch(() => undefined);
+        reply({ ok: true });
+      },
       (e: Error) => reply({ ok: false, error: e.message }),
     );
     return true;

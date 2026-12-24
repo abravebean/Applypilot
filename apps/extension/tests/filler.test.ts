@@ -46,7 +46,7 @@ describe('form filler on mock forms', () => {
         runtime: {
           sendMessage: async (m: { type: string }) => {
             (window as unknown as { __apSent: (m: unknown) => void }).__apSent(m);
-            return m.type === 'ap-fill' ? p : m.type === 'ap-following' ? null : { ok: true };
+            return m.type === 'ap-fill' ? p : ['ap-following', 'ap-opened'].includes(m.type) ? null : { ok: true };
           },
         },
       };
@@ -308,7 +308,8 @@ describe('form filler on mock forms', () => {
     await fillButton(page).click();
     await page.getByRole('button', { name: 'I submitted it' }).click();
     await expect.poll(() => page.getByText('Recorded as applied').count()).toBe(1);
-    expect(page.sent).toEqual([{ type: 'ap-following', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-fill', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-applied', jobId: ready.job!.id }]);
+    const opening = ['ap-following', 'ap-opened']; // asked on every form, before she presses anything
+    expect(page.sent.filter((m) => !opening.includes((m as { type: string }).type))).toEqual([{ type: 'ap-fill', url: expect.stringContaining('greenhouse.html') }, { type: 'ap-applied', jobId: ready.job!.id }]);
     await page.close();
   });
 
