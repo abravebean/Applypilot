@@ -1,0 +1,118 @@
+/**
+ * Postings that are not a job someone can get now, by their own words: a talent pool, a job that was filled, a
+ * deadline that has passed, last summer's internship. Boards leave them up for months, and applying to one is time lost.
+ */
+
+/** "New York – Job Pool", "Literacy Coach (Accepting Interest Only)", "Reverse Engineer – FUTURE NEED"; not a "Talent Network Manager". */
+const POOL_TITLE =
+  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b/i;
+
+/** "Director, Talent Network" is a real job. */
+const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
+
+const JOB = String.raw`(?:job|position|role|posting|requisition|opening|opportunity|vacancy|listing)`;
+/** Said of the posting itself, in one sentence. */
+const POSTING = String.raw`(?:job|position|posting|requisition|opening|listing)`;
+const NOT_NOW = [
+  // "This is a talent pool, not a job opening"; "This is an interest posting, not an active opening"
+  new RegExp(String.raw`\bnot (?:(?:for|a|an|currently|necessarily|yet|one) ){0,3}(?:(?:active|current|immediate|actual|live) (?:or \w+ )?(?:job )?(?:opening|vacancy|role|position|job|opportunity|requisition)\b|job opening\b)`, 'i'),
+  new RegExp(String.raw`\bthis (?:\w+ )?${JOB} is (?:not|n['’]t) (?:currently|presently|yet) (?:open|active|available)\b`, 'i'),
+  /\b(?:there (?:is|are)|we have) (?:currently )?no (?:current |immediate |active |open )+(?:openings?|vacanc(?:y|ies)|positions?|roles?) (?:for this|at this time for)\b/i,
+  new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} is (?:only |solely |strictly |posted |intended )?for (?:a |potential |possible )?future (?:\w+ )?(?:openings?|roles?|opportunit\w+|positions?|needs?|consideration|hiring|vacanc\w+)\b`, 'i'),
+  // "This posting is designed to build our talent pipeline", "is part of our talent pool", "is for future roles"
+  new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} (?:is|exists|serves) (?:solely |only |strictly |also )?(?:for|to|(?:a )?part of|designed|intended|meant|used|being used|posted|created)\b[^.\n]{0,60}\b(?:(?:talent|candidate) (?:pipeline|pool|community|network)|build (?:a|our) (?:\w+ )?(?:pipeline|pool))\b`, 'i'),
+  new RegExp(String.raw`\bthis is an? (?:(?!and |sales )\w+[ /]){0,2}(?:pipeline|pipelining|general interest|interest|talent pool|talent pipeline|prospective)(?:/\w+)? ${POSTING}\b`, 'i'),
+  /\bthis is an? (?:general |evergreen )?(?:job )?(?:posting|requisition|listing) for (?:potential )?future (?:openings?|roles?|opportunit\w+|positions?|needs?|hiring)\b/i,
+  // "This position has been filled", "We are no longer accepting applications"
+  new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate))`, 'i'),
+  new RegExp(String.raw`\b(?:we are|we['’]re|this (?:\w+ )?${JOB} is) (?:no longer|not (?:currently|presently)) accepting (?:new |any )?(?:applications|applicants|candidates|resumes)\b`, 'i'),
+];
+/** "until the position is filled", "if this role has been filled", "we are not currently accepting applications from agencies". */
+const NOT_SAID = /\b(?:until|till|once|if|when|whenever|after|unless|may|might|before|will|should|even|whether|by the time|agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
+
+const plainOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
+
+/** The posting says itself that there is no job to get now. */
+export function saysNotOpen(title: string, description: string): boolean {
+  if (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) return true;
+  const text = plainOf(description);
+  if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .some((s) => NOT_NOW.some((re) => re.test(s)) && !NOT_SAID.test(s.replace(/\bfor (?:when|whenever|if|once)\b.*$/i, '')));
+}
+
+const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+const DATE = String.raw`(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?,? )?((?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? 20\d\d|\d{1,2}/\d{1,2}/(?:20)?\d\d|20\d\d-\d\d-\d\d)\b`;
+/** "Application deadline: December 1, 2026", "applications will be accepted through 11/7/26", "Posting Close Date: 12/01/2026". */
+const DEADLINE = [
+  new RegExp(String.raw`\b(?:apply by|application window|(?:application|posting|job|position|submission|final|closing)s? (?:deadline|clos(?:e|ing) date|end date|closes|expires|ends)|deadline of|deadline (?:to apply|for (?:applications|this (?:job|position|role)(?: posting)?|submission\w*|applying)|date)|clos(?:e|ing) (?:date|on)|^\W*deadline)(?: (?:is|will be|on|closes|until|for this (?:job|position|role)))*\s*[-:–*]*\s*${DATE}`, 'im'),
+  new RegExp(String.raw`\b(?:apply|applications?(?: for this \w+)?(?: \w+){0,3} (?:accepted|submitted|received|open|considered|due)|accept(?:ing)? applications(?: \w+){0,4}|application window(?: \w+){0,2}) (?:by|before|until|through|no later than|on or before|closes?(?: on)?|on)(?: \d{1,2}(?::\d\d)? ?[ap]\.?m\.?(?: \w+)?(?: on)?)?(?: \w+){0,1}?,? ?${DATE}`, 'i'),
+];
+/** The date is a floor, a guess, or of something else than the last day to apply. */
+const SOFT = /\b(?:at least|expected|anticipated|estimated|approximately|until filled|filled|priority|first|initial|early|preferred|consideration|review(?:ed)?|extended|rolling|ongoing|or later)\b/i;
+
+const dayOf = (said: string): string | null => {
+  const iso = /^20\d\d-\d\d-\d\d$/.exec(said);
+  const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(said);
+  const named = /^([a-z]{3})[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?,? (20\d\d)$/i.exec(said);
+  const [y, m, d] = iso ? said.split('-').map(Number) : slash ? [Number(slash[3]!.slice(-2)) + 2000, Number(slash[1]), Number(slash[2])] : named ? [Number(named[3]), MONTHS.indexOf(named[1]!.toLowerCase()) + 1, Number(named[2])] : [0, 0, 0];
+  return y && m && d && m <= 12 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
+};
+const DAY = 86_400_000;
+/** How long ago an undated posting's deadline may be: January 5 of this year, said in December, is most likely a slip for next year. */
+const LONG_AGO = 200;
+
+/** The last day to apply, when the posting gives one plainly. */
+export function deadlineOf(description: string): string | null {
+  if (!/\b(?:deadline|clos(?:e|es|ing)|appl(?:y|ications?)|end date|expires)\b/i.test(description)) return null;
+  const text = plainOf(description);
+  if (!DEADLINE.some((re) => re.test(text))) return null;
+  for (const line of text.split(/(?<=[.!?]) +(?=[A-Z])|\n+/)) {
+    for (const re of DEADLINE) {
+      const said = re.exec(line);
+      if (said && !SOFT.test(line)) return dayOf(said[1]!);
+    }
+  }
+  return null;
+}
+
+/**
+ * The posting's own last day to apply is over. A deadline before the day it was posted is a slip ("January 3, 2026" in
+ * December) or left from an earlier round, so it says nothing.
+ */
+export function deadlinePassed(description: string, posted: string | null, today: string): boolean {
+  const last = deadlineOf(description);
+  if (!last || last >= today) return false;
+  return posted ? last >= posted.slice(0, 10) : (Date.parse(today) - Date.parse(last)) / DAY <= LONG_AGO;
+}
+
+/** The month a season's jobs are over by; winter runs into the next year. */
+const OVER_AFTER: Record<string, number> = { spring: 5, summer: 8, fall: 11, autumn: 11 };
+const SEASON = /\b(spring|summer|fall|autumn)\b\W{0,3}(?:(?:spring|summer|fall|autumn|winter)\W{0,3})?(20\d\d)\b|\b(20\d\d)\b\W{0,3}(spring|summer|fall|autumn)\b/gi;
+const SCHOOL_YEAR = /\b(20\d\d)\s?[-–/]\s?(?:20)?(\d\d)\b(?![-\d])/g;
+const SCHOOL = /\b(?:school|academic|teach\w*|tutor|sy|coach|educat\w*|counselor|para\w*|instruct\w*|substitute|aide)\b/i;
+
+/** "Outside Sales Intern Fall 2026" in December, "Lead Teacher (2025-2026 School Year)" once that year is over. */
+export function seasonOver(title: string, today: string): boolean {
+  const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const over: boolean[] = [];
+  let left = title;
+  if (SCHOOL.test(title)) {
+    left = left.replace(SCHOOL_YEAR, (all, a: string, b: string) => {
+      const end = 2000 + Number(b);
+      if (end !== Number(a) + 1) return all;
+      over.push(end < year || (end === year && month >= 8));
+      return ' ';
+    });
+  }
+  left = left.replace(SEASON, (all: string, s1: string | undefined, y1: string | undefined, y2: string | undefined, s2: string | undefined) => {
+    const y = Number(y1 ?? y2);
+    // Two seasons before one year ("Spring/Summer 2026"): the later one counts.
+    const last = Math.max(...[...all.matchAll(/spring|summer|fall|autumn/gi)].map((m) => OVER_AFTER[m[0].toLowerCase()]!), OVER_AFTER[(s1 ?? s2)!.toLowerCase()]!);
+    over.push(y < year || (y === year && month > last));
+    return ' ';
+  });
+  // Another year still to come is named too: "Fall 2026 - Spring 2027".
+  return over.length > 0 && over.every(Boolean) && ![...left.matchAll(/\b20\d\d\b/g)].some((m) => Number(m[0]) >= year);
+}

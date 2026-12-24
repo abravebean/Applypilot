@@ -340,7 +340,7 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/companies/');
     await page.fill('#cq', 'ledger');
     const link = page.locator('#company-list li:not([hidden]) a');
-    expect(await link.count()).toBe(1);
+    await expect.poll(() => link.count()).toBe(1);
     await link.click();
     await page.click('text=See all 4 jobs');
     expect(await listReady(page)).toBe(4); // its London job is outside the US view
