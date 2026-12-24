@@ -103,13 +103,31 @@ export async function readExclusions(path: string): Promise<Exclusions> {
   }
 }
 
-export async function liveJobs(store: FileStore, today: string): Promise<IndexedJob[]> {
-  const out: IndexedJob[] = [];
-  const numbered: IndexedJob[] = [];
-  for await (const b of store.boards()) for (const j of b.jobs) if (j.numbered) numbered.push(j); else if (isLive(j, today)) out.push(j);
-  for (const j of dateByNumber(numbered)) if (isLive(j, today)) out.push(j);
-  return out;
+/** A job its company still lists that the site leaves out for its age. Only what is needed to count it. */
+export type OldJob = Pick<IndexedJob, 'id' | 'board' | 'company' | 'title' | 'locations' | 'country'>;
+
+/** Still on its company's board, and known to have been posted more than MAX_AGE_DAYS days ago. */
+function isOld(job: IndexedJob, today: string): boolean {
+  if (daysSince(job.lastSeen, today) > STALE_DAYS) return false;
+  const posted = postedDay(job, today) ?? job.olderThan;
+  return posted !== undefined && daysSince(posted, today) > MAX_AGE_DAYS;
 }
+
+/** The jobs the site shows, and the old ones it leaves out. */
+export async function readJobs(store: FileStore, today: string): Promise<{ live: IndexedJob[]; old: OldJob[] }> {
+  const live: IndexedJob[] = [];
+  const old: OldJob[] = [];
+  const numbered: IndexedJob[] = [];
+  const sort = (j: IndexedJob) => {
+    if (isLive(j, today)) live.push(j);
+    else if (isOld(j, today)) old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
+  };
+  for await (const b of store.boards()) for (const j of b.jobs) if (j.numbered) numbered.push(j); else sort(j);
+  for (const j of dateByNumber(numbered)) sort(j);
+  return { live, old };
+}
+
+export const liveJobs = async (store: FileStore, today: string): Promise<IndexedJob[]> => (await readJobs(store, today)).live;
 
 /**
  * Posting days on a system (Hireology) that numbers every company's jobs in one order as they are posted, but only

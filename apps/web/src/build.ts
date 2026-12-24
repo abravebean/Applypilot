@@ -14,13 +14,14 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
-import { FileStore, liveJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
+import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { nameCompanies } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { hue, initials, moreHtml, rowHtml } from './render.ts';
+import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
@@ -55,6 +56,8 @@ import {
   isNewest,
   newestDays,
   LIST_FILES,
+  companyPackOf,
+  companyUrl,
 } from './shared.ts';
 import { postingHtml } from './posting-text.ts';
 
@@ -87,7 +90,8 @@ const hiddenCompanies = new Set(exclusions.companies.map((c) => c.toLowerCase())
 const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
-const all = (await liveJobs(store, today)).filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
+const { live, old: oldJobs } = await readJobs(store, today);
+const all = live.filter((j) => !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
 // Board placeholders ("Default Job Template", "General Application") are not jobs.
 // One listing per job across all boards (same company, title and places), keeping the fullest copy.
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
@@ -177,6 +181,34 @@ for (const j of wantOwn) {
   ownBytes += text.length;
   own++;
   writeFileSync(join(out, 'd', `${j.id}.json`), text);
+}
+// One small file for every few dozen companies, read when someone opens a company's page.
+{
+  const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
+  const textsOf = new Map<string, string[]>();
+  for (const j of indexed) {
+    if (!j.description) continue;
+    const texts = textsOf.get(j.company);
+    if (!texts) textsOf.set(j.company, [j.description]);
+    else if (texts.length < TEXTS_READ) texts.push(j.description);
+  }
+  const old = oldJobs.filter((j) => !isPlaceholder(j.title)).map((j) => ({ ...j, company: shownName.get(`${j.board}|${j.company}`) ?? j.company }));
+  const facts = companyFacts(jobs, textsOf, old, new Set(indexed.filter((j) => j.reposted).map((j) => j.id)), today);
+  const byFile = new Map<string, Record<string, CompanyFacts>>();
+  for (const c of facts) {
+    const file = companyPackOf(c.name);
+    if (!byFile.has(file)) byFile.set(file, Object.create(null) as Record<string, CompanyFacts>);
+    byFile.get(file)![c.name] = c;
+  }
+  mkdirSync(join(out, 'c'), { recursive: true });
+  let bytes = 0;
+  for (const [file, pack] of byFile) {
+    const gz = gzipSync(JSON.stringify(pack));
+    bytes += gz.length;
+    writeFileSync(join(out, file), gz);
+  }
+  const count = (f: (c: CompanyFacts) => unknown) => facts.filter(f).length;
+  console.log(`company pages: ${facts.length}, ${(bytes / 1e6).toFixed(1)} MB; ${count((c) => c.about)} say what they do, ${count((c) => c.people)} their size, ${count((c) => c.pay)} usual pay, ${count((c) => c.similar.length)} similar, ${count(manyOld)} many old, ${count(manyReposted)} many reposted`);
 }
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
 console.log(`job files: ${packs.size} packs of ${indexed.length} jobs, ${mb(packBytes)}; ${own} of ${wantOwn.length} files for the old extension, ${mb(ownBytes)}`);
@@ -487,6 +519,18 @@ write(
   }),
 );
 
+write(
+  'company',
+  page({
+    title: `Company · ${NAME}`,
+    description: 'What a company does, its open jobs and the pay it lists, from its own job postings.',
+    path: '/company/',
+    noindex: true,
+    scripts: ['assets/company.js'],
+    body: `<div class="wrap narrow" id="company"><p class="muted">Loading the company…</p><noscript><p>This page needs JavaScript. <a href="${BASE}companies/">Back to all companies</a></p></noscript></div>
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
 const companyRows = [...companies.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 write(
   'companies',
@@ -496,7 +540,7 @@ write(
     path: '/companies/',
     body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open roles today.</p>
 <label class="sr" for="cq">Filter companies</label><input id="cq" class="filter-box" type="search" placeholder="Filter companies">
-<ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${BASE}?company=${encodeURIComponent(c)}&amp;sort=new"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>`,
+<ul class="company-list" id="company-list">${companyRows.map(([c, n]) => `<li><a href="${esc(companyUrl(BASE, c))}"><span class="logo" style="--h:${hue(c)}" aria-hidden="true">${esc(initials(c))}</span>${esc(c)}</a><span class="n">${fmt(n)}</span></li>`).join('')}</ul></section>`,
     scripts: ['assets/companies.js'],
   }),
 );
@@ -683,7 +727,7 @@ write(
 <p><strong>Short version:</strong> ${NAME} does not collect personal information, except feedback you choose to send. Your resume and everything you save stay in your own browser.</p>
 <h2>What stays on your device</h2><p>If you use “Add my resume”, your browser reads the PDF (the file itself is not kept), or what you type into “Start one here” if you have no resume yet, and stores, in this browser's local storage, a matching profile (job titles, skills, years of experience, what you are studying, where you want to work) and the text read from your resume, with the corrections and edits you make on that page (name, email, phone, city, LinkedIn and GitHub links, summary, each role's title, company, location, dates and bullet points, projects, skills, education and certifications) and any keyword you add to it on a job page, which is used to build tailored resumes. A tailored resume, a PDF of your whole resume and a cover letter are made in your browser and saved only where you download or paste them; the letter, and any edits you make to it, are not stored. The “Quick fixes” on the resume page are worked out in your browser from your resume and are not stored. Jobs you save or mark as applied, an interview, an offer or “Not selected” are stored in local storage too, with the day you applied, the day you followed up and any notes and next-step dates you add to them, and so are jobs from other sites that you type in on the My jobs page (title, company, link and the day you applied), as are your last search on the jobs list (so your next visit starts there; “Start over” clears it), the page of it you were on that day, searches you save, companies and jobs you hide, which job pages you opened (to mark them “Viewed” and list the last few under “Pick up where you left off”), whether you have seen the tip about swiping, when you last visited (to show which jobs are new since then), and the answers you type on the My answers page (such as your address, work authorization or the pay you want), which are only copied when you press them. While you go through saved jobs with “Apply one by one”, the list of those jobs is kept in that browser tab until you finish or close it. “Back up” on the My jobs page saves all of this to a file on your device, and “Restore from backup” reads such a file back, in your browser. If you download them as a CSV file from the saved page, your browser makes that file and saves it to your device; it is not uploaded anywhere. Mission control (the lab page) runs every step in your browser: job text you paste there and the results are not stored or sent anywhere, and a job link you paste, or a saved job you pick or compare there, is only looked up in this site's own files, never fetched from the employer. Unless you turn it off (or your browser asks to save data), it uses an on-device AI model: your browser downloads the model (all-MiniLM-L6-v2) and the ONNX Runtime engine from this site, checks each file against a fingerprint built into the page, and runs them in the page; the text it reads never leaves your device. If you turn it on, it also downloads a larger entailment model (nli-deberta-v3-small, about 172 MB) the same way, checked the same way, and runs it in the page too. Interview practice questions on job pages are made in your browser from the job and your resume; follow-up and thank-you notes on the My jobs page are made from the job you saved, the day you marked it applied and your name; the referral note on a job page is made from the job, the link to the company's posting and your name. None of these is stored or sent: you copy the text and send it yourself. Answers to “Help me search” only set the filters on the jobs page (and in its address, like any filter); they are not stored. This information is not sent to ${NAME} or anyone else. You can delete it at any time on the <a href="${BASE}resume/">resume page</a> (“Delete my data”) or by clearing this site's data in your browser.</p>
 ${GOOGLE_CLIENT_ID ? `<h2 id="google">Continue with Google (optional)</h2><p>“Add my resume” offers “Continue with Google” to fill in your name and email. Google's sign-in script loads only after you press it, and only on that page. Google then gives your browser a sign-in token; the page reads your name and email from it and keeps just those two in this browser's local storage, to fill your profile and the start-a-resume form, and to sign the follow-up, thank-you and referral notes when your resume has no name. Nothing is sent to ${NAME} (there is no ${NAME} server or account), and the token is not kept. Google sees that you signed in to ${NAME}, under <a href="https://policies.google.com/privacy" rel="noopener">Google's privacy policy</a>. “Delete my data” removes the name and email; you can also remove ${NAME} from your Google account's third-party connections.</p>` : ''}
-<h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the companies that host it receive standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse: Cloudflare, which serves this address, and GitHub Pages, which stores the files. See Cloudflare's and GitHub's privacy statements. Cloudflare may set a security cookie of its own to tell visitors from automated traffic. Filters on the jobs list, such as a city, are part of the page's address, so the host sees them if you reload the page or open a link that has them. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, and a job's full text is fetched only when you open that job, or, on the Job fit report page, when you pick it or press “Compare all saved” (which fetches each saved job's file). The ${NAME} Chrome extension downloads only the file of a job you press “Fill with extension” on; your resume and answers stay in the extension. ${NAME} itself runs no analytics, sets no cookies of its own, and loads no third-party scripts or ads.</p>
+<h2>What our servers see</h2><p>${NAME} is a set of static files. Like any website, the companies that host it receive standard request information, such as IP address, browser type and which pages and job files were requested, to deliver pages and protect against abuse: Cloudflare, which serves this address, and GitHub Pages, which stores the files. See Cloudflare's and GitHub's privacy statements. Cloudflare may set a security cookie of its own to tell visitors from automated traffic. Filters on the jobs list, such as a city, are part of the page's address, so the host sees them if you reload the page or open a link that has them. Resume matching is designed so these requests don't reveal your resume: the job list is ranked from data every visitor downloads, a company's facts are fetched only when you open that company's page, and a job's full text is fetched only when you open that job, or, on the Job fit report page, when you pick it or press “Compare all saved” (which fetches each saved job's file). The ${NAME} Chrome extension downloads only the file of a job you press “Fill with extension” on; your resume and answers stay in the extension. ${NAME} itself runs no analytics, sets no cookies of its own, and loads no third-party scripts or ads.</p>
 <h2 id="extension">The Chrome extension</h2><p>The ${NAME} extension keeps your resume, your answers (with any you ask it to remember from a company's form, which you can remove one by one), the jobs you sent to it with “Fill with extension” and the applications you mark as submitted in Chrome's storage for the extension, on your computer only; it has no account and no server of its own, and it is not synced. It sends nothing about you to ${NAME} or anyone else. It makes one kind of request from your browser: the file of a job you pressed “Fill with extension” on (Cloudflare and GitHub Pages see these, as above). It reads no company's job board itself. On ${NAME}'s job pages it tells the page it is installed, so the page can show “Fill with extension”; when you press it, the page gets back only a status message. Your details reach an employer only when the extension fills that employer's form at your request and you submit it yourself. Its resume scan keeps the text of the resume you upload to it in that same storage; when you press Scan, it reads the text of the job posting in your current tab, on your computer, keeps none of it, and underlines the keywords on that page (green: on your resume; red: not yet) until you reload it. A resume you build there is kept until you close Chrome, so it can be attached to that job's form. On Greenhouse, Lever and Ashby pages it looks for an application form so it can show its Fill button. It never reads any other page unless you press Scan or “Fill this form” there. Removing the extension, or “Delete all my data” in its settings, deletes what it stored.</p>
 <h2 id="feedback">Feedback</h2><p>If you use the <a href="${BASE}feedback/">feedback form</a>, what you type (your message, the topic you pick and your email if you give one) is sent through FormSubmit (formsubmit.co), a form-to-email service, and arrives as an email to ${NAME}'s owner. It is used only to improve ${NAME} and to reply if you asked, and is never sold or shared. The form loads no scripts from FormSubmit. FormSubmit sees the message and your request information; see its privacy policy. To have a message deleted, ask at ${mailto}.</p>
 <h2>Job data</h2><p>Job listings are public information published by employers on their job boards. They contain no data about job seekers.</p>
@@ -701,7 +745,7 @@ write(
     path: '/terms/',
     body: `<article class="wrap narrow prose"><h1>Terms</h1><p class="muted">Effective ${esc(today)}</p>
 <h2>The service</h2><p>${NAME} lists job openings that companies publish on their public job boards and links to each company's own posting. ${NAME} is not the employer, is not an employment agency, does not make hiring decisions, and does not decide who sees which job. Rankings are computed in your browser from the resume you give it, to help you sort jobs; they are suggestions, not judgments about you. Tailored resumes and cover letters are built in your browser only from lines on the resume you give it; check them before you send them, since you are responsible for what you submit to an employer.</p>
-<h2>Accuracy</h2><p>Listings are refreshed daily but can be out of date. Pay, location and other details are what the employer posted; “Similar jobs pay” is what other companies’ postings for the same title and level state, not this employer’s offer; always check the company's posting before applying. ${NAME} is provided “as is” without warranties of any kind.</p>
+<h2>Accuracy</h2><p>Listings are refreshed daily but can be out of date. Pay, location and other details are what the employer posted; “Similar jobs pay” is what other companies’ postings for the same title and level state, not this employer’s offer; a company’s page counts and quotes its own postings (its size and what it does are in its words, not checked by us), and a job that stays up long or goes up again can be a real opening; always check the company's posting before applying. ${NAME} is provided “as is” without warranties of any kind.</p>
 <h2>Acceptable use</h2><p>Don't use ${NAME} to scrape, resell or bulk-download the listings, to overload the site, or for any unlawful purpose.</p>
 <h2>Employers and content owners</h2><p>Each listing remains the property of its employer. To have a listing corrected or removed, see <a href="${BASE}bot/#removal">removal requests</a>.</p>
 <h2>Liability</h2><p>To the extent the law allows, ${NAME} is not liable for any loss arising from use of the site or reliance on any listing.</p>
@@ -817,7 +861,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
 }
 
 await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
