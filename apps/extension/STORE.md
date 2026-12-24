@@ -1,8 +1,10 @@
-# Chrome Web Store listing (draft)
+# Chrome Web Store listing
 
-Everything the Developer Dashboard asks for, ready to paste. Kevin submits it from his own developer account
-(`RELEASING.md`, step 2: first upload by hand, then the workflow publishes updates). Images are in `docs/store/`.
-Every claim below matches what the code does today; if behavior changes, change this file with it.
+Everything the Developer Dashboard asks for, ready to paste. Kevin uploads it from his own developer account until the
+`CWS_*` secrets exist (`RELEASING.md`). Images are in `docs/store/`. Every claim below matches what the code does today;
+if behavior changes, change this file with it.
+
+The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had its own job list, which 0.3.9 removed.
 
 ## Package
 
@@ -14,9 +16,9 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 **Name:** ApplyPilot
 
-**Summary** (132 characters at most; it is the manifest's `description`, 124 characters):
+**Summary** (132 characters at most; it is the manifest's `description`):
 
-> Scan any job posting against your resume: match score, keywords you have and are missing. Plus job matches and form filling.
+> Scan any job posting against your resume: match score, keywords you have and are missing. Plus filling for job application forms.
 
 **Category:** Tools (alternative: Workflow & Planning)
 
@@ -24,47 +26,39 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 **Description:**
 
-> ApplyPilot helps you find jobs that fit you and apply faster, without making anything up and without sending your data anywhere.
+> See how well your resume fits a job before you apply, then fill in the application faster. Nothing is made up, and your data stays on your computer.
 >
 > SCAN ANY JOB IN ONE CLICK
-> • Upload your resume once (PDF or Word). Open a job posting on any site and press Scan this job.
-> • See your resume match score, the posting's keywords your resume already has, and the ones it's missing.
-> • It reads the page only when you press Scan, on your computer. Nothing is sent anywhere.
+> • Upload your resume once (PDF or Word). Open a job posting on any site and press “Analyze job description”.
+> • See your match score, the keywords your resume already has, and the ones it's missing, underlined on the page in green and red.
+> • It reads the page only when you press the button.
 >
-> FIND JOBS THAT FIT
-> • Shows jobs from the ApplyPilot job list (public postings read every night from companies' own job boards); the extension itself never reads company job boards.
-> • Keeps the jobs that match your titles and area, and scores each from 0 to 100 against your resume, with the reasons, the gaps, and requirements that could rule you out (a clearance, citizenship, no sponsorship).
-> • Shows the pay only when the posting states it.
-> • Optional morning alert for new strong matches.
->
-> A TRUTHFUL ONE-PAGE RESUME FOR EACH JOB
-> • Picks the bullet points on your own resume that fit the job best and fits them on one page.
-> • Every line is copied word for word from your resume. Nothing is added, reworded or invented, and a check refuses any line it can't trace back.
-> • A short cover letter built from the same lines.
+> A ONE-PAGE RESUME FOR THAT JOB
+> • “Get tailored resume” picks the lines of your own resume that fit the job best.
+> • Your lines are copied word for word. A missing keyword goes in only if you add it yourself, in a line you check.
 >
 > FORMS FILLED FOR YOU TO CHECK
-> • On Greenhouse, Lever and Ashby application forms, press “Fill with ApplyPilot”: it fills your answers and attaches the tailored resume.
-> • On other companies' application forms, click the ApplyPilot icon and press “Fill this form”.
-> • On ApplyPilot's website, “Fill with extension” opens the company's form ready to fill.
+> • On Greenhouse, Lever and Ashby application forms, press “Fill with ApplyPilot”. On other companies' forms, click the ApplyPilot icon and press “Fill this form”.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
 > • It never presses Submit. You check every answer and submit it yourself.
-> • It stops at sign-in and create-account pages and never touches CAPTCHAs. It never applies to the same job twice, and it never fills forms on LinkedIn or Indeed.
+> • It stops at sign-in and create-account pages, never touches CAPTCHAs, and never fills forms on LinkedIn or Indeed.
 >
 > YOUR DATA STAYS ON YOUR COMPUTER
-> • Your resume, answers, jobs and applications are kept in Chrome's storage on this computer. No account, no server, no analytics.
+> • Your resume and answers are kept in Chrome's storage on this computer. No account, no analytics.
 > • Your details reach an employer only when you fill their form and submit it yourself.
-> • “Delete all my data” in Settings removes everything.
+> • “Delete all my data” removes everything.
+>
+> Looking for jobs? The free ApplyPilot website lists openings from companies' own job boards: https://applypilot.kevinvtran.dev
 
 **Icon:** `static/icons/128.png` (already in the package).
 
-**Screenshots** (the store takes 5; 1280×800; `0-scan.png` comes from `tests/popup.test.ts` with the same SCREENSHOTS setting, the rest from the end-to-end test with a fictional nurse, Maria Lopez; regenerate with
-`SCREENSHOTS=/tmp/shots npx vitest run tests/e2e.test.ts` in `apps/extension`):
+**Screenshots** (1280×800, made by the tests with fictional people; regenerate with
+`SCREENSHOTS=/tmp/shots npx vitest run tests/e2e.test.ts tests/popup.test.ts` in `apps/extension`):
 
 0. `docs/store/0-scan.png`: “Scan any job posting against your resume”
-1. `docs/store/1-jobs.png`: “Your jobs, ranked for your resume”
-2. `docs/store/2-job.png`: “Why each job fits, and a one-page resume made only from your own lines”
-3. `docs/store/3-form-filled.png`: “The company's form filled for you to check. ApplyPilot never submits.”
-4. `docs/store/4-resume-read.png`: “Set up from your resume PDF, read in your browser”
+1. `docs/store/1-form-filled.png`: “The company's form filled for you to check. ApplyPilot never submits.”
+2. `docs/store/2-resume-read.png`: “Set up from your resume, read in your browser”
+3. `docs/store/3-answers.png`: “Answer common questions once. ‘Leave for me’ keeps one for you.”
 
 **Small promo tile (440×280):** `docs/store/promo-small-440x280.png`
 **Marquee (1400×560, optional):** `docs/store/promo-marquee-1400x560.png`
@@ -77,17 +71,15 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 **Single purpose:**
 
-> Help a job seeker find jobs that fit their resume and apply to them: scan a job posting they have open against their resume, rank public job postings against their resume, build a truthful one-page resume for a job, and fill that company's application form for them to review and submit themselves.
+> Help a job seeker apply to a job they have open: compare the posting with their resume, build a truthful one-page resume for it, and fill that company's application form for them to review and submit themselves.
 
 **Permission justifications:**
 
 | Permission | Why |
 |---|---|
-| `storage` | Keeps the person's resume, answers, found jobs, tailored resumes and recorded applications on their computer. |
-| `alarms` | One daily alarm (8:00 local) to refresh the job list for the optional morning alert. |
-| `activeTab`, `scripting` | When the person presses Scan this job in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). When the person presses Fill this form there, adds the form filler to the current tab and fills the application form from their answers; it never submits. Nothing runs on a page until they press one of them. |
-| `notifications` | The optional morning alert listing new strong matches. |
-| Host `applypilot.kevinvtran.dev` | Reads ApplyPilot's own public job list and job files; on its job pages, shows the “Fill with extension” button. |
+| `storage` | Keeps the person's resume, answers, the jobs they sent from the website and the applications they recorded, on their computer. |
+| `activeTab`, `scripting` | When the person presses Analyze job description in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). When the person presses Fill this form there, adds the form filler to the current tab and fills the application form from their answers; it never submits. Nothing runs on a page until they press one of them. |
+| Host `applypilot.kevinvtran.dev` | Reads the public file of a job the person pressed “Fill with extension” on, and shows that button on the website's job pages. |
 | Content script on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com` | Adds the “Fill with ApplyPilot” button to application forms. Nothing is filled until the person presses it, and it never submits. |
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the CSP is `script-src 'self'`.)
@@ -96,9 +88,9 @@ Every claim below matches what the code does today; if behavior changes, change 
 
 - **Personally identifiable information: yes.** The resume and setup hold name, email, phone, city and links.
   They are stored only on the device and typed into an employer's form only when the person presses Fill.
-- **Location: yes** (city and state, used to judge which jobs are nearby).
-- **Website content: yes, to be safe.** It keeps the text of job postings it found and reads application forms
-  on the page to fill them; all of it stays on the device.
+- **Location: yes** (city and state, typed into application forms that ask).
+- **Website content: yes, to be safe.** It reads the job posting when the person asks for a scan, and application forms
+  to fill them; all of it stays on the device.
 - Health, financial, authentication, personal communications, web history, user activity: **no.**
 
 Tick all three certifications: data is not sold or transferred to third parties outside the approved use
@@ -111,10 +103,10 @@ section lists what it stores and every request it makes).
 ## Distribution tab
 
 - Payments: free.
-- Regions: United States (the job list and the questions are US-focused), or all regions.
+- Regions: United States (the questions are US-focused), or all regions.
 
 ## Before pressing Submit
 
-- [ ] Developer account registered (one-time fee) and email verified.
-- [ ] The privacy page is live with its “The Chrome extension” section (it deploys with this change).
+- [ ] Permissions went down (no `alarms`, no `notifications`): remove those two from the Privacy tab if it still asks.
+- [ ] The privacy page is live with its “The Chrome extension” section.
 - [ ] Load the zip unpacked once in your own Chrome: scan a posting, and fill one Greenhouse or Lever form (don't submit).
