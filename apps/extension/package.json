@@ -13,11 +13,14 @@
   "dependencies": {
     "@applypilot/core": "*",
     "@applypilot/web": "*",
+    "nspell": "^2.1.5",
     "pdf-lib": "^1.17.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
+    "@types/nspell": "^2.1.6",
+    "dictionary-en": "^4.0.0",
     "esbuild": "^0.28.2",
     "playwright": "^1.65.2",
     "vitest": "^5.1.2"
