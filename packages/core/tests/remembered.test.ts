@@ -41,6 +41,23 @@ describe('remembered answers', () => {
     for (const v of ['555-010-0100', 'Yes', '12 years']) expect(keepable('A plain question', v), v).toBe(true);
   });
 
+  it('keeps nothing about pay, health, the law, money, family, faith or an ID, however the form words it', () => {
+    const never = [
+      'Desired hourly wage', 'Expected wage', 'Desired earnings', 'What is your current income?', 'Hourly requirement',
+      'How old are you?', 'Where were you born?', 'Last 4 digits of your Social', 'Mother’s maiden name', 'Alien registration number', 'Please enter your EIN', 'Employee ID',
+      'Have you ever had a DUI?', 'Have you ever been charged with a misdemeanor?', 'Have you ever pled guilty or no contest to an offense?', 'Are you currently on probation or parole?', 'Have you ever been incarcerated?', 'Are you able to pass a background check?',
+      'Have you ever filed for bankruptcy?', 'Credit score', 'Do you receive public assistance?', 'Have you ever received unemployment benefits?',
+      'Do you use tobacco products?', 'Do you smoke?', 'Have you been diagnosed with any condition?', 'Do you have any physical limitations?', 'Do you have any restrictions that would prevent you from lifting?', 'Have you ever been in rehab?', 'Have you ever tested positive for COVID?', 'Workers comp claim history', 'Height and weight',
+      'Are you married?', 'Number of dependents', 'Do you have kids?', 'Are you a parent?',
+      'What church do you attend?', 'Political affiliation', 'Are you a registered voter?', 'Tribal affiliation', 'Are you a member of a tribe?', 'Native language', 'Have you served in the armed forces?', 'Union member?',
+    ];
+    for (const q of never) expect(canRemember(field(q)), q).toBe(false);
+    // Ordinary questions about the work are still kept.
+    for (const q of ['Do you own a car?', 'Can you lift 50 lbs?', 'Do you have reliable transportation?', 'Do you have React Native experience?', 'Are you a licensed social worker?', 'Typing speed (words per minute)', 'Have you ever worked in a warehouse?']) {
+      expect(canRemember(field(q)), q).toBe(true);
+    }
+  });
+
   it('forgets one answer', () => {
     expect(Object.keys(forget(saved, 'do you own a car'))).toEqual(['typing speed words per minute']);
   });
