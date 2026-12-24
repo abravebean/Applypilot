@@ -1,6 +1,6 @@
 /**
  * Big employers people search for by name whose jobs aren't here: their own systems don't offer a public list, or ask not to be
- * read. A search for one gets the address of its own careers page, never a job board's. Each address was opened on 24 Dec 2026.
+ * read. A search for one gets the address of its own careers page, never a job board's (USAJOBS is the federal government's own). Each address was opened on 24 Dec 2026.
  */
 const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: string[]]> = [
   ['7-Eleven', 'https://careers.7-eleven.com/', '7 11', 'seven eleven'],
@@ -23,6 +23,7 @@ const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: str
   ['Dollar General', 'https://careers.dollargeneral.com/'],
   ['Dollar Tree', 'https://careers.dollartree.com/', 'family dollar'],
   ['Dunkin’', 'https://careers.dunkindonuts.com/', 'dunkin donuts'],
+  ['The federal government', 'https://www.usajobs.gov/', 'federal', 'federal government', 'us government', 'usajobs', 'usa jobs', 'tsa', 'irs', 'national park service', 'park ranger'],
   ['FedEx', 'https://careers.fedex.com/', 'fed ex'],
   ['GameStop', 'https://careers.gamestop.com/'],
   ['Google', 'https://www.google.com/about/careers/applications/'],
@@ -59,7 +60,7 @@ const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: str
   ['United Airlines', 'https://careers.united.com/'],
   ['UnitedHealth Group', 'https://careers.unitedhealthgroup.com/', 'optum', 'united healthcare', 'unitedhealthcare'],
   ['UPS', 'https://www.jobs-ups.com/'],
-  ['USPS', 'https://about.usps.com/careers/', 'post office', 'postal service', 'us postal service'],
+  ['USPS', 'https://about.usps.com/careers/', 'post office', 'postal service', 'us postal service', 'mail carrier', 'mailman', 'letter carrier', 'postal worker'],
   ['Verizon', 'https://mycareer.verizon.com/'],
   ['Walgreens', 'https://jobs.walgreens.com/'],
   ['Walmart', 'https://careers.walmart.com/', 'wal mart', 'walmart supercenter'],
@@ -70,7 +71,7 @@ const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: str
 ];
 
 /** Names that are also plain words, or start other searches ("target marketing", "apple picking"): only on their own. */
-const ALONE = new Set(['Apple', 'Target', 'chase', 'Meta', 'Ross', 'Citi', 'UPS', 'marshalls', 'optum', 'post office', 'postal service']);
+const ALONE = new Set(['Apple', 'Target', 'chase', 'Meta', 'Ross', 'Citi', 'UPS', 'marshalls', 'optum', 'post office', 'postal service', 'mail carrier', 'letter carrier', 'federal', 'federal government', 'us government', 'usa jobs', 'tsa', 'irs', 'park ranger']);
 
 /** Every name, read as a search is (`key`), with its employer: worked out at the first search. */
 let byName: Map<string, { name: string; url: string; alone: boolean }> | undefined;

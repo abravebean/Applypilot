@@ -493,9 +493,9 @@ const partsOf = memo((w: string): string[] | null => (w.includes(' ') ? w.split(
  * not an underwriter, "intern" not internal audit. Read from the searches people make and the titles they found.
  */
 const OTHER_WORDS: Record<string, RegExp> = {
-  account: /^accountab/, animal: /^animat/, art: /^(?!arts?$|artist)/, bar: /^(?!bars?$|barback|bartend|barista)/, care: /^career/, cat: /^(?!cats?$)/, coach: /^coachell/, data: /^datadog/, editor: /creditor|expeditor/, excel: /^excellen/, fire: /^firewall|^firebase|^firework/,
+  account: /^accountab/, animal: /^animat/, art: /^(?!arts?$|artist)/, bar: /^(?!bars?$|barback|bartend|barista)/, car: /^(?!cars?$|carwash)/, care: /^career/, cat: /^(?!cats?$)/, coach: /^coachell/, data: /^datadog/, editor: /creditor|expeditor/, excel: /^excellen/, farm: /^farming(?:ton|dale|ham)|^farmville/, fire: /^firewall|^firebase|^firework/,
   hospital: /^hospitalit/, host: /^hosting/, intern: /^intern(?:al|ation|et)/, lab: /^labor(?!at)|^label/, law: /^lawn/, mechanic: /mechanical/, music: /^musical/, nurse: /^nurser/, office: /officer/, plan: /^plant|^plane/, plant: /^plantation/, product: /producti/,
-  sale: /^salesforce/, sales: /^salesforce/, sap: /^(?!sap$)/, server: /^serverless/, test: /^testament/, tester: /protester/, typing: /[a-z]typing/, vet: /^veteran|^vetted|^vetting/, writer: /underwriter/, zoo: /^zoom|^zoox/,
+  sale: /^salesforce/, sales: /^salesforce/, sap: /^(?!sap$)/, server: /^serverless/, spa: /^(?!spas?$)/, test: /^testament/, tester: /protester/, typing: /[a-z]typing/, vet: /^veteran|^vetted|^vetting/, wash: /^washington/, writer: /underwriter/, zoo: /^zoom|^zoox/,
 };
 const wordRound = (text: string, at: number) => text.slice(text.lastIndexOf(' ', at) + 1, (text.indexOf(' ', at) + 1 || text.length + 1) - 1);
 /** Where the text has the word, passing over longer words that are other work; -1 when nowhere. */
@@ -516,6 +516,8 @@ const inListing = (j: Job, w: string): boolean => {
 };
 /** A job's name with its words apart ("Nurse Practitioner or Physician Assistant" for "nurse assistant") is likely another job. */
 const APART = 0.5;
+/** A title that has another name for the word, or what it is short for. */
+const SAID_OTHERWISE = 0.6;
 /** How well a word matches the job's title: 1 as a word of its own in the job's name, 0.8 after it (its team, place or shift), less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
 const inTitle = (j: Job, w: string): number => {
   const { text, title, role } = haystack(j);
@@ -526,7 +528,7 @@ const inTitle = (j: Job, w: string): number => {
   const at = (s: string) => from(s) < Infinity;
   const own = Math.min(from(` ${w} `), from(` ${w}s `), w.endsWith('s') ? from(` ${w.slice(0, -1)} `) : Infinity);
   if (own < Infinity) return own < role ? 1 : 0.8;
-  if (alsoCalled(w)?.some((s) => { const i = named(j, text, s); return i >= 0 && i < title; })) return 0.6;
+  if (alsoCalled(w)?.some((s) => { const i = named(j, text, s); return i >= 0 && i < title; })) return SAID_OTHERWISE;
   if (at(` ${w}`)) return 0.4;
   const parts = partsOf(w);
   return parts ? Math.min(APART, ...parts.map((p) => inTitle(j, p))) : at(w) ? 0.25 : 0;
@@ -577,8 +579,19 @@ export const employerKey = memo((company: string): string => asOne(words(company
 /** A search or a big employer's name, as one word, without "jobs at" and the like. */
 export const nameKey = (text: string): string => asOne(words(text.replace(COMPANY_ENDING, '')).filter((w) => !AROUND_NAME.has(w)));
 /** The search is this job's employer's name, however either is written. */
-const isEmployer = (j: Job, query: Query): boolean => query.employer !== '' && employerKey(j.company) === query.employer;
-interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+const isEmployer = (j: Job, query: Query): boolean => (query.employer !== '' && employerKey(j.company) === query.employer) || (query.public?.(j.company) ?? false);
+/** "Government jobs", "city jobs", "county jobs": the employer is meant, not a word in the title. */
+const PUBLIC_SEARCH = /^(?:(?:local|state|public)[ -]+)?(government|govt?|public sector|municipal|city|county)(?:[ -]+(?:government[ -]+)?(?:jobs?|work|careers?|employment|positions?))?$/i;
+const CITY = /^(?:the )?(?:city|town|township|village|borough) of (?!.*\b(?:foundation|ymca|church|hope)\b)/i;
+/** "Wayne County", "Davis County Government", "Arlington County VA", "Cache County Corp." and a county's own departments; not a county's YMCA, hospital or charity. */
+const COUNTY = /^(?:(?:the )?county of [\w. ]+|(?:(?:st\.?|ste\.?|san|santa|los|las|la|el|le|de|del|du|new|fort|palm|prince|king|queen|contra|salt|rio|van|green|white|black|red|big|little|grand|great|cape|box|deer|elk|east|west|north|south|jo|anne|charles) )?[\w.']+ county(?: (?:government|corp\.?|[a-z]{2}|public health|sheriff.*|(?:health )?department.*))?)$/i;
+const STATE = /^(?:the )?(?:state|commonwealth) of (?!the art)|^[\w ]+ department of (?:health|transportation|corrections|human services|education|labor|revenue|public safety)\b/i;
+const publicEmployer = (q: string): Query['public'] => {
+  const kind = PUBLIC_SEARCH.exec(q.trim())?.[1]?.toLowerCase();
+  if (!kind || (/^(?:city|county)$/.test(kind) && !/\s/.test(q.trim()))) return null;
+  return memo((company: string) => (kind !== 'county' && CITY.test(company)) || (kind !== 'city' && kind !== 'municipal' && COUNTY.test(company)) || (kind !== 'city' && kind !== 'county' && kind !== 'municipal' && STATE.test(company)));
+};
+interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
 /** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
@@ -610,7 +623,7 @@ function readQuery(q: string): Query {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), words: qw, skills, without, found: new WeakMap() };
+  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, 1)];
   return read;
 }
@@ -1002,6 +1015,7 @@ export function rank(jobs: readonly Job[], f: Filters, today: string, matchOf?: 
 function employerFirst(jobs: readonly Job[], f: Filters): ((j: Job) => boolean) | null {
   const query = f.q && !f.exact ? readQuery(f.q) : null;
   if (!query?.employer) return null;
+  if (query.public) return (j) => isEmployer(j, query);
   let own = 0;
   let titles = 0;
   for (const j of jobs) if (isEmployer(j, query)) own++; else if (query.words.every((w) => inTitle(j, w) === 1)) titles++;
@@ -1038,8 +1052,13 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
   const lead = (list: Job[]): Job[] => {
     if (!f.q || f.exact) return list;
     const own = employerFirst(list, f);
-    const steps: Job[][] = [[], [], [], []];
-    for (const j of list) steps[own?.(j) ? 0 : 1 + searchStep(j, f.q)]!.push(j);
+    // An everyday name also finds what employers call the job ("handyman": Maintenance Technician). By relevance, titles that say the name itself lead.
+    const typed = f.sort === 'rel' ? readQuery(f.q).words.filter((w) => titlesFor(w)) : [];
+    const steps: Job[][] = [[], [], [], [], []];
+    for (const j of list) {
+      const step = own?.(j) ? 0 : 1 + searchStep(j, f.q);
+      steps[step === 0 || (step === 1 && typed.every((w) => inTitle(j, w) > SAID_OTHERWISE)) ? step : step + 1]!.push(j);
+    }
     return steps.flat();
   };
   if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || shuffled(a, b));
@@ -1138,24 +1157,10 @@ export async function readList(base: string, file: (typeof LIST_FILES)[number], 
   return (await res.json()) as PackedIndex;
 }
 
-/** A job's id on the site (`/job/?id=`). */
-export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
-
-/**
- * The file that holds a job's full text: a gzip of `{ "<id>": job }` for every job whose id ends in the same three
- * characters (ids are hashes, so a handful each). Zipped together they take about a third of the space.
- */
-export const packOf = (id: string) => `d/${id.slice(-3)}.gz`;
+export { companyPackOf, packOf, SITE_JOB_ID } from './packs.ts';
 
 /** A company's page on the site, by the name its jobs show. */
 export const companyUrl = (base: string, name: string) => `${base}company/?name=${encodeURIComponent(name)}`;
-
-/** The file that holds a company's facts: a gzip of `{ "<name>": facts }`, a few dozen companies in each. */
-export function companyPackOf(name: string): string {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 1_000_003;
-  return `c/${(h % 1024).toString(36)}.gz`;
-}
 
 /** Can this browser unzip a job's file? (Safari from 16.4, Firefox from 113, Chrome from 80.) */
 export const canUnpack = () => typeof DecompressionStream === 'function';
