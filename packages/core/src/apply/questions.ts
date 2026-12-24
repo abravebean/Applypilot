@@ -71,6 +71,8 @@ interface AnswersShape {
   consent?: { data_processing?: boolean; text_messages?: boolean };
   /** Their standing answers to questions most forms ask. Unset: left for the person. */
   standing?: { worked_for_employers_before?: boolean; essential_duties_ok?: boolean; reliable_transportation?: boolean };
+  /** Languages the person said they know, and how well. */
+  languages?: Array<{ language: string; level?: string }>;
   /** Exactly as the resume states it; unset means education questions go to the person. */
   education?: { school?: string; degree?: string; discipline?: string };
 }
