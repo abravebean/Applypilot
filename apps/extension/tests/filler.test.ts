@@ -772,6 +772,79 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('fills a question she answered in other words, and offers answers to tap for close ones', async () => {
+    const remembered = remember({}, [{ label: 'How many years of SQL experience do you have?', value: '4' }, { label: 'Are you OK with nights?', value: 'Yes' }, { label: 'Favorite kind of tea', value: 'Green tea' }]);
+    const page = await open('greenhouse.html', { ...ready, remembered });
+    const yn = '<option value="">Select...</option><option>Yes</option><option>No</option>';
+    await ask(page, `<div><label for="k1">How many years of experience do you have with SQL? *</label><input id="k1" required></div>
+      <div><label for="k2">Can you work evenings? *</label><select id="k2" required>${yn}</select></div>
+      <div><label for="k3">Your favorite tea</label><input id="k3"></div>
+      <div><label for="k4">Do you smoke cigars? *</label><select id="k4" required>${yn}</select></div>`);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#k1')).toBe('4');
+    expect(await page.getByText('your answer to “How many years of SQL experience do you have?”').count()).toBe(1);
+    expect(await page.inputValue('#k2')).toBe('');
+    expect(await page.inputValue('#k3')).toBe('');
+    expect(await page.locator('applypilot-suggest').count()).toBe(2);
+    if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+    // One tap answers it, and the new wording is kept too.
+    const nights = page.getByRole('group', { name: 'Suggested answers: Can you work evenings?' });
+    await nights.getByRole('button', { name: 'Yes Your answer to “Are you OK with nights?”' }).click();
+    await expect.poll(() => nights.count()).toBe(0);
+    expect(await page.$eval('#k2', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('Yes');
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Can you work evenings?', value: 'Yes' }] }]);
+    // Typed her own instead: the offer goes.
+    await page.locator('#k3').fill('Mint');
+    await page.locator('#k3').press('End');
+    await page.keyboard.type('!');
+    await page.locator('#k1').focus();
+    await expect.poll(() => page.locator('applypilot-suggest').count()).toBe(0);
+    // Fill again keeps what she picked.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.$eval('#k2', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('Yes');
+    await page.close();
+  });
+
+  it('offers answers for Yes/No buttons, and a press there never sends the form', async () => {
+    const page = await open('ashby-unknown.html', { ...ready, remembered: remember({}, [{ label: 'Have you ever kept honey bees?', value: 'No' }]) });
+    await fillButton(page).click();
+    await page.getByRole('group', { name: 'Suggested answers: Have you ever kept bees?' }).getByRole('button').click();
+    await expect.poll(() => page.locator('[data-field-path="cc-1"] [aria-pressed="true"]').allTextContents()).toEqual(['No']);
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers: [{ label: 'Have you ever kept bees?', value: 'No' }] }]);
+    await page.close();
+  });
+
+  it('learns a correction of what setup filled, uses it, and drops it when she goes back', async () => {
+    const q = 'Will you now or in the future require visa sponsorship to work in the United States?';
+    const html = `<div><label for="k1">${q}</label><select id="k1" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>`;
+    const page = await open('greenhouse.html', ready);
+    await ask(page, html);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#k1')).toBe('No');
+    await page.locator('#k1').focus();
+    await page.keyboard.press('y');
+    await page.keyboard.press('Tab');
+    const answers = [{ label: q, value: 'Yes', instead: 'No' }];
+    await expect.poll(() => keptIn(page)).toEqual([{ type: 'ap-remember', answers }]);
+    await page.close();
+
+    const next = await open('greenhouse.html', { ...ready, remembered: remember({}, answers) });
+    await ask(next, html);
+    await fillButton(next).click();
+    await expect.poll(() => next.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await next.inputValue('#k1')).toBe('Yes');
+    expect(await next.getByText('“Yes”, from an earlier form').count()).toBe(1);
+    await next.locator('#k1').focus();
+    await next.keyboard.press('n');
+    await next.keyboard.press('Tab');
+    await expect.poll(() => next.sent.at(-1)).toEqual({ type: 'ap-forget', label: q });
+    await next.close();
+  });
+
   it('keeps nothing while she has it turned off', async () => {
     const page = await open('ashby-unknown.html', { ...ready, remember: false });
     await fillButton(page).click();

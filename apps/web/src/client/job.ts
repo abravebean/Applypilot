@@ -10,6 +10,7 @@ import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
 import { appliedIn, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
+import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
@@ -18,6 +19,8 @@ import { personsDay, referralNote } from '../follow-up.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
+import type { StoryLength } from '@applypilot/core/tailoring/story.ts';
+import type { Lengths } from '@applypilot/core/tailoring/why-here.ts';
 import { applyAdds, bestPlace, exampleLines, placesFor, type ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 
 const { base, day, ext } = boot();
@@ -29,7 +32,7 @@ type Detail = Job & { locations: string[]; description: string; url: string; ats
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
 /** `text` is what the person sees (their edits included); `made` is the text the current PDF was made from. */
-type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer, edits included; null when nothing on the resume fits. */ why: string | null };
+type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer in each length, edits included, and the one shown; null when nothing on the resume fits. */ why: (Lengths & { shown: StoryLength }) | null };
 let tailorProblems: string[] = [];
 let tailorError = '';
 
@@ -52,6 +55,7 @@ function kitBox(d: Detail): string {
   const has = !!getResume();
   return `<section class="card kit" id="kit" aria-labelledby="kit-h"${kitOpen ? '' : ' hidden'}><h2 id="kit-h" tabindex="-1">Your apply kit</h2>
 <div class="kit-part"${has ? ' id="tailor-out" aria-live="polite"' : ''}>${has ? '' : `<p class="small"><a href="${base}resume/">Add my resume</a> to get a resume and cover letter made for this job.</p>`}</div>
+<div class="kit-part" id="kit-story"></div>
 <div class="kit-part" id="kit-answers">${answersHtml()}</div>
 <p class="kit-go"><a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Open the application ↗</a></p></section>`;
 }
@@ -72,6 +76,7 @@ function openKit(d: Detail, focus: boolean) {
     kit.scrollIntoView({ behavior: 'smooth', block: 'start' });
     root.querySelector<HTMLElement>('#kit-h')!.focus({ preventScroll: true });
   }
+  mountStory(root.querySelector<HTMLElement>('#kit-story')!, base, d);
   if (getResume()) void tailor(d);
 }
 
@@ -101,7 +106,7 @@ async function tailor(d: Detail) {
       const url = res.pdf ? pdfUrl(res.pdf) : '';
       // Only a resume that passed every check gets a letter: the letter is built from its lines.
       const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company, description: d.description ?? '' }, renderCoverLetterPdf) : null;
-      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone, why: cl.why } : null;
+      const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone, why: cl.why && { ...cl.why, shown: 'medium' as const } } : null;
       tailored = { out: res, url, file: resumeFileName(stored.master.contact.name), letter };
     }
   } catch {
@@ -163,7 +168,16 @@ function wireLetter() {
     a.click();
   });
   const why = root.querySelector<HTMLTextAreaElement>('#why-text');
-  why?.addEventListener('input', () => (letter.why = why.value));
+  const said = letter.why;
+  if (why && said) {
+    why.addEventListener('input', () => (said[said.shown] = why.value));
+    for (const b of root.querySelectorAll<HTMLElement>('#why-lengths [data-length]'))
+      b.addEventListener('click', () => {
+        said.shown = b.dataset['length'] as StoryLength;
+        why.value = said[said.shown] ?? '';
+        for (const x of root.querySelectorAll<HTMLElement>('#why-lengths [data-length]')) x.setAttribute('aria-pressed', String(x === b));
+      });
+  }
   const whyCopy = root.querySelector<HTMLButtonElement>('#why-copy');
   if (why) whyCopy?.addEventListener('click', () => void copyFrom(whyCopy, why.value, () => why.select()));
   const copy = root.querySelector<HTMLButtonElement>('#letter-copy');
@@ -179,7 +193,7 @@ function wireLetter() {
 function whyHtml(l: Letter): string {
   const h = '<h3 class="kit-h" id="why-h">Why do you want to work here?</h3>';
   if (l.why === null) return `${h}<p class="muted small">Your resume and this posting share too little to write this one from. Say it in your own words.</p>`;
-  return `${h}<textarea id="why-text" class="letter" rows="6" spellcheck="true" aria-labelledby="why-h">${esc(l.why)}</textarea>
+  return `${h}<div id="why-lengths">${lengthChips(l.why.shown, l.why.long ? undefined : ['short', 'medium'])}</div><textarea id="why-text" class="letter" rows="6" spellcheck="true" aria-labelledby="why-h">${esc(l.why[l.why.shown] ?? '')}</textarea>
 <div class="row-btns"><button class="btn solid" type="button" id="why-copy">Copy answer</button></div>
 <p class="muted small">Made from your resume and this posting. Add one thing you like about them.</p>`;
 }

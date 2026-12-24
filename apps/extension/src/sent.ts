@@ -43,7 +43,7 @@ const LONGEST = 10_000;
 const MOST_CHARS = 3_000_000;
 
 /** Ticking "I agree" is not private; what is agreed to may be. */
-const PROMISE = /\b(certify|attest|acknowledge|agree|consent|confirm|sign)\b/gi;
+const PROMISE = /\b(certify|attest|acknowledg\w*|agree\w*|privacy|terms|consent|confirm|sign)\b/gi;
 export const isPrivate = (label: string, value: string): boolean => tooPrivate(label.replace(PROMISE, ' '), value);
 
 const text = (x: unknown, most: number) => (typeof x === 'string' ? x.trim().slice(0, most) : '');

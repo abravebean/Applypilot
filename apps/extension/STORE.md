@@ -46,7 +46,9 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • A one-page resume made for that job, from your own lines, is attached. The panel shows which resume is on the form; one press swaps in your own file.
 > • When you press Submit, a copy of your answers is saved by job on your computer, so you can look up what you sent. Delete any copy, or turn it off.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
-> • Answer a new question once, and the same question is filled on the next form. You can change, remove or turn off what it remembers.
+> • It learns from you: answer a new question once, or correct an answer, and the next form gets it right.
+> • For a similar question, it shows your earlier answer to tap. It never guesses.
+> • You can change, remove or turn off what it remembers.
 > • It tells you what to add to your setup, so the next form has fewer questions left.
 > • It never presses Submit. You check every answer and submit it yourself.
 > • It stops at sign-in and create-account pages, never touches CAPTCHAs, and never fills forms on LinkedIn or Indeed.
