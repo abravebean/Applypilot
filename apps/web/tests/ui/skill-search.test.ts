@@ -19,7 +19,7 @@ describe('search by skill', () => {
   it('finds a job by a skill its posting asks for, and the row says which', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
-    expect(await page.getAttribute('#q', 'placeholder')).toBe('Job title, skill, company or city');
+    expect(await page.getAttribute('#q', 'placeholder')).toBe('Job, skill, company or city');
     // No title says "forklift"; the Warehouse Associate posting does.
     await page.fill('#q', 'forklift');
     await expect.poll(() => titles(page)).toEqual(['Warehouse Associate']);

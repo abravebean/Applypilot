@@ -200,7 +200,11 @@ function readControls(): Filters {
 const roleBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=role]')].map((i) => i.value);
 const placeBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=place]')].map((i) => i.value);
 
+/** What is filtered on now: its name and how to take it off. */
+let active: Array<{ label: string; clear: () => void }> = [];
+
 function chip(label: string, clear: () => void) {
+  active.push({ label, clear });
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'chip';
@@ -215,6 +219,7 @@ function chip(label: string, clear: () => void) {
 
 function renderChips() {
   chipsEl.replaceChildren();
+  active = [];
   if (f.q) chipsEl.append(chip(f.exact ? `Title: “${f.q}”` : `“${f.q}”`, () => (f.q = '')));
   if (f.company) chipsEl.append(chip(f.company, () => (f.company = '')));
   for (const x of f.fields) chipsEl.append(chip(FIELD_LABELS[x], () => (f.fields = f.fields.filter((y) => y !== x))));
@@ -239,10 +244,7 @@ function renderChips() {
     clearAll.type = 'button';
     clearAll.className = 'link';
     clearAll.textContent = 'Clear all';
-    clearAll.addEventListener('click', () => {
-      f = { ...filtersFromQuery(''), sort: f.sort, region: f.region };
-      apply(true);
-    });
+    clearAll.addEventListener('click', () => startOver());
     chipsEl.append(clearAll);
   }
 }
@@ -329,6 +331,36 @@ const opened = new Set<string>();
 let lastCounts: ReturnType<typeof facetCounts> | null = null;
 let knownPlaces: string[] = [];
 
+/** Nothing found: the filters that hide the most jobs, each a button that takes that one off, with what it would show. */
+function waysOut(): Array<{ i: number; label: string; n: number }> {
+  const now = f;
+  const found = active.map(({ label, clear }, i) => {
+    f = { ...now };
+    clear();
+    const n = jobsMatching(jobs, f, day).filter(notHidden).length;
+    return { i, label, n };
+  });
+  f = now;
+  return found.filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
+}
+function emptyHtml(): string {
+  const ways = active.length > 1 ? waysOut() : [];
+  const buttons = ways.map((w) => `<button type="button" class="btn ghost" data-without="${w.i}">Without ${esc(w.label)} <span class="muted">${fmt(w.n)}</span></button>`);
+  if (active.length) buttons.push('<button type="button" class="btn ghost" data-start-over>See all jobs</button>');
+  return `<li class="empty"><p><strong>No roles match${active.length > 1 ? ' all of these' : ''}.</strong></p><p class="muted">${ways.length ? 'Take one filter off:' : `Try fewer or simpler words${f.region === 'us' ? ', or choose “Everywhere”' : ''}.`}</p><p class="ways">${buttons.join('')}</p></li>`;
+}
+const startOver = () => {
+  f = { ...filtersFromQuery(''), sort: f.sort, region: f.region };
+  apply(true);
+};
+rowsEl.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLElement>('[data-without], [data-start-over]');
+  if (!b) return;
+  if (b.dataset['without'] === undefined) return startOver();
+  active[Number(b.dataset['without'])]?.clear();
+  apply(true);
+});
+
 /** With a search on: the skills this job was found by, when its title, company and place don't hold the search. */
 const askedFor = (j: Job) => (f.q && !f.exact ? skillsFoundBy(j, f.q) : []);
 
@@ -355,7 +387,7 @@ function renderRows() {
         .join('')
     : newestIn || olderComing
       ? `<li class="empty"><p><strong>Nothing in the newest jobs.</strong></p><p class="muted">Looking through older jobs…</p></li>`
-      : `<li class="empty"><p><strong>No roles match these filters.</strong></p><p class="muted">Try removing a filter, searching a broader title, or choosing “Everywhere”.</p></li>`;
+      : emptyHtml();
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
   pagerEl.hidden = pages < 2;
   prevBtn.disabled = pageNo === 0;
@@ -404,6 +436,9 @@ async function makeStartView() {
   await breathe();
 }
 
+/** Not put away by the person, and new when only new ones are asked for. */
+const notHidden = (j: Job) => (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id));
+
 function apply(pushUrl: boolean) {
   if (newFor && filtersToQuery({ ...f, sort: 'rel' }) !== filtersToQuery({ ...filtersFromQuery(newFor.query), sort: 'rel' })) {
     newFor = null;
@@ -422,13 +457,13 @@ function apply(pushUrl: boolean) {
   }
   if (f.within && f.places.length && !cities) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
-  const list = startView && isStartView() ? [] : jobsMatching(jobs, f, day).filter((j) => (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id)));
+  const list = startView && isStartView() ? [] : jobsMatching(jobs, f, day).filter(notHidden);
   if (startView && isStartView()) ({ current, folded } = startView);
   else {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
     folded = foldRepeats(current);
   }
-  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
+  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' <span class="ranked">· best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' <span class="ranked">· ranked for your resume</span>' : ''}`;
   renderPayNote();
   renderChips();
   countsSoon();
@@ -1522,7 +1557,7 @@ const tourMe = async () => {
   const dialog = $<HTMLDialogElement>('#tour');
   (await import('./tour.ts')).openTour(dialog, base, Boolean(profile));
 };
-if (since !== null) $('.tour-line').hidden = true; // been here before
+if (since !== null || profile || getSearches().length) $('.tour-line').hidden = true; // been here before
 $('#tour-open').addEventListener('click', () => void tourMe());
 if (location.hash === '#tour') {
   history.replaceState(null, '', location.pathname + location.search); // a reload doesn't open it again

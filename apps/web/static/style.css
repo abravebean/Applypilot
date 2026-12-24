@@ -1224,3 +1224,40 @@ body:not(.simple) .not-sure { display: none; }
 .phone-code { width: 100%; box-sizing: border-box; margin: 10px 0; font: 12px/1.3 ui-monospace, monospace; }
 #phone-made ol { padding-left: 22px; }
 #phone-made li { margin: 6px 0; }
+
+.ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ways .btn { white-space: normal; min-height: 44px; }
+.phone-form input:not([type="radio"]) { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); font-family: var(--sans); }
+.prep > summary { list-style-position: inside; }
+.export { display: flex; flex-wrap: wrap; gap: 8px; }
+.job-actions .btn { justify-content: center; }
+
+/* Fingers: everything to press is at least 40 pixels tall, and typing never makes an iPhone zoom in (it does under 16px). */
+@media (pointer: coarse), (max-width: 640px) {
+  .btn { min-height: 44px; }
+  .btn.sm { min-height: 40px; padding-left: 12px; padding-right: 12px; }
+  button.chip, .chips .link, .tag.removable { min-height: 40px; padding: 6px 12px; }
+  .tag.removable { font-size: 14px; border-radius: 8px; }
+  .chips { gap: 8px; }
+  /* Taller to press, without moving the words around it. */
+  .linkish:not(.not-sure .linkish) { padding: 10px 0; margin: -10px 0; }
+  .job-actions-2 { gap: 0 20px; }
+  .job-actions-2 .linkish { min-height: 44px; padding: 0; margin: 0; line-height: 44px; }
+  .tracked details.notes summary, .kit summary { padding: 10px 0; }
+  .foot nav a { padding: 9px 0; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea:not([readonly]) { font-size: 16px !important; }
+  .facts a { display: inline-block; padding: 5px 0; }
+}
+@media (max-width: 640px) {
+  .foot nav { grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  /* The sort box beside it says the same. */
+  #count .ranked { display: none; }
+}
+/* While reading down a page, only the menu row stays: the name and resume button scroll away and give the page their room. */
+@media (max-width: 560px) { .top { top: -56px; } }
+@media (pointer: coarse), (max-width: 640px) { .job-actions-2 summary.linkish { display: block; font-size: 14px; } }
+@media (pointer: coarse), (max-width: 640px) {
+  .top-actions .btn { min-height: 40px; }
+  .g-close, .linkish.x { min-width: 40px; min-height: 40px; text-align: center; }
+  #searches .qchip { min-height: 40px; }
+}
