@@ -47,6 +47,8 @@ export interface LabJob {
   /** yyyy-mm-dd or ''. */
   posted: string;
   url: string;
+  /** The job as the site lists it, for a posting from the site: its page and this report then give one score. */
+  listed?: Job;
 }
 
 export interface LabPerson {
@@ -61,6 +63,8 @@ export interface LabPerson {
   keep?: string[];
   /** Skills the person added: the rewrite's skills list always carries them. */
   keepSkills?: string[];
+  /** The visitor's saved profile (skills and titles as they edited them, where they want to work) and the resume it goes with. */
+  saved?: { profile: MatchProfile; master: MasterResume };
 }
 
 /** A confirmed line takes the place of a picked line that starts with the same word; two confirmed lines both stay. */
@@ -122,7 +126,7 @@ export interface Critic { rounds: CriticRound[]; final: { resume: TailoredResume
   loadBearing: Array<{ line: string; req: string; drop: number }>;
   /** False when the matcher is at chance: then no proof is asked for and no lift is claimed. */
   usable: boolean }
-export interface Verdict { call: 'apply' | 'review' | 'skip'; text: string; why: string[]; left: number }
+export interface Verdict { call: 'apply' | 'review' | 'skip'; /** Most of the posting's keywords are not on the resume. */ thin?: boolean; text: string; why: string[]; left: number }
 
 export interface FormRow { label: string; required: boolean; outcome: 'filled' | 'asks-you' | 'skipped'; value: string; why: string }
 
@@ -267,13 +271,15 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
   // The site's built-in dictionary started with testing tools; postings in other fields name tools it lacks, so the
   // lab adds common ones (a skill asked but missing from the resume should lower the fit, not vanish).
   const extra = resumeSkillDefs([...master.skills.flatMap((s) => s.items), ...LAB_TECH]);
-  const resumeText = [
-    ...master.summaries.map((s) => s.text),
-    ...master.skills.flatMap((s) => s.items),
-    ...master.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]),
-    ...master.projects.flatMap((p) => p.bullets.map((b) => b.text)),
-    ...master.certifications,
-  ].join('\n');
+  const textOf = (m: MasterResume) =>
+    [
+      ...m.summaries.map((s) => s.text),
+      ...m.skills.flatMap((s) => s.items),
+      ...m.experience.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]),
+      ...m.projects.flatMap((p) => p.bullets.map((b) => b.text)),
+      ...m.certifications,
+    ].join('\n');
+  const resumeText = textOf(master);
   const mySkills = findSkills(resumeText, extra);
 
   // 1. Intake: read the posting into sections the way a recruiter would.
@@ -297,12 +303,17 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
 
   const states = statesIn(job.location);
   const located = job.location.trim() !== '' || job.workplace === 'remote';
-  const siteJob: Job = {
+  const siteJob: Job = posting.listed ?? {
     id: job.id, title: job.title, company: job.company, location: job.location, moreLocations: 0, states,
     country: job.workplace === 'remote' || states.length ? 'us' : 'unknown', workplace: job.workplace, field: intake.field, level: intake.level,
     pay: intake.pay ? { min: intake.pay.min, max: intake.pay.max, period: intake.pay.period } : null, posted: job.posted, skills: [], yearsMin: intake.yearsMin, place: '', otherPlaces: [],
   };
   const profile: MatchProfile = { v: 1, titles: person.titles, skillItems: master.skills.flatMap((s) => s.items), skills: [...mySkills].sort(), years: person.years, states: person.states, remoteOk: true };
+  if (person.saved) {
+    // What they saved, plus only what they added here: the skills the saved resume doesn't name.
+    const before = findSkills(textOf(person.saved.master), extra);
+    Object.assign(profile, person.saved.profile, { skillItems: profile.skillItems, skills: [...new Set([...person.saved.profile.skills, ...[...mySkills].filter((s) => !before.has(s))])].sort() });
+  }
 
   // 2. Skills: what the posting asks, weighted by where it asks it, against what the resume shows.
   const skills = rec.agent('skills', 'Skill matcher', 'Weighs every skill asked', (log) => {
@@ -312,7 +323,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     const rows = [...asked].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([skill, weight]) => ({ skill, weight, have: mine.has(skill), context: ctxOf(weight) }));
     log('tool', `askedSkills(title, posting) → ${rows.length} skills; resume names ${mySkills.size}`);
     if (!rows.length) log('warn', 'No known skills found in the posting: skill fit is a neutral placeholder, and the screener scores below cannot tell pages apart.');
-    const match = fullMatch(siteJob, job.description, profile);
+    const match = fullMatch(siteJob, posting.listed ? posting.description : job.description, profile);
     const report = fitReport(siteJob, job.description, profile);
     for (const r of rows.slice(0, 8)) log(r.have ? 'ok' : r.context === 'required' ? 'gap' : 'think', `${r.skill} · ${r.context} (weight ${r.weight}) · ${r.have ? 'on your resume' : 'not on your resume'}`);
     for (const g of report.gaps) log('gap', g);
@@ -690,10 +701,11 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     }
     if (call === 'apply') why.push(`Evidence mapper: ${mapped.coverage!.met} of ${mapped.coverage!.total} requirements proven${mapped.coverage!.unsure ? `, ${mapped.coverage!.unsure} for you to judge` : ''}`, `Validator: all ${proof.provenance.length} lines verified`);
     const left = form.filter((r) => r.outcome === 'asks-you').length;
-    const text = { apply: 'You can apply. Look over your new resume first', review: 'Fix the few things below, then apply', skip: 'This job asks for things your resume doesn’t show' }[call];
+    const thin = kwScan.matched.length + kwScan.missing.length >= 6 && kwScan.matched.length * 3 < kwScan.matched.length + kwScan.missing.length;
+    const text = { apply: 'You can apply. Look over your new resume first', review: thin ? 'Much of what this job asks for isn’t on your resume. Add what’s true, then decide' : 'Fix the few things below, then apply', skip: 'This job asks for things your resume doesn’t show' }[call];
     log(call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok', `${text}: ${why.join('; ')}.`);
     log('think', `${left} question${left === 1 ? '' : 's'} wait for the person. Nothing was submitted, and nothing can be from here.`);
-    return { value: { call, text, why, left }, headline: text, status: call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok' };
+    return { value: { call, thin, text, why, left }, headline: text, status: call === 'skip' ? 'stop' : call === 'review' ? 'warn' : 'ok' };
   });
 
   return {
@@ -702,8 +714,8 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     person: { name: master.contact.name, fictional: person.fictional },
     agents: rec.runs,
     totalMs: now() - t0,
-    // Fit counts the posting's keywords too: a resume missing some of them can't score 100.
-    fit: { score: kwScan.matched.length + kwScan.missing.length ? Math.round((skills.match.score + kwScan.score) / 2) : skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
+    // The same score as the job's page and the list. A resume missing some of the posting's keywords can't score 100.
+    fit: { score: kwScan.missing.length ? Math.min(99, skills.match.score) : skills.match.score, skillScore: skills.match.skillScore, matched: skills.match.matched, missing: skills.match.missing, reasons: skills.report.reasons, gaps: skills.report.gaps },
     asked: skills.rows,
     keywords: { matched: kwScan.matched, missing: kwScan.missing },
     checks,

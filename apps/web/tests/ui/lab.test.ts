@@ -2,7 +2,7 @@
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EVIL } from './fixture.ts';
-import { launch, listReady, open } from './browser.ts';
+import { addResume, launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -286,6 +286,26 @@ describe('mission control', () => {
     expect(await page.locator('#lab-target').textContent()).toContain(title);
     await clean();
   });
+
+  it('gives the same match score as the page of the job, also after the skills were edited', async () => {
+    const { page, clean } = await open(browser, '/resume/');
+    await addResume(page);
+    await listReady(page);
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('ap.profile.v1')!);
+      localStorage.setItem('ap.profile.v1', JSON.stringify({ ...p, skills: [...p.skills.slice(1), 'typescript'] }));
+    });
+    const jobs = await page.locator('.row-link').evaluateAll((as) => [0, 7, 14].map((i) => (as[i] as HTMLAnchorElement).href));
+    for (const href of jobs) {
+      await page.goto(href);
+      const onPage = (await page.locator('text=/^\\d+% match$/').first().textContent())!.replace(/\D/g, '');
+      await page.goto(`${(await page.locator('#to-lab').getAttribute('href'))!.replace(/^/, new URL(href).origin)}&pace=0&model=0`);
+      if (!(await page.locator('body[data-mission="done"]').count())) await page.waitForSelector('body[data-mission="done"]', { timeout: 20_000 });
+      const report = Number((await page.locator('#lab-report .kv').first().textContent())!.split('/')[0]);
+      expect(report).toBe(Math.min(99, Number(onPage)));
+    }
+    await clean();
+  }, 60_000);
 
   it('explains links it cannot use, and never fetches from the employer', async () => {
     const { page, clean, requests } = await open(browser, '/lab/?pace=0&model=0');

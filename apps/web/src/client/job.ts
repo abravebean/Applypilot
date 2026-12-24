@@ -214,7 +214,7 @@ function keywordsBox(d: Detail): string {
   const text = resumeText();
   if (!text || !d.description) return '';
   const k = keywordScan(text, d.description, d.title, d.company);
-  return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords <span class="muted small">${k.score}% match</span></h2>
+  return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords <span class="muted small">${k.matched.length} of ${k.matched.length + k.missing.length} on your resume</span></h2>
 ${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.slice(0, KW_FIRST).map(kwChip).join('')}</ul>${k.missing.length > KW_FIRST ? `<details class="kw-more"><summary>${k.missing.length - KW_FIRST} more</summary><ul class="chips">${k.missing.slice(KW_FIRST).map(kwChip).join('')}</ul></details>` : ''}` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
 <form class="kw-add" id="kw-form" hidden><p class="small"><strong>Where did you use <span id="kw-name"></span>?</strong></p>
 <label class="sr" for="kw-where">Where</label><select id="kw-where"></select>
