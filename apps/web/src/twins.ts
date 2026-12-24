@@ -7,9 +7,11 @@ import type { MatchProfile } from './match.ts';
 import { qualityGap } from './quality.ts';
 import type { Job } from './shared.ts';
 
-type Listed = Pick<Job, 'title' | 'skills'>;
-interface Side { title: RegExp; skills: ReadonlySet<string> }
-interface Twins { shared: RegExp; a: Side; b: Side }
+type Listed = Pick<Job, 'title' | 'skills'> & Partial<Pick<Job, 'field'>>;
+/** `field`: the line of work a job's title doesn't say ("Front Office Manager - Conrad New York" is a hotel's). */
+interface Side { title: RegExp; skills: ReadonlySet<string>; field?: Job['field'] }
+/** `near`: the other side is work the person could still take, so it only comes later. */
+interface Twins { shared: RegExp; a: Side; b: Side; near?: true }
 
 const TWINS: readonly Twins[] = [
   {
@@ -32,28 +34,58 @@ const TWINS: readonly Twins[] = [
     a: { title: /\b(video|film|tv|news(cast)?|content|creative|post|podcast|broadcast|digital|line producer|media|livestream|radio|show|event|game)\b/i, skills: new Set(['premiere pro', 'after effects', 'video editing', 'final cut pro']) },
     b: { title: /\b(insurance|benefits|commercial lines|personal lines|agency|underwrit\w+|p&c|surety)\b/i, skills: new Set(['insurance', 'property and casualty', 'underwriting', 'insurance license']) },
   },
+  {
+    shared: /\bproject (manager|management)\b/i, // building sites, and offices
+    a: { title: /\b(construction|contractor|substations?|pipelines?|electrical|mechanical|civil|infrastructure|roofing|hvac|plumbing|buildings?|landscap\w+|multifamily|utilit(y|ies)|concrete|structural|site work|estimator)\b/i, skills: new Set(['procore', 'bluebeam', 'autocad', 'blueprint reading', 'osha', 'osha 10']) },
+    b: { title: /\b(it|software|implementations?|digital|clinical|insurance|human resources|hr|marketing|creative|agile|scrum|oncology|data|client|translation|localization|learning|video)\b/i, skills: new Set(['jira', 'agile', 'scrum', 'salesforce', 'confluence', 'asana']) },
+  },
+  {
+    // Screens, and things. Graphic, game, instructional and motion designers are neither.
+    shared: /(?<!\b(?:graphic|game|instructional|motion|learning|curriculum|level) )\bdesigner\b/i,
+    a: { title: /\b(ux|ui|user experience|user interface|product designer|web|interaction|digital|mobile|service designer)\b/i, skills: new Set(['figma', 'user research', 'wireframing', 'prototyping']) },
+    b: { title: /\b(mechanical|interiors?|upholstery|nursery|wovens?|knits?|apparel|fashion|textiles?|jewel\w+|furniture|kitchen|bath|floral|cabinets?|piping|electrical|civil|structural|roadway|cad|landscape|lighting|footwear|hvac|plumbing|pcb|costume|exhibits?|bedding|home)\b/i, skills: new Set(['autocad', 'revit', 'solidworks']) },
+  },
+  {
+    shared: /\bcounsell?ors?\b/i, // minding children, and counseling
+    a: { title: /\b(camp|after[- ]?school|before[- ]?(and|&)[- ]?after|school age|child ?care|extended day|day camp|recreation)\b/i, skills: new Set() },
+    b: { title: /((?<!\b(?:after|before)[- ])\bschool counsell?or|\b(guidance|mental health|licensed|clinical|therap\w+|substance|addictions?|drug|alcohol|rehabilitation|lpcc?|lmhc|professional|career|academic|college|crisis|behavioral)\b)/i, skills: new Set(['case management']) },
+  },
+  {
+    shared: /\b(front (office|desk)|receptionist)\b/i, // clinics, and hotels
+    a: { title: /\b(medical|dental|clinic|patients?|health|healthcare|hospital|physicians?|orthopedics?|pediatrics?|veterinary|optometry|surgery)\b/i, skills: new Set(['epic', 'hipaa', 'medical terminology', 'insurance verification']), field: 'healthcare' },
+    b: { title: /\b(hotels?|resorts?|inn|suites?|hilton|marriott|hyatt|waldorf|guests?|night audit\w*|lodge|spa)\b/i, skills: new Set(), field: 'hospitality' },
+  },
+  {
+    shared: /\bdriver\b/i, // with a commercial license, and without
+    a: { title: /\b(non|no|not)[- ]cdl\b|\bno cdl\b/i, skills: new Set() },
+    b: { title: /(?<!\b(?:non|no|not)[- ])\b(cdl|class a|class b|tractor|otr|semi|commercial truck)\b/i, skills: new Set(['cdl', 'cdl class a', 'cdl class b']) },
+    near: true,
+  },
 ];
 
 type Kind = 'a' | 'b' | null;
 /** The title says which; when it names both or neither, the skills do. */
-function kindOf(t: Twins, titles: readonly string[], skills: readonly string[]): Kind {
+function kindOf(t: Twins, titles: readonly string[], skills: readonly string[], field?: Job['field']): Kind {
   const [a, b] = [t.a, t.b].map((s) => titles.some((x) => s.title.test(x)));
   if (a !== b) return a ? 'a' : 'b';
+  if (!a && field && (t.a.field === field || t.b.field === field)) return t.a.field === field ? 'a' : 'b';
   const [n, m] = [t.a, t.b].map((s) => skills.filter((x) => s.skills.has(x)).length) as [number, number];
   return n === m ? null : n > m ? 'a' : 'b';
 }
 
+/** `said`: their titles say which, not only their skills. */
+interface Does { kind: Kind; said: boolean }
 /** What a person does in each pair, once per profile and list of titles; null when they do neither or don't say. */
-const DOES = new WeakMap<MatchProfile, { titles: readonly string[]; kinds: Kind[] }>();
-function personsKinds(p: MatchProfile, titles: readonly string[]): Kind[] {
+const DOES = new WeakMap<MatchProfile, { titles: readonly string[]; kinds: Does[] }>();
+function personsKinds(p: MatchProfile, titles: readonly string[]): Does[] {
   let known = DOES.get(p);
   if (known?.titles !== titles) {
-    const kinds = TWINS.map((t) => {
+    const kinds = TWINS.map((t): Does => {
       const mine = titles.filter((x) => t.shared.test(x));
-      if (!mine.length) return null;
+      if (!mine.length) return { kind: null, said: false };
       // Someone who has done both kinds is shown both.
       const each = new Set(mine.map((x) => kindOf(t, [x], p.skills)));
-      return each.size === 1 ? [...each][0]! : null;
+      return { kind: each.size === 1 ? [...each][0]! : null, said: mine.some((x) => kindOf(t, [x], []) !== null) };
     });
     DOES.set(p, (known = { titles, kinds }));
   }
@@ -66,10 +98,12 @@ export function workGap(job: Listed, p: MatchProfile, titles: readonly string[])
   if (quality) return quality;
   const kinds = personsKinds(p, titles);
   for (const [i, t] of TWINS.entries()) {
-    const mine = kinds[i];
+    const { kind: mine, said } = kinds[i]!;
     if (!mine || !t.shared.test(job.title)) continue;
-    const its = kindOf(t, [job.title], job.skills);
-    if (its !== mine) return its ? 'other' : 'unsaid';
+    const its = kindOf(t, [job.title], job.skills, job.field);
+    // "Project Manager" for a project manager: neither title says which, so nothing sets them apart.
+    if (!its && !said) continue;
+    if (its !== mine) return its && !t.near ? 'other' : 'unsaid';
   }
   return null;
 }

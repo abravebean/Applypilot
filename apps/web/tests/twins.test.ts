@@ -2,7 +2,7 @@
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import { describe, expect, it } from 'vitest';
 import { fieldsOf, jobFit, lacksLicense, whyFits, type MatchProfile } from '../src/match.ts';
-import type { Job } from '../src/shared.ts';
+import { DEFAULT_FILTERS, matches, relevance, type Job } from '../src/shared.ts';
 
 const job = (title: string, skills: string[] = []): Job => ({
   id: title, title, company: 'Acme', location: 'Dallas, TX', moreLocations: 0, states: ['TX'], country: 'us', workplace: 'onsite', field: fieldOf(title), level: 'mid',
@@ -26,7 +26,20 @@ const CASES: Array<[string[], string[], string[], string[]]> = [
   [['Office Manager'], [], ['Office Manager'], ['Office Assistant', 'Office Associate III']],
   [['Executive Assistant'], [], ['Executive Assistant', 'Senior Executive Assistant'], ['Senior Executive']],
   [['Supply Chain Analyst'], ['sql'], ['Supply Chain Analyst', 'Senior Supply Chain Analyst'], ['Policy Analyst, Asian Studies Center', 'Junior Data Analyst', 'Supply Chain Associate']],
+  [['Construction Project Manager'], ['procore'], ['Construction Project Manager', 'Project Manager III - Substation', 'Senior Project Manager - Construction'], ['Project Manager, Human Resources', 'Senior Project Manager, Client Implementations', 'Project Manager (P&C Insurance)']],
+  [['UX Designer'], ['figma'], ['UX Designer', 'Senior UI/UX Designer', 'UX Designer II - Digital Products'], ['Designer V, AS Mechanical', 'Designer, Nursery and Upholstery']],
+  [['School Counselor'], ['counseling'], ['School Counselor', 'Elementary School Counselor', 'Professional School Counselor'], ['Counselor - School Age Child Care', 'After School Counselor', 'PreK Extended Day After School Counselor']],
+  [['Medical Receptionist'], [], ['Medical Receptionist', 'Medical Receptionist - Orthopedics', 'Medical Assistant / Front Office'], ['Assistant Manager Front Office', 'Front Office Manager - Conrad New York Downtown', 'Hotel Front Desk Agent']],
+  [['Personal Assistant'], [], ['Personal Assistant', 'Personal Assistant - Metro Atlanta'], ['Personal de Limpieza Comercial', 'Personal de Empaque Medio Tiempo']],
+  [['Hair Stylist'], [], ['Hair Stylist', 'Stylist', 'Barber'], ['Barber Instructor']],
+  [['Nurse Practitioner'], ['epic'], ['Nurse Practitioner', 'Family Nurse Practitioner', 'Nurse Practitioner - Urgent Care'], ['Staff Nurse - Inpatient', 'Nurse Assistant - Cert', 'Lead Nurse', 'Registered Nurse']],
+  [['Police Officer'], [], ['Police Officer', 'Lateral Police Officer', 'Patrol Officer'], ['Copywriter / Junior Copywriter', 'Host - Copper & Sage GSQ', 'Copier Service Technician']],
+  [['iOS Developer'], ['swift'], ['iOS Developer', 'Senior iOS Engineer', 'Mobile Engineer'], ['Developer III - MES USA']],
   // What was right stays right.
+  [['Graphic Designer'], ['figma'], ['Graphic Designer', 'Senior Graphic Designer'], []],
+  [['Project Manager'], ['jira'], ['Project Manager', 'IT Project Manager'], []],
+  [['Hotel Front Desk Agent'], [], ['Front Desk Agent', 'Hotel Front Desk Agent'], []],
+  [['Childcare Worker'], [], ['Toddler Teacher', 'Childcare Worker'], []],
   [['Line Cook'], [], ['Line Cook', 'Cook'], []],
   [['Bank Teller'], [], ['Bank Teller', 'Teller'], []],
   [['Staff Accountant'], [], ['Staff Accountant', 'Accountant', 'Senior Accountant'], []],
@@ -59,6 +72,12 @@ it('jobs that name the person’s kind of work come before the ones that don’t
   expect(fit('Construction Project Manager')).toBeGreaterThan(fit('Project Manager'));
 });
 
+it('a driver with a commercial license sees jobs that use it first, and still sees the others', () => {
+  const p = person(['Truck Driver'], ['cdl']);
+  const fit = (t: string, skills: string[] = []) => jobFit(job(t, skills), p, fieldsOf(p));
+  for (const t of ['Route Driver (Non-CDL)', 'Delivery Driver - No CDL Required']) expect([t, fit('CDL Truck Driver') > fit(t, ['cdl']), fit(t) > 0.3]).toEqual([t, true, true]);
+});
+
 it('someone who has done both kinds is shown both', () => {
   const p = person(['Security Officer', 'Information Security Analyst'], ['siem']);
   for (const t of ['Security Officer', 'Security Analyst']) expect([t, whyFits(job(t), p).includes('Your kind of job')]).toEqual([t, true]);
@@ -70,4 +89,13 @@ it('a delivery driver without a commercial license is told a semi needs one', ()
   for (const t of ['Driver', 'Delivery Driver (No CDL)', 'Non-CDL Driver', 'Route Driver']) expect([t, lacksLicense(job(t), van)]).toEqual([t, false]);
   expect(lacksLicense(job('Driver, CDL'), person(['Delivery Driver'], ['cdl']))).toBe(false);
   expect(lacksLicense(job('Driver, CDL'), person(['Truck Driver']))).toBe(false);
+});
+
+it('a search for one kind of work puts it above titles that only share the words', () => {
+  const finds = (q: string, t: string) => matches(job(t), { ...DEFAULT_FILTERS, q }, '2026-12-24');
+  expect([finds('cop', 'Police Officer'), finds('cop', 'Copywriter')]).toEqual([true, false]);
+  const score = (q: string, t: string) => relevance(job(t), { ...DEFAULT_FILTERS, q }, '2026-12-24');
+  expect(score('art teacher', 'Middle School Art Teacher')).toBeGreaterThan(score('art teacher', 'Middle School Language Arts Teacher'));
+  expect(score('personal assistant', 'Executive & Personal Assistant')).toBeGreaterThan(score('personal assistant', 'Personal Care Assistant'));
+  expect([finds('data entry clerk', 'Data Entry Specialist'), finds('ios developer', 'Senior iOS Engineer')]).toEqual([true, true]);
 });

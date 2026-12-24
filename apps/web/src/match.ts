@@ -102,6 +102,7 @@ const SAME_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bhha\b/g, 'home health aide'],
   [/\bsupply chain\b/g, 'supplychain'],
   [/\breal estate\b/g, 'realestate'],
+  [/\bpersonal de\b/g, 'equipo de'], // Spanish for "staff", not a personal assistant's word
   [/\bqa\b/g, 'quality assurance'],
   [/\bauto\b/g, 'automotive'],
   [/\badmin\b/g, 'administrative'],
@@ -155,6 +156,7 @@ export function lacksLicense(job: Pick<Job, 'title' | 'field'>, p: MatchProfile)
 const BROAD: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare', 'operations', 'engineering', 'admin', 'finance', 'data']);
 const SAME_FIELD = 0.6;
 const SAME_BROAD_FIELD = 0.35;
+const NURSE = /\b(nurses?|nursing|rn|lpn)\b/i;
 const ADVANCED = /\b(crna|(nurse )?anesthetist|nurse practitioner|aprn|[a-z]*np|nurse midwife|physician assistant|pa-c)\b/i;
 /** Words that name a rank or a role in any line of work: sharing only these, a pharmacy technician and a door technician share no work. */
 const ANY_WORK = new Set('technician tech worker specialist supervisor manager director coordinator representative rep agent operator clerk officer consultant administrator executive advisor member team crew attendant aide helper handler trainee professional head vice president general shift part full time day night engineer analyst'.split(' '));
@@ -229,8 +231,11 @@ function alsoCalled(titles: string[]): string[] {
   if (!names) ALSO.set(titles, (names = titles.flatMap(otherNames)));
   return names;
 }
+/** Who runs or teaches the work, not who does it: a hotel's front office manager isn't a receptionist. */
+const RUNS_IT = /\b(manager|director|supervisor|instructor)\b/i;
 /** The same work under another name: "Custodian" and "Day Porter", "Help Desk Technician" and "Desktop Support". */
 const OTHER_NAME = 0.9;
+const WHOLE_WORD = 5;
 
 /** 0..1: how close a posting's title is to a title the person has held. */
 export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
@@ -248,12 +253,16 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
   // One shared word across lines of work is a coincidence: "Retail Associate" and "Solution Architect - Retail".
   if (best > 0.4 && jobField !== 'other' && !myFields.has(jobField) && !titles.some((t) => sharedWords(t, jobTitle) > 1 || titleWords(t).core.size === titleWords(jobTitle).core.size)) best = 0.4;
   if (best < OTHER_NAME) {
-    const names = alsoCalled(titles);
+    const runs = RUNS_IT.test(jobTitle) && !titles.some((t) => RUNS_IT.test(t));
+    const names = alsoCalled(titles).filter((n) => !runs || RUNS_IT.test(n));
     const said = names.length ? ` ${jobTitle.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} ` : '';
-    if (names.some((n) => said.includes(` ${n}`))) best = OTHER_NAME;
+    // A short name is a whole word: a cop's jobs are not a copywriter's.
+    if (names.some((n) => (n.length <= WHOLE_WORD ? said.includes(` ${n} `) || said.includes(` ${n}s `) : said.includes(` ${n}`)))) best = OTHER_NAME;
   }
   // A Certified Registered Nurse Anesthetist shares a registered nurse's words but needs another license.
-  if (ADVANCED.test(jobTitle) && !titles.some((t) => ADVANCED.test(t))) best = Math.min(best, 0.4);
+  // And a nurse practitioner isn't looking for a staff nurse's or a nursing assistant's job.
+  const advanced = titles.filter((t) => ADVANCED.test(t)).length;
+  if (ADVANCED.test(jobTitle) ? !advanced : advanced > 0 && advanced === titles.length && NURSE.test(jobTitle)) best = Math.min(best, 0.4);
   else if (myFields.has(jobField) && jobField !== 'other') best = Math.max(best, BROAD.has(jobField) ? SAME_BROAD_FIELD : SAME_FIELD);
   return Math.min(1, best);
 }
