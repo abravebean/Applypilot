@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
+- **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
+- **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
 - **Short, medium or long**: those answers and “Why do you want to work here?” now come in three lengths.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.

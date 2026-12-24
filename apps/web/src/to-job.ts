@@ -16,6 +16,7 @@ import { tellsNothing } from '@applypilot/crawler/src/readable.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
+import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type.ts';
@@ -227,7 +228,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (startsIfWon(raw.title, raw.description) ? FLAG.ifWon : 0) |
     (employerUnnamed(raw.title, raw.description) || MATCHMAKERS.has(raw.company) ? FLAG.unnamed : 0) |
     (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : j.pay && countsCommission(raw.description, j.pay, raw.title) ? FLAG.notAllBase : 0) |
-    (only && states.length && states.every((s) => only.states.includes(s)) ? FLAG.livesThere : 0);
+    (only && states.length && states.every((s) => only.states.includes(s)) ? FLAG.livesThere : 0) |
+    (scamSign(raw.title, raw.description) ? FLAG.checkFirst : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.

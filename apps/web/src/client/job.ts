@@ -17,6 +17,7 @@ import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
 import { personsDay, referralNote } from '../follow-up.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
+import { scamSign, warnsOfFakes } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
 import type { StoryLength } from '@applypilot/core/tailoring/story.ts';
@@ -331,6 +332,19 @@ ${people ? `<p class="small prep-real"><a href="${esc(people)}" target="_blank" 
 const monthDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** Before they apply: earlier applications at this company from My jobs, so nobody sends the same one twice by accident. */
+/**
+ * What to check before sharing details or money, in the posting's own terms. Never an accusation: the first says what
+ * the posting asks for, the second passes on the company's own warning about people who pretend to be it.
+ */
+function checkHtml(d: Detail): string {
+  const sign = scamSign(d.title, d.description);
+  const fakes = sign ? null : warnsOfFakes(d.description);
+  if (sign) return `<p class="before small check-first" id="check-first"><strong>Worth checking first.</strong> ${esc(sign.says)} ${esc(sign.check)}</p>\n`;
+  if (!fakes) return '';
+  const from = fakes.from.map((x) => `@${x}`).join(' or ');
+  return `<p class="before small check-first" id="check-first"><strong>Check who contacts you.</strong> ${esc(d.company)} warns that scammers pretend to be its recruiters.${from ? ` It says its real emails come from ${esc(from)}.` : ''}</p>\n`;
+}
+
 function beforeHtml(d: Detail): string {
   const { same, others } = appliedBefore(getTracked(), d);
   const link = (t: Tracked) => `<a href="${base}${t.job.own ? 'saved/' : `job/?id=${encodeURIComponent(t.job.id)}`}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
@@ -450,7 +464,7 @@ function render(d: Detail) {
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
-${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${beforeHtml(d)}
+${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
