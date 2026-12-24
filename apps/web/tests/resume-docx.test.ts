@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { docxLines } from '../src/docx.ts';
 
-/** One made-up resume in six Word layouts: tabs, a table as sidebar, section names or dates in a table column, two columns, and the name in the page header. */
+/** One made-up resume in twelve Word layouts: tabs, sidebars and labels in tables, columns, line breaks, hidden text, and contact details in the page header or footer. */
 const DIR = new URL('./fixtures/resume-docx/', import.meta.url);
 
 describe('Word resume layouts', () => {

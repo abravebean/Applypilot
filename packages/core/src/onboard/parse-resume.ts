@@ -1,7 +1,7 @@
 import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
-import { isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts } from './entries.ts';
+import { isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, plainlyBusiness, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
 
@@ -420,7 +420,10 @@ function withCells(cells: string[]): { cells?: string[] } {
 // ------------------------------------------------------------------ patterns
 
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
-const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/;
+/** On one line, and never starting inside another number: "OR 97201" above "503-555-0161" is no "1 503-555-0161". */
+const PHONE = /(?<!\d)(\+?1[^\S\n.]?[.-]?)?\(?\d{3}\)?[^\S\n]?[.-]?\d{3}[^\S\n]?[.-]?\d{4}(?!\d)/;
+/** The top row of a table of jobs ("Dates | Employer | Position") names its columns. */
+const COLUMN_NAME = /^(?:dates?|years?|period|from|to|employers?|compan(?:y|ies)|company name|organi[sz]ations?|positions?|titles?|job titles?|roles?|locations?|duties|responsibilities|degrees?|schools?|institutions?|skills?|levels?|proficiency|descriptions?)$/i;
 const PHONE_ABROAD = /\+\d[\d\s().-]{7,17}\d/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
 const GITHUB = /(https?:\/\/)?(www\.)?github\.com\/[\w-]+\/?/i;
@@ -568,7 +571,7 @@ function apart(later: FoundDates | null, earlier: FoundDates | null): boolean {
 const REFERENCES = /^references?(?: are| will be)? (?:available|furnished|provided|given)(?: up)?(?: ?on)? request\.?$/i;
 
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = given.filter((l) => !/^[_=~*—–-]{3,}$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')));
+  const input = given.filter((l) => !/^[_=~*—–-]{3,}$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !((l.cells?.length ?? 0) > 1 && l.cells!.every((c) => COLUMN_NAME.test(c.replace(/:$/, '')))));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -727,8 +730,8 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         company = employer.company;
         loc ??= employer.location;
       }
-      // The city is needed: "Barista, Boston" names a place, "Barista, Cafe Uno, Boston, MA" an employer.
-      const split = !company && !runTogether && h.location?.includes(',') ? splitAtComma(title) : null;
+      // The city, or a name only a business has, is needed: "Barista, Boston" names a place, "Barista, Cafe Uno, Boston, MA" an employer.
+      const split = !company && !runTogether && (h.location?.includes(',') || plainlyBusiness(title)) ? splitAtComma(title) : null;
       if (split) {
         ({ title, company } = split);
         atComma.push(company);

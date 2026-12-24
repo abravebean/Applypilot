@@ -69,6 +69,10 @@ export function splitAtComma(title: string): { title: string; company: string } 
   return null;
 }
 
+/** "Operations Manager, Bright Harbor Foods": a name so plainly a business that no city is needed to tell it from a place or department. */
+export const plainlyBusiness = (title: string) =>
+  /,\s*[A-Z][\w'’&.-]*(?: [\w'’&.-]+)* (?:Inn|Motel|Resorts?|Lodge|Casino|Mills?|Farms?|Foods|Motors|Trucking|Airlines|Airways|Industries|Enterprises|Brothers|Bros\.?|& Sons|Pizza|Pizzeria|Diner|Bistro|Tavern|Steakhouse|Supermarkets?|Roofing|Realty|Apartments)$/.test(title);
+
 const REMOTE = /^(remote|hybrid|on-?site)$/i;
 /** "Memphis TN" with no comma, at the end of an employer's name or alone. */
 const CITY_NO_COMMA = /^(?:(.+),\s+)?([A-Z][a-zA-Z.'’-]+(?: [A-Z][a-zA-Z.'’-]+){0,2}) ([A-Z]{2})$/;

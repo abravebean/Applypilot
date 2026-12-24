@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More Word resumes read right**: contact details in the page footer or a sidebar are found, hidden text is left out, and a zip code no longer adds a digit to your phone number.
 - **Jobs that don't list pay aren't lost**: pick a minimum pay and the list says how many more jobs don't say, with one tap to show them.
 - **Easier to read on a phone**: "Charlotte, NC" instead of "Charlotte, North Carolina, United States", job titles get the full width, and the Add my resume page is one short line.
 - **Company counts agree**: the companies list and a company's own page now show the same number of jobs.

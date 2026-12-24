@@ -134,6 +134,11 @@ function blocksOf(xml: string, names: string): string[] {
 
 const inside = (xml: string) => xml.slice(xml.indexOf('>') + 1, xml.lastIndexOf('<'));
 
+const OPEN_DATE = /^(?:\p{L}{3,9}\.? \d{4}|\d{1,2}\/\d{2,4}|\d{4})\s*(?:[–—-]|to)$/u;
+const END_DATE = /^(?:\p{L}{3,9}\.? \d{4}|\d{1,2}\/\d{2,4}|\d{4}|present|current|now)$/iu;
+/** "Mar 2021 –" over "Present" in a narrow cell is one range of dates. */
+const datesWhole = (cell: ResumeLine[]): ResumeLine[] => cell.flatMap((l, i) => (OPEN_DATE.test(l.text) && cell[i + 1] && END_DATE.test(cell[i + 1]!.text) ? [{ ...l, text: `${l.text} ${cell[i + 1]!.text}` }] : i && END_DATE.test(l.text) && OPEN_DATE.test(cell[i - 1]!.text) ? [] : [l]));
+
 function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine[] {
   return blocksOf(xml, 'p|tbl').flatMap((block) => {
     if (!block.startsWith('<w:tbl')) {
@@ -142,17 +147,23 @@ function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine
       const own = boxes.reduce((s, b) => s.replace(b, ''), block);
       return [...paragraph(own, styles), ...boxes.flatMap((b) => blockLines(inside(b), styles))];
     }
-    const rows = blocksOf(inside(block), 'tr').map((row) => blocksOf(inside(row), 'tc').map((c) => blockLines(inside(c), styles)).filter((c) => c.length));
+    const rows = blocksOf(inside(block), 'tr').map((row) => blocksOf(inside(row), 'tc').map((c) => datesWhole(blockLines(inside(c), styles))).filter((c) => c.length));
     // "Networking | Cisco, VPN" in one row says that "Tools | ServiceNow" in another is a group of skills, not a section named Tools.
     const label = (c: ResumeLine[]) => c.length === 1 && c[0]!.text.length <= 40 && !/[,\d]/.test(c[0]!.text);
     const grouped = rows.some((r) => r.length === 2 && label(r[0]!) && !headingOf(r[0]![0]!) && /,/.test(r[1]![0]!.text));
     return rows.flatMap((cells) => {
       // A sidebar, or headings beside their text: one column after the other, contact details without a heading first.
-      const headed = (c: ResumeLine[]) => c.some((l) => l.heading || (headingOf(l) && !(grouped && SKILL_GROUP.test(l.text))));
+      const isHead = (l: ResumeLine) => !!l.heading || (!!headingOf(l) && !(grouped && SKILL_GROUP.test(l.text)));
+      const headed = (c: ResumeLine[]) => c.some(isHead);
       if (cells.length < 2) return cells.flat();
       if (cells.some(headed)) {
         const contact = cells.filter((c) => !headed(c) && c.some((l) => /\S@\S/.test(l.text)));
-        return [...contact, ...cells.filter((c) => !contact.includes(c))].flat();
+        const columns = cells.filter((c) => !contact.includes(c));
+        // A phone and email on top of a later column, over its first heading, belong with the name in the first one.
+        const [main, ...rest] = columns as [ResumeLine[], ...ResumeLine[][]];
+        const top = rest.flatMap((c) => (c.slice(0, c.findIndex(isHead)).some((l) => /\S@\S/.test(l.text)) ? c.splice(0, c.findIndex(isHead)) : []));
+        const at = main.findIndex(isHead);
+        return [...contact.flat(), ...main.slice(0, Math.max(at, 0)), ...top, ...main.slice(Math.max(at, 0)), ...rest.flat()];
       }
       // Dates or a city beside a job: the first lines are one row, and the rest follow it.
       const first = cells.map((c) => c[0]!);
@@ -165,7 +176,8 @@ function blockLines(xml: string, styles: ReadonlyMap<string, Style>): ResumeLine
 /** The document's text as resume lines, top to bottom (empty paragraphs dropped). */
 export function docxXmlLines(xml: string, stylesXml = ''): ResumeLine[] {
   // A drawing is written twice, the second time for old versions of Word; deleted text is still in the file.
-  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:del\s(?:[^>]*[^/>])?>[\s\S]*?<\/w:del>/g, '');
+  // Text moved elsewhere is in the file twice, and hidden text is nothing a reader sees.
+  const body = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:del\s(?:[^>]*[^/>])?>[\s\S]*?<\/w:del>/g, '').replace(/<w:moveFrom\s(?:[^>]*[^/>])?>[\s\S]*?<\/w:moveFrom>/g, '').replace(/<w:r(?:\s[^>]*)?>(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g, (run) => (on(/<w:rPr>[\s\S]*?<\/w:rPr>/.exec(run)?.[0] ?? '', 'w:vanish') ? '' : run));
   return blockLines(body, stylesOf(stylesXml));
 }
 
@@ -186,6 +198,16 @@ export async function docxLines(bytes: Uint8Array): Promise<ResumeLine[]> {
     for (const l of docxXmlLines(await text(`word/header${n}.xml`), styles)) {
       if (!have.has(l.text)) top.push(l);
       have.add(l.text);
+    }
+  }
+  // Some put the contact details at the foot of the page instead.
+  if (![...top, ...lines].some((l) => /\S@\S/.test(l.text))) {
+    for (const n of [1, 2, 3]) {
+      const foot = docxXmlLines(await text(`word/footer${n}.xml`), styles);
+      if (!foot.some((l) => /\S@\S/.test(l.text))) continue;
+      // Right after the name, above the first section.
+      const all = [...top, ...lines];
+      return [all[0]!, ...foot, ...all.slice(1)];
     }
   }
   return [...top, ...lines];
