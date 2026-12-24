@@ -18,6 +18,17 @@ describe('reading postings for the build', () => {
     expect(alone[0]!.skills).toEqual(expect.arrayContaining(['python', 'sql']));
     expect(await toJobs(raws, '2026-12-20', 2)).toEqual(alone);
   });
+  it('a job that is not remote leads with its town; one whose own place is "Distributed" is remote', () => {
+    const row = (locations: string[], workplace: string) => { const j = toJob({ ...raw(1), locations, workplace } as IndexedJob, '2026-12-20'); return [j.workplace, locationLabel(j)]; };
+    // "Remote (United States) +1" stood on hybrid jobs in Dearborn and Columbia.
+    expect(row(['Remote (United States)', 'Dearborn, MI, United States'], 'hybrid')).toEqual(['hybrid', 'Dearborn, MI +1']);
+    expect(row(['Remote/Hybrid if local to Maryland', 'Columbia, MD'], 'hybrid')).toEqual(['hybrid', 'Columbia, MD +1']);
+    // A remote job keeps "Remote" first: the town behind it is the office it is filed under.
+    expect(row(['Remote - USA', 'San Francisco, CA'], 'remote')).toEqual(['remote', 'Remote (United States) +1']);
+    // Greenhouse sends the job's own place first, so "Distributed" there says the job is remote, whatever office follows.
+    expect(row(['Distributed', 'Atlanta, GA'], 'onsite')).toEqual(['remote', 'Remote +1']);
+    expect(row(['Atlanta, GA', 'Distributed'], 'onsite')[0]).toBe('onsite');
+  });
   it('a title that says part-time or temporary is believed over the board’s default', () => {
     const flags = (title: string, description: string, workType: string | null = null) => toJob({ ...raw(1), title, description, workType } as IndexedJob, '2026-12-20').flags ?? 0;
     const has = (f: number, bit: number) => (f & bit) !== 0;

@@ -121,6 +121,8 @@ export function tidyTitle(raw: string): string {
   if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;
   t = t.replace(OWN_FIRST, '').replace(FOUR_FIRST, '').replace(STORE_BEFORE_PLACE, '').replace(CODE_LAST, '');
   t = t.replace(DOT_JOINED, (_, at: number, all: string) => (SHORTENED.test(all.slice(0, at)) ? '. ' : ' - '));
+  // "CARRINGTON, ND 58421 Onsite Nurse Assessor": the town and its ZIP stand beside the title already.
+  t = t.replace(/^\p{Lu}[\p{L} .'’-]{2,30}, [A-Z]{2} \d{5}(?:-\d{4})?\s+(?=\p{Lu}\p{L}{2})/u, '');
   // "REMOTE: Sales Director", "Onsite - Call Center Agent": the job's own label says it.
   t = t.replace(/^\s*(?:remote|hybrid|on-?site)\s*(?:[:|]\s*|[-–—]\s+)(?=\p{L}{3})/iu, '');
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');

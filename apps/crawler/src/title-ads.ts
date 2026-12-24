@@ -2,14 +2,14 @@
  * Ads inside a job title: "CDL-A Driver - $10K Sign-On Bonus - Hiring Immediately!" is a CDL-A Driver. Only a piece
  * that is nothing but an ad goes; a word that says what the job is ("Hiring Manager", "Benefits Specialist") never does.
  */
-const MONEY = String.raw`\$*\s?\d[\d,]*(?:\.\d+)?\s?k?\+?\$*`;
+const MONEY = String.raw`\$*\s?\d[\d,]*(?: 000\b)?(?:\.\d+)?\s?k?\+?\$*`;
 const BONUS =
-  String.raw`(?:(?:up to|plus|with|w\/|earn|an?|new|huge|big|large|possible|potential|offering|avail(?:able)?|now|ask about(?: our)?)\s+)*(?:${MONEY}(?:\s*(?:-|–|to|or)\s*${MONEY})?\s+)?` +
+  String.raw`(?:(?:up to|plus|with|w\/|earn|an?|new|huge|big|large|possible|potential|offering|avail(?:able)?|now|ask about(?: our)?)\s+)*(?:${MONEY}(?:\s*(?:-|–|to|or)\s*${MONEY})?\s+(?:in\s+)?)?` +
   String.raw`(?:(?:sign(?:ing)?[\s-]*on|sign(?:ing)?|retention|welcom(?:e|ing)|(?:new[\s-])?hir(?:e|ing)|start(?:ing|-up)?|relocation|referral|holiday|sign[\s-]*up)(?:\s*(?:\/|&|and)\s*)?\s*)+(?:bonus(?:es)?|incentives?)` +
   String.raw`(?:\s+(?:is |are )?(?:available|offered|eligible|included|potential|possible|opportunity|opportunities))*(?:\s*(?:of|up to|:|-|–)?\s*(?:up to\s*)?${MONEY})?(?:\s+after \d+ days)?`;
 const PHRASES = [
   BONUS,
-  String.raw`(?:(?:up to|earn|plus)\s+)?${MONEY}(?:\s*(?:-|–|to)\s*${MONEY})?\s+(?:bonus|incentives?|sign(?:ing)?[\s-]*on)`,
+  String.raw`(?:(?:up to|earn|plus|an?)\s+)*${MONEY}(?:\s*(?:-|–|to)\s*${MONEY})?\s+(?:bonus|incentives?|sign(?:ing)?[\s-]*on)`,
   String.raw`bonus(?:es)?:?\s+(?:up to\s+)?${MONEY}(?:\s*(?:-|–|to)\s*${MONEY})?`,
   String.raw`(?:${MONEY}\s+)?sign[\s-]*(?:on|up)(?:\s+bonus)?\s+(?:is\s+)?available|sign[\s-]*on\s+(?:up to\s+)?${MONEY}`,
   String.raw`(?:immediate|multiple|several|\d{1,2}|two|three|four)\s+(?:openings?|needs|vacanc(?:y|ies)|positions(?:\s+available)?)`,
@@ -24,7 +24,7 @@ const PHRASES = [
   String.raw`(?:we(?:['’]re| are)\s+)?hiring\s+(?:now|immediately|asap|urgently|today|fast|event)`,
   String.raw`(?:urgent(?:ly)?|immediate(?:ly)?)(?:\s+(?:need(?:ed)?|hir(?:e|ing)|openings?|start|positions?|requirement|vacanc(?:y|ies)|interviews?|availability|available))?`,
   String.raw`(?:needed|start|starts|hire)?\s*(?:asap|a\.s\.a\.p\.?)`,
-  String.raw`(?:apply|start|interview)\s+(?:now|today|immediately)`,
+  String.raw`(?:apply|start|interview)\s+(?:now|today|immediately)(?:\s+to\s+(?:avail|get|receive|earn|claim)(?=\s+\$?\d))?`,
   String.raw`(?:come\s+)?join\s+(?:our|the)\s+(?:\p{L}+\s+){0,3}team(?:\s+(?:today|now))?`,
   String.raw`(?:get\s+|be\s+)?paid\s+(?:daily|weekly|every day)|(?:daily|weekly|next[\s-]day|same[\s-]day|instant|bi-?weekly)\s+pay(?:outs?|checks?)?`,
   String.raw`(?:great|excellent|amazing|good|competitive|top|awesome|full|generous|fantastic)\s+(?:pay|benefits?|perks|wages?|salary|commissions?|compensation|opportunity|culture|hours)`,
@@ -34,8 +34,8 @@ const PHRASES = [
 ];
 const AD = `(?:${PHRASES.join('|')})`;
 const ONLY_ADS = new RegExp(String.raw`^[\s$!.*]*${AD}(?:\s*(?:[,&+/!.$]|and|with|plus)*\s*(?:${AD}|benefits))*[\s$!.*]*$`, 'iu');
-/** "Technician 700 sign on bonus!", "Caregivers needed ASAP": an ad at the end with nothing between. */
-const AT_END = new RegExp(String.raw`(?<=[\p{L}\p{N})\].])(?:\s+|\s*[-–]\s*)(?:plus\s+|with\s+|w\/\s*|\+\s*|and\s+|needed\s+)?[$]*(?:${BONUS}|${MONEY}\s+(?:bonus|sign[\s-]*on)|sign[\s-]*on\s+(?:available|(?:up to\s+)?${MONEY})|immediate\s+(?:openings?|start)|(?<=ist\s)opening|urgently\s+needed|(?:needed\s+)?asap|(?:immediately|urgently|now)\s+hiring|hiring\s+(?:now|immediately|asap|urgently)|(?:weekly|daily)\s+pay)[\s$!.]*$`, 'iu');
+/** "Technician 700 sign on bonus!", "Caregivers needed ASAP", "Repair (Night Shift) $4-6k Bonus!", "- Up to a $6,000 Bonus": an ad at the end with nothing between. */
+const AT_END = new RegExp(String.raw`(?<=[\p{L}\p{N})\].])(?<!\ba(?=\s+plus\b))(?:\s+|\s*[-–/]\s*)(?:plus\s+|with\s+|w\/\s*|\+\s*|and\s+|needed\s+)?[$*]*(?:${BONUS}|(?:(?:up to|earn)\s+)*(?:an?\s+)?${MONEY}(?:\s*(?:-|–|to)\s*${MONEY})?\s+(?:bonus|sign[\s-]*on)|bonus(?:es)?:?\s+(?:up to\s+)?\$\s?\d[\d,]*\s?k?\+?(?:\s*(?:-|–|to)\s*${MONEY})?|sign[\s-]*on\s+(?:available|(?:up to\s+)?${MONEY})|immediate\s+(?:openings?|start)|(?<=ist\s)opening|urgently\s+needed|(?:needed\s+)?asap|(?:immediately|urgently|now)\s+hiring|hiring\s+(?:now|immediately|asap|urgently)|(?:weekly|daily)\s+pay)[\s$!.]*$`, 'iu');
 /** "5K Sign On Bonus Driver Class A", "Sign-On Bonus Direct Support Professional". */
 const BONUS_FIRST = new RegExp(String.raw`^\W*(?:${MONEY}\s*)?sign[\s-]*on\s+bonus\s+(?=\p{Lu}\p{L}{2})(?!Up|Avail|Of|Elig)`, 'iu');
 /** "Now Hiring Line Cooks", "Hiring: Line Cook", "Join Our Team in Enfield, CT: Line Cook". */
@@ -87,10 +87,12 @@ function withoutNoise(title: string): string {
   t = t.replace(AT_START, '').replace(BONUS_FIRST, '').replace(HIRING, '').replace(NEEDED, '').replace(AT_END, '');
   // The same words from a dash on: "RN - Nights $5,000 Sign On Bonus - Hiring Now" may leave another ad at the end.
   t = tidyEnd(t.replace(AT_END, ''));
+  // "$59 per hour PLUS $500- $1,000 sign-on bonus!": the first half of the range stood on the other side of a dash.
+  if (t !== title) t = tidyEnd(t.replace(/\s+(?:plus|and|&|\+|up to)\s+\$\s?\d[\d,]*\s?k?\s*$/i, ''));
   return t !== title && namesJob(t) ? t : title;
 }
 
-const RATE = String.raw`(?:(?:up to|from|starting(?: at)?|earn|pay(?:s|ing)?|make|avg\.?|average)\s*:?\s*)*\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?\+?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?k?\+?)?\s*(?:(?:\/|per|an?)?\s*(?:hr|hour|h|yr|year|week|wk|month|day|visit|session|class)\b\.?|hourly(?:\s+rate)?|annually|salary)?(?:\s*(?:doe|\+\s*tips|plus tips|base))?`;
+const RATE = String.raw`(?:(?:up to|from|start(?:s|ing)? (?:pay |rate |wage )?(?:at|of)|starting(?: pay| rate| wage)?|earn|pay(?:s|ing)?|make|avg\.?|average)\s*:?\s*)*\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?\+?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?k?\+?)?\s*(?:(?:\/|per|an?)?\s*(?:hr|hour|h|yr|year|week|wk|month|day|visit|session|class)\b\.?|hourly(?:\s+rate)?|annually|salary)?(?:\s*(?:doe|\+\s*tips|plus tips|base))?`;
 const ONLY_RATE = new RegExp(String.raw`^[\s!*]*${RATE}[\s!*]*$`, 'i');
 const RATE_AT_START = new RegExp(String.raw`^${RATE}\s+(?:[-–|]\s+)?(?=\p{L}{3})`, 'iu');
 const RATE_AT_END = new RegExp(String.raw`(?<=[\p{L})])\s+${RATE}[\s!*]*$`, 'iu');

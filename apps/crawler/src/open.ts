@@ -11,6 +11,9 @@ const POOL_TITLE =
 const TAKEN_TITLE =
   /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship(?: application)?\s*(?:\(20\d\d\))?\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b\d{3} course\s*$|^start your (?:own\b|(?:\w+ )?practice\b)|\bspeculative applications?\b|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
 
+/** "Principal Mechanical Engineer-PIPELINE", "Vice President, (Financial Services) PIPELINE", "Pipeline Future - Senior Manager": the employer's own mark on a posting it keeps for later. A "Pipeline Technician" works on one. */
+const PIPELINE_TITLE = /(?<=\p{Ll}[\p{Ll})]\s?[-–—]?\s?)PIPELINE\)?\s*$|^[Pp]ipeline [Ff]uture\b/u;
+
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
 
@@ -57,13 +60,28 @@ export function staffOnly(title: string, description: string): boolean {
 const NOT_SAID = /\b(?:until|till|once|if|when|whenever|after|unless|may|might|before|will|should|even|whether|by the time|agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
 
 /** "When a candidate is selected, their profile is activated in our talent pool", "Although you may not see a current opening": what applying gets is a place on a list. */
-const ON_A_LIST = /\balthough you may not see an? (?:current|open|available) (?:opening|position|job)\b|\btheir profiles? (?:is|are) (?:activated|added|placed) (?:in|to|into) our talent pool\b/i;
+const ON_A_LIST = new RegExp(
+  [
+    String.raw`\balthough you may not see an? (?:current|open|available) (?:opening|position|job)\b|\btheir profiles? (?:is|are) (?:activated|added|placed) (?:in|to|into) our talent pool\b`,
+    // "This job remains posted year-round and may not reflect current hiring needs as we seek to have a talent pool"
+    String.raw`\bmay not reflect (?:our )?(?:current|actual|immediate) (?:hiring )?(?:needs?|openings?|vacanc\w+)`,
+    // "While we may not have an immediate opening for this role today, we review all applications"
+    String.raw`\b(?:while|although|though) we (?:may|might|do) not (?:currently )?have an? (?:(?:immediate|current|open|available) )+(?:opening|position|role|vacancy|need)\b`,
+    // "recruiting in anticipation of potential future openings ... No guarantee of position availability can be made"
+    String.raw`\b(?:recruiting|hiring|interviewing) in anticipation of (?:potential |possible )?future (?:openings?|needs?|vacanc\w+|positions?)\b|\bno guarantee of (?:position|job) availability\b`,
+    // "Apply now and we'll reach out when a project in your region mobilizes"; "building a pool of pre-qualified candidates so we can move quickly when a position becomes available"
+    String.raw`\b(?:reach out|contact you|be in touch) when a (?:project|position|role|opening)\b[^.\n]{0,30}\b(?:mobilizes|becomes available|opens(?: up)?)\b|\bbuilding an? (?:pool|bench) of (?:[\w-]+ ){0,2}candidates so (?:that )?we can\b`,
+  ].join('|'),
+  'i',
+);
+/** How a page that is no job starts: "Don't see the right opening? We'd still love to hear from you", "Join Our BCBA Talent Network". */
+const NO_JOB_FIRST = /^\W*(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b/i;
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
-  if (TAKEN_TITLE.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title))) return true;
+  if (TAKEN_TITLE.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title)) return true;
   const text = plainOf(description);
-  if (ON_A_LIST.test(text) || (text.length < 400 && SIGNPOST.test(text))) return true;
+  if (ON_A_LIST.test(text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
   return text
     .split(/(?<=[.!?])\s+|\n+/)
