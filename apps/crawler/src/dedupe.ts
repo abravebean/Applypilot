@@ -67,6 +67,10 @@ function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
     for (const j of copies) if (j.postedAt) days.set(j.postedAt.slice(0, 10), [...(days.get(j.postedAt.slice(0, 10)) ?? []), j]);
     for (const day of days.values()) for (const j of spare(day)) drop.add(j);
   }
+  // Reworded copies count only between a group and its brand: a word more ("Nights") can be another opening.
+  const near = nearCopies(jobs.filter((j) => !drop.has(j)));
+  for (const copies of near) for (const p of pairs(copies)) shared.set(p, (shared.get(p) ?? 0) + 1);
+  for (const copies of near) if (pairs(copies).every((p) => shared.get(p)! >= GROUP)) for (const j of spare(copies)) drop.add(j);
   return drop.size ? jobs.filter((j) => !drop.has(j)) : jobs;
 
   function spare(copies: IndexedJob[]): IndexedJob[] {
@@ -75,6 +79,50 @@ function oneJobTwoBoards(jobs: IndexedJob[]): IndexedJob[] {
     const [keep] = [...copies].sort((a, b) => rank(a) - rank(b) || size.get(a.board)! - size.get(b.board)! || (a.id < b.id ? -1 : 1));
     return copies.filter((j) => j.board !== keep!.board);
   }
+}
+
+/** Texts are compared by their longest sentences, which say what the job is; shorter than this, they say too little. */
+const LONG = 90;
+/** The two longest sentences that don't name the employer: a group and its brand each write the lines about themselves. */
+function longest(j: IndexedJob): string {
+  const own = j.company.toLowerCase().split(/\s+/).slice(0, 2).join(' ');
+  const lines = j.description.split(/(?<=[.!?])\s+|\n+/).filter((s) => s.length >= LONG && !s.toLowerCase().includes(own));
+  const [a, b] = lines.sort((x, y) => y.length - x.length || (x < y ? -1 : 1));
+  return a && b ? `${a}|${b}`.replace(/[^\p{L}\d|]+/gu, '').toLowerCase() : '';
+}
+/** "Constellation Schools - 4th Grade Teacher" and "4th Grade Teacher", "PT Assistant - Float (Outpatient)" and "PT Assistant - Float". */
+const sameTitle = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 8 && (a.endsWith(` ${b}`) || b.endsWith(` ${a}`)));
+
+/**
+ * What may be the same job on two Greenhouse boards with its opening reworded ("About Results Physiotherapy" and "About Upstream
+ * Rehabilitation"): same places, same title but for the brand's name, and the same two longest sentences.
+ */
+function nearCopies(jobs: readonly IndexedJob[]): IndexedJob[][] {
+  const groups = new Map<string, IndexedJob[]>();
+  for (const j of jobs) {
+    if (j.ats !== 'greenhouse') continue;
+    const body = longest(j);
+    if (!body) continue;
+    const k = `${sameJobKey({ company: '', title: '', locations: j.locations })}|${body}`;
+    const l = groups.get(k);
+    if (l) l.push(j);
+    else groups.set(k, [j]);
+  }
+  const copies: IndexedJob[][] = [];
+  for (const l of groups.values()) {
+    if (new Set(l.map((j) => j.board)).size < 2) continue;
+    const bare = new Map(l.map((j) => [j, normalizeTitle(tidyTitle(j.title).replace(/\([^)]*\)/g, ' '))]));
+    const taken = new Set<IndexedJob>();
+    for (const a of l) {
+      if (taken.has(a)) continue;
+      // One from each other board: a board that lists the job twice itself means two openings.
+      const boards = new Set([a.board]);
+      const same = [a, ...l.filter((b) => b !== a && !taken.has(b) && sameTitle(bare.get(a)!, bare.get(b)!) && !boards.has(b.board) && boards.add(b.board))];
+      for (const j of same) taken.add(j);
+      if (same.length > 1) copies.push(same);
+    }
+  }
+  return copies;
 }
 
 /** One remote text posted under this many titles is one job wearing many names, not many jobs. */

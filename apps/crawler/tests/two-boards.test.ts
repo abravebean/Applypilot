@@ -35,6 +35,17 @@ describe('one job on the boards of a group and its brand', () => {
     expect(names([job({}), parent({ locations: ['Boise, ID'] })])).toHaveLength(2);
     expect(names([job({}), parent({ description: `${TEXT} Nights.` })])).toHaveLength(2);
   });
+  it('is one with its opening reworded, once two boards share five such jobs', () => {
+    const body = 'You will treat patients, write plans of care, teach home exercises and work with the referring doctors in town. After each visit you write down what was done and agree on the next step with the patient and the front desk.';
+    const towns = ['Boise, ID', 'Provo, UT', 'Tulsa, OK', 'Waco, TX', 'Reno, NV'];
+    const about = (who: string) => `About ${who}: we have been in the community for many years and put people first every day. ${body}`;
+    const both = (list: string[], end = '') =>
+      list.flatMap((t) => [job({ locations: [t], description: about('Drayer PT'), title: 'Assistant - Float' }), parent({ locations: [t], description: about('Upstream') + end, title: 'Drayer PT - Assistant - Float (Outpatient)', postedAt: '2026-12-05T10:00:00Z' })]);
+    expect(names(both(towns))).toEqual(towns.map(() => 'Drayer PT'));
+    expect(names(both(towns.slice(0, 4)))).toHaveLength(8);
+    const other = towns.flatMap((t) => [job({ locations: [t], description: about('Drayer PT'), title: 'Assistant' }), parent({ locations: [t], description: about('Upstream'), title: 'Physical Therapist' })]);
+    expect(names(other)).toHaveLength(10);
+  });
   it('is one whatever the day, once two boards share five such jobs', () => {
     const towns = ['Boise, ID', 'Provo, UT', 'Tulsa, OK', 'Waco, TX', 'Reno, NV'];
     const both = (list: string[]) => list.flatMap((t) => [job({ locations: [t] }), parent({ locations: [t], postedAt: '2026-12-05T10:00:00Z' })]);

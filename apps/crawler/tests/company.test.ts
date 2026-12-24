@@ -100,6 +100,15 @@ describe('boards that are not for the public', () => {
   });
 });
 
+it('an employer spelled two ways on its boards has one name', () => {
+  const job = (company: string, n: number) => Array.from({ length: n }, (_, i) => ({ company, board: `jazzhr:b${i}`, description: '' }));
+  const names = (...l: ReturnType<typeof job>[]) => [...new Set(nameCompanies(l.flat()).map((j) => j.company))];
+  expect(names(job('Jars Cannabis', 2), job('JARS Cannabis', 3))).toEqual(['JARS Cannabis']);
+  expect(names(job('Care Advantage Inc.', 1), job('Care Advantage Inc', 4))).toEqual(['Care Advantage Inc']);
+  expect(names(job('Via', 2), job('VIA', 3))).toEqual(['Via', 'VIA']);
+  expect(names(job('Hill Group', 2), job('The Hill Group', 3))).toEqual(['Hill Group', 'The Hill Group']);
+});
+
 it('a board named for a town or a page gets the employer its postings name', () => {
   expect(tidyCompany('Dyersburg, TN', 'dyersburg')).toBe('Newly Weds Foods');
   expect(tidyCompany('Dyersburg, TN', 'cityofdyersburg')).toBe('Dyersburg, TN');

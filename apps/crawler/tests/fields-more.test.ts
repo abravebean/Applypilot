@@ -166,6 +166,10 @@ describe('categories for titles that used to be misfiled', () => {
     ['Lead Sterile Proc Tech', 'healthcare'],
     ['Funeral Attendant', 'hospitality'],
     ['Fire Sprinkler Apprentice', 'trades'],
+    ['Apprentice Technician', 'trades'],
+    ['Lehigh Valley Electrical Apprentice', 'trades'],
+    ['Pharmacy Technician Apprentice', 'healthcare'],
+    ['Mechanical Engineering Apprentice', 'engineering'],
     ['Field Geophysicist', 'science'],
     ['Title Specialist', 'finance'],
     // The Dec 24 2026 crawl's most common titles without a category.

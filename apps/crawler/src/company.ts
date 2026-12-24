@@ -95,6 +95,23 @@ export function nameInText(glued: string, texts: readonly string[]): string | nu
   return best && ownWords && times >= Math.min(2, texts.length) ? best : null;
 }
 
+/**
+ * One spelling for an employer whose boards differ only in capitals or punctuation: "Jars Cannabis" and "JARS Cannabis",
+ * "Care Advantage Inc." and "Care Advantage Inc". The most used one wins. One word is too little to go by: VIA is not Via.
+ */
+function oneSpelling(names: readonly string[]): Map<string, string> {
+  const uses = new Map<string, number>();
+  for (const n of names) uses.set(n, (uses.get(n) ?? 0) + 1);
+  const best = new Map<string, string>();
+  const keyOf = (n: string) => n.toLowerCase().replace(/[’'.,]/g, '').replace(/\s+/g, ' ').trim();
+  for (const n of uses.keys()) {
+    const k = keyOf(n);
+    const b = best.get(k);
+    if (k.includes(' ') && (b === undefined || uses.get(n)! > uses.get(b)! || (uses.get(n) === uses.get(b) && n < b))) best.set(k, n);
+  }
+  return new Map([...uses.keys()].map((n) => [n, best.get(keyOf(n)) ?? n]));
+}
+
 /** The same postings, each under its employer's own name. */
 export function nameCompanies<T extends { company: string; board: string; description: string }>(jobs: readonly T[]): T[] {
   const texts = new Map<string, string[]>();
@@ -104,8 +121,10 @@ export function nameCompanies<T extends { company: string; board: string; descri
     return company;
   });
   const own = new Map([...texts].map(([company, t]) => [company, nameInText(company, t) ?? company]));
+  const named = tidied.map((c) => own.get(c) ?? c);
+  const spelled = oneSpelling(named);
   return jobs.map((j, i) => {
-    const company = own.get(tidied[i]!) ?? tidied[i]!;
+    const company = spelled.get(named[i]!)!;
     return company === j.company ? j : { ...j, company };
   });
 }
