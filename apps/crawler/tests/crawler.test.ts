@@ -9,7 +9,7 @@ import { isAllowed, parseRobots, Robots } from '../src/robots.ts';
 import { mergeSeeds, seedsFromListings, seedsFromText } from '../src/seeds.ts';
 import { parseSmartRecruitersList, parseWorkable, parseWorkdayList, workdayPostedOn } from '../src/sources/index.ts';
 import { FileStore, isLive, liveJobs, postedDay } from '../src/store.ts';
-import type { Seed } from '../src/types.ts';
+import type { BoardState, Seed } from '../src/types.ts';
 
 describe('classify', () => {
   it.each([
@@ -256,6 +256,18 @@ describe('crawl (fake network)', () => {
     // Same day again: nothing is re-read.
     const again = await crawl({ seeds, store, http, robots, now: new Date('2026-12-09T09:00:00Z'), budgetMs: 60_000 });
     expect(again.boardsPlanned).toBe(0);
+  });
+
+  it('holds one saved board at a time: all of them together are larger than the memory', async () => {
+    const steps: string[] = [];
+    const store = {
+      readBoard: async (k: string) => (steps.push(`load ${k}`), { key: k, seed: { ats: 'lever', slug: 'gone' }, company: k, lastRead: '2026-12-08', since: null, lastError: null, jobs: [] }) as unknown as BoardState,
+      writeBoard: async (s: BoardState) => void steps.push(`save ${s.key}`),
+    };
+    const http = new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, groups: [], retries: 0, fetchImpl, sleep: async () => {} });
+    const robots = new Robots({}, '2026-12-09', async () => ({ status: 404, text: '' }));
+    await crawl({ seeds: [{ ats: 'lever', slug: 'a' }, { ats: 'lever', slug: 'b' }], store, http, robots, now: new Date('2026-12-09T08:00:00Z'), budgetMs: 60_000 });
+    expect(steps).toEqual(['load lever:a', 'load lever:b', 'load lever:a', 'save lever:a', 'load lever:b', 'save lever:b']);
   });
 
   it('stops starting boards after the time budget and leaves them for the next run', async () => {

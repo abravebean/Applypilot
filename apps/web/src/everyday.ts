@@ -40,7 +40,14 @@ const NAMES: Array<[said: string[], titles: string[]]> = [
   [['lawyer'], ['attorney', 'counsel ']],
   [['doctor'], ['physician']],
   [['mover'], ['mover', 'moving helper']],
-  [['hairdresser', 'hair stylist'], ['hair stylist', 'hairstylist', 'cosmetologist', 'stylist']],
+  [['hairdresser', 'hair stylist', 'barber'], ['hair stylist', 'hairstylist', 'cosmetologist', 'barber', 'salon stylist']],
+  [['esthetician', 'aesthetician'], ['esthetician', 'aesthetician', 'wax specialist']],
+  [['butcher', 'meat cutter'], ['butcher ', 'meat cutter', 'meat clerk', 'meat associate', 'meat department']],
+  [['event planner', 'event coordinator', 'events coordinator', 'wedding planner'], ['event planner', 'event coordinator', 'events coordinator', 'event manager', 'events manager', 'event specialist', 'events specialist', 'meeting planner', 'wedding planner']],
+  [['game developer', 'game programmer', 'game designer'], ['game developer', 'game designer', 'game engineer', 'game programmer', 'gameplay', 'unity developer', 'unity engineer', 'unreal engineer']],
+  [['qa tester', 'software tester', 'game tester'], ['qa tester', 'software tester', 'qa analyst', 'qa engineer', 'quality assurance analyst', 'quality assurance tester', 'test analyst', 'game tester', 'playtester']],
+  [['prison guard', 'correctional officer', 'corrections officer'], ['correctional officer', 'corrections officer', 'detention officer', 'jailer']],
+  [['police', 'cop'], ['police officer', 'deputy sheriff', 'patrol officer', 'state trooper']],
   [['car salesman', 'car sales', 'car salesperson'], ['automotive sales', 'auto sales', 'vehicle sales', 'car sales']],
 ];
 const TITLES = new Map(NAMES.flatMap(([said, titles]) => said.map((s) => [s, titles] as const)));

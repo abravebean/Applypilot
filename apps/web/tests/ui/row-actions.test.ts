@@ -68,14 +68,20 @@ describe('save and hide from the list', () => {
     await clean();
   });
 
-  it('says how many of the job’s listed skills the resume has, only with a resume', async () => {
+  it('says in one short line why each job fits, only with a resume', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     expect(await page.locator('.fit').count()).toBe(0);
     await page.goto(`${base()}/resume/`);
     await addResume(page);
     await listReady(page);
-    expect(await page.locator('.fit').first().textContent()).toMatch(/^\d+ of \d+ skills$/);
+    const why = await page.locator('.fit').allTextContents();
+    expect(why.length).toBeGreaterThan(0);
+    expect(why[0]).toMatch(/^Your kind of job/);
+    for (const w of why) expect(w).toMatch(/^(Your kind of job|In what you study|\d+ of \d+ skills?|wants \d+\+ years)/);
+    expect(why.some((w) => /\d+ of \d+ skills: \w/.test(w))).toBe(true);
+    await page.setViewportSize({ width: 375, height: 800 });
+    expect(await overflowsX(page)).toBe(false);
     await clean();
   });
 });

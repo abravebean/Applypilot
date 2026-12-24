@@ -163,6 +163,20 @@ function overlap(a: Set<string>, b: Set<string>): number {
   }
   return shared.length / Math.min(a.size, b.size);
 }
+/** Each word a job's name adds to the person's title narrows it: "Recruiting Operations Manager" is not quite an Operations Manager. */
+const NARROWER = 0.05;
+/** Words for hours, not work. */
+const HOURS = new Set(['part', 'full', 'time', 'day', 'night', 'shift', 'weekend', 'evening', 'overnight', 'prn', 'temporary', 'seasonal', 'remote', 'hybrid', 'contract', '1st', '2nd', '3rd']);
+const narrowed = (mine: Set<string>, job: Set<string>, elsewhere: boolean) => {
+  const more = [...job].filter((w) => !mine.has(w) && !HOURS.has(w)).length;
+  return (1 - NARROWER * Math.min(3, more)) * (more && elsewhere ? OTHER_FIELD : 1);
+};
+/** The person's title is there only with the words after the job's name ("Benefits Manager | Trevor Project"): that names a team or a client. */
+const AFTER_NAME = 0.75;
+/** And more so when the added words put it in a line of work the person has not been in. */
+const OTHER_FIELD = 0.85;
+/** The first title is the one they hold now or want next; each one after it counts a little less. */
+const byOrder = (i: number) => Math.max(0.8, 1 - 0.08 * i);
 /** The other names of the jobs a person has held, worked out once per list of titles. */
 const ALSO = new WeakMap<string[], string[]>();
 function alsoCalled(titles: string[]): string[] {
@@ -177,9 +191,13 @@ const OTHER_NAME = 0.9;
 export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
   const job = titleWords(jobTitle);
   let best = 0;
-  for (const t of titles) {
+  const elsewhere = jobField !== 'other' && !myFields.has(jobField);
+  for (const [i, t] of titles.entries()) {
     const mine = titleWords(t);
-    best = Math.max(best, overlap(mine.all, job.all), overlap(mine.core, job.core));
+    const shared = Math.max(overlap(mine.all, job.core), overlap(mine.core, job.core));
+    // A loose match is already low: only a real one is narrowed.
+    const named = shared > 0.4 ? shared * narrowed(mine.all, job.core, elsewhere) : shared;
+    best = Math.max(best, Math.max(named, overlap(mine.all, job.all) * AFTER_NAME * (elsewhere ? OTHER_FIELD : 1)) * byOrder(i));
   }
   // One shared word across lines of work is a coincidence: "Retail Associate" and "Solution Architect - Retail".
   if (best > 0.4 && jobField !== 'other' && !myFields.has(jobField) && !titles.some((t) => sharedWords(t, jobTitle) > 1 || titleWords(t).core.size === titleWords(jobTitle).core.size)) best = 0.4;
@@ -287,6 +305,22 @@ export function listedSkills(job: Pick<Job, 'skills'>, p: MatchProfile): { have:
   if (!own) OWN.set(p, (own = currentSkillNames(p.skills)));
   return { have: job.skills.filter((s) => own.has(s)).length, of: job.skills.length };
 }
+/** Skills named in a row before it gets too long to read at a glance. */
+const NAMED_SKILLS = 3;
+/** Why a job is where it is in the list, in one short line: "Your kind of job · 4 of 6 skills: excel, sql, tableau · wants 8+ years". Only what the resume itself names counts. */
+export function whyFits(job: Job, p: MatchProfile, myFields = fieldsOf(p)): string {
+  const { have, of } = listedSkills(job, p);
+  const own = OWN.get(p)!;
+  const names = job.skills.filter((s) => own.has(s)).slice(0, NAMED_SKILLS);
+  const parts = [
+    titleFit(job.title, p.titles, myFields, job.field) >= SAME_JOB && !lacksLicense(job, p) ? 'Your kind of job' : studiesFor(job, p, myFields) ? 'In what you study' : '',
+    of ? `${have} of ${of} ${of === 1 ? 'skill' : 'skills'}${names.length ? `: ${names.join(', ')}` : ''}` : '',
+    job.yearsMin !== null && job.yearsMin > p.years ? `wants ${job.yearsMin}+ years` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+/** The title is the person's own, or another name for it. */
+const SAME_JOB = 0.85;
 /** A tool, license or certification counts fully; a general kind of work ("customer service") counts half. */
 const kindWeight = (skill: string) => (SKILL_KIND.get(skill) === 'practice' ? 0.5 : 1);
 

@@ -28,9 +28,34 @@ describe('search words', () => {
   });
 
   it('the word itself comes before a part of a word, and before what it is short for', () => {
-    expect(found('mechanic', ['Mechanical Engineer', 'Diesel Mechanic'])).toEqual(['Diesel Mechanic', 'Mechanical Engineer']);
-    expect(found('writer', ['Insurance Underwriter', 'Grant Writers'])).toEqual(['Grant Writers', 'Insurance Underwriter']);
+    expect(found('market', ['Marketing Lead', 'Market Manager'])).toEqual(['Market Manager', 'Marketing Lead']);
     expect(found('qa', ['Quality Manager', 'QA Engineer'])).toEqual(['QA Engineer', 'Quality Manager']);
+  });
+
+  it('a longer word that is other work is not the word', () => {
+    expect(found('office', ['Security Officer', 'Office Manager'])).toEqual(['Office Manager']);
+    expect(found('writer', ['Insurance Underwriter', 'Grant Writers'])).toEqual(['Grant Writers']);
+    expect(found('mechanic', ['Mechanical Engineer', 'Diesel Mechanic', 'Mechanical Mechanic'])).toHaveLength(2);
+    expect(found('intern', ['Internal Auditor', 'Marketing Internship', 'Intern'])).toEqual(['Intern', 'Marketing Internship']);
+    expect(found('product manager', ['Production Manager', 'Product Manager'])).toEqual(['Product Manager']);
+    expect(found('art', ['Artificial Intelligence Lead', 'Art Teacher', 'Makeup Artist'])).toEqual(['Art Teacher', 'Makeup Artist']);
+    // Half a word typed so far still finds both.
+    expect(found('offic', ['Security Officer', 'Office Manager'])).toHaveLength(2);
+  });
+
+  it('a word in the job’s own name comes before one in its team or place', () => {
+    expect(found('office', ['Medical Assistant - Medina Office', 'Office Clerk'])).toEqual(['Office Clerk', 'Medical Assistant - Medina Office']);
+  });
+
+  it('a job name whose words are apart in the title comes last', () => {
+    expect(found('nurse assistant', ['Nurse Practitioner or Physician Assistant', 'CNA', 'Certified Nurse Assistant'])).toEqual(['Certified Nurse Assistant', 'CNA', 'Nurse Practitioner or Physician Assistant']);
+  });
+
+  it('with a resume, the job searched for still leads, best match first', () => {
+    const score = (j: Job) => ({ Bartender: 30, 'Lead Bartender': 40, Host: 95 })[j.title];
+    const jobs = [job('Host', { skills: ['bartending'] }), job('Bartender'), job('Lead Bartender')];
+    const f = { ...DEFAULT_FILTERS, q: 'bartender', sort: 'match' as const };
+    expect(sortJobs(jobs.filter((j) => matches(j, f, TODAY)), f, TODAY, score).map((j) => j.title).slice(0, 2)).toEqual(['Lead Bartender', 'Bartender']);
   });
 
   it('small words don’t get in the way, and .net is not a network', () => {

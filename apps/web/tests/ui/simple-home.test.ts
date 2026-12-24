@@ -1,7 +1,7 @@
 /** The simple home page, swiping a job on a phone, and picking up where the visitor left off. */
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { a11y, addResume, base, launch, listReady, open, overflowsX } from './browser.ts';
+import { a11y, addResume, base, engine, launch, listReady, open, overflowsX } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -104,7 +104,8 @@ describe('swiping a job on a phone', () => {
   it('right saves it, left hides it with Undo, and the tip goes away for good', async () => {
     const { page, clean } = await open(browser, '/', 'phone', plain);
     const total = await listReady(page);
-    expect(await shown(page, '#swipe-tip')).toBe(true);
+    // Firefox has no phone emulation, so there the page sees a mouse and keeps the tip away.
+    expect(await shown(page, '#swipe-tip')).toBe(engine !== 'firefox');
     const link = '#rows .row .row-link';
     await drag(page, link, 160, 0, 0.2);
     expect(await tracked(page)).toEqual(['saved']);
@@ -133,7 +134,8 @@ describe('swiping a job on a phone', () => {
     expect(await tracked(page)).toEqual([]);
     expect(await page.locator('.row-hidden, .swiping').count()).toBe(0);
     await page.waitForTimeout(450);
-    await page.locator(link).first().tap();
+    const job = page.locator(link).first();
+    await (engine === 'firefox' ? job.click() : job.tap());
     await page.waitForSelector('.job-actions');
     await clean();
   });

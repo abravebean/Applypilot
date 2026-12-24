@@ -353,15 +353,18 @@ const words = (q: string) => joined(q.toLowerCase()).split(/[^\p{L}\p{N}+#.]+/u)
 const HOURLY = /(?:\/|\bper )\s?hrs?\b|\d\s?hrs?\b/gi;
 /**
  * Search text, made once per job and remembered (filtering runs on every keystroke): its words with one space before
- * and after each, the title's first. `title` is where the title's end.
+ * and after each, the title's first. `title` is where the title ends, `role` where the job's name in it ends.
  */
-const HAY = new WeakMap<Job, { text: string; title: number }>();
+const HAY = new WeakMap<Job, { text: string; title: number; role: number }>();
+/** Where a title stops naming the job and starts on its team, place or shift: "Medical Assistant - Medina Office". */
+const AFTER_ROLE = /\s[-–—|]\s|[,(|:;]/;
 const haystack = (j: Job) => {
   let h = HAY.get(j);
   if (h === undefined) {
     // State names too, so "nurse dallas texas" finds "Dallas, TX".
     const title = ` ${words(j.title.replace(HOURLY, ' ')).join(' ')} `;
-    h = { title: title.length - 1, text: `${title}${words(`${j.company} ${j.location} ${j.otherPlaces.join(' ')} ${j.states.map((s) => `${s} ${STATE_NAMES[s] ?? ''}`).join(' ')}`).join(' ')} ` };
+    const role = words((j.title.split(AFTER_ROLE)[0] ?? '').replace(HOURLY, ' ')).join(' ').length + 1;
+    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${words(`${j.company} ${j.location} ${j.otherPlaces.join(' ')} ${j.states.map((s) => `${s} ${STATE_NAMES[s] ?? ''}`).join(' ')}`).join(' ')} ` };
     HAY.set(j, h);
   }
   return h;
@@ -460,26 +463,48 @@ const alsoCalled = memo((w: string): string[] | undefined => SYNONYMS[w] ?? engl
 const named = (j: Job, text: string, s: string): number => (s[0] !== '@' ? text.indexOf(` ${s}`) : j.field === 'hospitality' ? text.indexOf(` ${s.slice(1)}`) : -1);
 /** The words of a job name read as one ("warehouse worker"); null for a single word. */
 const partsOf = memo((w: string): string[] | null => (w.includes(' ') ? w.split(' ') : null));
+/**
+ * Longer words that begin with (or hold) a search word and are other work: "office" is not a security officer, "writer"
+ * not an underwriter, "intern" not internal audit. Read from the searches people make and the titles they found.
+ */
+const OTHER_WORDS: Record<string, RegExp> = {
+  account: /^accountab/, animal: /^animat/, art: /^(?!arts?$|artist)/, bar: /^(?!bars?$|barback|bartend|barista)/, care: /^career/, cat: /^(?!cats?$)/, coach: /^coachell/, data: /^datadog/, editor: /creditor|expeditor/, excel: /^excellen/, fire: /^firewall|^firebase|^firework/,
+  hospital: /^hospitalit/, host: /^hosting/, intern: /^intern(?:al|ation|et)/, lab: /^labor(?!at)|^label/, law: /^lawn/, mechanic: /mechanical/, music: /^musical/, nurse: /^nurser/, office: /officer/, plan: /^plant|^plane/, plant: /^plantation/, product: /producti/,
+  sale: /^salesforce/, sales: /^salesforce/, sap: /^(?!sap$)/, server: /^serverless/, test: /^testament/, tester: /protester/, typing: /[a-z]typing/, vet: /^veteran|^vetted|^vetting/, writer: /underwriter/, zoo: /^zoom|^zoox/,
+};
+const wordRound = (text: string, at: number) => text.slice(text.lastIndexOf(' ', at) + 1, (text.indexOf(' ', at) + 1 || text.length + 1) - 1);
+/** Where the text has the word, passing over longer words that are other work; -1 when nowhere. */
+function placeOf(text: string, w: string, needle: string): number {
+  const not = OTHER_WORDS[w];
+  let i = text.indexOf(needle);
+  // The needle may start with the space before its word.
+  if (not) while (i >= 0 && not.test(wordRound(text, i + (needle[0] === ' ' ? 1 : 0)))) i = text.indexOf(needle, i + needle.length);
+  return i;
+}
 /** The word is in the job's title, company or place (or is a short form of words there). */
 const inListing = (j: Job, w: string): boolean => {
   const { text } = haystack(j);
   // A short form is that word only ("ux" is not in "Luxury", "it" not in "Item"). Other words match from their start,
   // as they are typed; a long one also inside another ("sitter" in "Babysitter", but not "dog" in "Datadog").
-  const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : text.includes(` ${w}`) || (w.length >= 5 && text.includes(w));
+  const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : placeOf(text, w, ` ${w}`) >= 0 || (w.length >= 5 && placeOf(text, w, w) >= 0);
   return own || (alsoCalled(w)?.some((s) => named(j, text, s) >= 0) ?? false) || (partsOf(w)?.every((p) => inListing(j, p)) ?? false);
 };
-/** How well a word matches the job's title: 1 as a word of its own, less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
+/** A job's name with its words apart ("Nurse Practitioner or Physician Assistant" for "nurse assistant") is likely another job. */
+const APART = 0.5;
+/** How well a word matches the job's title: 1 as a word of its own in the job's name, 0.8 after it (its team, place or shift), less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
 const inTitle = (j: Job, w: string): number => {
-  const { text, title } = haystack(j);
-  const at = (s: string) => {
-    const i = text.indexOf(s);
-    return i >= 0 && i < title;
+  const { text, title, role } = haystack(j);
+  const from = (s: string) => {
+    const i = placeOf(text, w, s);
+    return i >= 0 && i < title ? i : Infinity;
   };
-  if (at(` ${w} `) || at(` ${w}s `) || (w.endsWith('s') && at(` ${w.slice(0, -1)} `))) return 1;
+  const at = (s: string) => from(s) < Infinity;
+  const own = Math.min(from(` ${w} `), from(` ${w}s `), w.endsWith('s') ? from(` ${w.slice(0, -1)} `) : Infinity);
+  if (own < Infinity) return own < role ? 1 : 0.8;
   if (alsoCalled(w)?.some((s) => { const i = named(j, text, s); return i >= 0 && i < title; })) return 0.6;
   if (at(` ${w}`)) return 0.4;
   const parts = partsOf(w);
-  return parts ? Math.min(...parts.map((p) => inTitle(j, p))) : at(w) ? 0.25 : 0;
+  return parts ? Math.min(APART, ...parts.map((p) => inTitle(j, p))) : at(w) ? 0.25 : 0;
 };
 
 /** For each skill, the skills that count as having it: a posting asking for a Class A CDL asks for a CDL. */
@@ -614,7 +639,7 @@ export const SYNONYMS: Record<string, string[]> = {
   np: ['nurse practitioner'], pa: ['physician assistant'], ma: ['medical assistant'], cnc: ['machinist'],
   swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer', 'devops', 'software development'],
   pm: ['product manager', 'project manager', 'program manager'], qa: ['quality assurance', 'test', 'quality'], sdet: ['test', 'quality'],
-  ux: ['user experience', 'product design'], ui: ['user interface'], hr: ['human resources', 'people'], it: ['information technology'],
+  ux: ['user experience', 'product design'], ui: ['user interface'], hr: ['human resources', 'people operations', 'people partner', 'people team', 'people business partner', 'head of people', 'people generalist', 'people manager'], it: ['information technology'],
   ml: ['machine learning'], ai: ['artificial intelligence', 'machine learning'], sre: ['site reliability'], devops: ['site reliability', 'platform engineer'],
   dba: ['database administrator'], bi: ['business intelligence'], cpa: ['accountant'], csr: ['customer service'], cdl: ['truck driver', 'cdl'],
   sales: ['account executive', 'business development'], ae: ['account executive'], bdr: ['business development'], sdr: ['sales development'],
@@ -913,8 +938,25 @@ export function spread(ranked: Ranked[]): Job[] {
   return ranked.sort(highest).map((x) => x.j);
 }
 
+/** 0: the title names the search. 1: its words are in the title in part, the company or the place. 2: only a skill the posting asks for. */
+function searchStep(j: Job, q: string): 0 | 1 | 2 {
+  if (skillsFoundBy(j, q).length) return 2;
+  const read = readQuery(q).words;
+  return read.length && read.some((w) => inTitle(j, w) >= NAMED) && read.every((w) => inTitle(j, w) >= NAMED || !inTitle(j, w)) ? 0 : 1;
+}
+/** The word itself or another name for the job, not a part of a longer word. */
+const NAMED = 0.6;
+
 export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Job[] {
   let out = [...jobs];
+  // A search asks for that job first: under every order, jobs named so come before jobs that only mention it.
+  const lead = (list: Job[]): Job[] => {
+    if (!f.q || f.exact) return list;
+    const own = employerFirst(list, f);
+    const steps: Job[][] = [[], [], [], []];
+    for (const j of list) steps[own?.(j) ? 0 : 1 + searchStep(j, f.q)]!.push(j);
+    return steps.flat();
+  };
   if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || shuffled(a, b));
   else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b) || shuffled(a, b));
   else if (f.sort === 'match' && matchOf) {
@@ -923,6 +965,7 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
   } else {
     out = spread(rank(out, f, today, matchOf));
   }
+  out = lead(out);
   // Exact title: the closest titles lead (same title, then starts with it, then holds it, shorter first);
   // the chosen sort orders jobs within each step. Stable sort keeps that order.
   // Not for Best match: there the resume score alone decides, highest first (the exact filter already narrowed the list).

@@ -1,4 +1,4 @@
-import { fieldsOf, listedSkills, quickMatch, type Match } from '../match.ts';
+import { fieldsOf, quickMatch, whyFits, type Match } from '../match.ts';
 import { MILES, NEARBY, readCities, spotOf, type CityFile } from '../near.ts';
 import { isSure, readNearMe, readPlain } from '../plain-search.ts';
 import { bigEmployer } from '../elsewhere.ts';
@@ -315,7 +315,7 @@ const askedFor = (j: Job) => (f.q && !f.exact ? skillsFoundBy(j, f.q) : []);
 
 function rowOf(j: Job, state?: TrackState): string {
   const m = profile ? matchCache.get(j.id) : undefined;
-  return rowHtml(j, day, base, m && { score: m.score, full: m.full, ...listedSkills(j, profile!) }, state, askedFor(j), 'on', foundNear(j, f));
+  return rowHtml(j, day, base, m && { score: m.score, full: m.full, why: whyFits(j, profile!, myFields) }, state, askedFor(j), 'on', foundNear(j, f));
 }
 
 function renderRows() {
@@ -1170,7 +1170,10 @@ const guideMe = () => {
   openGuide($<HTMLDialogElement>('#guide'), {
     start: f,
     fields: fieldOrder,
-    places: knownPlaces,
+    mine: profile?.titles ?? [],
+    near: profile?.near ?? '',
+    place: placeIn,
+    notFound,
     count: (g) => jobs.reduce((n, j) => n + (matches(j, g, day) ? 1 : 0), 0),
     done: (g) => {
       f = g;
@@ -1181,6 +1184,8 @@ const guideMe = () => {
       renderGroups(true);
       countEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       countEl.focus({ preventScroll: true });
+      // "Part time cashier", typed as the job, holds a filter too.
+      if (loaded && !newestIn) void plainIfBetter();
     },
   });
 };

@@ -266,7 +266,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   const count = (ats: string): SourceCounts => (report.bySource[ats] ??= { planned: 0, read: 0, notReached: 0, gone: 0, failed: 0, blockedByRobots: 0 });
 
   // Oldest-read boards first, so a run that runs out of time picks up tomorrow where it stopped.
-  const planned: Array<{ seed: Seed; prev: BoardState | null }> = [];
+  // Only the day is kept here: all the saved boards together are larger than the memory (it ran out on Dec 24, 2026).
+  const planned: Array<{ seed: Seed; lastRead: string }> = [];
   const unique = new Map(opts.seeds.map((s) => [seedKey(s), s]));
   for (const seed of unique.values()) {
     const prev = await opts.store.readBoard(seedKey(seed));
@@ -275,9 +276,9 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       continue;
     }
     if (prev?.lastRead === today) continue;
-    planned.push({ seed, prev });
+    planned.push({ seed, lastRead: prev?.lastRead ?? '' });
   }
-  planned.sort((a, b) => (a.prev?.lastRead ?? '').localeCompare(b.prev?.lastRead ?? ''));
+  planned.sort((a, b) => a.lastRead.localeCompare(b.lastRead));
   report.boardsPlanned = planned.length;
   for (const p of planned) count(p.seed.ats).planned++;
 
@@ -292,8 +293,9 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
   const excludedCompanies = new Set(opts.exclusions?.companies.map((c) => c.toLowerCase()) ?? []);
 
   const unreachableLogged = new Map<string, number>();
-  const readOne = async ({ seed, prev }: (typeof planned)[number]) => {
+  const readOne = async (seed: Seed) => {
     const key = seedKey(seed);
+    const prev = await opts.store.readBoard(key);
     const company = prev?.company ?? seed.name ?? nameFromSlug(seed.slug.split('/')[0]!);
     const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null, ...(prev?.siteId ? { siteId: prev.siteId } : {}) };
     /** A real failure of this board: counted toward its back-off. */
@@ -390,7 +392,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
             queue.length = 0;
             return;
           }
-          await readOne(next);
+          await readOne(next.seed);
         }
       });
     }),
