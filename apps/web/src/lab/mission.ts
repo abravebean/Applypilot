@@ -18,7 +18,7 @@ import { linesOf, requirementsOf } from './requirements.ts';
 export { linesOf, requirementsOf };
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
-import { atsScan, type Ats } from '../shared.ts';
+import { byYearOrHour, atsScan, type Ats } from '../shared.ts';
 import { findSkills, resumeSkillDefs, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { MIN_PRECISION, trainMatcher, type Matcher } from './calibrate.ts';
 import type { Similarity } from './embed/minilm.ts';
@@ -352,7 +352,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     }
     const scoring = toScoring(fromConfig(person.config));
     const s = scoreJob(
-      { id: job.id, title: job.title, company: job.company, locations: [job.location], states, country: siteJob.country, workplace: job.workplace, level: intake.level, yearsMin: intake.yearsMin, pay: siteJob.pay, description: job.description, url: job.url, postedAt: job.posted ? `${job.posted}T12:00:00Z` : null },
+      { id: job.id, title: job.title, company: job.company, locations: [job.location], states, country: siteJob.country, workplace: job.workplace, level: intake.level, yearsMin: intake.yearsMin, pay: byYearOrHour(siteJob.pay), description: job.description, url: job.url, postedAt: job.posted ? `${job.posted}T12:00:00Z` : null },
       scoring.profile,
       { now: new Date(`${opts.today}T12:00:00Z`), titleFits: scoring.titleFits, extraSkills: scoring.extraSkills },
     );

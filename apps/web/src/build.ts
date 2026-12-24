@@ -49,6 +49,7 @@ import {
   roleOf,
   DEGREE_KEYS,
   DEGREE_LABELS,
+  plainPay,
   type Job,
   foldRepeats,
   sortJobs,
@@ -145,7 +146,8 @@ mkdirSync(join(out, 'data'), { recursive: true });
 mkdirSync(join(out, 'd'), { recursive: true });
 // Jobs only outside the US go in their own file, loaded only when someone picks "Everywhere": the default
 // list (US + remote) downloads about a fifth less.
-const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl'), today);
+// This file's readers (the bot, the extension in the store) know pay by the year and the hour only.
+const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl').map(plainPay), today);
 writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(usIndex)); // read by Auto-Apply-Bot
 // The same jobs, smaller, for the site's pages: the newest, then the rest.
 for (const [i, file] of LIST_FILES.entries()) writeFileSync(join(out, file), JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
@@ -166,8 +168,8 @@ for (const j of indexed) {
   if (pack) pack.push(j);
   else packs.set(file, [j]);
 }
-const jobFile = (j: IndexedJob): string => {
-  const job = jobOf.get(j.id)!;
+const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
+  const job = known(jobOf.get(j.id)!);
   const typical = typicalOf(job);
   return JSON.stringify({ ...job, logo: undefined, locations: placesShown(j), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
@@ -189,7 +191,7 @@ const wantOwn = indexed
   .filter((j) => jobOf.get(j.id)!.country !== 'intl' && (OLD_EXTENSION_FILLS.has(j.ats) || isNewest(jobOf.get(j.id)!, today, newest)))
   .sort((a, b) => jobOf.get(b.id)!.posted.localeCompare(jobOf.get(a.id)!.posted));
 for (const j of wantOwn) {
-  const text = jobFile(j);
+  const text = jobFile(j, plainPay);
   if (packBytes + (ownBytes + text.length) / UPLOAD_SHRINKS > JOB_FILES_LIMIT) break;
   ownBytes += text.length;
   own++;
@@ -499,7 +501,7 @@ for (const j of staticJobs) {
     hiringOrganization: { '@type': 'Organization', name: j.company },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'USA' } } : {}),
     ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
-    ...(job.pay ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', ...((job.flags ?? 0) & FLAG.payMost ? {} : { minValue: job.pay.min }), ...((job.flags ?? 0) & FLAG.payLeast ? {} : { maxValue: job.pay.max }), unitText: job.pay.period === 'hour' ? 'HOUR' : 'YEAR' } } } : {}),
+    ...(job.pay && !['visit', 'session', 'class'].includes(job.pay.period) ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', ...((job.flags ?? 0) & FLAG.payMost ? {} : { minValue: job.pay.min }), ...((job.flags ?? 0) & FLAG.payLeast ? {} : { maxValue: job.pay.max }), unitText: { hour: 'HOUR', year: 'YEAR', week: 'WEEK', month: 'MONTH', day: 'DAY' }[job.pay.period as 'hour'] } } } : {}),
     ...(types.length ? { employmentType: types } : {}),
     directApply: false,
   };

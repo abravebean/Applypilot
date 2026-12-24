@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { FLAG, locationLabel } from '../src/shared.ts';
+import { decodeIndex, encodeIndex, FLAG, locationLabel, plainPay, yearlyPay } from '../src/shared.ts';
 import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
@@ -44,6 +44,21 @@ describe('reading postings for the build', () => {
     expect(flags('Earn up to $100 per hour!')).toBe(FLAG.payMost);
     expect(flags('Pay starts at $22 per hour.')).toBe(FLAG.payLeast);
     expect(flags('Pay: $22 per hour.')).toBe(0);
+  });
+  it('reads pay with no dollar sign on a US job, and pay by the week, day or visit', () => {
+    const pay = (description: string, locations = ['Austin, TX']) => toJob({ ...raw(1), title: 'Driver', pay: null, description, locations } as IndexedJob, '2026-12-20').pay;
+    expect(pay('Compensation: 80k-100k')).toEqual({ min: 80_000, max: 100_000, period: 'year' });
+    expect(pay('Compensation: 80k-100k', ['Toronto, Canada'])).toBeNull();
+    expect(pay('Pay: $1,400 - $1,800 per week')).toEqual({ min: 1400, max: 1800, period: 'week' });
+    expect(pay('Pay: $25 an hour, about $1,000 per week')).toEqual({ min: 25, max: 25, period: 'hour' });
+  });
+  it('keeps every way to be paid in the list file, and only years and hours for older readers', () => {
+    for (const period of ['year', 'hour', 'week', 'month', 'day', 'visit', 'session', 'class'] as const) {
+      const j = { ...toJob(raw(1) as IndexedJob, '2026-12-20'), pay: { min: 900, max: 950, period } };
+      expect(decodeIndex(encodeIndex([j], '2026-12-20'))[0]!.pay).toEqual(j.pay);
+      expect(plainPay(j).pay).toEqual(period === 'year' || period === 'hour' ? j.pay : null);
+      expect(yearlyPay(j.pay)).toBe({ year: 950, hour: 950 * 2080, week: 950 * 52, month: 950 * 12 }[period as 'year'] ?? 0);
+    }
   });
   it('marks a job that waits for a contract, pays only commission, or is for an independent contractor', () => {
     const flags = (description: string) => (toJob({ ...raw(1), title: 'Sales Associate', description } as IndexedJob, '2026-12-20').flags ?? 0) & (FLAG.ifWon | FLAG.commission | FLAG.contract);

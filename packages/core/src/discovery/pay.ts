@@ -156,6 +156,30 @@ export function parsePay(text: string): Pay | null {
   return pick(RANGE, false) ?? pick(SINGLE, true) ?? pick(RANGE, false, true) ?? pick(SINGLE, true, true);
 }
 
+/** What a posting calls pay, right before a number that has no sign: "Compensation: 80k-100k", "The salary range is 170,000 - 200,000". */
+const PAY_NAME = String.raw`(?:^|(?<=[\s\-•*(|]))(?:(?:annual|base|starting|hourly|target|expected|total)\s+){0,2}(?:compensation|salary|pay|wages?|(?:hourly|pay)\s+rate)(?:\s+(?:range|rate|scale))?(?:\s+(?:for|of)\s+this\s+(?:role|position|job))?(?:\s*:|\s+(?:is|of|range\s+is))\s*(?:(?:from|between|around|approximately)\s+)?`;
+const BARE_K = String.raw`\d{2,3}(?:\.\d)?\s?k?\s*(?:-|–|—|to|and)\s*\d{2,3}(?:\.\d)?\s?k\b|\d{2,3}(?:\.\d)?\s?k\b`;
+const BARE_FULL = String.raw`\d{2,3},\d{3}(?:\.\d\d)?(?:\s*(?:-|–|—|to|and)\s*\d{2,3},\d{3}(?:\.\d\d)?)?|\d{5,6}(?:\s*(?:-|–|—|to)\s*\d{5,6})?`;
+const BARE_HOUR = String.raw`\d{2}\.\d{2}(?:\s*(?:-|–|—|to|and)\s*\d{2}\.\d{2})?|\d{2}(?:\s*(?:-|–|—|to|and)\s*\d{2})?(?=\s*(?:USD\s*)?(?:\/\s?|per\s+|an\s+)?(?:hr|hour|hourly|hrly)\b)`;
+/** Not US pay by the year or the hour: another currency, a share, days, a month. */
+const BARE_OTHER = String.raw`(?!\s*(?:%|(?:-|–|—|to)\s*\d|[€£¥₹]|zł|\+?\s*(?:PLN|EUR|GBP|CAD|AUD|NZD|INR|PHP|MXN|SGD|HKD|CHF|SEK|NOK|DKK|CZK|HUF|RON|AED|SAR|ZAR|BRL|JPY|TRY|ILS)\b|(?:per|a|\/)\s*(?:day|week|month|visit|mo\b|wk\b)|(?:monthly|weekly|daily|bi-?weekly)|(?:days?|people|years?|weeks?|months?|percent|accounts|points)\b)|[\d,.]*\d)`;
+const BARE_PAY = new RegExp(`(${PAY_NAME})(${BARE_K}|${BARE_FULL}|${BARE_HOUR})${BARE_OTHER}`, 'gim');
+
+/**
+ * Pay written with no dollar sign, right after the word for it. Only for a job in the US, where a number called the
+ * salary is in dollars; anywhere else the currency would be a guess.
+ */
+export function payWithoutSign(text: string): Pay | null {
+  if (!/\b(?:compensation|salary|pay|wages?|rate)\b/i.test(text)) return null;
+  for (const m of text.matchAll(BARE_PAY)) {
+    const said = m[2]!.replace(/(\d)\s+k\b/gi, '$1k').replace(/\d[\d,.]*/g, (n) => `$${n}`);
+    const hourly = /^\$\d{2}(?:\.\d{2})?(?![\d,.k])/i.test(said) && !/k\b/i.test(said);
+    const pay = parsePay(`${hourly ? 'Hourly pay' : 'Salary'}: ${said}${hourly ? ' per hour' : ''}`);
+    if (pay) return pay;
+  }
+  return null;
+}
+
 /** "Earn up to $100 per hour", "as much as $80k": the most it can be. */
 const CEILING = /\b(?:up\s+to|as\s+(?:much|high)\s+as|max(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?)\s*:?\s*$/i;
 /** "Starting at $22", "minimum salary: $28,480", "$20+ per hour", "$60,000 and up": the least. */

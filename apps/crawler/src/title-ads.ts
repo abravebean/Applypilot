@@ -60,7 +60,7 @@ export function withoutAds(title: string): string {
   return t !== title && namesJob(t) ? t : title;
 }
 
-const RATE = String.raw`(?:(?:up to|from|starting(?: at)?|earn|pay(?:s|ing)?|make|avg\.?|average)\s*:?\s*)*\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?\+?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?k?\+?)?\s*(?:(?:\/|per|an?)?\s*(?:hr|hour|h|yr|year|week|wk)\b\.?|hourly(?:\s+rate)?|annually|salary)?(?:\s*(?:doe|\+\s*tips|plus tips|base))?`;
+const RATE = String.raw`(?:(?:up to|from|starting(?: at)?|earn|pay(?:s|ing)?|make|avg\.?|average)\s*:?\s*)*\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?\+?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?\s?k?\+?)?\s*(?:(?:\/|per|an?)?\s*(?:hr|hour|h|yr|year|week|wk|month|day|visit|session|class)\b\.?|hourly(?:\s+rate)?|annually|salary)?(?:\s*(?:doe|\+\s*tips|plus tips|base))?`;
 const ONLY_RATE = new RegExp(String.raw`^[\s!*]*${RATE}[\s!*]*$`, 'i');
 const RATE_AT_END = new RegExp(String.raw`(?<=[\p{L})])\s+${RATE}[\s!*]*$`, 'iu');
 
