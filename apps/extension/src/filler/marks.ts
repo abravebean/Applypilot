@@ -1,4 +1,5 @@
 import type { ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import type { Typo } from '@applypilot/core/apply/spelling.ts';
 
 /**
  * The colored outlines on a form's questions, and the small tag on each that says the same in words (colors alone
@@ -23,6 +24,8 @@ export interface Mark {
   value?: string;
   /** The answer the person said is right. */
   okayed?: string;
+  /** Likely spelling mistakes in the answer `of`. */
+  spelling?: { of: string; typos: Typo[] };
 }
 
 const MARK = 'data-applypilot-mark';

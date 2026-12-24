@@ -2,6 +2,7 @@
 import { COMMON_QUESTIONS, contactAnswers, MAX_ANSWER_LENGTH, MAX_ANSWERS, MAX_QUESTION_LENGTH, sameQuestion, withAnswer } from '../answers.ts';
 import { esc } from '../shared.ts';
 import { copyFrom } from './copy.ts';
+import { mountStory } from './story.ts';
 import { boot, getAnswers, getResume, setAnswers } from './local.ts';
 
 const { base } = boot();
@@ -32,6 +33,7 @@ function draw() {
   }`;
 }
 
+const stories = document.getElementById('story-root')!;
 const status = document.getElementById('answers-status')!;
 let quiet = 0;
 function save(q: string, a: string): boolean {
@@ -79,5 +81,7 @@ root.addEventListener('submit', (e) => {
 // Changed in another tab: show it, unless something is being typed here.
 window.addEventListener('storage', () => {
   if (!root.contains(document.activeElement)) draw();
+  if (!stories.contains(document.activeElement)) mountStory(stories, base);
 });
 draw();
+mountStory(stories, base);
