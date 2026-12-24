@@ -413,6 +413,7 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <div class="results-head"><p id="count" aria-live="polite" tabindex="-1"><strong>${fmt(usJobs)}</strong> roles</p>
 <button type="button" class="btn ghost sm" id="show-filters">Filters</button><label class="sort">Sort <select id="sort" name="sort"><option value="rel">Relevant</option><option value="new">Newest</option><option value="pay">Highest pay</option></select></label></div>
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
+<p class="pay-note small" id="pay-note" hidden></p>
 <p class="swipe-tip small" id="swipe-tip" hidden>Swipe a job right to save it, left to hide it. <button type="button" class="linkish">Got it</button></p>
 <ol class="rows" id="rows">${firstRows}</ol>
 <p class="showing muted" id="showing">Showing 1 to ${Math.min(50, different)} of ${fmt(different)}${different < firstList.length ? ' different jobs' : ''}</p>
@@ -609,7 +610,12 @@ write(
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
   }),
 );
-const companyRows = [...companies.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+/** The same count a company's own page shows: jobs in the US or remote, or all of them when it has none here. */
+const companiesHere = new Map(companies);
+const usCount = new Map<string, number>();
+for (const j of jobs) if (j.country !== 'intl') usCount.set(j.company, (usCount.get(j.company) ?? 0) + 1);
+for (const [name, n] of usCount) companiesHere.set(name, n);
+const companyRows = [...companiesHere.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 writeFileSync(join(out, 'data', 'companies.json'), JSON.stringify(companyRows));
 write(
   'companies',
@@ -636,7 +642,7 @@ write(
     scripts: ['assets/resume.js'],
     google: true,
     body: `<section class="wrap narrow" id="resume-app"><h1>Add my resume</h1>
-<p class="lede">Pick your resume (PDF or Word). ${NAME} reads it <strong>in this browser</strong>, ranks every job by fit, and can build a one-page resume for any job from your own lines. Nothing is uploaded: there is no account and no server that sees your resume.</p>
+<p class="lede">See the jobs that fit you first. Your resume stays <strong>in this browser</strong>: no account, no upload.</p>
 <noscript><p>Resume matching needs JavaScript.</p></noscript><div id="resume-root"></div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(GOOGLE_CLIENT_ID ? { google: GOOGLE_CLIENT_ID } : {}) })}</script>`,
   }),

@@ -1,6 +1,6 @@
 import { trackedCsv } from '../export.ts';
 import { newApplyList } from '../apply-list.ts';
-import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, type IndexFile } from '../shared.ts';
+import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
@@ -67,7 +67,7 @@ function jobLink(id: string, t: Tracked, inner: string): string {
 
 function item(id: string, t: Tracked): string {
   const next = NEXT[t.state];
-  return `<li data-li="${esc(id)}">${jobLink(id, t, `<strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(t.job.location)}</span>` : ''}`)}
+  return `<li data-li="${esc(id)}">${jobLink(id, t, `<strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(shortPlace(t.job.location))}</span>` : ''}`)}
 <span class="muted small">${esc(when(t))}</span>
 ${t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
 ${needsFollowUp(t, day) && !t.followed && !dueStep(t, day) ? followBtn(id, t) : ''}

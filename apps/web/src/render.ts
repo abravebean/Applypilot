@@ -51,7 +51,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
 <span class="c-loc">${esc(locationLabel(j, near?.place))}${near && near.miles >= 1 ? ` <span class="away">${Math.round(near.miles)} mi away</span>` : ''}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>
 ${jobType(j) ? `<span class="c-type">${jobType(j)}</span>` : ''}
 <span class="c-pay">${pay ? esc(pay) : '<span class="none">—</span>'}</span>
-<span class="c-posted">${postedLabel(j.posted, today)}${badge}</span>
+<span class="c-posted${j.posted ? '' : ' undated'}">${postedLabel(j.posted, today)}${badge}</span>
 </a>${acts}</li>`;
 }
 

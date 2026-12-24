@@ -115,7 +115,7 @@ a:hover { color: var(--accent-ink); }
 .foot nav a { padding: 3px 0; }
 
 .company-list { list-style: none; padding: 0; columns: 3 260px; gap: 24px; }
-.company-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); break-inside: avoid; min-width: 0; }
+.company-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); break-inside: avoid; min-width: 0; }
 .company-list a { display: flex; gap: 10px; align-items: center; text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
 .company-list .logo { width: 26px; height: 26px; font-size: 10px; }
 .company-list .n { font: 12px var(--mono); color: var(--ink-3); }
@@ -139,7 +139,7 @@ a:hover { color: var(--accent-ink); }
 .facts dt { color: var(--ink-3); } .facts dd { margin: 0; }
 .match-box, .card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 16px; margin-bottom: 16px; }
 .match-box h2 { font-size: 16px; margin: 0 0 8px; }
-.tag { display: inline-block; font: 12px var(--mono); padding: 2px 6px; border-radius: 5px; background: var(--line); margin: 2px 0; border: 0; color: var(--ink); }
+.tag { display: inline-block; font: 13px var(--sans); padding: 2px 7px; border-radius: 5px; background: var(--line); margin: 2px 0; border: 0; color: var(--ink); }
 .tag.ok { background: var(--ok-soft); color: var(--ok); }
 .tag.removable { cursor: pointer; } .tag.removable:hover { background: var(--accent-soft); }
 
@@ -285,6 +285,8 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 #guide-open { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
 #guide-open:hover { background: var(--accent); color: #fff; }
 #count:focus { outline: none; }
+#count { scroll-margin-top: 124px; }
+.pay-note { margin: 0 0 8px; color: var(--ink-2); }
 #guide { border: 0; border-radius: 20px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); box-shadow: 0 8px 32px rgba(17,24,39,.2); color: var(--ink); background: var(--surface); }
 #guide::backdrop { background: rgba(17,24,39,.45); }
 .guide { padding: 22px 24px 20px; }
@@ -389,7 +391,7 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .ring .rt { fill: none; stroke: var(--ll); stroke-width: 9; } .ring .rv { fill: none; stroke: var(--lv); stroke-width: 9; stroke-linecap: round; }
 .big { font: 700 30px var(--sans); margin: 0; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .big small { font-size: 13px; font-weight: 500; color: var(--lt2); margin-left: 4px; letter-spacing: 0; } .big.up { color: var(--lg); }
 .chips { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font: 12px var(--mono); padding: 3px 9px; border-radius: 99px; border: 1px solid var(--ll); }
+.chip { font: 500 13px var(--sans); padding: 5px 11px; border-radius: 99px; border: 1px solid var(--ll); }
 .chip.have { background: var(--ok-soft); border-color: #6ee7b7; color: var(--ok); }
 .chip.miss.c-required { border-color: #fca5a5; color: var(--bad); }
 .gaps { margin: 10px 0 0; padding-left: 18px; color: var(--lt2); font-size: 13px; } .gaps q { display: block; color: var(--lt); font-style: italic; }
@@ -874,7 +876,7 @@ details.report summary::-webkit-details-marker { display: none; }
 .follow-box textarea { width: 100%; box-sizing: border-box; font: 14px var(--sans); padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 8px; margin: 6px 0; }
 
 /* Your resume (resume page): download, edit, and the checkup's quick fixes */
-.kit { margin: 0 0 14px; }
+.kit { width: 100%; margin: 0 0 14px; }
 .kit h2 { font-size: 18px; margin: 0 0 10px; }
 .kit #kit-note { margin: 8px 0 0; } .kit #kit-note:empty { display: none; }
 .kit-fix { font-size: 15px; margin: 14px 0 6px; }
@@ -999,7 +1001,9 @@ details.report summary::-webkit-details-marker { display: none; }
   .has-acts .row-acts { position: absolute; right: 6px; bottom: 6px; flex-direction: row; gap: 0; }
   .has-acts .row-act { min-height: 44px; }
   /* A long title takes a second line rather than losing its end. */
-  .has-acts .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* The job page says the date isn't listed; here the title needs the room. */
+  .c-posted.undated:not(:has(.mark)) { display: none; }
+  .row .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
 
 /* A job the company posts in many places: one row, and the rest on request. */

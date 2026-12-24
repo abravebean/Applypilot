@@ -181,6 +181,7 @@ function readControls(): Filters {
     quickApply: checked('quick').length > 0,
     degree: (checked('degree')[0] ?? '') as Filters['degree'],
     degreeUnknown: checked('degreeunk').length > 0,
+    ...(f.payUnknown ? { payUnknown: true } : {}),
   };
 }
 
@@ -214,7 +215,7 @@ function renderChips() {
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
   if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
-  if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+`, () => (f.payMin = 0)));
+  if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
   if (f.quickApply) chipsEl.append(chip('Quick apply', () => (f.quickApply = false)));
@@ -410,6 +411,7 @@ function apply(pushUrl: boolean) {
     folded = foldRepeats(current);
   }
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' · <span class="ranked">best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' · <span class="ranked">ranked for your resume</span>' : ''}`;
+  renderPayNote();
   renderChips();
   countsSoon();
   renderGroups(!pushUrl);
@@ -434,6 +436,19 @@ function searchName() {
   const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
+/** A minimum pay leaves out jobs that don't say what they pay, which is about half of them: say how many, and offer them. */
+const payNoteEl = $<HTMLElement>('#pay-note');
+function renderPayNote() {
+  const unsaid = f.payMin && !f.payUnknown ? jobsMatching(jobs, { ...f, payMin: 0 }, day).filter((j) => !j.pay).length : 0;
+  payNoteEl.hidden = !unsaid;
+  payNoteEl.innerHTML = unsaid ? `${fmt(unsaid)} more ${unsaid === 1 ? 'job doesn’t' : 'jobs don’t'} list pay. <button type="button" class="linkish">Show ${unsaid === 1 ? 'it' : 'them'} too</button>` : '';
+}
+payNoteEl.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('button')) return;
+  f.payUnknown = true;
+  apply(true);
+  countEl.focus({ preventScroll: true });
+});
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
 const searchesEl = $<HTMLElement>('#searches');
 function renderSearches() {

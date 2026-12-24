@@ -269,6 +269,8 @@ export interface Filters {
   degree?: '' | DegreeKey;
   /** With a degree chosen, keep jobs whose requirement can't be read (on by default; never hidden silently). */
   degreeUnknown?: boolean;
+  /** With a minimum pay chosen, keep jobs that state no pay too (off by default; the list says how many it leaves out). */
+  payUnknown?: boolean;
 }
 
 /** The choices of the minimum pay filter, in dollars a year. */
@@ -307,6 +309,7 @@ export function filtersFromQuery(search: string): Filters {
     quickApply: p.get('quick') === '1',
     degree: DEGREE_KEYS.includes(p.get('degree') as DegreeKey) ? (p.get('degree') as DegreeKey) : '',
     degreeUnknown: p.get('degreeunk') !== '0',
+    ...(p.get('payunk') === '1' ? { payUnknown: true } : {}),
   };
 }
 
@@ -326,6 +329,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.terms.length) p.set('term', f.terms.join(','));
   if (f.posted) p.set('posted', f.posted);
   if (f.payMin) p.set('pay', String(f.payMin));
+  if (f.payMin && f.payUnknown) p.set('payunk', '1');
   if (f.company) p.set('company', f.company);
   if (f.region !== 'us') p.set('region', f.region);
   if (f.visa) p.set('visa', f.visa);
@@ -742,6 +746,7 @@ export const SYNONYMS: Record<string, string[]> = {
   dba: ['database administrator'], bi: ['business intelligence'], cpa: ['accountant'], csr: ['customer service'], cdl: ['truck driver', 'cdl'],
   sales: ['account executive', 'business development'], ae: ['account executive'], bdr: ['business development'], sdr: ['sales development'],
 };
+const payOk = (j: Job, f: Filters) => !f.payMin || (j.pay ? yearlyPay(j.pay) >= f.payMin : !!f.payUnknown);
 const postingOk = (j: Job, f: Filters) => {
   const fl = j.flags ?? 0;
   if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;
@@ -901,7 +906,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'terms' && !termOk(j, f)) return false;
   // "Past 24h" means posted today or yesterday by date; "past 3 days" within 3; "past week" within 7 days; "past month" within 30.
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
-  if (f.payMin && yearlyPay(j.pay) < f.payMin) return false;
+  if (!payOk(j, f)) return false;
   if (!postingOk(j, f)) return false;
   return queryOk(j, f, f.q ? readQuery(f.q).words : []);
 }
@@ -933,7 +938,7 @@ export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: 
   for (const j of jobs) {
     if (f.region === 'us' && j.country === 'intl') continue;
     if (company && j.company !== company) continue;
-    if (f.payMin && yearlyPay(j.pay) < f.payMin) continue;
+    if (!payOk(j, f)) continue;
     if (!postingOk(j, f)) continue;
     if (!queryOk(j, f, qWords)) continue;
     const age = daysAgo(j.posted, today);
@@ -1130,9 +1135,22 @@ export function jobType(j: KindFacts): string {
   return contract ? (hours && !(full && part) ? `${hours} contract` : 'Contract') : hours;
 }
 
+const STATE_CODE = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code]));
+const COUNTRY = /,\s*(united states( of america)?|usa?|u\.s\.a?\.?)$/i;
+/** "Charlotte, North Carolina, United States" as people write it: "Charlotte, NC". Anything else stays as the board wrote it. */
+export function shortPlace(text: string): string {
+  if (/[;|•]/.test(text)) return text;
+  const own = text.trim().replace(COUNTRY, '');
+  const [, city, state] = /^([^,]+),\s*([A-Za-z. ]+)$/.exec(own) ?? [];
+  const code = state && (STATE_CODE.get(state.toLowerCase()) ?? (state in STATE_NAMES ? state : undefined));
+  // "WILSONVILLE, OR" is a job system shouting; "NYC" and "DC" are names.
+  if (code) return `${/^[A-Z][A-Z .'-]{4,}$/.test(city!) ? titleCase(city!) : city}, ${code}`;
+  return STATE_CODE.has(own.toLowerCase()) ? own : text;
+}
+
 export function locationLabel(j: Job, here = ''): string {
   // Found by another of its places: lead with that one, or "Austin, TX +1" looks wrong in a search near Dallas.
-  const where = (here !== j.place && here) || j.location || (j.workplace === 'remote' ? 'Remote' : 'Location not listed');
+  const where = (here !== j.place && here) || shortPlace(j.location) || (j.workplace === 'remote' ? 'Remote' : 'Location not listed');
   return j.moreLocations ? `${where} +${j.moreLocations}` : where;
 }
 
