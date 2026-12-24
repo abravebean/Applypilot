@@ -13,6 +13,48 @@ export function needsFollowUp(t: { state: string; day: string }, today: string):
   return t.state === 'applied' && daysSince(t.day, today) >= FOLLOW_UP_DAYS;
 }
 
+/** After a month without a reply the reminder stops, so old applications don't pile up in "To do now". */
+export const FOLLOW_UP_UNTIL = 30;
+
+interface Step {
+  state: string;
+  day: string;
+  followed?: string;
+  next?: string;
+}
+
+const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The next thing to do for a job, and when: the date the person set, or else one follow-up a week after applying.
+ * Null when there is nothing to wait for (only saved, not selected, already followed up).
+ */
+export function nextStep(t: Step): { on: string; kind: 'next' | 'follow' } | null {
+  if (t.state === 'closed') return null;
+  if (t.next) return { on: t.next, kind: 'next' };
+  if (t.state !== 'applied' || t.followed || Number.isNaN(Date.parse(t.day))) return null;
+  return { on: plusDays(t.day, FOLLOW_UP_DAYS), kind: 'follow' };
+}
+
+/** The next step when its day has come. */
+export function dueStep(t: Step, today: string): ReturnType<typeof nextStep> {
+  const step = nextStep(t);
+  if (!step || step.on > today) return null;
+  return step.kind === 'follow' && daysSince(t.day, today) > FOLLOW_UP_UNTIL ? null : step;
+}
+
+/** The job once its due step is done. A date they set that comes a week or more after applying was the follow-up. */
+export function stepDone<T extends Step>(t: T, today: string): T {
+  return { ...t, next: undefined, ...(needsFollowUp(t, today) ? { followed: today } : {}) };
+}
+
+/** "Dec 5", with the year when it isn't this one. */
+export function shortDay(day: string, today: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+}
+
 /** The note: their job title and company, the day they marked it applied, and their name when the site has it. */
 export function followUpNote(job: { title: string; company: string }, appliedDay: string, name: string): string {
   const when = new Date(`${appliedDay}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });

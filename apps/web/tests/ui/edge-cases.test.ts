@@ -96,7 +96,9 @@ describe('edge cases', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('#tailor').count()).toBe(0);
-    expect(await page.locator('.match-box a', { hasText: 'Add my resume' }).count()).toBe(1);
+    // The apply kit asks for it, since the older profile has no lines to build a resume from.
+    await page.click('#kit-open');
+    expect(await page.locator('#kit a', { hasText: 'Add my resume' }).count()).toBe(1);
     await page.goto(`${base()}/resume/`);
     await page.click('[data-replace]');
     await page.waitForSelector('#pdf', { state: 'attached' });

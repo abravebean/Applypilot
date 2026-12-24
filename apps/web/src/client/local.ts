@@ -2,12 +2,15 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import { readAnswers, type SavedAnswer } from '../answers.ts';
+import { readApplyList, type ApplyList } from '../apply-list.ts';
+import { dueStep } from '../follow-up.ts';
 import type { MatchProfile } from '../match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -52,7 +55,11 @@ export type TrackState = (typeof TRACK_STATES)[number];
 export interface Tracked {
   state: TrackState;
   /** Enough to show the job after it leaves the index. */
-  job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & { url?: string };
+  job: Pick<Job, 'id' | 'title' | 'company' | 'location'> & {
+    url?: string;
+    /** Typed in by the person: a job found elsewhere, with no page on this site. */
+    own?: true;
+  };
   /** yyyy-mm-dd the state was set. */
   day: string;
   /** yyyy-mm-dd they applied, kept once the job moves on to an interview, an offer or "Not selected". */
@@ -62,6 +69,8 @@ export interface Tracked {
   /** The person's own notes, and the date of their next step (yyyy-mm-dd). */
   notes?: string;
   next?: string;
+  /** yyyy-mm-dd they followed up, so My jobs stops asking. */
+  followed?: string;
 }
 
 export const getTracked = (): Record<string, Tracked> => read<Record<string, Tracked>>(KEYS.tracked) ?? {};
@@ -75,6 +84,17 @@ export function setTracked(id: string, t: Tracked | null): boolean {
 /** The last search on the jobs list (its URL query), so a return visit starts there. */
 export const getLastSearch = () => read<string>(KEYS.search);
 export const saveLastSearch = (q: string | null) => (q ? write(KEYS.search, q) : (localStorage.removeItem(KEYS.search), true));
+
+/** The page of the last search the visitor was on. Kept for the day only: tomorrow's list starts with tomorrow's jobs. */
+export const getLastPage = (day: string) => {
+  const p = read<{ day: string; page: number }>(KEYS.page);
+  return p?.day === day && Number.isInteger(p.page) && p.page > 0 ? p.page : 0;
+};
+export const saveLastPage = (day: string, page: number) => write(KEYS.page, { day, page });
+
+/** Whether the visitor knows about swiping a job on a phone: they did it, or pressed "Got it". */
+export const knowsSwipe = () => read<boolean>(KEYS.swipe) === true;
+export const setKnowsSwipe = () => write(KEYS.swipe, true);
 
 /** Whether the "Where do you want to work?" question on the jobs list was answered or dismissed, so it is asked once. */
 export const stateAsked = () => read<boolean>(KEYS.stateAsked) === true;
@@ -115,6 +135,29 @@ export interface SavedSearch {
 export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
 export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
 
+/** The usual form answers, as the person typed them (My answers page). */
+export const getAnswers = (): SavedAnswer[] => readAnswers(read(KEYS.answers));
+export const setAnswers = (a: SavedAnswer[]) => write(KEYS.answers, a);
+
+/** The saved jobs being gone through one by one: this tab only, gone when it closes. */
+const APPLY_LIST = 'ap.apply-list.v1';
+export function getApplyList(): ApplyList | null {
+  try {
+    return readApplyList(JSON.parse(sessionStorage.getItem(APPLY_LIST) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+export function setApplyList(l: ApplyList | null): boolean {
+  try {
+    if (l) sessionStorage.setItem(APPLY_LIST, JSON.stringify(l));
+    else sessionStorage.removeItem(APPLY_LIST);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Day of the last backup download, for the "back up your list" reminder. */
 export const getBackupDay = () => read<string>(KEYS.backup);
 export const setBackupDay = (d: string) => write(KEYS.backup, d);
@@ -122,7 +165,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (k !== 'backup' && k !== 'visit') out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe'].includes(k)) out[k] = read(key);
   return out;
 }
 /**
@@ -146,7 +189,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
           continue;
         }
         const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed) };
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed), followed: date(t.followed) };
         restored++;
       }
     }
@@ -156,6 +199,8 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
   if (Array.isArray(d['hiddenJobs'])) setHiddenJobs([...getHiddenJobs(), ...(d['hiddenJobs'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-z]{6,20}$/.test(x))]);
+  // Answers here now win over the backup's; it only adds the ones missing.
+  if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
   return { restored, kept };
 }
@@ -164,6 +209,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
 export function deleteEverything() {
   try {
     for (const k of Object.values(KEYS)) localStorage.removeItem(k);
+    sessionStorage.removeItem(APPLY_LIST);
   } catch {
     // Nothing stored, or storage unavailable: nothing to delete.
   }
@@ -173,11 +219,22 @@ export function deleteEverything() {
 export const getGoogle = () => read<{ name: string; email: string }>(KEYS.google);
 export const saveGoogle = (g: { name: string; email: string }) => write(KEYS.google, g);
 
+/** How many jobs have something to do now, next to "My jobs" in the menu. */
+export function showDue(day: string) {
+  const link = document.querySelector('header nav a[href$="/saved/"]');
+  if (!link) return;
+  const n = Object.values(getTracked()).filter((t) => dueStep(t, day)).length;
+  link.querySelector('.due')?.remove();
+  if (n) link.insertAdjacentHTML('beforeend', ` <span class="n due">${n}<span class="sr"> to do now</span></span>`);
+}
+
 export function boot(): { base: string; day: string; ext?: string; google?: string } {
   // The page's file is the same for everyone; someone with a resume saved here is not asked to add one.
   if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {
-    return JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
+    const b = JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
+    if (b.day) showDue(b.day);
+    return b;
   } catch {
     return { base: '/', day: new Date().toISOString().slice(0, 10) };
   }

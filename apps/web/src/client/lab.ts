@@ -912,7 +912,7 @@ async function launch(scroll: boolean) {
 // ---------------------------------------------------------------- wiring
 
 /** Saved jobs (saved, applied or anything tracked on the jobs list), newest first. */
-const savedJobs = () => Object.entries(getTracked()).sort((a, b) => b[1].day.localeCompare(a[1].day)).map(([id, t]) => ({ ...t.job, id, state: t.state }));
+const savedJobs = () => Object.entries(getTracked()).filter(([, t]) => !t.job.own).sort((a, b) => b[1].day.localeCompare(a[1].day)).map(([id, t]) => ({ ...t.job, id, state: t.state }));
 function fillSaved() {
   const list = savedJobs();
   $<HTMLSelectElement>('#lab-saved-job').innerHTML = list.map((j) => `<option value="${esc(j.id)}">${esc(j.title)} · ${esc(j.company)}</option>`).join('');

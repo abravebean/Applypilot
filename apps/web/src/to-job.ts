@@ -56,7 +56,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
-  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0);
+  const flags = postingFlags(j.description) | (j.description.trim() ? 0 : FLAG.noText) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0);
   // The board's own field wins; else the posting's words. Neither: the site says the type isn't stated.
   const type = typeFromField(raw.workType) ?? typeFromText(j.description);
   const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
@@ -81,6 +81,12 @@ export function toJob(raw: IndexedJob, day: string): Job {
     ...(flags | typeFlags ? { flags: flags | typeFlags } : {}),
   };
 }
+
+/**
+ * Job systems whose application form opens from the posting, with no account to create first. Left out: Workday and
+ * iSolved (an account), Oracle (an emailed code), and Hireology, Paylocity and SmartRecruiters (long or varying).
+ */
+const NO_ACCOUNT = new Set<IndexedJob['ats']>(['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio', 'gem', 'teamtailor', 'jazzhr']);
 
 /** Jobs handed to a worker at a time: few enough that only a small part of the postings is copied at once. */
 const BATCH = 1_000;

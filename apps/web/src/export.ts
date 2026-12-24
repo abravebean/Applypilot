@@ -28,7 +28,7 @@ export function trackedCsv(tracked: Record<string, Tracked>, siteUrl: string): s
         t.job.company,
         t.job.location,
         url === '#' ? '' : url,
-        `${siteUrl}job/?id=${encodeURIComponent(id)}`,
+        t.job.own ? '' : `${siteUrl}job/?id=${encodeURIComponent(id)}`,
         // The day they applied, kept after the job moves on: what a work-search log asks for.
         t.applied ?? (t.state === 'applied' ? t.day : ''),
       ];
