@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Express Service Technician at Cedar Auto Group</title>
+<style>
+  body { font-family: sans-serif; max-width: 640px; margin: 24px auto; }
+  .f { position: relative; margin: 14px 0; }
+  .f label, legend { display: block; font-size: 13px; }
+  input[type="text"], input[type="email"], input[type="tel"], select, textarea { width: 100%; height: 32px; }
+</style>
+</head>
+<body>
+<!-- Hireology's shape: one job's boxes lie flat under a "Work History" heading, with a City and State of the employer's
+     that carry the same words as the person's own above; the school has "Add another", the job has not. -->
+<form id="application" action="/submit" method="post">
+  <h2>Apply for Express Service Technician</h2>
+  <div class="f"><input id="first_name-0-0" type="text" placeholder=" " autocomplete="given-name"><label for="first_name-0-0">First name (required)</label></div>
+  <div class="f"><input id="last_name-0-0" type="text" placeholder=" " autocomplete="family-name"><label for="last_name-0-0">Last name (required)</label></div>
+  <div class="f"><input id="email_address-0-0" type="email" placeholder=" " autocomplete="email"><label for="email_address-0-0">Email address (required)</label></div>
+  <div class="f"><input id="home_phone-0-0" type="tel" placeholder=" " autocomplete="tel"><label for="home_phone-0-0">Phone number (required)</label></div>
+  <div class="f"><input id="city-0-0" type="text" placeholder=" " autocomplete="address-level2"><label for="city-0-0">City (required)</label></div>
+  <div class="f"><select id="state_id-0-0" autocomplete="address-level1" aria-required="true"><option value=""></option><option value="6">CO</option><option value="44">TX</option><option value="36">OH</option></select><label for="state_id-0-0">State/Province</label></div>
+  <h3>Work History</h3>
+  <div class="f"><input id="company_name-0-0" type="text" placeholder=" "><label for="company_name-0-0">Company name (required)</label></div>
+  <div class="f"><input id="location_city-0-0" type="text" placeholder=" "><label for="location_city-0-0">City (required)</label></div>
+  <div class="f"><select id="location_state_id-0-0" aria-required="true"><option value=""></option><option value="6">CO</option><option value="44">TX</option><option value="36">OH</option></select><label for="location_state_id-0-0">State</label></div>
+  <div class="f"><input id="job_title_held-0-0" type="text" placeholder=" "><label for="job_title_held-0-0">Job title held (required)</label></div>
+  <fieldset><legend>Start date</legend>
+    <select id="start_date-0-0" aria-label="Start date Month"><option value="">Month</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+    <select id="start_date-0-0-year" aria-label="Start date Year"><option value="">Year</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2017</option><option>2016</option><option>2015</option></select>
+  </fieldset>
+  <fieldset><legend>End date</legend>
+    <select id="end_date-0-0" aria-label="End date Month"><option value="">Month</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+    <select id="end_date-0-0-year" aria-label="End date Year"><option value="">Year</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2017</option><option>2016</option><option>2015</option></select>
+  </fieldset>
+  <div class="f"><input id="current-0-0" type="checkbox"><label for="current-0-0" style="display:inline">Current</label></div>
+  <h3>Education</h3>
+  <div class="f"><select id="highest_grade-0-0" aria-required="true"><option value=""></option><option>High School Diploma/GED</option><option>Associate's Degree</option><option>Bachelor's Degree</option></select><label for="highest_grade-0-0">Highest level of education completed</label></div>
+  <div class="f"><input id="institute_name-1-1" type="text" placeholder=" "><label for="institute_name-1-1">School name (required)</label></div>
+  <button type="button" id="add-school">Add another</button>
+  <h3>Other Information</h3>
+  <div class="f"><label for="legal-0-0">Do you have a legal right to work for any employer in the United States?</label><select id="legal-0-0" aria-required="true"><option value=""></option><option>Yes</option><option>No</option></select></div>
+  <button type="submit">SUBMIT YOUR APPLICATION</button>
+</form>
+<script src="_guard.js"></script>
+</body>
+</html>

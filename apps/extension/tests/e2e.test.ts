@@ -316,6 +316,29 @@ describe('extension, end to end', () => {
     await again.close();
   }, 30_000);
 
+  it('also puts back an answer to a question that came after Fill, when a choice opened it', async () => {
+    const html = `<!doctype html><title>Nurse</title><h1>Nurse</h1><form><label for="first_name">First Name *</label><input id="first_name" required><label for="last_name">Last Name *</label><input id="last_name" required>
+      <label for="bird">Favorite bird *</label><select id="bird" required><option value="">Select</option><option>Owl</option><option>Wren</option></select><div id="more"></div><button>Submit application</button></form>
+      <script>document.getElementById('bird').addEventListener('change', (e) => { document.getElementById('more').innerHTML = e.target.value === 'Wren' ? '<label for="whybird">Where did you last see a wren? *</label><textarea id="whybird" required></textarea>' : ''; });</script>`;
+    await ctx.route(/job-boards\.greenhouse\.io\/denverhealth\/jobs\/207/, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const first = await ctx.newPage();
+    await first.goto('https://job-boards.greenhouse.io/denverhealth/jobs/207');
+    await first.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await first.getByText('Ready for your review').waitFor();
+    await first.locator('#bird').press('w');
+    await first.locator('#whybird').pressSequentially('By the creek behind the clinic.');
+    await first.waitForTimeout(1400);
+    await first.close();
+    expect(JSON.stringify(await page.evaluate(() => chrome.storage.local.get('places')))).toContain('behind the clinic');
+    const again = await ctx.newPage();
+    await again.goto('https://job-boards.greenhouse.io/denverhealth/jobs/207');
+    await again.getByRole('button', { name: 'Put back my answers' }).click();
+    await again.getByText(/Put back what you typed here before/).waitFor();
+    expect(await again.inputValue('#bird')).toBe('Wren');
+    await expect.poll(() => again.inputValue('#whybird')).toBe('By the creek behind the clinic.');
+    await again.close();
+  }, 30_000);
+
   it('the Fill button comes back when the page redraws itself after load (Greenhouse\'s React pages do)', async () => {
     const redraw = `<script>setTimeout(() => { document.documentElement.innerHTML = document.documentElement.innerHTML; document.body.dataset.redrawn = '1'; }, 1500)</script>`;
     const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', redraw);

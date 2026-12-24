@@ -378,6 +378,41 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('reads no file box of a form whose tab is closed, and fills the form once it is opened (Recruitee)', async () => {
+    const page = await open('form-in-closed-tab.html', ready);
+    expect(await seen(page)).toEqual([]);
+    await page.click('#tab-apply');
+    expect(await seen(page)).toEqual(['Full name | text | required', 'Email address | email | required', 'Phone number | tel | required', 'CV or resume | file | required', 'Cover letter | file']);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.inputValue('#name')).toBe('Maria Lopez');
+    expect(await page.inputValue('#email')).not.toBe('');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
+  it('copies her last job into work history boxes that lie flat under their heading, with the city of the employer (Hireology)', async () => {
+    const moved = structuredClone(ready);
+    moved.config.master.experience[0]!.location = 'Austin, TX';
+    const page = await open('flat-work-history.html', moved);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 8000 }).toBe(1);
+    expect(await page.inputValue('#company_name-0-0')).toBe('St. Brigid Medical Center');
+    expect(await page.inputValue('#job_title_held-0-0')).toBe('Registered Nurse, Telemetry');
+    // Where she worked, not where she lives.
+    expect(await page.inputValue('#location_city-0-0')).toBe('Austin');
+    expect(await page.$eval('#location_state_id-0-0', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('TX');
+    expect(await page.inputValue('#city-0-0')).toBe('Denver');
+    expect(await page.$eval('#state_id-0-0', (e: HTMLSelectElement) => e.selectedOptions[0]!.text)).toBe('CO');
+    expect(await page.inputValue('#start_date-0-0')).toBe('June');
+    expect(await page.inputValue('#start_date-0-0-year')).toBe('2023');
+    expect(await page.isChecked('#current-0-0')).toBe(true);
+    expect(await page.inputValue('#end_date-0-0-year')).toBe('');
+    expect(await page.inputValue('#institute_name-1-1')).toBe('Community College of Denver');
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
   it('picks her "how did you hear" answer on the form, and leaves it when she chose none', async () => {
     const hear = async (howDidYouHear: string | null) => {
       const kv = memoryKV();
