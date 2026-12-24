@@ -39,6 +39,18 @@ describe('postings that are not a job to get now', () => {
     ['Controller', 'THIS IS NOT AN APPLICATION FOR A SPECIFIC JOB. Join our network.'],
     ['Project Manager', 'When a candidate is selected, their profile is activated in our talent pool for this specialty.'],
     ['Driver Application', 'Although you may not see a current opening for a driver position, we still encourage you to apply.'],
+    ['Courtesy Clerk', 'We have a passion for food. This job remains posted year-round and may not reflect current hiring needs as we seek to have a talent pool to reach out to as needs arise.'],
+    ['Kitchen Crew', 'We accept applications year-round. While we may not have an immediate opening for this specific role today, we review all applications.'],
+    ['Self Storage Managers', 'While we may not have an open position now, we are always on the lookout for talented individuals.'],
+    ['Program Support Specialist', 'GOH is recruiting in anticipation of potential future openings that are subject to final approval and funding. No guarantee of position availability can be made at this time.'],
+    ['Journeyman Electrician', "We're always hiring for upcoming utility-scale projects. Apply now and we'll reach out when a project in your region mobilizes."],
+    ['Customer Operations Support', 'We are building a pool of pre-qualified candidates so we can move quickly when a position becomes available.'],
+    ['Corinth Veterinary Clinic', "Don't see the right opening? We'd still love to hear from you. We're always looking for people who care about animals."],
+    ['Get in touch', "Interested in being a part of Twenty One Capital, but don't see a job that looks quite right? We want to hear from you!"],
+    ['Board Certified Behavior Analyst (BCBA)', 'Join Our BCBA Talent Network\nHybrid Board Certified Behavior Analyst (BCBA)'],
+    ['Principal Mechanical Engineer-PIPELINE', 'Why LeoLabs? We are building the living map of activity in space.'],
+    ['Vice President, (Financial Services) PIPELINE', ''],
+    ['Pipeline Future - Senior Manager - Digital Product Management Opportunity', ''],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
   it.each([
@@ -64,6 +76,13 @@ describe('postings that are not a job to get now', () => {
     ['Teacher', 'This is not a remote position. No current license is needed.'],
     ['Assistant Manager', 'This position is designed as a training role to prepare you for future opportunities as a Community Manager.'],
     ['Career Coach', "This position is essential to the school's reputation as a premier talent pipeline for businesses."],
+    // Said at the end of a real job, of the employer's other jobs.
+    ['Group Facilitator', "You will lead groups for adults in recovery, five days a week, at our Canton office.\nAre you interested in CommQuest, but don't see a job you are interested in right now? Send us your story."],
+    ['Manager - Food Service', 'Demonstrate forward-thinking and trend analysis to anticipate future needs and opportunities.'],
+    ['General Laborer', 'Employees may be scheduled to work overtime and be available for emergency overtime when the need arises.'],
+    ['Pipeline Technician', 'Responsible for the operation and maintenance of pipeline, measurement and compressors.'],
+    ['PIPELINE CONTROLLER', ''],
+    ['Senior Director, Portfolio & Pipeline', 'Terrana Biosciences is a cutting-edge agricultural company.'],
   ])('keeps "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(false));
 });
 

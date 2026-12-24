@@ -96,7 +96,8 @@ describe('a job abroad by its title or its employer’s name', () => {
     expect([home!.workplace, home!.location, office!.workplace]).toEqual(['remote', 'Remote', 'onsite']);
   });
   it('a job abroad that Greenhouse also files under a US office', async () => {
-    const job = (id: string, locations: string[], text = '', title = 'Product Manager') => raw(`20${id}`, locations, `${FILL} ${text}`, { title, workplace: 'remote' });
+    // Each its own opening: under one title, the copy posted for the US would be the only one kept (see below).
+    const job = (id: string, locations: string[], text = '', title = `Product Manager, Team ${id}`) => raw(`20${id}`, locations, `${FILL} ${text}`, { title, workplace: 'remote' });
     expect(
       await countries(
         job('1', ['Remote - Chile', 'US']),
@@ -169,4 +170,56 @@ describe('a title that names a city abroad', () => {
     ['Partner Manager (Dublin, CA or USA Remote)', ['Dublin, CA', 'London, UK']],
     ['Slot Attendant (Paris LV)', ['Las Vegas, NV']],
   ])('is not: %s', (title, locations) => expect(titleCityAbroad({ title, locations })).toBe(false));
+});
+
+describe('one opening posted once for each country', () => {
+  // Elastic's "Senior Product Manager" stood nine times under "United States": the copies for Portugal, Romania and Greece are
+  // filed under the US office, and their shared text speaks of people "residing in the United States" and a 401(k).
+  const SHARED = `${FILL} Benefits include a 401(k). Export rules apply to nationals residing in the United States.`;
+  const title = { title: 'Senior Product Manager' };
+  it('the copy whose own place is the US is the one shown here', async () => {
+    const jobs = await toJobs(
+      [raw('1', ['United States'], `${SHARED} Pay: $158,000 - $203,000 USD.`, title), raw('2', ['Portugal', 'United States'], `${SHARED} Pay: 71,200 - 92,400 EUR.`, title), raw('3', ['Romania', 'United States'], `${SHARED} Pay: 272,000 lei.`, title)],
+      '2026-12-23',
+    );
+    expect(jobs.map((j) => j.country)).toEqual(['us', 'intl', 'intl']);
+    expect(jobs[1]!.pay).toBeNull();
+  });
+  it('with no copy of its own for the US, a job abroad that takes people here stays', async () => {
+    expect(await countries(raw('4', ['Portugal', 'United States'], `${SHARED} Pay: $158,000 - $203,000 USD.`, title), raw('5', ['United States'], SHARED, { title: 'Staff Engineer' }))).toEqual(['mixed', 'us']);
+  });
+  it('"Georgia" among copies for other countries is the country; among states it is the state', async () => {
+    const t = { title: 'Senior Product Manager (Remote, Contract)', workplace: 'remote' as const };
+    expect(await countries(raw('8', ['Georgia', 'US'], SHARED, t), raw('9', ['Armenia', 'US'], SHARED, t), raw('10', ['Estonia', 'US'], SHARED, t), raw('11', ['Latvia', 'US'], SHARED, t))).toEqual(['intl', 'intl', 'intl', 'intl']);
+    expect(await countries(raw('12', ['Georgia', 'US'], SHARED, t), raw('13', ['Ohio', 'US'], SHARED, t), raw('14', ['Armenia', 'US'], SHARED, t), raw('15', ['Latvia', 'US'], SHARED, t))).toEqual(['us', 'us', 'intl', 'intl']);
+  });
+  it('another system’s second place is not an office', async () => {
+    expect(await countries(raw('6', ['United States'], SHARED, { ...title, ats: 'lever', board: 'lever:acme' }), raw('7', ['Portugal', 'United States'], SHARED, { ...title, ats: 'lever', board: 'lever:acme' }))).toEqual(['us', 'mixed']);
+  });
+});
+
+describe('a job abroad filed under a US office, with a US employer’s fine print', () => {
+  const FINE = `${FILL} Benefits include a 401(k). We are an E-Verify company.`;
+  const gh = (id: string, locations: string[], title: string, text = FINE) => raw(`40${id}`, locations, text, { title, workplace: 'remote' });
+  it.each([
+    [['Kouvola, Finland', 'Kouvola, Finland - DC'], 'Data Center Technician - Kouvola, Finland'],
+    [['Cairo, Egypt', 'Cairo, Egypt (US Operations)'], 'Planning Engineer'],
+    [['Remote - Canada', 'Remote - USA'], 'Senior Software Developer (R&D) - Canada'],
+    [['London, England, United Kingdom', 'Los Angeles, CA'], 'MSOC Product Support Engineer (UK)'],
+    [['Remote - EMEA', 'Remote - United States'], 'Incident Operations Commander - EMEA'],
+  ])('%j "%s" is abroad', async (locations, title) => expect(await countries(gh('1', locations, title))).toEqual(['intl']));
+  it('the text gives the job’s own place as its location', async () => {
+    expect(await countries(gh('2', ['Lesser, Poland, Krakow', 'United States'], 'Senior Software Engineer', `${FINE}\nLocation: Lesser, Poland, Krakow`))).toEqual(['intl']);
+  });
+  it('Canadian dollars beside the names of US cities are not US pay', async () => {
+    const text = `${FILL} In select locations (including Seattle WA and the San Francisco Bay Area CA), an alternate range may apply. The typical starting salary range for this role is: $154,000—$243,600 CAD`;
+    expect(await countries(gh('3', ['Canada', 'United States'], 'Principal Software Developer', text))).toEqual(['intl']);
+    expect(await countries(gh('4', ['Canada', 'United States'], 'Principal Software Developer', text.replace('CAD', 'USD')))).toEqual(['mixed']);
+  });
+  it.each([
+    // The title names the US, the job's own place holds the US town too, or nothing but the fine print speaks.
+    [['Remote - Canada', 'Remote - USA'], 'Account Executive, US or Canada'],
+    [['Mexico, San Francisco', 'San Francisco'], 'Country Manager, Mexico'],
+    [['Remote - Canada', 'San Francisco - SF9'], 'Manager II, Software Engineering'],
+  ])('%j "%s" stays', async (locations, title) => expect(await countries(gh('5', locations, title))).not.toEqual(['intl']));
 });

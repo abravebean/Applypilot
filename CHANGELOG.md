@@ -5,6 +5,10 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **Fill, work history from your resume on more forms**: where a form asks for your last job in plain boxes under "Work History" (Hireology), Fill now copies the company, title, dates and the employer's city from your resume. Before, it left company and title empty and put your home city as the employer's. On forms that keep the application in a tab that isn't open yet (Recruitee), Fill no longer reports only the file boxes: open the tab, then press Fill.
+- **Fewer jobs that aren't in the US**: a job posted once for each country (Toronto, London, New York) now shows only its US copy, and a job in Finland, Egypt, Canada or the UK no longer slips in because the company also has a US office.
+- **Fewer postings with no job behind them**: about 320 that say themselves there is no opening right now ("we may not have an immediate opening", "join our talent pool") are out.
+- **Hybrid jobs lead with their town** ("Dearborn, MI +1") instead of "Remote +1".
+- **Cleaner titles**: no more titles that stop in the middle of a bonus ("Auto Body Repair (Night Shift) $4"), or that start with a town and ZIP code.
 - **Fill, checked on real forms**: Fill was tried on 28 real application forms on 14 job systems (nothing was sent). On Hireology an answer could land in the wrong box ("Yes" as the school's name); Fill now waits for the page after each choice and answers the questions a choice brings up. On some Lever forms the race question could get its first choice instead of "Decline"; each choice is now read by its own label. The Fill button no longer hides under a page's chat bubble or footer bar, and boxes meant to trap robots are never listed.
 - **Assistants get assistant jobs**: a medical assistant no longer sees "Medical Planner" or "Medical Scribe" as their own job, nor a dental assistant "Dental Hygienist".
 - **Quick start tells you sooner**: type a job we have none of and it says so on the first question. "Work from home" now shows its real count instead of 0.

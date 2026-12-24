@@ -46,10 +46,12 @@ export const paidAbroad = (title: string, locations: readonly string[], text: st
   OTHER_MONEY.test(text) && !namesUs(title) && !STATE.test(title) && !DOLLARS.test(text) && !US_WORK.test(text) && (namesPlace(locations) || !namesUs(text));
 
 const THE_US = String.raw`(?:United States|USA?\b|U\.S\.)`;
+/** "In select locations (including Seattle WA and the San Francisco Bay Area CA) ... $154,000—$243,600 CAD": Canada's dollars. */
+const NOT_THEIRS = String.raw`(?![^\n]{0,24}\b(?:CAD|AUD|NZD|SGD|MXN)\b)`;
 /** The posting itself takes people in the US: where they may live, or what it pays there. */
 const OPEN_TO_US = new RegExp(
   String.raw`\b(?:based|located|resid\w+|live|living|authori[sz]ed to work|eligible to work|candidates?|applicants?|remote(?:ly)?|position|role|hiring|anywhere)\b[^.\n]{0,50}\b(?:in|within|from|across|throughout)\s[^.\n]{0,40}\b${THE_US}` +
-    String.raw`|\$\s?\d{2,3}(?:,\d{3}|k)[^\n]{0,40}\bUSD\b|\bUSD\s?\$?\d{2}|(?:^|\W)US\$?\s?:?\s?\$\s?\d{2}|\b${THE_US}[^\n]{0,60}\$\s?\d{2,3}(?:,\d{3}|k)|\b(?:New York|California|Colorado|San Francisco|Washington|Illinois)\b[^\n]{0,80}\$\s?\d{2,3}(?:,\d{3}|k)`,
+    String.raw`|\$\s?\d{2,3}(?:,\d{3}|k)[^\n]{0,40}\bUSD\b|\bUSD\s?\$?\d{2}|(?:^|\W)US\$?\s?:?\s?\$\s?\d{2}|\b${THE_US}[^\n]{0,60}\$\s?\d{2,3}(?:,\d{3}|k)${NOT_THEIRS}|\b(?:New York|California|Colorado|San Francisco|Washington|Illinois)\b[^\n]{0,80}\$\s?\d{2,3}(?:,\d{3}|k)${NOT_THEIRS}`,
   'm',
 );
 /** "Georgia" beside "Poland" and "Ukraine" is the country, and "Remote, Oregon" is how one board writes "OR". */
@@ -64,11 +66,16 @@ const NEXT_TO_US = /\b(?:canada|ontario|quebec|toronto|mexico)\b/i;
  * "US" behind it is a job in Chile. It stays on the US list when the posting takes people here or pays in US dollars.
  */
 export function officeOnly(raw: Pick<IndexedJob, 'ats' | 'title' | 'locations' | 'description'>): boolean {
-  if (OPEN_TO_US.test(raw.description) || US_WORK.test(raw.description.replace(/\bUSD\b|US\$/g, '')) || namesUs(raw.title)) return false;
+  const own = raw.locations[0] ?? '';
   const here = raw.locations.filter((l) => countryOf([l]) === 'us');
+  const ownAbroad = raw.ats === 'greenhouse' && countryOf([own]) === 'intl' && !namesUs(raw.title);
+  // "Kouvola, Finland" with "Kouvola, Finland - DC" behind it, "Cairo, Egypt (US Operations)": the same place again, read as a US one.
+  if (ownAbroad && here.length > 0 && here.every((l) => l.toLowerCase().startsWith(own.toLowerCase()))) return true;
+  // "Senior Software Developer - Canada", "Support Engineer (UK)" or "Location: Lesser, Poland, Krakow" over a US employer's fine print.
+  if (ownAbroad && !here.some((l) => own.toLowerCase().includes(l.split(',')[0]!.trim().toLowerCase())) && (titleEndsAbroad(raw.title) || raw.description.toLowerCase().includes(`location: ${own.toLowerCase()}`))) return true;
+  if (OPEN_TO_US.test(raw.description) || US_WORK.test(raw.description.replace(/\bUSD\b|US\$/g, '')) || namesUs(raw.title)) return false;
   const elsewhere = raw.locations.filter((l) => countryOf([l]) === 'intl');
   if (elsewhere.some((l) => !NEXT_TO_US.test(l)) && here.every((l) => NOT_THE_STATE.test(l))) return true;
-  const own = raw.locations[0] ?? '';
   if (!OWN_DOLLARS.test(own) && DOLLAR_SALARY.test(raw.description)) return false;
   // "Mexico, San Francisco" with the office "San Francisco": both are the job's own.
   return raw.ats === 'greenhouse' && countryOf([own]) === 'intl' && !here.some((l) => own.toLowerCase().includes(l.split(',')[0]!.trim().toLowerCase()));
@@ -89,6 +96,11 @@ export function abroadByText(locations: readonly string[], description: string):
 const TITLE_ENDS = /(?:[-–—|,:(]\s*)([\p{L}][\p{L}.'’& ]{2,40}?)\s*\)?\s*$/u;
 const PART_OF_WORLD = /^(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)$/i;
 const ONLY_THERE = /\s+(?:only|based|applicants only|candidates only|residents|remote)$/i;
+/** The title's last piece is a country or a part of the world: "... - Canada", "... (UK)", "... - EMEA". */
+function titleEndsAbroad(title: string): boolean {
+  const where = TITLE_ENDS.exec(title)?.[1]?.trim().replace(ONLY_THERE, '').trim() ?? '';
+  return isCountry(where) || PART_OF_WORLD.test(where) || /[-–—|,(]\s*(?:UK|UAE|EU)\s*\)?\s*$/.test(title);
+}
 /** Asked only when no place says the country. A company's "EMEA" manager paid in dollars may well sit in the US; one for "Mexico" does not. */
 export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'description'>): boolean {
   if (namesUs(raw.title) || STATE.test(raw.title)) return false;
@@ -179,9 +191,31 @@ export function settleAbroad(jobs: readonly Job[], raws: readonly IndexedJob[]):
     jobs[i]!.country = 'intl';
     jobs[i]!.pay = null;
   };
+  // One opening posted once for each country it can be done from ("Portugal", "Romania", "United States"), every copy
+  // filed under the US office: the copy whose own place is the US is the one for people here.
+  const ownPlace = (raw: IndexedJob) => (raw.ats === 'greenhouse' ? countryOf(raw.locations.slice(0, 1)) : 'unknown');
+  const opening = (raw: IndexedJob) => `${raw.board}|${raw.title.trim().toLowerCase()}`;
+  const postedHere = new Set(raws.filter((r) => ownPlace(r) === 'us').map(opening));
+  // "Georgia" with copies for Armenia, Estonia and Latvia, and none for another US place, is the country.
+  const georgia = (raw: IndexedJob) => ownPlace(raw) === 'us' && /^georgia$/i.test(raw.locations[0]!.trim());
+  const georgias = new Set(raws.filter(georgia).map(opening));
+  const besideGeorgia = new Map<string, { us: number; abroad: number }>();
+  if (georgias.size)
+    for (const r of raws) {
+      if (!georgias.has(opening(r)) || georgia(r)) continue;
+      const n = besideGeorgia.get(opening(r)) ?? { us: 0, abroad: 0 };
+      if (ownPlace(r) === 'us') n.us++;
+      else if (ownPlace(r) === 'intl') n.abroad++;
+      besideGeorgia.set(opening(r), n);
+    }
   const boards = new Map<string, { us: number; abroad: number }>();
   jobs.forEach((j, i) => {
     if (j.country === 'unknown' && inOtherRegion(raws[i]!) && !worksInUs(raws[i]!.description)) abroad(i);
+    if (j.country === 'mixed' && ownPlace(raws[i]!) === 'intl' && postedHere.has(opening(raws[i]!))) abroad(i);
+    if (georgia(raws[i]!)) {
+      const beside = besideGeorgia.get(opening(raws[i]!));
+      if (beside && !beside.us && beside.abroad >= ALL_ABROAD) abroad(i);
+    }
     const board = raws[i]!.board;
     let n = boards.get(board);
     if (!n) boards.set(board, (n = { us: 0, abroad: 0 }));

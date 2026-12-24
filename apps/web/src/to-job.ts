@@ -128,6 +128,8 @@ function eachOnce(listed: string[], remote: boolean): string[] {
     const here = [...states].map((s) => `${p.text}, ${s}`);
     return !here.some((c) => towns.has(c)) && [...states].some((s) => known(p.text, s));
   });
+  // A job that is not remote is where its town is: "Dearborn, MI" before "Remote (United States)", not behind it as "+1".
+  if (!remote) out.sort((a, b) => Number(a.remote && !a.cities.length) - Number(b.remote && !b.cities.length));
   return out.length ? out.map((p) => p.text) : listed;
 }
 
@@ -194,7 +196,9 @@ function automates(raw: Pick<IndexedJob, 'title' | 'description'>): Job['field']
 
 export function toJob(crawled: IndexedJob, day: string): Job {
   // "Work From Home", "Virtual" and "Distributed" as the place, on a board that has no field for remote work.
-  const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && crawled.locations.every((l) => FROM_HOME.test(l.trim())) ? { ...crawled, workplace: 'remote' as const } : crawled;
+  // Greenhouse sends the job's own place first: "Distributed", with the sales territory's office behind it.
+  const fromHome = (l: string) => FROM_HOME.test(l.trim());
+  const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && (crawled.locations.every(fromHome) || (crawled.ats === 'greenhouse' && fromHome(crawled.locations[0]!))) ? { ...crawled, workplace: 'remote' as const } : crawled;
   const raw: IndexedJob = { ...posting, yearsMin: yearsOf(posting), ...(posting.workplace === 'remote' && handsOnPlaces(posting.title, posting.description, posting.locations) ? { workplace: 'onsite' as const } : {}) };
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
