@@ -71,6 +71,24 @@ describe('data other programs read', () => {
     expect(await fromPack(new Response('{}'), 'constructor')).toBeNull();
   });
 
+  it('when the job files outgrow what GitHub Pages takes, the old extension’s oldest files give way, never the packs', async () => {
+    const small = await buildFixtureSite('2026-12-20', { JOB_FILES_MB: '0.06' });
+    try {
+      const [all, kept] = await Promise.all([out, small].map(async (dir) => (await readdir(join(dir, 'd'))).sort()));
+      const packs = (files: string[]) => files.filter((f) => f.endsWith('.gz'));
+      const own = (files: string[]) => files.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+      expect(packs(kept!)).toEqual(packs(all!));
+      expect(own(kept!).length).toBeGreaterThan(0);
+      expect(own(kept!).length).toBeLessThan(own(all!).length);
+      const posted = new Map(decodeIndex((await json('data/index.json')) as IndexFile).map((j) => [j.id, j.posted]));
+      const oldestKept = own(kept!).map((id) => posted.get(id)!).sort()[0]!;
+      const left = own(all!).filter((id) => !kept!.includes(`${id}.json`));
+      expect(left.every((id) => posted.get(id)! <= oldestKept)).toBe(true);
+    } finally {
+      await rm(small, { recursive: true, force: true });
+    }
+  });
+
   it('list.json and list-older.json, which the site’s pages download, hold the same jobs as index.json, newest first', async () => {
     const index = (await json('data/index.json')) as IndexFile;
     const list = (await json('data/list.json')) as PackedIndex;

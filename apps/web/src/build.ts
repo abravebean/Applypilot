@@ -145,19 +145,37 @@ for (const j of indexed) {
   if (pack) pack.push(j);
   else packs.set(file, [j]);
 }
+const jobFile = (j: IndexedJob): string => {
+  const job = jobOf.get(j.id)!;
+  const typical = typicalOf(job);
+  return JSON.stringify({ ...job, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+};
+let packBytes = 0;
 for (const [file, pack] of packs) {
-  const files = pack.map((j) => {
-    const job = jobOf.get(j.id)!;
-    const typical = typicalOf(job);
-    const text = JSON.stringify({ ...job, logo: undefined, locations: j.locations.map(cleanLocation).filter(Boolean), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
-    // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
-    // fill a form on the three systems it knows. All of these go once a newer version is in the store.
-    if (job.country !== 'intl' && (OLD_EXTENSION_FILLS.has(j.ats) || isNewest(job, today, newest))) writeFileSync(join(out, 'd', `${j.id}.json`), text);
-    return `${JSON.stringify(j.id)}:${text}`;
-  });
-  writeFileSync(join(out, file), gzipSync(`{${files.join(',')}}`));
+  const gz = gzipSync(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`);
+  packBytes += gz.length;
+  writeFileSync(join(out, file), gz);
 }
-console.log(`job files: ${packs.size} packs of ${indexed.length} jobs`);
+// Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
+// fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
+// give way when the crawl grows: GitHub Pages took uploads of 1.05 GB, and a site that can't be published helps nobody.
+const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 850) * 1_000_000;
+/** How much smaller the upload makes one of these files. */
+const UPLOAD_SHRINKS = 2.2;
+let ownBytes = 0;
+let own = 0;
+const wantOwn = indexed
+  .filter((j) => jobOf.get(j.id)!.country !== 'intl' && (OLD_EXTENSION_FILLS.has(j.ats) || isNewest(jobOf.get(j.id)!, today, newest)))
+  .sort((a, b) => jobOf.get(b.id)!.posted.localeCompare(jobOf.get(a.id)!.posted));
+for (const j of wantOwn) {
+  const text = jobFile(j);
+  if (packBytes + (ownBytes + text.length) / UPLOAD_SHRINKS > JOB_FILES_LIMIT) break;
+  ownBytes += text.length;
+  own++;
+  writeFileSync(join(out, 'd', `${j.id}.json`), text);
+}
+const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
+console.log(`job files: ${packs.size} packs of ${indexed.length} jobs, ${mb(packBytes)}; ${own} of ${wantOwn.length} files for the old extension, ${mb(ownBytes)}`);
 
 // ------------------------------------------------------------------ pages
 
