@@ -1154,6 +1154,8 @@ function askState(anyway = false) {
   const msg = box.querySelector<HTMLElement>('#state-pick-msg')!;
   // The states are in the page already; the busiest cities join them now that the list is in.
   if (!askedBefore) document.getElementById('state-pick-list')!.insertAdjacentHTML('beforeend', knownPlaces.slice(0, 100).map((p) => `<option value="${esc(p)}"></option>`).join(''));
+  // The city on their resume is filled in: one tap when it is the answer.
+  if (!input.value && profile?.near) input.value = profile.near;
   box.hidden = false;
   renderNarrow();
   if (anyway) {

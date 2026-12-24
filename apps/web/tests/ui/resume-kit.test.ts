@@ -163,8 +163,8 @@ describe('your resume: quick fixes, edit, download', () => {
     expect(m.skills).toEqual([{ category: 'Skills', items: ['BLS', 'Epic', 'ACLS', 'Spanish'] }]);
     expect(m.education).toEqual([{ line: 'Associate Degree in Nursing, Dallas College' }]);
     expect(m.contact).toMatchObject({ name: 'Maria Lopez', email: 'maria@example.com', phone: '214-555-0100', location: 'Dallas, TX' });
-    // The profile follows the new job and skill, and keeps their state and the title they want.
-    expect(profile.titles).toEqual(['Volunteer', 'Registered Nurse, ICU', 'Charge Nurse']);
+    // The profile follows the new skill, and keeps their state and the titles they want. Volunteering is no job to look for.
+    expect(profile.titles).toEqual(['Registered Nurse, ICU', 'Charge Nurse']);
     expect(profile.states).toEqual(['TX']);
     expect(profile.skillItems).toContain('Spanish');
     // The new job has no dates yet, so the checkup asks for them and opens that job.

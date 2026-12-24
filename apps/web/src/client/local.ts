@@ -183,7 +183,7 @@ export function backupData() {
  * Reads a backup back. A job that has moved on here since the backup was made (a later day, or the same day and a
  * later stage) keeps what it has now: `kept` counts those. `resume: false` leaves the resume and profile saved here alone.
  */
-export function restoreBackup(data: unknown, use: { resume: boolean } = { resume: true }): { restored: number; kept: number } {
+export function restoreBackup(data: unknown, use: { resume: boolean } = { resume: true }): { restored: number; kept: number; resume: boolean } {
   if (!data || typeof data !== 'object' || (data as { app?: unknown }).app !== 'applypilot') throw new Error('This isn’t an ApplyPilot backup file.');
   let restored = 0;
   let kept = 0;
@@ -206,7 +206,8 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
     }
     write(KEYS.tracked, { ...mine, ...ok });
   }
-  if (use.resume && isStoredResume(d['resume'])) write(KEYS.resume, d['resume']);
+  const resume = use.resume && isStoredResume(d['resume']) && JSON.stringify(d['resume']) !== JSON.stringify(getResume());
+  if (resume) write(KEYS.resume, d['resume']);
   if (use.resume && d['profile'] && typeof d['profile'] === 'object') write(KEYS.profile, d['profile']);
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
   if (Array.isArray(d['hiddenJobs'])) setHiddenJobs([...getHiddenJobs(), ...(d['hiddenJobs'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-z]{6,20}$/.test(x))]);
@@ -214,7 +215,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   // Answers here now win over the backup's; it only adds the ones missing.
   if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
-  return { restored, kept };
+  return { restored, kept, resume };
 }
 
 /** "Delete my data": everything this site stored in this browser. */

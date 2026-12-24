@@ -371,8 +371,10 @@ root.addEventListener('change', async (e) => {
       // A backup can be older than what is here, so it never replaces a different resume without asking.
       const mine = getResume();
       const other = !!mine && !!data?.resume && JSON.stringify(data.resume) !== JSON.stringify(mine);
-      const { restored, kept } = restoreBackup(data, { resume: !other || confirm('This backup has a different resume from the one saved here. Use the resume from the backup?') });
-      alert(`Restored ${restored} ${restored === 1 ? 'job' : 'jobs'} from the backup.${kept ? ` ${kept} already here ${kept === 1 ? 'is' : 'are'} newer and stayed as ${kept === 1 ? 'it is' : 'they are'}.` : ''}`);
+      const { restored, kept, resume } = restoreBackup(data, { resume: !other || confirm('This backup has a different resume from the one saved here. Use the resume from the backup?') });
+      alert(`Restored ${resume ? (restored ? 'your resume and ' : 'your resume') : ''}${restored || !resume ? `${restored} ${restored === 1 ? 'job' : 'jobs'}` : ''} from the backup.${kept ? ` ${kept} already here ${kept === 1 ? 'is' : 'are'} newer and stayed as ${kept === 1 ? 'it is' : 'they are'}.` : ''}`);
+      // The page asks for a resume and hides what it needs one for: drawn again from the start, it knows theirs.
+      if (resume) return void location.reload();
     } catch (err) {
       alert(err instanceof SyntaxError ? 'That file isn’t a backup made by ApplyPilot.' : (err as Error).message);
     }

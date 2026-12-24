@@ -106,6 +106,24 @@ describe('My jobs, after applying', () => {
     await clean();
   });
 
+  it('a backup on a new device brings the resume back, says so, and searches start from its city', async () => {
+    const { page, clean } = await open(browser, '/saved/', 'phone');
+    const master = { contact: { name: 'Nina Cole', email: 'nina@example.com', phone: '', location: 'Austin, TX' }, summaries: [], skills: [], experience: [], projects: [], certifications: [], education: [{ line: 'Example College' }] };
+    const profile = { v: 1, titles: ['Nurse'], skillItems: [], skills: [], years: 1, near: 'Austin, TX', states: [], remoteOk: true };
+    const said: string[] = [];
+    page.on('dialog', (d) => said.push(d.message()));
+    await page.setInputFiles('[data-restore]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'applypilot', v: 1, resume: { v: 1, master }, profile })) });
+    await expect.poll(() => said).toEqual(['Restored your resume from the backup.']);
+    await expect.poll(() => page.locator('.top-actions a[href$="/resume/"]').textContent().catch(() => '')).toBe('My resume');
+    await page.goto(new URL('../', page.url()).href);
+    await page.waitForSelector('body[data-ready="1"]', { state: 'attached' });
+    await page.fill('#q', 'nurse');
+    await page.press('#q', 'Enter');
+    await page.waitForSelector('#state-pick:not([hidden])');
+    expect(await page.inputValue('#state-pick-in')).toBe('Austin, TX');
+    await clean();
+  });
+
   it('restoring an older backup brings back what is missing and leaves newer stages and notes alone', async () => {
     const { page, clean } = await open(browser, '/saved/');
     await page.evaluate(() =>
