@@ -1,13 +1,15 @@
+import { createHash } from 'node:crypto';
 import { HttpError, networkErrorText, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, workplaceFrom } from './classify.ts';
+import { sameJobKey } from './dedupe.ts';
 import type { Robots } from './robots.ts';
 import { hostOf, oracleList, READERS } from './sources/index.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
-import { seedKey, type BoardRead, type BoardState, type Exclusions, type IndexedJob, type Seed } from './types.ts';
+import { seedKey, type BoardRead, type BoardState, type ClosedJob, type Exclusions, type IndexedJob, type Seed } from './types.ts';
 
 export const MAX_DESCRIPTION = 8000;
 /** How much of a long posting's cut end is kept, for the lines that decide whether to apply. */
@@ -121,7 +123,7 @@ export function cleanLocation(raw: string): string {
 const hasDetail = (j: IndexedJob) => j.pageRead !== undefined;
 
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
-export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number } {
+export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number; closed: ClosedJob[] } {
   const key = seedKey(seed);
   const company = (read.company || seed.name || prev?.company || nameFromSlug(seed.slug.split('/')[0]!)).trim();
   const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
@@ -192,7 +194,47 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
   // A capped read (Workday and SmartRecruiters stop after a set number of pages) didn't reach every job:
   // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them.
   if (read.truncated) for (const old of prev?.jobs ?? []) if (!seen.has(old.id)) jobs.push(old);
-  return { company, jobs, newCount, filtered };
+  return { company, jobs, newCount, filtered, closed: noteReposts(jobs, prev, today, Boolean(read.truncated)) };
+}
+
+/** A job put up again within this many days of coming down is the same opening again. */
+export const REPOST_DAYS = 30;
+/** One board's memory of closed jobs, newest first. */
+const CLOSED_KEPT = 500;
+/** A board that puts most of its jobs up again on one night has moved or been reset: that says nothing about the jobs. */
+const RESET = { jobs: 5, share: 0.5 };
+
+const repostKey = (j: Pick<IndexedJob, 'company' | 'title' | 'locations'>) => createHash('sha256').update(sameJobKey(j)).digest('hex').slice(0, 12);
+
+/**
+ * Marks the jobs that are an earlier one put up again (same title and places, a new posting), and returns the jobs
+ * that left the board lately, to compare the next reads with. A second opening next to one still listed is no repost.
+ */
+function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string, truncated: boolean): ClosedJob[] {
+  const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
+  const now = new Set(jobs.map((j) => j.id));
+  for (const j of jobs) {
+    const times = before.get(j.id)?.reposted;
+    if (times) j.reposted = times;
+  }
+  const recent = (prev?.closed ?? []).filter((c) => !now.has(c.id) && (Date.parse(today) - Date.parse(c.lastSeen)) / DAY <= REPOST_DAYS);
+  // A read that stopped early can't tell a closed job from one it didn't reach.
+  const left = truncated ? [] : [...before.values()].filter((j) => !now.has(j.id)).map((j): ClosedJob => ({ id: j.id, key: repostKey(j), lastSeen: j.lastSeen, ...(j.reposted ? { reposted: j.reposted } : {}) }));
+  const closed = [...left, ...recent];
+  const byKey = new Map<string, ClosedJob[]>();
+  for (const c of closed) byKey.set(c.key, [...(byKey.get(c.key) ?? []), c]);
+  const again: Array<[IndexedJob, ClosedJob]> = [];
+  if (byKey.size) {
+    const fresh = jobs.filter((j) => !before.has(j.id) && j.firstSeenIsNew && j.firstSeen === today);
+    for (const j of fresh) {
+      const was = byKey.get(repostKey(j))?.shift();
+      if (was) again.push([j, was]);
+    }
+  }
+  const reset = again.length >= RESET.jobs && again.length >= before.size * RESET.share;
+  if (!reset) for (const [j, was] of again) j.reposted = (was.reposted ?? 0) + 1;
+  const used = new Set(again.map(([, was]) => was.id));
+  return closed.filter((c) => !used.has(c.id)).slice(0, CLOSED_KEPT);
 }
 
 /** The first URL a reader requests, checked against robots.txt before reading. */
@@ -297,7 +339,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     const key = seedKey(seed);
     const prev = await opts.store.readBoard(key);
     const company = prev?.company ?? seed.name ?? nameFromSlug(seed.slug.split('/')[0]!);
-    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null, ...(prev?.siteId ? { siteId: prev.siteId } : {}) };
+    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null, ...(prev?.closed?.length ? { closed: prev.closed } : {}), ...(prev?.siteId ? { siteId: prev.siteId } : {}) };
     /** A real failure of this board: counted toward its back-off. */
     const fail = async (status: number | null, message: string, dropJobs: boolean) => {
       const count = (prev?.lastError?.count ?? 0) + 1;
@@ -339,7 +381,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         allowed: async (url) => (await opts.robots.check(url)) === 'allowed',
       });
       const indexed = indexPostings(seed, read, prev, today);
-      await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs });
+      await opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
       if (read.truncated) {
         report.boardsTruncated++;
         log(`  ${key}: more jobs than the page cap; read the first ${read.postings.length}`);

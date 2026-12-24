@@ -1062,6 +1062,16 @@ export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
  */
 export const packOf = (id: string) => `d/${id.slice(-3)}.gz`;
 
+/** A company's page on the site, by the name its jobs show. */
+export const companyUrl = (base: string, name: string) => `${base}company/?name=${encodeURIComponent(name)}`;
+
+/** The file that holds a company's facts: a gzip of `{ "<name>": facts }`, a few dozen companies in each. */
+export function companyPackOf(name: string): string {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 1_000_003;
+  return `c/${(h % 1024).toString(36)}.gz`;
+}
+
 /** Can this browser unzip a job's file? (Safari from 16.4, Firefox from 113, Chrome from 80.) */
 export const canUnpack = () => typeof DecompressionStream === 'function';
 

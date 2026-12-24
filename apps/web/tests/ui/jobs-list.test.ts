@@ -336,12 +336,13 @@ describe('jobs list', () => {
     await clean();
   });
 
-  it('a company link from the companies page lists only that company', async () => {
+  it('a company from the companies page opens its page, and from there the list of only its jobs', async () => {
     const { page, clean } = await open(browser, '/companies/');
     await page.fill('#cq', 'ledger');
     const link = page.locator('#company-list li:not([hidden]) a');
     expect(await link.count()).toBe(1);
     await link.click();
+    await page.click('text=See all 4 jobs');
     expect(await listReady(page)).toBe(4); // its London job is outside the US view
     expect((await page.locator('.row-link .c-company').allTextContents()).every((c) => c === 'Ledger & Co')).toBe(true);
     await clean();

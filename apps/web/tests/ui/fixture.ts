@@ -29,7 +29,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
     ...extra,
   });
   const nurseDesc = 'About the role\nJoin our ICU team.\nRequirements:\n- Active RN license\n- BLS and ACLS\n- 2+ years ICU experience\n- Epic charting\nPay: $42 - $58 per hour';
-  const sweDesc = 'Requirements:\n- 3+ years of experience with TypeScript and React\n- SQL and PostgreSQL\nNice to have: AWS\nSalary range: $120,000 - $160,000 per year';
+  const sweDesc = 'Acme Software is a maker of scheduling tools for small clinics.\nWe have more than 1,200 employees across the country.\nRequirements:\n- 3+ years of experience with TypeScript and React\n- SQL and PostgreSQL\nNice to have: AWS\nSalary range: $120,000 - $160,000 per year';
   // Lever and Workable jobs link to the company's own board, as the crawler requires (Greenhouse links are pointed there itself).
   const onBoard = (base: string, list: Posting[]) => list.map((x) => (x.url.startsWith('https://jobs.example.com/') ? { ...x, url: `${base}/${x.sourceJobId}` } : x));
   return [
@@ -59,6 +59,8 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
         p('teach', 'Elementary School Teacher', ['Seattle, WA'], 'Requirements:\n- Bachelor\'s degree in Education required.\n- Must be a US citizen.\n- State teaching license required. Classroom management.', 9),
         p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No experience necessary. No degree required. Forklift a plus. $19 per hour', 0),
         p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year', 20),
+        // Up for months: left out of the list, counted on the company's page.
+        ...Array.from({ length: 8 }, (_, i) => p(`old${i}`, `Bookkeeper ${'ABCDEFGH'[i]}`, ['Phoenix, AZ'], 'Keep the books.', 90 + i)),
         p('intl', 'Data Analyst', ['London, United Kingdom'], 'SQL, Python, Tableau.', 7),
       ]),
     },

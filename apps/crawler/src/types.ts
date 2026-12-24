@@ -139,6 +139,17 @@ export interface IndexedJob {
   firstSeenIsNew: boolean;
   /** Last day a successful read of its board still listed it. */
   lastSeen: string;
+  /** How many times the company took this job (same title and places) down and put it up again as a new posting, as far as this index saw. */
+  reposted?: number;
+}
+
+/** A job that left its board not long ago, kept to notice when the same one is put up again. */
+export interface ClosedJob {
+  id: string;
+  /** Title and places (see repostKey). */
+  key: string;
+  lastSeen: string;
+  reposted?: number;
 }
 
 /** Everything known about one board, saved between runs. */
@@ -154,4 +165,5 @@ export interface BoardState {
   /** Last failure, kept to stop retrying dead boards every day. */
   lastError: { day: string; status: number | null; message: string; count: number } | null;
   jobs: IndexedJob[];
+  closed?: ClosedJob[];
 }

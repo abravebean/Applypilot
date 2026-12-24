@@ -1122,3 +1122,17 @@ body:not(.simple) .not-sure { display: none; }
 .top nav .n.due { display: inline; background: var(--accent); color: #fff; }
 @media (max-width: 560px) { .todo-what { flex-basis: 100%; } }
 .export { margin-top: 28px; }
+/* A company's page */
+#company { padding-bottom: 40px; }
+#company section { margin-top: 28px; }
+#company section > h2 { font-size: 20px; margin: 0 0 10px; }
+#company .facts a { overflow-wrap: anywhere; }
+.own-words { margin: 18px 0; }
+.own-words blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--accent); font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.own-words figcaption { margin: 6px 0 0 17px; font-size: 13px; color: var(--ink-2); }
+.age-flag { padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); }
+.like-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.like-list a { display: flex; gap: 12px; align-items: center; height: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--ink); }
+.like-list a:hover { border-color: var(--accent); }
+.like-list span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.like-list small { display: block; font-size: 13px; color: var(--ink-2); }
