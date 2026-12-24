@@ -104,12 +104,18 @@ export function backedOff(state: BoardState | null, today: string): boolean {
   return (Date.parse(today) - Date.parse(e.day)) / DAY < wait;
 }
 
+/** Typed where a place was asked for, and naming none: "-", "BLANK", "Any, Any (hybrid)". */
+const NOTHING = /^(?:[-–—._*]+|blank|n\/a|any|tbd|tba|none|null|undefined|unspecified|not specified)(?:\s*\((?:hybrid|remote|onsite)\))?$/i;
+
 /** "San Carlos, California, California, United States" → "San Carlos, California, United States"; trims stray spaces. */
 export function cleanLocation(raw: string): string {
+  // A TV station's name before its city: "WPMT-TV Harrisburg".
+  raw = raw.replace(/^[KW][A-Z]{2,3}(?:[- ](?:TV|AM|FM))+ (?=\p{Lu})/u, '');
   // Some boards add the map point: "Nashville, TN 37201", then "36.164952659" and "-86.77738413".
   const parts = raw.replace(/(?<![\w.])-?\d{1,3}\.\d{4,}(?![\w.])/g, '').split(',').map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const out: string[] = [];
   for (const p of parts) {
+    if (NOTHING.test(p) || (parts.length === 1 && /^(?:other|na)(?:\s*\(hybrid\))?$/i.test(p))) continue;
     const prev = out[out.length - 1];
     // A part said again anywhere ("San Mateo, California, United States, California, United States").
     if (out.some((o) => o.toLowerCase() === p.toLowerCase())) continue;

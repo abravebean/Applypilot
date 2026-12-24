@@ -73,7 +73,7 @@ export function tidyTitle(raw: string): string {
   // One star between letters is German for both genders ("Projektleiter*in").
   const signs = raw.replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
   // "Copy of": left by the job system when someone started from an older posting.
-  let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '');
+  let t = trim(signs.replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));

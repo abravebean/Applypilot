@@ -31,6 +31,7 @@ describe('tidy job titles', () => {
     ['Diesel Technician - Hiring Urgently!!!', 'Diesel Technician'],
     ['Medical Support Executive ,Telugu', 'Medical Support Executive, Telugu'],
     ['Copy of XRay Tech', 'XRay Tech'],
+    ['Technical Program Manager (Copy) (Copy) (Copy)', 'Technical Program Manager'],
     ['26-1749 Mental Health Therapist', 'Mental Health Therapist'],
     ['[Mid Level] Retail Designer 5 (18639-1)', 'Retail Designer 5'],
     ['Shift Leader 11.28.26', 'Shift Leader'],
