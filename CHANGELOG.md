@@ -5,6 +5,7 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
+- **Fill keeps fewer private answers**: questions about wages, age, health, tobacco, arrests, bankruptcy, family, faith, politics and ID numbers are never remembered, however a form words them.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
 - **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.
 - **Adding an old job to your resume** no longer puts it first in your matches; your newest work still leads.
