@@ -1,6 +1,6 @@
 import type { BotConfig } from '../config/types.ts';
 import { extraSkillsFor } from '../ranking/score.ts';
-import { bySubheading, coreRoleFor, leadWord, selectResume, trimOneBullet } from './select.ts';
+import { bySubheading, coreRoleFor, leadWord, MAX_SAME_LEAD, selectResume, spreadLeads, trimOneBullet } from './select.ts';
 import type { Bullet, TailoredResume } from './types.ts';
 import { fromMaster, validateResume, type Violation } from './validator.ts';
 
@@ -18,9 +18,11 @@ import { fromMaster, validateResume, type Violation } from './validator.ts';
 export const MAX_BULLETS_PER_ROLE = 5; // same as the bot
 
 /** A page with room to spare may show this many bullets under one job. */
-const MAX_BULLETS_FILLED = 8;
-/** A line that opens with the same word as another in its job is only used while the job shows fewer than this. */
+const MAX_BULLETS_FILLED = 10;
+/** Under a job that shows fewer lines than this, first words may repeat freely: a thin job looks worse. */
 const THIN_ROLE = 3;
+/** What a line loses for each job newer than its own. */
+const OLDER = 0.2;
 /** Lines that don't fit before the page counts as full (a shorter one may still fit after a long one didn't). */
 const MISSES = 3;
 
@@ -43,7 +45,7 @@ export interface TailorConfig {
 
 export async function tailorForJob(
   config: TailorConfig,
-  job: { title: string; descriptionText: string },
+  job: { title: string; descriptionText: string; company?: string },
   render: Render,
 ): Promise<FitResult> {
   const { master, rules } = config;
@@ -52,12 +54,15 @@ export async function tailorForJob(
   if (masterIssues.length) return { ok: false, resume: fromMaster(master), pdf: null, pages: null, violations: masterIssues };
 
   const coreRole = coreRoleFor(config.targets, master.experience.map((e) => e.title));
-  const { resume: selected, relevance, shorterSummaries } = selectResume(master, job, {
+  const { resume: selected, relevance: byLine, shorterSummaries } = selectResume(master, job, {
     maxBulletsPerRole: MAX_BULLETS_PER_ROLE,
     domainKeywords: rules.scoring.domain_keywords,
     extraSkills: extraSkillsFor(config),
     coreRole,
   });
+  // Between two lines that say as little about this job, the one from the more recent job stays or is added.
+  const relevance = new Map(byLine);
+  master.experience.forEach((e, age) => e.bullets.forEach((b) => relevance.set(`${e.id}:${b.id}`, (byLine.get(`${e.id}:${b.id}`) ?? 0) - OLDER * age)));
   let resume = selected;
   let violations = validateResume(resume, master, resumeRules);
   if (violations.length) return { ok: false, resume, pdf: null, pages: null, violations };
@@ -116,10 +121,10 @@ function nextLine(master: TailorConfig['master'], page: TailoredResume, relevanc
   for (const owner of [...master.experience, ...master.projects]) {
     const on = shown.get(owner.id);
     if (!on || on.length >= MAX_BULLETS_FILLED) continue;
-    const leads = new Set(on.map((b) => leadWord(b.text)));
+    const opens = (word: string) => on.filter((b) => leadWord(b.text) === word).length;
     for (const bullet of owner.bullets) {
       const key = `${owner.id}:${bullet.id}`;
-      if (tried.has(key) || on.some((b) => b.id === bullet.id) || (on.length >= THIN_ROLE && leads.has(leadWord(bullet.text)))) continue;
+      if (tried.has(key) || on.some((b) => b.id === bullet.id) || (on.length >= THIN_ROLE && opens(leadWord(bullet.text)) >= MAX_SAME_LEAD)) continue;
       const worth = relevance.get(key) ?? 0;
       if (!best || worth > best.worth) best = { key, owner: owner.id, bullet, worth };
     }
@@ -127,6 +132,6 @@ function nextLine(master: TailorConfig['master'], page: TailoredResume, relevanc
   if (!best) return null;
   const { key, owner, bullet } = best;
   tried.add(key);
-  const put = <T extends { id: string; bullets: Bullet[] }>(x: T): T => (x.id === owner ? { ...x, bullets: bySubheading([...x.bullets, { ...bullet }]) } : x);
+  const put = <T extends { id: string; bullets: Bullet[] }>(x: T): T => (x.id === owner ? { ...x, bullets: bySubheading(spreadLeads([...x.bullets, { ...bullet }])) } : x);
   return { ...page, experience: page.experience.map(put), projects: page.projects.map(put) };
 }

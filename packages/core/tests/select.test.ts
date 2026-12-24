@@ -121,3 +121,26 @@ describe('two jobs held now', () => {
     expect(order('Greet guests and keep the lobby tidy.')).toEqual(['Barista', 'Research Assistant', 'Analyst']);
   });
 });
+
+describe('what the posting is really about decides the lines', () => {
+  const person = (texts: string[][]): MasterResume => ({
+    contact: { name: 'Dana Reyes', location: 'Denver, CO', phone: '303-555-0100', email: 'dana@example.com' },
+    summaries: [{ id: 's', approved: true, text: 'Accountant.' }], skills: [], projects: [], certifications: [], education: [],
+    experience: texts.map((t, r) => ({ id: `r${r}`, title: 'Accountant', company: `Firm ${r}`, location: null, start: `${2022 - r * 3}-01`, end: r ? `${2024 - r * 3}-12` : 'present', bullets: t.map((text, i) => ({ id: `b${i}`, text })) })),
+  });
+  const lines = (m: MasterResume, descriptionText: string, max = 2) =>
+    selectResume(m, { title: 'Accountant', descriptionText, company: 'Acme' }, { maxBulletsPerRole: max, coreRole: () => true }).resume.experience.map((e) => e.bullets.map((b) => b.text));
+
+  it("a word in the company's story or the perks picks no line", () => {
+    const m = person([['Greeted visitors at the volunteer desk', 'Closed the books each month in NetSuite', 'Reconciled 45 accounts']]);
+    const posting = 'Acme is a volunteer platform for visitors.\nRequirements\n- NetSuite\n- Reconciled accounts each month\nBenefits\n- Paid volunteer days, visitors desk';
+    expect(lines(m, posting)[0]).not.toContain('Greeted visitors at the volunteer desk');
+  });
+
+  it('a repeated first word is allowed when only that line shows a skill the job asks for, never side by side', () => {
+    const m = person([['Processed payroll in ADP', 'Processed invoices in QuickBooks', 'Greeted visitors', 'Watered plants']]);
+    const got = lines(m, 'Requirements\n- Payroll in ADP\n- QuickBooks', 3)[0]!;
+    expect(got).toEqual(expect.arrayContaining(['Processed payroll in ADP', 'Processed invoices in QuickBooks']));
+    expect(got[1]).not.toMatch(/^Processed/);
+  });
+});

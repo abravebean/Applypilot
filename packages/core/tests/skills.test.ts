@@ -120,10 +120,10 @@ Acme Health is an equal opportunity employer and provides reasonable accommodati
     });
   });
 
-  it('without the company name the blurb still drops "Our mission ..." lines', () => {
+  it('without the company name, what comes before the first heading still counts only where it is about the job', () => {
     const asked = askedSkills('Registered Nurse', POSTING);
     expect(asked.has('machine learning')).toBe(false);
-    expect(asked.has('epic')).toBe(true); // "Acme Health is ..." is only known as a blurb with the name
+    expect(asked.has('epic')).toBe(false); // "Acme Health is ..." opens the posting; its duties and requirements have headings
   });
 
   it('the index lists the same skills the job page scores', () => {

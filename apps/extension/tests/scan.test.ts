@@ -36,8 +36,8 @@ describe('resume scan', () => {
   });
 
   it('finds single-mention terms ATS tools look for, and "js" is not read inside Node.js', () => {
-    const r = scan('', 'We are a fintech. Own uptime and SLAs for real-time payments in BigQuery. Node.js helps.', 'Engineer');
-    expect(r.missing).toEqual(expect.arrayContaining(['fintech', 'uptime', 'slas', 'real time', 'bigquery', 'node.js']));
+    const r = scan('', 'Fintech experience needed. Own uptime and SLAs for payments in BigQuery. Node.js helps.', 'Engineer');
+    expect(r.missing).toEqual(expect.arrayContaining(['fintech', 'uptime', 'slas', 'payments', 'bigquery', 'node.js']));
     expect(r.missing).not.toContain('js');
   });
 });

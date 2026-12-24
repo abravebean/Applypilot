@@ -11,15 +11,78 @@ export interface DescriptionLine {
 }
 
 const HEADER_PREFERRED =
-  /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better if|would be (great|nice)|ideally|extra credit)\b/i;
+  /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better if|(would|(’|')d) be (great|nice|awesome|a plus)|ideally|extra credit)\b|^((a |strong |big |huge )?plus|preferences|helpful(,? but not required| experience)?|(what (will |would |could |can )?|how to |how you )(make |makes |set |sets )?you (stand out|apart|even better)|(strong )?candidates may also have|strong candidates may.*|.*\bwe prefer\b.*|you (might|may) also.*)$/i;
 const PREFERRED_FACT = /^(.+?)[\s,(-]+(?:is |are |strongly |highly |but not required )*(?:preferred|desired|desirable|a plus|a bonus)\)?$/i;
 const HEADING_WORDS = /^(?:(?:job|additional|other|education(?:al)?|qualifications?|skills?|experiences?|requirements?|knowledge|abilities|attributes|background|and|or|&|\/|,)\s*)+$/i;
-const HEADER_IGNORE =
-  /^(about (?!(the |this )?(role|job|team|position|you|opportunity)\b)|company (overview|description|profile|information)|who we are|our (company|mission|culture|values|story)|benefits|perks|what we offer|compensation|pay (range|transparency)|salary|base (hourly )?pay|.*\bterms of service\b|privacy|create a job alert|equal (opportunity|employment)|eeo\b|why (join|work)|life at|diversity|accommodations?)/i;
-const HEADER_REQUIRED =
-  /^(requirements?|required|(basic|minimum|required|key|job) qualifications|qualifications|must[- ]haves?|(what )?you('|’)ll need|you need|you must have|what you bring|what we('|’)re looking for|who you are|you have|you bring|(skills|experience|education)( (and|&) (skills|experience|education|qualifications))?(\s+requirements?)?$|essential)/i;
-const HEADER_OTHER =
-  /^(responsibilities|key responsibilities|what you('|’)ll (do|be doing)|you('|’)ll be|about the (role|job|team|position)|the role|duties|day[- ]to[- ]day|overview|job (summary|description)|position summary|in this role)/i;
+/** Work that has the words of a perks heading: a payroll or HR job's own duties. */
+const RUNS_PERKS = /\b(administration|management|enrollment|analysis|operations|design|planning|accounting|processing|reporting|strategy|oversight|partnerships?)\b/i;
+const HEADER_IGNORE = new RegExp(
+  [
+    String.raw`^(about (?!(the |this |your )?(role|job|team|position|you|opportunity|work)\b)|company (overview|description|profile|information|background|summary|values)|who we are(?! (looking|seeking))|(more )?about us|our (company|mission|culture|values|story|commitment|promise|guarantee)|(our )?core values|culture\b|benefits|perks|what we offer|compensation|pay (range|transparency|rate|scale)|salary|(weekly |competitive )?pay$|base (hourly )?pay|.*\bterms of service\b|privacy|create a job alert|equal (opportunity|employment)|eeoc?\b|life (at|benefits)|diversity|accommodations?|disclaimers?\b)`,
+    // What the job gives.
+    String.raw`^((and )?(we|here(’|')s what we|what (else )?(do )?we( can| have to|(’|')ll| will)?|.{2,30}) (offers?|provides?)( \(.*| (you|the following|benefits|for (full|part)).*)?|what (you(’|')ll|you will|you can|you)( also)? (get(?! to)|gain|earn|receive|enjoy|love)\b.*|what you can expect from us|what(’|')?s in it for (you|me).*|how we support you|total rewards.*|(career|growth|advancement|promotional) (advantages|opportunities|benefits|growth).*|.*\b(benefits|perks)( (package|include|includes|of working.*|offered|available|– .*|- .*))?)$`,
+    String.raw`^(the )?(our )?.{0,30}\b(benefits (and|&) perks|perks (and|&) benefits|pay (and|&) (benefits|perks)|compensation (and|&) benefits)$`,
+    // Why they think you'd like it, and how hiring goes.
+    String.raw`^(so )?why (?!(this|the) (role|job|position)\b)|^why (this|the) (role|job|position) is (great|for you)|^what (makes|sets) (us|this|.{2,20}) (different|apart|special|unique)$`,
+    String.raw`^(what )?this role is not\b|^what this (role|job) is not|^what you(’|')ll learn|^the perks\b|^our .{2,20} love$|^our (purpose|vision)|^working (here|at )`,
+    String.raw`^(wir bieten|was wir bieten|das bieten wir|warum wir|deine benefits|(nuestros )?beneficios|(te |que )?ofrecemos|lo que ofrecemos|nous offrons|avantages)\b`,
+  ].join('|'),
+  'i',
+);
+
+const QUALITY = String.raw`(?:qualifications?|requirements?|requisites|prerequisites|skills?|skillsets?|competenc(?:y|ies)|abilities|knowledge|attributes|characteristics|traits|experiences?|education|background|certifi(?:cations?|cates?)|licen[sc]es?|licensure|registrations?|credentials|expertise|training|proficienc(?:y|ies)|must[- ]haves?|qualities)`;
+/** Words that say which skills or requirements a heading means ("Key", "Technical"), never a kind of work ("Customer experience"). */
+const WHICH = String.raw`(?:key|core|minimum|basic|required?|essential|necessary|needed|technical|professional|personal|soft|hard|functional|leadership|job|position|role|work|working|previous|prior|relevant|specific|general|other|special|computer|language|mathematical|math|reasoning|communication|physical|formal|desired|total|candidate|applicant|employment|educational?|academic|mandatory|critical|primary|knowledge|skills?|experience|education|lead|the|your|our|and|or|&|of|for|this|these|with)`;
+const HEADER_REQUIRED = new RegExp(
+  [
+    String.raw`^(requirements?|required|(basic|minimum|required|key|job) qualifications|qualifications|must[- ]haves?|what you(’|')ll need|you(’|')ll need|you need|you must (have|be)|what you bring|what we(’|')re looking for|who you are|you have|you bring|essential|minimum$)`,
+    String.raw`^(?:${WHICH}\s+)*${QUALITY}(?:[\s,/&+-]+(?:${WHICH}|${QUALITY}|requirements?|required|needed|necessary))*$`,
+    String.raw`^what (you(’|')ll|you will|you|you should|you can|will you|do you|you(’|')ll need to)\s*(need|bring|have|require|must have|possess)\b`,
+    String.raw`^what (are )?we(’|'| a)?(re)? ?(are )?(look|looking|need|require|expect|ask|value|want|will ask|seek|hope)\b`,
+    String.raw`^(who|what) (we(’|')re|we are|are we|we) (looking for|seeking|need|want)|^who (thrives|will thrive|should apply|you(’|')ll be|succeeds)|^(we(’|')re|we are) (looking for|seeking)`,
+    String.raw`^(about you|a bit about you|more about you|your (profile|background|experience|skills|qualifications|expertise|toolkit)|mindset)$|^(the |our |your )?(ideal|successful|right|perfect|strong) (candidate|applicant|person|fit)|^candidate (profile|requirements|qualifications)`,
+    String.raw`^you (are|have|bring|possess|need|must|should|might be|may be|could be|will need|will have|will bring)\b(?!.*\b(responsible|opportunity)\b)|^you(’|')(re|ve) |^you(’|')ll (thrive|bring|need|be a (great|good)|succeed|fit)|^what makes you\b|^(this|the) (role|job) (is|might be|may be) (for you|a (good|great) fit)|^(to (be successful|succeed)|what (it|does it) takes?|what should you|are you (a|the) (good|right|great)|is this you|how you(’|')ll succeed)`,
+    String.raw`^((dein|ihr|unser) (profil|anforderungsprofil)|das bringst du mit|was du mitbringst|das bringen sie mit|qualifikation(en)?|anforderungen|requisitos|perfil|tu perfil|profil recherch[ée]|votre profil|vos comp[ée]tences|compétences)\b`,
+  ].join('|'),
+  'i',
+);
+const DUTY = String.raw`(?:responsibilit(?:y|ies)|responsibilites|duties|accountabilities|functions|tasks|deliverables|objectives|priorities)`;
+/** "Essential" and "Required" name duties as often as skills. */
+const ESSENTIAL_DUTIES = new RegExp(String.raw`^(essential|required|minimum|key|core|primary)\b.{0,20}\b${DUTY}\b`, 'i');
+const HEADER_DUTIES = new RegExp(
+  [
+    String.raw`^(responsibilities|key responsibilities|duties|day[- ]to[- ]day|in this role|a (typical )?day in the life|your day[- ]to[- ]day)`,
+    String.raw`^[\w’',&/() -]{0,40}\b${DUTY}(( of the (job|role|position)| may| will)? include:?| \([^)]*\)| (and|&) [\w ]{3,30})?$`,
+    String.raw`^(here(’|')s )?(what|how|where) (you(’|')ll|you will|will you|you(’|')d|you would|you|you can) (actually |also |be |get to |make |have |spend |contribute|do\b|own\b|work\b|build\b|lead\b|drive\b|impact|help|tackle|focus|deliver|create|take on|accomplish|achieve)`,
+    String.raw`^(here(’|')s |here is )?(what )?(a|your|the) (typical )?(day|week)\b.{0,30}(look|like|as an?|include)|^(a )?typical (day|week)|^how will you\b|^your life as\b|^(you(’|')ll|you will)( be)?( doing| responsible for)?$|^you(’|')ll (be|have the opportunity|get to|own|lead|build|work)\b|^you will be\b`,
+    String.raw`^your (role|impact|mission|work|focus|job|contribution|responsibilities|tasks|(first )?.{0,12}days)\b|^the (work|impact|mission)( you.*)?$|^scope( of (work|the role|responsibilities))?$|^(your |in your |in the |the )?first .{0,12}(days|months|year)`,
+    String.raw`^what (does )?success (look|means)|^(how )?success (in this role|looks like|is measured|will be measured|metrics|measures)|^how (we(’|')ll measure success|success is measured|you(’|')ll be measured)|^(key )?performance (indicators|expectations|metrics|measures)|^(key )?(kpis|outcomes|deliverables|expectations|measures of success)$`,
+    String.raw`^(our |the |your )?(tech(nology|nical)?|current|core)? ?(stack|toolset|tools|technologies)( (we|you).*)?$|^(tools|technologies) `,
+    String.raw`^((deine|ihre|meine) (aufgaben|rolle|verantwortung)|aufgaben|das (erwartet dich|machst du)|responsabilidades|funciones|tus (funciones|responsabilidades)|(vos|tes) missions|missions)\b`,
+  ].join('|'),
+  'i',
+);
+const HEADER_SUMMARY = new RegExp(
+  [
+    String.raw`^about (the|this|your) (role|job|position|opportunity|work)|^(the|this) (role|job|position|opportunity)( .{0,20})?$|^(role|position|job|overview|description|summary|purpose|opportunity)$|^overview|^why (this|the) (role|job|position)|^job (summary|description)|^position summary`,
+    String.raw`^(general |brief |the )?(job|role|position|general|executive|internship|opportunity|assignment|project|program)? ?(summary|overview|description|purpose|objective|profile|mission|snapshot)( of (the )?(job|role|position|duties|responsibilities))?$`,
+  ].join('|'),
+  'i',
+);
+/** Facts about the opening that are not its work or its asks: where, when, how heavy, who else is there. */
+const HEADER_ASIDE = new RegExp(
+  [
+    // How hiring goes, and notices: not asks, but a visa or clearance rule can sit there, so blockers read them.
+    String.raw`^(our |the )?(hiring|interview|interviewing|application|recruitment|recruiting|selection) (process|steps|timeline|instructions)|^(how )?to apply\b|^next steps|^what happens next|^(candidate|recruitment|recruiting|applicant) .*(notice|safety|fraud|scams?|statement)|^(important |please )?note\b|^(legal|additional) (notices?|disclosures?)`,
+    String.raw`^(primary |work |job |office |our )?(locations?|address)( (and|&) (travel|schedule|hours|compensation|pay|commute).*)?$|^where you(’|')?(ll| will) (work|be)`,
+    String.raw`^(work |working |job |shift |scheduling |schedule )?(schedule|hours|shifts?|availability)( .{0,20})?$|^(available )?shifts?( available)?$`,
+    String.raw`^(typical |the )?(physical(?! therap)|mental(?! health)|environmental|work(ing)?|job)\b.{0,30}\b(demands?|conditions?|environment|setting|effort|activities)\b.*$|^((mental|environmental)( (and|&|/) physical)?|physical|pre-?employment|location|application|travel) (requirements|demands).*|^physical (?!therap|educat|security|design|assets?|inventory|science).*|^(work )?environment\b.*`,
+    String.raw`^travel\b.{0,25}$|^(ada|osha)\b|^reports? to|^(job|employment|position|contract) (type|status|title|id|code|number|class\w*|category|level|grade)$|^(flsa|exempt|department|division|company|employer|industry|start date|duration|positions? available|employee type|req(uisition)? (id|number)|title)\b.{0,15}$`,
+    String.raw`^(additional|other|more|further) (information|details|info|considerations)$|^(position|job|role|contract|engagement|program|the) details$|^details$|^other$|^(work authorization|eligibility|visa|sponsorship|ability to (commute|relocate)).{0,20}$|^(position )?highlights$`,
+    String.raw`^(about )?(the|our|your|meet the) (team|office|store|community|facility|location|department|client)$|^who you(’|')ll work with$|^(how we work|our way of working)$|^other duties( as assigned)?$`,
+  ].join('|'),
+  'i',
+);
 
 /** Where the job ad ends and the apply form, alerts or legal footer begin: nothing after it is a requirement. */
 const END_OF_POSTING =
@@ -92,63 +155,161 @@ export type AskLine = { text: string; context: Exclude<LineContext, 'ignore'> };
 const BACK_TO_THE_JOB = new RegExp(`${BLURB_HIRING.source}|\\b(requirements?|qualifications?|required|must (have|be|hold)|experience (with|in|using))\\b`, 'i');
 
 /**
- * The lines of a posting that can ask for something: what `classifyLines` keeps, a sentence at a time, without
- * the notices, the benefits and the sentences about the employer. Skills and keywords are read from these only.
+ * What a line still requires when part of it is only a plus: "CPA preferred, 2+ years GAAP, Excel" requires GAAP and
+ * Excel; "SQL required; Python a plus" requires SQL. A list that ends in "preferred" is all preferred.
+ */
+function requiredOf(text: string): string {
+  return text
+    .split(/;\s*/)
+    .map((part) => {
+      let rest = part;
+      for (let m; (m = LINE_PREFERRED.exec(rest)); ) rest = /^[^,]*,\s*(.*)$/s.exec(rest.slice(m.index + m[0].length))?.[1] ?? '';
+      return rest;
+    })
+    .filter((part) => /[A-Za-z]{2}/.test(part))
+    .join('; ');
+}
+
+/** The parts keywords are read from: the job's summary, its duties and what it requires. */
+const KEYWORD_PARTS: ReadonlySet<PostingPart> = new Set(['opening', 'summary', 'duties', 'required']);
+/** An opening sentence that is about the job, in a posting whose duties or requirements have headings of their own. */
+const OF_THE_JOB = /\b(this (role|position|job|person)|the (role|position|ideal)|as (an?|the|our)|responsible for|you(’|')?(ll| will)|looking for|seeking|hiring|to join|will (be|lead|own|support|manage|work|help|serve|provide|perform))\b/i;
+
+/**
+ * The lines of a posting that say what the job is or asks for, a sentence at a time: its summary, its duties, what
+ * it requires and, unless `keep.preferred` is false, what would be nice to have. Skills and keywords are read from
+ * these only. Left out: the company's story, benefits, pay, legal notices, how hiring goes, and facts such as the
+ * place, the schedule and the physical demands.
+ *
+ * What comes before the first heading is often the company's story. When the posting marks its duties or
+ * requirements, only the opening sentences about the job are kept; when it has no such headings, the whole text is
+ * read, less what is plainly not about the job.
  *
  * A paragraph is read in order. A notice, a benefits sentence or a sentence about the employer is dropped, and
  * so is what follows it in that paragraph, until a sentence turns back to the job ("We are looking for ...",
  * "Requirements: ..."): a paragraph about the company stays out whole, while a one-paragraph posting keeps the
  * requirement written before its pay and benefits.
- *
- * `keep.aboutEmployer` leaves the sentences about the employer in: the keyword scan wants them, since the
- * industry a company names ("We are a fintech") is a word recruiters search resumes for. A skill is not asked
- * for by being named there, so skills are read without them.
  */
-export function askLines(description: string, company = '', keep: { aboutEmployer?: boolean } = {}): AskLine[] {
+export function askLines(description: string, company = '', keep: { preferred?: boolean } = {}): AskLine[] {
+  const lines = partLines(description);
+  const has = (p: PostingPart) => lines.some((l) => l.part === p);
+  const headed = has('duties') || has('required');
+  // Its duties or its requirements are under a heading we don't know: read the lines that may be them.
+  const thin = !(has('duties') && has('required'));
   const out: AskLine[] = [];
-  for (const line of classifyLines(description)) {
-    if (line.context === 'ignore') continue;
-    const blurbs = !keep.aboutEmployer && !/^[-•*·]/.test(line.text);
+  // A posting that lists what it prefers and nothing it requires asks for those.
+  const preferredIn = keep.preferred !== false || !has('required');
+  for (const { text: said, context: known, part: under, unsure, plus } of lines) {
+    // A line that is a plus only in part is read for the rest of it.
+    const line = plus && keep.preferred === false ? requiredOf(said) : said;
+    if (!line) continue;
+    const at = plus && keep.preferred === false ? plus : under;
+    const maybe = thin && unsure && (at === 'ignore' || at === 'aside') && !LINE_PAY.test(line);
+    const part = maybe ? 'opening' : at;
+    const context = maybe && known === 'ignore' ? 'other' : known;
+    if (context === 'ignore' || !(KEYWORD_PARTS.has(part) || (part === 'preferred' && preferredIn))) continue;
+    const bullet = BULLET.test(line);
     let aside = false;
-    for (const text of sentences(line.text)) {
-      if (isBoilerplateLine(text) || (blurbs && isCompanyBlurb(text, company))) {
+    for (const text of sentences(line)) {
+      if (isBoilerplateLine(text) || (!bullet && isCompanyBlurb(text, company))) {
         aside = true;
         continue;
       }
       if (aside && !BACK_TO_THE_JOB.test(text)) continue;
+      if (part === 'opening' && (headed || maybe) && !bullet && !OF_THE_JOB.test(text) && !BACK_TO_THE_JOB.test(text)) continue;
       aside = false;
-      out.push({ text, context: line.context });
+      out.push({ text, context });
     }
   }
   return out;
 }
 
 /** What a heading line says after its label ("Required: CDL" → "CDL"); '' when the line is only a heading. */
-function afterLabel(line: string, header: LineContext): string {
+function afterLabel(line: string, header: PostingPart): string {
   const colon = line.search(/[:：]/);
   if (colon < 0 || colon === line.length - 1) return '';
   // The words before the colon must be the heading by themselves ("Bonus points for: Go"), not part of a sentence.
-  return headerContext(`${line.slice(0, colon)}:`) === header ? line.slice(colon + 1).trim() : '';
+  return headingPart(`${line.slice(0, colon)}:`) === header ? line.slice(colon + 1).trim() : '';
 }
 
-/** What kind of section a heading line starts; null when it is no heading we know. */
-export function headerContext(line: string): LineContext | null {
+/**
+ * The part of a posting a line sits in. Keywords come from the job's summary, its duties and what it requires
+ * (`KEYWORD_PARTS`); "opening" is what comes before the first heading, where the company's story and the job's own
+ * summary are often mixed.
+ */
+export type PostingPart = 'opening' | 'summary' | 'duties' | 'required' | 'preferred' | 'aside' | 'ignore';
+
+const PART_CONTEXT: Record<PostingPart, LineContext> = {
+  opening: 'other',
+  summary: 'other',
+  duties: 'other',
+  aside: 'other',
+  required: 'required',
+  preferred: 'preferred',
+  ignore: 'ignore',
+};
+/** A longer line that can only be a heading: "What success looks like in your first year". */
+const HEADING_OPENING = /^(what|who|why|how|where|about|in your|your first|here(’|')s what)\b/i;
+
+const NAMES_DUTIES = new RegExp(String.raw`\b${DUTY}\b|\bjob (summary|description)\b|\bin this role,? you\b`, 'i');
+const NAMES_ASKS = /\b(qualifications|requirements|required skills)\b/i;
+/** A heading and its first sentence that lost the line between them: "Position SummaryAcme is seeking". */
+const GLUED = /^((?:[A-Z][\w/&’'-]*,? |and |of |the |& ){0,6}(?:Summary|Overview|Description|Responsibilities|Duties|Functions|Qualifications|Requirements|Skills|Experience))(?=[A-Z][a-z’']+ )/;
+const BULLET = /^[-•*·▪●○◦]/;
+
+/**
+ * A line that starts a part of the job in words of its own: "Responsibilities of the Contract Analyst", "Candidate
+ * Qualifications (Knowledge, Skills and Other Abilities)". Read only as a whole line above a list or a paragraph.
+ */
+function looseHeading(line: string, next: string | undefined): PostingPart | null {
+  if (!next || line.length > 120 || BULLET.test(line) || /[.!;,]$/.test(line) || line.split(/\s+/).length > 14) return null;
+  if (!/^[^\p{L}]*\p{Lu}/u.test(line) || HEADER_PREFERRED.test(line) || HEADER_IGNORE.test(line) || HEADER_ASIDE.test(line) || /[:：]\s*\S/.test(line)) return null;
+  if (!BULLET.test(next) && !/[:：]$/.test(line) && next.length < line.length) return null;
+  return NAMES_DUTIES.test(line) ? 'duties' : NAMES_ASKS.test(line) ? 'required' : null;
+}
+
+/** A line that could be a heading we don't know: short, no full stop, over a list or a longer line. */
+const headingShaped = (line: string, next: string | undefined) =>
+  !!next && line.length <= 90 && !BULLET.test(line) && !/[.!;,]$/.test(line) && /^[^\p{L}]*\p{Lu}/u.test(line) && (/[:：?]$/.test(line) || BULLET.test(next) || next.length > 2 * line.length);
+
+/** What part of a posting a heading line starts; null when it is no heading we know. */
+export function headingPart(line: string): PostingPart | null {
   if (/^[-•*·]/.test(line)) return null; // bullets are never headers
   const ending = /(\.{3}|…|[:：])\s*$/; // "You’ll need to have:" / "What you’ll be doing..."
-  const bare = line.replace(ending, '').trim();
+  // An emoji or a number before a heading ("🚀 What you'll do", "2. Requirements") is not part of its words.
+  const bare = line.replace(ending, '').replace(/^(?:[^\p{L}\p{N}("“¿¡]+|\d{1,2}[.)]\s+)/u, '').trim();
   const words = bare.split(/\s+/).length;
-  const looksLikeHeader = ending.test(line) || (words <= 5 && !/[.!?]$/.test(bare));
-  if (!looksLikeHeader || bare.length > 60) return null;
-  if (HEADER_PREFERRED.test(bare)) {
+  if (!bare || bare.length > 60) return null;
+  const looksLikeHeader = ending.test(line) || (words <= 5 && !/[.!]$/.test(bare)) || (words <= 9 && HEADING_OPENING.test(bare) && !/[.!,;]/.test(bare));
+  if (!looksLikeHeader) return null;
+  const said = bare.replace(/[\s?!]+$/, '');
+  if (HEADER_PREFERRED.test(said)) {
     // "MBA preferred" and "Spanish is a plus" are lines of a plain list, not the start of a preferred section.
-    const fact = !/[:：]\s*$/.test(line) && PREFERRED_FACT.exec(bare);
+    const fact = !/[:：]\s*$/.test(line) && PREFERRED_FACT.exec(said);
     return fact && !HEADING_WORDS.test(fact[1]!) ? null : 'preferred';
   }
-  if (HEADER_IGNORE.test(bare)) return 'ignore';
-  if (HEADER_REQUIRED.test(bare)) return 'required';
-  if (HEADER_OTHER.test(bare)) return 'other';
-  if (/\b(qualifications|requirements)$/i.test(bare)) return 'required'; // "Lead teacher qualifications"
+  if (HEADER_IGNORE.test(said) && !RUNS_PERKS.test(said)) return 'ignore';
+  if (HEADER_ASIDE.test(said)) return 'aside';
+  if (ESSENTIAL_DUTIES.test(said)) return 'duties';
+  if (HEADER_REQUIRED.test(said)) return 'required';
+  if (HEADER_DUTIES.test(said)) return 'duties';
+  if (HEADER_SUMMARY.test(said)) return 'summary';
+  if (/\b(qualifications|requirements)$/i.test(said)) return 'required'; // "Lead teacher qualifications"
   return null;
+}
+
+/** The part a long line opens with a label for ("JOB SUMMARY: Assist students with ..."); only parts of the job. */
+function labelPart(line: string): PostingPart | null {
+  const colon = line.search(/[:：]/);
+  if (colon < 4 || colon > 60 || colon === line.length - 1 || /[.!?]\s/.test(line.slice(0, colon))) return null;
+  const part = headingPart(line.slice(0, colon + 1));
+  return part === 'aside' || part === 'ignore' ? null : part;
+}
+
+/** What kind of section a heading line starts; null when it is no heading we know, or only a fact about the opening. */
+export function headerContext(line: string): LineContext | null {
+  const part = headingPart(line);
+  return part === null || part === 'aside' ? null : PART_CONTEXT[part];
 }
 
 /**
@@ -164,43 +325,76 @@ export function sentences(text: string): string[] {
     .filter(Boolean);
 }
 
+interface PartLine extends DescriptionLine {
+  part: PostingPart;
+  /** Under a heading we don't know, after a part that isn't about the job: it may be about the job again. */
+  unsure?: boolean;
+  /** A line that says itself that it (or some of it) is only a plus: the part it sits in. */
+  plus?: PostingPart;
+}
+
 export function classifyLines(description: string): DescriptionLine[] {
-  const out: DescriptionLine[] = [];
+  return partLines(description).map(({ text, context }) => ({ text, context }));
+}
+
+function partLines(description: string): PartLine[] {
+  const out: PartLine[] = [];
+  let part: PostingPart = 'opening';
+  // The context a line has for the other readers (blockers, years): a fact about the opening keeps the one before it.
   let current: LineContext = 'other';
   // After "What we offer: great pay", the bullets right under it are more perks; the first plain line ends them.
   let perks = false;
+  const ignore = (text: string) => out.push({ text, context: 'ignore', part: 'ignore' });
+  const mark = () => (unsure ? { unsure } : {});
   const push = (text: string) => {
-    if (LINE_PAY.test(text)) out.push({ text, context: 'ignore' });
-    else if (LINE_NOT_ASK.test(text)) out.push({ text, context: current === 'ignore' ? 'ignore' : 'other' });
-    else out.push({ text, context: current !== 'ignore' && LINE_PREFERRED.test(text) ? 'preferred' : current });
+    if (LINE_PAY.test(text)) ignore(text);
+    else if (LINE_NOT_ASK.test(text)) out.push({ text, context: current === 'ignore' ? 'ignore' : 'other', part: 'aside' });
+    else {
+      const preferred = current !== 'ignore' && LINE_PREFERRED.test(text);
+      out.push({ text, context: preferred ? 'preferred' : current, part: preferred && part !== 'aside' ? 'preferred' : part, ...(preferred && part !== 'preferred' ? { plus: part } : {}), ...mark() });
+    }
   };
   // The pay sentence of a paragraph is ignored; a requirement written in the same paragraph is not.
   const read = (text: string) => {
     if (LINE_PAY.test(text)) for (const sentence of sentences(text)) push(sentence);
     else push(text);
   };
-  for (const raw of description.split('\n')) {
-    const text = raw.trim();
-    if (!text) continue;
+  let unsure = false;
+  const all = description
+    .split('\n')
+    .flatMap((l) => l.trim().replace(GLUED, '$1\n').split('\n'))
+    .filter(Boolean);
+  for (const [i, text] of all.entries()) {
     if (END_OF_POSTING.test(text)) break;
-    if (perks && /^[-•*·▪●◦]\s/.test(text)) { out.push({ text, context: 'ignore' }); continue; }
+    if (perks && /^[-•*·▪●○◦]\s/.test(text)) { ignore(text); continue; }
     perks = false;
-    const header = headerContext(text);
+    const header = headingPart(text) ?? labelPart(text) ?? looseHeading(text, all[i + 1]);
     if (header) {
       const said = afterLabel(text, header);
       // "Salary: $50,000" is one fact, not the start of a section: only that line is ignored.
       if (header === 'ignore' && said) {
-        out.push({ text, context: 'ignore' });
+        ignore(text);
         perks = true;
         continue;
       }
-      current = header;
+      // So is "Location: Austin, TX".
+      if (header === 'aside' && said) {
+        out.push({ text, context: current, part: current === 'ignore' ? 'ignore' : 'aside' });
+        continue;
+      }
+      part = header;
+      unsure = false;
+      current = header !== 'aside' ? PART_CONTEXT[header] : current === 'ignore' ? 'other' : current;
       // A short "Nice to have: AWS" is a heading and its first line in one: what follows the colon is kept.
       if (said) read(said);
       continue;
     }
+    if ((part === 'ignore' || part === 'aside') && headingShaped(text, all[i + 1])) unsure = true;
     // A heading in capitals we don't know ("CORE ACCOUNTING EXPERIENCE") still ends the preferred part.
-    if (current === 'preferred' && /^[^a-z]{8,60}$/.test(text) && /[A-Z]{3,}\W+[A-Z]{2,}/.test(text) && !/^[-•*·]/.test(text) && !/[\d,.;]/.test(text)) current = 'other';
+    if (current === 'preferred' && /^[^a-z]{8,60}$/.test(text) && /[A-Z]{3,}\W+[A-Z]{2,}/.test(text) && !/^[-•*·]/.test(text) && !/[\d,.;]/.test(text)) {
+      current = 'other';
+      part = 'duties';
+    }
     read(text);
   }
   return out;

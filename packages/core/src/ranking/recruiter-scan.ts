@@ -97,26 +97,21 @@ const HARD_BROAD: RegExp[] = [
   /\busability( testing)?\b/i,
   /\buser experience\b/i,
   /\bvalidation\b/i,
-  /\btransactions?\b/i,
   /\bsix sigma\b/i,
-  /\blean\b/i,
+  /\blean (manufacturing|six sigma|management|principles|methodolog(y|ies))\b/i,
   /\broot cause( analysis)?\b/i,
   /\breliability\b/i,
   /\brelational databases?\b/i,
   /\bprocess improvement\b/i,
   /\bcontinuous improvement\b/i,
-  /\bperformance\b/i,
   /\bmetrics\b/i,
   /\bkpis?\b/i,
   /\bllms?\b/i,
-  /\bintegration\b/i,
   /\bdocumentation\b/i,
-  /\bdevelopment\b/i,
   /\bdesign\b/i,
   /\bcomputer science\b/i,
   /\bcloud\b/i,
   /\bbusiness (processes|models|requirements|rules|analysis)\b/i,
-  /\bbest practices\b/i,
   /\bazure\b/i,
   /\baws\b/i,
   /\bgcp\b/i,
@@ -138,13 +133,11 @@ const HARD_BROAD: RegExp[] = [
   /\bscalab(le|ility)\b/i,
   /\bmicroservices\b/i,
   /\bregression\b/i,
-  /\bend[- ]to[- ]end\b/i,
   /\btest (planning|plans?)\b/i,
   /\btest strategy\b/i,
   /\btest (cases?|scripts?|data|management|coverage)\b/i,
   /\bstrategy\b/i,
-  /\bweb\b/i,
-  /\bmobile\b/i,
+  /\bmobile(?=,? (and|&|or) web\b| (apps?|applications?|development|testing|games?|devices?)\b)/i,
   /\bwaterfall\b/i,
   /\bkanban\b/i,
   /\bdevops\b/i,
@@ -156,15 +149,11 @@ const HARD_BROAD: RegExp[] = [
 ];
 /** Quality/attitude words recruiters search for; weighted as soft skills. */
 const SOFT_BROAD: RegExp[] = [
-  /\binnovati(on|ve)\b/i,
-  /\bexecution\b/i,
   /\bfast[- ]paced\b/i,
   /\banalytical\b/i,
   /\bcollaborate\b/i,
   /\bproactive\b/i,
   /\bdetail[- ]oriented\b/i,
-  /\bownership\b/i,
-  /\bcuriosity\b/i,
   /\bresourceful\b/i,
   /\bprioritiz(e|ation)\b/i,
   /\bmulti[- ]?task(ing)?\b/i,
@@ -174,6 +163,39 @@ const CONTEXT_WEIGHT: Record<Exclude<LineContext, 'ignore'>, number> = { require
 const KIND_WEIGHT: Record<TermKind, number> = { title: 2, hard: 1, soft: 0.5 };
 const MAX_TERMS = 70;
 
+/**
+ * Words most postings hold somewhere, whatever the job ("work with marketing and finance", "manage risk"). One is a
+ * keyword only where the posting makes it the job: in the title, or on three lines or more.
+ */
+const GENERIC = new Set(
+  `operations engineering design analysis research infrastructure architecture optimization security risk risks reliability workflow
+  workflows metrics strategy validation finance marketing legal sales programming audit audits scalable scalability
+  regulatory monitoring payment payments logistics uptime cloud analytics reporting documentation presentation presentations
+  communications mentoring drawing scripting consulting prototype prototypes transactions billing teaching`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+const GENERIC_LINES = 3;
+/** A posting of a few lines has no room to repeat itself: there one mention is enough. */
+const SHORT_POSTING = 8;
+/** Words of a job title, never a skill by themselves: the title is a keyword of its own. */
+const TITLE_WORD = new Set(['manager', 'director', 'product', 'sales associate', 'supervisor', 'supervisory']);
+
+/** One soft skill in its several wordings: a posting that says "collaborate" and "collaborative" asks for one thing. */
+const SOFT_FAMILY: Array<[string, RegExp]> = [
+  ['communication', /^((written|verbal|oral) )?communication( skills)?$/],
+  ['collaboration', /^(collaborat\w+|teamwork)$/],
+  ['mentoring', /^mentor/],
+  ['prioritization', /^prioriti/],
+  ['multitasking', /^multi ?task/],
+  ['attention to detail', /^(attention to detail|detail oriented)$/],
+  ['analytical', /^(analytical( \w+)?|critical thinking)$/],
+  ['creativity', /^creativ/],
+  ['adaptability', /^adaptab/],
+  ['stakeholders', /^stakeholders?$/],
+  ['root cause', /^root causes?( analysis)?$/],
+];
+
 /** Work-authorization, pay and posting boilerplate: never a skill, never something to add to a resume. */
 const BOILERPLATE =
   /\b(citizen|citizenship|green card|opt|ead|cpt|h-?1b|visa|sponsor\w*|w-?2|c2c|corp to corp|authorized|authorization|clearance|equal opportunity|eeo|salary|compensation|discussed|later|apply|resume|email|phone|contact)\b/;
@@ -182,7 +204,15 @@ const VERB_START = new Set(
   `validate validates validating verify verifying review reviewing execute executing write writing analyze analyzing document documenting
   maintain maintaining manage managing lead leading drive driving own owning deliver delivering coordinate coordinating discuss discussed
   participate participating attend attending communicate communicating assist assisting conduct conducting perform performing
-  identify identifying implement implementing develop developing support supporting ensure ensuring`
+  identify identifying implement implementing develop developing support supporting ensure ensuring install installs installing
+  demonstrate demonstrates demonstrating meet meets meeting give giving tackle led leads manages provides provide use uses using
+  work works build builds create creates design designs run runs set sets setting assess assessing monitor monitors complete
+  completes completing prepare prepares preparing process processes follow follows following operate operates operating
+  oversee oversees plan plans promote promotes improve improves improving apply applies applying handle handles handling
+  understand understanding define defines defining translate translates shape own owns optimize optimizing track tracks tracking
+  configure configuring integrate integrating deploy deploying test tests testing monitor monitoring exceed exceeding obtain
+  assigned related various multiple existing overall general applicable appropriate necessary other our their its these those
+  internal external new different current ongoing successful effective complex critical high strong youll youre youve shall`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -218,10 +248,14 @@ const STOP = new Set(
 /** Lower-case words only: hyphens, slashes and punctuation become spaces, so "problem-solving" = "problem solving". */
 export function normalizeText(s: string): string {
   return s
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '') // "Andén" is "anden", never "and n"
     .toLowerCase()
     .replace(/(?<=[a-z0-9])['’](?=[a-z])/g, '') // "driver's license" is "drivers license" to a keyword search
     .replace(/[‐-―]/g, '-')
-    .replace(/[^a-z0-9+#. ]+/g, ' ')
+    .replace(/(?<![a-z0-9])([a-z]{1,2}) ?& ?([a-z]{1,2})(?![a-z0-9])/g, '$1&$2') // "P&L", "FP & A": one name
+    .replace(/(?<![a-z0-9][a-z]?)&|&(?![a-z]{1,2}(?![a-z0-9]))/g, ' ')
+    .replace(/[^a-z0-9+#.& ]+/g, ' ')
     .replace(/\.(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -250,15 +284,31 @@ export function hasLiteral(normalizedText: string, term: string): boolean {
 export function coreTitle(title: string): string {
   // A browser tab's title on Greenhouse reads "Job Application for QA Analyst at Xebia": keep the role.
   const role = title.replace(/^\s*job application for\s+(.+?)\s+at\s+.+$/i, '$1');
-  const t = role.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s|,|\s@\s/)[0]!;
-  return normalizeText(t)
-    .replace(/\b(i{1,3}|iv|v|[1-5]|senior|sr|junior|jr|entry level|mid level|lead|principal|staff)\b/g, ' ')
+  const parts = role.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s|,|\s@\s|:\s/).map(bareRole);
+  const first = parts.find(Boolean) ?? '';
+  // "HOUSTON - Construction Manager", "MEP - Engineer": the part that names a role, when the first doesn't.
+  return ROLE_WORD.test(first) ? first : (parts.find((p) => ROLE_WORD.test(p)) ?? first);
+}
+
+/** A word for who does the work: "engineer", "supervisor", "analyst", "assistant", "intern". */
+const ROLE_WORD = /(?:er|or|ist|yst|ant|ent|ian|ive|ect|rep|eer|man)s?\b|\b(?:intern|internship|nurse|lpn|rn|cna|cook|chef|clerk|associate|aide|tech|lead|staff|counsel|paralegal|vp|svp|ceo|cto|cfo|head|chief|fellow|apprentice|coach|host|hostess|guard|pilot|guide|barista|resident|crew|member)\b/;
+/** Terms of the job at either end of a title, not part of the role: "Remote QA Analyst", "FT", "2027 PhD Resident". */
+const TERMS_OF_JOB = String.raw`(?:20\d\d|remote|hybrid|on ?site|full time|part time|ft|pt|prn|temp to hire|temporary|temp|seasonal|freelance|urgent|urgently|now|hiring|immediate|immediately|needed|new hire|traveling|(?:spring|summer|fall|autumn|winter)(?= (?:20\d\d|intern)))`;
+function bareRole(part: string): string {
+  return normalizeText(part)
+    .replace(/(?<!technical )\bstaff\b|\b(i{1,3}|iv|v|[1-5]|senior|sr|junior|jr|entry level|mid level|lead|principal)\b/g, ' ')
+    .replace(/(^|\s)\+(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
+    .trim()
+    .replace(new RegExp(`^(?:${TERMS_OF_JOB}\\s*)+(?:\\b|$)`), '')
+    .replace(new RegExp(`(?:\\s+${TERMS_OF_JOB})+$`), '')
     .trim();
 }
 
 interface Found {
   count: number;
+  /** The lines that say it. */
+  lines: Set<number>;
   context: Exclude<LineContext, 'ignore'>;
   kind: TermKind;
 }
@@ -285,14 +335,19 @@ function listItems(line: string): string[] {
   const items = text.replace(/^[^,:]{0,40}?(:|\s[-–]\s)/, '').split(/\s*(?:,(?!\d{3}\b)|\/)\s*/);
   if (items.length < 3) return [];
   const out: string[] = [];
+  let words1 = 0;
   for (const item of items) {
     const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
     const words = t.split(/\s+/);
     if (!/^[A-Z0-9]/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase())) || VERB_START.has(words[0]!.toLowerCase())) continue;
     if (!/[A-Za-z]{2}/.test(t) || ITEM_PLACE.test(t) || STATE_FULL.has(t.toLowerCase()) || ITEM_PAY.test(t) || ITEM_TIME.test(t)) continue;
+    // One capitalised plain word ("Yes", "Providers") is a name only in a list of names.
+    if (words.length === 1 && /^[A-Z][a-z]+$/.test(t) && !findSkills(t).size) words1++;
     out.push(t);
   }
-  return out;
+  // Most of the items must be names for the plain words among them to be read as names too.
+  const names = out.length - words1;
+  return out.length >= 3 && names * 2 >= items.length ? out : out.filter((t) => findSkills(t).size > 0 || /[A-Z].*[A-Z]|\d|[+#.]/.test(t));
 }
 
 const COMPANY_SUFFIX = /[\s,]+(inc|llc|llp|ltd|corp|corporation|co|company|usa|plc|gmbh|holdings|group|limited)\.?$/i;
@@ -355,10 +410,15 @@ function withoutPlaces(text: string): string {
   return text.replace(named, ' | ');
 }
 
-/** One key for the spellings of a keyword: "node.js", "nodejs" and "node js" are one; so are "react.js" and "react". */
+/** One key for the wordings of a keyword: "node.js", "nodejs" and "node js" are one; so are "react.js" and "react". */
 function spellingKey(term: string): string {
+  const family = SOFT_FAMILY.find(([, re]) => re.test(term));
+  if (family) return family[0];
   const k = term.replace(/[.\s-]+/g, '');
-  return k.length > 4 && k.endsWith('js') ? k.slice(0, -2) : k;
+  if (k.length > 4 && k.endsWith('js')) return k.slice(0, -2);
+  // "audit" and "audits", "policy" and "policies" are one keyword; "sales", "aws" and "analysis" are not plurals.
+  if (k.length > 5 && k.endsWith('ies')) return `${k.slice(0, -3)}y`;
+  return k.length >= 4 && /[^suiw]s$/.test(k) ? k.slice(0, -1) : k;
 }
 
 /** True for a term that names the employer or one of its own words. */
@@ -372,30 +432,33 @@ function namesEmployer(term: string, company: string): boolean {
  * Names in capitals or with a number that say who may apply or where, not what someone can do: visa types, a few
  * state codes no trade uses, and "since 2003". A term here is already in its compared form ("F-1 OPT" is "f 1 opt").
  */
-const NEVER_A_KEYWORD = /^(?:[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4})$/;
+const NEVER_A_KEYWORD = /^(?:[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4}|u\.s.*|lgbtq.*|sexual orientation|posted \d+|san francisco|los angeles|new york( city)?|san diego|san jose|fort worth|south korea|hands on|non exempt|exempt|cd .*|.*\d{5,}.*)$/;
 
 /** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
 export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {
   const description = withoutPlaces(company.trim() ? withoutEmployer(posting, company) : posting);
   const found = new Map<string, Found>();
+  let at = 0;
   const bump = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
     const term = normalizeText(raw);
     if (!term) return;
     const f = found.get(term);
-    if (!f) found.set(term, { count: 1, context, kind });
+    if (!f) found.set(term, { count: 1, lines: new Set([at]), context, kind });
     else {
       f.count++;
+      f.lines.add(at);
       if (CONTEXT_WEIGHT[context] > CONTEXT_WEIGHT[f.context]) f.context = context;
     }
   };
 
-  // Notices, benefits and pay are never keywords; the employer's own description can be (its industry).
-  const lines = askLines(description, '', { aboutEmployer: true });
+  // Only the job's summary, its duties and what it requires: never the company's story, benefits, notices or extras.
+  const lines = askLines(description, '', { preferred: false });
   const whole = `${title}\n${description}`;
   // Items of a short tool list ("Java, SAP ABAP, Python, VB Script") count even when named once: a posting lists
   // tools exactly so a reader (or a keyword search) picks them up.
   const listed = new Set<string>();
-  for (const { text, context } of lines) {
+  for (const [i, { text, context }] of lines.entries()) {
+    at = i;
     for (const t of listItems(text)) {
       bump(t, 'hard', context);
       listed.add(normalizeText(t));
@@ -407,7 +470,8 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
     bump(raw, kind, context);
     vocab.add(normalizeText(raw));
   };
-  for (const { text, context } of lines) {
+  for (const [i, { text, context }] of lines.entries()) {
+    at = i;
     // Known vocabulary, taken as the posting wrote it (not the dictionary's canonical name).
     for (const m of skillMentions(text, extra, whole)) known(m.text, 'hard', context);
     for (const re of [...HARD_EXTRA, ...HARD_BROAD]) {
@@ -431,18 +495,23 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
           if (gram.some((w) => w.length < 2 || /^\d/.test(w))) continue;
           if (STOP.has(first) || STOP.has(last) || VERB_START.has(first)) continue;
           if (gram.some((w) => STOP.has(w)) && n === 2) continue;
-          if (gram.slice(1, -1).some((w) => GLUE.has(w))) continue;
+          if (gram.slice(1, -1).some((w) => GLUE.has(w) || VERB_START.has(w))) continue;
+          if (/ly$/.test(first)) continue; // "independently design"
           if (BOILERPLATE.test(gram.join(' ')) || !HEAD.has(last)) continue;
           bump(gram.join(' '), 'hard', context);
         }
       }
     }
   }
+  const titleWords = new Set(normalizeText(title).split(' '));
+  const sayings = new Set(lines.map((l) => l.text)).size;
   const kept: LiteralTerm[] = [];
   for (const [term, f] of found) {
     if (NEVER_A_KEYWORD.test(term)) continue;
     if (!vocab.has(term) && !listed.has(term) && f.count < 2) continue;
     if (company.trim() && namesEmployer(term, company)) continue;
+    if (TITLE_WORD.has(term)) continue;
+    if (GENERIC.has(term) && sayings > SHORT_POSTING && f.lines.size < GENERIC_LINES && !titleWords.has(term) && !listed.has(term)) continue;
     const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
     kept.push({ term, kind, weight: CONTEXT_WEIGHT[f.context] * KIND_WEIGHT[kind], count: f.count });
   }

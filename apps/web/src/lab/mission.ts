@@ -469,7 +469,7 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
   // 6. Swarm: five tailoring strategies, judged by three simulated screeners in a round robin.
   const budget = PAGE_BUDGET;
   const swarm = rec.agent('swarm', 'Strategy swarm', 'Races five resume strategies', (log) => {
-    const pick = (text: string, maxBullets: number) => selectResume(master, { title: job.title, descriptionText: text }, { maxBulletsPerRole: maxBullets, extraSkills: extra, coreRole }).resume;
+    const pick = (text: string, maxBullets: number) => selectResume(master, { title: job.title, descriptionText: text, company: job.company }, { maxBulletsPerRole: maxBullets, extraSkills: extra, coreRole }).resume;
     const strategies: Array<[string, string, string, TailoredResume]> = [
       ['baseline', 'Production default', 'The selection the site ships today', pick(job.description, 5)],
       ['must', 'Must-haves first', 'Ranks lines only against the requirement lines', pick(reqText || job.description, 4)],
