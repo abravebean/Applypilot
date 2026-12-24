@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charge Nurse at Pine Ridge Clinic</title>
+<style>
+  body { font-family: sans-serif; max-width: 640px; margin: 24px auto; }
+  .tabs button { padding: 8px 16px; }
+  .field { margin: 12px 0; }
+  .field label { display: block; }
+  input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+</style>
+</head>
+<body>
+<!-- Recruitee's shape: the posting and the form are two tabs of one page; the form is there but not shown until its tab is opened. -->
+<h1>Charge Nurse</h1>
+<div class="tabs"><button type="button" id="tab-job">Job description</button><button type="button" id="tab-apply">Application</button></div>
+<section id="job"><p>Lead a 24-bed unit on nights. BLS required.</p></section>
+<section id="apply" style="display:none">
+  <form id="application" action="/submit" method="post">
+    <div class="field"><label for="name">Full name *</label><input id="name" name="candidate[name]" required></div>
+    <div class="field"><label for="email">Email address *</label><input id="email" name="candidate[email]" type="email" required></div>
+    <div class="field"><label for="phone">Phone number *</label><input id="phone" name="candidate[phone]" type="tel" required></div>
+    <div class="field"><span id="cv-l">CV or resume *</span><div><button type="button">Upload a file</button><input id="cv" type="file" aria-labelledby="cv-l" required></div></div>
+    <div class="field"><span id="cl-l">Cover letter</span><div><button type="button">Upload a file</button><input id="cl" type="file" aria-labelledby="cl-l"></div></div>
+    <button type="submit">Send</button>
+  </form>
+</section>
+<script src="_guard.js"></script>
+<script>
+  const show = (which) => { document.getElementById('job').style.display = which === 'job' ? '' : 'none'; document.getElementById('apply').style.display = which === 'apply' ? '' : 'none'; };
+  document.getElementById('tab-job').addEventListener('click', () => show('job'));
+  document.getElementById('tab-apply').addEventListener('click', () => show('apply'));
+</script>
+</body>
+</html>

@@ -536,11 +536,15 @@ function start(): void {
     );
   };
   // Lever and Ashby draw the form after load (and Ashby on a tab switch), so watch for it.
-  const observer = new MutationObserver(() => {
+  const checkSoon = () => {
     clearTimeout(timer);
     timer = window.setTimeout(check, 600);
-  });
+  };
+  const observer = new MutationObserver(checkSoon);
   observer.observe(document.documentElement, { childList: true, subtree: true });
+  // A tab that only shows a form already on the page adds nothing to it (Recruitee): look again after a click.
+  const onClick = () => (shown ? document.removeEventListener('click', onClick, true) : checkSoon());
+  document.addEventListener('click', onClick, true);
   check();
   // A new document of an application they pressed Fill on (many sites load each page anew).
   void send<Following | null>({ type: 'ap-following', url: location.href }).then(

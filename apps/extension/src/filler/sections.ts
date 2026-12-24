@@ -5,6 +5,7 @@ import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, pickFromPrompt, PROMPT, promptChosen, setChecked, shownAnswer } from './fill-form.ts';
 import { mark } from './marks.ts';
 import { WORK_BLOCK } from './work-history.ts';
+import { STATE_NAMES as STATES } from '@applypilot/core/config/states.ts';
 
 /**
  * "Work experience" and "Education" sections that ask for each job or school in boxes of its own, with a button for
@@ -14,7 +15,7 @@ import { WORK_BLOCK } from './work-history.ts';
  */
 type Kind = 'job' | 'school' | 'cert' | 'site';
 const KINDS: Kind[] = ['job', 'school', 'cert', 'site'];
-type Part = 'title' | 'company' | 'place' | 'about' | 'school' | 'degree' | 'discipline' | 'cert' | 'url' | 'now' | 'start' | 'end' | 'month' | 'year';
+type Part = 'title' | 'company' | 'place' | 'city' | 'state' | 'about' | 'school' | 'degree' | 'discipline' | 'cert' | 'url' | 'now' | 'start' | 'end' | 'month' | 'year';
 /** On a block's element: the general filler leaves its boxes to this file. */
 export const ENTRY = 'data-applypilot-entry';
 const MOST = 10;
@@ -36,6 +37,9 @@ const PARTS: Record<Kind, Array<[Part, RegExp]>> = {
     ['title', /^(job |position |your |role )?(title|position|role)( held| title| name)?$|^job title ?\/ ?position$/i],
     ['company', /^(company|employer|organi[sz]ation)( name|['’]s name)?$|^name of (company|employer|organi[sz]ation)$|^company ?\/ ?employer$/i],
     ['place', /^(job |work |company |employer )?(location|city,? (and |& )?state)$/i],
+    // Inside a job's boxes these are the employer's, not where the person lives.
+    ['city', /^(job |work |company |employer )?(city|town)$/i],
+    ['state', /^(job |work |company |employer )?state( ?\/ ?province)?$/i],
     ['about', /^(job |role |position |work )?(description|duties|responsibilities|summary)\b.{0,40}$|^(describe|description of) (your |the )?(role|duties|responsibilities|work)\b.{0,30}$/i],
     ...DATE_PARTS,
   ],
@@ -101,6 +105,22 @@ interface Block {
   parts: Array<{ part: Part | null; field: ScannedField; els: HTMLInputElement[] }>;
 }
 
+const SECTION_HEADS = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+const heads = () => deepAll<HTMLElement>(SECTION_HEADS).filter(shown);
+const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+/** A section heading stands between two boxes. */
+const headBetween = (a: Element, b: Element) => heads().some((h) => follows(a, h) && follows(h, b));
+/** The heading a box stands under is this kind of section's. */
+const lastHead = (el: Element, kind: Kind) => {
+  const h = heads().filter((x) => follows(x, el)).at(-1);
+  return !!h && HEADING[kind].test(saysOf(h).replace(/[*:]+$/, '').trim());
+};
+/** A block's boxes are this file's: the general filler leaves them. */
+const claim = (b: Block, kind: Kind) => {
+  b.box.setAttribute(ENTRY, kind);
+  for (const p of b.parts) for (const e of p.els) if (!b.box.contains(e)) e.setAttribute(ENTRY, kind);
+};
+
 /** The section's blocks as they are now, each with its boxes. */
 function blocksOf(kind: Kind): Block[] {
   const fields = scanForm()
@@ -119,7 +139,17 @@ function blocksOf(kind: Kind): Block[] {
       box = up;
     }
     if (!box) continue;
-    const parts = inside(box, fields);
+    let parts = inside(box, fields);
+    // Boxes that lie flat under the section's heading, with nothing around one job's (Hireology): from the heading to
+    // the next one, or to the next job's.
+    if (!named && parts.length === 1 && lastHead(a.els[0]!, kind)) {
+      const at = fields.indexOf(a);
+      const apart = (x: (typeof fields)[number], y: (typeof fields)[number]) => anchors.includes(y) || foreign.includes(y) || headBetween(x.els[0]!, y.els[0]!);
+      let [from, to] = [at, at];
+      while (from > 0 && !apart(fields[from]!, fields[from - 1]!) && !headBetween(fields[from - 1]!.els[0]!, fields[from]!.els[0]!)) from--;
+      while (to < fields.length - 1 && !apart(fields[to]!, fields[to + 1]!)) to++;
+      parts = fields.slice(from, to + 1);
+    }
     const has = (p: Part) => parts.some((x) => x.part === p);
     const dated = has('start') || has('end') || has('year');
     // "Current company" and "Current title" beside each other are about today, and a reference has no dates.
@@ -215,6 +245,11 @@ function jobEntries(master: MasterResume): Entry[] {
           for (const b of e.bullets) if ((all + b.text).length + 1 <= most) all += `${all ? '\n' : ''}${b.text}`;
           return text(f, all);
         }
+        // "Denver, CO": a city, then a state. Anything else is not split by guessing.
+        const [city, state, more] = (e.location ?? '').split(',').map((x) => x.trim());
+        const split = !!city && !!state && more === undefined;
+        if (part === 'city') return text(f, split ? city : null);
+        if (part === 'state') return text(f, split ? state : null, split && STATES[state!.toUpperCase()] ? [STATES[state!.toUpperCase()]!] : []);
         return text(f, part === 'title' ? e.title : part === 'company' ? e.company : part === 'place' ? e.location : null);
       },
     }));
@@ -279,7 +314,7 @@ export function planSections(ctx: AnswerContext): Plan[] {
     if (kind === 'cert' || kind === 'site') {
       // Only a section of its own, under its own heading, with a way to add to it.
       if (!add || !headed(kind, add, blocks)) continue;
-      for (const b of blocks) b.box.setAttribute(ENTRY, kind);
+      for (const b of blocks) claim(b, kind);
       plans.push({ kind, entries });
       continue;
     }
@@ -287,7 +322,7 @@ export function planSections(ctx: AnswerContext): Plan[] {
     if (!(kind === 'job' ? blocks.length || add : add || blocks.length > 1)) continue;
     // Workday's jobs are done already.
     if (kind === 'job' && !blocks.length && document.querySelector(`[${WORK_BLOCK}]`)) continue;
-    for (const b of blocks) b.box.setAttribute(ENTRY, kind);
+    for (const b of blocks) claim(b, kind);
     plans.push({ kind, entries });
   }
   return plans;
@@ -418,7 +453,7 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
 }
 
 async function fillBlock(kind: Kind, block: Block, entry: Entry, report: SectionsReport): Promise<void> {
-  block.box.setAttribute(ENTRY, kind);
+  claim(block, kind);
   const label = `${WHAT[kind]}: ${entry.label}`;
   const missed: string[] = [];
   // "Month" and "Year" alone: the first pair is the start, unless there is only one.

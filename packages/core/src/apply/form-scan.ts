@@ -32,6 +32,16 @@ export function scanForm(): ScannedField[] {
     const s = getComputedStyle(el);
     return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
   };
+  /** Nothing of the box's form (or of the tab or section it is in) is drawn. */
+  const closedAround = (el: Element) => {
+    const around = el.closest('form, [role="tabpanel"]');
+    if (!around || getComputedStyle(around).display === 'contents') return false;
+    for (let up: Element | null = el.parentElement; up; up = up.parentElement) {
+      if (up.getClientRects().length) return false;
+      if (up === around) return true;
+    }
+    return false;
+  };
   const textOf = (node: Element | null): string => {
     if (!node) return '';
     const clone = node.cloneNode(true) as Element;
@@ -232,6 +242,8 @@ export function scanForm(): ScannedField[] {
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && !visible(el)) continue;
     // On a page of the form that isn't showing yet. (A styled box is hidden too, but its words are not.)
     if ((type === 'radio' || type === 'checkbox') && !el.parentElement?.getClientRects().length && ![...(el.labels ?? [])].some((l) => l.getClientRects().length) && !yesNoButtons(el as HTMLInputElement)) continue;
+    // A file box is hidden on most forms, so it says nothing of itself: its form in a tab that isn't open does (Recruitee).
+    if (type === 'file' && closedAround(el)) continue;
     // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && (!clean(labelFor(el as HTMLElement)) || el.tabIndex < 0)) continue;
 
