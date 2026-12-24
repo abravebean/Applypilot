@@ -151,7 +151,9 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
       // Pasted text whose headings are all in capitals: another short line in capitals is one too. Inside jobs only when no
       // dates follow it, so an employer in capitals ("NASA", then its title and dates) keeps its job.
       const t = headingText(line.text);
-      const shouted = caps && !lookOf(line) && !(inEntries && lines.slice(i + 1, i + 4).some((l) => findDates(l.cells?.join(' | ') ?? l.text))) && current !== null && !/:\s*$/.test(line.text) && /^[A-Z][A-Z &/'-]{3,32}$/.test(t) && t.split(/\s+/).length <= 4;
+      // One word in capitals under Certifications or Skills is an entry ("LMSW", "CISSP", "SHRM-CP", "JIRA").
+      const entry = (current === 'certifications' || current === 'skills') && /^[A-Z]{2,6}(?:-[A-Z]{1,6})*$/.test(t);
+      const shouted = caps && !entry && !lookOf(line) && !(inEntries && lines.slice(i + 1, i + 4).some((l) => findDates(l.cells?.join(' | ') ?? l.text))) && current !== null && !/:\s*$/.test(line.text) && /^[A-Z][A-Z &/'-]{3,32}$/.test(t) && t.split(/\s+/).length <= 4;
       return shouted && plain(line) && !opts.namesJobOrEmployer(t) ? 'other' : null;
     },
   };

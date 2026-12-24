@@ -25,6 +25,7 @@ const NAMES: Array<[said: string[], titles: string[]]> = [
   [['daycare', 'day care', 'child care', 'childcare'], ['daycare', 'day care', 'child care', 'childcare', 'preschool', 'early childhood', 'toddler', 'infant']],
   [['babysitter', 'babysitting', 'nanny'], ['babysit', 'nanny', 'sitter']],
   [['store clerk', 'sales clerk', 'store associate', 'retail associate', 'retail worker', 'shop assistant'], ['retail associate', 'retail sales', 'sales associate', 'store associate', 'store clerk', 'sales clerk', 'store team']],
+  [['store manager', 'shop manager'], ['store manager', 'store director', 'store leader', 'retail manager']],
   [['stocker', 'stock clerk', 'stocking'], ['stocker', 'stock associate', 'stock clerk', 'stocking', 'stock team', 'overnight stock', 'night stock']],
   [['call center'], ['contact center']],
   [['help desk', 'helpdesk', 'it support', 'tech support'], ['help desk', 'helpdesk', 'service desk', 'desktop support', 'it support', 'technical support']],
@@ -45,6 +46,13 @@ const LONGEST = Math.max(...[...TITLES.keys()].map((k) => k.split(' ').length));
 
 /** What titles call the job a search names in one or more words; undefined for any other words. */
 export const titlesFor = (said: string): string[] | undefined => TITLES.get(said) ?? TITLES.get(said.replace(/s$/, ''));
+
+/** Every other name for the job a title states, each matched from the start of a word: "Custodian" is a janitor, a cleaner, a day porter. */
+export function otherNames(title: string): string[] {
+  const t = ` ${title.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const names = NAMES.map(([said, titles]) => [...said, ...titles.filter((x) => !x.startsWith('@'))]).filter((all) => all.some((n) => t.includes(` ${n}`)));
+  return [...new Set(names.flat())];
+}
 
 /** A search's words with each everyday job name of several words as one: ["warehouse worker", "dallas"]. */
 export function withNames(words: string[]): string[] {

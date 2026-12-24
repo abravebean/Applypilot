@@ -8,6 +8,7 @@ import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { currentSkillNames, findSkills, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
+import { otherNames } from './everyday.ts';
 import { placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
 
@@ -145,14 +146,32 @@ const BROAD: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare'
 const SAME_FIELD = 0.6;
 const SAME_BROAD_FIELD = 0.35;
 const ADVANCED = /\b(crna|(nurse )?anesthetist|nurse practitioner|aprn|[a-z]*np|nurse midwife|physician assistant|pa-c)\b/i;
+/** Words that name a rank or a role in any line of work: sharing only these, a pharmacy technician and a door technician share no work. */
+const ANY_WORK = new Set('technician tech worker specialist supervisor manager director coordinator representative rep agent operator clerk officer consultant administrator executive advisor member team crew attendant aide helper handler trainee professional head vice president general shift part full time day night engineer analyst'.split(' '));
+/** Engineers and analysts move between lines of work more than technicians do. */
+const MOVES = new Set(['engineer', 'analyst']);
+function overlap(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  const shared = [...a].filter((w) => b.has(w));
+  if (!shared.length) return 0;
+  if (shared.every((w) => ANY_WORK.has(w)) && !(shared.length === a.size && a.size === b.size)) {
+    const bare = [a, b].some((s) => [...s].every((w) => ANY_WORK.has(w)));
+    return bare ? 0.4 : shared.some((w) => MOVES.has(w)) ? 0.3 : 0.2;
+  }
+  return shared.length / Math.min(a.size, b.size);
+}
+/** The other names of the jobs a person has held, worked out once per list of titles. */
+const ALSO = new WeakMap<string[], string[]>();
+function alsoCalled(titles: string[]): string[] {
+  let names = ALSO.get(titles);
+  if (!names) ALSO.set(titles, (names = titles.flatMap(otherNames)));
+  return names;
+}
+/** The same work under another name: "Custodian" and "Day Porter", "Help Desk Technician" and "Desktop Support". */
+const OTHER_NAME = 0.9;
+
 /** 0..1: how close a posting's title is to a title the person has held. */
 export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field>, jobField: Field): number {
-  const overlap = (a: Set<string>, b: Set<string>) => {
-    if (!a.size || !b.size) return 0;
-    let shared = 0;
-    for (const w of a) if (b.has(w)) shared++;
-    return shared / Math.min(a.size, b.size);
-  };
   const job = titleWords(jobTitle);
   let best = 0;
   for (const t of titles) {
@@ -161,6 +180,11 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
   }
   // One shared word across lines of work is a coincidence: "Retail Associate" and "Solution Architect - Retail".
   if (best > 0.4 && jobField !== 'other' && !myFields.has(jobField) && !titles.some((t) => sharedWords(t, jobTitle) > 1 || titleWords(t).core.size === titleWords(jobTitle).core.size)) best = 0.4;
+  if (best < OTHER_NAME) {
+    const names = alsoCalled(titles);
+    const said = names.length ? ` ${jobTitle.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} ` : '';
+    if (names.some((n) => said.includes(` ${n}`))) best = OTHER_NAME;
+  }
   // A Certified Registered Nurse Anesthetist shares a registered nurse's words but needs another license.
   if (ADVANCED.test(jobTitle) && !titles.some((t) => ADVANCED.test(t))) best = Math.min(best, 0.4);
   else if (myFields.has(jobField) && jobField !== 'other') best = Math.max(best, BROAD.has(jobField) ? SAME_BROAD_FIELD : SAME_FIELD);

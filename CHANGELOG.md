@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Matches know other names for your job**: a custodian sees janitor and day porter jobs, a help desk technician sees desktop support. Sharing only a word like "technician" or "supervisor" no longer counts.
+- **One certificate on its own line is read** in pasted resumes ("LMSW", "CISSP").
 - **Better matches for cooks, mechanics, caregivers, hotel staff and more**: jobs like yours come first, and jobs that need a license you don't have drop down.
 - **More resumes read right**: employers like "Music Inn" or "Banner Health" are no longer taken for part of the job title.
 - **More jobs are under the right category**: about 4,700 more, such as hotel night auditors, store and deli jobs, caregivers and car technicians.
