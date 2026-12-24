@@ -17,7 +17,14 @@ describe('rows a visitor could not tell apart', () => {
     expect(out([job('a'), job('b', { location: 'Austin, TX' }), job('c', { title: 'Project Lead' }), job('d', { company: 'Bravo' })])).toEqual([]);
     expect(out([job('a'), job('b')], { b: `${TEXT} At the north clinic.` })).toEqual([]);
   });
-  it('postings with little or no text are left alone', () => expect(out([job('a'), job('b')], { a: '', b: '' })).toEqual([]));
+  it('postings with little text are left alone', () => expect(out([job('a'), job('b')], { a: 'Come work.', b: 'Come work.' })).toEqual([]));
+  it('one whose text was never read says nothing its twin doesn\u2019t: one row, until its text is here', () => {
+    expect(out([job('a'), job('b'), job('c')], { a: '', b: '', c: '' })).toEqual(['b', 'c']);
+    expect(out([job('a'), job('b')], { a: '' })).toEqual(['a']);
+    expect(out([job('a'), job('b', { pay: pay(20) })], { a: '' })).toEqual(['a']);
+    expect(out([job('a', { pay: pay(20) }), job('b', { pay: pay(30) })], { a: '', b: '' })).toEqual([]);
+  });
+  it('capitals make no other town', () => expect(out([job('a', { location: 'WACO, Texas' }), job('b', { location: 'Waco, Texas' })])).toEqual(['b']));
   it('one job on two boards of one employer is one row, whatever the wording', () => {
     const on = (jobs: Job[], texts: Record<string, string>, boards: Record<string, string>) => [...sameRows(jobs, (id) => texts[id] ?? TEXT, (id) => boards[id]!)].sort();
     expect(on([job('a'), job('b')], { b: `${TEXT} About us.` }, { a: 'ashby:acme', b: 'greenhouse:acme' })).toEqual(['a']);

@@ -11,7 +11,8 @@ const ENOUGH = 300;
 const samePay = (a: Job, b: Job): boolean => !a.pay || !b.pay || (a.pay.min === b.pay.min && a.pay.max === b.pay.max);
 
 /**
- * The ids to leave out. Jobs with another pay are other jobs, so are jobs whose text was never read. An employer that
+ * The ids to leave out. Jobs with another pay are other jobs. One whose text was never read gives a visitor nothing to tell it
+ * from the row above it ("Field Inspector – Contractor", remote, 28 times), so it goes until its text is here. An employer that
  * lists one title in one town on two boards is moving from one job system to another, or has a second board for the same
  * jobs (Klaviyo on Ashby and Greenhouse): one of them stays.
  */
@@ -20,7 +21,7 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (
   const out = new Set<string>();
   const rows = new Map<string, Job[]>();
   for (const j of jobs) {
-    const k = `${j.company}|${j.title.toLowerCase()}|${j.location}|${j.workplace}`;
+    const k = `${j.company}|${j.title.toLowerCase()}|${j.location.toLowerCase()}|${j.workplace}`;
     const row = rows.get(k);
     if (row) row.push(j);
     else rows.set(k, [j]);
@@ -37,6 +38,8 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (
       const [stay, ...others] = [...boards.values()].sort((a, b) => b.length - a.length || textOf(b[0]!.id).length - textOf(a[0]!.id).length);
       for (const j of others.flat()) if (stay!.some((k) => samePay(j, k))) out.add(j.id);
     }
+    const unread = (j: Job) => textOf(j.id).trim() === '';
+    for (const j of row) if (unread(j) && !out.has(j.id) && row.some((k) => k !== j && !out.has(k.id) && samePay(j, k) && (!unread(k) || row.indexOf(k) < row.indexOf(j)))) out.add(j.id);
     for (const j of row) {
       if (out.has(j.id)) continue;
       const text = textOf(j.id).replace(/\s+/g, ' ').trim();

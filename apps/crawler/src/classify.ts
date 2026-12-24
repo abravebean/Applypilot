@@ -298,6 +298,24 @@ export function coreRole(title: string): string {
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  // Seen by counting every title that names one line of work and was filed under another (DECISIONS 235).
+  ['people', /\brecruiters?\b(?!.*\bcare coordinator\b)|\btalent acquisition (?:partner|specialist|manager|lead|coordinator|associate|advisor|director)\b/i],
+  [
+    'legal',
+    /^(?!.*\b(?:sales|account (?:executive|director|manager)|business development|claims|billing|marketing|assistant|secretary|compensation associate|products?|software|engineer|associate director|patient|relations|tax associate|underwrit\w*|operations manager|engagement)\b).*(?:\b(?:attorneys?|lawyers?|law clerks?|law clerkships?|corporate law)\b|\blitigation (?:associate|docket\w*|specialist)\b|\b(?:associate|director of) litigation\b|\bprivacy counsel\b)/i,
+  ],
+  ['software', /^(?!.*\b(?:test|qa|sdet|data|trainer|instructor|sales|recruit\w*|support|quant\w*|verification|embedded)\b).*(?:^|[^\w+#.])(?:c\+\+|c#|python|java(?:script)?|golang|rust|ruby|scala|kotlin|typescript|php|node\.?js|\.net)(?:[ /]+\w+)? (?:engineer|architect|consultant)s?\b/i],
+  ['software', /^(?!.*\b(?:sales|marketing|recruit\w*|manager|qa|test|data)\b)(?:.*\bengineer\w*\b.*\bfull[- ]stack\b|.*\bback end (?:engineer|developer)\b)/i],
+  // In Ohio's schools an "Intervention Specialist" teaches special education; a crisis or substance-use one doesn't.
+  ['education', /^(?!.*\b(?:crisis|substance|addiction|famil\w*|domestic|violence|youth|peer|behaviou?r\w*|prevention|clinical|communit\w*|abuse|early|juvenile|mental|housing|detox|sud|recovery|street|parent\w*|home|diversion|overdose|medical|therap\w*|social|trauma|suicide|gang|homeless\w*|tenan\w*|eviction|critical|stabilization|child|cognitive|aba|rbt)\b).*\b(?:interventionists?|intervention specialists?)\b|\bassessment designer\b/i],
+  ['healthcare', /\b(?:tms|ekg|ecg|eeg|electrocardiography|neurodiagnostic|sterile processing|multi-?modality)\b.*\btechs?(?:nicians?|nologists?)?\b|\bmds coordinator\b/i],
+  ['trades', /\bfire (?:alarm|sprinkler|extinguisher|suppression)\b.*\btech(?:nician)?s?\b|\boil change\b|\b(?:hotel|building|apartment|resort) maintenance (?:engineer|supervisor)\b|\bmedical courier\b/i],
+  ['finance', /\bbanking center\b(?!.*\b(?:assistant to|cleaner|custodian|janitor|security)\b)|\bsales (?:(?:and|&) use )?tax\b/i],
+  ['sales', /\bsales\b.*\bdesign consultants?\b|\bdesign sales (?:specialist|consultant)\b|\bconsultant\b.*\bequipment\b.*\bsales\W*$/i],
+  ['hospitality', /\bfoodservice (?:worker|aide|associate|attendant|assistant)\b|\bstore (?:night |lead )+clerk\b|\bfront end (?:utility )?clerk\b|\blounge attendant\b/i],
+  ['security', /\blaw enforcement officers?\b(?!.*\b(?:product|manager)\b)/i],
+  ['software', /\b(?:ai|business) process automation engineers?\b/i],
+  ['engineering', /\b(?:controls?|plc|industrial|factory|manufacturing|process|robotics|mechanical|electrical|building|laboratory|lab|plant|scada)(?: (?:and|&))? automation engineers?\b|\bautomation (?:and|&) controls? engineers?\b|\broof observer\b/i],
   // "Team Member, Experienced Fabricator / Welder": a factory's word for its people, not a restaurant's.
   ['trades', /^team member\W.*\b(welder|fabricat\w*|machin\w*|warehouse|production|assembl\w*|maintenance|forklift)\b/i],
   ['software', /\bSAP\b.*\b[Aa]rchitect\b/],
@@ -363,7 +381,7 @@ export function fieldOf(raw: string): Field {
 
 /** Not a job: a board's template, or an open invitation to send a resume ("General Application", "Expression of Interest"). */
 const PLACEHOLDER =
-  /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community)|no job posted|(internal )?(employee )?referral application)\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions)\W*$/i;
+  /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community)|no job posted|(internal )?(employee )?referral application)\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions|introduce yourself|(employee )?referrals|let us know how you can help)\W*$/i;
 /** The same invitation anywhere in a title ("Clinical Roles - Join Our Talent Community", "Electrician - Future Openings"). */
 const INVITATION = new RegExp(
   [
@@ -540,7 +558,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
 
 /** Work done with the hands, where the customer, the building or the truck is. */
 const HANDS_ON =
-  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?) driver|driver[-/ ]warehouse|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator)s?\b/i;
+  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?) driver|driver[-/ ]warehouse|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health)s?\b/i;
 /** A title that names such work to coach, sell to, hire or manage the people who do it. */
 const NOT_HANDS_ON = /\b(?:coach|recruiter|recruiting|manager|director|growth|sales|coordinator|scheduler|dispatch\w*|trainer|instructor|support (?:specialist|associate|representative)|engineer(?! (?:i|ii|iii)\b)|analyst|consultant|outreach|administrator|remote|virtual|tele\w*|online|from home|wfh)\b/i;
 const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;

@@ -183,9 +183,9 @@ describe('jobs a board calls remote', () => {
 
 describe('hands-on work a board calls remote', () => {
   const at = ['Tampa, Florida, United States', 'Remote (United States)'];
-  it.each(['Professional Painter', 'Field Service Technician I', 'Caregiver- Butler County', 'Truck Driver-Warehouse Associate', 'Solar Journeyman Electrician', 'Direct Support Professional (DSP) Marion County', 'HVAC Service Technician – Mobile', 'Part-Time In-Home Behavior Technician (BT/RBT)', 'Swing, Driver- Benefits Day One'])('%s is in its town', (t) =>
+  it.each(['Professional Painter', 'Field Service Technician I', 'Caregiver- Butler County', 'Truck Driver-Warehouse Associate', 'Solar Journeyman Electrician', 'Direct Support Professional (DSP) Marion County', 'HVAC Service Technician – Mobile', 'Part-Time In-Home Behavior Technician (BT/RBT)', 'Swing, Driver- Benefits Day One', 'Tugboat Captain', 'Commercial Construction Foreman', 'Traveling Senior Superintendent', 'Arborist Trainee / Climber - Transmission', 'Heavy Equipment Operator - 100% Travel', 'Appliance Repair Technician', 'Underground Private Utility Locators'])('%s is in its town', (t) =>
     expect(handsOnPlaces(t, '', at)).toEqual(['Tampa, Florida, United States']));
-  it.each(['Caregiver Coach', 'Caregiver Recruiter - Home Care', 'Help Desk Technician', 'Pharmacy Technician', 'NIC Kernel Driver Managing Engineer', 'Director of Driver Growth', 'Data Warehouse Engineer', 'Electrician Support (Remote)'])('%s stays as the board says', (t) =>
+  it.each(['Caregiver Coach', 'Caregiver Recruiter - Home Care', 'Help Desk Technician', 'Pharmacy Technician', 'NIC Kernel Driver Managing Engineer', 'Director of Driver Growth', 'Data Warehouse Engineer', 'Electrician Support (Remote)', 'Superintendent Recruiter', 'Machine Learning Engineer'])('%s stays as the board says', (t) =>
     expect(handsOnPlaces(t, '', at)).toBeNull());
   it('stays remote when the posting says so, or names no town', () => {
     expect(handsOnPlaces('Service Technician', 'This is a fully remote role.', at)).toBeNull();

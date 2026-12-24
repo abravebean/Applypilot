@@ -25,8 +25,29 @@ const ROLES: Array<{ title: string; is: RegExp; not: RegExp }> = [
   },
 ];
 
+/**
+ * Employers that post one job in each town under the name of every specialty that may take it: "Plastic Surgeon",
+ * "Bariatric Surgeon" and eight more, all of them the wound care physician. The title is the job's, as the employer writes it.
+ */
+const ONE_JOB = new Map<string, { title: string; is: RegExp }>([['Skilled Wound Care', { title: 'Wound Care Physician', is: /\b(?:physician|surgeon)\b/i }]]);
+
+/** One posting a town for those, under the job's own name: the posting that has it already, else the first one. */
+function oneJob(jobs: IndexedJob[]): IndexedJob[] {
+  const stay = new Map<string, IndexedJob>();
+  const keyOf = (j: IndexedJob) => (ONE_JOB.get(j.company)?.is.test(j.title) ? `${j.company}|${j.locations.join(';')}` : '');
+  for (const j of jobs) {
+    const key = keyOf(j);
+    const first = key && stay.get(key);
+    const own = (x: IndexedJob) => Number(x.title.startsWith(ONE_JOB.get(x.company)!.title));
+    if (key && (!first || own(j) > own(first) || (own(j) === own(first) && j.id < first.id))) stay.set(key, j);
+  }
+  if (!stay.size) return jobs;
+  return jobs.filter((j) => stay.get(keyOf(j)) === j || !keyOf(j)).map((j) => (keyOf(j) ? { ...j, title: ONE_JOB.get(j.company)!.title } : j));
+}
+
 /** Jobs with every ad title of such an employer replaced; the very same list when there is none. */
-export function oneRole(jobs: IndexedJob[]): IndexedJob[] {
+export function oneRole(all: IndexedJob[]): IndexedJob[] {
+  const jobs = oneJob(all);
   const plain = new Map<IndexedJob, string>();
   const titles = new Map<string, Set<string>>();
   for (const j of jobs) {

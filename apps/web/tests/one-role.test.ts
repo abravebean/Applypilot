@@ -23,6 +23,16 @@ describe('one job under hundreds of ad titles', () => {
       ['BCBA Clinical Lead Across Oregon', 'Spring, TX'],
     ]);
   });
+  it('one job under the name of every specialty is one posting a town', () => {
+    const at = (id: number, title: string, town: string) => ({ ...job(id, title, 'Skilled Wound Care'), locations: [town] });
+    const out = oneRole([at(1, 'Plastic Surgeon', 'Tampa, FL'), at(2, 'Wound Care Physician', 'Tampa, FL'), at(3, 'Trauma Surgeon', 'Miami, FL'), at(4, 'General Surgeon', 'Miami, FL'), at(5, 'Office Manager', 'Miami, FL'), job(6, 'Plastic Surgeon', 'City Hospital')]);
+    expect(out.map((j) => [j.id, j.title])).toEqual([
+      ['job2', 'Wound Care Physician'],
+      ['job3', 'Wound Care Physician'],
+      ['job5', 'Office Manager'],
+      ['job6', 'Plastic Surgeon'],
+    ]);
+  });
   it('an employer with fewer titles keeps its own words', () => {
     const few = ads.slice(1).map((j) => ({ ...j, company: 'Small Clinic' }));
     expect(oneRole(few)).toBe(few);

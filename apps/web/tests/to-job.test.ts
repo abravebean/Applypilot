@@ -30,6 +30,27 @@ describe('reading postings for the build', () => {
     expect(job('Veterinarian - Dallas, TX', ['Dallas, TX', 'Austin, TX'])[0]).toBe('Veterinarian - Dallas, TX');
     expect(job('Now Hiring in Tulsa, OK: Technician, We Train You', ['All of New York State'])[1]).toBe('Tulsa, OK');
   });
+  it('an "Automation Engineer" works on machines, software or tests, and the text says which', () => {
+    const field = (title: string, description: string) => toJob({ ...raw(1), title, description } as IndexedJob, '2026-12-20').field;
+    expect(field('Senior Automation Engineer', 'You program PLCs and HMIs on the packaging line.')).toBe('engineering');
+    expect(field('Automation Engineer', '')).toBe('engineering');
+    expect(field('Automation Engineer', 'You bring AI into our enterprise systems.')).toBe('software');
+    expect(field('Automation Engineer', 'You write automated tests with Playwright.')).toBe('qa');
+    expect(field('QA Automation Engineer', 'You know PLCs.')).toBe('qa');
+  });
+  it('a day\u2019s pay is no hourly wage, and a bonus is no salary', () => {
+    const pay = (title: string, description: string) => toJob({ ...raw(1), title, description, pay: null } as IndexedJob, '2026-12-20').pay;
+    expect(pay('24 Hour Traveling CNA', 'Pay: $300 per hour')).toBeNull();
+    expect(pay('CNA', 'Pay: $22 per hour')?.max).toBe(22);
+    expect(pay('Psychiatrist', 'Salary: $20,000 - $25,000 per year')).toBeNull();
+    expect(pay('Psychiatrist', 'Salary: $240,000 - $280,000 per year')?.max).toBe(280_000);
+  });
+  it('a school\u2019s name gets the town its text names', () => {
+    const at = (locations: string[], description: string) => toJob({ ...raw(0), title: 'Teacher', locations, description } as IndexedJob, '2026-12-20');
+    expect(at(['West Park Bilingual Academy'], 'Teach at our school in Cleveland, Ohio.')).toMatchObject({ location: 'West Park Bilingual Academy, Cleveland, OH', place: 'Cleveland, OH', states: ['OH'] });
+    expect(at(['Various'], 'Teach at our school in Cleveland, Ohio.').location).toBe('Various');
+    expect(at(['United States'], 'Teach at our school in Cleveland, Ohio.').location).toBe('United States');
+  });
   it('keeps the pay of a posting cut short, where the pay line lost its heading', () => {
     const pay = { min: 17, max: 20, period: 'hour' as const };
     const cut = (end: string, start = 'We care for families') => payOf({ ats: 'greenhouse', title: 'Behavior Technician', description: `${start}…\n${end}`, pay });

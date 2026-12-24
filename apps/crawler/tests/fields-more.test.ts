@@ -336,7 +336,39 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
   });
 
   it('a board that lists "All Positions" lists no job', () => {
-    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Daley Job Post', 'Application for Employment', 'Assistant Principal - Middle School (Pool Posting)']) expect(isPlaceholder(t)).toBe(true);
-    for (const t of ['Job Posting Specialist', 'General Manager', 'Sales Manager']) expect(isPlaceholder(t)).toBe(false);
+    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Daley Job Post', 'Application for Employment', 'Assistant Principal - Middle School (Pool Posting)', 'Introduce Yourself', 'Employee Referrals']) expect(isPlaceholder(t)).toBe(true);
+    for (const t of ['Job Posting Specialist', 'General Manager', 'Sales Manager', 'Referrals Coordinator']) expect(isPlaceholder(t)).toBe(false);
   });
+});
+
+describe('one line of work named in the title, another one filed', () => {
+  it.each([
+    ['Senior C++ Engineer', 'software'],
+    ['Python Engineer', 'software'],
+    ['Java Architect', 'software'],
+    ['Lead Back End Engineer', 'software'],
+    ['Product Engineer (Full Stack)', 'software'],
+    ['Embedded C++ Test Engineer', 'qa'],
+    ['Law Clerk II', 'legal'],
+    ['Medical Malpractice Attorney', 'legal'],
+    ['Partner - Corporate Law & Mergers and Acquisitions', 'legal'],
+    ['Account Executive, Law Firms', 'sales'],
+    ['Healthcare Recruiter', 'people'],
+    ['Legal Talent Acquisition Partner', 'people'],
+    ['Intervention Specialist', 'education'],
+    ['Crisis Intervention Specialist', 'healthcare'],
+    ['Child Interventionist', 'healthcare'],
+    ['Underwriting Leader - Lawyers Professional Liability', 'finance'],
+    ['MDS Coordinator (RN)', 'healthcare'],
+    ['Electrocardiography Technician (EKG)', 'healthcare'],
+    ['Fire Alarm & Security Technician', 'trades'],
+    ['Entry Level/Oil Change Technician', 'trades'],
+    ['Hotel Maintenance Engineer', 'trades'],
+    ['Banking Center Manager', 'finance'],
+    ['Sales and Use Tax Manager', 'finance'],
+    ['In-Home Sales Design Consultant', 'sales'],
+    ['Foodservice Worker', 'hospitality'],
+    ['Store Night Clerk', 'hospitality'],
+    ['Controls Automation Engineer', 'engineering'],
+  ] as const)('%s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
 });

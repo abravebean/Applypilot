@@ -1,7 +1,7 @@
 import { countryOf } from '@applypilot/core/config/places.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { describe, expect, it } from 'vitest';
-import { abroadByText, namesPlace } from '../src/abroad.ts';
+import { abroadByText, namesPlace, titleCityAbroad } from '../src/abroad.ts';
 import { toJobs } from '../src/to-job.ts';
 
 const FILL = 'You will work with the team and you will help our customers in the store. We are looking for people who like to learn, and we will teach you the rest of the job in the first weeks with us.';
@@ -139,4 +139,21 @@ it('a title that says where its people are settles a place that only says "Remot
   expect(await countries(remote('b1', 'Staff Software Engineer (LatAm Only)'), remote('b2', 'Provider Engagement Specialist (Mexico)', `${FILL} Pay: $12 an hour.`), remote('b3', 'Principal Data Engineer - Canada'), remote('b4', 'Credentialing Analyst', `${FILL} Location: Philippines Only`))).toEqual(['intl', 'intl', 'intl', 'intl']);
   // A region's manager may well sit in the US; "GRC" is governance, not Greece; "US and Canada" takes people here.
   expect(await countries(remote('b5', 'Director of Growth, APAC', `${FILL} $203,000 - $285,000`), remote('b6', 'Security Engineer, GRC'), remote('b7', 'Enrollment Counselor - Remote (US and Canada)'), remote('b8', 'Account Manager - Ohio'))).not.toContain('intl');
+});
+
+describe('a title that names a city abroad', () => {
+  it.each([
+    ['Product Manager - London', ['New York, NY', 'London, United Kingdom']],
+    ['Strategic Account Director - São Paulo', ['Remote (United States)']],
+    ['(Toronto) RF Engineer, DAS and 5G', ['Remote']],
+    ['Legal Counsel (Live Productions) Madrid based', ['New York, NY', 'Madrid, Spain']],
+    ['Senior Support Engineer(Singapore; 12pm-9pm shift)', ['Remote - International']],
+  ])('is there: %s', (title, locations) => expect(titleCityAbroad({ title, locations })).toBe(true));
+  it.each([
+    ['Cook - Vancouver', ['Vancouver, WA']],
+    ['Crew Member - Dublin', ['Columbus, OH']],
+    ['Assistant Teacher, Childtime on London Bridge Road', ['Virginia Beach, VA']],
+    ['Partner Manager (Dublin, CA or USA Remote)', ['Dublin, CA', 'London, UK']],
+    ['Slot Attendant (Paris LV)', ['Las Vegas, NV']],
+  ])('is not: %s', (title, locations) => expect(titleCityAbroad({ title, locations })).toBe(false));
 });
