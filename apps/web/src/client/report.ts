@@ -13,8 +13,8 @@ const REASONS: Array<[id: string, label: string]> = [
   ['other', 'Something else'],
 ];
 
-export const reportHtml = () => `<details class="report" id="report"><summary class="linkish">Report a wrong job</summary><form class="report-in">
-<fieldset><legend>What’s wrong?</legend><div class="g-taps">${REASONS.map(([id, label]) => `<label class="r-tap"><input type="radio" name="reason" value="${id}" required><span>${label}</span></label>`).join('')}</div></fieldset>
+export const reportHtml = () => `<details class="report" id="report"><summary class="linkish">Report a wrong job</summary><form class="report-in" novalidate>
+<fieldset><legend>What’s wrong?</legend><div class="g-taps">${REASONS.map(([id, label]) => `<label class="r-tap"><input type="radio" name="reason" value="${id}"><span>${label}</span></label>`).join('')}</div></fieldset>
 <label class="sr" for="report-more">Details (optional)</label><input id="report-more" type="text" maxlength="500" autocomplete="off" placeholder="Details (optional)">
 <button class="btn solid" type="submit">Send</button><p class="muted small">Sends only this job and what you put here.</p>
 </form><p class="report-said small" role="status" tabindex="-1"></p></details>`;
@@ -33,7 +33,13 @@ export function setupReport(root: HTMLElement, job: { id: string; title: string;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (send.disabled) return;
-    const reason = new FormData(form).get('reason') as string;
+    // Checked here, not by the browser: its own bubble looks and behaves differently in each one.
+    const reason = new FormData(form).get('reason') as string | null;
+    if (!reason) {
+      said.textContent = 'Tap what’s wrong first.';
+      form.querySelector<HTMLInputElement>('input[name=reason]')!.focus();
+      return;
+    }
     const problem = REASONS.find(([id]) => id === reason)?.[1] ?? reason;
     send.disabled = true;
     said.textContent = 'Sending…';
