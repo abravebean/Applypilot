@@ -14,7 +14,7 @@ import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
-import { referralNote } from '../follow-up.ts';
+import { personsDay, referralNote } from '../follow-up.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
@@ -348,7 +348,8 @@ function drawTrack(id: string, focus?: string) {
 /** The job as My jobs keeps it, now at `state`; notes and the next-step date written there stay with it. */
 function trackedAs(d: Detail, state: TrackState, now: Tracked | undefined): Tracked {
   const kept = now ? { ...(now.notes ? { notes: now.notes } : {}), ...(now.next ? { next: now.next } : {}) } : {};
-  return { ...kept, state, day, ...(state === 'applied' ? { applied: day } : {}), job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } };
+  const today = personsDay(day);
+  return { ...kept, state, day: today, ...(state === 'applied' ? { applied: today } : {}), job: { id: d.id, title: d.title, company: d.company, location: d.locations[0] ?? '', url: d.url } };
 }
 const CANT_SAVE = 'This browser isn’t letting the site save anything (private window or storage turned off).';
 

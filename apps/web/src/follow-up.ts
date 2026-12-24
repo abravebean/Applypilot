@@ -5,6 +5,17 @@
  */
 export const FOLLOW_UP_DAYS = 7;
 
+/**
+ * Today where the person is. The page's own day is when the site was last built, up to half a day old (more if a build
+ * fails), so "follow up today" can't wait for it. A clock set before the site was built is wrong: then the page's day it is.
+ */
+export function personsDay(built: string, now = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  const here = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  // Evening in America is already the next day where the site is built.
+  return Date.parse(here) >= Date.parse(built) - 86_400_000 ? here : built;
+}
+
 export function daysSince(day: string, today: string): number {
   return Math.floor((Date.parse(today) - Date.parse(day)) / 86_400_000);
 }

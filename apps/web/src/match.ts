@@ -13,6 +13,7 @@ import { otherNames } from './everyday.ts';
 import { FLAG, placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
 import { englishSkills, englishTitle } from '@applypilot/core/onboard/spanish.ts';
+import { NOT_WORK } from '@applypilot/core/onboard/years.ts';
 import { wantedTitles, withoutWishes } from './wanted.ts';
 
 export interface MatchProfile {
@@ -68,7 +69,7 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
   // What the summary says they want next leads; the person sees both in one box and can change them.
   const wanted = wantedTitles(m.summaries.map((s) => s.text).join('\n'));
   // "Ayudante de cocina" is matched as "Kitchen Helper": the postings are in English. The resume keeps its own words.
-  const held = m.experience.map((e) => englishTitle(e.title) ?? e.title.trim()).filter(Boolean);
+  const held = m.experience.map((e) => englishTitle(e.title) ?? e.title.trim()).filter((t) => t && !NOT_WORK.test(t));
   const titles = [...new Set([...wanted, ...licensedTitles(m, held), ...held])].slice(0, 6);
   // Someone leaving teaching for project coordination isn't asking for teaching jobs: those titles start turned off, one tap from back on.
   const next = new Set(wanted.map(fieldOf));
@@ -86,6 +87,16 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
     states: [],
     remoteOk: true,
   };
+}
+
+/** How the resume itself writes the skills it lists: "cash register" for what matching calls "pos". */
+export function asWritten(m: MasterResume): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const item of m.skills.flatMap((s) => s.items)) {
+    const names = [...findSkills(item, resumeSkillDefs([item]))];
+    if (names.length === 1 && !out.has(names[0]!)) out.set(names[0]!, item.trim());
+  }
+  return out;
 }
 
 export type SkillSource = 'skills' | 'experience' | 'projects' | 'rest';

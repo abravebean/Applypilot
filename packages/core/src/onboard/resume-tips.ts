@@ -5,7 +5,7 @@ import type { MasterResume } from '../config/schema.ts';
  * Every rule is a fixed check that runs on their device. A tip only points at a line or a blank; it never writes,
  * rewords or adds anything, and it never asks for a fact the person may not have ("where you can").
  */
-export type TipRule = 'name' | 'email' | 'phone' | 'dates' | 'summary' | 'skills' | 'thin' | 'short' | 'opener' | 'pronoun' | 'numbers' | 'long' | 'location' | 'repeat';
+export type TipRule = 'name' | 'email' | 'phone' | 'capitals' | 'dates' | 'summary' | 'skills' | 'thin' | 'short' | 'opener' | 'pronoun' | 'numbers' | 'long' | 'location' | 'repeat';
 
 export interface ResumeTip {
   rule: TipRule;
@@ -43,6 +43,13 @@ export function resumeTips(m: MasterResume): ResumeTip[] {
   if (!c.email.trim()) tips.push({ rule: 'email', text: 'Add your email so employers can reply.', field: 'email' });
   else if (!EMAIL_OK.test(c.email.trim())) tips.push({ rule: 'email', text: 'Check your email address. It looks unfinished.', line: c.email.trim(), field: 'email' });
   if (!c.phone.trim()) tips.push({ rule: 'phone', text: 'Add your phone number. Many employers call.', field: 'phone' });
+
+  // Typed on a phone, all in lowercase: the resume prints it exactly so.
+  const small = (s: string) => /^[a-z]{2,}(?![A-Za-z]*[A-Z])/.test(s.trim());
+  if (small(c.name)) tips.push({ rule: 'capitals', text: 'Start your name with capital letters.', line: c.name.trim(), field: 'name' });
+  const plain = m.experience.flatMap((e, i) => [e.title, ...e.bullets.map((b) => b.text)].filter(small).map((line) => ({ line, i })));
+  // One small letter among many lines is a slip, not a habit worth a tip of its own.
+  if (plain[0] && plain.length * 2 >= m.experience.reduce((n, e) => n + 1 + e.bullets.length, 0)) tips.push({ rule: 'capitals', text: 'Start each job title and line with a capital letter.', line: plain[0].line, ...(plain.length > 1 ? { more: plain.length - 1 } : {}), field: `${plain[0].line === m.experience[plain[0].i]!.title ? 'title-' : 'job:'}${plain[0].i}` });
 
   const undated = m.experience.map((e, i) => ({ e, i })).filter(({ e }) => !DATE_OK.test(e.start) || !DATE_OK.test(e.end));
   if (undated.length === 1) tips.push({ rule: 'dates', text: `${label(undated[0]!.e)}: add when you worked there.`, field: `dates:${undated[0]!.i}` });

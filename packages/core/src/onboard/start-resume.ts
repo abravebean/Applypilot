@@ -151,7 +151,8 @@ function build(f: StartResumeInput, now: Date, limits: FormLimits): { draft: Res
   const summary = one(f.summary, limits.summaryChars);
   if (!contact.name) warnings.push('Add your name.');
   if (cut.length) warnings.push(`Some text is too long and would be cut: ${[...new Set(cut)].slice(0, 3).join(', ')}. Shorten it or split it into more lines.`);
-  if (!experience.length) warnings.push('Add at least one job (paid, volunteer, school or family work all count) with something you did there.');
+  // Someone looking for a first job has none to give: school or skills are enough then, as with a resume read from a file.
+  if (!experience.length && (warnings.length || !(schools.length || items.length))) warnings.push('Add at least one job (paid, volunteer, school or family work all count) with something you did there.');
   const draft: ResumeDraft = {
     name: contact.name,
     email: contact.email,
@@ -169,6 +170,8 @@ function build(f: StartResumeInput, now: Date, limits: FormLimits): { draft: Res
       projects: [],
       certifications: [],
       education: schools.slice(0, limits.education).map((line) => ({ line })),
+      // Typed here, so there are no headings of its own to keep: the standard ones are used.
+      sections: [],
     },
   };
   return { draft, rows };
@@ -286,12 +289,14 @@ export function draftFromEdit(prev: MasterResume, f: StartResumeInput, now = new
   const shown = prev.summaries.find((x) => x.approved) ?? prev.summaries[0];
   const typedSummary = d.master.summaries[0]!.text;
   const text = shown && squeeze(shown.text) === typedSummary ? shown.text : typedSummary;
+  // An older resume without its headings stays one without, so the page can still ask for the file again.
+  const { sections: _, ...typed } = d.master;
   return {
     ...d,
     linkedin: prev.contact.linkedin ?? '',
     github: prev.contact.github ?? '',
     master: {
-      ...d.master,
+      ...typed,
       contact: { ...prev.contact, ...d.master.contact },
       summaries: shown ? prev.summaries.map((x) => (x === shown ? { ...x, text } : x)) : [{ id: 'sum-resume', approved: true, text }],
       skills,

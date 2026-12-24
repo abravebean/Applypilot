@@ -4,7 +4,7 @@
  */
 import { readAnswers, type SavedAnswer } from '../answers.ts';
 import { readApplyList, type ApplyList } from '../apply-list.ts';
-import { dueStep } from '../follow-up.ts';
+import { dueStep, personsDay } from '../follow-up.ts';
 import type { MatchProfile } from '../match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Filters, Job } from '../shared.ts';
@@ -245,7 +245,7 @@ export function boot(): { base: string; day: string; ext?: string; google?: stri
   if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {
     const b = JSON.parse(document.getElementById('boot')?.textContent ?? '{}');
-    if (b.day) showDue(b.day);
+    if (b.day) showDue(personsDay(b.day));
     return b;
   } catch {
     return { base: '/', day: new Date().toISOString().slice(0, 10) };

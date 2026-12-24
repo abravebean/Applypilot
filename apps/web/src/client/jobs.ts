@@ -1,3 +1,4 @@
+import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
 import { cityKey, cityOfZip, MILES, NEARBY, readCities, spotOf, zipIn, type CityFile } from '../near.ts';
@@ -585,7 +586,7 @@ function actOn(li: Element, id: string, act: RowAct): boolean {
     if (was?.state === 'saved') {
       if ((was.notes || was.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return false;
       setTracked(id, null);
-    } else if (!was && !setTracked(id, { state: 'saved', day, job: { id, title: j.title, company: j.company, location: j.location } })) {
+    } else if (!was && !setTracked(id, { state: 'saved', day: personsDay(day), job: { id, title: j.title, company: j.company, location: j.location } })) {
       alert('This browser isn’t letting the site save anything (private window or storage turned off).');
       return false;
     }

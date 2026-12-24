@@ -1,7 +1,7 @@
 import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
-import { isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, employerThenTitle, plainlyBusiness, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts, splitRunOn } from './entries.ts';
+import { carriesOn, DID, isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, employerThenTitle, plainlyBusiness, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts, splitRunOn } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { yearsOfExperience } from './years.ts';
 
@@ -75,7 +75,7 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
     const headed = right.findIndex((l) => headingOf(l) !== null);
     const start = left.findIndex((l) => headingOf(l) !== null);
     const contact = columns[0] === left && start >= 0 && headed > 0 && right.slice(0, headed).some((l) => EMAIL.test(l.text) || PHONE.test(l.text)) ? right.splice(0, headed) : [];
-    if (contact.length) lines.push(...joined(left.splice(0, start)), ...contact.map(({ end: _, ...l }) => l));
+    if (contact.length) lines.push(...joined(left.splice(0, start)), ...contact.map(({ end: _, lastAt: __, ...l }) => l));
     lines.push(...columns.flatMap(joined));
     left = [];
     right = [];
@@ -341,26 +341,50 @@ function gutter(rows: PdfItem[][]): number | null {
 
 interface PdfLine extends ResumeLine {
   end: number;
+  /** Where the last column of the line starts, when it has columns. */
+  lastAt?: number;
+}
+
+/** "2018 | Certificate, Example" over "College": the rest of a line set in a table beside its year, which the edge of the page cut. */
+function besideYear(lines: PdfLine[]): PdfLine[] {
+  const edge = Math.max(0, ...lines.map((l) => l.end));
+  const out: PdfLine[] = [];
+  for (const line of lines) {
+    const before = out.at(-1);
+    const [year, words] = before?.cells ?? [];
+    if (before?.lastAt !== undefined && before.cells!.length === 2 && /^(?:19|20)\d{2}$/.test(year!) && !line.cells && !BULLET.test(line.text) && !BULLET.test(words!) && line.size === before.size && Math.abs(line.x - before.lastAt) < 3) {
+      const letter = (before.end - before.lastAt) / words!.length;
+      if (before.end + (line.text.split(' ')[0]!.length + 1) * letter > edge) {
+        out[out.length - 1] = { ...before, text: rejoin(before.text, line.text), cells: [year!, rejoin(words!, line.text)], end: line.end };
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /**
  * Marks the lines that carry on the one above. A line wrapped when its next word would not have fitted before the
  * column's right edge; a line that stopped short ended on purpose. Columns (a date on the right) never wrap.
  */
-function joined(lines: PdfLine[]): ResumeLine[] {
+function joined(all: PdfLine[]): ResumeLine[] {
+  const lines = besideYear(all);
   const edge = Math.max(0, ...lines.map((l) => l.end));
   // One long line alone doesn't show where the column ends: in a sidebar's list it is only the longest entry.
   const known = lines.filter((l) => !l.cells && l.end > edge - 20).length > 1;
   // Where the rest of a point stands under its first word, a line back at the bullet's own edge is something new.
   const rest = (l: PdfLine, next?: PdfLine) => !!next && BULLET.test(l.text) && !BULLET.test(next.text) && next.x > l.x + 4 && next.x < l.x + 45;
   const hangs = lines.some((l, i) => rest(l, lines[i + 1]));
-  return lines.map(({ end: _, ...line }, i) => {
+  return lines.map(({ end: _, lastAt: __, ...line }, i) => {
     const before = lines[i - 1];
     if (before && DATES_ALONE.test(line.text)) return line;
     if (before && hangs && line.x < (BULLET.test(before.text) ? before.x + 4 : before.x - 4)) return line;
     if (!before || before.cells || line.cells || before.size !== line.size || BULLET.test(line.text) || before.text.length < 25 || headingOf(line)) return line;
     // Further right than a line that is no bullet: a point under it, not the rest of it.
     if (!BULLET.test(before.text) && line.x > before.x + 4) return line;
+    // Points whose marks are drawn, not typed: a line that starts with what was done is the next one.
+    if (/^[A-Z]/.test(line.text) && DID.test(line.text) && !carriesOn(before.text, line.text)) return line;
     const letter = (before.end - before.x) / before.text.length;
     const word = line.text.split(' ')[0]!.length + 1;
     const nearlyFull = before.end - before.x > 0.7 * (edge - before.x);
@@ -383,11 +407,13 @@ function lineOf(row: PdfItem[]): PdfLine {
   const text = collapse(row.map((r, i) => (touches(r, i) ? r.str : ` ${r.str}`)).join(''));
   const cells: string[] = [];
   let cell = '';
+  let lastAt = row[0]!.x;
   row.forEach((r, i) => {
     const before = row[i - 1];
     if (before && breaksAfter(before, r)) {
       cells.push(collapse(cell));
       cell = '';
+      lastAt = r.x;
     }
     cell += touches(r, i) ? r.str : ` ${r.str}`;
   });
@@ -399,7 +425,7 @@ function lineOf(row: PdfItem[]): PdfLine {
   const last = row.at(-1)!;
   // Dates in a column of their own, left of the job they belong to: the line stands where the job does.
   const from = row.length > 1 && DATES_ALONE.test(row[0]!.str.trim()) ? row[1]! : row[0]!;
-  return { text, x: Math.round(from.x), size, end: last.x + last.width, ...(style ? { style } : {}), ...withCells(cells) };
+  return { text, x: Math.round(from.x), size, end: last.x + last.width, ...(cells.length > 1 ? { lastAt } : {}), ...(style ? { style } : {}), ...withCells(cells) };
 }
 
 /** A resume copied from a chat with an AI keeps its marks: "## Experience", "**Fresh Mart** | *2021 – Present*". The words stay, the marks go. */
@@ -948,8 +974,12 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
       // Under education, so is a line that names a known license or certification and no degree.
       // One with its own line of dates is a course taken, and keeps them.
       const dated = section === 'education' && !!found[n + 1] && EDU_DETAIL.test(found[n + 1]!.header);
+      // "Medical Assisting Certificate" over "Example College": what was studied there, not a license.
+      const next = found[n + 1]?.header ?? '';
+      const taught = section === 'education' && /\bcertificate\b/i.test(text) && !namesCredential(text) && /\b(?:college|university|institute|academy|polytechnic|bootcamp|school of)\b/i.test(next) && !/\b(?:certificate|diploma|degree|bachelor|master)/i.test(next) && !DEGREE_WORDS.test(next);
       const isCert =
         !isSchool &&
+        !taught &&
         !dated &&
         (section === 'certifications' || /\b(security|secret|public trust|sci) clearance\b/i.test(text) || /\b(certifi\w*|licen[sc]e\w*|ISTQB|PMP|CompTIA)/i.test(text) || (!DEGREE_WORDS.test(text) && namesCredential(text)));
       if (isCert) certifications.push(text);

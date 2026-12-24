@@ -4,6 +4,12 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Job fit report uses your resume**: with your resume saved, it opened on a made-up sample person, so your score could be someone else's. Yours is picked now. Notes like "location not listed" are no longer offered as something to add.
+- **Follow-ups on the right day**: My jobs goes by today's date where you are, not the day the site was last updated.
+- **No job yet? Start a resume anyway**: school or skills are enough. Years at home or in school no longer count as work or as the job you want next; you tap the work you'd like instead.
+- **Resumes with columns and tables**: points with no bullet mark in a narrow column stay apart, and a certificate stays with its school.
+- **Your own words for skills**: "cash register" shows as you wrote it, not as "pos". A resume typed all in lowercase gets a tip to add capitals.
+
 - **"Remote" that isn't for everyone**: some remote jobs only take people living in certain states, said far down in the posting. The list now says "Remote in Ohio or Michigan only", and "Also show remote jobs" leaves out the ones you couldn't take. Remote jobs only for people in another country are off the US list.
 - **Store clerks are under Retail**: online grocery, night and fuel center clerks were filed under office work.
 - **Levels that fit**: an "IV Team" nurse, a "Junior Golf" coach and a "Technician I to III" are no longer called senior or entry level by their title's letters.
