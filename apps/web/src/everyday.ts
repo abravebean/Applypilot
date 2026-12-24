@@ -17,6 +17,8 @@ const NAMES: Array<[said: string[], titles: string[]]> = [
   [['android developer', 'android engineer'], ['android developer', 'android engineer', 'android software engineer', 'mobile developer', 'mobile engineer', 'mobile software engineer']],
   [['data entry clerk'], ['data entry']],
   [['realtor'], ['realtor', 'real estate agent', 'real estate sales', 'real estate salesperson']],
+  // Spanish for a general laborer: word by word it found assistant general managers.
+  [['ayudante general', 'ayudantes generales'], ['general laborer', 'general labor', 'general helper', 'construction laborer', 'laborer']],
   [['bank teller'], ['teller', 'universal banker']],
   [['security guard', 'guard'], ['security officer', 'security guard', 'protection officer']],
   [['truck driver', 'trucker', 'truck driving'], ['cdl', 'class a driver', 'tractor trailer', 'otr driver']],
