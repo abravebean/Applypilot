@@ -25,9 +25,10 @@ describe('employer over a title that names a kind of business', () => {
 });
 
 describe('the location in the header', () => {
+  // The letters after a name are a license, not a surname: forms and letters get the name alone, the resume keeps them under it.
   it('is never the person’s name and credentials', () => {
     const d = read('JORDAN A. SAMPLE, RN, BSN\nPhoenix, Arizona 85001 • (602) 555-0142\nSUMMARY\nNurse.');
-    expect([d.name, d.location]).toEqual(['JORDAN A. SAMPLE, RN, BSN', 'Phoenix, Arizona']);
+    expect([d.name, d.master.contact.headline, d.location]).toEqual(['JORDAN A. SAMPLE', 'RN, BSN', 'Phoenix, Arizona']);
     // MD and PA are states as well as credentials: a name alone still gives no location.
     expect(read('Jordan Sample, MD\njordan@example.com\nSUMMARY\nDoctor.').location).toBe('');
   });
@@ -121,7 +122,8 @@ describe('a job on one line with only commas', () => {
     expect(split('Cashier, Fresh Mart, Phoenix, AZ')).toEqual(['Cashier', 'Fresh Mart', 'Phoenix, AZ']);
     expect(split('Fresh Mart, Cashier, Phoenix, AZ')).toEqual(['Cashier', 'Fresh Mart', 'Phoenix, AZ']);
     expect(split('Director, Marketing, Acme, Dallas, TX')).toEqual(['Director, Marketing', 'Acme', 'Dallas, TX']);
-    expect(one('Cashier, Fresh Mart, Phoenix, AZ').warnings).toContain('Check that this is where you worked: Fresh Mart.');
+    // "Fresh Mart" is plainly a business; "Acme" could be something else, so the person is asked.
+    expect(one('Director, Marketing, Acme, Dallas, TX').warnings).toContain('Check that this is where you worked: Acme.');
   });
 
   it('an employer whose name holds an everyday word is still the employer', () => {
