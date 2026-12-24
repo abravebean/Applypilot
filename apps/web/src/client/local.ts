@@ -2,6 +2,7 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import type { SavedSearch } from '../alerts.ts';
 import { readStories, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import { readAnswers, type SavedAnswer } from '../answers.ts';
 import { readApplyList, type ApplyList } from '../apply-list.ts';
@@ -134,20 +135,14 @@ export const setHiddenCompanies = (c: string[]) => write(KEYS.hidden, [...new Se
 /** Jobs the visitor marked "Not for me" (newest last, capped). */
 export const getHiddenJobs = (): string[] => read<string[]>(KEYS.hiddenJobs) ?? [];
 export const setHiddenJobs = (ids: string[]) => write(KEYS.hiddenJobs, [...new Set(ids)].slice(-3000));
-/** Kinds of job (roleOf) the visitor doesn't want to see. */
-export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
-export const setHiddenRoles = (r: string[]) => write(KEYS.hiddenRoles, [...new Set(r)].slice(-300));
-
 /** Resume check fixes the person skipped (`tipKey`), so the next ones show instead. */
 export const getTipsOff = (): string[] => read<string[]>(KEYS.tipsOff) ?? [];
 export const setTipsOff = (t: string[]) => write(KEYS.tipsOff, [...new Set(t)].slice(-100));
 
-/** Saved searches: a name, the list's URL query, and the day it was last opened (for "N new"). */
-export interface SavedSearch {
-  name: string;
-  query: string;
-  seen: string;
-}
+/** Kinds of job (roleOf) the visitor doesn't want to see. */
+export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
+export const setHiddenRoles = (r: string[]) => write(KEYS.hiddenRoles, [...new Set(r)].slice(-300));
+
 export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
 export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
 
@@ -223,7 +218,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   // Answers here now win over the backup's; it only adds the ones missing.
   if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
   if (Array.isArray(d['stories'])) setStories(readStories([...getStories(), ...(d['stories'] as unknown[])]));
-  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? '') })));
+  if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? ''), ...(Array.isArray(s.had) ? { had: s.had.filter((x) => typeof x === 'string').slice(0, 500) } : {}) })));
   return { restored, kept, resume };
 }
 
