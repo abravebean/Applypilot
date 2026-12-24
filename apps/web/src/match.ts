@@ -228,6 +228,14 @@ function topicOnly(mine: string, job: string): boolean {
   const [x, y] = [titleWords(mine).core, titleWords(job).core];
   return [...x].filter((w) => y.has(w) && !ANY_WORK.has(w)).length <= 1;
 }
+/**
+ * "Medical Assistant" and "Medical Planner", "Dental Assistant" and "Dental Hygienist": the word that says what the
+ * person does ("assistant") counts as a rank elsewhere, so only the topic was left to compare. Office help is one
+ * job under many names and is left alone.
+ */
+const HELPER = /\b(?:assistant|asst|aide)\b/i;
+const HELPS = /\b(?:assistant|asst|aide|helper|associate|attendant|staff|team member|crew|worker|secretary|ma|cma|rma|cna|sta)\b/i;
+const helperOnly = (mine: string, job: string) => HELPER.test(mine) && !HELPS.test(job) && !ANY_ROLE.test(mine) && !/\bexecutive\b/i.test(mine);
 /** "Designer" alone, or "Designer, Upholstery", for an interior designer: the same craft, maybe not the same kind of it. */
 const CRAFT = new Set(['designer', 'architect', 'developer', 'writer', 'artist', 'teacher', 'instructor', 'coach']);
 const CRAFT_ONLY = 0.75;
@@ -282,7 +290,7 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
     const mine = titleWords(t);
     const shared = Math.max(overlap(mine.all, job.core), overlap(mine.core, job.core));
     // A loose match is already low: only a real one is narrowed.
-    const apart = topicOnly(t, jobTitle) ? TOPIC_ONLY : craftOnly(mine.core, job.core) ? CRAFT_ONLY : kindUnsaid(mine.core, job.all) ? KIND_UNSAID : 1;
+    const apart = topicOnly(t, jobTitle) || helperOnly(t, jobTitle) ? TOPIC_ONLY : craftOnly(mine.core, job.core) ? CRAFT_ONLY : kindUnsaid(mine.core, job.all) ? KIND_UNSAID : 1;
     const named = shared > 0.4 ? shared * apart * narrowed(mine.all, job.core, elsewhere) : shared;
     best = Math.max(best, Math.max(named, overlap(mine.all, job.all) * AFTER_NAME * apart * (elsewhere ? OTHER_FIELD : 1)) * byOrder(i));
   }
@@ -296,9 +304,9 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
     if (names.some((n) => (n.length <= WHOLE_WORD ? said.includes(` ${n} `) || said.includes(` ${n}s `) : said.includes(` ${n}`)))) best = OTHER_NAME;
   }
   // A Certified Registered Nurse Anesthetist shares a registered nurse's words but needs another license.
-  // And a nurse practitioner isn't looking for a staff nurse's or a nursing assistant's job.
+  // And a nurse practitioner isn't looking for a staff nurse's or a nursing assistant's job, nor a physician assistant for a physician's.
   const advanced = titles.filter((t) => ADVANCED.test(t)).length;
-  if (ADVANCED.test(jobTitle) ? !advanced : advanced > 0 && advanced === titles.length && NURSE.test(jobTitle)) best = Math.min(best, 0.4);
+  if (ADVANCED.test(jobTitle) ? !advanced : advanced > 0 && advanced === titles.length && (NURSE.test(jobTitle) || /\bphysician\b/i.test(jobTitle))) best = Math.min(best, 0.4);
   else if (myFields.has(jobField) && jobField !== 'other') best = Math.max(best, BROAD.has(jobField) ? SAME_BROAD_FIELD : SAME_FIELD);
   return Math.min(1, best);
 }
