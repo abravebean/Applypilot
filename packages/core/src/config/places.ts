@@ -9,10 +9,11 @@ const US_ISLAND = /^(?!.*\b(curitiba|londrina|maringa|ponta grossa|cascavel|pinh
 const NOT_US = /\b(?:non|outside(?: the)?|ex)[-\s]?(?:u\.?s\.?a?\.?|united states)(?![\w])/gi;
 const INTL_WORDS = /\b(canada|mexico|brazil|argentina|colombia|chile|peru|uk|united kingdom|england|london|scotland|ireland|dublin|germany|berlin|munich|france|paris|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|belgium|switzerland|zurich|austria|vienna|italy|milan|poland|warsaw|krakow|romania|czech|prague|sweden|stockholm|norway|denmark|copenhagen|finland|estonia|ukraine|israel|tel aviv|turkey|istanbul|uae|dubai|saudi|egypt|nigeria|kenya|south africa|india|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|gurgaon|chennai|pakistan|bangladesh|singapore|malaysia|indonesia|philippines|manila|vietnam|thailand|china|beijing|shanghai|shenzhen|hong kong|taiwan|taipei|japan|tokyo|korea|seoul|australia|sydney|melbourne|new zealand|toronto|vancouver|montreal|ontario|quebec|british columbia|emea|apac|latam|europe|costa rica|guatemala|uruguay|ecuador|dominican republic|greece|hungary|budapest|bulgaria|serbia|croatia|slovakia|slovenia|lithuania|vilnius|latvia|luxembourg|iceland|cyprus|qatar|kuwait|bahrain|morocco|ghana|sri lanka|nepal|cambodia|brussels|bucharest|helsinki|oslo|sao paulo|rio de janeiro)\b/i;
 /** More countries, regions and cities, in English and as local boards write them. */
-const INTL_MORE = /\b(lisboa|turkiye|ankara|russia|doha|amman|baghdad|colombo|northwest territories|yukon|nunavut|nederland|deutschland|osterreich|schweiz|suisse|espana|italia|brasil|polska|sverige|danmark|belgie|belgique|albania|algeria|armenia|azerbaijan|belarus|bolivia|bosnia|botswana|cameroon|czechia|el salvador|ethiopia|grand cayman|cayman islands|haiti|honduras|jamaica|kazakhstan|kosovo|kyrgyzstan|beirut|malta|mauritius|moldova|mongolia|montenegro|mozambique|myanmar|namibia|nicaragua|north macedonia|oman|paraguay|rwanda|senegal|tanzania|tunisia|uganda|united arab emirates|uzbekistan|venezuela|zambia|zimbabwe|latin america|european union|middle east|africa|nova scotia|new brunswick|newfoundland|manitoba|saskatchewan|alberta|abu dhabi|riyadh|jeddah|yerevan|kyiv|lviv|bangkok|kuala lumpur|auckland|cape town|johannesburg|nairobi|sofia|zagreb|tallinn|riga|kaunas|limassol|nicosia|utrecht|rotterdam|den haag|eindhoven|antwerp|ghent|bordeaux|toulouse|gothenburg|brisbane|osaka|ho chi minh|hanoi|jakarta|belfast|leeds|edinburgh|guadalajara|afghanistan|bahamas|barbados|belize|bermuda(?! (?:dunes|run))|bhutan|brunei|burkina faso|cote d'ivoire|ivory coast|curacao|fiji|gabon|greenland|guyana|iraq|laos|liberia|libya|liechtenstein|madagascar|malawi|maldives|monaco|papua new guinea|sierra leone|somalia|south sudan|sudan|suriname|syria|tajikistan|trinidad and tobago|turkmenistan|turks and caicos|yemen|antigua and barbuda|saint lucia|(?:saint|st\.?) vincent and the grenadines|(?:republic|dr|democratic republic) (?:of )?(?:the )?congo)\b/i;
+const INTL_MORE = /\b(lisboa|turkiye|ankara|russia|doha|amman|baghdad|colombo|northwest territories|yukon|nunavut|nederland|deutschland|osterreich|schweiz|suisse|espana|italia|brasil|polska|sverige|danmark|belgie|belgique|albania|algeria|armenia|azerbaijan|belarus|bolivia|bosnia|botswana|cameroon|czechia|el salvador|ethiopia|grand cayman|cayman islands|haiti|honduras|jamaica|kazakhstan|kosovo|guinea|conakry|kyrgyzstan|beirut|malta|mauritius|moldova|mongolia|montenegro|mozambique|myanmar|namibia|nicaragua|north macedonia|oman|paraguay|rwanda|senegal|tanzania|tunisia|uganda|united arab emirates|uzbekistan|venezuela|zambia|zimbabwe|latin america|european union|middle east|africa|nova scotia|new brunswick|newfoundland|manitoba|saskatchewan|alberta|abu dhabi|riyadh|jeddah|yerevan|kyiv|lviv|bangkok|kuala lumpur|auckland|cape town|johannesburg|nairobi|sofia|zagreb|tallinn|riga|kaunas|limassol|nicosia|utrecht|rotterdam|den haag|eindhoven|antwerp|ghent|bordeaux|toulouse|gothenburg|brisbane|osaka|ho chi minh|hanoi|jakarta|belfast|leeds|edinburgh|guadalajara|afghanistan|bahamas|barbados|belize|bermuda(?! (?:dunes|run))|bhutan|brunei|burkina faso|cote d'ivoire|ivory coast|curacao|fiji|gabon|greenland|guyana|iraq|laos|liberia|libya|liechtenstein|madagascar|malawi|maldives|monaco|papua new guinea|sierra leone|somalia|south sudan|sudan|suriname|syria|tajikistan|trinidad and tobago|turkmenistan|turks and caicos|yemen|antigua and barbuda|saint lucia|(?:saint|st\.?) vincent and the grenadines|(?:republic|dr|democratic republic) (?:of )?(?:the )?congo)\b/i;
 /** Cities abroad boards write with no country. Read only when no US state is named, so "Belgrade, MT" is safe. */
 const INTL_CITIES = /\b(cork|galway|limerick|mriehel|san giljan|sliema|gibraltar|guernsey|isle of man|minsk|belgrade|novi sad|skopje|bitola|sarajevo|podgorica|wroclaw|gdansk|szczecin|katowice|poznan|praha|brno|bratislava|porto|braga|liepaja|tartu|trondheim|bergen(?! county)|stavanger|malmo|reykjavik|aarhus|karlsruhe|essen|hennigsdorf|gstaad|zug|lausanne|basel|cannes|marseille|grenoble|milano|torino|bologna|mykonos|thessaloniki|kfar saba|ra'?anana|kazan|almaty|tashkent|king abdullah economic city|manama|muscat|lusaka|harare|pretoria|durban|kigali|kampala|addis ababa|accra|lagos|dakar|abidjan|phnom penh|vientiane|dhaka|karachi|lahore|islamabad|kathmandu|taichung|kaohsiung|macao|macau|quarry bay|niseko|kyoto|nagoya|fukuoka|busan|cebu|makati|penang|port moresby|christchurch|wellington nz|mount maunganui|adelaide|canberra|queretaro|monterrey|tijuana|montevideo|santiago|curitiba|porto alegre|belo horizonte|nassau(?! county)|bridgetown|bonaire|aruba|rep\.? ?dom|watford|etobicoke|north york|owen sound|oakville, on|rijswijk|schiphol|almere|groningen|tilburg|haarlem|arnhem|nijmegen|enschede|eindhoven|delft|merseyside|brighton and hove|rotorua|bay of plenty|taguig(?: city)?|quezon city|mandaluyong|pasig|lilongwe|blantyre|goma|juba|mogadishu|damascus|aleppo|osijek|walldorf|dortmund|yokohama|wien)\b/i;
 /** A two-letter country at the end that no US state shares: "Dublin, IE", "Taipei, TW". */
+const COUNTRY_IN_BRACKETS = /\((?:GB|UK|IE|FR|NL|PL|PT|DK|CZ|HU|RO|BG|GR|UA|TR|AE|NG|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX)\)\s*$/;
 const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR)\s*$/;
 /**
  * "Remote (IN)" is written by our own board readers from the board's country field, so it is India, never Indiana.
@@ -20,7 +21,7 @@ const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|
  */
 const REMOTE_IN = /\bremote \((GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR|CA|IN|DE|CO|AR|IL|MA|ID)\)/i;
 const abroad = (place: string) =>
-  INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || REMOTE_IN.test(place) || REMOTE_DASH.test(place) || OTHER_COUNTRY.test(place) || OTHER_SCRIPT.test(place) || COUNTRY3_END.test(place) || Object.values(ABROAD).some((re) => re.test(place));
+  INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || COUNTRY_IN_BRACKETS.test(place) || REMOTE_IN.test(place) || REMOTE_DASH.test(place) || OTHER_COUNTRY.test(place) || OTHER_SCRIPT.test(place) || COUNTRY3_END.test(place) || Object.values(ABROAD).some((re) => re.test(place));
 /** Written in another alphabet: "東京都中央区", "Київ". */
 const OTHER_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Greek}]{2}/u;
 /** Three-letter countries at the end: "Yokohama-shi, JPN", "San Salvador, SLV". */
@@ -41,8 +42,10 @@ const ABROAD: Record<string, RegExp> = {
   AR: /\b(buenos aires|cordoba|rosario|mendoza)\b/i,
   MA: /\b(casablanca|rabat|marrakech|marrakesh|tangier)\b/i,
   ID: /\b(jakarta|surabaya|bandung|bali)\b/i,
-  GA: /\b(tbilisi|batumi)\b/i,
+  GA: /\b(t'?bilisi|batumi)\b/i,
   TN: /\btunis\b/i,
+  MI: /\bmilano\b/i,
+  SC: /\b(florianopolis|joinville|blumenau)\b/i,
   AL: /\btirana\b/i,
   MD: /\bchisinau\b/i,
   MT: /\b(valletta|sliema)\b/i,
@@ -50,6 +53,9 @@ const ABROAD: Record<string, RegExp> = {
 };
 /** Another country written out last: the letters before it are its own ("Várzea Grande, MT, Brazil"), and so is "Baja California". */
 const OTHER_COUNTRY = /,\s*(?:brazil|brasil|australia|india|canada|mexico|argentina|colombia|germany|italy|spain|malaysia|philippines)\s*$|\bbaja california\b/i;
+/** "Virginia Water, Richmond upon Thames, United Kingdom": the country last, after a town that isn't a US state or a big US city. */
+const COUNTRY_LAST =
+  /^(?:[^,;|]+,){1,3}\s*(?:united kingdom|verenigd koninkrijk|england|scotland|wales|(?:northern )?ireland|france|italia|poland|portugal|(?:the )?netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|romania|hungary|greece|bulgaria|serbia|croatia|czech republic|czechia|turkey|israel|united arab emirates|saudi arabia|south africa|egypt|nigeria|kenya|singapore|japan|china|south korea|taiwan|vietnam|thailand|indonesia|pakistan|bangladesh|sri lanka|new zealand|costa rica|chile|peru)\s*(?:\((?:hybrid|remote)\))?$/i;
 /** "Remote - MX": a country no US state shares its letters with. */
 const REMOTE_DASH = /\bremote\s*[-–,:]\s*(?:GB|UK|IE|FR|ES|IT|NL|BE|CH|PL|PT|SE|NO|DK|FI|CZ|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|EG|ZA|KE|NG|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR)\s*$/i;
 
@@ -97,19 +103,22 @@ const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({
   town: code === 'NY' ? null : new RegExp(`\\b${name},\\s*([A-Z]{2})\\b`, 'i'),
 }));
 
-/** Accents off, so "Bogotá" and "München" match their plain spellings. */
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Accents off, so "Bogotá", "München" and "Wrocław" match their plain spellings. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/Ø/g, 'O');
+
+/** "New York, London, United Kingdom" is two places, one of them here. */
+const namesBigPlace = (place: string): boolean => CITY_STATE.some(([, re]) => re.test(place)) || place.split(',').some((part) => STATES.some(({ name }) => name.exec(part)?.[0] === part.trim()));
 
 function statesInPlace(place: string): string[] {
-  if (REMOTE_IN.test(place) || (OTHER_COUNTRY.test(place) && !US_WORDS.test(place) && !US_CODE.test(place))) return [];
+  if (REMOTE_IN.test(place) || (!US_WORDS.test(place) && !US_CODE.test(place) && (OTHER_COUNTRY.test(place) || (COUNTRY_LAST.test(place) && !namesBigPlace(place))))) return [];
   if (/\bwashington,?\s*(d\.?\s?c\b|dist(?:rict|\.) of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|dist(?:rict|\.) of columbia)/gi, ', DC');
   const saysUs = US_WORDS.test(place) || US_CODE.test(place);
   const byCode = STATES.filter(({ code, code1, code2 }) => {
     if (!saysUs && ABROAD[code]?.test(place)) return false;
     if (code1.test(place)) return true;
-    // "CA - Remote" and a bare "IN" could be the country.
+    // "CA - Remote" and a bare "IN" could be the country. "MI" and "SC" are no country's that hires here.
     if (!code2?.test(place)) return false;
-    return !(code in ABROAD && /^\s*[A-Z]{2}\s*(?:$|\W+remote\b)/i.test(place));
+    return !(code in ABROAD && code !== 'MI' && code !== 'SC' && /^\s*[A-Z]{2}\s*(?:$|\W+remote\b)/i.test(place));
   }).map((s) => s.code);
   const byName = STATES.filter(({ code, name, town }) => {
     if (!name.test(place) || (!saysUs && ABROAD[code]?.test(place))) return false;
@@ -152,5 +161,7 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   return 'unknown';
 }
 
+/** "ABOUT US", "WHY WORK WITH US?": a heading, not the country. */
+const HEADING_US = /\b(?:ABOUT|JOIN(?:ING)?|WITH|FOR|DRIVES?|CONTACT|MAKES?|BEHIND|CHOOSE|FOLLOW|TELL|EMAIL|CALL|SETS|JOINS|MEET|FIND|VISIT) US\b(?!\s?(?:[A-Z][a-z]|\d|[-$]))/g;
 /** The text itself speaks of the US or US dollars. "US" in capitals only: "join us" is not a country. */
-export const namesUs = (text: string): boolean => US_WORDS.test(text) || US_CODE.test(text) || /\bU\.S\.|\bUSD\b/.test(text);
+export const namesUs = (text: string): boolean => US_WORDS.test(text) || US_CODE.test(text.replace(HEADING_US, ' ')) || /\bU\.S\.|\bUSD\b/.test(text);

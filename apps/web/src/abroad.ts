@@ -35,6 +35,45 @@ export const namesPlace = (locations: readonly string[]): boolean => locations.s
 const inOtherRegion = (raw: IndexedJob): boolean =>
   raw.ats === 'bamboohr' && raw.locations.some((l) => /^[^,]+,\s*\p{L}[\p{L}\s.'’-]{3,}(\s\((hybrid|remote)\))?$/u.test(l) && !/\b(county|metro|area|region|campus|building|suite|remote|office)\b/i.test(l));
 
+/** What only a US employer offers or asks for, whatever else the posting talks about. */
+const US_WORK = /\b401\s?\(?k\)?|\bW-?2\b|\bE-Verify\b|\bMedica(?:re|id)\b|\bFLSA\b|\bFMLA\b|\bUSD\b|(?:^|\W)US\$/;
+const DOLLARS = /(?<![A-Z]\s?|[A-Z]{2})\$\s?\d/;
+/** Pay in another country's money: "£35,000", "CAD 98,000", "8000 PLN". A company's "€2bn" is not pay. */
+const OTHER_MONEY =
+  /(?:[£€₹]|(?<![A-Za-z])(?:CA|C|A|AU|NZ|HK|S|R)\$|\b(?:EUR|GBP|PLN|CAD|AUD|INR|CHF|SEK|NOK|DKK|BRL|MXN|SGD))\s?\d[\d.,]*(?![\d.,]|\s?(?:[mb]n?\b|million|billion|[+]))|\b\d[\d.,]*\s?(?:€|£|zł|(?:EUR|GBP|PLN|CAD|AUD|INR|CHF|SEK|NOK|DKK|BRL|MXN|SGD)\b)/;
+/** A place that doesn't say its country, over a posting that pays in another country's money and never in dollars. */
+export const paidAbroad = (title: string, locations: readonly string[], text: string): boolean =>
+  OTHER_MONEY.test(text) && !namesUs(title) && !STATE.test(title) && !DOLLARS.test(text) && !US_WORK.test(text) && (namesPlace(locations) || !namesUs(text));
+
+const THE_US = String.raw`(?:United States|USA?\b|U\.S\.)`;
+/** The posting itself takes people in the US: where they may live, or what it pays there. */
+const OPEN_TO_US = new RegExp(
+  String.raw`\b(?:based|located|resid\w+|live|living|authori[sz]ed to work|eligible to work|candidates?|applicants?|remote(?:ly)?|position|role|hiring|anywhere)\b[^.\n]{0,50}\b(?:in|within|from|across|throughout)\s[^.\n]{0,40}\b${THE_US}` +
+    String.raw`|\$\s?\d{2,3}(?:,\d{3}|k)[^\n]{0,40}\bUSD\b|\bUSD\s?\$?\d{2}|(?:^|\W)US\$?\s?:?\s?\$\s?\d{2}|\b${THE_US}[^\n]{0,60}\$\s?\d{2,3}(?:,\d{3}|k)|\b(?:New York|California|Colorado|San Francisco|Washington|Illinois)\b[^\n]{0,80}\$\s?\d{2,3}(?:,\d{3}|k)`,
+  'm',
+);
+/** "Georgia" beside "Poland" and "Ukraine" is the country, and "Remote, Oregon" is how one board writes "OR". */
+const NOT_THE_STATE = /^(?:remote\W*)?georgia\W*$|^remote, (?:oregon|or), united states$/i;
+/** Places that write their own money with a bare "$". Anywhere else "a salary of $130,000" is US pay. */
+const OWN_DOLLARS = /\b(?:canada|canadian|ontario|quebec|toronto|montr[eé]al|vancouver|ottawa|calgary|alberta|british columbia|manitoba|new brunswick|nova scotia|mexico|m[eé]xico|australia|sydney|melbourne|new zealand|singapore|hong kong|latam|latin america|colombia|chile|argentina|uruguay|brazil)\b/i;
+const DOLLAR_SALARY = /\b(?:salary|compensation|pay|range|OTE|base)\b[^\n]{0,60}\$\s?\d{2,3}(?:,\d{3}|k)/i;
+const NEXT_TO_US = /\b(?:canada|ontario|quebec|toronto|mexico)\b/i;
+
+/**
+ * Greenhouse sends the job's own place first and then every office the job is filed under, so "Remote - Chile" with
+ * "US" behind it is a job in Chile. It stays on the US list when the posting takes people here or pays in US dollars.
+ */
+export function officeOnly(raw: Pick<IndexedJob, 'ats' | 'title' | 'locations' | 'description'>): boolean {
+  if (OPEN_TO_US.test(raw.description) || US_WORK.test(raw.description.replace(/\bUSD\b|US\$/g, '')) || namesUs(raw.title)) return false;
+  const here = raw.locations.filter((l) => countryOf([l]) === 'us');
+  const elsewhere = raw.locations.filter((l) => countryOf([l]) === 'intl');
+  if (elsewhere.some((l) => !NEXT_TO_US.test(l)) && here.every((l) => NOT_THE_STATE.test(l))) return true;
+  const own = raw.locations[0] ?? '';
+  if (!OWN_DOLLARS.test(own) && DOLLAR_SALARY.test(raw.description)) return false;
+  // "Mexico, San Francisco" with the office "San Francisco": both are the job's own.
+  return raw.ats === 'greenhouse' && countryOf([own]) === 'intl' && !here.some((l) => own.toLowerCase().includes(l.split(',')[0]!.trim().toLowerCase()));
+}
+
 export const saysUs = (text: string): boolean => namesUs(text) || US_ONLY.test(text) || STATE.test(text);
 
 /** A posting whose places don't say the country is abroad by its own words: another language, or money and terms from elsewhere. */
