@@ -231,3 +231,14 @@ describe('titles that used to be filed under Other', () => {
     expect(fieldOf('General Application')).toBe('other');
   });
 });
+
+describe('countries and regions boards write in fewer words', () => {
+  it.each([
+    'Paget, Bermuda', 'Georgetown, Guyana', 'Turks and Caicos Islands, Other, TCA', 'San Salvador, SLV', 'Yokohama-shi, JPN', '東京都中央区', 'Remote (Польща)', 'Etobicoke', 'Taguig City', 'Brighton, Brighton and Hove', 'Schiphol Airport',
+  ])('%s is abroad', (place) => expect(countryOf([place])).toBe('intl'));
+  it.each([
+    'Midwest', 'Remote - SoCal', 'US_Remote', 'Remote-United-States', 'U.S Remote', 'Remote, Estados Unidos', 'New England', 'Nolensville, TN-AST', 'Bermuda Run, NC', 'Fiji Way, Marina del Rey, CA', 'Monaco, PA',
+  ])('%s is in the US', (place) => expect(countryOf([place])).toBe('us'));
+  it.each(['Bermuda Dunes', 'Lebanon', 'Remote', 'North America'])('%s is left open', (place) => expect(countryOf([place])).toBe('unknown'));
+  it('Chennai is not in Tennessee', () => expect(statesIn('Chennai, TN-IND')).toEqual([]));
+});

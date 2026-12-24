@@ -44,6 +44,16 @@ export function abroadByText(locations: readonly string[], description: string):
   return namesPlace(locations) && ELSEWHERE.test(description);
 }
 
+/** "Elektriker*in (m/w/d)": the letters German law asks for in a job title. No US employer writes them. */
+const GERMAN_FORM = /\((?:[mwfdx]|gn|div)(?:\s*[/|,*]\s*(?:[mwfdx]|gn|div)){1,3}\)|\ball genders\b|\(gn\)/i;
+/** A German title over a German text, whatever the place seems to say: "Kassel (DE)" is not in Delaware. */
+export const germanJob = (raw: Pick<IndexedJob, 'title' | 'description'>): boolean => GERMAN_FORM.test(raw.title) && raw.description !== '' && !isEnglish(raw.description);
+
+/** The employer's board is one country's ("JD Sports Netherlands"), or the title is, on a job whose place doesn't say. */
+const BOARD_OF = /(?:^|[\s/(])(?:the )?(?:netherlands|nederland|deutschland|germany|united kingdom|uk|ireland|france|belgium|denmark|sweden|norway|switzerland|austria|spain|italy|poland|canada|australia|new zealand|india|singapore|philippines|japan)\)?$/i;
+export const abroadByName = (raw: Pick<IndexedJob, 'title' | 'company' | 'description'>): boolean =>
+  !saysUs(raw.description) && (BOARD_OF.test(raw.company) || GERMAN_FORM.test(raw.title));
+
 /**
  * An employer with jobs known to be abroad and none known to be in the US: its unplaced cities are abroad too, and so
  * is a city whose name belongs to a much larger one abroad, unless all the employer's known jobs are in the US.
