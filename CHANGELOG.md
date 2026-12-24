@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Worth checking first**: when a posting asks you to pay for something, write to a personal email or interview only by text, the job page says so and what to do. It never calls a job a scam.
+- **Check who contacts you**: when a company warns that scammers pretend to be its recruiters, its job pages say so, with the email address the company says is real.
+- **Real jobs no longer hidden as scams**: jobs that say "we pay for training", warehouse package handlers and cashiers who sell gift cards are back.
 - **One job after another**: going through your saved jobs with the extension, press “I submitted it, next job” on a form. The next job's form opens in that tab, filled for you to check, and the job you finished shows as applied on My jobs.
 - **“Add another” job or school**: on forms that ask for each past job and school in boxes of their own, Fill adds each one from your resume, word for word. Dates your resume doesn't give are left for you.
 - **References stay yours**: Fill no longer puts your own name in a reference's or emergency contact's box.

@@ -86,6 +86,10 @@ describe('reading postings for the build', () => {
     expect(flags('This position is contingent upon contract award.')).toBe(FLAG.ifWon);
     expect(flags('Pay: 100% commission.')).toBe(FLAG.commission);
     expect(flags('Pay: $50,000 - $150,000 OTE')).toBe(FLAG.notAllBase);
+    // Something to check before sharing details or money: marked for the list, said in full on the job page.
+    const check = (description: string) => (toJob({ ...raw(1), title: 'Aide', description } as IndexedJob, '2026-12-20').flags ?? 0) & FLAG.checkFirst;
+    expect(check('Applicants are responsible for the cost of their own background check.')).toBe(FLAG.checkFirst);
+    expect(check('We pay for your background check and training.')).toBe(0);
     expect(flags('This is a 1099 independent contractor role.')).toBe(FLAG.contract);
     expect(flags('You support contract award. Base salary plus commission.')).toBe(0);
   });
