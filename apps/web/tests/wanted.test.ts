@@ -53,3 +53,18 @@ describe('the job a summary asks for', () => {
     expect(at('Friendly cashier with three years at busy stores.').skip).toBeUndefined();
   });
 });
+
+describe('titles matched as English postings name them', () => {
+  const at = (text: string) => profileFromDraft(parseResume(textLines(text)));
+  it('a job held in Spanish', () => {
+    const p = at('Rosa Méndez\nrosa@example.com\n\nExperiencia\nCajera, Tienda Ejemplo, Houston, TX\nenero 2021 - presente\n- Atendí a 150 clientes al día\n\nHabilidades\nServicio al cliente, bilingüe');
+    expect(p.titles).toEqual(['Cashier']);
+    expect(p.skills).toEqual(expect.arrayContaining(['bilingual', 'customer service']));
+  });
+  it('a nurse just out of school, who worked as an aide', () => {
+    const nurse = (name: string, titles: string) => at(`${name}\njoy@example.com\n\nEXPERIENCE\n${titles}, Example Hospital, Phoenix, AZ\nMay 2023 - May 2026\n- Cared for 12 residents a shift`).titles;
+    expect(nurse('Joy Park, BSN, RN', 'Nursing Assistant')).toEqual(['Registered Nurse', 'Nursing Assistant']);
+    expect(nurse('Joy Park, RN', 'Staff Nurse')).toEqual(['Staff Nurse']);
+    expect(nurse('Joy Park, CNA', 'Nursing Assistant')).toEqual(['Nursing Assistant']);
+  });
+});

@@ -2,6 +2,7 @@ import { STATE_NAMES } from '../config/states.ts';
 import { findDates, type FoundDates } from './dates.ts';
 import { BULLET, isSubheading } from './headings.ts';
 import type { ResumeLine } from './parse-resume.ts';
+import { DID_SPANISH, englishTitle } from './spanish.ts';
 
 /**
  * Splits an experience or projects section into entries, and an entry's header into title, employer and place, however
@@ -22,13 +23,13 @@ export const REGION_CODES = new Set([...Object.keys(STATE_NAMES), 'AB', 'BC', 'M
 // Words that name a job. Used only to tell which of two header parts is the title and which the employer.
 const TITLE_WORD =
   /\b(engineer|developer|programmer|analyst|manager|director|lead|head|chief|officer|president|vp|ceo|cto|cfo|coo|cio|cmo|nurse|rn|lpn|cna|physician|surgeon|dentist|therapist|pharmacist|psychologist|dietitian|nutritionist|sonographer|midwife|technician|technologist|tech|assistant|associate|aide|specialist|coordinator|consultant|administrator|architect|scientist|researcher|chemist|biologist|statistician|economist|postdoc|fellow|lecturer|designer|animator|illustrator|artist|photographer|videographer|producer|writer|copywriter|editor|proofreader|journalist|reporter|teacher|tutor|instructor|trainer|coach|professor|student|intern|trainee|apprentice|representative|rep|agent|broker|realtor|appraiser|adjuster|advisor|adviser|counselor|supervisor|superintendent|foreman|operator|driver|pilot|mechanic|electrician|plumber|carpenter|painter|landscaper|welder|cashier|clerk|barista|server|waiter|waitress|busser|runner|usher|cook|chef|bartender|host|hostess|receptionist|accountant|bookkeeper|controller|comptroller|treasurer|actuary|auditor|examiner|investigator|inspector|recruiter|strategist|planner|buyer|owner|founder|volunteer|tester|sdet|qa|attendant|caregiver|babysitter|paralegal|attorney|lawyer|secretary|dispatcher|scheduler|processor|worker|laborer|helper|handler|picker|packer|loader|stocker|assembler|fabricator|teller|janitor|custodian|housekeeper|cleaner|nanny|hygienist|phlebotomist|scribe|transcriptionist|paramedic|emt|firefighter|guard|merchandiser|marketer|stylist|dishwasher|installer|machinist|roofer|courier|librarian|archivist|curator|translator|interpreter|underwriter|facilitator|organizer|ambassador|freelancer|contractor|sergeant|lieutenant|lifeguard|referee|umpire|groomer|estimator|mason|porter|concierge|valet|steward|deckhand|greeter|bagger|groundskeeper|detailer|soldier|crew member|team member|scrum master|keyholder|generalist|practitioner|baker|butcher|barber|cosmetologist|esthetician|optician|optometrist|chiropractor|veterinarian|millwright|ironworker|pipefitter|surveyor|drafter|executive|salesperson|caretaker|chaplain|croupier|counsel|sorter|sourcer|(?:securities|equit(?:y|ies)|options|energy|power|commodity|commodities|fx|currency|stock|quantitative|senior|junior|execution) trader|proctor|canvasser|pastor|houseperson|adjunct|photojournalist|retoucher|dietician|[a-z]*statistician|[a-z]+ologist|[a-z]*physicist|paraeducator|intern(?:ship)?|technical staff|(?:meat|deli) cutter|(?!the )[a-z]+ (?:captain|leader|expert|guide|professional|advocate|monitor|creator))s?\b/i;
-export const looksLikeTitle = (s: string) => TITLE_WORD.test(s);
+export const looksLikeTitle = (s: string) => TITLE_WORD.test(s) || englishTitle(s) !== undefined;
 /** "Assistant Store Manager", "Bank Manager, Retail": what the words before any comma end in is a job, whatever is named on the way. */
 const ENDS_IN_TITLE = new RegExp(`${TITLE_WORD.source}(?:\\s+(?:I{1,3}|IV|V|\\d))?\\W*$`, 'i');
-const endsInTitle = (s: string) => ENDS_IN_TITLE.test(s.split(',')[0]!.replace(/\s*\([^()]*\)$/, ''));
+const endsInTitle = (s: string) => ENDS_IN_TITLE.test(s.split(',')[0]!.replace(/\s*\([^()]*\)$/, '')) || englishTitle(s.split(',')[0]!) !== undefined;
 // Words that end employer names, never city names.
 export const EMPLOYER_WORD =
-  /\b(inc|llc|llp|ltd|corp|corporation|company|co|gmbh|plc|group|hospital|clinic|health|healthcare|medical|center|centre|bank|labs?|university|college|school|academy|institute|store|stores|mart|cafe|restaurant|diner|grill|bakery|hotel|pharmacy|systems|solutions|technologies|services|partners|agency|bureau|foundation|studios?|army|navy|air force)\b\.?/i;
+  /\b(inc|llc|llp|ltd|corp|corporation|company|co|gmbh|plc|group|hospital|clinic|health|healthcare|medical|center|centre|bank|labs?|university|college|school|academy|institute|store|stores|mart|cafe|restaurant|diner|grill|bakery|hotel|pharmacy|systems|solutions|technologies|services|partners|agency|bureau|foundation|studios?|army|navy|air force|restaurante|tienda|supermercado|f[aá]brica|escuela|cl[ií]nica|panader[ií]a|constructora)\b\.?/i;
 const LEGAL = /\b(?:inc|llc|llp|ltd|corp|corporation|gmbh|ag|plc|pty|s\.?a|b\.?v)\.?$/i;
 // "Registered Nurse, Granite Hospital": after a comma, only a name that ends in one of these is plainly an employer. "Manager,
 // Customer Service" and "Registered Nurse, ER" name a department, so the person sorts those out.
@@ -225,7 +226,7 @@ interface Item {
 export const rejoin = (before: string, text: string) => (/[a-z]-$/i.test(before) && !/^(?:and|or|to)\b/i.test(text) ? `${before}${text}` : `${before} ${text}`.trim());
 
 /** A line that carries on the one above it: it starts in lowercase, or the one above stops mid-phrase. */
-const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|\b(?:and|or|the|of|to|for|with|a|an|in|by|on|from|across|at|during|before|after|through|per|via|into|its|their|our))$/.test(before);
+const carriesOn = (before: string, text: string) => /^(?:[a-z][a-z,;.)'’-]*(?:\s|$)|[(&,;])/.test(text) || /(?:,|&|-|(?<![\p{L}\d])(?:and|or|the|of|to|for|with|a|an|in|by|on|from|across|at|during|before|after|through|per|via|into|its|their|our|de|del|y|en|el|la|los|las|con|para|por))$/u.test(before);
 
 /**
  * Lines as bullets and plain text, with wrapped lines joined back. A line is a bullet when it starts with a bullet
@@ -281,7 +282,7 @@ function unmarkedEntries(items: Item[]): Entry[] | null {
   if (before === undefined || before > 3) return null;
   const out: Entry[] = [];
   const plainWriter = items.slice(0, before).some((i) => inLowercase(i.header));
-  const isPoint = (i: Item) => DID.test(i.header) || (!plainWriter && inLowercase(i.header) && !namesJobOrEmployer(i.header) && roleHeader(i.header).location === null);
+  const isPoint = (i: Item) => DID.test(i.header) || DID_SPANISH.test(i.header) || (!plainWriter && inLowercase(i.header) && !namesJobOrEmployer(i.header) && roleHeader(i.header).location === null);
   const starts = dated.map((at, n) => (n ? at - before + (items.slice(Math.max(0, at - before), at).findLastIndex(isPoint) + 1) : 0));
   for (const [n, at] of dated.entries()) {
     const start = starts[n]!;
@@ -294,7 +295,7 @@ function unmarkedEntries(items: Item[]): Entry[] | null {
       const h = roleHeader(headerText());
       const next = items[body]!.header;
       const names = looksLikeTitle(next) || EMPLOYER_WORD.test(next) || roleHeader(next).location !== null;
-      if (!names || DID.test(next) || (h.title && h.company && (h.location || !splitParts(next).every((x) => isCity(x) || REMOTE.test(x))))) break;
+      if (!names || DID.test(next) || DID_SPANISH.test(next) || (h.title && h.company && (h.location || !splitParts(next).every((x) => isCity(x) || REMOTE.test(x))))) break;
       body++;
     }
     out.push({ ...headerOf(items.slice(start, body)), points: points(items.slice(body, end)) });

@@ -30,10 +30,14 @@ export function resumeProblems(m: MasterResume): string[] {
   return out;
 }
 
+/** Its own headings are Spanish. */
+const inSpanish = (m: MasterResume) => !!m.sections?.some((s) => /^(?:experiencia|historial|educaci[oó]n|formaci[oó]n|habilidades)\b/i.test(s.heading));
+
 /**
  * A resume saved before it kept its own headings holds no text to read them from: it asks, in one line, for the file
  * again. Empty when the resume has them.
  */
 export function headingsNote(m: MasterResume): string {
+  if (inSpanish(m)) return 'Your resume is in Spanish, and your resume PDFs will be too. Many of these employers read only English, so add an English one if you can. / Tu currículum está en español y tus PDF también lo estarán. Muchas empresas solo leen inglés: si puedes, agrega uno en inglés.';
   return m.sections ? '' : 'Added your resume from a file before December 21, 2026? Choose the file again so tailored resumes keep your own section headings, like Clubs or Volunteering.';
 }

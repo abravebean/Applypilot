@@ -12,6 +12,7 @@ import type { Field } from '@applypilot/crawler/src/types.ts';
 import { otherNames } from './everyday.ts';
 import { placesFor, type Job } from './shared.ts';
 import { studyFields } from './study.ts';
+import { englishSkills, englishTitle } from '@applypilot/core/onboard/spanish.ts';
 import { wantedTitles, withoutWishes } from './wanted.ts';
 
 export interface MatchProfile {
@@ -39,6 +40,17 @@ export const profileFromDraft = (d: ResumeDraft): MatchProfile => profileFromMas
 /** The lines only a section of the resume's own holds. */
 export const ownLines = (m: MasterResume): string[] => (m.sections ?? []).flatMap((s) => (s.kind === 'other' ? (s.lines ?? []).map((l) => l.text) : []));
 
+/** The job a license is for, when no title on the resume is that job: a nurse just out of school has worked as an aide, and wants nursing. */
+const LICENSE_JOBS: ReadonlyArray<readonly [held: RegExp, job: string, titled: RegExp]> = [
+  [/\bRN\b|\bregistered nurse\b/i, 'Registered Nurse', /\b(?:RN|nurse(?! aide| assistant| tech)|nursing (?:manager|director|supervisor))\b/i],
+  [/\b(?:LPN|LVN)\b|\blicensed (?:practical|vocational) nurse\b/i, 'Licensed Practical Nurse', /\b(?:RN|LPN|LVN|nurse(?! aide| assistant| tech))\b/i],
+];
+function licensedTitles(m: MasterResume, held: string[]): string[] {
+  const licenses = [m.contact.headline ?? '', ...m.certifications].filter((l) => !/\b(?:candidate|expected|student|pending|in progress)\b/i.test(l)).join('\n');
+  const found = LICENSE_JOBS.find(([license]) => license.test(licenses));
+  return found && !held.some((t) => found[2].test(t)) ? [found[1]] : [];
+}
+
 /** The profile a resume gives by itself, before the person changes anything on the review screen. */
 export function profileFromMaster(m: MasterResume, years: number, now = new Date()): MatchProfile {
   const skillItems = m.skills.flatMap((s) => s.items).filter(Boolean);
@@ -52,10 +64,12 @@ export function profileFromMaster(m: MasterResume, years: number, now = new Date
     ...ownLines(m),
   ].join('\n');
   // Only skills the resume itself names. Implied ones (PostgreSQL → SQL) are added at scoring time, never shown as "on your resume".
-  const skills = findSkills(text, resumeSkillDefs(skillItems));
+  const skills = findSkills([text, ...englishSkills(text)].join('\n'), resumeSkillDefs(skillItems));
   // What the summary says they want next leads; the person sees both in one box and can change them.
   const wanted = wantedTitles(m.summaries.map((s) => s.text).join('\n'));
-  const titles = [...new Set([...wanted, ...m.experience.map((e) => e.title.trim()).filter(Boolean)])].slice(0, 6);
+  // "Ayudante de cocina" is matched as "Kitchen Helper": the postings are in English. The resume keeps its own words.
+  const held = m.experience.map((e) => englishTitle(e.title) ?? e.title.trim()).filter(Boolean);
+  const titles = [...new Set([...wanted, ...licensedTitles(m, held), ...held])].slice(0, 6);
   // Someone leaving teaching for project coordination isn't asking for teaching jobs: those titles start turned off, one tap from back on.
   const next = new Set(wanted.map(fieldOf));
   const skip = wanted.length ? titles.filter((t) => !wanted.includes(t) && !next.has(fieldOf(t))) : [];

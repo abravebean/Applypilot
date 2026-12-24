@@ -21,6 +21,13 @@ const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
   // Clubs, activities and the like: each is a section of its own, never part of the one above it.
   [/^((student |campus |professional )?(clubs?|organizations?|involvement)( (and|&) (organizations|activities|clubs|leadership|involvement|societies))?|extra[- ]?curriculars?( activities)?|(relevant )?coursework|leadership( experience| roles)?( (and|&) (activities|involvement|service|volunteering))?|activities( (and|&) (honou?rs|interests|leadership|clubs|organizations|involvement|awards))?|honou?rs( (and|&) (activities|achievements))?|awards( (and|&) (activities|achievements))?|volunteer (experience (and|&) )?(leadership|activities|service)|(community|military|public) (engagement|outreach|service)|sports|athletics|interests( (and|&) activities)?|continuing education)$/, 'other'],
+  // In Spanish.
+  [/^(resumen( profesional| laboral)?|perfil( profesional| laboral)?|objetivo( profesional| laboral)?|(sobre|acerca de) m[ií])$/, 'summary'],
+  [/^((habilidades|destrezas|aptitudes|competencias|conocimientos)( (y|e) (habilidades|destrezas|aptitudes|competencias|conocimientos))?( t[eé]cnicas| laborales| personales)?)$/, 'skills'],
+  [/^(experiencias?( laboral(es)?| profesional(es)?| de trabajo)?|historial (laboral|de (trabajo|empleo))|(empleos|trabajos)( anteriores)?)$/, 'experience'],
+  [/^((certificaciones|certificados|licencias)( (y|e) (certificaciones|certificados|licencias))?)$/, 'certifications'],
+  [/^(educaci[oó]n( (y|e) (formaci[oó]n|capacitaci[oó]n))?|formaci[oó]n( acad[eé]mica)?|estudios( realizados)?|escolaridad)$/, 'education'],
+  [/^(idiomas|referencias|voluntariado|intereses|pasatiempos|premios|cursos)$/, 'other'],
 ];
 
 // The same headings with other words around them ("Selected Speaking Engagements", "Earlier Work Experience"). Words that
@@ -38,7 +45,7 @@ const LOOSE: Array<[RegExp, SectionKind]> = [
 const NOT_A_SECTION = /\b(?:customer|user|client|guest|patient|programming|coding|digital|employee)\b|\b(?:secret|sci|active|public trust) clearance$/;
 
 /** Kinds whose plain name is always a section, wherever it stands. "Projects", "Tools" and "Achievements" can also sit inside a job. */
-const STRONG = /\b(experience|education|summary|objective|profile|skills|employment|work history|certifications?|licenses?)\b/;
+const STRONG = /\b(experience|education|summary|objective|profile|skills|employment|work history|certifications?|licenses?|experiencia|historial|educaci[oó]n|formaci[oó]n|habilidades|certificaciones|licencias|resumen|perfil|objetivo)(?![\p{L}])/u;
 
 /** A heading as the resume words it, without numbering, a trailing colon or "(continued)" ("2. Work Experience:" → "Work Experience"). */
 export function headingText(text: string): string {
@@ -88,10 +95,10 @@ export const isSubheading = (text: string) => text.length <= 80 && !BULLET.test(
 
 /** "Summary: Tester who ...", "Skills: SQL, Excel": a section whose heading and text share one line. */
 export function inlineHeading(text: string): { heading: string; kind: SectionKind; rest: string } | null {
-  const m = text.match(/^([A-Za-z][A-Za-z &]{3,30}):\s+(\S.*)$/);
+  const m = text.match(/^([A-Za-z][A-Za-zóé &]{3,30}):\s+(\S.*)$/);
   if (!m) return null;
   const t = m[1]!.toLowerCase();
-  const kind = /^((professional |career )?(summary|profile|objective)|about me)$/.test(t) ? 'summary' : /^((technical |key |core |computer )?skills( (and|&) (tools|software|technologies|abilities))?|core competencies)$/.test(t) ? 'skills' : t === 'education' ? 'education' : /^(certifications?|licenses?( (and|&) certifications?)?)$/.test(t) ? 'certifications' : null;
+  const kind = /^((professional |career )?(summary|profile|objective)|about me|resumen|perfil|objetivo)$/.test(t) ? 'summary' : /^((technical |key |core |computer )?skills( (and|&) (tools|software|technologies|abilities))?|core competencies|habilidades|destrezas|aptitudes)$/.test(t) ? 'skills' : /^(?:education|educaci[oó]n)$/.test(t) ? 'education' : /^(certifications?|licenses?( (and|&) certifications?)?|certificaciones|licencias)$/.test(t) ? 'certifications' : null;
   return kind && { heading: m[1]!.trim(), kind, rest: m[2]! };
 }
 
