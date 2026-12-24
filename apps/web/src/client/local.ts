@@ -7,7 +7,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -76,6 +76,17 @@ export function setTracked(id: string, t: Tracked | null): boolean {
 export const getLastSearch = () => read<string>(KEYS.search);
 export const saveLastSearch = (q: string | null) => (q ? write(KEYS.search, q) : (localStorage.removeItem(KEYS.search), true));
 
+/** The page of the last search the visitor was on. Kept for the day only: tomorrow's list starts with tomorrow's jobs. */
+export const getLastPage = (day: string) => {
+  const p = read<{ day: string; page: number }>(KEYS.page);
+  return p?.day === day && Number.isInteger(p.page) && p.page > 0 ? p.page : 0;
+};
+export const saveLastPage = (day: string, page: number) => write(KEYS.page, { day, page });
+
+/** Whether the visitor knows about swiping a job on a phone: they did it, or pressed "Got it". */
+export const knowsSwipe = () => read<boolean>(KEYS.swipe) === true;
+export const setKnowsSwipe = () => write(KEYS.swipe, true);
+
 /** Whether the "Where do you want to work?" question on the jobs list was answered or dismissed, so it is asked once. */
 export const stateAsked = () => read<boolean>(KEYS.stateAsked) === true;
 export const setStateAsked = () => write(KEYS.stateAsked, true);
@@ -122,7 +133,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (k !== 'backup' && k !== 'visit') out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe'].includes(k)) out[k] = read(key);
   return out;
 }
 /**

@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A simpler home page**: one search box and one "Add my resume" button. Filters show up once you search, or when you press Filters. Not sure what to type? Answer a few questions instead.
+- **Swipe jobs on your phone**: right to save, left to hide. Undo is right there.
+- **Pick up where you left off**: the last jobs you opened are waiting on the home page, and your last search opens on the page you were on that day.
 - **Search by employer**: "macys", "h&m" or "jobs at Hilton" now show that company's own jobs first. For big employers we don't list, like Walmart or Amazon, you get a link to their careers page.
 - **Real company names**: about 17,000 jobs said things like "Rubrik Job Board", "Mayo Career Site US" or "Mainspringenergy". Now they say Rubrik, Mayo Clinic and Mainspring Energy, on the list and in your cover letter.
 - **Resumes**: employers like "Lakeside Data", "Parks Department" and "City of Mesa" are no longer read as part of the job title, and more kinds of jobs are known. Cover letters lead with a fuller line.
