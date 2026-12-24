@@ -2,7 +2,7 @@ import { canRemember, questionKey, rememberedAnswer, type RememberedAnswers } fr
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
-import { stepNow, type Step } from './steps.ts';
+import { currentStep, stepNow, type Step } from './steps.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
@@ -22,12 +22,19 @@ export interface FillInput {
   laterPage?: boolean;
   /** Filling a page they didn't press Fill on: what is already in it stays (they may have come back to it). */
   onlyEmpty?: boolean;
+  /** What they typed on this form before it closed, by `Asked.key`. */
+  place?: Record<string, string> | null | undefined;
 }
 
 /** A question and its boxes: ids on the page are numbered anew each time it is read, the boxes stay the same. */
 export interface ToKeep {
   field: ScannedField;
   els: HTMLInputElement[];
+}
+
+/** A question on the page by a name that is the same when the form is opened again. */
+export interface Asked extends ToKeep {
+  key: string;
 }
 
 export interface FillReport {
@@ -43,6 +50,10 @@ export interface FillReport {
   resumeAttached: boolean;
   /** Filled with what they answered on an earlier form. */
   fromEarlier: string[];
+  /** Questions whose answers from before the page closed were put back. */
+  putBack: string[];
+  /** Every question of the page. */
+  asked: Asked[];
   /** Questions setup doesn't cover whose answer can be kept for the next form. */
   canRemember: ToKeep[];
   /** The page as it was filled, to notice when the next one comes. */
@@ -442,9 +453,35 @@ function relink(fields: ScannedField[], input: FillInput): void {
 
 const holds = (el: HTMLInputElement, value: string) => sameText(el.type, el.value, value);
 
+/** The step, the question and which one of its name it is. */
+const nameOf = (f: ScannedField, all: ScannedField[]) => {
+  const same = all.filter((x) => x.label === f.label && x.type === f.type);
+  return [currentStep(), f.label, same.length > 1 ? `#${same.indexOf(f) + 1}` : ''].filter(Boolean).join(' | ');
+};
+
+/** Gives a question the answer they typed before the page closed. False: it doesn't take it any more. */
+async function putBack(field: ScannedField, value: string, input: FillInput): Promise<boolean> {
+  const option = field.options?.find((o) => o.trim().toLowerCase() === value.toLowerCase());
+  const choice = field.type === 'radio' || (field.type === 'select' && !field.combobox);
+  if (choice && !option) return false;
+  try {
+    // Already in the shape the box shows, so a date is written as it was.
+    const el = inputsOf(field)[0];
+    if (!field.combobox && !choice && el) {
+      setValue(el, value);
+      leave(el);
+      return holds(el, value);
+    }
+    await fill(field, option ? { kind: 'option', value: option, key: 'place' } : { kind: 'text', value, key: el?.matches('.location-input') ? 'location' : 'place' }, input.files);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, fromEarlier: [], canRemember: [], addInSetup: [], step: stepNow([]) };
+  const report: FillReport = { filled: [], kept: [], forYou: [], notes: [], resumeAttached: false, fromEarlier: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
@@ -475,7 +512,18 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   const uncovered = (a: Answer) => a.kind === 'unknown' || (a.kind === 'skip' && !a.key);
   const toKeep = kept.filter((f) => reusable(f) && uncovered(answerField(f, ctx)));
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
+  const names = new Map(all.map((f) => [f, nameOf(f, all)]));
+  const theirs: ScannedField[] = [];
   for (const field of fields) {
+    const before = input.place?.[names.get(field)!];
+    if (before !== undefined && (await putBack(field, before, input))) {
+      theirs.push(field);
+      report.putBack.push(field.label);
+      const el = inputsOf(field)[0];
+      if (el && !field.combobox && !field.options) written.push({ field, el, value: before });
+      if (canRemember(field)) toKeep.push(field);
+      continue;
+    }
     let answer = answerField(field, ctx);
     // Not covered by setup: what they answered to this same question before.
     if (uncovered(answer) && reusable(field)) {
@@ -537,6 +585,9 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.forYou.push({ label: w.field.label, reason: 'the page changed what was filled in; check this one' });
     markForPerson(w.field);
   }
+  // Theirs, as if typed now: Fill never replaces them.
+  for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));
+  report.asked = all.filter((f) => !['file', 'checkbox'].includes(f.type) && !f.group).map((field) => ({ field, els: inputsOf(field), key: names.get(field)! }));
   report.canRemember = toKeep.map((field) => ({ field, els: inputsOf(field) }));
   report.step = stepNow(all);
   return report;

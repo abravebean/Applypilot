@@ -36,13 +36,26 @@ function stepName(): string {
 
 /** Job and application numbers in an address. */
 const idsIn = (u: URL): string[] => (u.pathname + u.search).match(/[0-9a-f]{8}-[0-9a-f-]{27}|\d{3,}/gi) ?? [];
+/** Two addresses' numbers are one job's when the shorter list is all in the other: a client's number is on every job. */
+const agree = (x: string[], y: string[]) => (x.length <= y.length ? x.every((id) => y.includes(id)) : y.every((id) => x.includes(id)));
 /** Still the same application: the same site, and no other job's number in the address. */
 export function sameApplication(before: string, now: string): boolean {
   try {
     const [a, b] = [new URL(before), new URL(now)];
     if (a.origin !== b.origin) return false;
     const [x, y] = [idsIn(a), idsIn(b)];
-    return !x.length || !y.length || x.some((id) => y.includes(id));
+    return !x.length || !y.length || agree(x, y);
+  } catch {
+    return false;
+  }
+}
+/** The same form opened again, maybe days later: its address must name the job, or be the very same. */
+export function sameForm(before: string, now: string): boolean {
+  try {
+    const [a, b] = [new URL(before), new URL(now)];
+    if (a.origin !== b.origin) return false;
+    const [x, y] = [idsIn(a), idsIn(b)];
+    return x.length && y.length ? agree(x, y) : !x.length && !y.length && a.pathname === b.pathname && a.search === b.search;
   } catch {
     return false;
   }

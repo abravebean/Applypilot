@@ -6,7 +6,7 @@ import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboa
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
 import { chromeKV, deleteAllData, getPrefs, KEYS, setPrefs, type KV, type Setup } from '../store.ts';
-import { askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
+import { AUTO_SITES, askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
 
 /**
@@ -38,7 +38,7 @@ const wiz: { step: number; draft: (ResumeDraft & { suggest: { firstName: string;
   v: {},
 };
 /** Fields picked in setup, and catalog companies she unticked. */
-const STEPS = ['Your resume', 'Check it', 'Your answers'];
+const STEPS = ['Your resume', 'Confirm 5 things'];
 const field = (name: string, label: string, value: unknown = '', attrs = '') =>
   `<label class="field"><span>${esc(label)}</span><input name="${name}" value="${esc(value)}" ${attrs}></label>`;
 /** An optional question has a third choice, "Leave for me": unanswered, the Fill button leaves it to the person. */
@@ -56,10 +56,10 @@ const nearbyField = (value: unknown) => field('nearby', 'Other cities you could 
 const YES_NO = [
   { name: 'authorized', key: 'authorizedToWorkInUs', label: 'Legally authorized to work in the US?' },
   { name: 'sponsorship', key: 'requiresSponsorship', label: 'Will need visa sponsorship now or later?' },
-  { name: 'over18', key: 'over18', label: 'At least 18 years old?' },
-  { name: 'relative', key: 'relativeAtCompany', label: 'A relative works at a company you apply to?' },
-  { name: 'background', key: 'backgroundCheckOk', label: 'OK with a background check?' },
-  { name: 'relocate', key: 'willingToRelocate', label: 'Willing to relocate?' },
+  { name: 'over18', key: 'over18', label: 'At least 18 years old?', optional: true },
+  { name: 'relative', key: 'relativeAtCompany', label: 'A relative works at a company you apply to?', optional: true },
+  { name: 'background', key: 'backgroundCheckOk', label: 'OK with a background check?', optional: true },
+  { name: 'relocate', key: 'willingToRelocate', label: 'Willing to relocate?', optional: true },
   { name: 'before', key: 'workedForThemBefore', label: 'Worked before for companies you apply to?', optional: true, unset: 'Ask me' },
   { name: 'texts', key: 'textsOk', label: 'May employers text you about your application?', optional: true, unset: 'Not set (counts as No)' },
   { name: 'duties', key: 'essentialDutiesOk', label: 'Can do the essential duties of jobs you apply for, with or without accommodation?', optional: true },
@@ -90,13 +90,13 @@ function answerFields(v: Values): string {
   const arr: string[] = v['arrangements'] ?? [];
   return `<div class="form-grid">
         ${yesNoFields(v['yesNo'] ?? {}, false)}
-        <fieldset class="field yn"><legend>Work arrangements you accept</legend>
-          ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
-        </fieldset>
-        ${field('notice', 'Notice period (weeks)', v['notice'] ?? 2, 'type="number" min="0" max="26" required')}
       </div>
       <h3 class="wiz-h">Optional <span class="subtle">· each answer saves you a question on forms</span></h3>
       <div class="form-grid">
+        <fieldset class="field yn"><legend>Work arrangements you accept</legend>
+          ${['remote', 'hybrid', 'onsite'].map((a) => `<label><input type="checkbox" name="arr" value="${a}"${arr.includes(a) ? ' checked' : ''}> ${a[0]!.toUpperCase() + a.slice(1)}</label>`).join('')}
+        </fieldset>
+        ${field('notice', 'Weeks of notice you give (0: can start now)', v['notice'] ?? '', 'type="number" min="0" max="26"')}
         <div class="field"><span>Pay you expect (USD)</span><div class="pay"><input name="salary" aria-label="Pay you expect (USD)" value="${esc(v['salary'] ?? '')}" type="number" min="0" step="any"><select name="per" aria-label="Per year or per hour"><option value="year">per year</option><option value="hour"${v['per'] === 'hour' ? ' selected' : ''}>per hour</option></select></div></div>
         ${field('hear', 'How you hear about jobs (e.g. Company website, Job board)', v['hear'] ?? '', 'maxlength="80"')}
         ${nearbyField(v['nearby'])}
@@ -118,7 +118,8 @@ const savedAnswers = (v: Values) => ({
   salaryUsd: v['salary'] && v['per'] !== 'hour' ? Math.round(Number(v['salary'])) : null,
   hourlyUsd: v['salary'] && v['per'] === 'hour' ? Number(v['salary']) : null,
   howDidYouHear: trimmed(v['hear']) || null,
-  noticeWeeks: Number(v['notice']), arrangements: v['arrangements'], consentDataProcessing: v['consent'],
+  ...(trimmed(v['notice']) ? { noticeWeeks: Number(v['notice']) } : {}),
+  arrangements: v['arrangements'] ?? [], consentDataProcessing: v['consent'] === true,
 });
 const placeOf = (v: Values) => ({
   city: trimmed(v['city']), state: trimmed(v['state']).toUpperCase(), ...(trimmed(v['street']) ? { street: trimmed(v['street']) } : {}), ...(trimmed(v['zip']) ? { zip: trimmed(v['zip']) } : {}),
@@ -134,7 +135,7 @@ function educationNote(m: ResumeDraft['master']): string {
 }
 
 function viewSetup(): string {
-  title('Set up the Fill button', 'Three short steps, so ApplyPilot can fill application forms with your own answers. Nothing is guessed.');
+  title('Set up the Fill button', 'About a minute. ApplyPilot fills application forms with your own answers. Nothing is guessed.');
   const d = wiz.draft;
   const v = wiz.v;
   const stepper = `<ol class="stepper">${STEPS.map((s, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'now' : ''}"><span>${i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
@@ -150,17 +151,24 @@ function viewSetup(): string {
     </form>`;
   } else if (wiz.step === 2) {
     const m = d.master;
+    const DATE = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
+    const datesMissing = m.experience.some((e) => !DATE.test(e.start) || !(DATE.test(e.end) || e.end === 'present'));
+    const five = (n: number, what: string, fields: string, half = false) => `<section class="five${half ? ' half' : ''}"><h3><span>${n}</span>${what}</h3><div class="form-grid">${fields}</div></section>`;
+    // What the resume's own words can't settle is worth a look; a missing email or phone is already an empty box here.
+    const look = d.warnings.filter((w) => !/^(No (email|phone|"City|summary)|Could not find the name)/.test(w));
     body = `<form class="card card-pad wiz" data-wiz="2">
-      <h2>Check what was read</h2>
-      ${d.warnings.length ? `<div class="callout"><b>Please check:</b><ul class="plain cons">${d.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '<div class="callout callout-ok">Everything was found. Give it a quick look.</div>'}
+      <h2>Confirm 5 things</h2>
+      <p class="subtle">These go on applications in your name.</p>
+      <div class="fives">
+      ${five(1, 'Legal name', field('firstName', 'First name', v['firstName'] ?? d.suggest.firstName, 'required') + field('lastName', 'Last name', v['lastName'] ?? d.suggest.lastName, 'required'))}
+      ${five(2, 'Email', field('email', 'Email', v['email'] ?? d.email, 'type="email" required'), true)}
+      ${five(3, 'Phone', field('phone', 'Phone', v['phone'] ?? d.phone, 'required'), true)}
+      ${five(4, 'Where you live', field('city', 'City', v['city'] ?? d.suggest.city, 'required') + field('state', 'State (2 letters)', v['state'] ?? d.suggest.state, 'required maxlength="2" pattern="[A-Za-z]{2}"'))}
+      ${five(5, 'Working in the US', yesNoFields(v['yesNo'] ?? {}, false))}
+      </div>
+      <details class="table-toggle" data-read ${datesMissing || look.length ? 'open' : ''}><summary>What was read from your resume</summary>
+      ${look.length ? `<div class="callout"><b>Please check:</b><ul class="plain cons">${look.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
       <div class="form-grid">
-        ${field('firstName', 'Legal first name', v['firstName'] ?? d.suggest.firstName, 'required')}
-        ${field('lastName', 'Legal last name', v['lastName'] ?? d.suggest.lastName, 'required')}
-        ${field('email', 'Email', v['email'] ?? d.email, 'type="email" required')}
-        ${field('phone', 'Phone', v['phone'] ?? d.phone, 'required')}
-        ${field('city', 'City', v['city'] ?? d.suggest.city, 'required')}
-        ${field('state', 'State (2 letters)', v['state'] ?? d.suggest.state, 'required maxlength="2" pattern="[A-Za-z]{2}"')}
-        ${addressFields(v['street'], v['zip'])}
         ${field('linkedin', 'LinkedIn', v['linkedin'] ?? d.linkedin)}
         ${field('years', 'Years of experience', v['years'] ?? d.experienceYears, 'type="number" min="0" max="60" step="0.5" required')}
       </div>
@@ -179,15 +187,8 @@ function viewSetup(): string {
           .join('')}
         ${m.education.length ? `<div><b>Education</b>${m.education.map((x) => `<div class="subtle">${esc(x.line)}</div>`).join('')}${educationNote(m)}</div>` : ''}
       </div>
-      <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Next</button></div>
-    </form>`;
-  } else if (wiz.step === 3) {
-    body = `<form class="card card-pad wiz" data-wiz="3">
-      <h2>Your answers</h2>
-      <p class="subtle">These go on applications in your name. A question not covered here is never guessed: ApplyPilot leaves it for you.</p>
-      ${answerFields(v)}
-      <p class="subtle">Demographic questions (gender, race, veteran, disability) are always answered "decline to self-identify".</p>
-      <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Finish setup</button></div>
+      </details>
+      <div class="wiz-actions"><button class="btn btn-ghost" type="button" data-wiz-back>Back</button><button class="btn btn-primary" type="submit">Start filling</button></div>
     </form>`;
   }
   return `<div class="wiz-wrap">${stepper}${body}</div>`;
@@ -230,7 +231,8 @@ async function finishSetup() {
     answers: savedAnswers(v),
   });
   Object.assign(wiz, { step: 1, draft: null, v: {} });
-  toast(`You're set up, ${v['firstName']}. Open a job application and press Fill.`);
+  toast(`You're set up, ${v['firstName']}.`);
+  scrollTo(0, 0);
   location.hash = '#/settings';
 }
 
@@ -250,19 +252,18 @@ async function wizardSubmit(form: HTMLFormElement) {
   } else if (step === 2) {
     Object.assign(wiz.v, {
       firstName: f.get('firstName'), lastName: f.get('lastName'), email: f.get('email'), phone: f.get('phone'),
-      city: f.get('city'), state: String(f.get('state')).toUpperCase(), linkedin: f.get('linkedin'), street: f.get('street'), zip: f.get('zip'), years: f.get('years'),
+      city: f.get('city'), state: String(f.get('state')).toUpperCase(), linkedin: f.get('linkedin'), years: f.get('years'),
       summary: f.get('summary'),
+      yesNo: { ...wiz.v['yesNo'], ...readYesNo(f) },
       dates: wiz.draft!.master.experience.map((_, i) => ({ start: String(f.get(`start-${i}`)).trim(), end: String(f.get(`end-${i}`)).trim().toLowerCase() })),
     });
-  } else if (step === 3) {
-    Object.assign(wiz.v, readAnswers(f));
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
       return await finishSetup();
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Finish setup';
+      btn.textContent = 'Start filling';
     }
   }
   wiz.step = step + 1;
@@ -274,8 +275,11 @@ async function wizardSubmit(form: HTMLFormElement) {
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
   const kept = Object.entries((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});
-  const remembering = (await getPrefs(kv)).rememberAnswers;
+  const { rememberAnswers: remembering, autoFillSites } = await getPrefs(kv);
   const sitesOn = await jobSitesOn();
+  // Every site they turned on, also one turned on from a form.
+  const autoSites = [...AUTO_SITES.filter((a) => sitesOn || a.always || autoFillSites.includes(a.site)), ...autoFillSites.filter((x) => !AUTO_SITES.some((a) => a.site === x)).map((x) => ({ site: x, name: x }))];
+  const open = YES_NO.filter((q) => 'optional' in q && (s.answers as Record<string, unknown>)[q.key] === undefined).length;
   title('Fill button', 'Your details for filling company application forms.');
   return `<div class="grid two-col">
     <div class="card card-pad">
@@ -285,16 +289,23 @@ async function viewSettings(): Promise<string> {
       ${sitesOn ? '<p class="subtle">The Fill button shows by itself on Workday, BambooHR, iCIMS and other job sites. <button class="btn btn-ghost" type="button" data-sites="off">Turn off</button></p>' : '<p>The button shows by itself on Greenhouse, Lever and Ashby.</p><button class="btn btn-ghost" type="button" data-sites="on">Show it on Workday, BambooHR, iCIMS and more</button>'}
       <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
       ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Change my resume and choose your resume again so tailored resumes keep your own section headings.</p>'}
+      ${open > 9 ? '<p>Want fewer questions left on forms? <a href="#more" data-more>Answer a few more here</a>.</p>' : ''}
       <a class="btn btn-primary" href="https://applypilot.kevinvtran.dev/" target="_blank" rel="noopener">Find jobs on the ApplyPilot website</a>
     </div>
     <div class="card card-pad">
       <div class="card-head"><h2>Your data</h2></div>
-      <p class="subtle">Your resume and answers are kept only in this browser's storage on this computer, and sent nowhere. Your details reach an employer only when you submit their form yourself.</p>
+      <p class="subtle">Your resume and answers are kept only in this browser's storage on this computer. They go onto a form only when Fill fills it. Many sites upload a resume as soon as it is attached; you press Next and Submit yourself.</p>
+      <p class="subtle">What you type on a form after Fill is kept two weeks, so a closed page can be put back. Never kept: health, race, gender or ID numbers.</p>
       <button class="btn btn-ghost" type="button" data-redo-setup>Change my resume</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
     </div>
   </div>
-  <form class="card card-pad" data-answers>
+  <div class="card card-pad" data-auto>
+    <div class="card-head"><h2>Fill as soon as a form opens</h2></div>
+    <p class="subtle">On these sites, a form fills when you reach it, without pressing Fill. You still press Next and Submit.</p>
+    ${autoSites.map((a) => `<label class="check"><input type="checkbox" data-auto-site="${esc(a.site)}"${autoFillSites.includes(a.site) ? ' checked' : ''}> ${esc(a.name)}</label>`).join('\n    ')}
+  </div>
+  <form class="card card-pad" data-answers id="more">
     <div class="card-head"><h2>Your details and answers</h2></div>
     <p class="subtle">Fill uses these on every form. "Leave for me" leaves that question to you.</p>
     <div class="form-grid">
@@ -379,11 +390,14 @@ async function render() {
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites],[data-more]');
   if (!t) return;
   const d = t.dataset;
   try {
-    if (d['sites'] !== undefined) {
+    if (d['more'] !== undefined) {
+      e.preventDefault(); // the hash is the page's address here
+      $('[data-answers] .wiz-h:last-of-type')!.scrollIntoView({ behavior: 'smooth' });
+    } else if (d['sites'] !== undefined) {
       if (d['sites'] === 'on' ? !(await askForJobSites()) : !(await leaveJobSites())) return;
       await render();
     } else if (d['wizBack'] !== undefined) {
@@ -428,6 +442,12 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('change', async (e) => {
   const t = e.target as HTMLElement;
   if (t.matches('#drop input[type=file]')) $('#drop-name')!.textContent = (t as HTMLInputElement).files?.[0]?.name ?? '';
+  if (t.dataset['autoSite']) {
+    const site = t.dataset['autoSite'];
+    const on = (t as HTMLInputElement).checked;
+    await setPrefs(kv, { autoFillSites: [...(await getPrefs(kv)).autoFillSites.filter((x) => x !== site), ...(on ? [site] : [])] });
+    toast(on ? 'Forms there fill as soon as you reach them' : 'Forms there wait for you to press Fill');
+  }
   if (t.matches('[data-remember-on]')) {
     const on = (t as HTMLInputElement).checked;
     await setPrefs(kv, { rememberAnswers: on });
@@ -448,6 +468,8 @@ document.addEventListener('change', async (e) => {
     toast('Saved');
   }
 });
+// A box that stops the form from being sent must be visible to say so.
+document.addEventListener('invalid', (e) => (e.target as Element).closest('details')?.setAttribute('open', ''), true);
 for (const type of ['dragover', 'drop'] as const) {
   document.addEventListener(type, (e) => {
     const drop = (e.target as Element).closest?.('#drop');

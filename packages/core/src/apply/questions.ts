@@ -662,6 +662,7 @@ const RULES: Rule[] = [
     answer: (f, c) => {
       const a = answersOf(c.config).availability;
       const weeks = a?.notice_period_weeks;
+      if (weeks === undefined && !a?.start_date_answer) return { kind: 'unknown', reason: 'no "start_date" in answers.yaml', key: 'start_date' };
       const asDate = f.type === 'date' || /\bmm\s?\/\s?dd\b/i.test(f.label);
       if (asDate) {
         // "Start date" alone may be an old job's or a school's.
@@ -848,6 +849,8 @@ const IN_SETUP: Record<string, string> = {
   previously_employed: 'whether you worked for them before', essential_duties: 'whether you can do the essential duties', transportation: 'whether you have reliable transportation',
   drivers_license: "whether you have a driver's license", security_clearance: 'whether you hold a clearance', travel: 'whether you would travel',
   drug_screen: 'whether a drug screen is OK', non_compete: 'whether a non-compete binds you', relative_at_company: 'whether a relative works there', linkedin: 'your LinkedIn page',
+  over_18: 'whether you are 18 or older', over_18_and_authorized: 'whether you are 18 or older', background_check: 'whether a background check is OK', relocate: 'whether you would relocate',
+  onsite: 'whether you work on site', start_date: 'how much notice you give',
 };
 /** What to add in setup so this question is answered next time. Null when setup has nothing for it. */
 export function addInSetup(answer: Answer): string | null {
