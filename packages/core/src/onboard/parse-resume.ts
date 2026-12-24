@@ -349,6 +349,8 @@ function lineOf(row: PdfItem[]): PdfLine {
 export function textLines(text: string): ResumeLine[] {
   return text
     .split(/\r?\n/)
+    // "📅 Feb 2022", "💼 EXPERIENCE": small pictures in front of words, as a PDF's are read.
+    .map((l) => l.replace(ICON, (_, at: number) => (l.slice(0, at).trim() ? ' | ' : l.slice(0, at))))
     .map((l) => ({ raw: l, text: l.replace(/\s+/g, ' ').trim() }))
     .filter((l) => l.text)
     .map((l) => ({ text: l.text, x: l.raw.search(/\S/) * 4, size: 0, ...withCells(l.raw.trim().split(/\t+\s*|\s{2,}/)) }));
@@ -507,7 +509,10 @@ function apart(later: FoundDates | null, earlier: FoundDates | null): boolean {
   return months(later.start, false) - months(earlier.end, true) > 12;
 }
 
-export function parseResume(input: ResumeLine[]): ResumeDraft {
+const REFERENCES = /^references?(?: are| will be)? (?:available|furnished|provided|given)(?: up)?(?: ?on)? request\.?$/i;
+
+export function parseResume(given: ResumeLine[]): ResumeDraft {
+  const input = given.filter((l) => !/^[_=~*—–-]{3,}$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -603,7 +608,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
     }
     const categories: string[] = [];
     for (const { category, text } of rawSkills) {
-      const items = splitOutsideParens(text).filter((x) => x.length <= 100 && !/^\d{1,3} ?%$/.test(x));
+      const items = splitOutsideParens(text.replace(/\s*[★☆⭐●○◉◯]{3,}/g, ' ')).map((x) => x.trim()).filter((x) => x).filter((x) => x.length <= 100 && !/^\d{1,3} ?%$/.test(x));
       if (!items.length) continue;
       const existing = skills.find((x) => x.category === category);
       if (existing) existing.items.push(...items);
@@ -662,7 +667,7 @@ export function parseResume(input: ResumeLine[]): ResumeDraft {
       const employerLine = entry.header.length > 1 && !looksLikeTitle(entry.header[0]!);
       if (company && !runTogether) employer = employerLine ? { company, location: loc } : null;
       // A role far from the one above in time, or freelance, was not at that employer.
-      else if (!company && !runTogether && title && employer && !/\b(freelance|self[- ]employed|independent)\b/i.test(title) && !apart(above, entry.dates)) {
+      else if (!company && !runTogether && title && employer && !/\b(freelance|self[- ]employed|independent|various (?:companies|employers|clients)|temp(?:orary)? (?:agency|assignments?|work))\b/i.test(title) && !apart(above, entry.dates)) {
         company = employer.company;
         loc ??= employer.location;
       }

@@ -32,8 +32,8 @@ export const EMPLOYER_WORD =
 const LEGAL = /\b(?:inc|llc|llp|ltd|corp|corporation|gmbh|ag|plc|pty|s\.?a|b\.?v)\.?$/i;
 // "Registered Nurse, Granite Hospital": after a comma, only a name that ends in one of these is plainly an employer. "Manager,
 // Customer Service" and "Registered Nurse, ER" name a department, so the person sorts those out.
-const PLAIN_EMPLOYER = /^(?:university of\b.*|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)))$/i;
-const plainEmployer = (s: string) => LEGAL.test(s) || (PLAIN_EMPLOYER.test(s) && !endsInTitle(s));
+const PLAIN_EMPLOYER = /^(?:university of\b.*|(?:ymca|ywca|boys (?:and|&) girls clubs?|goodwill|the salvation army|salvation army|habitat for humanity|various (?:companies|employers|clients))\b.*|(?!(?:lower|upper|early) )\S.*\s(?:elementary|schools|school district|isd)|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)))$/i;
+const plainEmployer = (s: string) => LEGAL.test(s) || (/^The [A-Z]/.test(s) && !endsInTitle(s)) || (PLAIN_EMPLOYER.test(s) && !endsInTitle(s));
 export const namesJobOrEmployer = (s: string) => looksLikeTitle(s) || EMPLOYER_WORD.test(s);
 
 // A department, a subject, a shift or a grade: "Registered Nurse, Telemetry", "Manager, Customer Service", "Cashier, Part-time".
@@ -53,7 +53,7 @@ const PUBLIC_EMPLOYER =
 const BUSINESS_NAME = /\w (?:inn|motel|resorts?|lodge|casino|mills?|farms?|foods|motors|trucking|airlines|airways|industries|enterprises|brothers|bros\.?|& sons|pizza|pizzeria|diner|bistro|tavern|steakhouse|supermarkets?|hardware|electric|plumbing|roofing|realty|apartments|(?:family|community|youth|human) services|(?<!^(?:design|creative|content|brand|media|innovation|in-?house|art|photo|video|yoga|dance) )studios?)$/i;
 /** Whether the words could be an employer's name: not a department, not a job, not a short set of capitals ("ER", "FP&A"), not a number. */
 const mayBeEmployer = (s: string) =>
-  /^[A-Z0-9\u00C0-\u00DE]/.test(s) && /[a-z]{2}/.test(s) && s.length <= 60 && !/^(?:[A-Z&]{1,5}|I{1,3}|IV|V)\b[^a-z]*$/.test(s) && (BUSINESS_NAME.test(s) || PUBLIC_EMPLOYER.test(s) || !DEPARTMENT.test(s.replace(TRADE_NAME, ''))) && !ONE_WORD_KIND.test(s) && !endsInTitle(s);
+  /^[A-Z0-9\u00C0-\u00DE]/.test(s) && /[a-z]{2}/.test(s) && s.length <= 60 && !/^(?:[A-Z&]{1,5}|I{1,3}|IV|V)\b[^a-z]*$/.test(s) && (BUSINESS_NAME.test(s) || PUBLIC_EMPLOYER.test(s) || !DEPARTMENT.test(s.replace(TRADE_NAME, '').replace(TRADE_NAME, ''))) && !ONE_WORD_KIND.test(s) && !endsInTitle(s);
 
 /**
  * "Cashier, Fresh Mart, Phoenix, AZ": the most common way to write a job on one line. With the city read off the end, what
@@ -70,6 +70,8 @@ export function splitAtComma(title: string): { title: string; company: string } 
 }
 
 const REMOTE = /^(remote|hybrid|on-?site)$/i;
+/** "Memphis TN" with no comma, at the end of an employer's name or alone. */
+const CITY_NO_COMMA = /^(?:(.+),\s+)?([A-Z][a-zA-Z.'’-]+(?: [A-Z][a-zA-Z.'’-]+){0,2}) ([A-Z]{2})$/;
 const CITY_ST = `[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+(?: [A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]+)*,\\s*(?:[A-Z]{2}|D\\.C\\.|${REGION_NAMES}|${COUNTRIES})(?:,\\s*(?:${COUNTRIES}|U\\.S\\.A?\\.?))?`;
 const IS_CITY = new RegExp(`^${CITY_ST}(?:\\s*\\((?:[Rr]emote|[Hh]ybrid|[Oo]n-?site)\\))?$`);
 const ENDS_WITH_CITY = new RegExp(`^(.+?),\\s*(${CITY_ST}|[Rr]emote|REMOTE|[Hh]ybrid|HYBRID)$`);
@@ -117,6 +119,15 @@ export function roleHeader(header: string): RoleHeader {
     if (REMOTE.test(p) || isCity(p)) {
       location = p;
       parts.splice(i, 1);
+      // "San Jose, California · On-site": the city beside how the work is done.
+      if (REMOTE.test(p) && i > 0 && isCity(parts[i - 1]!)) location = `${parts.splice(i - 1, 1)[0]} (${p})`;
+      continue;
+    }
+    const bare = p.match(CITY_NO_COMMA);
+    if (bare && REGION_CODES.has(bare[3]!) && (bare[1] || parts.length > 1) && isCity(`${bare[2]}, ${bare[3]}`)) {
+      location = `${bare[2]}, ${bare[3]}`;
+      if (bare[1]) parts[i] = bare[1].trim();
+      else parts.splice(i, 1);
       continue;
     }
     const m = p.match(ENDS_WITH_REMOTE) ?? p.match(ENDS_WITH_CITY) ?? p.match(ENDS_WITH_BRACKET);
@@ -139,13 +150,17 @@ export function roleHeader(header: string): RoleHeader {
     const at = p.match(/^(.+?)\s+(?:@|at)\s+(.+)$/);
     const comma = p.lastIndexOf(',');
     const [before, after] = comma > 0 ? [p.slice(0, comma).trim(), p.slice(comma + 1).trim()] : ['', ''];
+    // "Third Grade Teacher, Linden Park Elementary, Columbus City Schools": the employer starts at the first name that is plainly one.
+    const names = p.split(/,\s+/);
+    const from = names.findIndex((n, i) => i > 0 && plainEmployer(n));
     // "Truck Driver, Example Freight LLC" or "Example Freight LLC, Truck Driver": a comma is enough only when one side is plainly an employer.
     if (at && looksLikeTitle(at[1]!)) parts.splice(0, 1, at[1]!, at[2]!);
     else if (before && LEGAL.test(p) && /^(?:inc|llc|llp|ltd|corp)\.?$/i.test(after)) {
       // "Truck Driver, Example Freight, LLC"
       const c = before.lastIndexOf(',');
       if (c > 0 && endsInTitle(before.slice(0, c))) parts.splice(0, 1, before.slice(0, c).trim(), `${before.slice(c + 1).trim()}, ${after}`);
-    } else if (before && plainEmployer(after) && endsInTitle(before)) parts.splice(0, 1, before, after);
+    } else if (from > 0 && from < names.length - 1 && endsInTitle(p) && names.slice(from).every(plainEmployer)) parts.splice(0, 1, names.slice(0, from).join(', '), names.slice(from).join(', '));
+    else if (before && plainEmployer(after) && endsInTitle(before)) parts.splice(0, 1, before, after);
     else if (before && plainEmployer(before) && endsInTitle(after)) parts.splice(0, 1, before, after);
   }
   // "Acme Corp" then "QA Analyst": the part that names a job is the title.
@@ -248,7 +263,7 @@ function unmarkedEntries(items: Item[]): Entry[] | null {
       const h = roleHeader(headerText());
       const next = items[body]!.header;
       const names = looksLikeTitle(next) || EMPLOYER_WORD.test(next) || roleHeader(next).location !== null;
-      if (!names || (h.title && h.company && (h.location || !(isCity(next) || REMOTE.test(next))))) break;
+      if (!names || (h.title && h.company && (h.location || !splitParts(next).every((x) => isCity(x) || REMOTE.test(x))))) break;
       body++;
     }
     out.push({ ...headerOf(items.slice(start, body)), points: points(items.slice(body, end)) });

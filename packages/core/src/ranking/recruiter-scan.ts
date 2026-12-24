@@ -1,12 +1,15 @@
 import { STATE_NAMES } from '../config/states.ts';
+import { EVERYDAY, FEW_KEYWORDS } from './everyday-words.ts';
+import { sameThing } from './same-thing.ts';
 import { askLines, type LineContext } from './sections.ts';
 import { findSkills, skillMentions, type SkillDef } from './skills.ts';
 
 /**
  * The recruiter keyword scan: what a recruiter's search box or a browser extension (Jobalytics, Jobscan) does.
  * It reads the posting's own words, then checks whether those exact words (or the same words with a plural "s")
- * are on the resume. No synonyms, no skill dictionary credit: "UI automation scripts" does not match "test
- * automation", and "QA Analyst" does not match "QA Engineer", because a keyword search wouldn't match them either.
+ * are on the resume. Two names of one thing match ("SOPs" and "standard operating procedures", same-thing.ts), and
+ * nothing looser: "UI automation scripts" does not match "test automation", and "QA Analyst" does not match "QA
+ * Engineer", because a keyword search wouldn't match them either.
  *
  * Be honest about what this is: Greenhouse, Lever and Workday mostly let recruiters search and filter on keywords;
  * they do not publish a match score. This is an approximation of that search, kept apart from the bot's fit score
@@ -175,6 +178,8 @@ const GENERIC = new Set(
     .split(/\s+/)
     .filter(Boolean),
 );
+/** Plain words that say little beside a longer keyword that holds them. */
+const PLAIN = new Set([...GENERIC, 'compliance', 'automation', 'accounting', 'microsoft', 'leadership', 'inventory', 'procurement']);
 const GENERIC_LINES = 3;
 /** A posting of a few lines has no room to repeat itself: there one mention is enough. */
 const SHORT_POSTING = 8;
@@ -212,7 +217,8 @@ const VERB_START = new Set(
   understand understanding define defines defining translate translates shape own owns optimize optimizing track tracks tracking
   configure configuring integrate integrating deploy deploying test tests testing monitor monitoring exceed exceeding obtain
   assigned related various multiple existing overall general applicable appropriate necessary other our their its these those
-  internal external new different current ongoing successful effective complex critical high strong youll youre youve shall`
+  internal external new different current ongoing successful effective complex critical high strong youll youre youve shall
+  efficient reliable exceptional outstanding superior friendly prompt courteous`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -284,7 +290,7 @@ export function hasLiteral(normalizedText: string, term: string): boolean {
 export function coreTitle(title: string): string {
   // A browser tab's title on Greenhouse reads "Job Application for QA Analyst at Xebia": keep the role.
   const role = title.replace(/^\s*job application for\s+(.+?)\s+at\s+.+$/i, '$1');
-  const parts = role.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—|]\s|,|\s@\s|:\s/).map(bareRole);
+  const parts = role.replace(/\([^)]*\)|\[[^\]]*\]|#\s?\d+/g, ' ').split(/\s[-–—|/]\s|(?<=[a-z])[-–—]\s|,|\s@\s|:\s/).flatMap((p) => (ROLE_WORD.test(normalizeText(p.split('/')[0]!)) ? p.split('/') : [p])).map(bareRole);
   const first = parts.find(Boolean) ?? '';
   // "HOUSTON - Construction Manager", "MEP - Engineer": the part that names a role, when the first doesn't.
   return ROLE_WORD.test(first) ? first : (parts.find((p) => ROLE_WORD.test(p)) ?? first);
@@ -295,8 +301,15 @@ const ROLE_WORD = /(?:er|or|ist|yst|ant|ent|ian|ive|ect|rep|eer|man)s?\b|\b(?:in
 /** Terms of the job at either end of a title, not part of the role: "Remote QA Analyst", "FT", "2027 PhD Resident". */
 const TERMS_OF_JOB = String.raw`(?:20\d\d|remote|hybrid|on ?site|full time|part time|ft|pt|prn|temp to hire|temporary|temp|seasonal|freelance|urgent|urgently|now|hiring|immediate|immediately|needed|new hire|traveling|(?:spring|summer|fall|autumn|winter)(?= (?:20\d\d|intern)))`;
 function bareRole(part: string): string {
+  const role = withoutLevel(part, 'lead|principal');
+  // "Content Lead", "School Principal": the word is the role, not a level of one.
+  return ROLE_WORD.test(role) || !/\S\s+(?:lead|principal)\b/i.test(part) ? role : withoutLevel(part, '');
+}
+function withoutLevel(part: string, more: string): string {
   return normalizeText(part)
-    .replace(/(?<!technical )\bstaff\b|\b(i{1,3}|iv|v|[1-5]|senior|sr|junior|jr|entry level|mid level|lead|principal)\b/g, ' ')
+    .replace(new RegExp(`(?<!technical )\\bstaff\\b|\\b(i{1,3}|iv|v|[1-5]|senior|sr|junior|jr|entry level|mid level${more && `|${more}`})\\b`, 'g'), ' ')
+    .replace(/(?<=\w{3}) (?:in|at|near) (?!home\b|house\b|training\b|residence\b|person\b).*$/, '') // "nurse practitioner in exton"
+    .replace(/ \d[\d ]*k?$/, '')
     .replace(/(^|\s)\+(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -304,6 +317,9 @@ function bareRole(part: string): string {
     .replace(new RegExp(`(?:\\s+${TERMS_OF_JOB})+$`), '')
     .trim();
 }
+
+/** Half a title: "Senior Manager, Torch Relay" leaves "manager", which nobody searches for. */
+const LONE_ROLE = /^(?:(?:manager|director|specialist|associate|assistant|coordinator|analyst|supervisor|consultant|officer|representative|technician|vice president|vp|svp|head|chief|member|team member|intern|fellow)s?)?$/;
 
 interface Found {
   count: number;
@@ -339,7 +355,7 @@ function listItems(line: string): string[] {
   for (const item of items) {
     const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
     const words = t.split(/\s+/);
-    if (!/^[A-Z0-9]/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase())) || VERB_START.has(words[0]!.toLowerCase())) continue;
+    if (!/^[A-Z0-9]/.test(t) || /^\d+\+/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase()) || /^(?:we|you|they|i|it)['’]/i.test(w)) || VERB_START.has(words[0]!.toLowerCase())) continue;
     if (!/[A-Za-z]{2}/.test(t) || ITEM_PLACE.test(t) || STATE_FULL.has(t.toLowerCase()) || ITEM_PAY.test(t) || ITEM_TIME.test(t)) continue;
     // One capitalised plain word ("Yes", "Providers") is a name only in a list of names.
     if (words.length === 1 && /^[A-Z][a-z]+$/.test(t) && !findSkills(t).size) words1++;
@@ -414,6 +430,8 @@ function withoutPlaces(text: string): string {
 function spellingKey(term: string): string {
   const family = SOFT_FAMILY.find(([, re]) => re.test(term));
   if (family) return family[0];
+  const same = sameThing(term);
+  if (same.length > 1) return `=${same[0]}`;
   const k = term.replace(/[.\s-]+/g, '');
   if (k.length > 4 && k.endsWith('js')) return k.slice(0, -2);
   // "audit" and "audits", "policy" and "policies" are one keyword; "sales", "aws" and "analysis" are not plurals.
@@ -432,15 +450,21 @@ function namesEmployer(term: string, company: string): boolean {
  * Names in capitals or with a number that say who may apply or where, not what someone can do: visa types, a few
  * state codes no trade uses, and "since 2003". A term here is already in its compared form ("F-1 OPT" is "f 1 opt").
  */
-const NEVER_A_KEYWORD = /^(?:[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4}|u\.s.*|lgbtq.*|sexual orientation|posted \d+|san francisco|los angeles|new york( city)?|san diego|san jose|fort worth|south korea|hands on|non exempt|exempt|cd .*|.*\d{5,}.*)$/;
+const NEVER_A_KEYWORD = /^(?:etc|pc|st|llc|inc|ii|iii|ms|vp|po|ngo|minorities|notes?|(?:all|additional|other|quality|senior) (?:services?|management|security)|\d+ .*|[fj] ?1(?: .*)?|h ?1 ?b(?: .*)?|stem opt|opt|cpt visa|tn|hi|wi|ny|since \d{4}|u\.s.*|lgbtq.*|sexual orientation|posted \d+|san francisco|los angeles|new york( city)?|san diego|san jose|fort worth|south korea|hands on|non exempt|exempt|cd .*|.*\d{5,}.*)$/;
+
+/** Colleagues, not skills: "work with product managers and data analysts". One role ("notary public") may be a credential. */
+const COLLEAGUES = /\b(?:managers|engineers|designers|developers|architects|assistants|executives|directors|analysts|officers|attorneys|lawyers|accountants|administrators|coordinators|specialists|technicians|electricians|bartenders|tutors|teachers|nurses|physicians|leaders|scientists|actuaries|representatives|contractors|recruiters|consultants|cfos|ceos|ctos|cros|sres|fdes)$/;
+/** "Data engineering experience" is data engineering; "customer experience" is a thing of its own. */
+const EXPERIENCE_IN = /^(?:experience (?:in|with) )|(?<!^(?:user|customer|guest|patient|client|employee|developer|candidate|digital|member|resident|student|visitor|shopping|brand|buyer|player|product)) experience$/;
 
 /** The phrases a keyword search would pull out of the posting, strongest first. `company` is never one of them. */
 export function extractTerms(title: string, posting: string, extra: readonly SkillDef[] = [], company = ''): LiteralTerm[] {
   const description = withoutPlaces(company.trim() ? withoutEmployer(posting, company) : posting);
   const found = new Map<string, Found>();
   let at = 0;
+  const named = (raw: string) => normalizeText(raw).replace(EXPERIENCE_IN, '');
   const bump = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
-    const term = normalizeText(raw);
+    const term = named(raw);
     if (!term) return;
     const f = found.get(term);
     if (!f) found.set(term, { count: 1, lines: new Set([at]), context, kind });
@@ -461,14 +485,14 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
     at = i;
     for (const t of listItems(text)) {
       bump(t, 'hard', context);
-      listed.add(normalizeText(t));
+      listed.add(named(t));
     }
   }
   // Vocabulary hits keep a single mention; the posting's own repeated phrases need two.
   const vocab = new Set<string>();
   const known = (raw: string, kind: TermKind, context: Exclude<LineContext, 'ignore'>) => {
     bump(raw, kind, context);
-    vocab.add(normalizeText(raw));
+    vocab.add(named(raw));
   };
   for (const [i, { text, context }] of lines.entries()) {
     at = i;
@@ -506,12 +530,25 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
   const titleWords = new Set(normalizeText(title).split(' '));
   const sayings = new Set(lines.map((l) => l.text)).size;
   const kept: LiteralTerm[] = [];
+  const isKeyword = (term: string, f: Found) => {
+    if (NEVER_A_KEYWORD.test(term) || COLLEAGUES.test(term)) return false;
+    if (!vocab.has(term) && !listed.has(term) && f.count < 2) return false;
+    if (company.trim() && namesEmployer(term, company)) return false;
+    if (TITLE_WORD.has(term)) return false;
+    if (GENERIC.has(term) && sayings > SHORT_POSTING && f.lines.size < GENERIC_LINES && !titleWords.has(term) && !listed.has(term)) return false;
+    return true;
+  };
+  if ([...found].filter(([term, f]) => f.kind !== 'soft' && isKeyword(term, f)).length < FEW_KEYWORDS) {
+    for (const [i, { text, context }] of lines.entries()) {
+      at = i;
+      for (const re of EVERYDAY) {
+        const m = re.exec(text);
+        if (m) known(m[0], 'hard', context);
+      }
+    }
+  }
   for (const [term, f] of found) {
-    if (NEVER_A_KEYWORD.test(term)) continue;
-    if (!vocab.has(term) && !listed.has(term) && f.count < 2) continue;
-    if (company.trim() && namesEmployer(term, company)) continue;
-    if (TITLE_WORD.has(term)) continue;
-    if (GENERIC.has(term) && sayings > SHORT_POSTING && f.lines.size < GENERIC_LINES && !titleWords.has(term) && !listed.has(term)) continue;
+    if (!isKeyword(term, f)) continue;
     const kind: TermKind = [...SOFT, ...SOFT_BROAD].some((re) => re.test(term)) ? 'soft' : 'hard';
     kept.push({ term, kind, weight: CONTEXT_WEIGHT[f.context] * KIND_WEIGHT[kind], count: f.count });
   }
@@ -528,17 +565,31 @@ export function extractTerms(title: string, posting: string, extra: readonly Ski
       kept.splice(kept.indexOf(t), 1);
     }
   }
+  for (const t of kept) {
+    const others = sameThing(t.term).filter((s) => s !== t.term);
+    if (others.length) t.variants = [...new Set([...(t.variants ?? []), ...others])];
+  }
+  // "compliance" said only inside "regulatory compliance" is that one keyword, not a second.
+  const saidAlone = (a: LiteralTerm) => {
+    const longer = kept.filter((b) => b !== a && b.term.length > a.term.length && new RegExp(`(^| )${esc(a.term)}( |$)`).test(b.term));
+    return !longer.length || lines.some(({ text }) => {
+      let rest = normalizeText(text);
+      for (const b of longer) rest = rest.replaceAll(b.term, '|');
+      return hasLiteral(rest, a.term);
+    });
+  };
   // A shorter phrase inside a longer kept one with the same count is the same finding ("test automation" in
   // "test automation frameworks"): keep the longer, unless the short one is vocabulary.
   const pruned = kept.filter(
     (a) =>
-      vocab.has(a.term) ||
-      !kept.some((b) => b !== a && b.term.length > a.term.length && b.count >= a.count && new RegExp(`(^| )${esc(a.term)}( |$)`).test(b.term)),
+      (vocab.has(a.term) && (!PLAIN.has(a.term) || titleWords.has(a.term) || saidAlone(a))) ||
+      !kept.some((b) => b !== a && b.term.length > a.term.length && b.count >= a.count && [b.term, ...(b.variants ?? [])].some((x) => new RegExp(`(^| )${esc(a.term)}( |$)`).test(x))),
   );
   pruned.sort((a, b) => b.weight * b.count - a.weight * a.count || a.term.localeCompare(b.term));
   const terms = pruned.slice(0, MAX_TERMS);
 
   const core = coreTitle(title);
+  if (LONE_ROLE.test(core)) return terms;
   if (core && !terms.some((t) => t.term === core)) terms.unshift({ term: core, kind: 'title', weight: KIND_WEIGHT.title, count: 1 });
   else if (core) {
     const t = terms.find((x) => x.term === core)!;
@@ -589,7 +640,7 @@ export function recruiterScan(title: string, description: string, resumeText: st
     score: pct(sums.all) ?? 100,
     hardScore: pct(sums.hard),
     softScore: pct(sums.soft),
-    title: { posting: core, found: core ? hasLiteral(resumeNorm, core) : true },
+    title: { posting: core, found: core && !LONE_ROLE.test(core) ? hasLiteral(resumeNorm, core) : true },
     matched,
     missing,
   };

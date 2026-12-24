@@ -598,4 +598,131 @@ Bachelor's degree, Computer Science · (2014 - 2018)`,
     ],
     headings: ["Summary", "Experience", "Education"],
   },
+  {
+    name: "small pictures before headings, dates and contacts",
+    resume: `Riley Quinn
+📍 Atlanta, GA  📞 (404) 555-0188  ✉ riley@example.com
+💼 EXPERIENCE
+Social Media Manager — Peachtree Media Group
+📅 Feb 2022 – Present | Atlanta, GA (Hybrid)
+➤ Grew Instagram from 12k to 85k followers
+➤ Plan content calendars for 9 clients
+Marketing Coordinator — Sunny Side Foods
+📅 Jul 2019 – Jan 2022 | Atlanta, GA
+➤ Wrote weekly newsletters in Mailchimp
+🎓 EDUCATION
+BA Communications — Georgia State University — 2019
+🛠 SKILLS
+Canva ★★★★★  Mailchimp ★★★★☆  Google Analytics ★★★☆☆`,
+    jobs: [
+      ["Social Media Manager", "Peachtree Media Group", "Atlanta, GA (Hybrid)", "2022-02", "present", 2],
+      ["Marketing Coordinator", "Sunny Side Foods", "Atlanta, GA", "2019-07", "2022-01", 1],
+    ],
+    headings: ["EXPERIENCE", "EDUCATION", "SKILLS"],
+    skills: ["Canva", "Mailchimp", "Google Analytics"],
+  },
+  {
+    name: "\"Title @ Employer\" and \"Certs\"",
+    resume: `Riley Quinn
+riley@example.com
+(505) 555-0199
+Albuquerque, New Mexico
+
+Work History
+
+Line Cook @ The Copper Pan (Mar 2022 - Present)
+- Run the grill station for 180 covers a night
+- Prep sauces and proteins each morning
+
+Dishwasher @ Taco Loco (2020 - Mar 2022)
+- Washed dishes and kept the kitchen clean
+
+Certs
+ServSafe Food Handler, 2024
+
+Education
+Highland High School - Diploma, 2020
+
+Languages
+English, Spanish`,
+    jobs: [
+      ["Line Cook", "The Copper Pan", null, "2022-03", "present", 2],
+      ["Dishwasher", "Taco Loco", null, "2020", "2022-03", 1],
+    ],
+    headings: ["Work History", "Certs", "Education", "Languages"],
+  },
+  {
+    name: "schools as employers, and dates in one year",
+    resume: `Riley Quinn
+Columbus, OH / 614-555-0166 / riley@example.com
+CERTIFICATION
+Ohio Professional Educator License, Early Childhood PK-5
+TEACHING EXPERIENCE
+Third Grade Teacher, Linden Park Elementary, Columbus City Schools (August 2020 - present)
+• Teach reading and math to 26 students
+• Raised reading scores by 14 points on MAP
+Student Teacher, Westgate Elementary, Columbus, OH (Jan. - May 2020)
+• Planned daily lessons
+OTHER EXPERIENCE
+Camp Counselor, YMCA of Central Ohio, Summers 2017-2019
+• Led groups of 15 children
+EDUCATION
+Ohio State University, Columbus, OH
+B.S.Ed., Early Childhood Education, GPA 3.8, May 2020`,
+    jobs: [
+      ["Third Grade Teacher", "Linden Park Elementary, Columbus City Schools", null, "2020-08", "present", 2],
+      ["Student Teacher", "Westgate Elementary", "Columbus, OH", "2020-01", "2020-05", 1],
+      ["Camp Counselor", "YMCA of Central Ohio", null, "2017", "2019", 1],
+    ],
+    headings: ["CERTIFICATION", "TEACHING EXPERIENCE", "OTHER EXPERIENCE", "EDUCATION"],
+  },
+  {
+    name: "month-year with a dash, and a ruled line",
+    resume: `Riley Quinn, RN, BSN, CCRN
+Tampa, FL | 813-555-0112 | riley@example.com
+_______________________________
+Professional Experience (8 years)
+Tampa General Hospital – Tampa, FL
+ICU Registered Nurse – 01-2021 to Present
+– Manage ventilated patients at a 1:2 ratio
+– Precept 4 new nurses a year
+St. Joseph's Hospital – Tampa, FL
+Staff Nurse – 03-2018 to 12-2020
+– Cared for 6 patients a shift
+Education
+BSN, University of South Florida – 2017
+Licensure
+Florida RN License #0000000, exp. 04/2028`,
+    jobs: [
+      ["ICU Registered Nurse", "Tampa General Hospital", "Tampa, FL", "2021-01", "present", 2],
+      ["Staff Nurse", "St. Joseph's Hospital", "Tampa, FL", "2018-03", "2020-12", 1],
+    ],
+    headings: ["Professional Experience (8 years)", "Education", "Licensure"],
+  },
+  {
+    name: "campus jobs beside internships",
+    resume: `Riley Quinn
+riley@example.com | 512-555-0190 | Austin, TX
+EDUCATION
+The University of Texas at Austin, Expected May 2027
+Bachelor of Science in Computer Science, GPA: 3.7/4.0
+Relevant Coursework: Algorithms, Operating Systems, Databases
+INTERNSHIPS
+Software Engineering Intern, Lone Star Bank	Austin, TX
+May 2026 - August 2026
+- Built a React page used by 200 tellers
+PROJECTS
+Trail Finder | React, Node.js, PostgreSQL | 2025
+- Mapped 300 trails with search by length
+CAMPUS JOBS
+Library Assistant, UT Libraries, Sept 2024 - Present
+- Check out books and help students find sources
+ACTIVITIES
+Women in CS, Treasurer (2025)`,
+    jobs: [
+      ["Software Engineering Intern", "Lone Star Bank", "Austin, TX", "2026-05", "2026-08", 1],
+      ["Library Assistant, UT Libraries", "", null, "2024-09", "present", 1],
+    ],
+    headings: ["EDUCATION", "INTERNSHIPS", "PROJECTS", "CAMPUS JOBS", "ACTIVITIES"],
+  },
 ];

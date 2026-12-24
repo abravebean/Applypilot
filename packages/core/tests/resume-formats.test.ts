@@ -239,3 +239,22 @@ describe('PDF layouts', () => {
     ]);
   });
 });
+
+describe('small things resumes do', () => {
+  it('a city with no comma is a place, and "References available upon request" is not a school', () => {
+    const m = read('Riley Quinn\nMemphis TN\nWork Experience:\nSwift River Transport, Memphis TN\nOTR Driver\n4/2020 to present\nDrove 110,000 miles a year\nEducation:\nWhitehaven High School, 2015\nReferences available upon request');
+    expect(m.experience.map((e) => [e.title, e.company, e.location])).toEqual([['OTR Driver', 'Swift River Transport', 'Memphis, TN']]);
+    expect(m.education.map((e) => e.line)).toEqual(['Whitehaven High School, 2015']);
+  });
+
+  it('reads the city LinkedIn puts under the dates', () => {
+    const m = read('Riley Quinn\nExperience\nSoftware Engineer\nCloudline Inc · Full-time\nAug 2021 - Present · 5 yrs 4 mos\nSan Jose, California, United States · On-site\nBuilt services in Go.');
+    expect(m.experience[0]).toMatchObject({ title: 'Software Engineer', company: 'Cloudline Inc', location: 'San Jose, California, United States (On-site)' });
+    expect(m.experience[0]!.bullets.map((b) => b.text)).toEqual(['Built services in Go.']);
+  });
+
+  it('never says a temp job was at the employer above it', () => {
+    const m = read('Riley Quinn\nExperience\nDesert Health Partners | Phoenix, AZ\nOffice Manager | Jan 2016 - Oct 2018\n- Ran payroll\nTemp Assignments, Various Companies, 2014 - 2015\n- Answered phones');
+    expect(m.experience[1]!.company).not.toBe('Desert Health Partners');
+  });
+});

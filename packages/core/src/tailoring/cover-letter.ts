@@ -50,13 +50,25 @@ function highlights(resume: TailoredResume, job: LetterJob): string[] {
   return [...new Set([...asked, ...lines])].slice(0, MAX_HIGHLIGHTS).map((l) => `${l.text} (${l.at})`);
 }
 
+const JOB_TERMS = String.raw`(?:full|part)[- ]?time|\bf\/?t\b|\bp\/?t\b|\bprn\b|per diem|\b(?:days?|nights?|evenings?|weekends?|weekdays?|mornings?|overnights?)\b|\bshifts?\b|\bbonus\b|\bremote\b|\bhybrid\b|on-?site|\$\s?\d|\bhiring\b|\btemp(?:orary)?\b|\bcontract\b|\bseasonal\b|provided\b|\blocations?\b|\bper hour\b|\b(?:all genders|[mwfdx](?:\/[mwfdx]){1,3})\b|\breq(?:uisition)?\b|^\s*#?\d{3,}\s*$`;
+const IS_JOB_TERMS = new RegExp(JOB_TERMS, 'i');
+/** The job's title as a person would say it: without its hours, bonus, place or number ("Registered Nurse (RN) - Full-Time - Days"). */
+export function saidTitle(title: string): string {
+  const bare = squash(title)
+    .replace(/\s*[([]([^()[\]]*)[)\]]/g, (all, inside: string) => (IS_JOB_TERMS.test(inside) ? '' : all))
+    .replace(/\s*#\s?\d+\b/g, '');
+  const [first = '', ...rest] = bare.split(/\s+[-–—|]\s+/);
+  const kept = [first, ...rest.filter((part) => !IS_JOB_TERMS.test(part) && !/,\s*[A-Z]{2}$/.test(part))].join(' - ');
+  return squash(kept).replace(/[\s,;:–—-]+$/, '') || squash(title);
+}
+
 export function writeCoverLetter(resume: TailoredResume, job: LetterJob): CoverLetter {
   const company = squash(job.company);
-  const title = squash(job.title);
+  const title = saidTitle(job.title);
   const points = highlights(resume, job);
   // Short on purpose: one line on the job, the two strongest lines of the resume, one line to close.
   const body = [
-    `I am applying for the ${title} role at ${company}.${points.length ? ' From my resume:' : ''}`,
+    `I am applying for the ${title} role at ${company.replace(/\.$/, '')}.${points.length ? ' From my resume:' : ''}`,
     points.map((p) => `- ${p}`).join('\n'),
     'My resume is attached. Thank you for your time.',
   ]

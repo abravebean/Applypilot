@@ -14,9 +14,9 @@ export const BULLET = /^(?:[\uF0B7\uF0A7\uF0D8\uF0FC\uF076\uF0A8\uF071\uF06E\uF0
 const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(professional |career |executive |personal |profile )?(summary|profile|objective|statement|overview)( of qualifications| statement)?$|^(about( me)?|who i am|introduction|career objective|summary of qualifications|qualifications (summary|profile)|research interests?|professional background summary)$/, 'summary'],
   [/^(technical |core |key |relevant |professional |additional |computer )?(skills?|competenc(y|ies)|technologies|tools|proficiencies|expertise|strengths)( summary)?( (and|&) (tools|technologies|expertise|abilities|certifications|languages|interests|strengths))?$|^(areas of (expertise|strength)|(what i('m| am) )?good at|what i know|skills (and|&) (tools|technologies|expertise|abilities)|technical (skills|proficiency|expertise)|tools (and|&) technologies)$/, 'skills'],
-  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^(work|my work|jobs|employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) (worked|been)|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
+  [/^(work |professional |relevant |related |clinical |industry |research |teaching |employment |career |internship )?experience( (and|&) (projects|training))?$|^((on[- ])?campus (jobs?|employment)|student employment|(part[- ]time|other|previous|past|earlier) (jobs?|employment|work)|work|my work|jobs|employment( history)?|work history|career history|job history|professional background|professional history|positions held|what i('ve| have) done|where i('ve| have) (worked|been)|(academic |professional |teaching |faculty )?appointments|work experience (and|&) projects|professional experience (and|&) projects|internships?|military experience|(early|earlier|previous|prior|other|additional) (career|employment|positions|roles|work|work history))$/, 'experience'],
   [/^(personal |selected |academic |key |relevant |technical |side |research |notable |course |capstone )?projects?( (and|&) (publications|research|portfolio|experience))?$|^(portfolio|open[- ]source( contributions| projects)?|project experience|(things|what) i('ve| have) (built|made))$/, 'projects'],
-  [/^((licenses?|licensure|certificates?|certifications?)( (and|&|,) (licenses?|licensure|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
+  [/^(certs|(licenses?|licensure|certificates?|certifications?)( (and|&|,) (licenses?|licensure|certificates?|certifications?|training|awards))?|professional (certifications?|development|licenses?)|licen[cs]es? (and|&) certifications?|certifications? (and|&) education|training (and|&) certifications?)$/, 'certifications'],
   [/^((formal |higher |academic |educational )?education(al background)?|where i studied|schooling|academic (background|qualifications|history|credentials)|education(al)? (and|&) (training|academic background|qualifications|credentials|honors|awards|coursework)|(training|studies) (and|&) education|education (and|&) (certifications?|licenses?))$/, 'education'],
   [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
   // Clubs, activities and the like: each is a section of its own, never part of the one above it.
@@ -54,6 +54,7 @@ export const isContinued = (text: string) => /\b(?:continued|cont['’]?d)\b/i.t
 function wordsOf(text: string): string {
   return headingText(text)
     .replace(/’/g, "'")
+    .replace(/\s*\(\d+\+? years?\)$/i, '') // "Professional Experience (8 years)"
     // Letters spread out by spaces ("E X P E R I E N C E") are one word.
     .replace(/^(?:[A-Za-z] )+[A-Za-z]$/, (w) => w.replace(/ /g, ''))
     .toLowerCase();
@@ -89,7 +90,7 @@ export function inlineHeading(text: string): { heading: string; kind: SectionKin
   const m = text.match(/^([A-Za-z][A-Za-z &]{3,30}):\s+(\S.*)$/);
   if (!m) return null;
   const t = m[1]!.toLowerCase();
-  const kind = /^((professional |career )?(summary|profile|objective)|about me)$/.test(t) ? 'summary' : /^((technical |key |core )?skills|core competencies)$/.test(t) ? 'skills' : t === 'education' ? 'education' : /^(certifications?|licenses?( (and|&) certifications?)?)$/.test(t) ? 'certifications' : null;
+  const kind = /^((professional |career )?(summary|profile|objective)|about me)$/.test(t) ? 'summary' : /^((technical |key |core |computer )?skills( (and|&) (tools|software|technologies|abilities))?|core competencies)$/.test(t) ? 'skills' : t === 'education' ? 'education' : /^(certifications?|licenses?( (and|&) certifications?)?)$/.test(t) ? 'certifications' : null;
   return kind && { heading: m[1]!.trim(), kind, rest: m[2]! };
 }
 

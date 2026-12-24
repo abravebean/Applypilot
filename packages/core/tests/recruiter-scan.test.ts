@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scan } from '../src/ranking/keyword-scan.ts';
+import { postingTerms, scan } from '../src/ranking/keyword-scan.ts';
 import { coreTitle, extractTerms, normalizeText, recruiterScan } from '../src/ranking/recruiter-scan.ts';
 
 const JOB = `What you bring
@@ -184,5 +184,49 @@ Candidate Qualifications (Knowledge, Skills and Other Abilities)
     expect(['FT - Police Officer - New Hire', 'Remote QA Analyst II', 'Austin - Site Engineer', 'Member of Technical Staff', '2027 PhD Resident, Vision'].map(coreTitle)).toEqual([
       'police officer', 'qa analyst', 'site engineer', 'member of technical staff', 'phd resident',
     ]);
+  });
+});
+
+describe('one keyword for one thing', () => {
+  const missing = (resume: string, ask: string) => scan(resume, `Requirements\n- ${ask}\n- Forklift`, 'Clerk', 'Acme').missing;
+
+  it.each([
+    ['PostgreSQL', 'Postgres'],
+    ['SOPs', 'standard operating procedures'],
+    ['Troubleshooting pumps', 'Troubleshoot equipment'],
+    ['Microsoft Office', 'MS Office'],
+    ['Reconciled accounts', 'Account reconciliations'],
+  ])('a resume that says "%s" has "%s"', (has, ask) => {
+    expect(missing('Warehouse work', ask)).not.toEqual(['clerk', 'forklift']);
+    expect(missing(has, ask)).toEqual(['clerk', 'forklift']);
+  });
+
+  it('never credits a related skill', () => {
+    expect(missing('Azure', 'AWS')).toContain('aws');
+    expect(missing('Jest', 'Cypress')).toContain('cypress');
+  });
+
+  it('lists a thing named twice once', () => {
+    const terms = postingTerms('Clerk', 'Requirements\n- Write standard operating procedures\n- Keep SOPs current\n- Google Cloud\n- GCP', 'Acme').map((t) => t.term);
+    expect(terms.filter((t) => /sop|standard/.test(t))).toHaveLength(1);
+    expect(terms.filter((t) => /gcp|google/.test(t))).toHaveLength(1);
+  });
+
+  it('reads everyday work words when a posting names few skills, and only then', () => {
+    const terms = (d: string) => postingTerms('Housekeeper', d, 'Acme').map((t) => t.term);
+    expect(terms('Duties\n- Mop floors and do laundry\n- Restock linens')).toEqual(expect.arrayContaining(['mop', 'laundry', 'restock', 'linens']));
+    expect(terms('Requirements\n- Python, SQL, AWS, Docker, Kubernetes, Terraform, Kafka, Redis, Airflow\n- Keep the inventory service clean')).not.toContain('inventory');
+  });
+
+  it('takes no keyword from how to apply, perks or social links', () => {
+    const terms = postingTerms('Law Clerk', 'Requirements\n- Westlaw\n- Flexible Spending Account (Health, Dependent Care, and Commuter)\nFollow us on Instagram and Slack\nApply today', 'Acme').map((t) => t.term);
+    expect(terms).toEqual(['law clerk', 'westlaw']);
+  });
+
+  it('names the role, not half of it', () => {
+    expect(coreTitle('Cloud Security Engineer #5070')).toBe('cloud security engineer');
+    expect(coreTitle('Accounting Manager / Senior Accounting Manager')).toBe('accounting manager');
+    expect(coreTitle('Psychiatric Nurse Practitioner (PMHNP) in Exton, PA')).toBe('psychiatric nurse practitioner');
+    expect(postingTerms('Senior Manager, Torch Relay', 'Requirements\n- Budgeting', 'Acme').map((t) => t.term)).toEqual(['budgeting']);
   });
 });

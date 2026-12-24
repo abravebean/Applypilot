@@ -10,7 +10,7 @@ const MONTH_WORD = '(?:january|february|march|april|may|june|july|august|septemb
 const SEASON = '(?:spring|summer|fall|autumn|winter)';
 const YEAR = '(?:19|20)\\d{2}';
 const DATE_CORE =
-  `${SEASON}\\s+${YEAR}|${MONTH_WORD}(?:\\s+\\d{1,2},)?[\\s,]+${YEAR}|\\d{1,2}/\\d{1,2}/${YEAR}|${YEAR}[-./](?:0[1-9]|1[0-2])(?![\\d/])|(?:0?[1-9]|1[0-2])[/.]${YEAR}|${YEAR}`;
+  `${SEASON}\\s+${YEAR}|${MONTH_WORD}(?:\\s+\\d{1,2},)?[\\s,]+${YEAR}|\\d{1,2}/\\d{1,2}/${YEAR}|${YEAR}[-./](?:0[1-9]|1[0-2])(?![\\d/])|(?:0?[1-9]|1[0-2])[/.]${YEAR}|(?<!\\d-)(?:0?[1-9]|1[0-2])-${YEAR}|${YEAR}`;
 /** One date, as a piece of a larger pattern. */
 export const DATE = `(?<![\\d/.\\w-])(?:${DATE_CORE})(?!\\d)`;
 // Short years ("06/19 - 08/21", "May '19") count only as part of a range, where they can't be a day of the month or a version.
@@ -18,6 +18,10 @@ const SHORT_DATE = `(?:${MONTH_WORD}\\s*['’]\\d{2}|(?:0?[1-9]|1[0-2])/\\d{2}(?
 const NOW = '(?:to date|date|present|currently|current|now|today|ongoing)';
 // "2018-05-2019" never happens; "2018-2019" does, so the second date of a range may follow a dash directly.
 const RANGE = new RegExp(`(?<![\\d/])(${DATE_CORE}|${SHORT_DATE})\\s*(?:–|—|-|‐|−|to|until|through|thru|till)\\s*(?:until )?((?:${DATE_CORE}|${SHORT_DATE})(?!\\d)|${NOW}\\b)`, 'i');
+// "Jan. - May 2020": both months are in the one year given.
+const ONE_YEAR = new RegExp(`(?<![\\w/])(${MONTH_WORD})\\s*(?:–|—|-|to|through)\\s*(${MONTH_WORD})[\\s,]+(${YEAR})\\b`, 'i');
+// "Summers 2017-2019": that season, each year.
+const SEASON_YEARS = new RegExp(`\\b${SEASON}s\\s+(${YEAR})\\s*(?:–|—|-|to|through)\\s*(${YEAR})\\b`, 'i');
 const SHORT_END = new RegExp(`(?<![\\d/])(${YEAR})\\s?[–—-]\\s?(\\d{2})(?![\\d/.-])`);
 const SINCE = new RegExp(`\\bsince\\s+(${DATE_CORE})(?!\\d)`, 'i');
 // One date counts as a job's date only when it stands apart: at the start of the line, or after a separator, and up to one.
@@ -52,7 +56,7 @@ export function toYearMonth(s: string): string {
     const word = MONTHS[m[1]!.slice(0, 3)];
     return word ? `${m[2]}-${word}` : m[2]!;
   }
-  m = t.match(/^(\d{1,2})[/.](\d{4})$/);
+  m = t.match(/^(\d{1,2})[/.-](\d{4})$/);
   if (m) return month(m[1]!, m[2]!) ?? t;
   m = t.match(/^(\d{1,2})\/\d{1,2}\/(\d{4})$/);
   if (m) return month(m[1]!, m[2]!) ?? m[2]!;
@@ -73,6 +77,7 @@ const clean = (s: string) =>
   s
     .replace(LENGTH, ' ')
     .replace(/\s*[([][\s|,]*[)\]]/g, ' ')
+    .replace(/\s+;/g, ';')
     .replace(/(?:\s*[|,•·–—-]\s*)+$/, '')
     .replace(/^(?:\s*[|,•·–—-]\s*)+/, '')
     .trim();
@@ -81,11 +86,15 @@ const clean = (s: string) =>
 const SEASONS = new RegExp(`\\b${SEASON}s?\\s+(${YEAR})(?:\\s*(?:,|&|and|/)\\s*(?:${SEASON}s?\\s+)?${YEAR})*\\s*(?:,|&|and|/)+\\s*(?:${SEASON}s?\\s+)?(${YEAR})\\b`, 'i');
 export function findDates(text: string): FoundDates | null {
   const without = (m: RegExpMatchArray) => clean(`${text.slice(0, m.index)} | ${text.slice(m.index! + m[0].length)}`.replace(/\s*\|\s*(?:\|\s*)+/g, ' | '));
+  const each = text.match(SEASON_YEARS);
+  if (each) return { start: each[1]!, end: each[2]!, words: each[0], rest: without(each) };
   const range = text.match(RANGE);
   if (range) {
     const seasonal = new RegExp(SEASON, 'i').test(range[0]);
     return { start: toYearMonth(range[1]!), end: toYearMonth(range[2]!), ...(seasonal ? { words: range[0].trim() } : {}), rest: without(range) };
   }
+  const months = text.match(ONE_YEAR);
+  if (months) return { start: toYearMonth(`${months[1]} ${months[3]}`), end: toYearMonth(`${months[2]} ${months[3]}`), rest: without(months) };
   // "Summers 2022, 2023": the same season in several years.
   const seasons = text.match(SEASONS);
   if (seasons) return { start: seasons[1]!, end: seasons[2]!, words: seasons[0], rest: without(seasons) };
@@ -101,7 +110,7 @@ export function findDates(text: string): FoundDates | null {
   return null;
 }
 
-export const hasRange = (text: string) => RANGE.test(text) || SINCE.test(text);
+export const hasRange = (text: string) => RANGE.test(text) || ONE_YEAR.test(text) || SINCE.test(text);
 
 /** A job with the dates a person typed. The resume's own words for them ("Summer 2022") go once the dates change. */
 export function redated<T extends { start: string; end: string; dates?: string | undefined }>(job: T, start: string, end: string): T {
