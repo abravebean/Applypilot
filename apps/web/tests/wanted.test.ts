@@ -11,6 +11,8 @@ describe('the job a summary asks for', () => {
     ['To obtain a full-time position as a registered nurse at a hospital', ['Registered Nurse']],
     ['Recent graduate seeking an entry-level software engineering role', ['Software Engineer']],
     ['Career changer transitioning to UX design', ['UX Designer']],
+    ['Looking to move from teaching into project coordination.', ['Project Coordinator']],
+    ['Cook hoping to switch careers from food service to truck driving.', ['Truck Driver']],
     ['Seeking customer service or receptionist work', ['Customer Service', 'Receptionist']],
   ])('%s', (summary, titles) => expect(wantedTitles(summary)).toEqual(titles));
 

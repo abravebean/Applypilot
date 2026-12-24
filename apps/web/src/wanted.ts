@@ -6,7 +6,7 @@
 import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 
 const ASKS =
-  /\b(?:seeking|(?:now |currently |actively )?looking (?:for|to (?:become|be|work as|move into|transition into|start as|grow (?:as|into)))|(?:transitioning|moving|shifting|changing careers?|pivoting|switching|(?:career )?chang(?:e|ing)|breaking) (?:in)?to|pursuing|interested in|(?:to|and) (?:obtain|secure|land|find|gain)|aspiring|hoping to (?:become|be|work as)|(?:want|wants|eager|ready|excited) to (?:become|be|work as|start as|move into)|applying for|goal is to (?:become|be|work as))\s+/gi;
+  /\b(?:seeking|(?:now |currently |actively )?looking (?:for|to (?:become|be|work as|move into|transition into|start as|grow (?:as|into)))|(?:transitioning|moving|shifting|changing careers?|pivoting|switching|(?:career )?chang(?:e|ing)|breaking) (?:in)?to|(?:move|transition|switch|shift|change|moving|transitioning|switching|changing)(?: careers?)? from [^.,;\n]{3,40}? (?:in)?to|pursuing|interested in|(?:to|and) (?:obtain|secure|land|find|gain)|aspiring|hoping to (?:become|be|work as)|(?:want|wants|eager|ready|excited) to (?:become|be|work as|start as|move into)|applying for|goal is to (?:become|be|work as))\s+/gi;
 /** Words between the ask and the job. */
 const FILLER =
   /^(?:(?:a|an|the|my|his|her|their|for|as|in|of|new|next|first|another|entry[- ]level|full[- ]?time|part[- ]?time|remote|hybrid|on-?site|seasonal|temporary|permanent|long[- ]term|stable|steady|challenging|rewarding|exciting|dynamic|growing|suitable|great|career|position|positions|role|roles|job|jobs|opportunity|opportunities|work|employment|internship)\s+)+/i;

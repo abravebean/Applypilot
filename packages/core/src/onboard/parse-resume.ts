@@ -757,10 +757,10 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const summaryRun = runs.find((r) => r.kind === 'summary');
   const summaryItems = summaryRun?.lines.length ? itemsOf(summaryRun.lines) : [];
   const bulleted = summaryItems.filter((i) => i.bullet).length > 1;
-  // A paragraph above the first heading, with no heading of its own, is a summary too.
+  // A paragraph or a sentence above the first heading, with no heading of its own, is a summary too.
   const loose = summaryRun ? [] : head.filter((l) => l !== nameLine && !EMAIL.test(l.text));
-  const opening = loose.findIndex((l) => l.text.length > 60 && !/[|•·]/.test(l.text) && !headerLocation(l.text));
-  const summaryText = (bulleted ? summaryItems.filter((i) => !i.bullet).map((i) => i.text) : summaryRun ? summaryRun.lines.map((l) => l.text.replace(BULLET, '')) : opening >= 0 ? loose.slice(opening).map((l) => l.text) : headline.endsWith(title || '\n') ? [] : above.map((l) => l.text)).reduce(rejoin, '').trim();
+  const opening = loose.findIndex((l) => (l.text.length > 60 || (/[a-z]\.$/.test(l.text) && l.text.split(' ').length > 5)) && !/[|•·]/.test(l.text) && !headerLocation(l.text));
+  const summaryText = (bulleted ? summaryItems.filter((i) => !i.bullet).map((i) => i.text) : summaryRun ? summaryRun.lines.map((l) => l.text.replace(BULLET, '')) : opening >= 0 ? loose.slice(opening).filter((l) => !PHONE.test(l.text) && !headerLocation(l.text)).map((l) => l.text) : headline.endsWith(title || '\n') ? [] : above.map((l) => l.text)).reduce(rejoin, '').trim();
   if (!summaryText && !bulleted) warnings.push('No summary section: adding one or two sentences is a good idea (it goes at the top of every tailored resume).');
 
   // Skills: "Category: a, b, c" lines, a category on a line of its own over its list, or a plain list.

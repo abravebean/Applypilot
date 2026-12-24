@@ -78,3 +78,10 @@ describe('letters after a name', () => {
     expect([c.name, c.headline]).toEqual([name, letters]);
   });
 });
+
+describe('a sentence under the contact details', () => {
+  it('is the summary, and a city or phone after it is not', () => {
+    const d = read('Pat Green\npat@example.com\nLooking to move from teaching into project coordination.\nDenver, CO\n555-555-0103\n\nExperience\nTeacher, Example School, 2016 - 2025\n- Planned lessons');
+    expect([d.master.summaries[0]!.text, d.location, d.phone]).toEqual(['Looking to move from teaching into project coordination.', 'Denver, CO', '555-555-0103']);
+  });
+});
