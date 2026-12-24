@@ -2,6 +2,6 @@
   "_readme": "Employers that asked to be removed. boards: board keys (\"greenhouse:acme\"); companies: names as listed; jobs: job ids from the job page URL. (\"greenhouse:example\" is the job system's own demo.) The crawler stops reading these boards and the site never lists these jobs. recruitingAds: companies (names as listed) whose board is one recruiting ad for agents, posted in dozens of cities or under dozens of titles, with no pay stated; left out the same way.",
   "boards": ["greenhouse:example"],
   "companies": [],
-  "recruitingAds": ["Aogarciaagency", "Destination Knot", "Destinationknot", "Meron Financial Agency", "The Semler Agency"],
+  "recruitingAds": ["Aogarciaagency", "Destination Knot", "Destinationknot", "Horace Mann - Agent Opportunities", "Meron Financial Agency", "The Semler Agency"],
   "jobs": []
 }

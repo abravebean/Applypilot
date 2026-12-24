@@ -15,7 +15,7 @@ import { typeFromField, typeFromText } from '@applypilot/core/discovery/job-type
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByText, settleAbroad } from './abroad.ts';
-import { citiesIn, withState } from './place.ts';
+import { citiesIn, cityInTitle, withoutPlace, withState } from './place.ts';
 import { FLAG, postingFlags, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -44,7 +44,11 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
 export function toJob(raw: IndexedJob, day: string): Job {
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
-  const locations = [...new Set(raw.locations.map((l) => withState(cleanLocation(l), raw.description)).filter(Boolean))];
+  const listed = [...new Set(raw.locations.map((l) => withState(cleanLocation(l), raw.description)).filter(Boolean))];
+  const title = tidyTitle(raw.title);
+  // "United States" or "Texas" on a job titled "Field Rep - Tulsa, OK" (not a remote one: there the title names a territory).
+  const inTitle = listed.length < 2 && raw.workplace !== 'remote' && countryOf(listed) !== 'intl' && !listed.some((l) => citiesIn(l).length) ? cityInTitle(title) : '';
+  const locations = inTitle && !statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? [inTitle] : listed;
   const named = countryOf(locations);
   const country = named === 'unknown' && abroadByText(locations, raw.description) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
@@ -53,6 +57,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(location)[0] ?? '';
+  const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))];
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
@@ -62,7 +67,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
   const typeFlags = type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0;
   return {
     id: j.id,
-    title: tidyTitle(j.title),
+    title: withoutPlace(title, otherPlaces.length ? '' : place),
     company: j.company,
     location,
     moreLocations: Math.max(0, j.locations.length - 1),
@@ -76,7 +81,7 @@ export function toJob(raw: IndexedJob, day: string): Job {
     skills: skillsOf(raw),
     yearsMin: j.yearsMin,
     place,
-    otherPlaces: [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))],
+    otherPlaces,
     firstSeen: j.firstSeen,
     ...(flags | typeFlags ? { flags: flags | typeFlags } : {}),
   };
