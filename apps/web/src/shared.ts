@@ -944,6 +944,8 @@ function searchStep(j: Job, q: string): 0 | 1 | 2 {
   const read = readQuery(q).words;
   return read.length && read.some((w) => inTitle(j, w) >= NAMED) && read.every((w) => inTitle(j, w) >= NAMED || !inTitle(j, w)) ? 0 : 1;
 }
+/** The title names the job searched for. */
+export const namesSearch = (j: Job, q: string): boolean => searchStep(j, q) === 0;
 /** The word itself or another name for the job, not a part of a longer word. */
 const NAMED = 0.6;
 
