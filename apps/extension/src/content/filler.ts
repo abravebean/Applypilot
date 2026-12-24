@@ -5,7 +5,8 @@ import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
 import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
 import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
-import { keepAnswers, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
+import { clearSuggestions, showSuggestions } from './suggest.ts';
+import { keepAnswers, keepSoon, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
 
 /**
  * The form filler on a company's application page. It runs by itself on Greenhouse, Lever and Ashby (manifest.json);
@@ -78,6 +79,8 @@ function closeButton(box: HTMLElement): HTMLButtonElement {
 function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
   const parts: Node[] = [el('p', `Filled ${r.filled.length} answer${r.filled.length === 1 ? '' : 's'} for you.`)];
   if (r.fromEarlier.length) parts.push(el('p', `From your earlier forms: ${r.fromEarlier.join(', ')}.`));
+  for (const w of r.reworded) parts.push(el('p', `Check “${w.label}”: ${w.value}. You answered this for “${w.from}”.`, 'warn'));
+  if (r.suggested.length) parts.push(el('p', `${r.suggested.length === 1 ? 'One question has an answer' : `${r.suggested.length} questions have answers`} to pick from, right under the box.`));
   if (r.kept.length) parts.push(el('p', `Kept ${r.kept.length} answer${r.kept.length === 1 ? '' : 's'} already there: ${r.kept.join(', ')}.`));
   if (r.forYou.length) {
     parts.push(el('p', `${r.forYou.length} question${r.forYou.length === 1 ? '' : 's'} need${r.forYou.length === 1 ? 's' : ''} you (outlined in orange):`, 'warn'));
@@ -191,6 +194,7 @@ async function run(box: HTMLElement, laterPage = false, byItself = laterPage): P
 
 async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean): Promise<void> {
   stopKeeping();
+  clearSuggestions();
   leavePlace();
   panel(box, 'Filling…');
   let payload: FillPayload;
@@ -250,6 +254,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
   if (payload.remember !== false) keepPlace(report.asked, send);
+  showSuggestions(report.suggested, () => keepSoon());
   showReport(box, report, payload);
   if (opened?.site) box.querySelector('.panel')?.append(autoPart(opened, send));
 }

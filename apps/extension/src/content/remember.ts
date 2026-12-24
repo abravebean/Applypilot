@@ -7,7 +7,7 @@ import { personAnswer, type ToKeep } from '../filler/fill-form.ts';
  * the same questions on the next form. The answers go to the extension's own storage; the panel lists each one with
  * a way to forget it.
  */
-export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-forget'; label: string };
+export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string; value: string; instead?: string }> } | { type: 'ap-forget'; label: string };
 type Send = (msg: RememberMsg) => Promise<{ ok: boolean }>;
 
 let questions: ToKeep[] = [];
@@ -27,7 +27,16 @@ function save(): void {
     const f = q.field;
     const value = personAnswer(q);
     const key = questionKey(f.label);
-    return value && !forgotten.has(key) && kept.get(key)?.value !== value && keepable(f.label, value, company) ? [{ label: f.label, value }] : [];
+    // Back to what setup says: their earlier correction no longer holds.
+    if (value && q.setupSays !== undefined && value.toLowerCase() === q.setupSays.toLowerCase()) {
+      if ((q.corrected || kept.has(key)) && !forgotten.has(key)) {
+        kept.delete(key);
+        q.corrected = false;
+        void send!({ type: 'ap-forget', label: f.label }).then(draw, draw);
+      }
+      return [];
+    }
+    return value && !forgotten.has(key) && kept.get(key)?.value !== value && keepable(f.label, value, company) ? [{ label: f.label, value, ...(q.setupSays !== undefined ? { instead: q.setupSays } : {}) }] : [];
   });
   if (!fresh.length) return;
   for (const a of fresh) kept.set(questionKey(a.label), a);
@@ -45,14 +54,16 @@ function save(): void {
 
 let listening = false;
 let timer = 0;
+/** Reads the answers in a moment: pages show a choice shortly after the click. */
+export function keepSoon(): void {
+  clearTimeout(timer);
+  timer = window.setTimeout(save, 300);
+}
 /** Reads answers when a box is left, a choice is made, or the page is about to change. */
 function listen(): void {
   if (listening) return;
   listening = true;
-  const soon = () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(save, 300); // pages show a choice a moment after the click
-  };
+  const soon = keepSoon;
   document.addEventListener('change', soon, true);
   /** Next and Submit can clear the page at once, and the next page can reuse its boxes: read now, not later. */
   const now = () => {

@@ -26,4 +26,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: node apps/crawler/scripts/reading-report.ts
+      - name: Restore crawl state
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .crawl-state
+          key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: crawl-state-
+      - name: Report
+        if: steps.restore.outputs.cache-matched-key != ''
+        run: node --max-old-space-size=6144 apps/crawler/scripts/reading-report.ts --state .crawl-state
+      - name: No saved crawl
+        if: steps.restore.outputs.cache-matched-key == ''
+        run: echo "::warning::No saved crawl state to measure on."

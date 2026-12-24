@@ -12,6 +12,8 @@ export interface Remembered {
   value: string;
   /** ISO date it was saved. */
   at: string;
+  /** A correction: what setup answered when they changed it. Used while setup still says that. */
+  instead?: string;
 }
 /** By `questionKey`. */
 export type RememberedAnswers = Record<string, Remembered>;
@@ -31,7 +33,7 @@ const DEPENDS =
 const FOLLOW_UP = /^\s*(if|when)\b|\b(explain|specify|elaborate|details|above|previous question|selected)\b/i;
 /** Private, or a promise to be made each time. */
 const NEVER =
-  /\b(gender|sex|sexual\w*|transgender|race|racial|ethnic\w*|hispanic|latin\w*|veteran|military|disab\w*|religio\w*|pronouns?|marital|pregnan\w*|age|birth\w*|dob|social security|ssn|sin|itin|tax(payer)? id\w*|passport|national id|id number|identification number|licen[cs]e (number|no)|licen[cs]e ?#|account number|routing|card number|bank|convict\w*|felon\w*|criminal|crimes?|arrest\w*|orientation|lgbt\w*|nationality|national origin|immigra\w*|accommodations?|emergency|spouse|(have|your) (any )?child(ren)?|references?|health|medical|vaccin\w*|medications?|illness|injur\w*|drugs?|signature|sign|certify|attest|acknowledge|agree|consent|confirm|password|pin|code)\b/i;
+  /\b(gender|sex|sexual\w*|transgender|race|racial|ethnic\w*|hispanic|latin\w*|veteran|military|disab\w*|religio\w*|pronouns?|marital|pregnan\w*|age|birth\w*|dob|social security|ssn|sin|itin|tax(payer)? id\w*|passport|national id|id number|identification number|licen[cs]e (number|no)|licen[cs]e ?#|account number|routing|card number|bank|convict\w*|felon\w*|criminal|crimes?|arrest\w*|orientation|lgbt\w*|nationality|national origin|immigra\w*|accommodations?|adjustments?|emergency|spouse|(have|your) (any )?child(ren)?|references?|health|medical|vaccin\w*|medications?|illness|injur\w*|drugs?|signature|sign|certify|attest|acknowledg\w*|privacy|agree\w*|terms|consent|confirm|password|pin|code)\b/i;
 /** What was typed gives it away: a Social Security or card number, or "I'd rather not say". */
 const PRIVATE_VALUE = /\b\d{3}-\d{2}-\d{4}\b|(\d[ -]?){13,}|\b(prefer not|rather not|decline to|(do not|don['’]t) wish)\b/i;
 /** Written for one employer, whatever the question was. */
@@ -80,12 +82,18 @@ export function rememberedAnswer(field: FormField, saved: RememberedAnswers | un
   return { kind: 'text', value: hit.value, key: 'remembered' };
 }
 
+/** The person's correction of what setup would answer to this same question. A changed setup ends it. */
+export function correctedAnswer(field: FormField, setupSays: string, saved: RememberedAnswers | undefined): Answer | null {
+  const key = questionKey(field.label);
+  return saved && Object.hasOwn(saved, key) && saved[key]!.instead === setupSays ? rememberedAnswer(field, saved) : null;
+}
+
 /** Adds new answers. Anything that doesn't qualify is dropped; the oldest go when it is full. */
-export function remember(saved: RememberedAnswers, answers: Array<{ label: string; value: string }>, now = new Date()): RememberedAnswers {
+export function remember(saved: RememberedAnswers, answers: Array<{ label: string; value: string; instead?: string }>, now = new Date()): RememberedAnswers {
   const out: RememberedAnswers = { ...saved };
-  for (const { label, value } of answers) {
+  for (const { label, value, instead } of answers) {
     if (!keepable(label, value)) continue;
-    out[questionKey(label)] = { label: label.trim(), value: value.trim(), at: now.toISOString() };
+    out[questionKey(label)] = { label: label.trim(), value: value.trim(), at: now.toISOString(), ...(instead !== undefined ? { instead } : {}) };
   }
   const all = Object.entries(out).sort((a, b) => b[1].at.localeCompare(a[1].at));
   return Object.fromEntries(all.slice(0, MAX_REMEMBERED));
