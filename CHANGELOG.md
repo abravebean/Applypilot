@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More jobs near you**: about 4,000 jobs that didn't say their state ("Manhasset, Nassau, United States") now show up when you search their city. About 2,000 jobs in places like Bristol and Cairo no longer sit in the US list.
 - **Search shows the job you typed first**, however you sort. With a resume, other jobs that match it better no longer push yours down.
 - **No more look-alike words**: "office" doesn't find security officers, "writer" underwriters, "mechanic" mechanical engineers or "intern" internal auditors. "Butcher", "event planner", "game developer", "esthetician" and "correctional officer" find what employers call them.
 - **Quick start**: tap a job, a place and a pay, and see the jobs.
