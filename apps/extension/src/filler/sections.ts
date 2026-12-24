@@ -2,6 +2,7 @@ import { schoolsFrom, type SchoolEntry } from '@applypilot/core/onboard/educatio
 import { answerField, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { deepAll, scanForm, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
+import type { LanguageLevel } from '@applypilot/core/onboard/setup.ts';
 import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, pickFromPrompt, PROMPT, promptChosen, setChecked, shownAnswer } from './fill-form.ts';
 import { mark } from './marks.ts';
 import { WORK_BLOCK } from './work-history.ts';
@@ -13,9 +14,9 @@ import { STATE_NAMES as STATES } from '@applypilot/core/config/states.ts';
  * doesn't say (a month, a GPA) stays empty. The section is theirs as soon as something in it is not from the resume.
  * Workday's own job boxes are done in work-history.ts.
  */
-type Kind = 'job' | 'school' | 'cert' | 'site';
-const KINDS: Kind[] = ['job', 'school', 'cert', 'site'];
-type Part = 'title' | 'company' | 'place' | 'city' | 'state' | 'about' | 'school' | 'degree' | 'discipline' | 'cert' | 'url' | 'now' | 'start' | 'end' | 'month' | 'year';
+type Kind = 'job' | 'school' | 'cert' | 'site' | 'lang';
+const KINDS: Kind[] = ['job', 'school', 'cert', 'site', 'lang'];
+type Part = 'title' | 'company' | 'place' | 'city' | 'state' | 'about' | 'school' | 'degree' | 'discipline' | 'cert' | 'url' | 'language' | 'level' | 'now' | 'start' | 'end' | 'month' | 'year';
 /** On a block's element: the general filler leaves its boxes to this file. */
 export const ENTRY = 'data-applypilot-entry';
 const MOST = 10;
@@ -52,20 +53,32 @@ const PARTS: Record<Kind, Array<[Part, RegExp]>> = {
   // Only the name: a number or a date of issue is the person's to add.
   cert: [['cert', /^((professional )?certifications?|licen[sc]es?|licen[sc]es? ?(\/|or|and|&) ?certifications?|certifications? ?(\/|or|and|&) ?licen[sc]es?)( name)?$/i]],
   site: [['url', /^(url|web ?sites?|web ?site (url|address)|web address|link)$/i]],
+  // "I am fluent in this language" is ticked only for a language they call fluent or native. How well they read,
+  // write or listen is a question of its own: theirs.
+  lang: [
+    ['language', /^languages?( name)?$/i],
+    ['now', /\b(fluent|native)\b.{0,30}\blanguage\b/i],
+    ['level', /^(overall|speaking|(overall |language |speaking )?(proficiency|fluency|level|ability)( level)?)$/i],
+  ],
 };
-const ANCHOR = { job: 'title', school: 'school', cert: 'cert', site: 'url' } as const;
-const WHAT: Record<Kind, string> = { job: 'Work experience', school: 'Education', cert: 'Certifications', site: 'Websites' };
+const ANCHOR = { job: 'title', school: 'school', cert: 'cert', site: 'url', lang: 'language' } as const;
+const WHAT: Record<Kind, string> = { job: 'Work experience', school: 'Education', cert: 'Certifications', site: 'Websites', lang: 'Languages' };
+/** Sections known only by the heading over them, with an "Add" of their own. */
+const byHeading = (kind: Kind) => kind === 'cert' || kind === 'site' || kind === 'lang';
+const fromSetup = (kind: Kind) => kind === 'site' || kind === 'lang';
 const HEADING: Record<Kind, RegExp> = {
   job: /^(work|employment|professional|job|relevant)?\s*(experience|history|employment|background)( \(.*\))?$|^(previous )?employment$/i,
   school: /^education(al)?( (history|background|information|details))?( \(.*\))?$/i,
   cert: /^(licen[sc]es? (and|&) )?certifications?( (and|&) licen[sc]es?)?$/i,
   site: /^(web ?sites?|links|web ?sites? (and|&) .{1,30})$/i,
+  lang: /^languages?( spoken| skills| proficiency)?$/i,
 };
 const ADD: Record<Kind, RegExp> = {
   job: /^\W*add( another| a| an| more| new)?( (work|employment|job|professional|previous))?( (experience|job|position|employment|employer|history|role))$/i,
   school: /^\W*add( another| a| an| more| new)?( (education|school|degree|college|university))( history)?$/i,
   cert: /^\W*add( another| a| new)?( (certification|licen[sc]e))$/i,
   site: /^\W*add( another| a| new)?( (web ?site|link|url))$/i,
+  lang: /^\W*add( another| a| new)?( language)$/i,
 };
 const ADD_ANY = /^\W*add( another| more| new)?( (one|entry|item))?$/i;
 /** The person, not a job or school: the section ends before these. */
@@ -127,7 +140,7 @@ function blocksOf(kind: Kind): Block[] {
     .map((field) => ({ field, els: inputsOf(field), part: partOf(kind, field) }))
     .filter((f) => f.els.length && !f.els[0]!.closest(`[${WORK_BLOCK}]`));
   // "URL" and "Certification" are a section's only by the heading over them.
-  const named = kind === 'cert' || kind === 'site';
+  const named = byHeading(kind);
   const anchors = fields.filter((f) => f.part === ANCHOR[kind] && (!named || HEADING[kind].test(headBefore(f.els[0]!))));
   const foreign = fields.filter((f) => PERSON.test(f.field.label) || (!named && others(kind).some((o) => partOf(o, f.field) === ANCHOR[o])));
   const out: Block[] = [];
@@ -288,7 +301,7 @@ function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext): Entry[] {
 }
 
 /** What a block says already, to know whose it is. */
-const said = (b: Block, parts: Part[]) => b.parts.filter((p) => p.part && parts.includes(p.part)).map((p) => words(p.els[0] instanceof HTMLSelectElement ? (p.els[0].selectedIndex > 0 ? p.els[0].selectedOptions[0]!.text : '') : p.field.combobox && !p.els[0]!.closest(PROMPT) ? (p.els[0]!.closest('[class*="control"], [class*="select"]')?.textContent ?? p.els[0]!.value) : shownAnswer(p.field, p.els)));
+const said = (b: Block, parts: Part[]) => b.parts.filter((p) => p.part && parts.includes(p.part)).map((p) => words(p.els[0] instanceof HTMLSelectElement ? (p.els[0].selectedIndex > 0 ? p.els[0].selectedOptions[0]!.text : '') : p.field.combobox && !p.field.menu && !p.els[0]!.closest(PROMPT) ? (p.els[0]!.closest('[class*="control"], [class*="select"]')?.textContent ?? p.els[0]!.value) : shownAnswer(p.field, p.els)));
 const empty = (b: Block) => !b.parts.some((p) => p.part && p.part !== 'now' && hasAnswer(p.field, {}));
 
 export interface SectionsReport {
@@ -307,11 +320,11 @@ export function planSections(ctx: AnswerContext): Plan[] {
   const schools = schoolsFrom(ctx.config.master.education);
   for (const { el } of skillBoxes()) el.closest(PROMPT)!.setAttribute(ENTRY, 'skills');
   for (const kind of KINDS) {
-    const entries = kind === 'job' ? jobEntries(ctx.config.master) : kind === 'school' ? (schools ? schoolEntries(schools, ctx) : []) : kind === 'cert' ? certEntries(ctx.config.master) : siteEntries(ctx);
+    const entries = kind === 'job' ? jobEntries(ctx.config.master) : kind === 'school' ? (schools ? schoolEntries(schools, ctx) : []) : kind === 'cert' ? certEntries(ctx.config.master) : kind === 'site' ? siteEntries(ctx) : languageEntries(ctx);
     if (!entries.length) continue;
     const blocks = blocksOf(kind);
     const add = addButton(kind, blocks);
-    if (kind === 'cert' || kind === 'site') {
+    if (byHeading(kind)) {
       // Only a section of its own, under its own heading, with a way to add to it.
       if (!add || !headed(kind, add, blocks)) continue;
       for (const b of blocks) claim(b, kind);
@@ -333,9 +346,9 @@ export async function fillSections(plans: Plan[], ctx: AnswerContext): Promise<S
   const report: SectionsReport = { filled: [], forYou: [], notes: [] };
   for (const plan of plans) await fillSection(plan, report);
   await fillSkills(ctx.config.master, report);
-  // A resume holds no list of languages spoken, and a guess could be wrong.
+  // None in the setup: how well someone speaks a language is never guessed.
   const languages = deepAll<HTMLElement>(HEADS).find((h) => shown(h) && /^languages?( spoken)?$/i.test(headSays(h)));
-  if (languages && [...(languages.parentElement?.querySelectorAll<HTMLElement>('button, [role="button"]') ?? [])].some((b) => shown(b) && /^\W*add\b/i.test(saysOf(b)))) report.forYou.push({ label: 'Languages', reason: 'add yours: only you know how well you speak each' });
+  if (languages && !languagesOf(ctx).length && [...(languages.parentElement?.querySelectorAll<HTMLElement>('button, [role="button"]') ?? [])].some((b) => shown(b) && /^\W*add\b/i.test(saysOf(b)))) report.forYou.push({ label: 'Languages', reason: 'add yours here, or once on your Fill page and Fill adds them next time' });
   return report;
 }
 
@@ -355,6 +368,31 @@ function siteEntries(ctx: AnswerContext): Entry[] {
   const asksLinkedin = scanForm().some((f) => /linkedin/i.test(f.label));
   const urls = [c.portfolio_url, c.github_url, asksLinkedin ? undefined : c.linkedin_url].filter((u): u is string => Boolean(u));
   return [...new Set(urls)].map((url) => ({ label: url, names: [url], now: false, give: (part, f) => (part === 'url' ? text(f, url) : Promise.resolve(false)) }));
+}
+
+const languagesOf = (ctx: AnswerContext) => (ctx.config.answers as unknown as { languages?: Array<{ language: string; level?: LanguageLevel }> }).languages ?? [];
+/** How forms word the level the person picked. More than one choice that fits, or none: theirs. */
+const LEVELS: Record<LanguageLevel, RegExp[]> = {
+  basic: [/\b(basic|beginner|elementary)\b/i],
+  conversational: [/\b(conversational|intermediate)\b/i],
+  fluent: [/\bfluent\b/i],
+  native: [/\bnative\b/i, /\bfluent\b/i],
+};
+function languageEntries(ctx: AnswerContext): Entry[] {
+  return languagesOf(ctx).slice(0, MOST).map(({ language, level }) => ({
+    label: language,
+    names: [language],
+    now: level === 'fluent' || level === 'native',
+    give: async (part, f) => {
+      if (part === 'language') return text(f, language);
+      if (part !== 'level' || !level) return false;
+      const options = (await withOptions(f)).options ?? [];
+      const fits = LEVELS[level].map((re) => options.filter((o) => re.test(o) && !/\b(not?|non)\b/i.test(o))).find((o) => o.length) ?? [];
+      if (fits.length !== 1) return false;
+      await fill(f, { kind: 'option', value: fits[0]!, key: 'setup' }, {});
+      return true;
+    },
+  }));
 }
 
 const SKILLS = /^(type to add )?skills?$/i;
@@ -393,7 +431,7 @@ async function fillSkills(master: MasterResume, report: SectionsReport): Promise
 async function fillSection({ kind, entries }: Plan, report: SectionsReport): Promise<void> {
   const what = WHAT[kind];
   const parts: Part[] = kind === 'job' ? ['title', 'company'] : [ANCHOR[kind]];
-  const named = kind === 'cert' || kind === 'site';
+  const named = byHeading(kind);
   let blocks = blocksOf(kind);
   const add0 = addButton(kind, blocks);
   const isThere = (e: Entry, b: Block) => {
@@ -440,7 +478,7 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
         del.click();
         await sleep(200);
       }
-      report.forYou.push({ label: `${what}: ${entry.label}`, reason: kind === 'cert' ? 'this form’s list doesn’t have it by that name; add it yourself' : 'couldn’t put it in; add it yourself' });
+      report.forYou.push({ label: `${what}: ${entry.label}`, reason: kind !== 'site' ? 'this form’s list doesn’t have it by that name; add it yourself' : 'couldn’t put it in; add it yourself' });
       continue;
     }
     // Boxes with a Save of their own: pressing it is the person's.
@@ -455,6 +493,7 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
 async function fillBlock(kind: Kind, block: Block, entry: Entry, report: SectionsReport): Promise<void> {
   claim(block, kind);
   const label = `${WHAT[kind]}: ${entry.label}`;
+  const from = `copied from your ${fromSetup(kind) ? 'setup' : 'resume'}`;
   const missed: string[] = [];
   // "Month" and "Year" alone: the first pair is the start, unless there is only one.
   const pairs = (p: Part) => block.parts.filter((x) => x.part === p);
@@ -468,7 +507,7 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
     const el = p.els[0]!;
     if (!p.part || !el.isConnected || !shown(el)) continue;
     let ok = false;
-    let why = 'your resume doesn’t say';
+    let why = kind === 'lang' ? 'pick how well you know it' : 'your resume doesn’t say';
     try {
       if (p.part === 'now') {
         if (!entry.now) continue;
@@ -494,14 +533,14 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
       why = `couldn’t fill it: ${(err as Error).message}`;
     }
     const mine = { label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els };
-    if (ok) mark(mine, 'filled', 'copied from your resume');
+    if (ok) mark(mine, 'filled', from);
     else if (p.field.required) {
       mark(mine, 'you', why);
       missed.push(p.field.label);
     }
   }
   await sleep(150);
-  report.filled.push({ label, value: missed.length ? `copied from your resume, but for: ${missed.join(', ')}` : 'copied from your resume' });
+  report.filled.push({ label, value: missed.length ? `${from}, but for: ${missed.join(', ')}` : from });
 }
 
 const OTHERS = /^\W*((professional|personal|work|character|employment) )?references?\b|^\W*emergency contacts?\b|^\W*(spouse|guardian|referr(er|al))\b/i;

@@ -120,6 +120,9 @@ describe('extension, end to end', () => {
     for (const [k, v] of [['street', '12 Sample St'], ['zip', '80202'], ['phone', '303-555-0142'], ['salary', '38.5']] as const) await page.fill(`[data-answers] [name=${k}]`, v);
     await page.selectOption('[data-answers] [name=per]', 'hour');
     await page.check('[data-answers] [name=before][value=no]');
+    expect(await page.inputValue('[data-answers] [name=lang] >> nth=0')).toBe(''); // never read from her resume
+    await page.fill('[data-answers] [name=lang] >> nth=0', 'Spanish');
+    await page.selectOption('[data-answers] [name=langlevel] >> nth=0', 'conversational');
     await shot('fill-answers');
     await page.click('[data-answers] button[type=submit]');
     await page.waitForSelector('text=Answers saved');
@@ -127,7 +130,7 @@ describe('extension, end to end', () => {
     expect(kept.setup.location).toEqual({ city: 'Denver', state: 'CO', street: '12 Sample St', zip: '80202' });
     expect(kept.setup.contact).toMatchObject({ phone: '303-555-0142' });
     expect(kept.setup.master.contact).toMatchObject({ name: 'Maria Lopez', phone: '303-555-0142', location: 'Denver, CO' });
-    expect(kept.setup.answers).toMatchObject({ salaryUsd: null, hourlyUsd: 38.5, workedForThemBefore: false });
+    expect(kept.setup.answers).toMatchObject({ salaryUsd: null, hourlyUsd: 38.5, workedForThemBefore: false, languages: [{ language: 'Spanish', level: 'conversational' }] });
     const { setup } = (await page.evaluate(() => chrome.storage.local.get('setup'))) as { setup: { targets: { nearbyCities: string[] }; answers: Record<string, unknown>; contact: { firstName: string } } };
     expect(setup.answers).toMatchObject({ activeClearance: false, driversLicense: true, relativeAtCompany: false, over18: true });
     expect(setup.answers).not.toHaveProperty('willingToTravel');

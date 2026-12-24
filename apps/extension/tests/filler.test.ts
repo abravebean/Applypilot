@@ -265,6 +265,30 @@ describe('form filler on mock forms', () => {
     await page.close();
   }, 200_000);
 
+  it('adds the languages she picked in setup, as well as she said she knows them, and nothing more', async () => {
+    const speaks = structuredClone(ready);
+    Object.assign(speaks.config.answers, { languages: [{ language: 'English', level: 'native' }, { language: 'Spanish', level: 'conversational' }, { language: 'French' }, { language: 'Quechua', level: 'basic' }] });
+    const page = await open('workday-experience.html', speaks);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 90_000 });
+    const got = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('#langs > div')].map((b) => [...['language', 'overall', 'reading'].map((k) => b.querySelector(`button[id$="--${k}"]`)!.textContent), (b.querySelector('[id$="--native"]') as HTMLInputElement).checked]),
+      );
+    const want = [
+      ['English', 'Fluent', 'Select One', true], // how well she reads it was not asked: hers
+      ['Spanish', 'Intermediate', 'Select One', false],
+      ['French', 'Select One', 'Select One', false], // she did not say how well
+    ];
+    expect(await got()).toEqual(want);
+    await page.getByText(/Languages: Quechua: this form’s list doesn’t have it/).waitFor({ timeout: 5_000 });
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 90_000 });
+    expect(await got()).toEqual(want);
+    await page.close();
+  }, 200_000);
+
   it('leaves the jobs alone when one there is not on her resume', async () => {
     const page = await open('add-another.html', ready);
     await page.fill('#jobs .title', 'Lifeguard');
