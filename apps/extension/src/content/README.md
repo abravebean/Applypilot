@@ -18,6 +18,16 @@ can't reach is offered in a tab of its own. Lists opened by a button (`menu` fie
 opened and picked from, never typed in. Workday's work history is copied from the resume (`work-history.ts`). "Copy this
 form's layout" (`form-layout.ts`) gives a form's structure without answers, to fix what Fill missed.
 
+Which resume goes on the form (`filler/resume-part.ts`): one made for the job, unless the person chose their own file
+on the Fill page or on this form. For a job that isn't in their list, `filler/posting.ts` reads the posting on the
+form's own page, or on the page the form belongs to on the same site, and the background builds the same one-page resume
+from it (`ap-tailor`). No description found: their own file goes in, and the panel says so. The panel names the resume,
+shows it, and swaps on one press.
+
+A copy of what was sent (`filler/sent-page.ts`, `src/sent.ts`): when the person presses the form's own Next or Submit on
+a form they used Fill on, the answers on it are noted; they count as sent once Submit is pressed. Private answers are
+stored as "answered" only. The Fill page lists the copies by job, each with Delete.
+
 How it works:
 
 - When the page shows an application form (core `looksLikeApplication`), it adds one "Fill with ApplyPilot"

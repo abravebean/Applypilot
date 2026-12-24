@@ -1,5 +1,9 @@
 import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
-import type { FillPayload, PayloadFile } from '../fill-context.ts';
+import { answerField } from '@applypilot/core/apply/questions.ts';
+import type { FillPayload } from '../fill-context.ts';
+import { jobName } from '../filler/posting.ts';
+import { asFile, chooseResume, resumePart, takeOff, type Chosen, type ResumeMsg } from '../filler/resume-part.ts';
+import { sentNow, stopSent, watchSent, type SentMsg } from '../filler/sent-page.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
 import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
 import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
@@ -22,10 +26,8 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
 
-type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-next' } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
+type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-next' } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | ResumeMsg | SentMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
-
-const fileOf = (f: PayloadFile) => new File([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], f.name, { type: 'application/pdf' });
 
 const CSS = `
 :host{all:initial}
@@ -227,9 +229,10 @@ function closeReport(box: HTMLElement): void {
   box.replaceChildren(row);
 }
 
-function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
-  openReport = () => showReport(box, r, payload);
+function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>, resume: Chosen | null): void {
+  openReport = () => showReport(box, r, payload, resume);
   const parts: Node[] = [checkPart(box)];
+  if (resume && r.resumeAttached) parts.push(resumePart(resume, payload.own ?? null, send, () => void swapResume(box, resume)));
   // Not on the form at all, so nothing to jump to: a past job the page opened no boxes for.
   const unmarked = r.forYou.filter((q) => !r.marked.includes(q.label));
   if (unmarked.length) parts.push(el('p', 'Also yours to add:', 'warn'), list(unmarked.map((q) => `${q.label}: ${q.reason}`)));
@@ -237,6 +240,13 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
     const add = el('button', 'Add to my setup', 'btn sec');
     add.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
     parts.push(el('p', `Add once and Fill answers it next time: ${r.addInSetup.join(', ')}.`), add);
+  }
+  if (payload.saveSent !== false) {
+    const see = el('button', 'your Fill page', 'link');
+    see.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
+    const p = el('p', 'When you press Submit, a copy of your answers is saved on ');
+    p.append(see, '.');
+    parts.push(p);
   }
   if (payload.remember !== false) parts.push(rememberPart(r.canRemember.length > 0));
   if (r.putBack.length) parts.push(el('p', `Put back what you typed here before: ${r.putBack.join(', ')}.`));
@@ -270,6 +280,7 @@ function submittedButton(box: HTMLElement, jobId: string): HTMLButtonElement {
     done.disabled = true;
     const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Reload this page and try again.' }));
     if (res.ok) {
+      sentNow();
       stopFollowing();
       stopReview();
       clearMarks();
@@ -333,6 +344,7 @@ function onPageChange(box: HTMLElement): void {
     step = stepNow([]);
     void send<FillPayload>({ type: 'ap-fill', url: location.href }).then((payload) => {
       if (following !== before) return;
+      if (payload.ok && !payload.appliedAt && payload.saveSent !== false) watchSent(null, { title: payload.job?.title ?? '', company: payload.job?.company ?? '' }, send);
       const row = el('div', '', 'row');
       if (payload.ok && payload.job) row.append(submittedButton(box, payload.job.id));
       row.append(closeButton(box));
@@ -349,6 +361,27 @@ function signInPanel(box: HTMLElement): void {
   panel(box, 'Sign-in page', el('p', 'ApplyPilot never signs in or creates accounts for you. Do this step yourself; the next page is then filled for you.'), closeButton(box));
 }
 
+/** The page has a box for the resume, so one is worth making. */
+const asksResume = (payload: Extract<FillPayload, { ok: true }>, later: boolean) =>
+  (KNOWN && !later ? scanForm() : applicationFields(later)).some((f) => {
+    if (f.type !== 'file') return false;
+    const a = answerField(f, { config: payload.config, source: payload.source, resumePath: 'resume.pdf' });
+    return a.kind === 'file' && a.key === 'resume';
+  });
+
+/** The other resume, on their press: the first one comes off, and Fill runs again with the new one. */
+async function swapResume(box: HTMLElement, now: Chosen): Promise<void> {
+  if (running) return;
+  running = true;
+  try {
+    panel(box, 'Changing your resume…');
+    await takeOff(now.file.name, () => [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => /resume|\bcv\b/i.test(`${i.id} ${i.name}`) && !i.files?.length));
+    await fillPage(box, following !== null, false, now.file.name);
+  } finally {
+    running = false;
+  }
+}
+
 /** `byItself`: they didn't press Fill on this page, so nothing already in it is changed. */
 async function run(box: HTMLElement, laterPage = false, byItself = laterPage): Promise<void> {
   if (running) return;
@@ -360,13 +393,14 @@ async function run(box: HTMLElement, laterPage = false, byItself = laterPage): P
   }
 }
 
-async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean): Promise<void> {
+async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean, instead = ''): Promise<void> {
   stopKeeping();
   clearSuggestions();
   stopReview();
   clearMarks();
   redraw = () => undefined;
   leavePlace();
+  stopSent();
   panel(box, 'Filling…');
   let payload: FillPayload;
   try {
@@ -394,8 +428,11 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
     return;
   }
   const files: Partial<Record<string, File>> = {};
-  if (payload.resume) files['resume'] = fileOf(payload.resume);
-  if (payload.coverLetter) files['cover_letter'] = fileOf(payload.coverLetter.file);
+  const asks = asksResume(payload, laterPage || following !== null);
+  if (asks && !payload.resume) panel(box, 'Making your resume for this job…');
+  const resume = asks ? await chooseResume(payload, send) : null;
+  if (resume) files['resume'] = asFile(resume.file);
+  if (payload.coverLetter) files['cover_letter'] = asFile(payload.coverLetter.file);
   const input: FillInput = {
     files,
     remembered: payload.remembered,
@@ -406,7 +443,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
     ctx: {
       config: payload.config,
       source: payload.source,
-      resumePath: payload.resume?.name ?? '',
+      resumePath: resume?.file.name ?? '',
       ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places, page: payload.job.company } : {}),
       ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name, ...(payload.coverLetter.why ? { why: payload.coverLetter.why } : {}) } } : {}),
     },
@@ -418,18 +455,25 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
   step = report.step;
   if (next || attached) {
     // The resume is in already, or a later page may ask for it.
-  } else if (!payload.resume) report.notes.push('No resume to attach. On the job posting, press “Get tailored resume” in the ApplyPilot popup, then Fill again. Or attach yours yourself.');
+  } else if (instead) report.notes.push('The form didn’t take the other resume. Remove the one on it, then press Fill again.');
+  else if (asks && !resume) report.notes.push('No resume to attach: this job’s description couldn’t be read here. Attach yours yourself, or add it on your Fill page for next time.');
   else if (!document.querySelector('.file-upload__filename') && ![...document.querySelectorAll<HTMLInputElement>('input[type="file"]')].some((i) => i.files?.length)) {
     report.notes.push('ApplyPilot did not attach your resume: it found no resume box here. Attach it yourself if the form asks for one.');
   }
+  if (instead && resume && report.resumeAttached && instead !== resume.file.name && stillShown(instead)) report.notes.push(`Both resumes may be on the form. Remove ${instead} if you see it.`);
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
   startReview(input, tagLayer, () => redraw(), (texts) => send<Typo[][]>({ type: 'ap-spell', texts }));
   if (payload.remember !== false) keepPlace(report.asked, send);
   showSuggestions(report.suggested, () => keepSoon());
-  showReport(box, report, payload);
+  if (payload.saveSent !== false) {
+    const name = payload.job ?? jobName();
+    watchSent(input, { title: laterPage ? '' : name.title, company: name.company, ...(resume && report.resumeAttached ? { resume: { name: resume.file.name, made: resume.which === 'made' } } : {}) }, send);
+  }
+  showReport(box, report, payload, resume);
 }
+const stillShown = (name: string) => document.body.innerText.includes(name);
 
 /** What is known of the form on this page, once it was found. */
 let opened: Opened | null = null;

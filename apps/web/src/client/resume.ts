@@ -6,7 +6,7 @@ import { asWritten, profileFromDraft, skillSources, type MatchProfile, type Skil
 import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
 import { DATE, firstJob, headingsNote, resumeProblems } from '../resume-checks.ts';
-import { boot, deleteEverything, getGoogle, getProfile, getResume, saveGoogle, saveProfile, saveResume } from './local.ts';
+import { boot, deleteEverything, getGoogle, getProfile, getResume, getTipsOff, saveGoogle, saveProfile, saveResume, setTipsOff } from './local.ts';
 import { showGoogleButton } from './google.ts';
 import { draftFromEdit, draftFromForm, formFromMaster, limitsFor, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
 import { resumeTips, type ResumeTip } from '@applypilot/core/onboard/resume-tips.ts';
@@ -122,6 +122,8 @@ interface Editing {
   saved: boolean;
   /** The field a checkup tip pointed at: a field's name, or `job:<n>` / `dates:<n>`. */
   focus?: string;
+  /** Skills that tip puts in the skills box, for the person to keep or take out before saving. */
+  add?: string[];
 }
 
 /** One job on the form; the first is open, the others are folded until needed. Filled in when a resume is being edited. */
@@ -148,6 +150,7 @@ function startView(edit?: Editing) {
   const was = edit ? formFromMaster(edit.master) : null;
   const jobCount = edit ? limitsFor(edit.master).jobs : MAX_JOBS;
   const focusJob = Number(edit?.focus?.match(/^(?:job:|dates:|title-)(\d+)$/)?.[1] ?? -1);
+  const adding = edit?.add ?? [];
   const kept = edit ? [edit.master.projects.length && 'projects', edit.master.certifications.length && 'certifications'].filter(Boolean).join(' and ') : '';
   root.innerHTML = `<form class="card review" id="start-form">
 <p class="lede">${edit ? 'Change anything. Your words stay exactly as you type them.' : 'Fill in what you can. You can fix it next.'}</p>
@@ -161,7 +164,7 @@ ${kept ? `<p class="muted small">Your ${kept} stay as they are.</p>` : ''}
 <fieldset><legend>Work</legend>${Array.from({ length: jobCount }, (_, i) => jobFields(i, was?.jobs[i], i === 0 || i === focusJob)).join('')}</fieldset>
 <fieldset><legend>School and skills</legend>
 <label>School, training or certificates <span class="muted small">(one per line)</span><textarea name="education" rows="${Math.max(2, (was?.education.split('\n').length ?? 0) + 1)}" placeholder="Central High School, diploma, 2021">${esc(was?.education ?? '')}</textarea></label>
-<label>Skills <span class="muted small">(separate with commas)</span><input name="skills" placeholder="Cash handling, customer service, Spanish" value="${esc(was?.skills ?? '')}"></label></fieldset>
+<label>Skills <span class="muted small">(separate with commas)</span><input name="skills" placeholder="Cash handling, customer service, Spanish" value="${esc([was?.skills, ...adding].filter(Boolean).join(', '))}"${adding.length ? ' aria-describedby="added"' : ''}></label>${adding.length ? `<p class="ok small" id="added">Added at the end: ${esc(adding.join(', '))}. Take out any you don’t want, then save.</p>` : ''}</fieldset>
 <p class="error" role="alert" id="start-err" hidden></p>
 <div class="row-actions"><button class="btn solid" type="submit">${edit ? (edit.saved ? 'Save changes' : 'Done') : 'Next: check it'}</button><button class="btn ghost" type="button" id="back">${edit ? 'Cancel' : 'Back'}</button></div></form>`;
   root.querySelector('#back')!.addEventListener('click', () => {
@@ -225,21 +228,34 @@ ${kept ? `<p class="muted small">Your ${kept} stay as they are.</p>` : ''}
   });
 }
 
-/** How many checkup tips show at once: fix these and the next ones appear. */
-const TIPS_SHOWN = 4;
+/** How many fixes the resume check shows at once: do or skip one and the next takes its place. */
+const TIPS_SHOWN = 3;
+/** Without these an employer can't reach them or a tailored resume can't be made, so they can't be skipped. */
+const NEEDED: ReadonlySet<string> = new Set(['name', 'email', 'dates']);
+/** What "Skip" remembers: the kind of fix, and for a spelling the word itself. */
+const tipKey = (t: ResumeTip) => (t.rule === 'spelling' || t.rule === 'unlisted' ? `${t.rule}:${t.text}` : t.rule);
 
-/** "Your resume": download it, change it, and the checkup's quick fixes. Each fix opens the form at the right box. */
-function kitHtml(m: MasterResume): string {
-  const tips = resumeTips(m).slice(0, TIPS_SHOWN);
+/** The resume check: the three changes that help most, each with a button that opens the form at the right box. */
+function checkHtml(m: MasterResume): string {
+  const all = resumeTips(m);
+  const off = new Set(getTipsOff());
+  const left = all.filter((t) => NEEDED.has(t.rule) || !off.has(tipKey(t)));
+  const tips = left.slice(0, TIPS_SHOWN);
+  const skipped = all.length - left.length;
+  const back = skipped ? `<button class="linkish small" type="button" id="tips-back">Show ${skipped} skipped</button>` : '';
+  if (!tips.length) return `<p class="ok small" id="kit-ok">${skipped ? '✓ Nothing left to fix.' : '✓ Looks good. Nothing to fix.'}${back && ` ${back}`}</p>`;
   const quote = (t: ResumeTip) => (t.line ? `<q>${esc(t.line.length > 70 ? `${t.line.slice(0, 69).trimEnd()}…` : t.line)}</q>${t.more ? ` <span class="muted">+${t.more} more</span>` : ''}<br>` : '');
+  return `<h3 class="kit-fix" id="fixes" tabindex="-1">Resume check: ${tips.length} quick ${tips.length === 1 ? 'fix' : 'fixes'}</h3>
+<ol class="tips">${tips.map((t, i) => `<li><button type="button" class="tip" data-tip="${i}">${quote(t)}${esc(t.text)}</button>${NEEDED.has(t.rule) ? '' : `<button type="button" class="linkish small tip-skip" data-skip="${esc(tipKey(t))}" aria-label="Skip: ${esc(t.text)}">Skip</button>`}</li>`).join('')}</ol>
+${left.length > tips.length || back ? `<p class="muted small" id="tips-more">${left.length > tips.length ? `${left.length - tips.length} more after ${tips.length === 1 ? 'this' : 'these'}. ` : ''}${back}</p>` : ''}`;
+}
+
+/** "Your resume": download it, change it, and the resume check. */
+function kitHtml(m: MasterResume): string {
   return `<section class="card kit" aria-labelledby="kit-h"><h2 id="kit-h">Your resume</h2>
 <div class="row-actions"><button class="btn solid" type="button" id="kit-pdf">Download PDF</button><button class="btn ghost" type="button" id="kit-edit">Edit</button></div>
 <p class="small" id="kit-note" role="status"></p>
-${
-  tips.length
-    ? `<h3 class="kit-fix">Quick fixes</h3><ul class="tips">${tips.map((t) => `<li><button type="button" class="tip" data-tip="${esc(t.field)}">${quote(t)}${esc(t.text)}</button></li>`).join('')}</ul>`
-    : '<p class="ok small" id="kit-ok">✓ Looks good. Nothing to fix.</p>'
-}</section>`;
+<div id="resume-check">${checkHtml(m)}</div></section>`;
 }
 
 let pdfUrl = '';
@@ -381,11 +397,22 @@ ${tailorFields(master, saved)}
   if (master) {
     // Both use the resume as the fields below have it now, so nothing typed there is left behind.
     const now = () => withEdits(master, new FormData(form));
-    const edit = (focus?: string) => {
-      if (!movedOn()) startView({ master: now(), profile: readProfile(new FormData(form)), saved: inBrowser, ...(focus ? { focus } : {}) });
+    const edit = (tip?: ResumeTip) => {
+      if (!movedOn()) startView({ master: now(), profile: readProfile(new FormData(form)), saved: inBrowser, ...(tip ? { focus: tip.field } : {}), ...(tip?.add ? { add: tip.add } : {}) });
     };
     root.querySelector('#kit-edit')!.addEventListener('click', () => edit());
-    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-tip]')) b.addEventListener('click', () => edit(b.dataset.tip));
+    const check = root.querySelector<HTMLElement>('#resume-check')!;
+    check.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b || !shown) return;
+      const off = getTipsOff();
+      if (b.dataset.tip) return edit(resumeTips(shown).filter((t) => NEEDED.has(t.rule) || !off.includes(tipKey(t)))[Number(b.dataset.tip)]);
+      setTipsOff(b.dataset.skip ? [...off, b.dataset.skip] : []);
+      check.innerHTML = checkHtml(shown);
+      // The button pressed is gone: a keyboard or screen reader goes on from the new list.
+      const next = check.querySelector<HTMLElement>('#fixes') ?? check.querySelector<HTMLElement>('#tips-back');
+      next?.focus();
+    });
     const pdf = root.querySelector<HTMLButtonElement>('#kit-pdf')!;
     pdf.addEventListener('click', () => {
       if (!movedOn()) void downloadPdf(now(), pdf, root.querySelector<HTMLElement>('#kit-note')!);

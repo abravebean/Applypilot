@@ -3,6 +3,7 @@ import { parseResume, textLines, withOwnSections } from '@applypilot/core/onboar
 import { tailorConfig } from '@applypilot/core/onboard/setup.ts';
 import { tailorForJob, type TailorConfig } from '@applypilot/core/tailoring/fit.ts';
 import type { FillNow } from '../content/filler.ts';
+import { cannotKeep, saveOwnResume } from '../own-resume.ts';
 import { MADE_KEY, toBase64, type MadeResume } from '../fill-context.ts';
 import { getConfig, getSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
@@ -53,6 +54,8 @@ async function onFile(file: File) {
     const lines = await resumeFileLines(file);
     const text = lines.map((l) => l.text).join('\n');
     await chrome.storage.local.set({ [KEY]: { name: file.name, text, master: parseResume(lines).master } satisfies ScanResume, [ADDS]: [] });
+    // The file as it is, for Fill to attach when they want their own.
+    if (!cannotKeep(file.name, file.size)) await saveOwnResume(chromeKV, { name: file.name, base64: toBase64(new Uint8Array(await file.arrayBuffer())) }).catch(() => undefined);
     await loadResume();
   } catch (e) {
     say(e instanceof Error ? e.message : String(e));

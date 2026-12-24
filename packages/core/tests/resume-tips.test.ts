@@ -38,8 +38,8 @@ describe('resume checkup', () => {
       ['email', 'email'],
       ['phone', 'phone'],
       ['dates', 'dates:0'],
-      ['summary', 'summary'],
       ['skills', 'skills'],
+      ['summary', 'summary'],
       ['location', 'location'],
     ]);
     expect(tips[3]!.text).toBe('Cashier at Corner Mart: add when you worked there.');
@@ -58,10 +58,10 @@ describe('resume checkup', () => {
     expect(tips.map((t) => [t.rule, t.line, t.more])).toEqual([
       ['short', 'Stocking', undefined],
       ['opener', 'Responsible for the register', 1],
-      ['pronoun', 'I trained 4 new cashiers', undefined],
-      ['long', expect.stringMatching(/^Kept the shelves full/), undefined],
       // "Helped with…" is an honest opener, so it is not flagged as one; it is simply the first line with no number.
       ['numbers', 'Helped with inventory counts', undefined],
+      ['pronoun', 'I trained 4 new cashiers', undefined],
+      ['long', expect.stringMatching(/^Kept the shelves full/), undefined],
     ]);
     expect(tips.every((t) => t.field === 'job:0')).toBe(true);
   });
@@ -114,5 +114,34 @@ describe('resume checkup', () => {
   it('checks every job and says which one to open', () => {
     const tips = resumeTips(resume({ jobs: [job(), job({ title: 'Stocker', company: 'Big Box', start: '2020', end: '2021', now: false, did: 'Responsible for the back room\nUnloaded 2 trucks a week' })] }));
     expect(tips).toEqual([{ rule: 'opener', text: 'Start with what you did, not with your duties.', line: 'Responsible for the back room', field: 'job:1' }]);
+  });
+
+  it('names a tool their job lines mention and their skills list leaves out, in their own words', () => {
+    const did = 'Tracked 40 orders a day in MS Excel\nLogged 12 calls an hour in Salesforce\nTrained 4 new cashiers';
+    expect(resumeTips(resume({ jobs: [job({ did })] }))).toEqual([
+      { rule: 'unlisted', text: 'Your jobs mention MS Excel and Salesforce, but your skills list doesn’t.', field: 'skills', add: ['MS Excel', 'Salesforce'] },
+    ]);
+    // Listed under any name it goes by, or no skills list at all.
+    expect(rules({ jobs: [job({ did })], skills: 'Microsoft Excel, Salesforce CRM' })).toEqual([]);
+    expect(resumeTips(resume({ jobs: [job({ did })], skills: '' }))).toEqual([{ rule: 'skills', text: 'Add your skills. Your jobs mention MS Excel and Salesforce.', field: 'skills', add: ['MS Excel', 'Salesforce'] }]);
+    // Teaching a class isn't holding the license, so only tools are named.
+    expect(rules({ jobs: [job({ did: 'Taught 12 CPR classes\nScheduled 9 forklift certification tests\nTrained 4 new cashiers' })] })).toEqual([]);
+  });
+
+  it('points at a common misspelling, and leaves right words and names alone', () => {
+    const [tip, ...rest] = resumeTips(resume({ jobs: [job({ title: 'Store Manger', did: 'Recieved 30 deliveries a week\nTrained 4 new cashiers\nCounted 2 drawers' })] }));
+    expect(tip).toEqual({ rule: 'spelling', text: 'Check the spelling: “Manger” is usually “Manager”.', line: 'Store Manger', more: 1, field: 'title-0' });
+    expect(rest).toEqual([]);
+    const fine = 'Sewed 40 pieces as costumer for the theatre\nRan the garde manger station for 90 covers\nAsistente para 3 gerentes, atención profesional';
+    expect(rules({ jobs: [job({ did: fine })] })).toEqual([]);
+  });
+
+  it('asks for a number in the newest job even when older ones have them, and for a line under a job that has none', () => {
+    const now = job({ did: 'Ran the register\nStocked the shelves every morning\nHelped customers find products' });
+    const old = job({ title: 'Stocker', company: 'Big Box', start: '2020', end: '2021', now: false, did: 'Unloaded 2 trucks a week\nStocked 30 aisles' });
+    expect(resumeTips(resume({ jobs: [now, old] }))).toEqual([expect.objectContaining({ rule: 'numbers', line: 'Ran the register', field: 'job:0' })]);
+    const m = resume({ jobs: [job(), old] });
+    m.experience[1]!.bullets = [];
+    expect(resumeTips(m)).toEqual([{ rule: 'thin', text: 'Stocker at Big Box: add one thing you did there.', field: 'job:1' }]);
   });
 });
