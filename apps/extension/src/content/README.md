@@ -49,3 +49,9 @@ when that button (`button[data-applypilot-fill="<job id>"]`) is pressed it sends
 The background (`src/site-fill.ts`) reads `d/<id>.json` from the site itself, refuses forms the filler can't fill,
 keeps the job (marked `fromSite`, so a refresh doesn't drop it), and opens the company's form in a new tab. The
 page gets a status line in `[data-applypilot-status]` and nothing else. The page can't choose the address opened.
+
+While the visitor goes through saved jobs one by one, the button also carries `data-applypilot-next="<id>,<id>"`: the
+jobs after this one. The background keeps them until Chrome closes (`src/queue.ts`); "I submitted it, next job" on a
+form then opens the next one's form in that tab, and it is filled when it comes on screen. When a job from the site is
+recorded as submitted, `site.ts` sets `data-applypilot-applied="<job id>"` on the root element and fires
+`applypilot-applied`, so the page marks it applied. The page is told that id and nothing else.

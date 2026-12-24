@@ -318,6 +318,61 @@ describe('extension, end to end', () => {
     await form.close();
   });
 
+  it('going through saved jobs, "I submitted it, next job" opens the next form in that tab and fills it, and never a job twice', async () => {
+    const job = (id: string, n: number) => ({ id, title: 'Patient Care Technician', company: 'UCHealth', location: 'Aurora, CO', moreLocations: 0, states: ['CO'], country: 'us', workplace: 'onsite', field: 'healthcare', level: 'mid', pay: null, posted: '2026-12-08', skills: [], yearsMin: null, place: '', otherPlaces: [], locations: ['Aurora, CO'], description: 'Patient care on a busy unit. BLS. Epic EHR.', url: `https://job-boards.greenhouse.io/uchealth/jobs/${n}`, ats: 'greenhouse' });
+    await ctx.unroute('https://applypilot.kevinvtran.dev/d/abc.gz');
+    await ctx.route('https://applypilot.kevinvtran.dev/d/abc.gz', (r) => r.fulfill({ contentType: 'application/gzip', body: gzipSync(JSON.stringify({ pct77abc: job('pct77abc', 77), rn88aabc: job('rn88aabc', 88), ma89aabc: job('ma89aabc', 89) })) }));
+    // The website's job page while she goes through her saved jobs: the button also names the ones after this.
+    // The first of them is the job she applied to above.
+    const sitePage = `<!doctype html><html lang="en"><title>Job</title><main><h1>Patient Care Technician</h1>
+      <button type="button" data-applypilot-fill="rn88aabc" data-applypilot-next="pct77abc,ma89aabc,not an id">Fill with extension</button><p data-applypilot-status role="status"></p>
+      <p id="told"></p><script>document.addEventListener('applypilot-applied', () => (told.textContent = document.documentElement.dataset.applypilotApplied));</script></main></html>`;
+    await ctx.unroute('https://applypilot.kevinvtran.dev/job/**');
+    await ctx.route('https://applypilot.kevinvtran.dev/job/**', (r) => r.fulfill({ contentType: 'text/html', body: sitePage }));
+    const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', `<script>${readFileSync(resolve('../runner/tests/fixtures/forms/_guard.js'), 'utf8')}</script>`);
+    await ctx.route(/job-boards\.greenhouse\.io\/uchealth\/jobs\/(88|89)$/, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const site = await ctx.newPage();
+    site.on('pageerror', (e) => errors.push(e.message));
+    await site.goto('https://applypilot.kevinvtran.dev/job/?id=rn88aabc');
+    const [form] = await Promise.all([ctx.waitForEvent('page'), site.getByRole('button', { name: 'Fill with extension' }).click()]);
+    await site.getByText('Opened the company’s form in a new tab').waitFor();
+    await form.goto('https://job-boards.greenhouse.io/uchealth/jobs/88');
+    form.on('pageerror', (e) => errors.push(e.message));
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByText('Ready for your review').waitFor();
+    expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    // Where the extension sends the tab is noted here; the test then loads it through the local answers.
+    const sw = ctx.serviceWorkers()[0]!;
+    await sw.evaluate(() => {
+      const g = globalThis as unknown as { sent: string[]; update: typeof chrome.tabs.update };
+      g.sent = [];
+      g.update = chrome.tabs.update;
+      chrome.tabs.update = ((_tab: number, o: chrome.tabs.UpdateProperties) => (g.sent.push(o.url ?? ''), Promise.resolve())) as unknown as typeof chrome.tabs.update;
+    });
+    await form.getByRole('button', { name: 'I submitted it, next job' }).click();
+    await form.getByText('Opening the next job on your list…').waitFor();
+    await expect.poll(() => sw.evaluate(() => (globalThis as unknown as { sent: string[] }).sent)).toEqual(['https://job-boards.greenhouse.io/uchealth/jobs/89']);
+    // Her page on the website is told which job it was, and nothing about her.
+    await expect.poll(() => site.locator('#told').textContent()).toBe('rn88aabc');
+    expect(await site.evaluate(() => document.body.innerText)).not.toMatch(/Maria|example\.com|303-555/);
+    await form.goto('https://job-boards.greenhouse.io/uchealth/jobs/89');
+    // Filled without another press, and not sent.
+    await form.getByText('Ready for your review').waitFor();
+    expect(await form.inputValue('#first_name')).toBe('Maria');
+    expect(await form.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    // The last of the list: nothing more to open. Opened again, it is not filled by itself.
+    expect(await form.getByRole('button', { name: 'I submitted it', exact: true }).count()).toBe(1);
+    await form.reload();
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).waitFor();
+    await form.waitForTimeout(800);
+    expect(await form.inputValue('#first_name')).toBe('');
+    await sw.evaluate(() => {
+      const g = globalThis as unknown as { update: typeof chrome.tabs.update };
+      chrome.tabs.update = g.update;
+    });
+    await Promise.all([form.close(), site.close()]);
+  }, 40_000);
+
   it('redoes setup from a Word resume whose jobs give only years, without asking for months', async () => {
     const lines = [
       'Maria Lopez', 'Denver, CO | (555) 010-0100 | maria.lopez@example.com', 'EXPERIENCE',

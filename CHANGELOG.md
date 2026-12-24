@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One job after another**: going through your saved jobs with the extension, press “I submitted it, next job” on a form. The next job's form opens in that tab, filled for you to check, and the job you finished shows as applied on My jobs.
+- **“Add another” job or school**: on forms that ask for each past job and school in boxes of their own, Fill adds each one from your resume, word for word. Dates your resume doesn't give are left for you.
+- **References stay yours**: Fill no longer puts your own name in a reference's or emergency contact's box.
+- **Jump to the next question**: after Fill, press Alt+N (Option+N on a Mac) to go to the next question that needs you.
 - **One-minute setup for the extension**: choose your resume, confirm five things and start filling. Everything else is optional.
 - **Fill as soon as a form opens**: turn it on for the sites you choose. You still press Next and Submit.
 - **Fill saves your place**: if a form's page closes or crashes, open it again and press “Put back my answers”.

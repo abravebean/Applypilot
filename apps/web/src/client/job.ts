@@ -8,7 +8,7 @@ import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
-import { appliedIn, stepOf } from '../apply-list.ts';
+import { appliedIn, restOf, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
@@ -206,13 +206,16 @@ function extensionBox(d: Detail): string {
   // Once the extension is in the Chrome Web Store, EXTENSION_URL at build time adds an "Add to Chrome" link.
   const add = ext ? ` <a class="btn ghost sm" href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome, free</a>` : '';
   const from = extensionFills(d.url);
+  // Going through saved jobs one by one: the extension is told which come next, so the form can open the next one.
+  const rest = restOf(getApplyList(), id);
   if (!from)
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
 <p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It can also fill the company’s form from your answers, for you to check and submit. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
 <div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>${from === 'popup' ? `
 <p class="small">On the company’s page, press the Fill button if you see it. If not, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
-<button class="btn solid" type="button" data-applypilot-fill="${esc(id)}">Fill with extension</button>
+<button class="btn solid" type="button" data-applypilot-fill="${esc(id)}"${rest.length ? ` data-applypilot-next="${esc(rest.join(','))}"` : ''}>Fill with extension</button>${rest.length ? `
+<p class="small muted">After you submit, press “I submitted it, next job” on the form. Your next saved job opens there.</p>` : ''}
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
 <div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
 }
@@ -223,6 +226,15 @@ function showExtension() {
   for (const el of root.querySelectorAll<HTMLElement>('[data-ext-hint]')) el.hidden = on;
 }
 document.addEventListener('applypilot-extension', showExtension);
+// The extension says this job was recorded as submitted on the company's form: My jobs and the list say so too.
+document.addEventListener('applypilot-applied', () => {
+  if (document.documentElement.dataset['applypilotApplied'] !== id || !shown) return;
+  const now = getTracked()[id];
+  if ((!now || now.state === 'saved') && !setTracked(id, trackedAs(shown, 'applied', now))) return;
+  drawTrack(id);
+  const list = getApplyList();
+  if (list && stepOf(list, id)) setApplyList(appliedIn(list, id));
+});
 
 function resumeFacts(): ResumeFacts | undefined {
   const r = getResume()?.master;
