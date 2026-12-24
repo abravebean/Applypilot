@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { askedEarly } from './asked.ts';
-import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, inWords, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -409,7 +409,7 @@ function render(d: Detail) {
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [
     ...(employerUnnamed(d.title, d.description) ? [['Employer', 'Not named', `${d.company} posted this for another company. Ask who the employer is before you share personal details.`]] : []),
-    ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed'],
+    ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed', ...((d.flags ?? 0) & FLAG.livesThere ? [`The posting says you have to live in ${inWords(d.states)}.`] : [])],
     ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
     ['Type', jobType(d) || 'Not stated', ...(isOwnContractor(d.title, d.description) ? ['Independent contractor (1099): not an employee, so no taxes are taken out of your pay, and benefits are not usual.'] : [])],
     ['Level', LEVEL_LABELS[d.level]],
@@ -421,7 +421,7 @@ function render(d: Detail) {
   // The few things people check first, in one line under the title.
   const summary = [
     pay ? `💰 ${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}` : commission ? '💰 Commission only' : null,
-    `📍 ${d.workplace === 'remote' ? 'Remote' : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
+    `📍 ${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}` : 'Remote') : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
     (d.flags ?? 0) & FLAG.noExperience ? '🎓 No experience required' : d.yearsMin ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
     `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,
   ].filter(Boolean) as string[];

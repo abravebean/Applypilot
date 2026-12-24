@@ -104,6 +104,8 @@ describe('employer names', () => {
 describe('boards that are not for the public', () => {
   it.each([
     'Internal Job Board',
+    'XXXXDNUXXXX Elite Hospital Kingwood',
+    'Z. Do Not Use',
     'Home Chef (Internal Employees)',
     'Coupang Internal',
     'UMT - Internal',

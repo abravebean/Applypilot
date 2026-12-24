@@ -55,10 +55,10 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216 } as const;
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
-/** Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
+/** livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
 const MINUTES_SHIFT = 19;
 export const minutesFlag = (minutes: number): number => Math.min(MAX_MINUTES, minutes) << MINUTES_SHIFT;
 export const minutesToApply = (j: { flags?: number }): number => ((j.flags ?? 0) >> MINUTES_SHIFT) & MAX_MINUTES;
@@ -842,10 +842,12 @@ export function foundNear(j: Job, f: Filters): { place: string; miles: number } 
   const near = [j.place, ...j.otherPlaces].filter((p) => p && inPlace(p, f)).map((place) => ({ place, miles: f.places.includes(place) ? 0 : milesTo(place, f) }));
   return near.sort((a, b) => a.miles - b.miles)[0] ?? null;
 }
+/** Can someone in one of these states take the remote job? Some are only for people living in a few of them. */
+const remoteFrom = (j: Job, states: readonly string[]) => j.workplace === 'remote' && (!((j.flags ?? 0) & FLAG.livesThere) || j.states.some((s) => states.includes(s)));
 const placeOk = (j: Job, f: Filters) =>
-  !f.places.length || inPlace(j.place, f) || j.otherPlaces.some((x) => inPlace(x, f)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && j.workplace === 'remote');
+  !f.places.length || inPlace(j.place, f) || j.otherPlaces.some((x) => inPlace(x, f)) || f.places.some((p) => stateWide(p, j)) || (f.orRemote && remoteFrom(j, f.places.map((p) => (p.startsWith('All of ') ? (STATE_BY_NAME.get(p.slice(7).toLowerCase()) ?? '') : p.slice(-2)))));
 /** Is the job in one of the picked states? Remote jobs that name no state pass only with "also show remote". */
-const stateOk = (j: Job, f: Filters) => !f.states.length || j.states.some((s) => f.states.includes(s)) || (f.orRemote && j.workplace === 'remote');
+const stateOk = (j: Job, f: Filters) => !f.states.length || j.states.some((s) => f.states.includes(s)) || (f.orRemote && remoteFrom(j, f.states));
 /** "All of Texas": every job in that state, not only the cities with their own hub. */
 export const STATEWIDE = (name: string) => `All of ${name}`;
 const stateWide = (p: string, j: Job) => p.startsWith('All of ') && j.states.includes(STATE_BY_NAME.get(p.slice(7).toLowerCase()) ?? '');
@@ -1154,6 +1156,9 @@ export function jobType(j: KindFacts): string {
   const hours = full && part ? 'Full-time or part-time' : part ? 'Part-time' : full ? 'Full-time' : '';
   return contract ? (hours && !(full && part) ? `${hours} contract` : 'Contract') : hours;
 }
+
+/** "Ohio, Indiana or Michigan". */
+export const inWords = (states: readonly string[]): string => new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(states.map((s) => (s === 'DC' ? 'Washington, DC' : (STATE_NAMES[s] ?? s))));
 
 const STATE_CODE = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code]));
 const COUNTRY = /,\s*(united states( of america)?|usa?|u\.s\.a?\.?)$/i;

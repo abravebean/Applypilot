@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { staffOnly } from '../src/open.ts';
-import { postingText, readable } from '../src/readable.ts';
+import { postingText, readable, tellsNothing } from '../src/readable.ts';
 
 describe('a posting reads as text', () => {
   it.each([
@@ -30,6 +30,10 @@ describe('a posting reads as text', () => {
     'Use {name} in templates and [optional] tools; we like C# (#1 team).',
   ])('leaves ordinary words alone: %s', (text) => expect(readable(text)).toBe(text));
 
+  it('knows a text that tells nothing of the work', () => {
+    for (const t of ['', 'x', 'JD to be added', 'Job type: Intern\nNA', 'Job Type Full-time\nDescription\n.', 'Compensation: $13 per hour\nEnter Job Description Here']) expect(tellsNothing(t), t).toBe(true);
+    for (const t of ['CHHA needed, live-in case', 'Job type: full-time\nBusy dealership needs a driver.']) expect(tellsNothing(t), t).toBe(false);
+  });
   it('says nothing when the posting says nothing', () => {
     for (const x of ['.', 'TBD', 'Job type: full-time\nTBD', 'Job description', 'TEST', 'Job type: Full-Time\nEnter Job Description Here', '#LI-JC1', '']) expect(postingText(x)).toBe('');
     expect(postingText('Custodial & floor tech roles for Fort Bliss.')).toBe('Custodial & floor tech roles for Fort Bliss.');

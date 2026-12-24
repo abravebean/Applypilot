@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Remote" that isn't for everyone**: some remote jobs only take people living in certain states, said far down in the posting. The list now says "Remote in Ohio or Michigan only", and "Also show remote jobs" leaves out the ones you couldn't take. Remote jobs only for people in another country are off the US list.
+- **Store clerks are under Retail**: online grocery, night and fuel center clerks were filed under office work.
+- **Levels that fit**: an "IV Team" nurse, a "Junior Golf" coach and a "Technician I to III" are no longer called senior or entry level by their title's letters.
 - **Resumes in Spanish**: "Experiencia laboral", "enero 2021 - presente" and "Ayudante de cocina" are read now, and you see the matching jobs in English (kitchen helper). Before, nothing was found.
 - **New nurses**: with an RN or LPN license, nurse jobs come up even if you have only worked as an aide so far.
 - **Front-end developers** no longer get web designer jobs near the top.
