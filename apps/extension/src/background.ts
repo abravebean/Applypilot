@@ -141,7 +141,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
   }
   // What they answered on a form after Fill: only questions and answers as text; core decides which may be kept.
   if (msg.type === 'ap-remember' && Array.isArray(msg.answers)) {
-    const answers = msg.answers.slice(0, 50).filter((a): a is { label: string; value: string } => typeof a?.label === 'string' && typeof a?.value === 'string');
+    const answers = msg.answers.slice(0, 50).filter((a): a is { label: string; value: string; instead?: string } => typeof a?.label === 'string' && typeof a?.value === 'string' && ['string', 'undefined'].includes(typeof a?.instead));
     changeRemembered(async (saved) => ((await getPrefs(chromeKV)).rememberAnswers ? remember(saved, answers) : saved)).then(
       () => reply({ ok: true }),
       (e: Error) => reply({ ok: false, error: e.message }),

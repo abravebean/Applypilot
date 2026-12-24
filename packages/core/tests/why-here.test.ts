@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TailoredResume } from '../src/tailoring/types.ts';
-import { writeWhyHere } from '../src/tailoring/why-here.ts';
+import { writeWhyHere, writeWhyHereLengths } from '../src/tailoring/why-here.ts';
 
 const role = (title: string, company: string, ...lines: string[]) => ({
   id: company,
@@ -41,6 +41,19 @@ describe('writeWhyHere', () => {
     expect(said).toMatch(/^I’d like to work at Acme, which makes payroll software for small restaurants\. The QA Engineer role calls for /);
     expect(said).toContain('I also built Playwright regression tests that run in CI on every pull request.');
     expect(said).toContain('At Northwind Bank, I wrote SQL queries to check nightly data loads and logged defects in Jira.');
+  });
+
+  it('comes in three lengths made of the same lines, and leaves out a long one that would add nothing', () => {
+    const [qa, ...rest] = resume.experience;
+    const more = { ...resume, experience: [{ ...qa!, bullets: [...qa!.bullets, { id: 'x', text: 'Tested mobile releases with Playwright and SQL scripts' }, { id: 'y', text: 'Tracked open defects in Jira for two product teams' }] }, ...rest] } as TailoredResume;
+    const job = { company: 'Acme, Inc.', title: 'QA Engineer', description: posting };
+    const all = writeWhyHereLengths(more, job)!;
+    expect(all.medium).toBe(writeWhyHere(more, job));
+    expect(all.medium.startsWith(all.short)).toBe(true);
+    expect(all.short).not.toContain('At Northwind Bank');
+    expect(all.long!.length).toBeGreaterThan(all.medium.length);
+    expect(all.long!.match(/Playwright|Jira/g)!.length).toBeGreaterThan(all.medium.match(/Playwright|Jira/g)!.length);
+    expect(writeWhyHereLengths(resume, job)!.long).toBeUndefined();
   });
 
   it('never repeats the company praising itself', () => {

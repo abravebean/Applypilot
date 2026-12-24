@@ -8,7 +8,8 @@ import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, 
 import { allMarks, clearMarks, jumpTo, placeTags, TAG_CSS, type Mark, type State } from '../filler/marks.ts';
 import type { Typo } from '@applypilot/core/apply/spelling.ts';
 import { fixSpelling, leftBlank, okay, startReview, stopReview, typosIn } from '../filler/review.ts';
-import { keepAnswers, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
+import { keepAnswers, keepSoon, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
+import { clearSuggestions, showSuggestions } from './suggest.ts';
 
 /**
  * The form filler on a company's application page. It runs by itself on Greenhouse, Lever and Ashby (manifest.json);
@@ -312,6 +313,7 @@ async function run(box: HTMLElement, laterPage = false, byItself = laterPage): P
 
 async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean): Promise<void> {
   stopKeeping();
+  clearSuggestions();
   stopReview();
   clearMarks();
   redraw = () => undefined;
@@ -376,6 +378,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean)
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
   startReview(input, tagLayer, () => redraw(), (texts) => send<Typo[][]>({ type: 'ap-spell', texts }));
   if (payload.remember !== false) keepPlace(report.asked, send);
+  showSuggestions(report.suggested, () => keepSoon());
   showReport(box, report, payload);
 }
 

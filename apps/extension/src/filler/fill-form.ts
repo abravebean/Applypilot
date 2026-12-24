@@ -1,4 +1,5 @@
-import { canRemember, questionKey, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { canRemember, correctedAnswer, learnsCorrection, questionKey, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
@@ -31,6 +32,17 @@ export interface FillInput {
 export interface ToKeep {
   field: ScannedField;
   els: HTMLInputElement[];
+  /** What setup answers to it. Another answer from the person is a correction. */
+  setupSays?: string;
+  /** Filled with an earlier correction. */
+  corrected?: boolean;
+}
+
+/** A question left empty, with answers the person can pick from. */
+export interface Suggested {
+  field: ScannedField;
+  els: HTMLInputElement[];
+  choices: Choice[];
 }
 
 /** A question on the page by a name that is the same when the form is opened again. */
@@ -53,11 +65,13 @@ export interface FillReport {
   resumeAttached: boolean;
   /** Filled with what they answered on an earlier form. */
   fromEarlier: string[];
+  /** Left empty, with answers to pick from. */
+  suggested: Suggested[];
   /** Questions whose answers from before the page closed were put back. */
   putBack: string[];
   /** Every question of the page. */
   asked: Asked[];
-  /** Questions setup doesn't cover whose answer can be kept for the next form. */
+  /** Questions whose answer can be kept for the next form: ones setup doesn't cover, and corrections. */
   canRemember: ToKeep[];
   /** The page as it was filled, to notice when the next one comes. */
   step: Step;
@@ -204,6 +218,15 @@ export function personAnswer({ field, els }: ToKeep): string | null {
   } else if (el instanceof HTMLSelectElement) value = el.selectedOptions[0]?.text;
   else value = el.value;
   return value?.trim() || null;
+}
+
+/** Puts in the answer the person picked. It is theirs: Fill never replaces it. */
+export async function answerFor({ field, els }: Suggested, value: string): Promise<void> {
+  await fill(field, { kind: field.type === 'select' || field.type === 'radio' ? 'option' : 'text', value, key: 'picked' }, {}, els);
+  for (const el of els) {
+    touched.add(el);
+    if (field.menu || field.combobox) picked.add(el);
+  }
 }
 
 /** Sets a value so page frameworks (React and others) see it, as if typed. */
@@ -364,8 +387,7 @@ async function resumeRead(): Promise<void> {
 /** What goes into the box: a calendar day in the shape the box takes. */
 const valueFor = (field: ScannedField, el: HTMLInputElement, value: string) => (field.type === 'date' ? dateFor(el.type, el.getAttribute('placeholder'), value) : value);
 
-async function fill(field: ScannedField, answer: Answer, files: FillInput['files']): Promise<void> {
-  const els = inputsOf(field);
+async function fill(field: ScannedField, answer: Answer, files: FillInput['files'], els = inputsOf(field)): Promise<void> {
   const el = els[0];
   if (!el) throw new Error('field is gone');
   // Workday's search-and-pick lists drop typed words that weren't picked from the list.
@@ -489,7 +511,7 @@ async function putBack(field: ScannedField, value: string, input: FillInput): Pr
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
+  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
@@ -525,7 +547,15 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   const labels = [...fields, ...kept].map((f) => questionKey(f.label));
   const reusable = (f: ScannedField) => canRemember(f) && labels.indexOf(questionKey(f.label)) === labels.lastIndexOf(questionKey(f.label));
   const uncovered = (a: Answer) => a.kind === 'unknown' || (a.kind === 'skip' && !a.key);
-  const toKeep = kept.filter((f) => reusable(f) && uncovered(answerField(f, ctx)));
+  const toKeep: Array<Omit<ToKeep, 'els'>> = [];
+  const keep = (field: ScannedField, a: Answer, corrected = false) => {
+    if (!reusable(field)) return;
+    if (uncovered(a)) toKeep.push({ field });
+    else if ((a.kind === 'text' || a.kind === 'option') && learnsCorrection(a.key)) toKeep.push({ field, setupSays: a.value, corrected });
+  };
+  for (const f of kept) keep(f, answerField(f, ctx));
+  const suggested: Array<Omit<Suggested, 'els'>> = [];
+  const skills = (input.ctx.config.master.skills ?? []).flatMap((s) => s.items);
   const written: Array<{ field: ScannedField; el: HTMLInputElement; value: string }> = [];
   const names = new Map(all.map((f) => [f, nameOf(f, all)]));
   const theirs: ScannedField[] = [];
@@ -536,21 +566,36 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       report.putBack.push(field.label);
       const el = inputsOf(field)[0];
       if (el && !field.combobox && !field.options) written.push({ field, el, value: before });
-      if (canRemember(field)) toKeep.push(field);
+      keep(field, answerField(field, ctx));
       continue;
     }
     let answer = answerField(field, ctx);
-    // Not covered by setup: what they answered to this same question before.
-    if (uncovered(answer) && reusable(field)) {
-      toKeep.push(field);
-      answer = rememberedAnswer(field, input.remembered) ?? answer;
+    let from: string | undefined;
+    if (reusable(field)) {
+      // They changed what setup says here before: their answer, not setup's.
+      const corrected = answer.kind === 'text' || answer.kind === 'option' ? correctedAnswer(field, answer.value, input.remembered) : null;
+      keep(field, answer, corrected !== null);
+      if (corrected) answer = corrected;
+      else if (uncovered(answer)) {
+        // Not covered by setup: what they answered to this question before, in these words or nearly.
+        const before = rememberedAnswer(field, input.remembered);
+        const near = before ? null : rewordedAnswer(field, input.remembered);
+        from = near?.from;
+        if (before) answer = before;
+        else if (near) answer = { kind: field.type === 'select' || field.type === 'radio' ? 'option' : 'text', value: near.value, key: 'reworded' };
+        else {
+          const choices = suggestAnswers(field, input.remembered, skills);
+          if (choices.length) suggested.push({ field, choices });
+        }
+      }
     }
     if (answer.kind === 'skip') continue;
     if (answer.kind === 'unknown') {
       if (field.required) {
         const missing = addInSetup(answer);
         if (missing && !report.addInSetup.includes(missing)) report.addInSetup.push(missing);
-        forPerson(field, missing ? 'not in your setup yet' : answer.reason.includes('answers.yaml') ? 'only you can answer this' : answer.reason);
+        const offered = suggested.at(-1)?.field === field;
+        forPerson(field, offered ? 'tap an answer under it, or answer it yourself' : missing ? 'not in your setup yet' : answer.reason.includes('answers.yaml') ? 'only you can answer this' : answer.reason);
       }
       continue;
     }
@@ -577,7 +622,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
       report.filled.push({ label: field.label, value });
       if (answer.key === 'remembered') report.fromEarlier.push(field.label);
       if (answer.kind === 'file' && answer.key === 'resume') report.resumeAttached = true;
-      const why = worthACheck(answer);
+      const why = from !== undefined ? `your answer to “${from}”` : worthACheck(answer);
       if (answer.kind !== 'check' || answer.value) markField(field, why ? 'check' : 'filled', why ?? 'from your setup');
       const el = inputsOf(field)[0];
       if (el && answer.kind === 'text' && !field.combobox) written.push({ field, el, value: valueFor(field, el, answer.value) });
@@ -604,7 +649,8 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   // Theirs, as if typed now: Fill never replaces them.
   for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));
   report.asked = all.filter((f) => !['file', 'checkbox'].includes(f.type) && !f.group).map((field) => ({ field, els: inputsOf(field), key: names.get(field)! }));
-  report.canRemember = toKeep.map((field) => ({ field, els: inputsOf(field) }));
+  report.canRemember = toKeep.map((k) => ({ ...k, els: inputsOf(k.field) }));
+  report.suggested = suggested.map((s) => ({ ...s, els: inputsOf(s.field) })).filter((s) => s.els.length > 0);
   report.marked = allMarks().map((m) => m.label);
   report.step = stepNow(all);
   return report;
