@@ -42,10 +42,13 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • In a hurry? Turn on “fill as soon as I open one” for the sites you choose, and forms there fill when you reach them.
 > • Page closed or crashed? Open the form again and press “Put back my answers”.
 > • Long forms like Workday: press Fill once. Each time you press Next, the new page is filled too.
+> • Forms that ask for each past job and school: it presses “Add another” and copies each one from your resume, word for word.
 > • On any other form, click the ApplyPilot icon and press “Fill this form”.
 > • A one-page resume made for that job, from your own lines, is attached. The panel shows which resume is on the form; one press swaps in your own file.
 > • When you press Submit, a copy of your answers is saved by job on your computer, so you can look up what you sent. Delete any copy, or turn it off.
 > • A required question you haven't answered is left empty and pointed out. It is never guessed.
+> • After Fill, see what is blank or worth a check, and tap to go there. Or press Alt+N to jump to the next one.
+> • Going through your saved jobs from the ApplyPilot website? Press “I submitted it, next job” and the next form opens, filled for you to check.
 > • It learns from you: answer a new question once, or correct an answer, and the next form gets it right.
 > • For a similar question, it shows your earlier answer to tap. It never guesses.
 > • You can change, remove or turn off what it remembers.
@@ -88,10 +91,10 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 
 | Permission | Why |
 |---|---|
-| `storage` | Keeps the person's resume, answers (with those they give on a form after pressing Fill, which they can change, remove or turn off), what they typed on an unfinished form for two weeks so a closed page can be put back (never ID numbers, health or demographics), their own resume file (so Fill can attach it instead of the one made for the job), a copy of the answers on each form they sent after pressing Fill (their last 300 forms; never health, demographics or ID numbers; each can be deleted, and it can be turned off), the sites where they turned on filling by itself, the jobs they sent from the website and the applications they recorded, on their computer. |
+| `storage` | Keeps the person's resume, answers (with those they give on a form after pressing Fill, which they can change, remove or turn off), what they typed on an unfinished form for two weeks so a closed page can be put back (never ID numbers, health or demographics), their own resume file (so Fill can attach it instead of the one made for the job), a copy of the answers on each form they sent after pressing Fill (their last 300 forms; never health, demographics or ID numbers; each can be deleted, and it can be turned off), the sites where they turned on filling by itself, the jobs they sent from the website (and, until Chrome closes, the saved jobs that come next in a list they are going through) and the applications they recorded, on their computer. |
 | `activeTab`, `scripting` | When the person presses Analyze job description in the toolbar popup, reads the text of the job posting in the current tab to compare it with their resume, on the device, then underlines the keywords on that page (green: on the resume; red: missing). When the person presses Fill this form there, adds the form filler to the current tab and fills the application form from their answers; it never submits. To make the resume for that job, Fill reads the job's description on the form's page, or on that job's own page on the same site (one request, without cookies). Nothing runs on a page until they press one of them. |
 | Optional hosts (Workday, BambooHR, iCIMS and other application systems; the full list is in the manifest) | Asked for only when the person presses “Show the Fill button on job sites”. Adds the same “Fill with ApplyPilot” button to application forms there. Nothing is filled until the person presses it, or turns on “fill as soon as I open one” for that site (off by default). It never submits. The Fill page gives the access back. |
-| Host `applypilot.kevinvtran.dev` | Reads the public file of a job the person pressed “Fill with extension” on, and shows that button on the website's job pages. |
+| Host `applypilot.kevinvtran.dev` | Reads the public file of a job the person pressed “Fill with extension” on, or of the next saved job when they press “I submitted it, next job”, shows that button on the website's job pages, and tells that job's page when they record it as submitted, so their list there shows it as applied. |
 | Content script on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com` | Adds the “Fill with ApplyPilot” button to application forms. Nothing is filled until the person presses it, or turns on “fill as soon as I open one” for that site (off by default). It never submits. |
 
 **Remote code:** No, I am not using remote code. (All scripts are in the package; the CSP is `script-src 'self'`.)

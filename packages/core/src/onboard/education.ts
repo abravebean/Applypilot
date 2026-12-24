@@ -1,4 +1,5 @@
 import type { MasterResume } from '../config/schema.ts';
+import { findDates } from './dates.ts';
 
 /**
  * School, degree and field of study for application forms, read from the resume's own education lines. Forms ask
@@ -19,7 +20,7 @@ const LEVELS: Array<[string, RegExp]> = [
   ["Associate's", /\bassociate(['’]?s)?\b|\bA\.?\s?(A|S|A\.?S|D\.?N)\b\.?/],
 ];
 /** The full names need their own case-blind look: "BACHELOR OF SCIENCE". */
-const levelOf = (s: string) => STATE_LIKE.test(s) ? -1 : LEVELS.findIndex(([name, re]) => re.test(s) || new RegExp(`\\b${name.replace("'s", '')}(['’]?s)?( degree| of\\b)`, 'i').test(s));
+const levelOf = (s: string) => STATE_LIKE.test(s) ? -1 : LEVELS.findIndex(([name, re]) => re.test(s) || new RegExp(`\\b${name.replace("'s", '')}(['’]?s)?( degree| of\\b| in\\b)`, 'i').test(s));
 
 /** Massachusetts, Mississippi and Maryland, or a degree: only "MS Statistics" and "M.S." are surely a degree. */
 const STATE_LIKE = /(^|\s)(MA|MS|MD)$/;
@@ -89,4 +90,50 @@ export function educationFrom(education: MasterResume['education'], now = new Da
   const schools = entries.filter((e) => e.school !== undefined);
   const school = entry.school ?? (degrees.length === 1 && schools.length === 1 ? schools[0]!.school : undefined);
   return { ...(school ? { school } : {}), ...degree, ...(entry.discipline ? { discipline: entry.discipline } : {}) };
+}
+
+/** One school of the resume, as a form with a box for each asks for it. Dates as "2018-05" or "2018". */
+export interface SchoolEntry extends EducationAnswers {
+  school: string;
+  start?: string;
+  end?: string;
+}
+
+/**
+ * Every school on the resume, in its order. A degree on the line above or below its school belongs to it. A degree not
+ * finished yet is never given as earned, nor a date that is still to come. Null when a line can't be read for sure (a
+ * school with no name, two degrees that could be either's): then the person adds their schools.
+ */
+export function schoolsFrom(education: MasterResume['education'], now = new Date()): SchoolEntry[] | null {
+  const read = education.map((e) => {
+    const line = `${e.line}${e.detail ? ` | ${e.detail}` : ''}`;
+    return { ...readLine(line), line };
+  });
+  if (read.some((r) => r.unclear || r.school === '')) return null;
+  const rows: typeof read = [];
+  for (const r of read) {
+    const last = rows.at(-1);
+    const fits = last && ((last.school && last.level < 0 && !r.school && r.level >= 0) || (!last.school && last.level >= 0 && r.school && r.level < 0));
+    if (fits) rows[rows.length - 1] = { ...last, ...r, school: (last.school ?? r.school)!, level: Math.max(last.level, r.level), ...((last.discipline ?? r.discipline) ? { discipline: (last.discipline ?? r.discipline)! } : {}), line: `${last.line} | ${r.line}` };
+    else rows.push(r);
+  }
+  // "Dean's list", "GPA 3.8": about the school above, nothing a box asks for.
+  const schools = rows.filter((r) => r.school || r.level >= 0);
+  if (!schools.length || schools.some((r) => !r.school)) return null;
+  return schools.map((r) => {
+    // A date this year or later may not have come yet.
+    const done = !UNFINISHED.test(r.line) && ![...r.line.matchAll(/\b(?:19|20)\d{2}\b/g)].some((m) => Number(m[0]) >= now.getFullYear());
+    const found = findDates(r.line);
+    const past = (d: string | undefined) => (d && /^\d{4}(-\d{2})?$/.test(d) && Number(d.slice(0, 4)) < now.getFullYear() ? d : undefined);
+    // One date alone is when it ended.
+    const start = found && found.start !== found.end ? past(found.start) : undefined;
+    const end = done ? past(found?.end) : undefined;
+    return {
+      school: r.school!,
+      ...(done && r.level > 0 ? { degree: LEVELS[r.level]![0] } : {}),
+      ...(r.discipline ? { discipline: r.discipline } : {}),
+      ...(start ? { start } : {}),
+      ...(end ? { end } : {}),
+    };
+  });
 }

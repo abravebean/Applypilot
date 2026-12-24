@@ -7,7 +7,8 @@ import { saveOwnResume } from './own-resume.ts';
 import { saveSent, type SentPage } from './sent.ts';
 import { resumeFileName, tailorPosting } from './tailor.ts';
 import type { Posting } from './filler/posting.ts';
-import { SITE } from './index-feed.ts';
+import { INDEX_KEY, SITE } from './index-feed.ts';
+import { expectForm, forgetTab, formArrived, nextInQueue, queueLength, setQueue } from './queue.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
 import { checkSpelling } from './spell.ts';
 import { dropPlace, placeFor, savePlace } from './places.ts';
@@ -16,7 +17,7 @@ import { fillSite, syncJobSites } from './sites.ts';
 import type { Opened } from './content/auto.ts';
 import { follow, followed, stopFollowing } from './following.ts';
 import type { FillNow } from './content/filler.ts';
-import { chromeKV, getPrefs, KEYS, sessionKV, setPrefs } from './store.ts';
+import { chromeKV, getApplications, getPrefs, KEYS, sessionKV, setPrefs } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
@@ -82,7 +83,7 @@ async function resumeForPosting(p: Partial<Posting> | undefined): Promise<Payloa
 }
 
 // The form filler on a company's page asks for the person's own data here; it never gets more than this.
-chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; answers?: unknown; texts?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean; posting?: Partial<Posting>; file?: PayloadFile }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?: string; id?: string; next?: unknown; answers?: unknown; texts?: unknown; label?: string; page?: string; attached?: boolean; on?: boolean; posting?: Partial<Posting>; file?: PayloadFile }, sender, reply) => {
   if (!sender.tab) return false; // only content scripts in a tab
   // "Fill with extension" on the website's job page: only from that page, and only a job id.
   if (msg.type === 'ap-site-fill') {
@@ -90,6 +91,8 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
     const http = new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500, retries: 1, timeoutMs: 15_000 });
     pickFromSite(chromeKV, http, msg.id)
       .then(async (r) => {
+        // Going through saved jobs one by one: the ones after this. Any other job ends that list.
+        if (r.ok) await setQueue(Array.isArray(msg.next) ? msg.next : []).catch(() => undefined);
         if (r.ok) await chrome.tabs.create({ url: formUrl(r.url), ...(sender.tab?.index !== undefined ? { index: sender.tab.index + 1 } : {}) });
         else if (r.reason === 'setup') await openApp('#/setup');
         // Allowed on job sites: the button is on the form itself there too.
@@ -140,8 +143,9 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
   // A form opened: is its site one to fill by itself, and did they start this one before?
   if (msg.type === 'ap-opened' && typeof msg.url === 'string') {
     const site = fillSite(sender.url ?? '');
-    Promise.all([getSetup(chromeKV), getPrefs(chromeKV), placeFor(chromeKV, msg.url)]).then(
-      ([setup, prefs, place]) => reply({ site, auto: Boolean(setup && site && prefs.autoFillSites.includes(site)), place: place !== null } satisfies Opened),
+    const tab = sender.tab.id;
+    Promise.all([getSetup(chromeKV), getPrefs(chromeKV), placeFor(chromeKV, msg.url), queueLength().catch(() => 0), tab === undefined ? false : formArrived(tab, msg.url).catch(() => false)]).then(
+      ([setup, prefs, place, next, arrived]) => reply({ site, auto: Boolean(setup && site && prefs.autoFillSites.includes(site)), place: place !== null, next, arrived: Boolean(setup) && arrived } satisfies Opened),
       () => reply(null),
     );
     return true;
@@ -160,9 +164,15 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
     changePlaces(() => savePlace(chromeKV, url, answers as Record<string, unknown>)).then(() => reply({ ok: true }), () => reply({ ok: false }));
     return true;
   }
+  // "I submitted it, next job": the next saved job the extension can fill opens in this same tab.
+  if (msg.type === 'ap-next' && from !== undefined) {
+    openNext(from).then((ok) => reply({ ok }), () => reply({ ok: false }));
+    return true;
+  }
   if (msg.type === 'ap-applied' && typeof msg.jobId === 'string') {
     markApplied(chromeKV, msg.jobId).then(
       () => {
+        tellSite(msg.jobId!);
         if (sender.url) void changePlaces(() => dropPlace(chromeKV, sender.url!)).catch(() => undefined);
         reply({ ok: true });
       },
@@ -198,6 +208,32 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
   return false;
 });
 
+/** Opens the form of the next job on the list that can be filled and wasn't applied to. False: the list is done. */
+async function openNext(tab: number): Promise<boolean> {
+  const http = new PoliteHttp({ userAgent: 'ApplyPilot/0.1 (browser extension)', minIntervalMs: 500, retries: 1, timeoutMs: 15_000 });
+  for (let id = await nextInQueue(), tries = 0; id !== null && tries < 10; id = await nextInQueue(), tries++) {
+    const r = await pickFromSite(chromeKV, http, id);
+    if (!r.ok || (await getApplications(chromeKV))[r.jobId]) continue; // never a job twice
+    const url = formUrl(r.url);
+    await expectForm(tab, url);
+    await chrome.tabs.update(tab, { url });
+    return true;
+  }
+  return false;
+}
+
+/** The website's page of a job they recorded as submitted marks it applied on My jobs. It is told the job, nothing else. */
+function tellSite(jobId: string): void {
+  if (!jobId.startsWith(`${INDEX_KEY}:`)) return;
+  const id = jobId.slice(INDEX_KEY.length + 1);
+  void chrome.tabs
+    .query({ url: `${SITE}/job/*` })
+    .then((tabs) => {
+      for (const t of tabs) if (t.id !== undefined) void chrome.tabs.sendMessage(t.id, { type: 'ap-site-applied', id }).catch(() => undefined);
+    })
+    .catch(() => undefined);
+}
+
 // A followed form whose next page is a new document, on a site reached from the toolbar popup: Chrome still lets the
 // filler onto the same site in that tab. Anywhere else this is refused, and nothing happens.
 chrome.tabs.onUpdated.addListener((tabId, info) => {
@@ -209,4 +245,7 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
     if (r?.result === 'undefined') await chrome.scripting.executeScript({ target, files: ['content/filler.js'] });
   })().catch(() => undefined);
 });
-chrome.tabs.onRemoved.addListener((tabId) => void stopFollowing(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void stopFollowing(tabId);
+  void forgetTab(tabId).catch(() => undefined);
+});
