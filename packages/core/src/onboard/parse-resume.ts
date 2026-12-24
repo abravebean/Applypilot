@@ -605,6 +605,30 @@ function linkedInFirst(lines: ResumeLine[]): ResumeLine[] {
   return name < 0 ? lines : [...lines.slice(name, body), ...lines.slice(0, name), ...lines.slice(body)];
 }
 
+/**
+ * "Target — Team Lead (Nov 2021–Present); Cashier (Sep 2019–Nov 2021)": two roles on one line, the points under them.
+ * The points stay with the first, the one held last, and the other follows them as a role of its own.
+ */
+const TWO_ROLES = /^(.*\S \([^()]*\d{4}[^()]*\));\s+([^();]+ \([^()]*\d{4}[^()]*\))$/;
+function oneRoleALine(lines: ResumeLine[]): ResumeLine[] {
+  const out: ResumeLine[] = [];
+  let next: ResumeLine | null = null;
+  for (const l of lines) {
+    if (next && !BULLET.test(l.text) && !l.continues) {
+      out.push(next);
+      next = null;
+    }
+    const m = BULLET.test(l.text) ? null : TWO_ROLES.exec(l.text);
+    if (m && findDates(m[1]!) && findDates(m[2]!)) {
+      out.push({ ...l, text: m[1]!, cells: undefined });
+      // The employer and city written before the first role are the second one's too.
+      const employer = /^.*\s[|•·–—]\s+/.exec(m[1]!.replace(/\([^()]*\)$/, ''))?.[0] ?? '';
+      next = { ...l, text: `${employer}${m[2]!}`, cells: undefined };
+    } else out.push(l);
+  }
+  return next ? [...out, next] : out;
+}
+
 /** Lines as a person would have set them: Indeed's hyphen is a separator, and points run together on one line stand apart. */
 function setApart(lines: ResumeLine[]): ResumeLine[] {
   return lines.flatMap((l, i) => {
@@ -616,7 +640,7 @@ function setApart(lines: ResumeLine[]): ResumeLine[] {
 }
 
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = setApart(linkedInFirst(given)).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
+  const input = oneRoleALine(setApart(linkedInFirst(given))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();

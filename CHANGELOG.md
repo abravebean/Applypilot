@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Stronger cover letters**: the two lines come from your job most like the new one. Resumes that list skills first, or only projects, get lines too.
 - **Fewer junk keywords**: no more cut-off job titles, codes from pasted pictures or links, "cover letter", or the same word twice ("GPU" and "GPUs").
 - **Faster on iPhone**: Safari downloaded the job list twice on the home page, and a job's details twice on its page. Now once.
 - **One job is one job**: an employer that posted the same job under hundreds of ad titles ("Help Local Kids Shine in Brooklyn, NY") now shows it once per town, under the job's real name. Paid research studies and jobs only for current employees are left out.
