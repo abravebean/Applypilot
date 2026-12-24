@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fill does long forms page by page**: on Workday and other forms with several pages, press Fill once. Each time you press Next, the new page is filled too. You still sign in, press Next and press Submit.
 - **"Not all base pay"**: when the amount in a posting counts commission, bonuses or tips, the list and the job page say so, so you know to ask what the base is.
 - **Sales goals are not pay**: an amount a job sells, tracks or manages is no longer shown as what it pays.
 - **Fewer repeats**: identical rows from one employer are one row, and one doctor's job posted under ten titles in 54 towns shows once a town.

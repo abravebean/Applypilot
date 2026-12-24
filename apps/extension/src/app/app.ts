@@ -281,6 +281,7 @@ async function viewSettings(): Promise<string> {
     <div class="card card-pad">
       <div class="card-head"><h2>Ready to fill</h2></div>
       <p>Press <b>Fill with ApplyPilot</b> on the form. No button there? Click the ApplyPilot icon and press <b>Fill this form</b>. You check every answer and press Submit yourself.</p>
+      <p class="subtle">Long form, like Workday? Press Fill once. Each time you press Next, the new page is filled too.</p>
       ${sitesOn ? '<p class="subtle">The Fill button shows by itself on Workday, BambooHR, iCIMS and other job sites. <button class="btn btn-ghost" type="button" data-sites="off">Turn off</button></p>' : '<p>The button shows by itself on Greenhouse, Lever and Ashby.</p><button class="btn btn-ghost" type="button" data-sites="on">Show it on Workday, BambooHR, iCIMS and more</button>'}
       <p class="subtle">Filling as ${esc(s.contact.firstName)} ${esc(s.contact.lastName)} · ${esc(s.contact.email)}</p>
       ${s.master.sections ? '' : '<p class="subtle">Set up before December 21, 2026? Press Change my resume and choose your resume again so tailored resumes keep your own section headings.</p>'}

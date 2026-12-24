@@ -153,6 +153,36 @@ describe('extension, end to end', () => {
     await form.close();
   });
 
+  it('goes on by itself on the next page of a form that loads each page anew, and not on another job', async () => {
+    const boxes = [
+      '<label for="first_name">First Name *</label><input id="first_name" required><label for="last_name">Last Name *</label><input id="last_name" required>',
+      '<label for="q_auth">Are you legally authorized to work in the United States? *</label><select id="q_auth" required><option value="">Select</option><option>Yes</option><option>No</option></select>',
+    ];
+    const pageOf = (n: number) => `<!doctype html><title>Apply</title><h1>Step ${n}</h1><form action="?step=${n + 1}" onsubmit="event.preventDefault(); location.search = 'step=${n + 1}'">${boxes[n - 1] ?? 'Read it over.'}<button>${n < 3 ? 'Next' : 'Submit application'}</button></form>`;
+    await ctx.route(/job-boards\.greenhouse\.io\/denverhealth\/jobs\/(103|104)/, (r) => r.fulfill({ contentType: 'text/html', body: pageOf(Number(new URL(r.request().url()).searchParams.get('step') ?? 1)) }));
+    const form = await ctx.newPage();
+    form.on('pageerror', (e) => errors.push(e.message));
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/103?step=1');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await form.getByText('ApplyPilot fills the next page.').waitFor();
+    expect(await form.inputValue('#first_name')).toBe('Maria');
+    await form.getByRole('button', { name: 'Next', exact: true }).click();
+    await form.waitForURL(/step=2/);
+    await expect.poll(() => form.inputValue('#q_auth'), { timeout: 8000 }).toBe('Yes');
+    // Another job in the same tab waits for her press.
+    await form.goto('https://job-boards.greenhouse.io/denverhealth/jobs/104?step=1');
+    await form.getByRole('button', { name: 'Fill with ApplyPilot' }).waitFor();
+    await form.waitForTimeout(1500);
+    expect(await form.inputValue('#first_name')).toBe('');
+    // So does the same job in another tab.
+    const other = await ctx.newPage();
+    await other.goto('https://job-boards.greenhouse.io/denverhealth/jobs/103?step=1');
+    await other.getByRole('button', { name: 'Fill with ApplyPilot' }).waitFor();
+    await other.waitForTimeout(1200);
+    expect(await other.inputValue('#first_name')).toBe('');
+    await Promise.all([form.close(), other.close()]);
+  }, 40_000);
+
   it('the Fill button comes back when the page redraws itself after load (Greenhouse\'s React pages do)', async () => {
     const redraw = `<script>setTimeout(() => { document.documentElement.innerHTML = document.documentElement.innerHTML; document.body.dataset.redrawn = '1'; }, 1500)</script>`;
     const html = readFileSync(resolve('../runner/tests/fixtures/forms/greenhouse.html'), 'utf8').replace('<script src="_guard.js"></script>', redraw);

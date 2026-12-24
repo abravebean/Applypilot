@@ -1,6 +1,6 @@
-import { OPTION_SELECTOR, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { OPTION_SELECTOR } from '@applypilot/core/apply/form-scan.ts';
 import { keepable, questionKey } from '@applypilot/core/apply/remembered.ts';
-import { personAnswer } from '../filler/fill-form.ts';
+import { personAnswer, type ToKeep } from '../filler/fill-form.ts';
 
 /**
  * After Fill has run, keeps what the person answers to the questions their setup doesn't cover, so Fill can answer
@@ -10,7 +10,7 @@ import { personAnswer } from '../filler/fill-form.ts';
 export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string; value: string }> } | { type: 'ap-forget'; label: string };
 type Send = (msg: RememberMsg) => Promise<{ ok: boolean }>;
 
-let fields: ScannedField[] = [];
+let questions: ToKeep[] = [];
 let company: string | undefined;
 let send: Send | null = null;
 /** What was kept from this page, by question. */
@@ -23,8 +23,9 @@ let failed = false;
 
 function save(): void {
   if (!send) return;
-  const fresh = fields.flatMap((f) => {
-    const value = personAnswer(f);
+  const fresh = questions.flatMap((q) => {
+    const f = q.field;
+    const value = personAnswer(q);
     const key = questionKey(f.label);
     return value && !forgotten.has(key) && kept.get(key)?.value !== value && keepable(f.label, value, company) ? [{ label: f.label, value }] : [];
   });
@@ -53,13 +54,18 @@ function listen(): void {
     timer = window.setTimeout(save, 300); // pages show a choice a moment after the click
   };
   document.addEventListener('change', soon, true);
+  /** Next and Submit can clear the page at once, and the next page can reuse its boxes: read now, not later. */
+  const now = () => {
+    clearTimeout(timer);
+    save();
+  };
   document.addEventListener(
     'click',
     (e) => {
       const target = e.composedPath()[0];
-      // Pressing Next or Submit can clear the page at once. Pressing an answer: the page hasn't taken it yet.
-      if (!(target instanceof Element && target.closest(`${OPTION_SELECTOR}, [data-aab-id]`))) save();
-      soon();
+      // Pressing an answer: the page hasn't taken it yet.
+      if (target instanceof Element && target.closest(`${OPTION_SELECTOR}, [data-aab-id], label`)) soon();
+      else now();
     },
     true,
   );
@@ -67,17 +73,25 @@ function listen(): void {
     'keydown',
     (e) => {
       if (e.key !== 'Enter') return;
-      save();
-      soon();
+      const target = e.composedPath()[0];
+      // Enter picks from an open list, and sends the page from any other box.
+      if (target instanceof Element && target.closest(`${OPTION_SELECTOR}, [aria-expanded="true"]`)) soon();
+      else now();
     },
     true,
   );
   window.addEventListener('pagehide', save);
 }
 
+/** Before a page is filled: the last page's questions are done with, and its boxes may ask something else now. */
+export function stopKeeping(): void {
+  clearTimeout(timer);
+  questions = [];
+}
+
 /** Call after each Fill, with the questions its report says can be kept. */
-export function keepAnswers(questions: ScannedField[], via: Send, employer?: string): void {
-  fields = questions;
+export function keepAnswers(ask: ToKeep[], via: Send, employer?: string): void {
+  questions = ask;
   send = via;
   company = employer;
   listen();
