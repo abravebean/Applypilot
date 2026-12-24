@@ -27,6 +27,12 @@ How it works:
 - It reads the form with core `apply/form-scan.ts` (the same reader the runner uses) and answers each question
   with core `apply/questions.ts` (the same rules as the runner).
 
+After Fill, every question it handled has a colored outline and a tag that says the same in words (`filler/marks.ts`):
+green "✓" is filled, yellow dashed "? Check" is filled but worth a look (from an earlier form, a pay figure, a written
+letter, something the page put there), thick red "! Needs you" is empty or refused by the form. `filler/review.ts` keeps
+them true while the person answers: it only reads the page. The panel lists the red and yellow ones; pressing one goes
+to it, and "OK" turns a yellow one green. To mark a question, call `mark()`; never set an outline elsewhere.
+
 Rules it keeps: fill only from the person's own answers; a required question it can't answer is left empty,
 outlined and listed (never guessed); a sign-in or create-account step stops it; a CAPTCHA is left to the person;
 a job already recorded as applied is not filled again; LinkedIn and Indeed are never touched. It never presses

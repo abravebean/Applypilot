@@ -2,7 +2,9 @@ import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan
 import type { FillPayload, PayloadFile } from '../fill-context.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
 import type { Following } from '../following.ts';
-import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillReport } from '../filler/fill-form.ts';
+import { accountWall, applicationFields, fillForm, visibleCaptcha, watchPerson, type FillInput, type FillReport } from '../filler/fill-form.ts';
+import { allMarks, clearMarks, jumpTo, placeTags, TAG_CSS, type Mark, type State } from '../filler/marks.ts';
+import { leftBlank, okay, startReview, stopReview } from '../filler/review.ts';
 import { keepAnswers, rememberPart, stopKeeping, type RememberMsg } from './remember.ts';
 
 /**
@@ -34,14 +36,30 @@ const CSS = `
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 button.link{border:0;background:none;padding:0;font:inherit;color:#1d4ed8;text-decoration:underline;cursor:pointer}
 details summary{cursor:pointer;color:#1d4ed8}
+.check-list{list-style:none;margin:6px 0 8px!important;padding:0!important}
+.check-list li{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid #e5e7eb}
+.icon{flex:none;width:20px;height:20px;border-radius:50%;font:700 13px/20px system-ui,sans-serif;text-align:center}
+.jump{flex:1;min-width:0;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.jump b{display:block;font-weight:600;color:#1d4ed8;text-decoration:underline}
+.jump span{color:#4b5563}
+.jump .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.jump{position:relative}
+.ok{flex:none;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#1f2937;padding:3px 9px;font:600 12px system-ui,sans-serif;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+${TAG_CSS}
+.ap{z-index:2}
 .ap.top{position:absolute;top:8px;bottom:auto}
 `;
+
+/** Where the tags on the form's boxes are drawn. */
+let tagLayer: HTMLElement;
 
 function ui(): { root: ShadowRoot; box: HTMLDivElement; host: HTMLElement } {
   const host = document.createElement('applypilot-filler');
   const root = host.attachShadow({ mode: 'open' });
   // In a company page's embedded form (an iframe as tall as the form), the bottom corner is far below the fold: sit at the form's top.
-  root.innerHTML = `<style>${CSS}</style><div class="ap${window.top !== window ? ' top' : ''}"></div>`;
+  root.innerHTML = `<style>${CSS}</style><div class="tags"></div><div class="ap${window.top !== window ? ' top' : ''}"></div>`;
+  tagLayer = root.querySelector('.tags')!;
   document.documentElement.appendChild(host);
   return { root, box: root.querySelector('.ap')!, host };
 }
@@ -72,14 +90,98 @@ function closeButton(box: HTMLElement): HTMLButtonElement {
   return b;
 }
 
-function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
-  const parts: Node[] = [el('p', `Filled ${r.filled.length} answer${r.filled.length === 1 ? '' : 's'} for you.`)];
-  if (r.fromEarlier.length) parts.push(el('p', `From your earlier forms: ${r.fromEarlier.join(', ')}.`));
-  if (r.kept.length) parts.push(el('p', `Kept ${r.kept.length} answer${r.kept.length === 1 ? '' : 's'} already there: ${r.kept.join(', ')}.`));
-  if (r.forYou.length) {
-    parts.push(el('p', `${r.forYou.length} question${r.forYou.length === 1 ? '' : 's'} need${r.forYou.length === 1 ? 's' : ''} you (outlined in orange):`, 'warn'));
-    parts.push(list(r.forYou.map((q) => `${q.label}: ${q.reason}`)));
+const ICON: Record<State, string> = { filled: '✓', check: '?', you: '!' };
+const short = (t: string) => (t.length > 70 ? `${t.slice(0, 70).trimEnd()}…` : t);
+const count = (state: State) => allMarks().filter((m) => m.state === state).length;
+
+/** One question to look at. Pressing it goes there. */
+function checkRow(box: HTMLElement, m: Mark): HTMLLIElement {
+  const li = el('li');
+  const icon = el('span', ICON[m.state], `icon ${m.state}`);
+  icon.setAttribute('aria-hidden', 'true');
+  const jump = el('button', '', 'jump');
+  jump.dataset['key'] = `jump ${m.label}`;
+  // What was filled, where it helps to judge it: not a whole letter.
+  const answer = m.state === 'check' && m.value ? `“${short(m.value)}”, ` : '';
+  jump.append(el('b', short(m.label)), el('span', ': ', 'sr'), el('span', `${answer}${m.why}`));
+  jump.onclick = () => {
+    jumpTo(m);
+    // On a small window the panel would sit on the question.
+    const [p, q] = [box.getBoundingClientRect(), m.box.getBoundingClientRect()];
+    if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) closeReport(box);
+  };
+  li.append(icon, jump);
+  if (m.state === 'check') {
+    const ok = el('button', 'OK', 'ok');
+    ok.dataset['key'] = `ok ${m.label}`;
+    ok.setAttribute('aria-label', `OK, this is right: ${m.label}`);
+    ok.onclick = () => okay(m);
+    li.append(ok);
   }
+  return li;
+}
+
+/** Draws what is left to check, now and whenever an answer changes. */
+let redraw: () => void = () => undefined;
+/** The report of the page filled last, to open again after Close. */
+let openReport: (() => void) | null = null;
+
+function checkPart(box: HTMLElement): HTMLElement {
+  const part = el('div');
+  const say = el('p');
+  say.setAttribute('role', 'status');
+  const rows = el('ul', '', 'check-list');
+  const blank = el('details');
+  part.append(say, rows, blank);
+  let drawn = '';
+  redraw = () => {
+    if (!allMarks().length && drawn) return; // the form is gone (sent, or on its next page)
+    const left = [...allMarks().filter((m) => m.state === 'you'), ...allMarks().filter((m) => m.state === 'check')];
+    const now = JSON.stringify([left.map((m) => [m.label, m.state, m.why, m.value]), leftBlank(), count('filled')]);
+    if (now === drawn) return;
+    drawn = now;
+    const [you, check, filled] = [count('you'), count('check'), count('filled')];
+    const says = [you ? `${you} question${you === 1 ? ' needs' : 's need'} you` : '', check ? `${check} to check` : '', `${filled} filled`].filter(Boolean).join(' · ');
+    if (say.textContent !== says) say.textContent = says;
+    const focused = (rows.getRootNode() as ShadowRoot).activeElement as HTMLElement | null;
+    const at = focused && rows.contains(focused) ? focused.dataset['key'] : undefined;
+    rows.hidden = !left.length;
+    rows.replaceChildren(...left.map((m) => checkRow(box, m)));
+    if (at !== undefined) ([...rows.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset['key'] === at) ?? rows.querySelector('button'))?.focus();
+    const open = blank.open;
+    const n = leftBlank().length;
+    blank.hidden = !n;
+    blank.replaceChildren(el('summary', `${n} optional left blank`), list(leftBlank().map(short)));
+    blank.open = open;
+  };
+  redraw();
+  return part;
+}
+
+/** Close leaves the way back: what is left to check. */
+function closeReport(box: HTMLElement): void {
+  const reopen = openReport;
+  const pill = el('button', '', 'btn');
+  const row = el('div', '', 'row');
+  redraw = () => {
+    if (!allMarks().length) return pill.remove();
+    const left = count('you') + count('check');
+    pill.textContent = left ? `Check list: ${left} left` : 'Check list: all done';
+  };
+  pill.onclick = () => reopen?.();
+  const fill = fillButton(box);
+  fill.classList.add('sec');
+  row.append(fill, pill);
+  redraw();
+  box.replaceChildren(row);
+}
+
+function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayload, { ok: true }>): void {
+  openReport = () => showReport(box, r, payload);
+  const parts: Node[] = [checkPart(box)];
+  // Not on the form at all, so nothing to jump to: a past job the page opened no boxes for.
+  const unmarked = r.forYou.filter((q) => !r.marked.includes(q.label));
+  if (unmarked.length) parts.push(el('p', 'Also yours to add:', 'warn'), list(unmarked.map((q) => `${q.label}: ${q.reason}`)));
   if (r.addInSetup.length) {
     const add = el('button', 'Add to my setup', 'btn sec');
     add.onclick = () => void send({ type: 'ap-open-setup', page: 'answers' });
@@ -87,9 +189,11 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
   }
   if (payload.remember !== false) parts.push(rememberPart(r.canRemember.length > 0));
   parts.push(...r.notes.map((n) => el('p', n, 'warn')));
-  if (r.filled.length) {
+  if (r.filled.length || r.kept.length) {
     const d = el('details');
-    d.append(el('summary', 'What was filled'), list(r.filled.map((f) => `${f.label}: ${f.value}`)));
+    d.append(el('summary', 'What was filled'));
+    if (r.kept.length) d.append(el('p', `Kept ${r.kept.length} answer${r.kept.length === 1 ? '' : 's'} already there: ${r.kept.join(', ')}.`));
+    d.append(list(r.filled.map((f) => `${f.label}: ${f.value}`)));
     parts.push(d);
   }
   const next = following ? nextButton() : null;
@@ -97,7 +201,9 @@ function showReport(box: HTMLElement, r: FillReport, payload: Extract<FillPayloa
   const row = el('div', '', 'row');
   if (next) row.append(stopButton(box));
   else if (payload.job) row.append(submittedButton(box, payload.job.id));
-  row.append(closeButton(box));
+  const close = el('button', 'Close', 'btn sec');
+  close.onclick = () => closeReport(box);
+  row.append(close);
   parts.push(row);
   panel(box, following && currentStep() ? `Ready for your review: ${currentStep()}` : 'Ready for your review', ...parts);
 }
@@ -107,7 +213,12 @@ function submittedButton(box: HTMLElement, jobId: string): HTMLButtonElement {
   const done = el('button', 'I submitted it', 'btn');
   done.onclick = async () => {
     const res = await send<{ ok: boolean; error?: string }>({ type: 'ap-applied', jobId }).catch(() => ({ ok: false, error: 'ApplyPilot was reloaded. Reload this page and try again.' }));
-    if (res.ok) stopFollowing();
+    if (res.ok) {
+      stopFollowing();
+      stopReview();
+      clearMarks();
+      placeTags(tagLayer);
+    }
     panel(box, res.ok ? 'Recorded as applied' : 'Not recorded', el('p', res.ok ? 'ApplyPilot won’t fill this form again.' : (res.error ?? 'Try again.')), closeButton(box));
   };
   return done;
@@ -131,7 +242,7 @@ function stopButton(box: HTMLElement): HTMLButtonElement {
   const b = el('button', 'Stop after this page', 'btn sec');
   b.onclick = () => {
     stopFollowing();
-    box.replaceChildren(fillButton(box));
+    closeReport(box);
   };
   return b;
 }
@@ -186,6 +297,9 @@ async function run(box: HTMLElement, laterPage = false): Promise<void> {
 
 async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
   stopKeeping();
+  stopReview();
+  clearMarks();
+  redraw = () => undefined;
   panel(box, 'Filling…');
   let payload: FillPayload;
   try {
@@ -215,7 +329,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
   const files: Partial<Record<string, File>> = {};
   if (payload.resume) files['resume'] = fileOf(payload.resume);
   if (payload.coverLetter) files['cover_letter'] = fileOf(payload.coverLetter.file);
-  const report = await fillForm({
+  const input: FillInput = {
     files,
     remembered: payload.remembered,
     oneForm: !KNOWN,
@@ -228,7 +342,8 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
       ...(payload.job ? { jobTitle: payload.job.title, places: payload.job.places, page: payload.job.company } : {}),
       ...(payload.coverLetter ? { coverLetter: { text: payload.coverLetter.text, body: payload.coverLetter.body, path: payload.coverLetter.file.name, ...(payload.coverLetter.why ? { why: payload.coverLetter.why } : {}) } } : {}),
     },
-  });
+  };
+  const report = await fillForm(input);
   const attached = report.resumeAttached || (following?.attached ?? false);
   const next = nextButton();
   if (next || following) keepFollowing({ url: location.href, attached });
@@ -242,6 +357,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean): Promise<void> {
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
+  startReview(input, tagLayer, () => redraw());
   showReport(box, report, payload);
 }
 
