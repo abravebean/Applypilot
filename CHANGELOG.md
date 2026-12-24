@@ -6,6 +6,7 @@ What changed for people using ApplyPilot, newest first.
 
 - **A resume made for each job, attached for you**: Fill builds it from your own lines, word for word, also for jobs you found on your own. The form says which resume is on it; one press swaps in your own file.
 - **A copy of what you sent**: when you press Submit, your answers are saved by job on your computer. See them on the Fill page; delete any, or turn it off.
+- **Resume check: 3 quick fixes.** My resume names the three changes that help most, and one tap opens the right box. New: misspellings, and tools your jobs mention but your skills list leaves out. Skip any that don't fit.
 - **Spelling check before you submit**: Fill points out likely mistakes in what you wrote, with a one-tap fix. It is checked on your computer; names and job terms are left alone.
 - **Check list and colors after Fill**: green is filled, yellow is worth a check, red needs you. Tap a line to go to that question.
 - **“Tell us about a time when…”**: pick the question, start from a line of your resume, and fill in what happened. It's in the apply kit and on My answers, and it's kept for your next job.
