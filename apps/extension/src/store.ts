@@ -66,12 +66,13 @@ export interface StoredJob extends NormalizedJob {
 /** When a job was posted, or first seen when the board doesn't say. */
 export const postedOf = (j: Pick<StoredJob, 'postedAt' | 'firstSeenAt'>) => j.postedAt ?? j.firstSeenAt;
 
-/** App preferences: the fields picked in setup, and the daily alert. */
+/** App preferences: the fields picked in setup, the daily alert, and whether Fill keeps new answers. */
 export interface Prefs {
   industries: string[];
   dailyAlert: boolean;
+  rememberAnswers: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true };
+export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true };
 
 export interface ResumeResult {
   ok: boolean;

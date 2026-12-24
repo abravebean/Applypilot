@@ -32,7 +32,7 @@ export const EMPLOYER_WORD =
 const LEGAL = /\b(?:inc|llc|llp|ltd|corp|corporation|gmbh|ag|plc|pty|s\.?a|b\.?v)\.?$/i;
 // "Registered Nurse, Granite Hospital": after a comma, only a name that ends in one of these is plainly an employer. "Manager,
 // Customer Service" and "Registered Nurse, ER" name a department, so the person sorts those out.
-const PLAIN_EMPLOYER = /^(?:university of\b.*|(?:ymca|ywca|boys (?:and|&) girls clubs?|goodwill|the salvation army|salvation army|habitat for humanity|various (?:companies|employers|clients))\b.*|(?!(?:lower|upper|early) )\S.*\s(?:elementary|schools|school district|isd)|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)))$/i;
+const PLAIN_EMPLOYER = /^(?:university of\b.*|(?:ymca|ywca|boys (?:and|&) girls clubs?|goodwill|the salvation army|salvation army|habitat for humanity|various (?:companies|employers|clients))\b.*|(?!(?:lower|upper|early) )\S.*\s(?:elementary|schools|school district|isd)|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)|nursing home|(?<!^)(?:mart|pantry|bakery|pharmacy|supermarket|credit union|post office)))$/i;
 const plainEmployer = (s: string) => LEGAL.test(s) || (/^The [A-Z]/.test(s) && !endsInTitle(s)) || (PLAIN_EMPLOYER.test(s) && !endsInTitle(s));
 export const namesJobOrEmployer = (s: string) => looksLikeTitle(s) || EMPLOYER_WORD.test(s);
 
@@ -72,6 +72,25 @@ export function splitAtComma(title: string): { title: string; company: string } 
 /** "Operations Manager, Bright Harbor Foods": a name so plainly a business that no city is needed to tell it from a place or department. */
 export const plainlyBusiness = (title: string) =>
   /,\s*[A-Z][\w'’&.-]*(?: [\w'’&.-]+)* (?:Inn|Motel|Resorts?|Lodge|Casino|Mills?|Farms?|Foods|Motors|Trucking|Airlines|Airways|Industries|Enterprises|Brothers|Bros\.?|& Sons|Pizza|Pizzeria|Diner|Bistro|Tavern|Steakhouse|Supermarkets?|Roofing|Realty|Apartments)$/.test(title);
+
+// "New York, Barista": two words that start like a place are one.
+const PLACE_LEAD = /^(?:new|north|south|east|west|san|santa|los|las|el|la|saint|st\.?|fort|ft\.?|salt|kansas|oklahoma|jersey) /i;
+/** "Example Cooling, HVAC Technician": the job last, and before it a name of two words or more that is no place or department. */
+export function employerThenTitle(title: string): { title: string; company: string } | null {
+  const split = splitAtComma(title);
+  return split && title.startsWith(split.company) && !looksLikeTitle(split.company) && split.company.includes(' ') && !PLACE_LEAD.test(split.company) ? split : null;
+}
+
+/** "Cashier Example Mart": nothing between the job and the employer, which ends in a word only employers end in. */
+export function splitRunOn(title: string): { title: string; company: string } | null {
+  if (/[,|]/.test(title)) return null;
+  const words = title.split(' ');
+  for (let n = words.length - 2; n > 0; n--) {
+    const [job, employer] = [words.slice(0, n).join(' '), words.slice(n).join(' ')];
+    if (endsInTitle(job)) return !looksLikeTitle(employer) && !ONE_WORD_KIND.test(words[n]!) && plainEmployer(employer) && (mayBeEmployer(employer) || (words.length - n > 2 && mayBeEmployer(words[n]!))) ? { title: job, company: employer } : null;
+  }
+  return null;
+}
 
 const REMOTE = /^(remote|hybrid|on-?site)$/i;
 /** "Memphis TN" with no comma, at the end of an employer's name or alone. */
@@ -246,19 +265,27 @@ const isFact = (i: Item) => !i.bullet && !isSubheading(i.text) && /^[A-Z][\w/&' 
 const isHeaderLine = (i: Item) => !i.bullet && !isProse(i) && !isFact(i) && !isSubheading(i.text);
 const isDated = (i: Item) => i.dates !== null && !isProse(i) && !isFact(i);
 
+/** What someone did, not where: "Led 25 staff", "Drove 2,500 miles a week". "United Airlines" and "Assisted living aide" are not. */
+const DID = /^(?!(?:assisted|licensed|certified|registered|united) )(?:[A-Z][a-z]+ed|Led|Ran|Drove|Built|Made|Sold|Took|Kept|Gave|Taught|Wrote|Grew|Won|Held|Met|Set|Cut|Did|Oversaw|Spent|Began|Brought|Fed|Swept|Got|Put|Dealt|Rang|Caught|Found|Paid|Spoke|Responsible)(?: up)? (?:[a-z]|\$?\d)/i;
+/** Written like a sentence: a word after the first in lowercase, other than the small words names have ("Bank of the West"). */
+const inLowercase = (s: string) => s.split(' ').slice(1).some((w) => /^[a-z]/.test(w) && !/^(?:of|the|and|for|at|in|on|de|del|la|las|los|by|to|y|a|an)$/.test(w));
+
 /**
  * Jobs pasted with no bullet marks and no indent, where nothing says which lines are bullets. Each job's date line is
  * the anchor: the first job shows how many lines come before its dates (title, employer), and the others are read the
- * same way. Null when the lines don't fit that, so they are reported rather than guessed at.
+ * same way, except that a line saying what was done stays with the job before. Null when the lines don't fit that, so they are reported rather than guessed at.
  */
 function unmarkedEntries(items: Item[]): Entry[] | null {
   const dated = items.flatMap((l, i) => (isDated(l) ? [i] : []));
   const before = dated[0];
   if (before === undefined || before > 3) return null;
   const out: Entry[] = [];
+  const plainWriter = items.slice(0, before).some((i) => inLowercase(i.header));
+  const isPoint = (i: Item) => DID.test(i.header) || (!plainWriter && inLowercase(i.header) && !namesJobOrEmployer(i.header) && roleHeader(i.header).location === null);
+  const starts = dated.map((at, n) => (n ? at - before + (items.slice(Math.max(0, at - before), at).findLastIndex(isPoint) + 1) : 0));
   for (const [n, at] of dated.entries()) {
-    const start = at - before;
-    const end = (dated[n + 1] ?? items.length + before) - before;
+    const start = starts[n]!;
+    const end = starts[n + 1] ?? items.length;
     let body = at + 1;
     if (body > end) return null;
     // Lines right after the dates still name the job while its title, employer or city is missing.
@@ -267,7 +294,7 @@ function unmarkedEntries(items: Item[]): Entry[] | null {
       const h = roleHeader(headerText());
       const next = items[body]!.header;
       const names = looksLikeTitle(next) || EMPLOYER_WORD.test(next) || roleHeader(next).location !== null;
-      if (!names || (h.title && h.company && (h.location || !splitParts(next).every((x) => isCity(x) || REMOTE.test(x))))) break;
+      if (!names || DID.test(next) || (h.title && h.company && (h.location || !splitParts(next).every((x) => isCity(x) || REMOTE.test(x))))) break;
       body++;
     }
     out.push({ ...headerOf(items.slice(start, body)), points: points(items.slice(body, end)) });

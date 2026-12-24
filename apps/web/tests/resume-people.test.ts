@@ -33,7 +33,7 @@ const PEOPLE: Record<string, Person> = {
     certifications: ['Texas Journeyman Electrician License #12345, exp. 2027', 'OSHA 10, 2019'],
   },
   nurse: {
-    name: 'Karen Blake, RN, BSN',
+    name: 'Karen Blake', // "RN, BSN" stays on the resume, on the line under the name
     jobs: [['Charge Nurse, Medical-Surgical Unit', 'St. Thomas Midtown Hospital', '2020-07', 'present', 2], ['Staff Nurse, Telemetry', 'Vanderbilt University Medical Center', '2014-05', '2020-07', 2]],
     education: ['Bachelor of Science in Nursing, Belmont University, 2014'],
     certifications: ['Registered Nurse, Tennessee, License RN0000000, expires 06/2027', 'BLS, ACLS, American Heart Association, 2025'],
