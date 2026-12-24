@@ -122,10 +122,13 @@ function eachOnce(listed: string[], remote: boolean): string[] {
 /** Where a job is, as its page and its row both say it: towns with their state, and none of a board's stand-ins. */
 export const placesShown = (posting: IndexedJob): string[] => eachOnce(placesRead(posting), posting.workplace === 'remote');
 
+/** "California City, California" on a remote job: the board's form asked for a city, and the recruiter meant the state. */
+const STATE_AS_CITY = /^(California|Colorado|Florida|Texas|Illinois|Arizona|Virginia) City, (?:\1|[A-Z]{2})(?=, United States$|$)/;
+
 function placesRead(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
-  const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
+  const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => (posting.workplace === 'remote' && !towns ? l.replace(STATE_AS_CITY, '$1') : l)).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
   // A remote job's title names a territory, not where the work is.
   if ((posting.workplace === 'remote' && !towns) || countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
   const title = tidyTitle(posting.title);
@@ -148,6 +151,14 @@ export function yearsOf(raw: Pick<IndexedJob, 'title' | 'description' | 'yearsMi
   return /…(?:\n|$)/.test(raw.description) ? (raw.yearsMin ?? now) : now;
 }
 
+/** Recruiters whose every posting is for a startup it doesn't name: "Join an early-stage AI team building software". */
+const MATCHMAKERS = new Set(['Clera', 'True Talent Solutions Partners', 'Kimmel & Associates', 'Altius Search Group']);
+
+/** A "Community Manager" of an apartment community, not of an online one. */
+const HOMES = /\b(?:apartments?|residents?|residential|leasing|tenants?|HOA|homeowners?|property (?:management|services)|real estate)\b/i;
+const runsHomes = (raw: Pick<IndexedJob, 'title' | 'company' | 'description'>): boolean =>
+  /^\W*(?:senior |sr\.? )?community manager\b/i.test(raw.title) && [raw.title, raw.company, raw.description].some((s) => HOMES.test(s));
+
 export function toJob(crawled: IndexedJob, day: string): Job {
   // "Work From Home", "Virtual" and "Distributed" as the place, on a board that has no field for remote work.
   const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && crawled.locations.every((l) => FROM_HOME.test(l.trim())) ? { ...crawled, workplace: 'remote' as const } : crawled;
@@ -160,7 +171,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description))) || (named === 'mixed' && officeOnly(raw)) || (named !== 'intl' && (germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const states = [...new Set(locations.flatMap(statesIn))].sort();
-  const field = fieldOf(raw.title);
+  const field = runsHomes(raw) ? 'operations' : fieldOf(raw.title);
   const said = country === 'intl' ? null : (sanePay(payOf(raw), field) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
@@ -179,7 +190,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |
     (isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
     (startsIfWon(raw.title, raw.description) ? FLAG.ifWon : 0) |
-    (employerUnnamed(raw.title, raw.description) ? FLAG.unnamed : 0) |
+    (employerUnnamed(raw.title, raw.description) || MATCHMAKERS.has(raw.company) ? FLAG.unnamed : 0) |
     (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : 0);
   return {
     id: j.id,

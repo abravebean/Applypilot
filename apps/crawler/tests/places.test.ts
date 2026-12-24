@@ -247,7 +247,7 @@ describe('countries and regions boards write in fewer words', () => {
   it('Chennai is not in Tennessee', () => expect(statesIn('Chennai, TN-IND')).toEqual([]));
 
   it('the country written last wins over a state in a town\'s name', () => {
-    for (const l of ['Virginia Water, Richmond upon Thames, United Kingdom', 'Milano (MI), Italia', 'Milano, MI', 'Sao Paulo ou Joinville, SP/SC', "T'bilisi, Georgia", 'Slough (GB)', 'Wrocław', 'Conakry, Guinea', 'Belém - PA', 'São Luís, MA']) expect([l, countryOf([l])]).toEqual([l, 'intl']);
-    for (const l of ['Lebanon, PA', 'Belmont, MA', 'New York, London, United Kingdom', 'Texas, United Kingdom', 'Wales, WI', 'Remote (US)', 'Boston, New England', 'Milan, MI', 'Greenville, SC', 'MI', 'SC']) expect([l, countryOf([l])]).toEqual([l, 'us']);
+    for (const l of ['Puerto Rico de Gran Canaria, Spain', 'Canada - East Coast, Toronto, Canada', 'Virginia Water, Richmond upon Thames, United Kingdom', 'Milano (MI), Italia', 'Milano, MI', 'Sao Paulo ou Joinville, SP/SC', "T'bilisi, Georgia", 'Slough (GB)', 'Wrocław', 'Conakry, Guinea', 'Belém - PA', 'São Luís, MA']) expect([l, countryOf([l])]).toEqual([l, 'intl']);
+    for (const l of ['Canada - United States', 'Puerto Rico', 'Lebanon, PA', 'Belmont, MA', 'New York, London, United Kingdom', 'Texas, United Kingdom', 'Wales, WI', 'Remote (US)', 'Boston, New England', 'Milan, MI', 'Greenville, SC', 'MI', 'SC']) expect([l, countryOf([l])]).toEqual([l, 'us']);
   });
 });

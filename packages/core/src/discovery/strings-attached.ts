@@ -35,6 +35,8 @@ const FOR_ANOTHER = [
   /\b(?:position|role|job|opportunity|posting)\b[^.\n]{0,40}\bon behalf of (?:an?|one of our|our) (?:[\w-]+ ){0,3}(?:partner|client|company|employer|organi[sz]ation)s?\b/i,
   /\b(?:hiring|recruiting|searching|sourcing|looking|seeking)\b[^.\n]{0,60}\bon behalf of (?:an?|one of our|our) (?:[\w-]+ ){0,3}(?:partner|client|company|employer|organi[sz]ation)s?\b/i,
   /\b(?:the )?(?:carrier|employer|company|client)(?:['’]s name)? is (?:named|shared|disclosed|revealed) (?:only )?(?:to|with) (?:qualified|selected|shortlisted) (?:applicants|candidates)\b/i,
+  // "Our client is an international online gaming company", "for a confidential public-sector client"
+  /\bour client is an? [^.\n]{3,90}\b(?:company|firm|manufacturer|provider|organi[sz]ation|start-?up|business|brand|agency)\b|\bfor an? confidential (?:[\w-]+ ){0,2}client\b/i,
   // "Our client, a leading manufacturer, is seeking"
   /\bour client,? (?:is (?:an? [^.\n]{0,80})?|(?:an?|the|one of) [^.\n]{3,120},? is )(?:currently |actively |now )*(?:seeking|looking for|looking to hire|hiring|searching for|recruiting)\b/i,
 ];

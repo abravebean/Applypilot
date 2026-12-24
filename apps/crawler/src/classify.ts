@@ -106,6 +106,8 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['science', /\b(post-?doc\w*|post doctoral)\b/i],
   ['support', /\b(product support|technical care|technical support|customer care)\b/i],
   ['software', /\b(member of technical staff|applications? development|ai coder|ai builder)\b/i],
+  ['trades', /\bassembly (?:&|and) test technicians?\b/i],
+  ['marketing', /\bgtm automation\b/i],
   ['qa', /\b(qa|quality assurance|test(er|ing)?|sdet|quality engineer(ing)?|automation engineer|verification engineer)\b/i],
   ['data', /\b(business intelligence|analytics|data (analyst|scientist|engineer|science))\b/i],
   ['security', /\b(security|cyber|infosec|soc analyst|penetration|appsec|threat|vulnerability|grc)\b/i],
@@ -234,6 +236,14 @@ const PLAIN_RULES: Array<[Field, RegExp]> = [
 
 /** What was still under Other in the longer Dec 24 2026 crawl. */
 const REST_RULES: Array<[Field, RegExp]> = [
+  ['healthcare', /\b(victim (services )?advocate|(family|parent) peer|aac specialist|augmentative|therapeutic specialist)\b/i],
+  ['security', /\b(animal control|park ranger|probation)\b/i],
+  ['engineering', /\b((architecture|survey|public works|land development|land\/site development|site development|materials) (intern(ship)?|co-?op|new grad)|intern\W+(architecture|materials)|architecture \(mid|(?<!(?:program|and) )controls specialist)\b/i],
+  ['finance', /\b(property general adj|transaction processing|fiduciary|banking specialist)\b/i],
+  ['trades', /\b(manifold attendant|van rider|pen rider|fuel delivery|garage door|deed restriction|pick[ ,/-]*pack|touch[- ]up crew|product handler|temp(orary)? turns|converting supervisor|fiber supervisor)\b/i],
+  ['hospitality', /\b(counter professional|locker room|pool manager|brew stand|sampler|colou?r (&|and) curl|event supervisor|night manager|bar prep)\b/i],
+  ['education', /\b(preschool floater|makerspace)\b/i],
+  ['admin', /\b(eligibility specialist|intake (manager|supervisor|specialist)|document management)\b/i],
   ['healthcare', /\b(cotas?|sterile process\w*|self[- ]directed (services|care)|house supervisor|rehab liaison|treatment specialist|residential (associate|manager)|(case management|nurse) director|chhas?|radiographer|ultrasonographer|director of rehab\w*|hims?|suture|iop|group home|home manager|parent partner|med-peds|caretaker|caretaking|trauma)\b/i],
   ['security', /\b(siu|special investigations?|field investigator|reports officer|intelligence)\b/i],
   ['hospitality', /^(food )?runner$|^expo$|\b(funeral (attendant|assistant)|shucker|eyewear|dunkin|burger king|mcdonald'?s|store (perishable|department|leader)|omnichannel|apparel (processor|hanger)|manager on duty|airline passenger|airside|seasonal (?:center )?associate|(at your service|backstage|support) captain|fountain worker|door ?person|event crew|activit(?:y|ies) specialist|wedding|venue|presale club|tortilla)\b/i],
@@ -376,7 +386,7 @@ const INVITATION = new RegExp(
 /** Someone who runs a talent pool or a waitlist has a real job. */
 const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
 /** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
-const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume|all positions|general (?:job )?(?:postings?|candidates?|opening\W+create your own role)|(?:sales |career )?opportunities|(?:practicum\/)?internship (?:application|opportunit(?:y|ies)))\W*$|\b(?:all positions|(?:job|pool) posting)\W*$|\bgeneral \w{2,12} application$/i;
+const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume|all positions|general (?:job )?(?:postings?|candidates?|opening\W+create your own role)|(?:sales |career )?opportunities|(?:practicum\/)?internship (?:application|opportunit(?:y|ies)))\W*$|^\W*application for employment\W*$|\b(?:all positions|(?:job|pool) post(?:ing)?)\W*$|\bgeneral \w{2,12} application$/i;
 export const isPlaceholder = (title: string): boolean =>
   ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 
@@ -512,6 +522,7 @@ function daysAsked(text: string): Workplace | null {
  * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
  */
 export function settleWorkplace(title: string, text: string, workplace: Workplace): Workplace {
+  if (/^\s*on-?site\s*[-–—:|]\s/i.test(title)) return 'onsite';
   // "(Remote/Hybrid)" offers both: what the board says stands.
   if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
   if (workplace === 'onsite') {

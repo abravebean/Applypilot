@@ -309,6 +309,12 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
     ['Documentation Specialist', 'admin'],
     ['Clinical Documentation Specialist', 'healthcare'],
     ['Data Miner', 'data'],
+    ['Assembly & Test Technician', 'trades'],
+    ['Test Technician', 'qa'],
+    ['Animal Control Officer', 'security'],
+    ['Survey Internship', 'engineering'],
+    ['Eligibility Specialist', 'admin'],
+    ['Victim Services Advocate', 'healthcare'],
     ['Department Leader - Land Development', 'other'],
     ['Cheese Department Leader', 'hospitality'],
     ['Assistant Professor of Anesthesiology', 'healthcare'],
@@ -330,7 +336,7 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
   });
 
   it('a board that lists "All Positions" lists no job', () => {
-    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Assistant Principal - Middle School (Pool Posting)']) expect(isPlaceholder(t)).toBe(true);
+    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Daley Job Post', 'Application for Employment', 'Assistant Principal - Middle School (Pool Posting)']) expect(isPlaceholder(t)).toBe(true);
     for (const t of ['Job Posting Specialist', 'General Manager', 'Sales Manager']) expect(isPlaceholder(t)).toBe(false);
   });
 });

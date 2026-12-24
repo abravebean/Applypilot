@@ -70,6 +70,8 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/([a-z])(?:CareerSite|CareerPage|JobBoard)$/, '$1')
     .replace(/\.(?:Com|Org|Net|Io|Ai|Co)\b(?:\.[A-Z][a-z]\b)?/g, (dot) => dot.toLowerCase())
     .replace(/\s+/g, ' ')
+    .replace(/^(\S+) (?:Com|Io)$/, '$1') // "Skillbench Com" from the address skillbench-com
+    .replace(/ Ai$/, ' AI')
     .replace(/\s+[-–|,]\s*$/, '') // "Always Best Care Senior Services -"
     .trim();
   // "Asapp 2" from the address asapp-2: the job system numbered a second board.
@@ -123,6 +125,26 @@ export function nameInText(glued: string, texts: readonly string[]): string | nu
   return best && ownWords && times >= Math.min(2, texts.length) ? best : null;
 }
 
+/** What an address adds to a name: "scribdinc", "ironcladhq", "nabihealth". */
+const ADDED = /^(?:hq|inc|corp|co|llc|ai|io|app|tech|labs?|health|healthcare|bio|usa|us)$/;
+
+/** The shorter name the postings go by ("About Scribd", "At Ironclad, we") when the address only adds to it, or null. */
+export function nameByStart(glued: string, texts: readonly string[]): string | null {
+  if (!GLUED.test(glued)) return null;
+  const seen = new Map<string, number>();
+  for (const text of texts.slice(0, POSTINGS_READ)) {
+    const here = new Set<string>();
+    for (const [, name] of text.matchAll(/\b(?:About|At|Join|ABOUT|AT|JOIN)\s+(\p{Lu}[\p{L}\d]{2,})(?![\w'’-])/gu)) if (glued.toLowerCase().startsWith(name!.toLowerCase()) && ADDED.test(glued.toLowerCase().slice(name!.length))) here.add(name!);
+    for (const name of here) seen.set(name, (seen.get(name) ?? 0) + 1);
+  }
+  const forms = [...seen].sort((a, b) => b[1] - a[1]);
+  const own = forms.find(([name]) => name !== name.toUpperCase());
+  const times = forms.reduce((n, [, t]) => n + t, 0);
+  if (!forms.length || times < Math.max(1, texts.length / 2)) return null;
+  // "ABOUT TAMARIND" only is a heading's style, not the name's.
+  return own ? own[0] : `${glued[0]!.toUpperCase()}${glued.slice(1, forms[0]![0].length)}`;
+}
+
 /**
  * One spelling for an employer whose boards differ only in capitals or punctuation: "Jars Cannabis" and "JARS Cannabis",
  * "Care Advantage Inc." and "Care Advantage Inc". The most used one wins. One word is too little to go by: VIA is not Via.
@@ -148,7 +170,7 @@ export function nameCompanies<T extends { company: string; board: string; descri
     if (GLUED.test(company) || SHOUTED.test(company)) texts.set(company, [...(texts.get(company) ?? []), ...(j.description ? [j.description] : [])].slice(0, POSTINGS_READ));
     return company;
   });
-  const own = new Map([...texts].map(([company, t]) => [company, SHOUTED.test(company) ? calmName(company, t) : (nameInText(company, t) ?? company)]));
+  const own = new Map([...texts].map(([company, t]) => [company, SHOUTED.test(company) ? calmName(company, t) : (nameInText(company, t) ?? nameByStart(company, t) ?? company)]));
   const named = tidied.map((c) => own.get(c) ?? c);
   const spelled = oneSpelling(named);
   return jobs.map((j, i) => {

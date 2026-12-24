@@ -112,7 +112,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 const namesBigPlace = (place: string): boolean => CITY_STATE.some(([, re]) => re.test(place)) || place.split(',').some((part) => STATES.some(({ name }) => name.exec(part)?.[0] === part.trim()));
 
 /** Abroad whatever else is read there: Washington in Tyne and Wear, "Bogota D.C. / DC / Colombia", "CA - Canada", "Houston, Greater Georgetown, Demerara". */
-const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b/i;
+const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
 
 function statesInPlace(place: string): string[] {
   if (SURELY_ABROAD.test(place)) return [];
@@ -156,7 +156,7 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   for (const raw of locations) {
     // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
     const l = plain(raw).replace(NOT_US, ' ');
-    const isUs = statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l) || US_ISLAND.test(l);
+    const isUs = !SURELY_ABROAD.test(l) && (statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l) || US_ISLAND.test(l));
     const isIntl = !isUs && abroad(l);
     if (isUs) us++;
     else if (isIntl) intl++;

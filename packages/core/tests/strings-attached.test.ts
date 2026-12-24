@@ -57,6 +57,8 @@ describe('an employer the posting does not name', () => {
     ['CDL-A Driver', 'This position is with a trucking carrier we recruit for. The carrier is named to qualified applicants.'],
     ['Controller', 'Our client, a leading maker of medical devices, is seeking a Controller.'],
     ['Plant Manager', 'We are recruiting on behalf of our client in Ohio.'],
+    ['Affiliate Manager', 'Our client is an international online gaming company offering sports betting.'],
+    ['Network Engineer', 'We seek an engineer for a confidential public-sector client in Galveston.'],
   ])('%s: %s', (title, text) => expect(employerUnnamed(title, text)).toBe(true));
   it.each([
     ['Caregiver', 'Our client is looking for a caregiver three mornings a week.'],

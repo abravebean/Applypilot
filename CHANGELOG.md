@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Real employer names**: about 200 employers showed as "Generic", "Closed" or words run together. They now show their real name.
+- **Apartment managers aren't marketers**: "Community Manager" jobs at apartments moved to operations.
+- **More honest recruiter ads**: about 700 more jobs say the employer isn't named.
 - **Entry-level means entry-level**: about 360 jobs that ask for 3 or more years no longer say entry level.
 - **Remote jobs you can really take**: "(LatAm Only)", "(Mexico)" and "- Canada" jobs left the US list.
 - **Pay on about 260 more jobs**: "$23 p/h" and "Pay: Starting at $20" now show as pay.
