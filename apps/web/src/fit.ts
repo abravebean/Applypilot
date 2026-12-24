@@ -8,7 +8,7 @@ import { findBlockers, type BlockerKind } from '@applypilot/core/ranking/blocker
 import { askedSkills } from '@applypilot/core/ranking/score.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, resumeSkillDefs, SKILL_KIND, withImplied } from '@applypilot/core/ranking/skills.ts';
-import { fieldsOf, homeState, lacksLicense, studiesFor, titleFit, titlesWanted, type MatchProfile } from './match.ts';
+import { fieldsOf, homeState, lacksLicense, jobFit, studiesFor, titlesWanted, type MatchProfile } from './match.ts';
 import type { Job } from './shared.ts';
 
 export interface PostingCheck {
@@ -123,11 +123,11 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
   // ---- title and field
   const myFields = fieldsOf(p);
   const studying = studiesFor(job, p, myFields);
-  const closest = titlesWanted(p).find((t) => titleFit(job.title, [t], new Set(), job.field) >= 0.6);
+  const closest = titlesWanted(p).find((t) => jobFit(job, p, new Set(), [t]) >= 0.6);
   if (closest) reasons.push(`Close to a role you’ve held or want: ${closest}`);
-  else if (myFields.has(job.field) && job.field !== 'other') reasons.push('Same field as roles on your resume');
+  else if (jobFit(job, p, myFields) >= 0.3 && myFields.has(job.field) && job.field !== 'other') reasons.push('Same field as roles on your resume');
   else if (studying) reasons.push('In the field you study');
-  else if (titleFit(job.title, titlesWanted(p), myFields, job.field) < 0.3) gaps.push('A different line of work from the roles on your resume');
+  else if (jobFit(job, p, myFields) < 0.3) gaps.push('A different line of work from the roles on your resume');
 
   // ---- years and level
   if (job.yearsMin !== null) {

@@ -4,6 +4,7 @@
  */
 import { titlesFor, withNames } from './everyday.ts';
 import { englishFor, SPANISH_SMALL } from './spanish.ts';
+import { otherQuality } from './quality.ts';
 import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
 import type { Field, Level, Workplace } from '@applypilot/crawler/src/types.ts';
@@ -591,7 +592,7 @@ const publicEmployer = (q: string): Query['public'] => {
   if (!kind || (/^(?:city|county)$/.test(kind) && !/\s/.test(q.trim()))) return null;
   return memo((company: string) => (kind !== 'county' && CITY.test(company)) || (kind !== 'city' && kind !== 'municipal' && COUNTY.test(company)) || (kind !== 'city' && kind !== 'county' && kind !== 'municipal' && STATE.test(company)));
 };
-interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
 /** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
@@ -623,7 +624,7 @@ function readQuery(q: string): Query {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), words: qw, skills, without, found: new WeakMap() };
+  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherQuality(q), words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, 1)];
   return read;
 }
@@ -727,14 +728,15 @@ const queryOk = (j: Job, f: Filters, qw: string[]) => {
   if (!qw.length && !readQuery(f.q).without.length) return false;
   if (f.exact) return titleRank(j.title, f.q) >= 0;
   // Every word is in the listing, or names a skill the posting asks for.
-  return foundBy(j, readQuery(f.q)) !== NOT_FOUND;
+  const query = readQuery(f.q);
+  return foundBy(j, query) !== NOT_FOUND && !query.other?.(j);
 };
 /** Short forms people search by, and what titles write out ("rn" finds "Registered Nurse"). */
 export const SYNONYMS: Record<string, string[]> = {
   rn: ['registered nurse'], lpn: ['licensed practical nurse'], lvn: ['licensed vocational nurse'], cna: ['nursing assistant', 'nurse aide'],
   np: ['nurse practitioner'], pa: ['physician assistant'], ma: ['medical assistant'], cnc: ['machinist'],
   swe: ['software engineer', 'software developer'], sde: ['software development engineer', 'software engineer'], dev: ['developer', 'devops', 'software development'],
-  pm: ['product manager', 'project manager', 'program manager'], qa: ['quality assurance', 'test', 'quality'], sdet: ['test', 'quality'],
+  pm: ['product manager', 'project manager', 'program manager'], qa: ['quality assurance', 'quality analyst', 'quality engineer', 'quality manager', 'quality specialist', 'software quality', 'software test', 'test engineer', 'test analyst', 'test automation', 'tester'], sdet: ['test', 'quality'],
   ux: ['user experience', 'product design'], ui: ['user interface'], hr: ['human resources', 'people operations', 'people partner', 'people team', 'people business partner', 'head of people', 'people generalist', 'people manager'], it: ['information technology'],
   ml: ['machine learning'], ai: ['artificial intelligence', 'machine learning'], sre: ['site reliability'], devops: ['site reliability', 'platform engineer'],
   dba: ['database administrator'], bi: ['business intelligence'], cpa: ['accountant'], csr: ['customer service'], cdl: ['truck driver', 'cdl'],

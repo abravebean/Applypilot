@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Quality analyst jobs are quality analyst jobs**: software testers no longer see restaurant, lab or factory "QA" as a match, and "software quality analyst" finds QA Analyst and Software Tester jobs.
 - **More resume PDFs read right**: one common design (dates in a narrow column) could not be opened at all. Phone and email in a sidebar no longer end up inside a job, and an employer or city to the left of a job goes with it.
 - **Keywords that know two names for one thing**: "PostgreSQL" on your resume counts for "Postgres", and "SOPs" for "standard operating procedures". Each shows once.
 - **Keywords for hands-on jobs**: housekeepers, drivers, cooks and teachers now get the words their jobs really use, like "laundry", "load boards" or "lesson plans".

@@ -22,7 +22,10 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['engineering', /\b(design verification|asic|rtl|fpga|soc (design|verification|architect|micro))\b(?!.*\bsales\b)|\b(electrical|mechanical|civil|structural|piping|plumbing|hvac|mep|substation|roadway|transmission|bim|rtl) designer\b/i],
   ['finance', /\b(accounts? (payable|receivable)|collections) analyst|\banalyst,? accounts? (payable|receivable)\b|\basset management\b(?!.*\b(it|software|digital)\b)/i],
   ['people', /\bhris analyst\b/i],
-  ['qa', /\bqc analyst\b/i],
+  // "QA" in a restaurant checks plates on their way out.
+  ['hospitality', /\b(qa|quality assurance)\W+(expo|expedit[eo]r)s?\b|\b(expo|expedit[eo]r)\W+(qa|quality assurance)\b|\b(food|kitchen) (expo|expedit[eo]r)s?\b/i],
+  // An analyst of quality tests and checks; the word "analyst" alone would make it a data job. Data, clinical and coding quality stay with their own work.
+  ['qa', /\bqc analyst\b|(?<!\b(data|clinical|health ?care|medical|coding|water|air|credit|nurse|nursing) )\bquality( (control|assurance|review|improvement|and testing))? analysts?\b|\b(uat|user acceptance) (analyst|tester|lead)\b/i],
   ['support', /\bcustomer support analyst\b/i],
   ['education', /\b(montessori guide|learning specialist|after[- ]?(school|care) (assistant|worker|leader)|testing monitor|proctor)\b/i],
   ['finance', /\bpartnership\b.*\btax\b|\btax\b.*\bpartnerships?\b/i],
