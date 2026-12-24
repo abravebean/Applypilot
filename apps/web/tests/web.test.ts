@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Field } from '@applypilot/crawler/src/types.ts';
 import { fullMatch, profileFromDraft, quickMatch, titleFit, type MatchProfile } from '../src/match.ts';
 import type { Tracked } from '../src/client/local.ts';
 import { trackedCsv } from '../src/export.ts';
@@ -251,6 +252,20 @@ describe('matching', () => {
     expect(titleFit('Human Resources Generalist', ['HR Generalist'], new Set(['people']), 'people')).toBe(1);
     expect(titleFit('ICU RN', ['Registered Nurse'], new Set(['healthcare']), 'healthcare')).toBeGreaterThan(0.6);
     expect(titleFit('Software Engineer', nurse.titles, new Set(['healthcare']), 'software')).toBe(0);
+  });
+
+  it('sharing only "technician" or "worker" is not the same work; another name for the job is', () => {
+    const fit = (title: string, mine: string, field: Field, my: Field) => titleFit(title, [mine], new Set([my]), field);
+    expect(fit('Nail Technician', 'Pharmacy Technician', 'hospitality', 'healthcare')).toBeLessThan(0.3);
+    expect(fit('Cafeteria Worker', 'Social Worker', 'other', 'healthcare')).toBeLessThan(0.3);
+    expect(fit('Engineer III, Quality-Manufacturing', 'Civil Engineer', 'engineering', 'engineering')).toBeLessThan(0.5);
+    expect(fit('Senior Civil Engineer', 'Civil Engineer', 'engineering', 'engineering')).toBe(1);
+    expect(fit('General Manager', 'General Manager', 'operations', 'operations')).toBe(1);
+    expect(fit('Day Porter', 'Custodian', 'trades', 'trades')).toBe(0.9);
+    expect(fit('Desktop Support Technician', 'Help Desk Technician', 'it', 'it')).toBeGreaterThanOrEqual(0.9);
+    expect(fit('Store Director', 'Store Manager', 'hospitality', 'hospitality')).toBeGreaterThanOrEqual(0.9);
+    // "Server" at a restaurant is not a computer's, and "Portering" is not a porter.
+    expect(fit('Server Administrator', 'Waiter', 'it', 'hospitality')).toBe(0);
   });
 
   it('a home health aide sees aide jobs first, and jobs that need a license they lack far below', () => {
