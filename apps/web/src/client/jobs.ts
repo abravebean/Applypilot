@@ -601,6 +601,7 @@ function renderPlain() {
     if (!plainEl.querySelector('#near-me')) plainEl.innerHTML = `<form id="near-me" class="state-pick"><label for="near-me-in">Near where?</label> <input id="near-me-in" type="text" list="city-list" placeholder="City or state, e.g. Dallas" autocomplete="off"> <button type="submit" class="btn solid sm">Show jobs</button> <span id="near-me-msg" class="state-msg small" role="alert"></span></form>`;
     // The first visit's own "where?" box would ask the same thing twice.
     document.querySelector('#state-pick')?.setAttribute('hidden', '');
+    enterSubmits(plainEl.querySelector('form')!, plainEl.querySelector('input')!);
     return;
   }
   const p = plainNow();
@@ -877,17 +878,7 @@ function askState() {
     close();
     apply(true);
   });
-  // WebKit lets the open datalist swallow Enter (no keypress, so no implicit submit). Browsers that do submit
-  // natively do so before the next tick; if none has by then, submit the value the input holds now.
-  let submitted = false;
-  box.addEventListener('submit', () => (submitted = true), true);
-  input.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.isComposing) return;
-    submitted = false;
-    setTimeout(() => {
-      if (!submitted && !box.hidden) box.requestSubmit();
-    }, 0);
-  });
+  enterSubmits(box, input);
   box.querySelector('#state-pick-skip')!.addEventListener('click', close);
 }
 
@@ -917,6 +908,23 @@ function setupStateFind() {
 }
 setupStateFind();
 
+/**
+ * WebKit lets an open datalist swallow Enter (no keypress, so no implicit submit). Browsers that do submit natively do
+ * so before the next tick; if none has by then, submit the value the input holds now.
+ */
+function enterSubmits(box: HTMLFormElement, input: HTMLInputElement) {
+  let submitted = false;
+  box.addEventListener('submit', () => (submitted = true), true);
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    submitted = false;
+    setTimeout(() => {
+      if (!submitted && !box.hidden && box.isConnected) box.requestSubmit();
+    }, 0);
+  });
+}
+
+enterSubmits(form, qEl);
 let typing: number | undefined;
 form.addEventListener('submit', (e) => {
   e.preventDefault();

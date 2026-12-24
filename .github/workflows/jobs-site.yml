@@ -109,7 +109,7 @@ jobs:
           /tmp/nli-venv/bin/python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out apps/web/.model-nli
           node apps/web/scripts/model-eval/nli-eval-scores.ts apps/web/.model-nli
 
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - name: Test crawler and site (including hostile job text in a real browser)
         run: |
           npm test -w @applypilot/crawler

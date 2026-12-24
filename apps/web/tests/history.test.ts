@@ -74,10 +74,13 @@ describe('long job lists', () => {
     }
   });
 
-  it('newest first puts undated jobs last and sorts a day by title; Relevant spreads a company’s jobs out', () => {
-    const jobs = [job(1, { posted: '' }), job(2, { title: 'Baker' }), job(3, { posted: '2026-12-15' }), job(4, { title: 'apprentice' })];
-    expect(sortJobs(jobs, { ...DEFAULT_FILTERS, sort: 'new' }, '2026-12-20').map((j) => j.id)).toEqual(['job000003', 'job000004', 'job000002', 'job000001']);
+  it('newest first puts undated jobs last and shuffles a day the same way each time, not A to Z; Relevant spreads a company’s jobs out', () => {
+    const jobs = [job(1, { posted: '' }), job(4, { title: 'apprentice' }), job(3, { posted: '2026-12-15' }), job(2, { title: 'Baker' })];
+    expect(sortJobs(jobs, { ...DEFAULT_FILTERS, sort: 'new' }, '2026-12-20').map((j) => j.id)).toEqual(['job000003', 'job000002', 'job000004', 'job000001']);
     const spread = [job(1, { company: 'A' }), job(2, { company: 'A' }), job(3, { company: 'B', posted: '2026-12-09' })];
     expect(sortJobs(spread, DEFAULT_FILTERS, '2026-12-20').map((j) => j.company)).toEqual(['A', 'B', 'A']);
+    // Boards are read from A to Z: of equal jobs, the order in doesn't matter.
+    const equal = [job(7, { company: 'Aaron' }), job(5, { company: 'Zeta' }), job(6, { company: 'Moe' })];
+    for (const list of [equal, [...equal].reverse()]) expect(sortJobs(list, DEFAULT_FILTERS, '2026-12-20').map((j) => j.company)).toEqual(['Zeta', 'Moe', 'Aaron']);
   });
 });

@@ -144,7 +144,6 @@ const dayNum = memo((d: string) => (d ? Math.round(Date.parse(`${d}T00:00:00Z`) 
 const numDay = memo((n: number) => (n < 0 ? '' : new Date(n * DAY).toISOString().slice(0, 10)));
 /** Newest first, undated ('') last. Plain comparison: yyyy-mm-dd sorts as text, and localeCompare is many times slower. */
 const newestFirst = (a: Job, b: Job) => (a.posted === b.posted ? 0 : a.posted < b.posted ? 1 : -1);
-const byTitle = new Intl.Collator().compare;
 
 export function encodeIndex(jobs: Job[], day: string): IndexFile {
   const companies: string[] = [];
@@ -848,8 +847,13 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
 export const COMPANY_REPEAT_PENALTY = 0.12;
 
 interface Ranked { j: Job; s: number; day: number }
+/**
+ * Equal jobs in no company's favor: ids are hashes, so this is a fixed shuffle. The boards are read from A to Z, and
+ * without it the first page was one kind of company, all starting with "A".
+ */
+const shuffled = (a: Job, b: Job) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 /** Highest score first, newest among equals. */
-const highest = (a: Ranked, b: Ranked) => b.s - a.s || b.day - a.day;
+const highest = (a: Ranked, b: Ranked) => b.s - a.s || b.day - a.day || shuffled(a.j, b.j);
 /** Each score is worked out once and carried with its job. */
 const byScore = (list: readonly Job[], score: (j: Job) => number): Ranked[] =>
   list
@@ -873,8 +877,8 @@ export function spread(ranked: Ranked[]): Job[] {
 
 export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Job[] {
   let out = [...jobs];
-  if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || byTitle(a.title, b.title));
-  else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b));
+  if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || shuffled(a, b));
+  else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b) || shuffled(a, b));
   else if (f.sort === 'match' && matchOf) {
     // Best match: the resume match score alone, newest first among equals.
     out = byScore(out, (j) => matchOf(j) ?? -1).map((x) => x.j);

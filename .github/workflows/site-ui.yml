@@ -64,7 +64,7 @@ jobs:
           node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
           /tmp/nli-venv/bin/python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out apps/web/.model-nli
           node apps/web/scripts/model-eval/nli-eval-scores.ts apps/web/.model-nli
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: bash scripts/install-browser.sh ${{ matrix.browser }}
       - name: UI tests in ${{ matrix.browser }}
         working-directory: apps/web
         env:
