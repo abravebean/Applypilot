@@ -18,6 +18,9 @@ function buttonSaying(words: RegExp): string | null {
   }
   return null;
 }
+/** The button's words are those of a form's Next, or of its Submit. */
+export const saysNext = (b: Element): boolean => NEXT.test(wordsOf(b));
+export const saysLast = (b: Element): boolean => LAST.test(wordsOf(b));
 /** What the form's button to its next page says, if it has one. */
 export const nextButton = (): string | null => buttonSaying(NEXT);
 export const submitButton = (): string | null => buttonSaying(LAST);
