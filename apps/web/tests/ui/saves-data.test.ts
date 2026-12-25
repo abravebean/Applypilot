@@ -32,6 +32,37 @@ describe('an iPhone, which says nothing about itself', () => {
     await clean();
   });
 
+  it.skipIf(engine === 'firefox')('starts the download at a tap on the search box, shows the newest matches meanwhile, then what a computer shows', async () => {
+    const { page, requests, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    await page.route('**/data/list-older.js?*', async (r) => (await held, r.continue()));
+    const [asked] = await Promise.all([page.waitForRequest('**/data/list-older.js?*'), page.tap('#q')]);
+    expect(asked.url()).toContain('list-older');
+    expect(await page.locator('#count').textContent()).toContain('newest only');
+    await page.fill('#q', 'engineer');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => page.locator('#count').textContent()).toContain('so far, loading older ones');
+    go();
+    await expect.poll(() => page.locator('#count').textContent()).not.toContain('so far');
+    expect(older(requests)).toBe(1);
+    const rows = (p: typeof page) => p.locator('#rows a[href*="job/?id="]').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).search));
+    const full = await open(browser, '/?q=engineer&sort=rel');
+    await listReady(full.page);
+    expect(await count(page)).toBe(await count(full.page));
+    expect(await rows(page)).toEqual(await rows(full.page));
+    // Clearing it goes back to every job, the older ones too.
+    await page.fill('#q', '');
+    await page.press('#q', 'Enter');
+    await full.page.goto(`${base()}/`);
+    await listReady(full.page);
+    await expect.poll(() => count(page)).toBe(await count(full.page));
+    expect(await rows(page)).toEqual(await rows(full.page));
+    await full.clean();
+    await clean();
+  });
+
   it('with a saved search, gets everything: its count of new jobs must be right', async () => {
     const { page, requests, clean } = await open(browser, '', 'phone');
     await page.addInitScript(() => localStorage.setItem('ap.searches.v1', JSON.stringify([{ name: 'Nurse', query: '?q=nurse&sort=rel', day: '2026-01-01' }])));

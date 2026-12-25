@@ -86,7 +86,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['data', /\bbiostatistic\w*/i],
   ['design', /\bcreative manager\b/i],
   ['hospitality', /(?<!\b(digital|e-?commerce|online|site) )\bmerchandisers?\b/i],
-  ['trades', /\b(pool|route) (cleaning|cleaner|technician)\b|\b(emissions?|smog) (tester|technician|inspector)\b/i],
+  ['trades', /\b(pool|route) (cleaning|cleaner|technician)\b|\b(maryland|pennsylvania|pa|virginia|texas|new york|nys) state inspect(or|ion)\b|\b(emissions?|smog) (tester|technician|inspector)\b/i],
   ['operations', /\b(assistant|floating|traveling|regional|area|hoa|on-?site|(multi|dual)[- ]?site) community managers?\b/i],
   ['it', /\bservers? (room )?administrators?\b/i],
   ['software', /^(?!.*\btest).*\b((platform|infrastructure|cloud) automation engineer|front end (engineer|architect))\b/i],
@@ -616,7 +616,7 @@ const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|r
 const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
 /** "Fully on-site, no remote option available". */
-const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\bthis is not a (?:remote|work[- ]from[- ]home) (?:job|role|position|opportunity)\b|\bat (?:a |our )?physical location and is not a remote (?:job|role|position)\b/i;
+const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
 const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
@@ -678,7 +678,7 @@ const ON_THE_SPOT = /\b(?:cashier|cook|line server|medical assistant|dental assi
 /** "This hybrid role is 40% driving and 60% warehouse work", "a hybrid pay": of such jobs, hybrid mostly means two kinds of work. */
 const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\b)|(?<!\bnot a )\bremote(?:ly)?\b|\bfrom home\b|\btelework\w*|\bvirtual(?:ly)?\b/i;
 
-export const isHandsOn = (title: string, text: string): boolean => HANDS_ON.test(title) && (!NOT_HANDS_ON.test(title) || /\bfield service engineer\b/i.test(title)) && !TEXT_SAYS_REMOTE.test(text);
+export const isHandsOn = (title: string, text: string): boolean => HANDS_ON.test(title) && (!NOT_HANDS_ON.test(title) || /\bfield service engineer\b/i.test(title)) && !TEXT_SAYS_REMOTE.test(text.replace(NOT_THAT, ' '));
 
 /**
  * Painters, drivers and caregivers whose board ticked "remote" (or means "no fixed office"). Nobody paints from home, so
@@ -688,6 +688,22 @@ export function handsOnPlaces(title: string, text: string, locations: string[]):
   if (!isHandsOn(title, text)) return null;
   const towns = locations.filter((l) => !REMOTE_PLACE.test(l));
   return towns.some((l) => statesIn(l).length > 0) ? towns : null;
+}
+
+/** "Location: Remote", "Work Location: Remote (US)" on a line of its own, not "Remote or hybrid", "Remote/Field-based" or "Remote sites". */
+const PLACE_REMOTE = /(?:^|\n|[.•*|] |- )\W{0,4}(?:(?:work|job|position|primary) )?(?:location|workplace(?: type)?|work (?:model|arrangement|setting|type))\s*:\s*(?:(?:fully|100%|u\.?s\.?a?\.?|united states)[ -])?remote\b(?![ -]?(?:sites?|locations?|areas?|camps?|mines?|villages?|friendly|eligible|options?|optional|possib\w*|work possib\w*|opportunit\w*)\b)(?!\s*(?:\/|or\b|and\b|&))(?![^\n]{0,80}\b(?:hybrid|on-?site|in[- ](?:office|person)|field|canada|uk|united kingdom|europe|emea|india|latam|apac)\b)/i;
+const REMOTE_TEAM = /\b(?:we (?:are|['’]re)|we['’]re|as|is|a|an?|our) (?:a |proudly |fully |globally )*(?:fully remote|remote[- ]first|100% remote|all[- ]remote)\b|\bremote[- ]first (?:culture|company|workplace|environment|team|organization|work)\b/i;
+const NATIONWIDE = /^\W*(?:(?:the )?united states(?: of america)?|u\.?s\.?a?\.?|nationwide|north america|(?:eastern|central|mountain|pacific|est|cst|mst|pst)(?: time)?(?: ?zone)?)\W*$/i;
+
+/**
+ * A job its board calls on-site whose own text says "Location: Remote", or whose place is only "United States" at a
+ * company that calls itself remote-first. Never work done with the hands, nor a text that also asks for office days.
+ */
+export function remoteByText(title: string, text: string, locations: readonly string[]): boolean {
+  if (isHandsOn(title, '') || ON_THE_SPOT.test(title) || TITLE_HYBRID.test(title) || /\bon-?site\b|\bin[- ](?:office|person)\b|\binstallation tech|\bwarehouse\b/i.test(title)) return false;
+  if (!PLACE_REMOTE.test(text) && !(locations.length > 0 && locations.every((l) => NATIONWIDE.test(l)) && REMOTE_TEAM.test(text))) return false;
+  if (NO_REMOTE.test(text) || SAYS_ONSITE.test(text) || PLACE_ONSITE.test(text) || SAYS_HYBRID.test(text) || THIS_HYBRID.test(text)) return false;
+  return !OFFICE_DAYS.some((re) => re.test(text)) && !/\bnot (?:fully|100%|entirely|a) remote\b/i.test(text);
 }
 
 /** Short, stable, URL-safe id from a posting's identity (FNV-1a, 2×32 bits, base36). */

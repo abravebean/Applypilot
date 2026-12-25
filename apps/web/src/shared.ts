@@ -153,8 +153,6 @@ const memo = <K, V>(fn: (k: K) => V) => {
 };
 const dayNum = memo((d: string) => (d ? Math.round(Date.parse(`${d}T00:00:00Z`) / DAY) : -1));
 const numDay = memo((n: number) => (n < 0 ? '' : new Date(n * DAY).toISOString().slice(0, 10)));
-/** Newest first, undated ('') last. Plain comparison: yyyy-mm-dd sorts as text, and localeCompare is many times slower. */
-const newestFirst = (a: Job, b: Job) => (a.posted === b.posted ? 0 : a.posted < b.posted ? 1 : -1);
 
 export function encodeIndex(jobs: Job[], day: string): IndexFile {
   const companies: string[] = [];
@@ -395,25 +393,38 @@ export const daysAgo = (posted: string, today: string) => (posted ? Math.max(0, 
 // the "m" of "H&M" begin a word in most listings.
 const joined = (q: string) => (/['’‘&]/.test(q) ? q.replace(/(?<=\p{L})['’‘](?=\p{L})/gu, '').replace(/(?<![\p{L}\p{N}])(\p{L}{1,2})&(?=\p{L}{1,2}(?![\p{L}\p{N}]))/gu, '$1and') : q);
 const words = (q: string) => joined(q.toLowerCase()).split(/[^\p{L}\p{N}+#.]+/u).map((w) => w.replace(/^\.+(?!net$)|\.+$/g, '')).filter((w) => w.length > 0);
+/** Plain English text with no dot, apostrophe or "&", which `words` treats specially. */
+const PLAIN_TEXT = /^[ -%(-\-/-~]*$/;
+/** `words(s).join(' ')`. Most titles are plain text, where one replace does: 300,000 titles took a phone seconds. */
+export const asSaid = (s: string): string => (PLAIN_TEXT.test(s) ? s.toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim() : words(s).join(' '));
 /** "$23/hr" is pay, not the HR department. */
 const HOURLY = /(?:\/|\bper )\s?hrs?\b|\d\s?hrs?\b/gi;
 /**
  * Search text, made once per job and remembered (filtering runs on every keystroke): its words with one space before
  * and after each, the title's first. `title` is where the title ends, `role` where the job's name in it ends.
  */
-const HAY = new WeakMap<Job, { text: string; title: number; role: number }>();
+const HAY = new WeakMap<Job, Hay>();
+interface Hay { text: string; title: number; role: number; /** The company, by its number in COMPANIES. */ who: number; /** The last few search words asked about, and how well the title has each (see `inTitle`). */ asked: string[]; hits: number[] }
 /** Where a title stops naming the job and starts on its team, place or shift: "Medical Assistant - Medina Office". */
 const AFTER_ROLE = /\s[-–—|]\s|[,(|:;]/;
 /** The words of a company or place, each with a space after it: many jobs share one. */
-const spaced = memo((s: string): string => words(s).map((w) => `${w} `).join(''));
-const haystack = (j: Job) => {
+const spaced = memo((s: string): string => `${asSaid(s)} `.trimStart());
+/** Every company of the lists, numbered as met: a search asks each one once whether it is the employer named, not each job. */
+const COMPANIES: string[] = [];
+const companyNo = memo((name: string): number => COMPANIES.push(name) - 1);
+/** The words of each company, by its number. */
+const COMPANY_WORDS: string[] = [];
+const haystack = (j: Job): Hay => {
   let h = HAY.get(j);
   if (h === undefined) {
     // State names too, so "nurse dallas texas" finds "Dallas, TX".
-    const title = ` ${words(j.title.replace(HOURLY, ' ')).join(' ')} `;
-    const role = words((j.title.split(AFTER_ROLE)[0] ?? '').replace(HOURLY, ' ')).join(' ').length + 1;
-    const about = `${spaced(j.company)}${spaced(j.location)}${j.otherPlaces.map(spaced).join('')}${j.states.map((s) => spaced(`${s} ${STATE_NAMES[s] ?? ''}`)).join('')}`;
-    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${about || ' '}` };
+    const read = (s: string) => asSaid(/hr/i.test(s) ? s.replace(HOURLY, ' ') : s);
+    const title = ` ${read(j.title)} `;
+    const cut = j.title.search(AFTER_ROLE);
+    const role = cut < 0 ? title.length - 1 : read(j.title.slice(0, cut)).length + 1;
+    const who = companyNo(j.company);
+    const about = `${(COMPANY_WORDS[who] ??= spaced(j.company))}${spaced(j.location)}${j.otherPlaces.map(spaced).join('')}${j.states.map((s) => spaced(`${s} ${STATE_NAMES[s] ?? ''}`)).join('')}`;
+    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${about || ' '}`, who, asked: [], hits: [] };
     HAY.set(j, h);
   }
   return h;
@@ -423,7 +434,7 @@ const haystack = (j: Job) => {
  * The search text of a stretch of a list as one string, each job's on a line of its own. One look through a long string
  * is many times faster than one through each of 250,000 short ones, which froze a phone for seconds on every search.
  */
-interface Stretch { text: string; starts: Uint32Array }
+interface Stretch { text: string; starts: Uint32Array; /** Each job's company, by number. */ who: Uint32Array }
 const STRETCH = 2_000;
 /** Shorter lists are quick to ask job by job. */
 const LONG_LIST = 5_000;
@@ -441,7 +452,7 @@ export function readyToSearch(jobs: readonly Job[], from = 0): number {
     const text = `${hays.map((h) => h.text).join('\n')}\n`;
     // Each job's own text becomes a piece of the long one, so it isn't kept twice.
     for (const [i, h] of hays.entries()) h.text = text.slice(starts[i], starts[i + 1]! - 1);
-    all[n] = { text, starts };
+    all[n] = { text, starts, who: Uint32Array.from(hays, (h) => h.who) };
   }
   return Math.min(jobs.length, (n + 1) * STRETCH);
 }
@@ -566,6 +577,17 @@ const APART = 0.5;
 const SAID_OTHERWISE = 0.6;
 /** How well a word matches the job's title: 1 as a word of its own in the job's name, 0.8 after it (its team, place or shift), less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
 const inTitle = (j: Job, w: string): number => {
+  // One change to the list asks this of a job up to five times, for its score, its company and its place in the order.
+  const { asked, hits } = haystack(j);
+  const known = asked.indexOf(w);
+  if (known >= 0) return hits[known]!;
+  if (asked.length >= 4) asked.length = hits.length = 0;
+  const hit = readTitle(j, w);
+  asked.push(w);
+  hits.push(hit);
+  return hit;
+};
+const readTitle = (j: Job, w: string): number => {
   const { text, title, role } = haystack(j);
   const from = (s: string) => {
     const i = placeOf(text, w, s);
@@ -625,7 +647,7 @@ export const employerKey = memo((company: string): string => asOne(words(company
 /** A search or a big employer's name, as one word, without "jobs at" and the like. */
 export const nameKey = (text: string): string => asOne(words(text.replace(COMPANY_ENDING, '')).filter((w) => !AROUND_NAME.has(w)));
 /** The search is this job's employer's name, however either is written. */
-const isEmployer = (j: Job, query: Query): boolean => (query.employer !== '' && employerKey(j.company) === query.employer) || (query.public?.(j.company) ?? false);
+const isEmployer = (j: Pick<Job, 'company'>, query: Query): boolean => (query.employer !== '' && employerKey(j.company) === query.employer) || (query.public?.(j.company) ?? false);
 /** "Government jobs", "city jobs", "county jobs": the employer is meant, not a word in the title. */
 const PUBLIC_SEARCH = /^(?:(?:local|state|public)[ -]+)?(government|govt?|public sector|municipal|city|county)(?:[ -]+(?:government[ -]+)?(?:jobs?|work|careers?|employment|positions?))?$/i;
 const CITY = /^(?:the )?(?:city|town|township|village|borough) of (?!.*\b(?:foundation|ymca|church|hope)\b)/i;
@@ -716,7 +738,7 @@ const needlesOf = memo((w: string): Needles => ({
   parts: partsOf(w),
 }));
 /** Marks (1) each job of a stretch that may have the word; jobs it leaves out can't. */
-function markWord({ text, starts }: Stretch, w: string, marks: Uint8Array): Uint8Array {
+function markWord({ text, starts }: Pick<Stretch, 'text' | 'starts'>, w: string, marks: Uint8Array): Uint8Array {
   const { any, parts } = needlesOf(w);
   for (const needle of any) {
     let job = 0;
@@ -745,6 +767,7 @@ export function mayMatch(jobs: readonly Job[], f: Filters): readonly Job[] {
   const query = readQuery(f.q);
   if (!query.words.length) return jobs;
   for (let from = 0; from < jobs.length; ) from = readyToSearch(jobs, from);
+  const employers = Uint8Array.from(COMPANIES, (company) => (isEmployer({ company }, query) ? 1 : 0));
   const left: Job[] = [];
   for (const [n, stretch] of STRETCHES.get(jobs)!.entries()) {
     const size = stretch.starts.length - 1;
@@ -757,8 +780,7 @@ export function mayMatch(jobs: readonly Job[], f: Filters): readonly Job[] {
       }
     }
     for (let i = 0; i < size; i++) {
-      const j = jobs[n * STRETCH + i]!;
-      if (keep[i] || isEmployer(j, query)) left.push(j);
+      if (keep[i] || employers[stretch.who[i]!]) left.push(jobs[n * STRETCH + i]!);
     }
   }
   SIFTED.set(jobs, [{ q: f.q, jobs: left }, ...before.slice(0, 2)]);
@@ -1066,21 +1088,33 @@ export const COMPANY_REPEAT_PENALTY = 0.12;
 /** What a search for an employer by name gives its own jobs: more than all their repeats take away. */
 const EMPLOYER_FIRST = 10_000;
 
-interface Ranked { j: Job; s: number; day: number }
+interface Ranked { j: Job; s: number; day: number; /** The start of the id as a number that sorts the same way. */ tie: number }
 /**
  * Equal jobs in no company's favor: ids are hashes, so this is a fixed shuffle. The boards are read from A to Z, and
  * without it the first page was one kind of company, all starting with "A".
  */
 const shuffled = (a: Job, b: Job) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** Comparing long texts hundreds of thousands of times is most of the wait on a phone: seven letters as one number decide nearly every tie. */
+const idStart = (id: string): number => {
+  let n = 0;
+  let plain = true; // past a letter that doesn't fit, the ids themselves are compared
+  for (let i = 0; i < 7; i++) {
+    const c = plain && i < id.length ? id.charCodeAt(i) : 0;
+    if (c > 126) plain = false;
+    n = n * 128 + Math.min(127, c);
+  }
+  return n;
+};
 /** Highest score first, newest among equals. */
-const highest = (a: Ranked, b: Ranked) => b.s - a.s || b.day - a.day || shuffled(a.j, b.j);
+const highest = (a: Ranked, b: Ranked) => b.s - a.s || b.day - a.day || a.tie - b.tie || shuffled(a.j, b.j);
+const scored = (j: Job, s: number): Ranked => ({ j, s, day: dayNum(j.posted), tie: idStart(j.id) }); // the day as a number: undated is -1, so last
 /** Each score is worked out once and carried with its job. */
 const byScore = (list: readonly Job[], score: (j: Job) => number): Ranked[] =>
   list
-    .map((j) => ({ j, s: score(j), day: dayNum(j.posted) })) // the day as a number: undated is -1, so last
+    .map((j) => scored(j, score(j)))
     .sort(highest);
-/** The usual order takes two sorts, so a long first list can pause between them: rank, then spread. */
-export function rank(jobs: readonly Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Ranked[] {
+/** The usual order: rank, then spread. */
+function rank(jobs: readonly Job[], f: Filters, today: string, matchOf?: (j: Job) => number | undefined): Ranked[] {
   const first = employerFirst(jobs, f);
   return byScore(jobs, (j) => relevance(j, f, today, matchOf?.(j)) + (first?.(j) ? EMPLOYER_FIRST : 0));
 }
@@ -1101,14 +1135,57 @@ function employerFirst(jobs: readonly Job[], f: Filters): ((j: Job) => boolean) 
  * Spreads companies out: each further job from the same company drops a little, so one company with forty fresh
  * postings doesn't fill the first page. Filtering to one company is unaffected (same drop for all).
  */
-export function spread(ranked: Ranked[]): Job[] {
+function spread(ranked: Ranked[]): Job[] {
   const seen = new Map<string, number>();
-  for (const x of ranked) {
-    const n = seen.get(x.j.company) ?? 0;
-    seen.set(x.j.company, n + 1);
-    x.s -= COMPANY_REPEAT_PENALTY * n;
-  }
+  for (const x of ranked) dropRepeat(x, seen);
   return ranked.sort(highest).map((x) => x.j);
+}
+function dropRepeat(x: Ranked, seen: Map<string, number>) {
+  const n = seen.get(x.j.company) ?? 0;
+  seen.set(x.j.company, n + 1);
+  x.s -= COMPANY_REPEAT_PENALTY * n;
+}
+
+/**
+ * `spread(rank(…))` of a whole list with nothing searched, a few thousand jobs between pauses: sorting 300,000 at once
+ * freezes a phone for a second. Jobs with the same score and day are piled first, and each small pile put in order.
+ */
+export function* orderInSteps(jobs: readonly Job[], f: Filters, today: string): Generator<undefined, Job[], undefined> {
+  let ranked: Ranked[] = [];
+  for (let from = 0; from < jobs.length; from += STRETCH) {
+    for (const j of jobs.slice(from, from + STRETCH)) if (matches(j, f, today)) ranked.push(scored(j, relevance(j, f, today)));
+    yield;
+  }
+  ranked = yield* inPiles(ranked);
+  const seen = new Map<string, number>();
+  for (const [i, x] of ranked.entries()) {
+    dropRepeat(x, seen);
+    if (i % STRETCH === 0) yield;
+  }
+  return (yield* inPiles(ranked)).map((x) => x.j);
+}
+/** The same order as sorting by `highest`. */
+function* inPiles(list: Ranked[]): Generator<undefined, Ranked[], undefined> {
+  const piles = new Map<number, Map<number, Ranked[]>>();
+  for (const [i, x] of list.entries()) {
+    let days = piles.get(x.s);
+    if (!days) piles.set(x.s, (days = new Map()));
+    const pile = days.get(x.day);
+    if (pile) pile.push(x);
+    else days.set(x.day, [x]);
+    if (i % STRETCH === 0) yield;
+  }
+  const out: Ranked[] = [];
+  let paused = 0;
+  for (const [, days] of [...piles].sort((a, b) => b[0] - a[0])) {
+    for (const [, pile] of [...days].sort((a, b) => b[0] - a[0])) {
+      for (const x of pile.sort(highest)) out.push(x);
+      if (out.length - paused < STRETCH) continue;
+      paused = out.length;
+      yield;
+    }
+  }
+  return out;
 }
 
 /** 0: the title names the search. 1: its words are in the title in part, the company or the place. 2: only a skill the posting asks for. */
@@ -1137,8 +1214,8 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
     }
     return steps.flat();
   };
-  if (f.sort === 'new') out.sort((a, b) => newestFirst(a, b) || shuffled(a, b));
-  else if (f.sort === 'pay') out.sort((a, b) => yearlyPay(b.pay) - yearlyPay(a.pay) || newestFirst(a, b) || shuffled(a, b));
+  if (f.sort === 'new') out = byScore(out, () => 0).map((x) => x.j);
+  else if (f.sort === 'pay') out = byScore(out, (j) => yearlyPay(j.pay)).map((x) => x.j);
   else if (f.sort === 'match' && matchOf) {
     // Best match: the resume match score alone, newest first among equals.
     out = byScore(out, (j) => matchOf(j) ?? -1).map((x) => x.j);

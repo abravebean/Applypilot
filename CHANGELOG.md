@@ -4,8 +4,12 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Searching on a phone no longer freezes**: matches from the newest jobs show at once, and the page keeps scrolling while the older jobs come in. Going back to all jobs is instant. The results are the same.
 - **One company count everywhere**: the home page, the menu and the Companies page now give the same number, and companies hiring only abroad are counted apart.
 - **On a phone, “newest only. Show all” fits on one line** above Filters and Sort.
+- **Years of experience on 1,000 more jobs**: requirements like "5+ years running events", "minimum 2 years" or "Years: 6 to 10" now count, so the experience filter and your match no longer miss them.
+- **Remote jobs that weren't marked remote**: about 330 jobs whose own text says "Location: Remote" now show under Remote, and jobs that say they are not remote no longer do.
+- **Cleaner job titles**: "Bus Driver 2026" is just "Bus Driver", and last summer's camp jobs are gone.
 - **Letters no longer turn your awards around**: a resume line like "Promoted to shift lead" or "Awarded Employee of the Month" is now quoted. It could come out as "I promoted to shift lead" or "I awarded Employee of the Month".
 - **Long links and job titles stay on the page**: pasting a link into a search box, or picking a saved job with a very long title in the job fit report, no longer pushes the page wider than your screen.
 - **Fill agrees to less for you**: letting a company keep your details for future jobs, or release your information, is now left for you to choose.
