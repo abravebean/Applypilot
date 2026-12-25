@@ -58,6 +58,7 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 
 ## Gotchas
 
+- Site styles use only the color names at the top of `apps/web/static/style.css` (`--surface`, `--ink`, `--accent`…), never a color of their own, or dark mode breaks. New page: add it to the dark list in `apps/web/tests/ui/home-look.test.ts`.
 - Live site: https://applypilot.kevinvtran.dev (Cloudflare in front of the Pages custom domain; repo var `SITE_URL`).
 - The Claude cloud sandbox can't reach job boards, `*.github.io` or the live site (proxy 403). Crawl in Actions; judge the live site
   from the deploy job's log (job counts, stats.json check) or ask Kevin. Chromium for tests is preinstalled; don't `playwright install`.

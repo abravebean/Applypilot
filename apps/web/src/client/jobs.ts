@@ -1,4 +1,5 @@
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
+import { setupDemo } from './demo.ts';
 import { savesData, TOUCH_ONLY, type DeviceHints } from '../saves-data.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
@@ -605,16 +606,17 @@ function pageToUrl() {
 }
 
 // Quick filters under the search box: one tap for the most-used choices.
-const QUICK: Array<{ id: string; label: string; on: () => boolean; toggle: () => void }> = [
+// `more`: shown only while on, because the filter panel has it too and a long row is a wall of buttons.
+const QUICK: Array<{ id: string; label: string; more?: true; on: () => boolean; toggle: () => void }> = [
   { id: 'remote', label: 'Remote', on: () => f.workplaces.includes('remote'), toggle: () => (f.workplaces = f.workplaces.includes('remote') ? f.workplaces.filter((x) => x !== 'remote') : [...f.workplaces, 'remote']) },
   { id: 'quick', label: 'Quick apply', on: () => Boolean(f.quickApply), toggle: () => (f.quickApply = !f.quickApply) },
   { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
   { id: 'noexp', label: 'No experience', on: () => Boolean(f.noExperience), toggle: () => (f.noExperience = !f.noExperience) },
-  { id: 'intern', label: 'Internships', on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
-  { id: 'contract', label: 'Contract / temp', on: () => f.kinds.includes('contract'), toggle: () => (f.kinds = f.kinds.includes('contract') ? f.kinds.filter((x) => x !== 'contract') : [...f.kinds, 'contract']) },
+  { id: 'intern', label: 'Internships', more: true, on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
+  { id: 'contract', label: 'Contract / temp', more: true, on: () => f.kinds.includes('contract'), toggle: () => (f.kinds = f.kinds.includes('contract') ? f.kinds.filter((x) => x !== 'contract') : [...f.kinds, 'contract']) },
   { id: 'fresh', label: 'Last 3 days', on: () => f.posted === '3', toggle: () => (f.posted = f.posted === '3' ? '' : '3') },
-  { id: 'week', label: 'Posted this week', on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
-  { id: 'pay', label: '$80k+', on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
+  { id: 'week', label: 'Posted this week', more: true, on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
+  { id: 'pay', label: '$80k+', more: true, on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
 ];
 /**
  * "New since your last visit", above everything else: how many of the jobs in the list are new, and the first few once
@@ -647,7 +649,7 @@ function renderQuick() {
   const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
   const html =
     '<span class="qchips">' +
-    QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
+    QUICK.filter((q) => !q.more || q.on()).map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
     (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
     '</span>' +
     (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
@@ -1326,7 +1328,7 @@ function renderLeftOff() {
   const byId = new Map(jobs.filter((j) => last.includes(j.id)).map((j) => [j.id, j]));
   const back = last.flatMap((id) => byId.get(id) ?? []).filter((j) => !hiddenJobs.has(j.id) && !hiddenCos.has(j.company) && (tracked[j.id]?.state ?? 'saved') === 'saved').slice(0, 3);
   if (!back.length) return;
-  el.innerHTML = `<h2>Pick up where you left off</h2><ul>${back.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}"><b>${esc(j.title)}</b> <span>${esc(j.company)}</span></a></li>`).join('')}</ul>`;
+  el.innerHTML = `<details><summary>Pick up where you left off <span>${back.length} ${back.length === 1 ? 'job' : 'jobs'}</span></summary><ul>${back.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}"><b>${esc(j.title)}</b> <span>${esc(j.company)}</span></a></li>`).join('')}</ul></details>`;
   el.hidden = false;
 }
 
@@ -1598,6 +1600,21 @@ const guideMe = () => {
 guideBtn.addEventListener('click', guideMe);
 quickStart.addEventListener('click', guideMe);
 
+// One tap under the search box starts a list: remote, entry level, or near a place asked for once.
+document.querySelector('.taps')!.addEventListener('click', (e) => {
+  const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]')?.dataset.tap;
+  const own = e as MouseEvent;
+  if (!tap || own.metaKey || own.ctrlKey || own.shiftKey) return; // a new tab opens the link itself
+  e.preventDefault();
+  showTools();
+  if (tap === 'near') return askState(true);
+  f = tap === 'remote' ? { ...f, workplaces: ['remote'] } : { ...f, levels: ['entry'] };
+  apply(true);
+  countEl.scrollIntoView({ block: 'nearest' });
+  countEl.focus({ preventScroll: true });
+});
+const demoBox = $<HTMLElement>('#show');
+if (demoBox.offsetParent) setupDemo(demoBox, [...document.querySelectorAll<HTMLElement>('.path li')]);
 // "My 5 best jobs today" and "Swipe yes or no" (picks.ts). Both go by the search on the list, or by the resume and its place.
 const pickLine = $<HTMLElement>('#pick-line');
 const picksEl = $<HTMLDialogElement>('#picks');
