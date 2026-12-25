@@ -14,7 +14,7 @@ const count = async (page: Page) => Number((await page.locator('#count strong').
 /** The fixture's list with 100 driving jobs: 50 delivery, 30 bus, 20 truck (senior). */
 async function withDrivers(size: 'desktop' | 'phone' = 'desktop', path = '/?q=driver') {
   const watched = await open(browser, '/about/', size);
-  await watched.page.route('**/data/list.json', async (r) => {
+  await watched.page.route('**/data/list.js?*', async (r) => {
     const file = await (await r.fetch()).json();
     const jobs = decodeIndex(file);
     const wh = jobs.find((j) => j.title === 'Warehouse Associate')!;

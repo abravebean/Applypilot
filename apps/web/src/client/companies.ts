@@ -1,5 +1,6 @@
 // Companies page: the companies with the most jobs are in the page; the rest of the names arrive once someone looks for
 // one or asks for more. Finding happens here, so the site never learns which company was typed.
+import { dataUrl, fetchAgain } from '../data-file.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml } from '../render.ts';
 import { boot } from './local.ts';
 
@@ -15,7 +16,7 @@ const atFirst = said.textContent;
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '');
 let names: Promise<Array<{ company: Company; key: string }>> | null = null;
 const readNames = () =>
-  (names ??= fetch(`${base}data/companies.json`)
+  (names ??= fetchAgain(dataUrl(base, 'data/companies.js'))
     .then((r) => (r.ok ? (r.json() as Promise<Company[]>) : Promise.reject(new Error(String(r.status)))))
     .then((all) => all.map((company) => ({ company, key: plain(company[0]) }))));
 

@@ -3,8 +3,8 @@ import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
-import { askedEarly } from './asked.ts';
-import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, fromPack, inWords, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { readPack } from './asked.ts';
+import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -691,9 +691,7 @@ async function load() {
       root.innerHTML = `<h1>This browser is too old to show jobs</h1><p>Update it, or open this page in another browser.</p>`;
       return;
     }
-    const res = await askedEarly(`${base}${packOf(id)}`);
-    if (!res.ok && res.status !== 404) throw new Error(String(res.status));
-    const job = res.ok ? await fromPack<Detail>(res, id) : null;
+    const job = await readPack<Detail>(base, packOf(id), id);
     if (!job) {
       drawStep(null);
       const t = getTracked()[id];
