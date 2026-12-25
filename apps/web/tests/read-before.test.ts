@@ -44,7 +44,8 @@ describe('what the last build read from each posting', () => {
     const ahead = [raw(1, { postedAt: '2026-12-22', firstSeenIsNew: false })];
     const kept = new Map<string, Line>();
     expect((await toJobs(ahead, DAY, 0, { before: kept }))[0]!.posted).toBe('');
-    expect((await toJobs(ahead, '2026-12-22', 0, { before: kept }))[0]!.posted).toBe('2026-12-22');
+    // The job was already listed on December 1, so that day stands and not the later one its board gives.
+    expect((await toJobs(ahead, '2026-12-22', 0, { before: kept }))[0]!.posted).toBe('2026-12-01');
   });
 
   it('gives the same jobs shared between workers', async () => {

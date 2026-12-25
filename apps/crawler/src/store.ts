@@ -115,11 +115,12 @@ export function isLive(job: IndexedJob, today: string): boolean {
 /**
  * A posted date the site can trust, or null: the board's own date when it's sane (not in the future, not
  * before 2015), else the day the job appeared on a board we were already reading. Never "today" just
- * because this is the first time the index looked.
+ * because this is the first time the index looked. A date after the day the job was first seen is a new date on an old
+ * job (in December 2026 one employer renewed 748 jobs every few days), so the day it was first seen stands.
  */
 export function postedDay(job: IndexedJob, today: string): string | null {
   const p = job.postedAt?.slice(0, 10);
-  if (p && /^\d{4}-\d{2}-\d{2}$/.test(p) && p <= today && p >= '2015-01-01') return p;
+  if (p && /^\d{4}-\d{2}-\d{2}$/.test(p) && p <= today && p >= '2015-01-01') return p > job.firstSeen ? job.firstSeen : p;
   return job.firstSeenIsNew ? job.firstSeen : null;
 }
 

@@ -13,3 +13,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - The first word that matched a rule decided a job's category, and 1,200 were wrong. Compare each title's words with the other categories' words to find them. (#330)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
 - The runner read words that were on the page before the click as its result. Compare with the page before. (#324)
+- A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)

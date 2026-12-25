@@ -660,7 +660,7 @@ for (const j of staticJobs) {
     title: job.title,
     // The same words, headings and lists the page shows: search engines want both to agree, and HTML rather than one block.
     description: j.about,
-    datePosted: j.postedAt,
+    datePosted: job.posted || j.postedAt,
     // The logo is the company's own, from its job board; only said when this site serves it.
     hiringOrganization: { '@type': 'Organization', name: j.company, ...(SITE_URL && job.logo ? { logo: `${SITE_URL}/logos/${job.logo}` } : {}) },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: (job.flags ?? 0) & FLAG.livesThere ? job.states.map((s) => ({ '@type': 'State', name: `${STATE_NAMES[s]}, USA` })) : { '@type': 'Country', name: 'USA' } } : {}),
@@ -678,7 +678,7 @@ for (const j of staticJobs) {
       path: `/j/${job.id}/`,
       image: 'share-job',
       body: `<section class="wrap narrow"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a>${companyPages.has(j.company) ? ` › <a href="${esc(companyLink(j.company))}">${esc(j.company)}</a>` : ''}</nav>
-<h1>${esc(job.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay, job.flags))}` : ''}</p>
+<h1>${esc(job.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(job.posted || j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay, job.flags))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(j.company)}’s site</a></p>
 <h2>About the role</h2><div class="desc">${j.about}</div>
 <p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
@@ -1256,7 +1256,7 @@ if (SITE_URL) {
     {
       pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/phone/', '/browse/', '/states/', '/es/', '/jobs/', '/app/', ...[...starters].filter(([, list]) => list.length).map(([key]) => `/${key}/`), ...help.map((h) => h.path), ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
       companies: now([...companyPages.keys()].map(companyPath)),
-      jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: j.postedAt!.slice(0, 10) > today ? today : j.postedAt!.slice(0, 10) })),
+      jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: jobOf.get(j.id)!.posted || today })),
     },
     today,
   );
