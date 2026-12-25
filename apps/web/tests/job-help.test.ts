@@ -8,7 +8,7 @@ import { FLAG, type Job } from '../src/shared.ts';
 import type { TypicalPay } from '../src/typical-pay.ts';
 
 const typical = (over: Partial<TypicalPay> = {}): TypicalPay => ({ min: 20, max: 25, period: 'hour', companies: 12, where: 'Texas', ...over });
-const pay = (min: number, max = min, period = 'hour') => ({ pay: { min, max, period } as Job['pay'], flags: 0 });
+const pay = (min: number, max = min, period = 'hour') => ({ pay: { min, max, period } as Job['pay'], flags: 0, workplace: 'onsite' as const });
 
 describe('is this pay usual?', () => {
   it('compares the middle of the job’s pay with the usual range, hourly or yearly', () => {
@@ -23,17 +23,22 @@ describe('is this pay usual?', () => {
   it('says nothing with too few companies, no figure, or pay that can’t be compared', () => {
     expect(payCheck(pay(10), typical({ companies: CHECK_COMPANIES - 1 }))).toBeNull();
     expect(payCheck(pay(10), undefined)).toBeNull();
-    expect(payCheck({ pay: null, flags: 0 }, typical())).toBeNull();
+    expect(payCheck({ ...pay(1), pay: null }, typical())).toBeNull();
     expect(payCheck(pay(10, 40), typical())).toBeNull();
     expect(payCheck(pay(300, 400, 'day'), typical())).toBeNull();
     for (const flag of [FLAG.payMost, FLAG.payLeast, FLAG.notAllBase, FLAG.commission]) expect(payCheck({ ...pay(10), flags: flag }, typical())).toBeNull();
   });
 
-  it('says where the figure is from, and that places differ when it is for the whole country', () => {
-    expect(payNote(typical(), 'less', true)).toBe('The middle half of the pay 12 companies in Texas list for this title and level. This job pays less than most of them.');
-    expect(payNote(typical({ where: 'the US' }), 'less', true)).toContain('Pay also differs from place to place.');
-    expect(payNote(typical({ where: 'the US' }), 'less', false)).not.toContain('place to place');
-    expect(payNote(typical(), null, true)).toContain('This job may pay more or less.');
+  it('never holds a job in one place against the whole country, or a range that mixes different jobs', () => {
+    const us = typical({ where: 'the US' });
+    expect(payCheck(pay(16), us)).toBeNull();
+    expect(payCheck({ ...pay(16), workplace: 'remote' }, us)).toBe('less');
+    expect(payCheck(pay(16), typical({ max: 40 }))).toBeNull();
+  });
+
+  it('says where the figure is from', () => {
+    expect(payNote(typical(), 'less')).toBe('The middle half of the pay 12 companies in Texas list for this title and level. This job pays less than most of them.');
+    expect(payNote(typical(), null)).toContain('This job may pay more or less.');
   });
 });
 
@@ -53,7 +58,7 @@ describe('job words', () => {
   });
 
   it('leaves other meanings alone', () => {
-    for (const text of ['A tax-exempt charity', 'You are exempt from travel', 'Earn $1099 a week', 'Per diem of $60 for travel', 'Department of Energy (DOE) labs', 'POSITION', 'W-2 forms and payroll', 'the scrum of the day', 'AP Biology teacher', 'Public trust in science'])
+    for (const text of ['A tax-exempt charity', 'You are exempt from travel', 'Earn $1099 a week', 'Per diem of $60 for travel', 'Department of Energy (DOE) labs', 'POSITION', 'W-2 forms and payroll', 'the scrum of the day', 'AP Biology teacher', 'Public trust in science', 'ERP for OCD', 'EMT/EMR certification', 'AWS EMR', 'PHI is seeking an engineer', '1099 reporting', 'Community-to-Community (C2C)', 'UK security clearance'])
       expect(words(text), text).toEqual([]);
   });
 

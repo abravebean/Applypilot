@@ -502,7 +502,7 @@ function render(d: Detail) {
     ['Level', LEVEL_LABELS[d.level]],
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : [])],
-    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair, d.workplace !== 'remote')]] : []),
+    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair)]] : []),
     ['Posted', postedLabel(d.posted, day)],
     // A row that only says "not stated" tells nothing.
   ].filter(([, v, note]) => v !== 'Not stated' || note);
