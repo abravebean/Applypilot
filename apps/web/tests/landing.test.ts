@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { landingQuery, landings, landingTitle, slug, THEME_SLUGS, themePages } from '../src/landing.ts';
-import { filtersFromQuery, matches, type Job } from '../src/shared.ts';
+import { FLAG, filtersFromQuery, matches, type Job } from '../src/shared.ts';
 
 let n = 0;
 const job = (title: string, place: string, extra: Partial<Job> = {}): Job => ({
@@ -80,6 +80,13 @@ describe('landing pages', () => {
       const f = filtersFromQuery(landingQuery(l));
       expect(some.filter((j) => matches(j, f, '2026-12-23')).length, l.path).toBe(l.jobs.length);
     }
+  });
+
+  it('a night shift page goes by the hours the posting states, like its filter', () => {
+    const some = Array.from({ length: 12 }, () => job('Baker', 'Dallas, TX', { flags: FLAG.nights }));
+    const page = themePages(some, '2026-12-23').find((l) => l.path === '/jobs/night-shift/')!;
+    expect(page.jobs).toHaveLength(12);
+    expect(landingQuery(page)).toContain('shift=night');
   });
 
   it('every popular search keeps all its titles in its link', () => {

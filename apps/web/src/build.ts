@@ -543,7 +543,6 @@ const jobsPage = page({
   scripts: ['assets/jobs.js'],
 });
 writeFileSync(join(out, 'index.html'), jobsPage);
-write('jobs', jobsPage);
 
 write(
   'job',
