@@ -160,10 +160,16 @@ const indexed = postings.filter((j) => !twice.has(j.id));
 const read = asShown.filter((j) => !twice.has(j.id));
 for (const [j, field] of fieldByEmployer(read.filter((x) => x.company !== NO_NAME), FLAG.unnamed)) j.field = field;
 for (const [j, field] of fieldBySkills(read)) j.field = field;
+// Jobs on a job system that is down right now can't be applied to: they leave every list, and their own pages say so.
+const down = new Set(await store.readDown());
+const isDown = (id: string) => down.has(boardOf(id).split(':')[0]!);
+const open = down.size ? read.filter((j) => !isDown(j.id)) : read;
+const downHosts = down.size ? [...new Set(read.filter((j) => isDown(j.id)).map((j) => URL.parse(postingOf.get(j.id)!.url)?.host ?? ''))].filter(Boolean) : [];
+if (down.size) console.log(`down right now: ${[...down].join(', ')}; ${read.length - open.length} jobs left out of the lists`);
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
-const newest = newestDays(read.filter((j) => j.country !== 'intl'), today);
-const jobs = [...read.filter((j) => isNewest(j, today, newest)), ...read.filter((j) => !isNewest(j, today, newest))];
-const jobOf = new Map(jobs.map((j) => [j.id, j]));
+const newest = newestDays(open.filter((j) => j.country !== 'intl'), today);
+const jobs = [...open.filter((j) => isNewest(j, today, newest)), ...open.filter((j) => !isNewest(j, today, newest))];
+const jobOf = new Map(read.map((j) => [j.id, j]));
 const usedLogos = new Set<string>();
 // Company logos saved by scripts/fetch-logos.ts from each company's own job board, served from this site.
 {
@@ -238,7 +244,7 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const typical = typicalOf(job);
   // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
-  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl'), url: j.url, ...(form ? { form } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl'), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
 {
@@ -957,7 +963,7 @@ write(
     noindex: true,
     scripts: ['assets/saved.js'],
     body: `<section class="wrap"><h1>My jobs</h1><p class="lede">See what you applied to and when to follow up. Kept only in this browser. <a href="${BASE}answers/">My answers</a></p><div id="saved-root"><p class="muted">Loading…</p></div></section>
-<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(downHosts.length ? { down: downHosts } : {}) })}</script>`,
   }),
 );
 

@@ -81,6 +81,15 @@ export class FileStore implements StateStore {
     }
   }
 
+  /** Job systems that answered every board with an error just before this build (systems.ts). */
+  async readDown(): Promise<string[]> {
+    try {
+      return JSON.parse(await readFile(join(this.dir, 'down.json'), 'utf8')) as string[];
+    } catch {
+      return [];
+    }
+  }
+
   async writeLinks(links: LinkStates) {
     await writeAtomic(join(this.dir, 'links.json'), JSON.stringify(links));
   }
