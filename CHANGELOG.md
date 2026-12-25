@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fill agrees to less for you**: letting a company keep your details for future jobs, or release your information, is now left for you to choose.
 - **A cover letter that reads like one**: it says who you are, tells the two things on your resume that matter most for the job, and names your skills the posting asks for. It used to be two copied bullets. Everything in it still comes from your resume.
 - **Job titles said plainly in your letter**: "Forklift Operator" at "Acme", not "1st Shift Forklift Operator PT - 6037" at "Acme, Inc. Careers Page".
 - **Better tailored resumes**: lines are no longer left off when the page has room, short resumes are set larger, and an objective written for another kind of job stays off.

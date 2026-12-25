@@ -19,7 +19,7 @@ const setup = {
     education: [],
   },
   targets: { titles: ['Registered Nurse'], nearbyCities: [], remoteUs: false, industries: [] },
-  answers: { authorizedToWorkInUs: true, requiresSponsorship: false, noticeWeeks: 2, willingToRelocate: false, arrangements: ['onsite'], over18: true },
+  answers: { authorizedToWorkInUs: true, requiresSponsorship: false, noticeWeeks: 2, willingToRelocate: false, arrangements: ['onsite'], over18: true, consentDataProcessing: true },
   authorization: null,
 } as unknown as PersonSetup;
 const ctx: AnswerContext = { config: configFromSetup(setup), resumePath: '/tmp/r.pdf', source: 'greenhouse' };
@@ -63,5 +63,15 @@ describe('wrong answers seen on real forms', () => {
     expect(said(text('Last Name, First Name'))).toBe('Example, Ana');
     expect(said(text('Surname'))).toBe('Example');
     expect(said(text('Last name'))).toBe('Example');
+  });
+  it('agrees to data use for this application only, never for later jobs or a release of information', () => {
+    const forThis = 'I provide Oakline with explicit consent to process my personal data for the purpose of conducting a recruitment process for the position I am applying for.';
+    const forLater = 'I provide Oakline with explicit consent to process my personal data for the purpose of conducting recruitment processes for future vacancies.';
+    const release = 'Electronic Signature: By choosing "I Accept", I hereby authorize and consent to the release of my personal information.';
+    expect(said(yesNo(forThis))).toBe('Yes');
+    expect(said(yesNo(forLater))).toBe('unknown');
+    expect(said(yesNo('I agree that you may keep my personal data in your talent pool'))).toBe('unknown');
+    expect(said(answerField({ label: release, type: 'select', required: true, options: ['I Accept', 'I Decline'] }, ctx))).toBe('unknown');
+    expect(said(answerField({ label: forLater, type: 'checkbox', required: false }, ctx))).toBe('skip');
   });
 });

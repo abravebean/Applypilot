@@ -736,6 +736,10 @@ const RULES: Rule[] = [
     // the salary range?" are questions about the job, and go to the person.
     test: /^(?=.*\b(privacy|personal (data|information)|data protection|data processing|terms (and|&) conditions|terms of (service|use)|arbitration|gdpr|ccpa|candidate (privacy|data))\b).*\b(consent|agree|acknowledge|understand|accept|confirm|permission|read)/i,
     answer: (f, c) => {
+      // Their opt-in covers this application: not later jobs, a talent pool, or a release of information.
+      if (/\b(future|other|upcoming) (\w+ )?(vacanc|opportunit|job|position|opening|role|recruitment)|talent (pool|community|network|bank)|\bauthori[sz]e\b.{0,60}\breleas|\brelease of\b/i.test(f.label)) {
+        return f.required ? { kind: 'unknown', reason: 'agrees to more than this application: your choice', key: 'consent' } : { kind: 'skip', reason: 'optional consent left unticked', key: 'consent' };
+      }
       if (answersOf(c.config).consent?.data_processing !== true) {
         return f.required
           ? { kind: 'unknown', reason: 'consent box: set consent.data_processing: true in answers.yaml to allow', key: 'consent' }
