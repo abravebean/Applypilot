@@ -4,11 +4,14 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Letters no longer turn your awards around**: a resume line like "Promoted to shift lead" or "Awarded Employee of the Month" is now quoted. It could come out as "I promoted to shift lead" or "I awarded Employee of the Month".
 - **Long links and job titles stay on the page**: pasting a link into a search box, or picking a saved job with a very long title in the job fit report, no longer pushes the page wider than your screen.
 - **Fill agrees to less for you**: letting a company keep your details for future jobs, or release your information, is now left for you to choose.
 - **A cover letter that reads like one**: it says who you are, tells the two things on your resume that matter most for the job, and names your skills the posting asks for. It used to be two copied bullets. Everything in it still comes from your resume.
 - **Job titles said plainly in your letter**: "Forklift Operator" at "Acme", not "1st Shift Forklift Operator PT - 6037" at "Acme, Inc. Careers Page".
 - **Better tailored resumes**: lines are no longer left off when the page has room, short resumes are set larger, and an objective written for another kind of job stays off.
+- **Full-time or part-time as the posting says it**: about 1,600 jobs now follow their own text ("Job type: full-time or part-time") where the employer's job board had only a default.
+- **700 more jobs in the right category**: medical science liaisons under Science, nursing instructors under Education, budget analysts under Finance, tire and door technicians under Trades.
 - **New filters**: no degree needed, will train, nights, weekends, hiring right away, and applications that take 5 minutes or less. Each shows only jobs whose posting says so, with how many there are. You can type them too: "night shift warehouse", "paid training".
 - **Remote jobs you can do from your state**: pick your state and remote jobs that are only for people elsewhere leave the list.
 - **Hide companies you don't like**: type a name under "More filters", or use the button on a company's page. Show them again any time.

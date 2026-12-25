@@ -54,6 +54,13 @@ export function saidCompany(company: string): string {
 
 /** Words that end like a past-tense verb and describe a thing or a person instead. */
 const NOT_DONE = /^(?:experienced|skilled|certified|licensed|detailed|dedicated|advanced|motivated|required|based|registered|qualified|accomplished|seasoned|talented|related|limited|\w*eed|\w*[- ]\w*)$/i;
+/** Said of the person whatever follows: "Awarded Employee of the Month", "Named top seller". "I awarded" would turn it around. */
+const DONE_TO_THEM = /^(?:awarded|named|nominated|honou?red|rated|voted|elected|entrusted|tasked|employed|commended|credited)$/i;
+/** Said of the person before these: "Promoted to lead", "Hired as a cook". "Promoted products" and "Hired staff" are their own doing. */
+const DONE_BEFORE = /^(?:promoted|hired|recruited|appointed|selected|recogni[sz]ed|assigned|invited|trusted|asked|praised|transferred|considered)$/i;
+const DONE_AFTER = /^(?:to|as|for|from|among|amongst|within|into|with|in|at|after|through|out|over|because|internally|once|twice|again)$/i;
+const TIMES = /^times\b/i;
+const doneToThem = (verb: string, next: string, then: string) => DONE_TO_THEM.test(verb) || (DONE_BEFORE.test(verb) && (DONE_AFTER.test(next) || TIMES.test(then)));
 const PAST = /^(?:\w{2,}ed|led|built|ran|wrote|made|kept|took|taught|sold|won|grew|drove|oversaw|began|brought|cut|set|troubleshot|held|gave|met|spoke|found|dealt|put|sent|spent|did|got|rang|rebuilt|rewrote|undertook)$/i;
 /** The line is told of now ("Answer 60 calls a day"), which is untrue of a job that has ended. */
 export const saidOfNow = (line: string) => !line.split(' ').slice(0, 2).some((w) => PAST.test(w) || /^read$/i.test(w));
@@ -68,7 +75,7 @@ const pair = (word: string, next: string, then: string) => /^and$/i.test(next) &
 /** Before a word in the plural these few are always verbs: "Read blueprints", "Move pallets". "Order forms" and "Test cases" are things. */
 const WITH_PLURAL = /^(?:read|move|train|scan|pack|help|clean|own|launch|close)$/i;
 /** "Lead cook", "Support staff", "Order entry", "Design of": a thing or a person, whatever the lines around it say. */
-const THING_AFTER = /^(?:of|entry|staff|desk|work|\w*(?:er|or|ist|ian|ant|cook|nurse|tech)s?)$/i;
+const THING_AFTER = /^(?:of|entry|staff|desk|work|improvements?|management|automation|\w*(?:er|or|ist|ian|ant|cook|nurse|tech)s?)$/i;
 const isVerb = (word: string, next: string, then: string, amongVerbs: boolean) =>
   (amongVerbs && NOW_OR_THING.test(word) && !!next && !THING_AFTER.test(next)) ||
   // "Support for 40 users", "Work on time", "Report in Excel" can be things; "Care for 4 patients" and "Work with nurses" can't.
@@ -86,7 +93,7 @@ export function firstPerson(line: string, amongVerbs = false): string | null {
   const then = (adverb ? fourth : third).replace(/,$/, '');
   const after = adverb ? fifth : fourth;
   // "Trained by the lead": done to them, so "I trained by" would be wrong.
-  if (/^by$/i.test(next)) return null;
+  if (/^by$/i.test(next) || doneToThem(verb, next, then)) return null;
   if (!/^[a-z]+(?:-[a-z]+)?$/i.test(verb) || NOT_DONE.test(verb.replace(/^e-file$/i, 'file')) || !isVerb(verb, next, /^of$/i.test(after) || !after ? '' : then, amongVerbs)) return null;
   // "LED lighting" and other names in capitals are no verb.
   if (first.length > 1 && first === first.toUpperCase()) return null;

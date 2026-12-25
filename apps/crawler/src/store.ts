@@ -3,6 +3,7 @@ import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StateStore } from './crawl.ts';
+import { withoutWrongType } from '@applypilot/core/discovery/job-type.ts';
 import { postingText } from './readable.ts';
 import { inThreads } from './threads.ts';
 import type { RobotsCacheEntry } from './robots.ts';
@@ -126,7 +127,7 @@ function sorted(jobs: Iterable<IndexedJob>, today: string): Sorted {
   const old: OldJob[] = [];
   for (const j of jobs) {
     // Texts saved before a rule for them was written are cleaned here too.
-    if (isLive(j, today)) live.push({ ...j, description: postingText(j.description) });
+    if (isLive(j, today)) live.push({ ...j, description: withoutWrongType(j.title, j.workType, postingText(j.description)) });
     else if (isOld(j, today)) old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
   }
   return { live, old };
