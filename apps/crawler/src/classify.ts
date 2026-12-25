@@ -247,6 +247,7 @@ const PLAIN_RULES: Array<[Field, RegExp]> = [
 
 /** What was still under Other in the longer Dec 24 2026 crawl. */
 const REST_RULES: Array<[Field, RegExp]> = [
+  ['operations', /^\W*(?:entry[- ]level )?management trainee\b/i],
   ['hospitality', /\b(?:wait help|hooters girl|gas station|arcade|front service|pawnbrokers?|spa manager)\b/i],
   ['healthcare', /\b(?:release of information|mobile crisis|supported living|mstc)\b/i],
   ['finance', /\b(?:foreclosure|cash posting)\b/i],
@@ -377,6 +378,17 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['finance', /\b(investment|equity|credit) (research|risk) (analyst|associate)\b/i],
   ['trades', /\b(general production|manufacturing|assembly|warehouse) (team|crew) member|\b(custodian|custodial|janitor\w*)\b(?!.*\b(teacher|instructor|sales|account)\b)/i],
   ['sales', /\brevenue\b.*\bbdr\b|\bmanager,? account development\b/i],
+  // Seen on the first rows of everyday searches: one job under two or three categories, by the word that followed.
+  ['security', /\bcyber ?security analysts?\b/i],
+  ['it', /^(?!.*\b(?:customer|client|patient|hr|human resources|sales|instructor|trainer|cyber|security|receptionist|store|retail|dealership)\b)(?:.*\b(?:help ?desk|desk ?side support|desktop support)\b|.*\bservice desk (?:\w+ )?(?:analyst|engineer|technician|tech|specialist|support|lead|manager|intern)\b|.*\bIT service desk\b)/i],
+  ['trades', /\b(?:mechanical|structural|steel|pipe|ship|instrument|sprinkler|steam)\b[^,|]{0,20}\bfitters?\b|^\W*fitters?\b(?!.*\b(?:tailor|bra|bridal|shoe|orthotic|mastectomy)\b)/i],
+  ['trades', /^(?!.*\b(?:instructor|teacher|trainer|training|manager|engineer\w*|sales|software|sap|reliability|intern\w*|it|network)\b).*\bmaintenance\b[^,|]{0,30}\btech(?:nician)?s?\b/i],
+  ['engineering', /\bmaintenance engineering manager\b|\bfacilities engineering manager\b/i],
+  ['admin', /^(?!.*\b(?:hotel|motel|inn|resort|suites?|salon|spa|fitness|gym|club|restaurant|cashier|security|sales|customer|patient|veterinary|animal|clinic\w*|medical|health\w*|dental|\w*dont\w*|pediatric\w*|therapy|derm\w*|wellness|chiropractic|massage|optometr\w*)\b).*\b(?:front desk receptionist|switchboard operator|front desk operator)\b/i],
+  ['trades', /^(?!.*\b(?:sales\w*|software|engineer\w*|buyer|purchas\w*|procurement|inspector|quality|pricing|product|e-?commerce|planner|support|design\w*|3d|accounts?|accounting|finance)\b).*\bparts\b.*\b(?:associates?|advisor|adviser|counter\w*|manager|consultant|stocker|room|runner)\b/i],
+  ['healthcare', /\b(?:mri|ct|x-?ray|ultrasound|radiolog\w*|cath lab|nuclear medicine)\b.*\btechnologists?\b/i],
+  ['trades', /\bconductor trainee\b|^\W*machine trainee\b/i],
+  ['people', /^(?!.*\b(?:software|etl|java|sql)\b).*\bjob developers?\b/i],
 ];
 
 /** Job function: the core role decides first ("Product Designer, Analytics" is design), then the whole title. */
@@ -565,7 +577,7 @@ const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|r
 const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
 /** "Fully on-site, no remote option available". */
-const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\bthis is not a (?:remote|work[- ]from[- ]home) (?:job|role|position|opportunity)\b/i;
+const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\bthis is not a (?:remote|work[- ]from[- ]home) (?:job|role|position|opportunity)\b|\bat (?:a |our )?physical location and is not a remote (?:job|role|position)\b/i;
 const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
@@ -600,6 +612,8 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (/^\s*on-?site\s*[-–—:|]\s/i.test(title)) return 'onsite';
   // "(Remote/Hybrid)" offers both: what the board says stands.
   if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
+  // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
+  if (workplace === 'hybrid' && (isHandsOn(title, text) || (ON_THE_SPOT.test(title) && !NOT_HANDS_ON.test(title))) && !SOME_FROM_HOME.test(text)) return 'onsite';
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
@@ -615,11 +629,15 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
 
 /** Work done with the hands, where the customer, the building or the truck is. */
 const HANDS_ON =
-  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?) driver|driver[-/ ]warehouse|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|(?:cdl|heavy haul|class [ab])\b[^,|]{0,30}\bdriver|driver\b[^,|]{0,6}\bclass [ab]|certified nurs(?:ing|e) assistant|cna|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health)s?\b/i;
+  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?|over the road|otr|wholesale milk|shuttle|dump truck) driver|driver[-/ ]warehouse|driver\W{1,3}transporter|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|(?:cdl|heavy haul|class [ab])\b[^,|]{0,30}\bdriver|driver\b[^,|]{0,6}\bclass [ab]|certified nurs(?:ing|e) assistant|cna|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health)s?\b/i;
 /** A title that names such work to coach, sell to, hire or manage the people who do it. */
 const NOT_HANDS_ON = /\b(?:coach|recruiter|recruiting|manager|director|growth|sales|coordinator|scheduler|dispatch\w*|trainer|instructor|support (?:specialist|associate|representative)|engineer(?! (?:i|ii|iii)\b)|analyst|consultant|outreach|administrator|remote|virtual|tele\w*|online|from home|wfh)\b/i;
-const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;
+const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|(?<!\bnot an? )\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;
 const REMOTE_PLACE = /\bremote\b/i;
+/** Jobs done where the customers, patients or machines are, which some boards call hybrid. */
+const ON_THE_SPOT = /\b(?:cashier|cook|line server|medical assistant|dental assistant|surgical technologist|sterile processing technician|machinist|machine operator|assembler|stocker|crew member|security guard|lifeguard|patient care technician|drivers?(?! (?:development|software|engineer\w*|metrics|performance|hiring|support|platform)))\b/i;
+/** "This hybrid role is 40% driving and 60% warehouse work", "a hybrid pay": of such jobs, hybrid mostly means two kinds of work. */
+const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\b)|(?<!\bnot a )\bremote(?:ly)?\b|\bfrom home\b|\btelework\w*|\bvirtual(?:ly)?\b/i;
 
 export const isHandsOn = (title: string, text: string): boolean => HANDS_ON.test(title) && (!NOT_HANDS_ON.test(title) || /\bfield service engineer\b/i.test(title)) && !TEXT_SAYS_REMOTE.test(text);
 

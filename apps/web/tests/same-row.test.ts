@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { repostedElsewhere, sameRows } from '../src/same-row.ts';
+import { brandCopies, repostedElsewhere, sameRows } from '../src/same-row.ts';
 import { FLAG, type Job } from '../src/shared.ts';
 
 const TEXT = 'You will plan projects and keep clients informed. '.repeat(10);
@@ -57,5 +57,28 @@ describe('a copy of an employer\u2019s own posting on a job site that hides its 
       job('named', { company: 'Beta', title: 'Business Systems Analyst III', pay: range }),
     ];
     expect([...repostedElsewhere(jobs)]).toEqual(['copy']);
+  });
+});
+
+describe('a brand\u2019s job on its group\u2019s board too', () => {
+  const words = 'Install and repair overhead doors for homeowners across the valley, keep the truck stocked, explain each repair before starting, and leave every garage cleaner than you found it. We provide training, tools, uniforms, paid holidays, health insurance after sixty days and a schedule posted two weeks ahead so evenings stay yours.';
+  const out = (texts: Record<string, string>, companies: Record<string, string>, more: Partial<Job> = {}, boards = (id: string) => id) =>
+    [...brandCopies(Object.keys(texts).map((id) => job(id, { company: companies[id]!, title: 'Garage Door Technician', ...(id === 'b' ? more : {}) })), (id) => texts[id]!, boards)];
+  const both = { a: `Valley Doors is part of Door Group. ${words}`, b: `Valley Doors is part of Door Group. ${words}` };
+  it('keeps the employer both texts name first', () => {
+    expect(out(both, { a: 'Door Group', b: 'Valley Doors' })).toEqual(['a']);
+    expect(out(both, { a: 'Valley Doors', b: 'Door Group' })).toEqual(['b']);
+  });
+  it('"Norm" and "Norm Law" in one spot: the longer name is meant', () => {
+    const t = `Norm Law is a new firm. ${words}`;
+    expect(out({ a: t, b: t }, { a: 'Norm', b: 'Norm Law' })).toEqual(['a']);
+  });
+  it('two employers that share a text, another pay, another text or one board keep a job each', () => {
+    expect(out({ a: `At Casey BMW you learn. ${words}`, b: `At Casey Kia you learn. ${words}` }, { a: 'Casey BMW', b: 'Casey Kia' })).toEqual([]);
+    expect(out({ a: words, b: words }, { a: 'Oak Care Center', b: 'Elm Care Center' })).toEqual([]);
+    expect(out(both, { a: 'Door Group', b: 'Valley Doors' }, { pay: { min: 20, max: 25, period: 'hour' } })).toEqual([]);
+    expect(out(both, { a: 'Door Group', b: 'Valley Doors' }, { location: 'Reno, NV' })).toEqual([]);
+    expect(out({ ...both, b: `Valley Doors is part of Door Group. ${words.split(' ').reverse().slice(0, 20).join(' ')} ${'Answer phones, book visits, greet walk-in customers, handle invoices, order parts and close the register nightly. '.repeat(3)}` }, { a: 'Door Group', b: 'Valley Doors' })).toEqual([]);
+    expect(out(both, { a: 'Door Group', b: 'Valley Doors' }, {}, () => 'one')).toEqual([]);
   });
 });

@@ -161,6 +161,26 @@ describe('where the work is done, settled by the title or a plain sentence', () 
   it.each(T)('%s: %s (%s) → %s', (title, text, was, is) => expect(settleWorkplace(title, text, was)).toBe(is));
 });
 
+describe('drivers and cashiers a board calls hybrid', () => {
+  it('are on-site unless the posting speaks of work from home', () => {
+    expect(settleWorkplace('CDL Truck Driver - Residential', '', 'hybrid')).toBe('onsite');
+    expect(settleWorkplace('Commercial Electrician', 'You wire new buildings.', 'hybrid')).toBe('onsite');
+    expect(settleWorkplace('Cashier I', 'You run a register in the cafeteria.', 'hybrid')).toBe('onsite');
+    expect(settleWorkplace('Medical Assistant', 'Two days a week are virtual visits.', 'hybrid')).toBe('hybrid');
+    expect(settleWorkplace('Driver Performance Specialist', 'Hybrid: Indianapolis and weekend events.', 'hybrid')).toBe('hybrid');
+    expect(settleWorkplace('Truck Driver Recruiter', '', 'hybrid')).toBe('hybrid');
+    expect(settleWorkplace('Registered Nurse', '', 'hybrid')).toBe('hybrid');
+    expect(settleWorkplace('Lead IC, Driver Development', '', 'hybrid')).toBe('hybrid');
+  });
+  it('"this hybrid position" on a driver means two kinds of work', () => {
+    expect(settleWorkplace('CDL Driver Class A', 'This hybrid position involves 40% driving and 60% warehouse work.', 'hybrid')).toBe('onsite');
+    expect(settleWorkplace('Warehouse Associate', 'THIS IS NOT A REMOTE POSITION', 'hybrid')).toBe('onsite');
+    expect(settleWorkplace('Dental Assistant', 'A hybrid schedule: Mondays are from home.', 'hybrid')).toBe('hybrid');
+  });
+  it('"based at physical location and is not a remote position" is on-site', () =>
+    expect(settleWorkplace('Diesel Mechanic', 'This position will be based at physical location and is not a remote position.', 'remote')).toBe('onsite'));
+});
+
 describe('locations as boards write them', () => {
   it.each(PLACES)('%s → %s (%s)', (place, states, country) => {
     expect(statesIn(place).join(' ')).toBe(states);

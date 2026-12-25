@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One job, one row**: about 150 jobs that a group and its brand had both posted ("Guild Garage Group" and "Gator Garage Doors") now show once, under the employer the posting names.
+- **"Hybrid" only when it is**: truck drivers, electricians, cashiers and behavior technicians a job board called hybrid are on-site now. "This hybrid position is 40% driving and 60% warehouse work" means two kinds of work, not work from home.
+- **Help desk jobs are all under IT**, cybersecurity analysts under Security, fitters and maintenance technicians under Trades, and front desk receptionists with the other receptionists (about 480 jobs moved).
+- **Two states read as two states** ("Georgia, North Carolina" no longer looks like a town called Georgia), and "$53,395 Min to $80,093 Max" shows as a range.
 - **Jobs in the right category**: a "Staff Engineer" who writes software is under Software, IT support and cybersecurity engineers are under IT and Security, and resident assistants, ER technicians, restaurant general managers and law firm case managers are where people look for them.
 - **Truer "entry level"**: "Physician Associate", "Associate General Manager" and journeyman jobs no longer count as first jobs, and "24 months of experience" or "3+ YOE" is read as years.
 - **The right town**: about 400 jobs whose title names a town ("Security Officer - Jackson, MS") now show that town, not the head office's, and a town listed in the wrong state (Bowling Green in Texas) is put right.
@@ -14,7 +18,6 @@ What changed for people using ApplyPilot, newest first.
 - **Many more resume layouts read right**: tried with 24 made-up people in 18 Word and PDF designs. Side columns, icons, dates set off to one side, "2021-03" dates and wrapped lines now give the right jobs, employers and dates. Two files that failed with "couldn't be read" now open.
 - **Fewer wrong matches**: truck drivers no longer see "Truck Driver Recruiter" first, a paralegal is told lawyer jobs need a law license, and driving, caregiving and repair jobs a company calls "remote" show in their own town.
 - **Store and lab workers get their own jobs**: a store manager no longer sees business sales jobs as a match, nor a lab postdoc policy fellowships.
-- **Workday's “My Experience” page**: Fill now presses Add and fills Education, Certifications and Websites, and picks your skills from Workday's list. It picks only what your resume or setup says, by the same name; the rest is listed for you. Languages stay yours to add. A resume already on the page is kept, not attached twice.
 - **Fill keeps your phone number right**: on some forms (Recruitee) the box read the first digits of "303-555-0188" as a foreign country code and turned it into another number, and Fill showed it as done. Fill now writes +1 in front there, and if the box still changes the number it leaves it to you. A cover letter box is also no longer shown as "filled by the page" when only your resume is attached, and a "how did you hear" list of checkboxes is one question instead of one per box (Breezy).
 - **Easier on a phone**: buttons, filter chips and skills are tall enough to press with a thumb, typing no longer makes an iPhone zoom in, and the header takes less room as you scroll.
 - **Nothing found? One tap out**: a search with no jobs now shows which filter to take off and how many jobs that brings back.

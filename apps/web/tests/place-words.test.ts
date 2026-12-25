@@ -154,3 +154,21 @@ describe('a town and what the employer calls the spot', () => {
     expect(countryOf(['New England Quarter, Brighton and Hove, United Kingdom'])).toBe('intl');
   });
 });
+
+describe('two states, and a state written twice', () => {
+  it('"Georgia, North Carolina" is two states, "Nevada, Missouri" a town', () => {
+    expect(placesIn('Georgia, North Carolina')).toEqual(['Georgia', 'North Carolina']);
+    expect(placesIn('New York, New Jersey, United States')).toEqual(['New York', 'New Jersey']);
+    expect(placesIn('Nevada, Missouri')).toEqual(['Nevada, Missouri']);
+    expect(placesIn('Indiana, PA')).toEqual(['Indiana, PA']);
+    expect(placesIn('Washington, District of Columbia')).toEqual(['Washington, DC']);
+  });
+  it('"Katy TX, TX" is Katy, TX', () => {
+    expect(placesIn('Katy TX, TX')).toEqual(['Katy, TX']);
+    expect(placesIn('Los Angeles CA, California, United States')).toEqual(['Los Angeles, California, United States']);
+    expect(placesIn('San jose, CA')).toEqual(['San Jose, CA']);
+    expect(placesIn('Connecticut CT, CT')).toEqual(['Connecticut']);
+    expect(placesIn('Eastern PA, PA')).toEqual(['Eastern PA, PA']);
+    expect(placesIn('D.C., Washington, United States')).toEqual(['Washington, DC']);
+  });
+});
