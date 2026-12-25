@@ -332,7 +332,7 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/');
     expect(await listReady(page)).toBe(110);
     await page.selectOption('#region', 'any');
-    expect(await listReady(page)).toBe(111);
+    await expect.poll(() => listReady(page)).toBe(111); // their file is asked for only now; the page is "ready" all along
     expect(query(page).get('region')).toBe('any');
     await clean();
   });
@@ -527,11 +527,11 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/', 'phone');
     await listReady(page);
     const row = page.locator('.qchips');
-    await page.locator('[data-quick="pay"]').scrollIntoViewIfNeeded();
+    await page.locator('[data-quick="fresh"]').scrollIntoViewIfNeeded();
     const at = await row.evaluate((e) => e.scrollLeft);
     expect(at).toBeGreaterThan(50);
-    await page.locator('[data-quick="pay"]').click();
-    await expect.poll(() => page.locator('[data-quick="pay"]').getAttribute('aria-pressed')).toBe('true');
+    await page.locator('[data-quick="fresh"]').click();
+    await expect.poll(() => page.locator('[data-quick="fresh"]').getAttribute('aria-pressed')).toBe('true');
     expect(Math.abs((await row.evaluate((e) => e.scrollLeft)) - at)).toBeLessThan(5);
     await clean();
   });

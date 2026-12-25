@@ -19,7 +19,7 @@ describe('simple home page', () => {
       const { page, clean } = await open(browser, '/', size, plain);
       await listReady(page);
       expect(await page.locator('main input:visible').count()).toBe(1);
-      expect(await page.getByRole('link', { name: 'Add my resume' }).filter({ visible: true }).count()).toBe(2); // the button, and the footer's link
+      expect(await page.getByRole('link', { name: 'Add my resume' }).filter({ visible: true }).count()).toBe(1);
       for (const sel of ['.filters', '[data-quick=remote]', '#region', '#state-pick', '#left-off']) expect(await shown(page, sel), sel).toBe(false);
       expect(await shown(page, '.row-link')).toBe(true);
       expect(await overflowsX(page)).toBe(false);
@@ -164,6 +164,9 @@ describe('pick up where you left off', () => {
     expect(back).toEqual([ids[2], ids[1], ids[0]]);
     expect(await overflowsX(page)).toBe(false);
     expect(await a11y(page)).toEqual([]);
+    // One closed line until it is pressed.
+    expect(await shown(page, '#left-off a')).toBe(false);
+    await page.click('#left-off summary');
     await page.locator('#left-off a').first().click();
     await page.waitForSelector('.job-actions');
     await clean();

@@ -277,7 +277,7 @@ export function scanForm(): ScannedField[] {
     }
     const el = found as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (yesNoPairs.has(el)) continue;
-    const type = el instanceof HTMLSelectElement ? 'select' : el instanceof HTMLTextAreaElement ? 'textarea' : (el.type || 'text').toLowerCase();
+    const type = el instanceof HTMLSelectElement ? 'select' : el instanceof HTMLTextAreaElement ? 'textarea' : el.type === 'range' ? 'number' : (el.type || 'text').toLowerCase();
     if (['hidden', 'submit', 'button', 'image', 'reset', 'search', 'password'].includes(type)) continue;
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && !visible(el)) continue;
     // On a page of the form that isn't showing yet. (A styled box is hidden too, but its words are not.)
@@ -432,7 +432,7 @@ export function postedPlaces(): string[] {
 }
 
 /** A drop-down's own "nothing chosen" line, which is not an answer. */
-export const PLACEHOLDER_OPTION = /^(please )?(select|choose)\b.{0,20}$|^[–—-]+$|^[–—-]+\s*select\b.*$/i;
+export const PLACEHOLDER_OPTION = /^[\s–—-]*no (answer|selection)[\s–—-]*$|^(please )?(select|choose)\b.{0,20}$|^[–—-]+$|^[–—-]+\s*select\b.*$/i;
 /** Elements anywhere on the page, also inside web components. */
 export function deepAll<T extends Element>(selector: string, root: Document | ShadowRoot = document): T[] {
   return [...root.querySelectorAll<Element>('*')].flatMap((e) => [...(e.matches(selector) ? [e as T] : []), ...(e.shadowRoot ? deepAll<T>(selector, e.shadowRoot) : [])]);
