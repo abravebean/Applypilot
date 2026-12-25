@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { applicationId } from '@applypilot/core/apply/application-id.ts';
 import { whyFor } from '@applypilot/core/apply/run-log.ts';
+import { ownerOnly } from './owner-only.ts';
 import { launchBrowser } from './browser.ts';
 import { applyToForm, type ApplyResult } from './engine.ts';
 import { applicantOf, loadProfile } from './profile.ts';
@@ -46,6 +47,7 @@ function report(rows: Array<{ url: string; appId: string; r: ApplyResult }>): st
 }
 
 async function main(): Promise<void> {
+  ownerOnly();
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropPlace, placeFor, savePlace } from '../src/places.ts';
+import { dropPlace, placeFor, savePlace, tidyPlaces } from '../src/places.ts';
 import { fillSite, JOB_SITES } from '../src/sites.ts';
 import { sameApplication, sameForm } from '../src/filler/steps.ts';
 import { memoryKV } from '../src/store.ts';
@@ -22,6 +22,12 @@ describe('saves your place', () => {
     const kv = memoryKV();
     await savePlace(kv, JOB, { 'Social Security number': '1', Gender: 'Female', 'Do you have a disability?': 'No', Note: '123-45-6789', Odd: 5 }, day(1));
     expect(await placeFor(kv, JOB, day(1))).toBeNull();
+  });
+  it('takes out what was kept before the rule knew it is private', async () => {
+    const at = day(1).toISOString();
+    const kv = memoryKV({ places: [{ url: JOB, at, answers: { 'Driver’s License #': 'X000', Bird: 'Owl' } }, { url: `${JOB}9`, at, answers: { 'Account #': '1' } }] });
+    await tidyPlaces(kv, day(2));
+    expect(kv.data['places']).toEqual([{ url: JOB, at, answers: { Bird: 'Owl' } }]);
   });
   it('tells one job from another when both carry the same client number', () => {
     const at = (job: string) => `https://workforcenow.adp.com/apply?cid=77001&jobId=${job}`;

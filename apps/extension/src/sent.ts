@@ -92,6 +92,14 @@ export async function saveSent(kv: KV, drafts: KV, page: SentPage, now = new Dat
   if (draft) await drafts.set(KEYS.sent, open.filter((f) => f !== draft));
 }
 
+/** After an update: an answer a newer rule calls private is taken out of the copies already kept. */
+export async function hidePrivate(kv: KV): Promise<void> {
+  const all = await listSent(kv);
+  const shown = (a: SentAnswer) => !a.hidden && isPrivate(a.label, a.value);
+  if (!all.some((f) => f.answers.some(shown))) return;
+  await kv.set(KEYS.sent, all.map((f) => ({ ...f, answers: f.answers.map((a) => (shown(a) ? { key: a.key, label: a.label, value: '', hidden: true as const } : a)) })));
+}
+
 export async function removeSent(kv: KV, id: string): Promise<void> {
   await kv.set(KEYS.sent, (await listSent(kv)).filter((f) => f.id !== id));
 }

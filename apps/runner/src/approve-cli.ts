@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
 import type { RunLogRow } from '@applypilot/core/apply/run-log.ts';
+import { ownerOnly } from './owner-only.ts';
 import { approverKeyPath, defaultApprovalsDir, generateApproverKey, signApproval, writeToken } from './approvals.ts';
 
 /**
@@ -70,6 +71,7 @@ function show(row: RunLogRow): void {
 }
 
 async function main(): Promise<void> {
+  ownerOnly();
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { hours: { type: 'string', default: '24' }, out: { type: 'string', default: defaultApprovalsDir() } },

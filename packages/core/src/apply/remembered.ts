@@ -32,8 +32,13 @@ const DEPENDS =
 /** Means nothing without the question before it ("If yes, please explain"). */
 const FOLLOW_UP = /^\s*(if|when)\b|\b(explain|specify|elaborate|details|above|previous question|selected)\b/i;
 /** Private, or a promise to be made each time. */
-const NEVER =
-  /\b(how old|born|(?<!react )native|social(?! (work\w*|media))|maiden|ein|tin|alien|uscis|ids?|dui|dwi|misdemeanou?rs?|guilty|no contest|probation|parole|incarcerat\w*|jail|prison|charged|offen[cs]es?|background check|bankrupt\w*|credit|debts?|garnish\w*|public assistance|unemployment|welfare|tobacco|nicotine|smok\w*|vap(e|ing)|alcohol|diagnos\w*|conditions?|limitations?|restrictions?|impairments?|rehab\w*|recovery|covid|allerg\w*|mental|workers['’]? comp\w*|height|weight|married|marriage|dependents?|kids?|parents?|church|faith|politic\w*|voter?|trib(e|al)|ancestry|armed forces|national guard|active duty|union|gender|sex|sexual\w*|transgender|race|racial|ethnic\w*|hispanic|latin\w*|veteran|military|disab\w*|religio\w*|pronouns?|marital|pregnan\w*|age|birth\w*|dob|social security|ssn|sin|itin|tax(payer)? id\w*|passport|national id|id number|identification number|licen[cs]e (number|no)|licen[cs]e ?#|account number|routing|card number|bank|convict\w*|felon\w*|criminal|crimes?|arrest\w*|orientation|lgbt\w*|nationality|national origin|immigra\w*|accommodations?|adjustments?|emergency|spouse|(have|your) (any )?child(ren)?|references?|health|medical|vaccin\w*|medications?|illness|injur\w*|drugs?|signature|sign|certify|attest|acknowledg\w*|privacy|agree\w*|terms|consent|confirm|password|pin|code)\b/i;
+const NEVER_WORDS =
+  /\b(how old|born|(?<!react )native|social(?! (work\w*|media))|maiden|ein|tin|alien|uscis|ids?|dui|dwi|misdemeanou?rs?|guilty|no contest|probation|parole|incarcerat\w*|jail|prison|charged|offen[cs]es?|background check|bankrupt\w*|credit|debts?|garnish\w*|public assistance|unemployment|welfare|tobacco|nicotine|smok\w*|vap(e|ing)|alcohol|diagnos\w*|conditions?|limitations?|restrictions?|impairments?|rehab\w*|recovery|covid|allerg\w*|mental|workers['’]? comp\w*|height|weight|married|marriage|dependents?|kids?|parents?|church|faith|politic\w*|voter?|trib(e|al)|ancestry|armed forces|national guard|active duty|union|gender|sex|sexual\w*|transgender|race|racial|ethnic\w*|hispanic|latin\w*|veteran|military|disab\w*|religio\w*|pronouns?|marital|pregnan\w*|age|birth\w*|dob|social security|ssn|sin|itin|tax(payer)? id\w*|passport|national id|national insurance|personal identification|african american|pacific islander|american indian|alaska native|ni number|i 94|visa (number|no)|permit (number|no)|dl (number|no)|drivers? licen[cs]e (state|exp\w*)|aadhaar|curp|iban|security (question|answer)s?|blood type|hiv|deaf|blind|hearing|autis\w*|adhd|neurodiver\w*|therapy|gay|lesbian|bisexual|queer|two spirit|skin colou?r|creed|caste|protected vets?|homeless\w*|id number|identification number|licen[cs]e (number|no)|account number|routing|card number|bank|convict\w*|felon\w*|criminal|crimes?|arrest\w*|orientation|lgbt\w*|nationality|national origin|immigra\w*|accommodations?|adjustments?|emergency|spouse|(have|your) (any )?child(ren)?|references?|health|medical|vaccin\w*|medications?|illness|injur\w*|drugs?|signature|sign|certify|attest|acknowledg\w*|privacy|agree\w*|terms|consent|confirm|password|pin|code)\b/i;
+/** "Driver's License #", "Account #": a sign, not a word, so it needs a rule of its own. */
+const NUMBER_SIGN = /\b(licen[cs]e|account|acct|card|permit|visa|dl|passport|routing|member|policy|case)\s*#/i;
+/** S.S.N. is SSN, A-Number and I-94 are immigration numbers. */
+const asWords = (label: string) => label.replace(/\b([a-z])\.(?=[a-z]\b)/gi, '$1').replace(/[-_]/g, ' ');
+const NEVER = { test: (label: string): boolean => NUMBER_SIGN.test(label) || /\bA[- ](Number|No\b|#)/.test(label) || NEVER_WORDS.test(label) || NEVER_WORDS.test(asWords(label)) };
 /** What was typed gives it away: a Social Security or card number, or "I'd rather not say". */
 const PRIVATE_VALUE = /\b\d{3}-\d{2}-\d{4}\b|(\d[ -]?){13,}|\b(prefer not|rather not|decline to|(do not|don['’]t) wish)\b/i;
 /** Written for one employer, whatever the question was. */
@@ -95,9 +100,9 @@ export function correctedAnswer(field: FormField, setupSays: string, saved: Reme
   return saved && Object.hasOwn(saved, key) && saved[key]!.instead === setupSays ? rememberedAnswer(field, saved) : null;
 }
 
-/** Adds new answers. Anything that doesn't qualify is dropped; the oldest go when it is full. */
+/** Adds new answers. Anything that doesn't qualify is dropped, one kept before a rule learned it is private too; the oldest go when it is full. */
 export function remember(saved: RememberedAnswers, answers: Array<{ label: string; value: string; instead?: string }>, now = new Date()): RememberedAnswers {
-  const out: RememberedAnswers = { ...saved };
+  const out: RememberedAnswers = Object.fromEntries(Object.entries(saved).filter(([, r]) => !tooPrivate(r.label, r.value)));
   for (const { label, value, instead } of answers) {
     if (!keepable(label, value)) continue;
     out[questionKey(label)] = { label: label.trim(), value: value.trim(), at: now.toISOString(), ...(instead !== undefined ? { instead } : {}) };
