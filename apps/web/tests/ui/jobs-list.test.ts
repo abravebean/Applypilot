@@ -83,7 +83,7 @@ describe('jobs list', () => {
     await page.fill('#q', 'reno');
     await expect.poll(() => titles(page)).toEqual(['Warehouse Associate']);
     await page.fill('#q', 'zzzz-no-such-job');
-    await expect.poll(() => page.locator('.empty').textContent()).toContain('No roles match');
+    await expect.poll(() => page.locator('.empty').textContent()).toContain('No jobs match');
     await clean();
   });
 

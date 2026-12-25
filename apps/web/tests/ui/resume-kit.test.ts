@@ -43,6 +43,7 @@ describe('your resume: quick fixes, edit, download', () => {
     await page.click('button:has-text("Next: check it")');
     await page.waitForSelector('#review');
     expect(await page.locator('#own-sections').count()).toBe(0);
+    expect(await page.locator('#headings-note').count()).toBe(0);
     // Their own words for a skill, not the name matching uses.
     expect(await page.locator('#skills').textContent()).toContain('cash register');
     await page.click('[data-first-job="Cashier"]');

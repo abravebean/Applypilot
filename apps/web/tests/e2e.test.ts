@@ -67,7 +67,7 @@ describe('jobs site in a browser', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`${base}/?q=nurse`);
-    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('roles'));
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('jobs'));
     const evilRow = page.locator('.row-link', { hasText: 'onerror' }).first();
     expect(await evilRow.count()).toBe(1);
     await evilRow.click();
@@ -164,7 +164,7 @@ describe('jobs site in a browser', () => {
   it('search, filters and sort live in the URL', async () => {
     const page = await browser.newPage();
     await page.goto(`${base}/`);
-    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('roles'));
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('jobs'));
     await page.getByLabel('Search jobs').fill('icu');
     await page.locator('details[data-group=field] summary').click();
     await page.locator('#filters input[name=field][value=healthcare]').check();

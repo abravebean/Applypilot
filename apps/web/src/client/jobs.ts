@@ -354,7 +354,7 @@ function emptyHtml(): string {
   const ways = active.length > 1 ? waysOut() : [];
   const buttons = ways.map((w) => `<button type="button" class="btn ghost" data-without="${w.i}">Without ${esc(w.label)} <span class="muted">${fmt(w.n)}</span></button>`);
   if (active.length) buttons.push('<button type="button" class="btn ghost" data-start-over>See all jobs</button>');
-  return `<li class="empty"><p><strong>No roles match${active.length > 1 ? ' all of these' : ''}.</strong></p><p class="muted">${ways.length ? 'Take one filter off:' : `Try fewer or simpler words${f.region === 'us' ? ', or choose “Everywhere”' : ''}.`}</p><p class="ways">${buttons.join('')}</p></li>`;
+  return `<li class="empty"><p><strong>No jobs match${active.length > 1 ? ' all of these' : ''}.</strong></p><p class="muted">${ways.length ? 'Take one filter off:' : `Try fewer or simpler words${f.region === 'us' ? ', or choose “Everywhere”' : ''}.`}</p><p class="ways">${buttons.join('')}</p></li>`;
 }
 const startOver = () => {
   f = { ...filtersFromQuery(''), sort: f.sort, region: f.region };
@@ -446,6 +446,7 @@ async function makeStartView() {
 /** Not put away by the person, and new when only new ones are asked for. */
 const notHidden = (j: Job) => (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id));
 
+const pageTitle = document.title;
 function apply(pushUrl: boolean) {
   if (newFor && filtersToQuery({ ...f, sort: 'rel' }) !== filtersToQuery({ ...filtersFromQuery(newFor.query), sort: 'rel' })) {
     newFor = null;
@@ -470,7 +471,8 @@ function apply(pushUrl: boolean) {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
     folded = foldRepeats(current);
   }
-  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> roles${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' <span class="ranked">· best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' <span class="ranked">· ranked for your resume</span>' : ''}`;
+  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> ${current.length === 1 ? 'job' : 'jobs'}${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' <span class="ranked">· best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' <span class="ranked">· ranked for your resume</span>' : ''}`;
+  document.title = f.q ? `${f.q} · Jobs · ApplyPilot` : pageTitle;
   renderPayNote();
   renderChips();
   countsSoon();
@@ -1193,8 +1195,8 @@ async function load() {
     learnJobs();
     await breathe();
   } catch {
-    countEl.textContent = 'Couldn’t load the full job list. Showing the newest roles; refresh to try again.';
-    // Search and filters need the list: turn them off rather than show "no roles match".
+    countEl.textContent = 'Couldn’t load the full job list. Showing the newest jobs; refresh to try again.';
+    // Search and filters need the list: turn them off rather than show "no jobs match".
     for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('#search input, #search select, #search button, #filters input, #filters select, #filters button')) el.disabled = true;
     document.body.dataset.ready = 'error';
     return;
@@ -1571,6 +1573,13 @@ if (location.hash === '#tour') {
   void tourMe();
 }
 
+// From the search box straight to the results, past the quick filters and the filter panel.
+$('#to-jobs').addEventListener('click', (e) => {
+  e.preventDefault(); // the address keeps the search, not "#count"
+  countEl.scrollIntoView({ block: 'start' });
+  countEl.focus({ preventScroll: true });
+});
+
 const toggle = $<HTMLButtonElement>('#toggle-filters');
 toggle.addEventListener('click', () => {
   const open = document.body.classList.toggle('filters-open');
@@ -1582,7 +1591,7 @@ $('#show-filters').addEventListener('click', () => {
   if (toggle.offsetParent) toggle.click();
   filtersEl.querySelector<HTMLElement>(toggle.offsetParent ? '#filters-done' : 'summary')?.focus({ preventScroll: true });
 });
-// On a phone the filters open as a sheet over the list; "Show roles" closes it.
+// On a phone the filters open as a sheet over the list; "Show jobs" closes it.
 $('#filters-done').addEventListener('click', () => {
   document.body.classList.remove('filters-open');
   toggle.setAttribute('aria-expanded', 'false');

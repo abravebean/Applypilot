@@ -175,6 +175,7 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
     }
   };
 
-  draw();
+  // Opened first: a closed dialog can't take the focus, and opening it puts the focus on its first button, Close.
   if (!dialog.open) dialog.showModal();
+  draw();
 }
