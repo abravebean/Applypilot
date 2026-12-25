@@ -1298,3 +1298,4 @@ body:not(.simple) .not-sure { display: none; }
 .q-more { display: grid; gap: 10px; justify-items: start; width: 100%; } .q-more label:first-child { font-weight: 600; }
 .more p[id] { scroll-margin-top: 130px; }
 .q-quote { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; } .report-in .q-quote input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
+.quick-fb { margin-bottom: 16px; }
