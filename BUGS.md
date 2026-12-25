@@ -37,7 +37,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-24 | Low | Hireology boards stop at 500 jobs without saying so | SUSPECTED | open | |
 | BUG-25 | Low | The lab says a job is gone when the connection failed | SUSPECTED | open | |
 | BUG-26 | Low | Two saved searches can get the same name | SUSPECTED | open | |
-| BUG-27 | Low | Unused code | CONFIRMED | approved | |
+| BUG-27 | Low | Unused code | CONFIRMED | fixed | |
 
 ## High
 

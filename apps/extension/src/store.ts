@@ -77,8 +77,6 @@ export const postedOf = (j: Pick<StoredJob, 'postedAt' | 'firstSeenAt'>) => j.po
 
 /** App preferences: the fields picked in setup, the daily alert, and whether Fill keeps new answers. */
 export interface Prefs {
-  industries: string[];
-  dailyAlert: boolean;
   rememberAnswers: boolean;
   /** Sites (sites.ts fillSite) where a form is filled as soon as it opens. */
   autoFillSites: string[];
@@ -87,7 +85,7 @@ export interface Prefs {
   /** Keep a copy of the answers on each form they send. */
   saveSent: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true, autoFillSites: [], attachResume: 'made', saveSent: true };
+export const DEFAULT_PREFS: Prefs = { rememberAnswers: true, autoFillSites: [], attachResume: 'made', saveSent: true };
 
 export interface ResumeResult {
   ok: boolean;
@@ -97,8 +95,7 @@ export interface ResumeResult {
   builtAt: string;
 }
 
-export const APPLICATION_STATUSES = ['applied', 'response', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type ApplicationStatus = 'applied' | 'response' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
 
 export interface Application {
   jobId: string;

@@ -12,19 +12,6 @@ import { getOwnResume } from './own-resume.ts';
 import { placeFor } from './places.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
 
-/**
- * What a form filler needs on a company's application page, from the person's own stored data:
- * their config (contact details and the answers only they gave; EEO always "decline"), the job this page
- * belongs to (matched by its application or posting URL), and that job's one-page resume as a file.
- *
- * The filler fills; the person reviews and presses Submit. Nothing here submits or sends anything.
- */
-export interface FillContext {
-  config: BotConfig;
-  job: StoredJob | null;
-  resume: { file: File; name: string } | null;
-}
-
 // One rule for "same posting" everywhere: core's, which application ids are built from too.
 export { postingKey } from '@applypilot/core/apply/application-id.ts';
 
@@ -47,24 +34,6 @@ function greenhouseEmbed(pageUrl: string): string | null {
   }
 }
 
-export async function fillContextFor(kv: KV, pageUrl: string): Promise<FillContext | null> {
-  const config = await getConfig(kv);
-  if (!config) return null; // not set up: the filler should say so instead of guessing
-  const url = greenhouseEmbed(pageUrl) ?? pageUrl;
-  // Exactly one job must match; with two candidates the wrong resume could be attached, so neither is used.
-  const matches = Object.values(await getJobs(kv)).filter((j) => samePosting(url, j.applyUrl) || samePosting(url, j.listingUrl));
-  const job = matches.length === 1 ? matches[0]! : null;
-  let resume: FillContext['resume'] = null;
-  if (job) {
-    const r = await tailorJob(kv, config, job.id);
-    if (r.ok && r.pdf) {
-      const name = resumeFileName(config.profile.display_name);
-      resume = { name, file: new File([r.pdf as BlobPart], name, { type: 'application/pdf' }) };
-    }
-  }
-  return { config, job, resume };
-}
-
 /** A file as a message can carry it (extension messages are JSON: no Blob or Uint8Array). */
 export interface PayloadFile {
   name: string;
@@ -72,7 +41,8 @@ export interface PayloadFile {
 }
 
 /**
- * What the background sends to the form filler on a company's page. Plain JSON. When she already recorded this
+ * What the background sends to the form filler on a company's page: the person's own answers (EEO always "decline"),
+ * the job this page belongs to, and that job's one-page resume. The filler fills; the person reviews and presses Submit. Plain JSON. When she already recorded this
  * job as applied, `appliedAt` is set and no resume or letter is built: the filler shows that and fills nothing.
  */
 export type FillPayload =
