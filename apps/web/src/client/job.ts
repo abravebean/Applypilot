@@ -41,6 +41,19 @@ let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | 
 type Letter = { text: string; made: string; url: string; file: string; tone: string[]; /** The "why do you want to work here?" answer in each length, edits included, and the one shown; null when nothing on the resume fits. */ why: (Lengths & { shown: StoryLength }) | null };
 let tailorProblems: string[] = [];
 let tailorError = '';
+/** Counts the builds: one that was overtaken by a newer one is thrown away. */
+let building = 0;
+
+function dropTailored() {
+  building++;
+  if (tailored) {
+    URL.revokeObjectURL(tailored.url);
+    if (tailored.letter) URL.revokeObjectURL(tailored.letter.url);
+  }
+  tailored = null;
+  tailorProblems = [];
+  tailorError = '';
+}
 
 /** A picture beside words that already say it: seen, never read out. */
 const icon = (mark: string) => `<i class="emo" aria-hidden="true">${mark}</i>`;
@@ -96,29 +109,29 @@ async function tailor(d: Detail) {
   const button = root.querySelector<HTMLButtonElement>('#tailor');
   if (button) button.disabled = true;
   out.innerHTML = '<p class="muted small" role="status">Building your resume…</p>';
-  tailorError = '';
+  dropTailored();
+  const mine = building;
   try {
     const [{ resumeProblems, tailorResume, coverLetter }, { renderResumePdf, renderCoverLetterPdf, resumeFileName }, { coverLetterFileName }] = await Promise.all([
       import('../tailor.ts'),
       import('@applypilot/core/tailoring/resume-pdf.ts'),
       import('@applypilot/core/tailoring/cover-letter.ts'),
     ]);
+    if (mine !== building) return;
     tailorProblems = resumeProblems(stored.master);
-    if (tailored) {
-      URL.revokeObjectURL(tailored.url);
-      if (tailored.letter) URL.revokeObjectURL(tailored.letter.url);
-    }
-    tailored = null;
     if (!tailorProblems.length) {
       const res = await tailorResume(stored, getProfile()?.titles ?? [], { title: d.title, description: d.description ?? '', company: d.company }, renderResumePdf);
+      if (mine !== building) return;
       const pdfUrl = (b: Uint8Array) => URL.createObjectURL(new Blob([b as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
       const url = res.pdf ? pdfUrl(res.pdf) : '';
       // Only a resume that passed every check gets a letter: the letter is built from its lines.
       const cl = res.ok && res.pdf ? await coverLetter(res.resume, { title: d.title, company: d.company, description: d.description ?? '' }, renderCoverLetterPdf) : null;
+      if (mine !== building) return;
       const letter = cl ? { text: cl.text, made: cl.text, url: pdfUrl(cl.pdf), file: coverLetterFileName(stored.master.contact.name, d.company), tone: cl.tone, why: cl.why && { ...cl.why, shown: 'medium' as const } } : null;
       tailored = { out: res, url, file: resumeFileName(stored.master.contact.name), letter };
     }
   } catch {
+    if (mine !== building) return;
     tailorProblems = [];
     tailorError = 'Something went wrong building the PDF. Refresh the page and try again.';
   }
@@ -707,16 +720,22 @@ window.addEventListener('focus', backFromApply);
 // back as it was left, and the whole page (fit, keywords) when the resume changed meanwhile. With no change,
 // what is on screen (a tailored resume, a note being typed) stays.
 window.addEventListener('storage', () => drawTrack(id, document.activeElement instanceof HTMLElement ? document.activeElement.dataset.track : undefined));
+/** Another resume is in use: a PDF or letter made from the one before must not stay on the page. */
+function renderAnew(d: Detail) {
+  dropTailored();
+  render(d);
+  if (kitOpen) openKit(d, false);
+}
 root.addEventListener('change', (e) => {
   const sel = e.target as HTMLSelectElement;
   if (sel.id !== 'which-resume' || !shown || !useResume(sel.value)) return;
-  render(shown);
+  renderAnew(shown);
   drawStep(shown);
   root.querySelector<HTMLElement>('#which-resume')?.focus();
 });
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted || !shown) return;
-  if (drawnWith !== resumeNow()) render(shown);
+  if (drawnWith !== resumeNow()) renderAnew(shown);
   else drawTrack(id);
   drawStep(shown);
   const answers = root.querySelector('#kit-answers');
