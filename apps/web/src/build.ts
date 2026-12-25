@@ -447,7 +447,7 @@ ${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@con
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
-<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(companies.size)}</span></a><a href="${BASE}saved/">My jobs</a><a class="nav-lab" href="${BASE}lab/">Job fit report</a><a class="nav-fb" href="${BASE}feedback/">Feedback</a></nav>
+<nav aria-label="Main"><a href="${BASE}">Jobs <span class="n">${fmt(usJobs)}</span></a><a href="${BASE}companies/">Companies <span class="n">${fmt(usCompanies)}</span></a><a href="${BASE}saved/">My jobs</a><a class="nav-lab" href="${BASE}lab/">Job fit report</a><a class="nav-fb" href="${BASE}feedback/">Feedback</a></nav>
 <div class="top-actions"><a class="btn ghost" href="${BASE}about/">How it works</a><a class="btn solid" href="${BASE}resume/">Add my resume</a><button type="button" class="theme" id="theme" aria-pressed="false" aria-label="Dark mode" title="Dark mode"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg></button></div>
 </div></header>
 <p class="old-note">${opts.lang === 'es' ? '<b>Este navegador es muy antiguo para ApplyPilot.</b> Actualízalo, o usa una computadora.' : '<b>This browser is too old for ApplyPilot.</b> Update it, or use a computer.'}</p>
@@ -885,10 +885,10 @@ writeFileSync(join(out, 'data', 'companies.js'), JSON.stringify(companyRows));
 write(
   'companies',
   page({
-    title: `${fmt(companies.size)} companies hiring · ${NAME}`,
+    title: `${fmt(usCompanies)} companies hiring · ${NAME}`,
     description: `Every company in the ${NAME} index, with its number of open roles.`,
     path: '/companies/',
-    body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(companies.size)} companies with open jobs today.</p>
+    body: `<section class="wrap"><h1>Companies hiring</h1><p class="lede">${fmt(usCompanies)} companies with US or remote jobs today${companies.size > usCompanies ? `, and ${fmt(companies.size - usCompanies)} hiring only abroad` : ''}.</p>
 <label class="sr" for="cq">Find a company</label><input id="cq" class="filter-box" type="search" placeholder="Find a company" autocomplete="off">
 <p id="cq-said" class="muted small" role="status">${companyRows.length > COMPANIES_AT_ONCE ? 'The ones with the most jobs first.' : ''}</p>
 <ul class="company-list" id="company-list">${companyRows.slice(0, COMPANIES_AT_ONCE).map((c) => companyRowHtml(c, BASE, companyLink(c[0]))).join('')}</ul>

@@ -35,7 +35,17 @@ async function settle(page: import('playwright').Page, path: string) {
 
 describe('every page', () => {
   for (const size of ['desktop', 'phone'] as const) {
-    it(`loads cleanly at ${size} size, with one h1, a title, and no sideways scrolling`, async () => {
+    it('the home page, the menu and the Companies page give the same number of companies', async () => {
+    const { page, clean } = await open(browser, '/');
+    const home = await page.locator('.lede strong').nth(1).textContent();
+    expect(await page.locator('.top nav a[href$="companies/"] .n').textContent()).toBe(home);
+    await page.goto(`${base()}/companies/`);
+    expect((await page.locator('.lede').textContent())!.startsWith(`${home} companies`)).toBe(true);
+    expect((await page.title()).startsWith(`${home} companies`)).toBe(true);
+    await clean();
+  });
+
+  it(`loads cleanly at ${size} size, with one h1, a title, and no sideways scrolling`, async () => {
       const id = await firstJobId();
       if (SCREENS) await mkdir(SCREENS, { recursive: true });
       for (const p of PAGES) {

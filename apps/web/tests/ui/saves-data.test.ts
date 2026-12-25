@@ -24,6 +24,8 @@ describe('an iPhone, which says nothing about itself', () => {
     expect(older(requests)).toBe(0);
     const all = Number((await page.locator('#all-jobs').textContent())!.replace(/\D/g, ''));
     expect(all).toBeGreaterThan(newest);
+    // One line, not squeezed into a column beside Filters and Sort.
+    expect((await page.locator('#count').boundingBox())!.height).toBeLessThan(50);
     await page.click('#all-jobs');
     await expect.poll(() => count(page)).toBe(all);
     expect(older(requests)).toBe(1);

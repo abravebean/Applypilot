@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One company count everywhere**: the home page, the menu and the Companies page now give the same number, and companies hiring only abroad are counted apart.
+- **On a phone, “newest only. Show all” fits on one line** above Filters and Sort.
 - **Letters no longer turn your awards around**: a resume line like "Promoted to shift lead" or "Awarded Employee of the Month" is now quoted. It could come out as "I promoted to shift lead" or "I awarded Employee of the Month".
 - **Long links and job titles stay on the page**: pasting a link into a search box, or picking a saved job with a very long title in the job fit report, no longer pushes the page wider than your screen.
 - **Fill agrees to less for you**: letting a company keep your details for future jobs, or release your information, is now left for you to choose.

@@ -962,7 +962,7 @@ async function offerRespell(q: string) {
   const fixed = respell(q, await (titleWords ??= readTitleWords()));
   if (!fixed || f.q !== q || current.length) return; // searched for something else meanwhile
   const n = countOf({ ...f, q: fixed });
-  if (n) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
+  if (n) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;
 }
 /** A search someone asked to keep as its words, after its filters were used. */
 let asWords = '';
@@ -1007,7 +1007,7 @@ function renderPlain() {
     p.hiringNow && 'Hiring right away',
   ].filter(Boolean);
   const n = countOf(g);
-  plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
+  plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;
 }
 function usePlain(typed = true) {
   const p = plainNow();
