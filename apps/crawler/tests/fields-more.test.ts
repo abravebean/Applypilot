@@ -669,5 +669,7 @@ describe('titles whose words belong to another category', () => {
     ['Clinic & Doctor Sourcer', 'people'], ['Home Delivery Lead', 'trades'], ['M&A Analyst', 'finance'], ['Finance Data Analyst', 'data'], ['Senior Structural Analyst', 'engineering'],
     ['Malware Analyst', 'security'], ['Nashville Apartment Locator', 'sales'], ['Telephone Operator', 'support'], ['Front Desk Assistant - DuPont Surgery Center', 'healthcare'], ['Front Desk Agent - Hilton Medical Center', 'hospitality'],
     ['ER Registrar (Full-time, 7AM-3:30PM)', 'healthcare'], ['High School Registrar', 'education'], ['Kennel Technician', 'trades'], ['Assistant Culinary Manager', 'hospitality'], ['Senior Agile Coach', 'product'],
+    // What a title gives or asks for is not what the job is.
+    ['Warehouse Associate $17 Hourly plus Benefits', 'trades'], ['Cook*Full Time*Weekly Pay*Benefits*Sign On Bonus', 'hospitality'], ['Benefits & Leave Specialist', 'people'], ['Benefits Manager', 'people'], ['Outside Commercial Sales Representative-Must Have Integrated Security Systems Experience', 'sales'], ['Senior Collector - Restoration Experience Required', 'finance'], ['Employee Experience Manager', 'people'], ['Strategic Bomber SME (Must Have Security Clearance)', 'security'], ['Life Guard II', 'hospitality'], ['Electrophysiology Tech', 'healthcare'], ['Conference Services Manager', 'hospitality'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });

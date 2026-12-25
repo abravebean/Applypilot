@@ -31,6 +31,7 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
 import { oneRole } from './one-role.ts';
 import { homeStates } from './home-state.ts';
+import { oneSpelling } from './one-spelling.ts';
 import { ownWords } from './own-words.ts';
 import { loadLines, readerHash, saveLines } from './read-before.ts';
 import { toJobs } from './to-job.ts';
@@ -123,7 +124,7 @@ const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hidde
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
 const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
-const postings = dedupeJobs(oneRole(homeStates(named)));
+const postings = dedupeJobs(oneRole(oneSpelling(homeStates(named))));
 lap('employer names, copies across boards');
 // With --before <folder>: what the last build read from each posting, so only new and changed ones are read again.
 const beforeDir = flag('before', '');
