@@ -23,6 +23,14 @@ const HOMES_OF_CARE = words('residents?|developmental disabilities|group homes?|
 const RUNS_PROGRAM = /\bprograms? (?:director|manager|supervisor|coordinator|lead|specialist)\b/i;
 const GUESTS = words('restaurants?|guests?|hotels?|menu|kitchen|food safety|dining|hospitality|retail|store|gym|fitness|members|beverages?|culinary|servers?|cooks?|franchise|bartenders?');
 
+/** Keeping a building running: hotels, hospitals and landlords call whoever does it an engineer. */
+const BUILDING = words("hotels?|guest ?rooms?|guests?|boilers?|plumbing|painting|carpentry|drywall|light bulbs?|preventi?ve maintenance|preventative maintenance|hand tools|work orders?|building systems|tenants?|swimming pools?|pools?|locks|life safety|chillers?|high school|on-call|hvac");
+const KEEPS_BUILDING = /\b(?:chief|maintenance|property|facilit(?:y|ies)|hotel|operating|stationary|shift|night|evening|weekend) engineer\b|^\W*engineer(?: (?:i{1,3}|\d))?\W*$|\bengineer\b.*\b(?:hotel|resort|inn|marriott|hilton|hyatt|suites)\b/i;
+const RUNS_ENGINEERS = /\bengineering (?:manager|supervisor|director)\b|\b(?:director|manager) of engineering\b/i;
+const ENGINEER_DEGREE = /\bbachelor[^.\n]{0,60}engineering\b|\bengineering degree\b|\bdegree in [^.\n]{0,30}engineering\b|\bB\.?S\.? in [^.\n]{0,30}engineering\b/i;
+/** Who gets into a hospital, a hospice or treatment, not into a school. */
+const TAKEN_IN = words('patients?|nursing|clinical|behavioral health|medicaid|medicare|treatment|hospice|assisted living|discharge|detox|residents|skilled nursing|recovery');
+
 /** How many different words of a list the text uses. */
 const uses = (text: string, list: RegExp): number => new Set((text.match(list) ?? []).map((w) => w.toLowerCase())).size;
 
@@ -41,6 +49,11 @@ const NAMES_SOFTWARE = /\b(?:software|firmware|embedded|perception|simulation|ai
 export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, field: Field): Field {
   const { title, description: text } = raw;
   if (text.length < 400) return field;
+  if (field === 'engineering' && !/\b(?:aircraft|aviation|critical|data cent\w+|process|radar|environmental)\b/i.test(title)) {
+    if (KEEPS_BUILDING.test(title) && !ENGINEER_DEGREE.test(text) && uses(text, BUILDING) >= 3) return 'trades';
+    if (RUNS_ENGINEERS.test(title) && /\bhotels?\b/i.test(text) && uses(text, BUILDING) >= 5) return 'trades';
+  }
+  if (field === 'education' && /\badmissions?\b/i.test(title)) return uses(text, TAKEN_IN) >= 3 && !/\b(?:(?:prospective|enrolled|incoming|future|our|new) students|tuition|campus(?:es)?|student body)\b/i.test(text) ? 'healthcare' : field;
   if ((field === 'engineering' || field === 'science') && PLAIN_ENGINEER.test(title) && !NAMES_MACHINES.test(title)) {
     const [software, machines, it] = [uses(text, SOFTWARE), uses(text, MACHINES), uses(text, IT)];
     if (field === 'engineering' && /\bsystems? engineer/i.test(title) && it >= 4 && it > software && machines <= 1) return 'it';

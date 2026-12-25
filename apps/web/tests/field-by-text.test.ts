@@ -40,6 +40,23 @@ describe('titles that say too little are filed by their text', () => {
   ] as const)('%s (%s)', (title, field, description, want) => expect(fieldByText({ title, description }, field)).toBe(want));
 });
 
+describe('people who keep a building running, and people who admit patients', () => {
+  const HOTEL = 'You keep our hotel running: guest rooms, boilers, plumbing, painting and preventive maintenance. '.repeat(5);
+  const ROCKET = 'You own the design of the vehicle. Bachelor of Science in Mechanical Engineering. HVAC, boilers and chillers a plus, plumbing too. '.repeat(4);
+  const WARD = 'You meet patients and families, check Medicare and Medicaid, and plan discharge with the nursing team. '.repeat(5);
+  const NURSES = 'You talk with prospective students about our nursing program, its clinical hours with patients, and tuition. '.repeat(5);
+  it.each([
+    ['Chief Engineer', 'engineering', HOTEL, 'trades'],
+    ['Engineer II', 'engineering', HOTEL, 'trades'],
+    ['Director of Engineering', 'engineering', HOTEL, 'trades'],
+    ['Chief Engineer', 'engineering', ROCKET, 'engineering'],
+    ['Mechanical Engineer', 'engineering', HOTEL, 'engineering'],
+    ['Critical Facilities Engineer', 'engineering', HOTEL, 'engineering'],
+    ['Admissions Director', 'education', WARD, 'healthcare'],
+    ['Admissions Counselor', 'education', NURSES, 'education'],
+  ] as const)('%s (%s) → %s', (title, field, description, want) => expect(fieldByText({ title, description }, field)).toBe(want));
+});
+
 it('a title that names no kind of work takes what its employer nearly always hires for', () => {
   const at = (company: string, field: 'other' | 'hospitality' | 'trades', n: number, flags = 0) => Array.from({ length: n }, () => ({ company, field, flags }));
   const [diner] = at('Acme Diner', 'other', 1);

@@ -1105,7 +1105,7 @@ const OFFICE_DAYS = [
 const ALL_WEEK = /\b(?:5|five)\b/;
 const SAYS_ONSITE = /\bthis (?:is an? |position is |role is |job is )(?:fully |100% |full-time,? |strictly )*(?:on-?site|in[- ](?:person|office))(?![^.\n]{0,40}\bor (?:\w+ )?remote\b)(?: (?:position|role|job|opportunity|assignment|internship)\b|\s*[,.(]| (?:in|at|monday)\b)/i;
 /** "LOCATION On-site in New York", "Work Model: In-office", "This role requires an active clearance and on-site work in Huntsville". */
-const PLACE_ONSITE = /(?:^|\n|[.•*] )\W*(?:(?:job|work) )?(?:location|workplace(?: type)?|work (?:model|type|arrangement|setting|location|environment))\s*:?\s*(?:fully |100% )?(?:on-?site|in[- ]office)\b(?![^\n]{0,60}\b(?:remote|hybrid|or|days?)\b)|\brequires [^.\n]{0,60}\bon-?site work in [A-Z]/im;
+const PLACE_ONSITE = /(?:^|\n|[.•*] )\W*(?:(?:job|work) )?(?:location|workplace(?: type)?|work (?:model|type|arrangement|setting|location|environment))\s*:?\s*(?:fully |100% )?(?:on-?site|in[- ]office)\b(?![^\n]{0,60}\b(?:remote|hybrid|or|days?|\dx)\b)|\brequires [^.\n]{0,60}\bon-?site work in [A-Z]/im;
 /** The same said by a posting its board calls on-site: some days at home, every week. */
 const SAYS_HYBRID = /\b(?:work )?(?:schedule|model|arrangement|setting|location type|location|workplace(?: type)?|work type)\s*:\s*hybrid\b(?! (?:or|\/) (?:on-?site|remote))|\bdesignated work[- ]from[- ]home day\b|\bwork(?:ing)?[- ]from[- ]home\s*(?::|on|every)\s*(?:mon|tues|wednes|thurs|fri)days?\b(?! (?:after|once))|\b(?:mon|tues|wednes|thurs|fri)days?,? (?:(?:being|is|are|as) )?(?:an? )?(?:optional )?(?:work(?:ing)?[- ]from[- ]home|wfh|remote)(?: days?)?\b/i;
 const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|role|opportunity|job|work)\b|\bwork(?:ing)?[- ]from[- ]home\b(?! days?\b)|\bwork(?:ing)? remotely\b/i;
@@ -1119,11 +1119,25 @@ const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:f
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
 const DAYS_ASKED = new RegExp(
   `\\b(?:requir(?:e|es|ed|ing)|requirement|must|expected|work model|minimum of)\\b[^.\\n]{0,40}?\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly),?\\s*(?:${IN_OFFICE}|(?:in|at)[- ]?(?:the |our )?office\\b|on-?site\\b)` +
-    `|\\bon-?site ${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days? (?:a|per) week\\b|\\b${N} days? (?:a|per) week in[- ]office requirement`,
+    `|\\bon-?site ${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days? (?:a|per) week\\b|\\b${N} days? (?:a|per) week in[- ]office requirement` +
+    // "with an on-site requirement of at least three days per week", "On-site 4x a week", "You'll be in our Seattle office 3 days a week".
+    `|\\b(?:on-?site|in[- ](?:office|person)) (?:requirement|expectation|presence|schedule) (?:of|is) (?:at least |a minimum of |approximately )?${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days?\\b` +
+    `|\\bon-?site ${N}x (?:a|per) week\\b` +
+    `|\\byou(?:['’]ll| will) (?:be|work) (?:on-?site|in[- ]person|${IN_OFFICE.slice(2)})(?: (?:at|in) [^.\\n]{0,40}?)? (?:for |at least |a minimum of )?${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days? (?:a|per|each|every) week\\b`,
   'i',
 );
+/**
+ * "This role is hybrid, three days a week in person in our Cambridge office", "Must be able to work from the office 3+ days a
+ * week": said of this job or to the reader, in any order. "We use a hybrid model" is said of the company, and not of its remote jobs.
+ */
+const OFFICE_WEEK = new RegExp(`\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\+?\\s*(?:days?(?: (?:on-?site|in[- ](?:office|person)))?|x)\\s*(?:a|per|each|every|/)\\s*week\\b`, 'i');
+const AT_WORK = /\b(?:office|on-?site|in[- ]person)\b/i;
+const OF_THIS_JOB = /\bthis (?:is an? \w+ )?(?:role|position|job)\b|\b(?:role|position) (?:requires|is based)\b|\bmust (?:be|work|live|come|commute)\b|\byou(?:['’]ll| will|['’]re| must| are)\b|\bhybrid role\b|^\W*(?:job )?location\s*:|\bwill be on-?site\b/i;
+const NOT_THE_OFFICE = /\b(?:primarily|mostly) remote\b|\b(?:clients?|customers?|lunch\w*|snacks|perks?|training|trainings|travel(?:ing)? (?:to|up to|\d)|up to|in the field|employees|if|or remote|remote or)\b/i;
+const NO_REMOTE_HIRES = /\b(?:unable to|cannot|can['’]t|do not|don['’]t|not (?:able to|currently|considering)|no)\b[^.\n]{0,40}\bremote\b(?: \w+)?/gi;
+
 /** Said of some people, some jobs or some weeks, not of this job. */
-const ONLY_SOME = /\b(?:if|those|candidates?|employees who|anyone|local|locals|near|within(?! (?:an? )?(?:reasonable|commut\w+)\b)|miles|radius|outside|prioriti\w*|prefer\w*|ideal\w*|optional|fewer|hybrid option|remote-based|for (?:folks|\w* ?\w* ?employees|team members|people|anyone)|may|might|or (?:\w+ )?remote|remote (?:or|option)|except|unless|first|onboarding|listed as|some(?! (?:regular|in-office))|most|other roles|depending|encouraged|as you|typically)\b/i;
+const ONLY_SOME = /\b(?:if|those|candidates?|employees who|anyone|local|locals|near|within(?! (?:an? )?(?:reasonable|commut\w+)\b)|miles|radius|outside|prioriti\w*|prefer\w*|ideal\w*|optional|fewer|hybrid option|remote-based|for (?:folks|\w* ?\w* ?employees|team members|people|anyone)|may|might|or (?:\w+ )?remote|remote (?:or|option)|except|unless|first|onboarding|listed as|some(?! (?:regular|in-office|flexibility))|most|other roles|depending|encouraged|as you|typically)\b/i;
 const OPEN_TO_REMOTE = /\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bwork from anywhere\b|\bopen to remote\b|\bremote (?:candidates|applicants|option|position|role)\b|\b(?:location|workplace|work model)\s*:\s*[^\n.]{0,30}\bremote\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i;
 
 /**
@@ -1138,11 +1152,12 @@ const onsiteHere = (text: string): boolean =>
   text.split(/(?<=[.!?])\s+|\n+/).some((s) => HERE_ONSITE.test(s) && !/\b(?:remote|hybrid|travel\w*)\b/i.test(s) && !ONLY_SOME.test(s));
 
 /** Days in the office asked of everyone in a job its board calls remote: hybrid, or on-site for all five. */
-function daysAsked(text: string): Workplace | null {
-  if (!/\bhybrid\b|\bdays?\b[^.\n]{0,20}\bweek/i.test(text) || OPEN_TO_REMOTE.test(text)) return null;
+function daysAsked(whole: string): Workplace | null {
+  const text = whole.replace(NO_REMOTE_HIRES, ' ');
+  if (!/\bhybrid\b|\b(?:days?|\dx)\b[^.\n]{0,20}\bweek/i.test(text) || OPEN_TO_REMOTE.test(text)) return null;
   let before = '';
   for (const s of text.split(/(?<=[.!?])\s+|\n+/)) {
-    const days = DAYS_ASKED.exec(s)?.[0];
+    const days = DAYS_ASKED.exec(s)?.[0] ?? (OF_THIS_JOB.test(s) && AT_WORK.test(s) && !NOT_THE_OFFICE.test(s) ? OFFICE_WEEK.exec(s)?.[0] : undefined);
     // "If you live within 30 miles of 9451 E. Via de Ventura, you'll be required…" breaks at the "E."
     const some = ONLY_SOME.test(s) || /\b(?:if you (?:live|reside|are)|within \d+|radius)\b[^.!?]*(?: [A-Z]\.)?$/i.test(before);
     before = s;
