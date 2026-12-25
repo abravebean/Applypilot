@@ -5,6 +5,7 @@ import { parseResume, pdfLines, textLines, toYearMonth } from '@applypilot/core/
 import { asWritten, profileFromDraft, skillSources, type MatchProfile, type SkillSource } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import { esc } from '../shared.ts';
+import { readyForPdf } from './pdf-help.ts';
 import { DATE, firstJob, headingsNote, resumeProblems } from '../resume-checks.ts';
 import { addResume, boot, deleteEverything, listResumes, MAX_RESUMES, removeResume, renameResume, useResume, getGoogle, getProfile, getResume, getTipsOff, saveGoogle, saveProfile, saveResume, setTipsOff } from './local.ts';
 import { showGoogleButton } from './google.ts';
@@ -105,7 +106,7 @@ ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
       const bytes = new Uint8Array(await file.arrayBuffer());
       // Word files are zips ("PK"); everything else is read as a PDF.
       const word = bytes[0] === 0x50 && bytes[1] === 0x4b;
-      const lines = word ? await (await import('../docx.ts')).docxLines(bytes) : await pdfLines(bytes);
+      const lines = word ? await (await import('../docx.ts')).docxLines(bytes) : (readyForPdf(), await pdfLines(bytes));
       if (lines.length < 3) return pickView(word ? 'No text found in that Word file. Paste your resume as text instead.' : 'No text found in that PDF (it may be a scanned image). Paste your resume as text instead.');
       fresh(parseResume(lines));
     } catch {

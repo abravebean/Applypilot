@@ -39,7 +39,8 @@ const shot = async (page: Page, name: string) => {
   if (process.env.PHONE_SHOTS) await page.screenshot({ path: `${process.env.PHONE_SHOTS}/${name}.png` });
 };
 
-describe('fill on a phone', () => {
+// The bookmark runs on employers' pages, where nothing can be added for an old browser.
+describe.skipIf(process.env.UI_OLD)('fill on a phone', () => {
   it('asks only what the resume can’t say, then shows one short step at a time', async () => {
     const { page, clean } = await open(browser, '', 'phone');
     await fakeClipboard(page);
