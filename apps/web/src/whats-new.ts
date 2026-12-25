@@ -18,6 +18,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'New graduates', text: 'Jobs that say they want new grads.', link: 'new-grads/' },
       { title: 'Jobs for teens', text: 'Jobs that say they hire under 18, with the age.', link: 'teens/' },
       { title: 'Change careers', text: 'Pick the work you’ve done and see other jobs that count it.', link: 'career-change/' },
+      { title: 'Quicker searches', text: 'The newest matches show at once, and the page no longer freezes while older ones load.' },
       { title: 'Faster on phones', text: 'The site opens with the newest jobs. Older ones load when you search.' },
       { title: 'Add to your home screen', text: 'Open ApplyPilot like an app. Nothing to download.', link: 'app/' },
       { title: 'Popular searches', text: 'Warehouse, remote, nursing, night shift and more, one tap each.', link: 'jobs/' },

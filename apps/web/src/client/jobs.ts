@@ -32,7 +32,6 @@ import {
   KIND_LABELS,
   LEVEL_LABELS,
   employerKey,
-  matches,
   nameKey,
   placesFor,
   skillsFoundBy,
@@ -41,12 +40,11 @@ import {
   STATEWIDE,
   TERM_LABELS,
   noCounts,
-  rank,
+  orderInSteps,
   roleOf,
   readList,
   readyToList,
   sortJobs,
-  spread,
   WORKPLACE_LABELS,
   type Filters,
   type IndexFile,
@@ -462,15 +460,19 @@ let startView: { current: Job[]; folded: typeof folded } | null = null;
 const isStartView = () => !profile && !onlyNew && !hideSeen && !hiddenCos.size && !hiddenJobs.size && !hiddenRoles.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
 /** Works it out in steps, so a phone can scroll meanwhile. */
 async function makeStartView() {
-  if (!isStartView()) return;
-  const start = f; // a filter ticked meanwhile must not mix in
-  const list = jobs.filter((j) => matches(j, start, day));
+  if (profile) return; // with a resume the list is ranked for it
+  const start = filtersFromQuery('');
+  const all = jobs;
+  const steps = orderInSteps(all, start, day);
+  let step = steps.next();
+  while (!step.done) {
+    await breatheIfDue();
+    step = steps.next();
+  }
+  const sorted = step.value;
   await breathe();
-  const ranked = rank(list, start, day);
-  await breathe();
-  const sorted = spread(ranked);
-  await breathe();
-  startView = { current: sorted, folded: foldRepeats(sorted) };
+  const view = { current: sorted, folded: foldRepeats(sorted) };
+  if (all === jobs) startView = view; // else more jobs came in meanwhile
   await breathe();
 }
 
@@ -487,8 +489,8 @@ function apply(pushUrl: boolean) {
   // With nothing chosen, the rows built ahead of time are already the whole list's: they stay until it is in.
   if (newestIn && pushUrl) touched = true;
   if (newestIn && !isStartView()) loaded = true;
-  // The first search or filter on a phone that held the older jobs back: now they are worth the download.
-  if (pushUrl && loaded && bringOlder) queueMicrotask(bringOlder);
+  // The first search or filter on a phone that held the older jobs back: now they are worth the wait.
+  if (pushUrl && loaded) bringOlder?.();
   if (!loaded) {
     // Too early to filter: keep the choice (controls and URL) and apply it once the list arrives.
     if (pushUrl) history.replaceState(null, '', filtersToQuery(f));
@@ -1151,22 +1153,66 @@ document.querySelector('.promo')?.addEventListener('click', async (e) => {
 let rescoring = false;
 
 /** Jobs handled before the page gets a turn to scroll and react: a phone would otherwise freeze for seconds. */
-const STEP = 15_000;
-const breathe = () => new Promise<void>((r) => setTimeout(r));
+const STEP = 2_000;
+/** By message, not setTimeout, which makes every pause after the fifth wait 4 ms: a second or more over a long list. */
+const turns: Array<() => void> = [];
+const { port1, port2 } = new MessageChannel();
+port1.onmessage = () => turns.shift()!();
+let lastTurn = 0;
+const breathe = () => new Promise<void>((r) => (turns.push(r), port2.postMessage(0))).then(() => void (lastTurn = performance.now()));
+/** Between small pieces of work: a pause only when the page has had none for 30 ms. */
+const breatheIfDue = async () => {
+  if (performance.now() - lastTurn > 30) await breathe();
+};
 
-/** Reads an index file in steps, scoring each job for the resume on the way when there is one. */
+/**
+ * Reads an index file in steps, scoring each job for the resume on the way when there is one. Someone waiting for a
+ * search gets the jobs alone: the few it finds are asked about when shown, and `readyAll` asks about the rest after.
+ */
 async function decodeInSteps(file: IndexFile | PackedIndex): Promise<Job[]> {
   const out: Job[] = [];
   for (let from = 0; from < jobCount(file); from += STEP) {
-    await breathe();
+    await breatheIfDue();
+    const searching = Boolean(f.q);
     for (const j of decodeIndex(file, from, from + STEP)) {
-      matchOf(j);
-      readyToList(j);
+      if (!searching) {
+        matchOf(j);
+        readyToList(j);
+      }
       out.push(j);
     }
   }
   await breathe();
   return out;
+}
+/** The newest and the older jobs as one list, its search text read in steps when someone is searching: all at once froze a phone for seconds. */
+async function oneList(newest: readonly Job[], older: readonly Job[]): Promise<Job[]> {
+  for (;;) {
+    const far = abroad;
+    const all = [...newest, ...older, ...far];
+    if (f.q) await readyForSearch(all);
+    if (far === abroad) return all; // else "Everywhere" was picked meanwhile
+  }
+}
+async function readyForSearch(all: readonly Job[]) {
+  for (let from = 0; from < all.length; ) {
+    from = readyToSearch(all, from);
+    await breatheIfDue();
+  }
+}
+/** What the next search or filter will ask of every job, worked out while the person reads the first results. */
+async function readyAll() {
+  const all = jobs;
+  await counted;
+  await readyForSearch(all);
+  for (let from = 0; from < all.length && all === jobs; from += STEP) {
+    await breatheIfDue();
+    for (const j of all.slice(from, from + STEP)) {
+      matchOf(j);
+      readyToList(j);
+    }
+  }
+  if (all === jobs && !startView) await makeStartView();
 }
 
 /** Jobs only outside the US, once asked for. */
@@ -1189,26 +1235,31 @@ let bringOlder: (() => void) | null = null;
 let olderComing = false;
 const REFRESH_NOTE = `<span class="where"> among the newest jobs. Refresh to load older ones.</span>`;
 
-/** Adds the older jobs to a list that started with only the newest, keeping the visitor's page. */
+/** The newest jobs alone, to put the older ones after. */
+let newestJobs: Job[] = [];
+/** The older jobs, asked for once; again only after a failure. */
+let olderJobs: Promise<Job[] | null> | null = null;
+const readOlder = () => (olderJobs ??= readList(base, 'data/list-older.js').then(decodeInSteps).catch(() => ((olderJobs = null), null)));
+
+/** Adds the older jobs to a list that started with only the newest, keeping the visitor's page. The caller shows the newest meanwhile. */
 async function addOlder() {
   olderNote = '<span class="older-note"> so far, loading older ones…</span>';
   olderComing = true;
-  apply(false);
-  const more = await readList(base, 'data/list-older.js')
-    .then(decodeInSteps)
-    .catch(() => null);
-  olderNote = more ? '' : REFRESH_NOTE;
+  const more = await readOlder();
+  const all = more && (await oneList(newestJobs, more));
+  olderNote = all ? '' : REFRESH_NOTE;
   olderComing = false;
-  if (more) jobs = [...jobs, ...more];
+  if (all) jobs = all;
   learnJobs();
   const page = pageNo;
   f = readControls();
   // The view with nothing chosen was worked out from the newest jobs alone.
-  if (more) {
+  if (all) {
     startView = null;
-    await makeStartView();
+    if (isStartView()) await makeStartView();
   }
   apply(false);
+  if (all) void readyAll();
   if (page) {
     pageNo = page;
     renderRows();
@@ -1231,7 +1282,7 @@ async function load() {
   const early = later || touchOnly ? null : askOlder();
   try {
     const newest = await decodeInSteps(await readList(base, 'data/list.js', {}, askedEarly));
-    jobs = newest;
+    jobs = newestJobs = newest;
     if (f.region === 'any') await loadIntl();
     if ((f.within && f.places.length) || getSearches().some((s) => /[?&]within=/.test(s.query))) await readCitiesOnce();
     learnJobs();
@@ -1255,9 +1306,15 @@ async function load() {
         bringOlder = null;
         void addOlder();
       };
-      countEl.addEventListener('click', (e) => (e.target as Element).closest('#all-jobs') && bringOlder?.());
+      countEl.addEventListener('click', (e) => {
+        if (!(e.target as Element).closest('#all-jobs') || !bringOlder) return;
+        bringOlder();
+        apply(false);
+      });
+      // A tap on the search box says a search is coming: the download runs while it is typed. Not for someone who saves data.
+      if (!savesData(navigator as DeviceHints)) qEl.addEventListener('focus', () => bringOlder && void readOlder(), { once: true });
     }
-    jobs = [...newest, ...(more ?? []), ...abroad];
+    jobs = await oneList(newest, more ?? []);
     learnJobs();
     await breathe();
   } catch {
@@ -1268,7 +1325,7 @@ async function load() {
     for (const go of waiting.splice(0)) go();
     return;
   }
-  await makeStartView();
+  if (isStartView()) await makeStartView();
   // Someone already using the newest jobs keeps their page and their place in the list.
   const page = loaded ? pageNo : 0;
   const link = loaded && document.activeElement?.closest<HTMLAnchorElement>('#rows a')?.href;
@@ -1296,6 +1353,7 @@ async function load() {
   await suggestTitles();
   await counted;
   document.body.dataset.ready = '1';
+  await readyAll();
 }
 
 /** The most common job titles: the search box suggests from these as you type ("soft" → Software Engineer…). */
@@ -1303,7 +1361,7 @@ async function suggestTitles() {
   const t = new Map<string, number>();
   const all = jobs;
   for (let from = 0; from < all.length; ) {
-    await breathe();
+    await breatheIfDue();
     from = readyToSearch(all, from);
   }
   let done = 0;
