@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '../src/config/schema.ts';
 import { resumeSkillDefs } from '../src/ranking/skills.ts';
-import { coreRoleFor, isCoreRole, selectResume, trimOneBullet } from '../src/tailoring/select.ts';
+import { forAnotherJob, coreRoleFor, isCoreRole, selectResume, trimOneBullet } from '../src/tailoring/select.ts';
 
 describe('coreRoleFor: which roles get full bullets', () => {
   it('QA profiles keep the built-in QA rule, unchanged', () => {
@@ -143,4 +143,17 @@ describe('what the posting is really about decides the lines', () => {
     expect(got).toEqual(expect.arrayContaining(['Processed payroll in ADP', 'Processed invoices in QuickBooks']));
     expect(got[1]).not.toMatch(/^Processed/);
   });
+});
+
+describe('an objective written for another job', () => {
+  it.each([
+    ['To obtain a position as a nursing assistant where I can grow.', 'Housekeeper', 'Oak Inn', true],
+    ['To obtain a position as a nursing assistant where I can grow.', 'CNA', 'Oak Care', false],
+    ['Seeking a cashier position.', 'Head Cashier', 'Oak Mart', false],
+    ['Seeking a cashier position.', 'Welder', 'Oak Steel', true],
+    ['Seeking a challenging full-time position where I can grow.', 'Welder', 'Oak Steel', false],
+    ['Seeking a warehouse position at Target.', 'Warehouse Associate', 'Oak Freight', true],
+    ['Seeking a warehouse position at Oak Freight.', 'Warehouse Associate', 'Oak Freight', false],
+    ['Nursing assistant with 5 years of experience.', 'Welder', 'Oak Steel', false],
+  ])('"%s" for %s at %s: left off %s', (summary, title, company, off) => expect(forAnotherJob(summary, { title, company })).toBe(off));
 });

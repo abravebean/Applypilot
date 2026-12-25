@@ -1,7 +1,12 @@
 import { aboutOf } from '../ranking/about-company.ts';
+import { employerUnnamed } from '../discovery/strings-attached.ts';
 import { scan } from '../ranking/keyword-scan.ts';
-import { saidTitle, type LetterJob } from './cover-letter.ts';
+import { askedIn } from './asked-for.ts';
+import type { LetterJob } from './cover-letter.ts';
+import { firstPerson, LEGAL, saidCompany, saidTitle } from './said.ts';
 import type { TailoredResume } from './types.ts';
+
+export { firstPerson } from './said.ts';
 
 /**
  * A short answer to "Why do you want to work here?", for one job. Every fact in it comes from two places: what the
@@ -23,14 +28,7 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const LEGAL = /(?:,\s*|\s+)(?:inc(?:orporated)?|l\.?l\.?c|l\.?l\.?p|ltd|p\.?l\.?c|n\.?a|gmbh|pbc|corp)\.?$/i;
-/** The company as people say it: "Acme, Inc." is "Acme". */
-function saidCompany(company: string): string {
-  let said = squash(company);
-  while (LEGAL.test(said)) said = said.replace(LEGAL, '');
-  return said.replace(/[,\s]+$/, '');
-}
-const UNNAMED = /^(?:confidential|unknown|undisclosed|n\/a|company|employer)\b/i;
+const UNNAMED = /^(?:(?:confidential|unknown|undisclosed|n\/a|company|employer)\b|(?:careers?|jobs?|vacancies|openings|hiring)(?: (?:page|site|portal))?$)/i;
 
 const DOES = /^(.{2,80}?)\s+((?:is an?|provides|builds|makes|designs|develops|manufactures|offers|delivers|helps|creates|specializes|supplies|sells)\s.+)[.!]$/;
 /** Words that sell the company instead of saying what it does. An answer that repeats them reads as flattery. */
@@ -43,24 +41,6 @@ function whichDoes(name: string, job: LetterJob): string {
   if (!m || letters(m[1]!.replace(/^the /i, '').replace(LEGAL, '')) !== letters(name.replace(/^the /i, ''))) return '';
   const does = m[2]!;
   return does.length > LONGEST_ABOUT || PRAISE.test(does) || /\b(?:we|our|us)\b|[;:!?]|\.\s/i.test(does) ? '' : `which ${does}`;
-}
-
-/** Words that end like a past-tense verb and describe a thing or a person instead. */
-const NOT_DONE = /^(?:experienced|skilled|certified|licensed|detailed|dedicated|advanced|motivated|required|based|registered|qualified|accomplished|seasoned|talented|related|limited|\w*eed|\w*[- ]\w*)$/i;
-const PAST = /^(?:\w{2,}ed|led|built|ran|wrote|made|kept|took|taught|sold|won|grew|drove|oversaw|began|brought|cut|set|troubleshot|held|gave|met|spoke|found|dealt|put|sent|spent|did|got|rebuilt|rewrote|undertook)$/i;
-/** Verbs of a present job that can't be read as a thing ("Lead", "Support" and "Test" can). */
-const NOW = /^(?:manage|develop|maintain|provide|assist|perform|create|prepare|ensure|coordinate|conduct|operate|write|teach|oversee|collaborate|deliver|analyze|investigate|execute|implement|supervise|organize|communicate|serve|resolve|identify|verify|diagnose|install|administer|assemble)$/i;
-
-/** "I cared for 4 patients": the line said in the first person, or null when it doesn't start with a plain verb. */
-export function firstPerson(line: string): string | null {
-  const [first = '', second = ''] = line.split(' ');
-  const verb = /^[a-z]+ly$/i.test(first) ? second : first;
-  // "Trained by the lead": done to them, so "I trained by" would be wrong.
-  if (/^by$/i.test(verb === first ? second : (line.split(' ')[2] ?? ''))) return null;
-  if (!/^[a-z]+$/i.test(verb) || NOT_DONE.test(verb) || !(PAST.test(verb) || NOW.test(verb))) return null;
-  // "LED lighting" and other names in capitals are no verb.
-  if (first.length > 1 && first === first.toUpperCase()) return null;
-  return `I ${first[0]!.toLowerCase()}${line.slice(1)}`;
 }
 
 /**
@@ -110,8 +90,12 @@ function asWritten(term: string, texts: readonly string[]): string {
 }
 
 /** Terms that are no thing on their own, said as one; '' for those that say nothing alone. */
-const AS_THING: Record<string, string> = { troubleshoot: 'troubleshooting', electrical: 'electrical work', regression: 'regression testing', 'on call': 'on-call work', 'on-call': 'on-call work', reconciling: 'reconciliations', mobile: '', web: '', digital: '', inspections: '', inspection: '' };
-const sayTerm = (term: string, texts: readonly string[]) => AS_THING[term.toLowerCase()] ?? asWritten(term, texts);
+const AS_THING: Record<string, string> = { troubleshoot: 'troubleshooting', electrical: 'electrical work', regression: 'regression testing', 'on call': 'on-call work', 'on-call': 'on-call work', reconciling: 'reconciliations', mobile: '', web: '', digital: '', inspections: '', inspection: '', 'x ray': 'x-rays', 'x rays': 'x-rays', design: 'design work', mentor: 'mentoring', stakeholder: 'working with stakeholders', stakeholders: 'working with stakeholders', risks: 'risk management', risk: 'risk management', delivery: '' };
+/** Plain words for the work, never a name: "API testing" and "test cases", however the posting capitalizes them. */
+const PLAIN_WORK = /\b(?:testing|tests?|cases|plans|automation|analysis|management|reports?)$/i;
+const sayTerm = (term: string, texts: readonly string[]) =>
+  AS_THING[term.toLowerCase()] ??
+  (PLAIN_WORK.test(term) ? term.toLowerCase().replace(/\b(?:api|ui|uat|qa|sql|etl)\b/g, (w) => w.toUpperCase()) : asWritten(term, texts));
 
 /** Someone who does a job: training nurses is not nursing. */
 const A_PERSON = /(?:nurse|er|or|ist|ian|ant)s?$/i;
@@ -153,6 +137,7 @@ export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Len
   const name = saidCompany(job.company);
   const role = roleName(job.title);
   const description = job.description ?? '';
+  const asks = askedIn(job.title, description);
   // "Nurse" is the job, not something the job asks for.
   const inTitle = (term: string) => letters(job.title).includes(letters(term));
 
@@ -164,7 +149,7 @@ export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Len
       .map((b) => squash(b.text))
       .filter((text) => text.split(' ').length >= FEW_WORDS && text.length <= LONGEST_LINE)
       .map((text) => {
-        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '' && claims(text, t)) : [];
+        const shows = description ? scan(text, description, job.title, job.company).matched.filter((t) => AS_THING[t] !== '' && asks({ term: t }) !== 'no' && claims(text, t)) : [];
         return { text, title: r.title, where: r.where, terms: shows.filter((t) => !inTitle(t)), ofTitle: shows.some((t) => inTitle(t) && !A_PERSON.test(t)) };
       }),
   );
@@ -188,7 +173,9 @@ export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Len
   if (picked.length) {
     const texts = [...picked.map((l) => l.text), description];
     const asked = [...new Set(terms.map((t) => sayTerm(t, texts)))];
-    match = `${role} calls for ${list(asked)}, and I have experience with ${['that', 'both'][asked.length - 1] ?? 'all of them'}`;
+    // A plus, or one tool of several, is listed, not called for.
+    const calls = terms.every((t) => asks({ term: t }) === 'firm') ? `${role} calls for` : `${role.replace(/ role$/, ' posting')} lists`;
+    match = `${calls} ${list(asked)}, and I have experience with ${['that', 'both'][asked.length - 1] ?? 'all of them'}`;
   } else {
     // Nothing named in both: the same job held before still says something.
     const alike = lines.find((l) => l.ofTitle) ?? lines.find((l) => l.title && sameWork(l.title, job.title));
@@ -198,7 +185,8 @@ export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Len
   }
   const does = whichDoes(name, job);
   const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-  const open = !name || UNNAMED.test(name) ? `I’d like this job because ${match}.` : does ? `I’d like to work at ${name}, ${does}. ${cap(match)}.` : `I’d like to work at ${name} because ${match}.`;
+  // A recruiter posting for someone else is not where the person would work.
+  const open = !name || UNNAMED.test(name) || employerUnnamed(job.title, description) ? `I’d like this job because ${match}.` : does ? `I’d like to work at ${name}, ${does}. ${cap(match)}.` : `I’d like to work at ${name} because ${match}.`;
   const tell = (all: readonly Line[]) => [open, ...all.map((l, i) => sayLine(l, all[i - 1]))].join(' ');
   const medium = tell(picked);
   // More lines that show something the posting asks for, each next to the others from the same job.

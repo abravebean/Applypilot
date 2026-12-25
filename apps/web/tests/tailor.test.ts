@@ -42,7 +42,15 @@ describe('tailored resume on the website', () => {
     expect(out.resume.summary.text).toBe(s.master.summaries[0]!.text);
     expect(out.resume.experience.map((e) => e.title)).toEqual(['Registered Nurse, ICU', 'Barista']);
     expect(out.resume.contact.name).toBe('Maria Lopez');
-    // 18 bullets don't fit on one page with the rest: the least relevant ones were dropped, never reworded.
+    // All 18 fit on the page, so none is left off, although they open with the same word.
+    expect(out.used).toBe(out.total);
+    expect(out.resume.experience[0]!.bullets.some((b) => b.text.includes('Epic'))).toBe(true);
+  });
+
+  it('drops the least relevant lines when the page is full, and rewords none', async () => {
+    const s = stored(RESUME.replace(bullets(8, 'Espresso'), bullets(60, 'Espresso')));
+    const out = await tailorResume(s, ['Registered Nurse, ICU'], { title: 'ICU Registered Nurse', description: 'Requirements:\n- BLS and ACLS\n- Epic charting' }, renderResumePdf);
+    expect(out).toMatchObject({ ok: true, pages: 1 });
     expect(out.used).toBeLessThan(out.total);
     expect(out.resume.experience[0]!.bullets.some((b) => b.text.includes('Epic'))).toBe(true);
   });

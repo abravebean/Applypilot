@@ -117,9 +117,9 @@ describe('filling the page', () => {
     expect(fit.resume.experience.map((e) => e.bullets.length)).toEqual([7, 3]);
   });
 
-  it('lines that open with the same word no longer leave a job with one line', async () => {
+  it('lines that open with the same word are all shown while the page has room', async () => {
     const fit = await tailor(many(6, () => 'Managed'));
-    expect(fit.resume.experience[0]!.bullets).toHaveLength(3);
+    expect(fit.resume.experience[0]!.bullets).toHaveLength(6);
   });
 
   it('a resume that cannot fit one page gets a second one, and loses no job', async () => {

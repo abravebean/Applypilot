@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A cover letter that reads like one**: it says who you are, tells the two things on your resume that matter most for the job, and names your skills the posting asks for. It used to be two copied bullets. Everything in it still comes from your resume.
+- **Job titles said plainly in your letter**: "Forklift Operator" at "Acme", not "1st Shift Forklift Operator PT - 6037" at "Acme, Inc. Careers Page".
+- **Better tailored resumes**: lines are no longer left off when the page has room, short resumes are set larger, and an objective written for another kind of job stays off.
 - **Ready for more visitors at once**: the job list now comes from a copy close to you, and if the site is briefly too busy, it tries again by itself. A job posted minutes ago no longer shows as closed.
 - **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.

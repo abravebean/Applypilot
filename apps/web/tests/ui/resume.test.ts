@@ -231,10 +231,11 @@ State University, B.S. Biology
     const text = await page.locator('#letter-text').inputValue();
     expect(text).toMatch(/^Dear Hope Health Hiring Team,/);
     expect(text).toContain('Sincerely,\nMaria Lopez');
-    const points = text.split('\n').filter((l) => l.startsWith('- '));
-    expect(points.length).toBeGreaterThan(0);
-    expect(points.length).toBeLessThanOrEqual(3);
-    for (const p of points) expect(RESUME_TEXT).toContain(p.slice(2).replace(/ \([^()]+\)$/, ''));
+    // Each "At Hope Hospital, I ..." is a resume line, its own words kept.
+    const told = [...text.matchAll(/(?:^At [^,]+, I |, where I |\. I also )(.+?)\.(?= |$)/gm)].map((m) => m[1]!);
+    expect(told.length).toBeGreaterThan(0);
+    expect(told.length).toBeLessThanOrEqual(2);
+    for (const line of told) expect(RESUME_TEXT.toLowerCase()).toContain(line.toLowerCase());
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
     const pdf = await PDFDocument.load(await readFile((await download.path())!));
     expect(pdf.getPageCount()).toBe(1);
