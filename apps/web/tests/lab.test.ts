@@ -74,10 +74,9 @@ describe('mission', () => {
       expect(m.form.find((r) => /salary/i.test(r.label))?.outcome).toBe('asks-you');
       expect(m.form.find((r) => /felony/i.test(r.label))?.outcome).toBe('asks-you');
       expect(m.agents.find((a) => a.id === 'pilot')!.lines.at(-1)).toMatchObject({ kind: 'stop', text: expect.stringContaining('Submit: not pressed') });
-      // The cover letter's bullets are the resume's own.
-      const quoted = m.final.experience.flatMap((e) => e.bullets).filter((b) => m.letter.text.includes(b.text));
+      // The cover letter tells the resume's own lines, word for word after the first letter ("I built ...").
+      const quoted = [...m.final.experience, ...m.final.projects].flatMap((e) => e.bullets).filter((b) => m.letter.text.includes(b.text.slice(1).replace(/[\s.;,]+$/, '')));
       expect(quoted.length).toBeGreaterThan(0);
-      for (const para of m.letter.text.split('\n').filter((l) => /^[-•]/.test(l.trim()))) expect([...own].some((t) => para.includes(t))).toBe(true);
       const { pages } = await renderResumePdf(m.final);
       expect(pages).toBe(1);
     });

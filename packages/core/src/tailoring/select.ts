@@ -54,8 +54,10 @@ export function coreRoleFor(
 }
 /** A line's first word, lowercased ("Ran 20 SQL checks" → "ran"): the action word a reader sees down the page. */
 export const leadWord = (text: string) => (/^[^A-Za-z]*([A-Za-z][\w'-]*)/.exec(text)?.[1] ?? '').toLowerCase();
-const QUANTIFIED = /\d/;
-const QUANTIFIED_BONUS = 0.3;
+/** A change someone can picture: a percent, money, "from 10 days to 6". */
+const RESULT = /\d\s?%|\$\s?\d|\bfrom \S*\d.*\bto \S*\d|\b(?:cut|reduc\w+|sav(?:ed|ing)|rais(?:ed|ing)|grew|increas\w+|halved|doubled)\b.*\d/i;
+/** What a line earns for a number that shows its size or its result. "Supervise 1 clerk" earns nothing. */
+export const measured = (text: string): number => (RESULT.test(text) ? 0.5 : /\d{2,}|[3-9]/.test(text) ? 0.3 : 0);
 const DOMAIN_BONUS = 0.5;
 /** What a skill is worth in a bullet once an earlier bullet has shown it. */
 const REPEAT_WEIGHT = 0.5;
@@ -100,6 +102,28 @@ export function bySubheading(bullets: Bullet[]): Bullet[] {
   return order.flatMap((under) => bullets.filter((b) => (b.under || undefined) === under));
 }
 
+/** An objective: what the person wants, not what they bring. */
+const OBJECTIVE = /^(?:objective:?\s*)?(?:to (?:obtain|secure|find|get|gain|land|work|pursue)\b|(?:i am |i'm |currently )?(?:seeking|looking for)\b)/i;
+/** The job an objective names: "a position as a nursing assistant where", "a cashier position". */
+const NAMED_JOB = /\b(?:position|job|role|work|career|employment) as (?:an? )?([a-z][a-z /-]+?)(?= where| with| at| in| that| to|[.,;]|$)|\b(?:an?|the) ([a-z][a-z /-]*?) (?:position|job|role)\b/i;
+/** Words beside "position" that name no job. */
+const ANY_JOB = /^(?:full|part|time|entry|level|new|stable|steady|challenging|rewarding|long|term|permanent|temporary|growth|oriented|professional|responsible|and|or|the|good|great|suitable|career|company|summer|remote|in|at|with|my|next|an?|position|job|role|team|member|based|related)$/;
+const SHORT_TITLES: Record<string, string> = { cna: 'certified nursing assistant', stna: 'nursing assistant', hha: 'home health aide', rn: 'registered nurse', lpn: 'practical nurse', cdl: 'truck driver', csr: 'customer service representative', qa: 'quality assurance', hr: 'human resources', swe: 'software engineer' };
+/**
+ * An objective written for another job ("a position as a nursing assistant", sent to a hotel) or another employer says the
+ * resume was meant for someone else. It is left off that page; any other summary stays.
+ */
+export function forAnotherJob(summary: string, job: Pick<JobText, 'title' | 'company'>): boolean {
+  const text = summary.trim();
+  if (!OBJECTIVE.test(text)) return false;
+  const words = (t: string) => t.toLowerCase().split(/[^a-z]+/).flatMap((w) => [w, ...(SHORT_TITLES[w]?.split(' ') ?? [])]).filter((w) => w.length > 1).map((w) => w.replace(/s$/, ''));
+  const employer = /\b(?:position|job|role|career|work|employment)\b[^.]*?\b(?:at|with) ((?:[A-Z][\w&'’.-]*\s?)+)/.exec(text)?.[1];
+  if (employer && job.company && !words(employer).some((w) => words(job.company!).includes(w))) return true;
+  const named = NAMED_JOB.exec(text);
+  const wanted = words(named?.[1] ?? named?.[2] ?? '').filter((w) => !ANY_JOB.test(w));
+  return wanted.length > 0 && !wanted.some((w) => words(job.title).includes(w));
+}
+
 export interface JobText {
   title: string;
   descriptionText: string;
@@ -126,7 +150,7 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
     for (const t of tokens(text)) if (jobTokens.has(t)) shared++;
     let s = 0.1 * shared;
     // When the posting gives little signal, measurable results and same-industry work still stand out.
-    if (QUANTIFIED.test(text)) s += QUANTIFIED_BONUS;
+    s += measured(text);
     if (postingDomain && domainRe.some((re) => re.test(text))) s += DOMAIN_BONUS;
     return s;
   };
@@ -194,7 +218,7 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
     .sort((a, b) => b.r - a.r || a.s.text.length - b.s.text.length || a.i - b.i);
   const summary = ranked[0]!.s;
   const shorterSummaries = approved
-    .filter((s) => s.text.length < summary.text.length)
+    .filter((s) => s.text.length < summary.text.length && !forAnotherJob(s.text, job))
     .sort((a, b) => b.text.length - a.text.length)
     .map((s) => ({ id: s.id, text: s.text }));
 
@@ -229,7 +253,7 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
   return {
     resume: {
       contact: { ...master.contact },
-      summary: { id: summary.id, text: summary.text },
+      summary: { id: summary.id, text: forAnotherJob(summary.text, job) ? '' : summary.text },
       skills,
       experience,
       projects: master.projects.map((p) => ({ id: p.id, name: p.name, url: p.url, ...(p.detail ? { detail: p.detail } : {}), bullets: pick(p.id, p.bullets, 2) })),

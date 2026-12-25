@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { formatMonth } from '../onboard/dates.ts';
+import type { PageStyle } from './fit.ts';
 import { pageLayout } from './layout.ts';
 import type { TailoredResume } from './types.ts';
 
@@ -14,6 +15,8 @@ const SIZE = { name: 18, contact: 9.5, h2: 11, body: 10 };
 const LEADING = 1.25;
 /** Slightly smaller and closer, still easy to read: used before any line of the resume is given up to fit the page. */
 const TIGHT = { body: 9.5, leading: 1.17 };
+/** Larger and further apart, for a short resume that would leave much of its page empty. */
+const ROOMY = { body: 11, leading: 1.4 };
 
 /** Characters the standard PDF fonts can't draw become their closest plain-text form. */
 const REPLACE: Record<string, string> = { '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '≈': '~', ' ': ' ', '​': '' };
@@ -37,8 +40,10 @@ class Writer {
   private readonly doc: PDFDocument;
   readonly f: { regular: PDFFont; bold: PDFFont; italic: PDFFont };
   private readonly tight: boolean;
-  constructor(doc: PDFDocument, f: { regular: PDFFont; bold: PDFFont; italic: PDFFont }, tight = false) {
-    this.tight = tight;
+  private readonly set: { body: number; leading: number };
+  constructor(doc: PDFDocument, f: { regular: PDFFont; bold: PDFFont; italic: PDFFont }, style: PageStyle = {}) {
+    this.tight = !!style.tight;
+    this.set = style.tight ? TIGHT : style.roomy ? ROOMY : { body: SIZE.body, leading: LEADING };
     this.doc = doc;
     this.f = f;
     this.newPage();
@@ -51,11 +56,11 @@ class Writer {
     if (this.y - h < MARGIN.y) this.newPage();
   }
   /** Wrapped lines of text; returns nothing, moves the cursor down. */
-  text(s: string, opts: { font?: PDFFont; size?: number; indent?: number; center?: boolean; bulletGlyph?: boolean; boldLead?: string; after?: number } = {}) {
+  text(s: string, opts: { font?: PDFFont; size?: number; indent?: number; center?: boolean; bulletGlyph?: boolean; boldLead?: string; after?: number; /** Room kept free on the right as well as the left. */ right?: number } = {}) {
     const font = opts.font ?? this.f.regular;
-    const size = opts.size ?? (this.tight ? TIGHT.body : SIZE.body);
+    const size = opts.size ?? this.set.body;
     const indent = opts.indent ?? 0;
-    const width = PAGE.w - 2 * MARGIN.x - indent;
+    const width = PAGE.w - 2 * MARGIN.x - indent - (opts.right ?? 0);
     // The words a line opens with in bold ("Testing:"), so each skill group can be found at a glance.
     const lead = opts.boldLead ? safe(this.f.bold, opts.boldLead) : '';
     const wider = lead ? this.f.bold.widthOfTextAtSize(lead, size) - font.widthOfTextAtSize(lead, size) : 0;
@@ -71,7 +76,7 @@ class Writer {
       }
     }
     if (line) lines.push(line);
-    const lh = size * (this.tight ? TIGHT.leading : LEADING);
+    const lh = size * this.set.leading;
     lines.forEach((l, i) => {
       this.room(lh);
       this.y -= lh;
@@ -93,7 +98,7 @@ class Writer {
   }
 }
 
-export async function renderResumePdf(r: TailoredResume, opts: { tight?: boolean } = {}): Promise<{ pdf: Uint8Array; pages: number }> {
+export async function renderResumePdf(r: TailoredResume, opts: PageStyle = {}): Promise<{ pdf: Uint8Array; pages: number }> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${r.contact.name} - Resume`);
   doc.setAuthor(r.contact.name);
@@ -103,7 +108,7 @@ export async function renderResumePdf(r: TailoredResume, opts: { tight?: boolean
     regular: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-  }, opts.tight);
+  }, opts);
   const c = r.contact;
   w.text(c.name, { font: w.f.bold, size: SIZE.name, center: true, after: 1 });
   if (c.headline) w.text(c.headline, { size: SIZE.contact + 1, center: true });
@@ -173,6 +178,9 @@ export async function renderResumePdf(r: TailoredResume, opts: { tight?: boolean
   return { pdf, pages: doc.getPageCount() };
 }
 
+/** A letter's sides are an inch wide: this much more than the resume's. */
+const LETTER_SIDE = 72 - MARGIN.x;
+
 /** The cover letter (tailoring/cover-letter.ts) as a plain one-column letter, same fonts as the resume. */
 export async function renderCoverLetterPdf(letter: { text: string }, name: string): Promise<{ pdf: Uint8Array; pages: number }> {
   const doc = await PDFDocument.create();
@@ -188,8 +196,8 @@ export async function renderCoverLetterPdf(letter: { text: string }, name: strin
   w.y -= 36;
   for (const block of letter.text.split('\n\n')) {
     for (const line of block.split('\n')) {
-      if (line.startsWith('- ')) w.text(line.slice(2), { size: 11, indent: 14, bulletGlyph: true, after: 2 });
-      else w.text(line, { size: 11 });
+      if (line.startsWith('- ')) w.text(line.slice(2), { size: 11, indent: LETTER_SIDE + 14, right: LETTER_SIDE, bulletGlyph: true, after: 2 });
+      else w.text(line, { size: 11, indent: LETTER_SIDE, right: LETTER_SIDE });
     }
     w.y -= 11;
   }
