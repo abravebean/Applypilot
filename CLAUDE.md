@@ -102,3 +102,4 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - Part of a page kept the first resume's answer after another was picked. Redraw everything made from a resume. (#316)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
+- The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
