@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { requiredDegree, visaSponsorship } from '../src/ranking/blockers.ts';
 import { classifyLines } from '../src/ranking/sections.ts';
 import { isTemporary, typeFromTitle } from '../src/discovery/job-type.ts';
-import { extractYearsRequired } from '../src/discovery/normalize.ts';
+import { experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '../src/discovery/normalize.ts';
 
 describe('what a posting says about visas', () => {
   it.each([
@@ -138,4 +138,30 @@ describe('years that are not asked of the person', () => {
     ['Requirements:\n- 1--5 years of experience performing drafting', 1],
     ['Requirements:\n- Must have completed at least 2 years of post-secondary education from an accredited program.', null],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});
+
+describe('a wish is no demand', () => {
+  it.each<[string, number | null]>([
+    ['- Two years of experience in a management or leadership role within a restaurant or retail environment preferred.', null],
+    ['- One year of work experience in a human services or treatment-related setting (preferred)', null],
+    ['At least one year of hospital nursing and geriatric psych experience is preferred.', null],
+    ['- 5–10 years of experience in electrical engineering with a focus on electronics design (preferred)', null],
+    ['- 2+ years of experience in small animal general practice or emergency medicine (completion of 1 year rotating internship desired)', 2],
+    ['- 3 years of experience in the accounting department of a large company and a CPA license preferred', 3],
+    ['- Minimum of 3 years of experience in accounting is required and nonprofit work preferred', 3],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+
+  it('experience that is only a plus leaves the job open to beginners', () => {
+    const yes = ['- Previous housekeeping experience is a plus but not required.', '- Experience is preferred but not required.', 'Previous experience as a caregiver is preferred, but not required.', '• Prior kitchen experience helpful, not required'];
+    const no = ['- Nissan experience is a PLUS, but not required', '- Leadership experience is a plus, but not required', '- Experience is preferred', '- Previous experience is a plus but not required.\n- Proven experience closing deals'];
+    expect(yes.map(experienceIsAPlus)).toEqual(yes.map(() => true));
+    expect(no.map(experienceIsAPlus)).toEqual(no.map(() => false));
+    expect(needsNoExperience('Ability to lift heavy objects.\nNo experience requirements.', null)).toBe(true);
+  });
+  it('a posting that calls its own job entry level is believed', () => {
+    const yes = ['This entry-level position will play an important role in supporting the team.', 'This is an entry level role with a path for advancement.', '- Entry-level position'];
+    const no = ['You will supervise entry-level staff.', 'This is not an entry-level position.', 'We hire at every level, entry level included.'];
+    expect(yes.map(saysEntryLevel)).toEqual(yes.map(() => true));
+    expect(no.map(saysEntryLevel)).toEqual(no.map(() => false));
+  });
 });

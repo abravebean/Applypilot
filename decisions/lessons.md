@@ -15,3 +15,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - The runner read words that were on the page before the click as its result. Compare with the page before. (#324)
 - A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)
 - One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#324)
+- Fifty employers were called "All Jobs" or "default" for weeks. Read the plain list of every value a visitor sees (names, places, titles), most used first. (#331)

@@ -102,6 +102,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- 2,500 jobs said "2+ years asked" where the posting only wished for them, because the rule looked 60 letters ahead and "preferred" came later. Read to the end of the sentence. (#368)
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
 - Two thousand old jobs came up as new, because employers put a new date on them. Check what a board says about a job against what we saw ourselves. (#363)
 - Gem went offline and 1,400 listed jobs kept an Apply button that opened an error page for a day. Look at what a button opens, not only at whether we could read the job. (#361)
@@ -113,4 +114,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#324)
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
 - 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)
-- Fifty employers were called "All Jobs" or "default" for weeks. Read the plain list of every value a visitor sees (names, places, titles), most used first. (#331)

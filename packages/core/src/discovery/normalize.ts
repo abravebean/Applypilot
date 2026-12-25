@@ -337,6 +337,12 @@ const DEGREES: ReadonlyArray<[name: string, re: RegExp]> = [
   ['none', /\bhigh school|\bGED\b|\b(?:without a|no) degree|\bin lieu of/i],
 ];
 const degreeIn = (text: string) => DEGREES.filter(([, re]) => re.test(text)).at(-1)?.[0];
+/**
+ * The wish comes further on: "One year of work in a human services or treatment-related setting (preferred)". Only when the
+ * experience is the one thing the words speak of: "3 years of experience and a degree preferred" asks for the years.
+ */
+const WISHED_LATER =
+  /^(?![^.\n;,]*\b(?:required|must|minimum|at least)\b)(?![^.\n;,]*\bexperience\b[^.\n;,]*\bexperience\b)(?![^.\n;,]*\b(?:and|or|with|plus) (?:an? |the )?(?:[\w'’-]+ ){0,3}(?:degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|knowledge|bilingual|fluen\w+|MBA|CPA|diploma)\b)(?:[^.\n;,]*?\((?:strongly |highly )?(?:preferred|desired)\)|[^.\n;,(]*?\bexperience (?:is |are )?(?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b|[^.\n;,(]*?\b(?:strongly |highly |greatly )?(?:preferred|desired|a plus)\s*\.?\s*(?:\n|$))/i;
 const ONLY_PREFERRED = /\b(preferred|preferable|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
 
 /**
@@ -369,6 +375,7 @@ export function extractYearsRequired(text: string): number | null {
         const after = /^[^.\n;,]*/.exec(rest)![0];
         // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
         if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before)) continue;
+        if (WISHED_LATER.test(part.slice(m.index, m.index + 230))) continue;
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
@@ -415,7 +422,7 @@ export function extractYearsRequired(text: string): number | null {
 const ANY_WORK = '(?:prior|previous|formal|professional|work|job|industry|field|sales|customer service|cleaning|security|warehouse|driving|teaching|restaurant|retail|kitchen|caregiving|past)';
 /** "No prior experience required", "previous experience is not needed", "no experience? No problem". */
 const NO_EXPERIENCE = new RegExp(
-  String.raw`\bno (?:${ANY_WORK}[ ,/]+(?:or )?){0,3}experience(?:(?: (?:is|or [a-z ]{3,25}))? (?:required|necessary|needed)\b|\s*[?,!.–—-]+\s*(?:no problem|we(?:['’]ll| will) train))` +
+  String.raw`\bno (?:${ANY_WORK}[ ,/]+(?:or )?){0,3}experience(?:(?: (?:is|or [a-z ]{3,25}))? (?:required|necessary|needed|requirements?)\b|\s*[?,!.–—-]+\s*(?:no problem|we(?:['’]ll| will) train))` +
     String.raw`|(?:^|[\n.;:•*(-]\s*|\b(?:prior|previous) (?:${ANY_WORK} )?)experience (?:is )?not (?:required|necessary|needed)\b`,
   'gim',
 );
@@ -423,6 +430,13 @@ const NO_EXPERIENCE = new RegExp(
 const ONE_TOPIC = /\b(?:interest(?:ed)? in|familiar(?:ity)? with|knowledge of|exposure to|understanding of|curious about|tools?|software)\b[^\n;•]*$/i;
 /** Asked for elsewhere in the same posting, so the waiver can't be about the whole job. */
 const ASKS_ELSEWHERE = /\b(?:proven|demonstrated|extensive|significant|substantial|deep) (?:[\w/-]+ ){0,3}experience\b/i;
+
+/** "Previous housekeeping experience is a plus but not required": said of the job's own kind of work, no years are asked. */
+const PLUS_ONLY = new RegExp(String.raw`(?:^|[\n.;•*-]\s*|: ?)(?:some |any )?(?:(?:prior|previous|past|relevant|related|similar|housekeeping|janitorial|care|caregiver|detailing|dishwashing|serving|assembly|production|line cook|cook|classroom|tutoring|${ANY_WORK})[ ,/]+(?:or )?){0,3}experience(?: (?:in|as|with|working)\b[^.\n;•]{0,70}?)?,? (?:is |are |would be )?(?:a (?:big |huge )?plus|preferred|helpful|beneficial|desired|an asset|nice|great|welcome)[ ,–—-]*(?:but |though |and )?(?:it is |is )?not (?:required|necessary|needed|mandatory)\b`, 'im');
+export const experienceIsAPlus = (text: string): boolean => PLUS_ONLY.test(text) && !ASKS_ELSEWHERE.test(text);
+/** "This entry-level position will…", "This is an entry level role": said of the job itself. */
+const SAID_ENTRY = /\b(?:this|our) (?:is (?:an?|our) )?(?:[\w-]+,? ){0,3}entry[- ]level (?:[\w-]+ ){0,3}(?:position|role|job|opportunity|opening)\b|(?:^|\n)\W*entry[- ]level (?:position|role|job|opportunity)\b/i;
+export const saysEntryLevel = (text: string): boolean => SAID_ENTRY.test(text) && !/\b(?:not|isn['’]t|beyond|than) (?:an? )?entry[- ]level\b/i.test(text);
 
 /**
  * True when the posting says in its own words that no experience is needed, or asks for "0-2 years". Text that also

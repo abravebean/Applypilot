@@ -99,6 +99,14 @@ describe('filters', () => {
     expect(roleOf('Registered Nurse - ICU')).toBe('Registered Nurse');
     expect(roleOf('Sr. Data Analyst')).toBe('Data Analyst');
     expect(roleOf('Staff Engineer')).toBe('Staff Engineer');
+    // The hours and the pay number are no part of the role, or "More like this" finds nothing.
+    const same: Record<string, string> = {
+      'Medication Technician 2pm-10pm': 'Medication Technician', 'Certified Medication Aide 6 A.M. to 2 P.M.': 'Certified Medication Aide', 'Part Time Caregiver': 'Caregiver', 'LPN-PRN': 'LPN',
+      'Night Shift Registered Nurse': 'Registered Nurse', 'Physical Therapist PRN': 'Physical Therapist', '2027 Summer Intern - Finance': 'Summer Intern', 'Director Of Nursing': 'Director of Nursing',
+      'Medical Assistant and Front Office Float - Manatee': 'Medical Assistant and Front Office Float', 'Financial Services Rep I or II': 'Financial Services Rep', 'PT Cook/Server': 'Cook/Server',
+      'Full Time': '', 'Per Diem PT & PTA Oahu': 'PT & PTA Oahu', 'Night Auditor': 'Night Auditor', '911 Dispatcher': '911 Dispatcher', '2nd Shift': '',
+    };
+    expect(Object.fromEntries(Object.keys(same).map((t) => [t, roleOf(t)]))).toEqual(same);
     expect(roleOf('RN')).toBe('');
     const f = { ...DEFAULT_FILTERS, roles: ['Nurse'] };
     expect(matches(job({}), f, today)).toBe(true);

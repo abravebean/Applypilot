@@ -530,14 +530,22 @@ export function roleOf(title: string): string {
   return (t.role ??= readRole(title));
 }
 function readRole(title: string): string {
-  const head = title.split(/\s[-–—|/]\s|[,(|:;]/)[0]!.replace(/\s+(?:[ivx]{1,4}|\d)$/i, '').replace(/\s+/g, ' ').trim();
+  const head = withoutHours(title.split(/\s[-–—|/]\s|[,(|;]|:(?!\d\d ?[ap]\.?m)/i)[0]!.replace(/\s+/g, ' ').trim()).replace(/\s+(?:level )?(?:[ivx]{1,4}|\d)(?: ?(?:or|and|to|&|\/|-) ?(?:[ivx]{1,4}|\d))*$/i, '');
   const bare = head.replace(SENIORITY, '');
   // "Staff Engineer" stays whole: one word left is the seniority's own role.
   let r = bare.includes(' ') ? bare : head;
   if (r.length < 3 || r.length > 48 || !/[a-z]/i.test(r)) r = '';
-  else r = r.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+  else r = smallWords(r.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()));
   return r;
 }
+/** "Director Of Nursing" is "Director of Nursing". */
+export const smallWords = (role: string): string => role.replace(/(?<=\S )(?:Of|And|The|For|In|To|With|At|Or|An|On|By)(?= \S)/g, (w) => w.toLowerCase());
+const HOURS = String.raw`(?:from )?\d{1,2}(?::\d\d)? ?[ap]\.?m?\.?(?: ?(?:-|–|to|&) ?\d{1,2}(?::\d\d)? ?[ap]\.?m?\.?)*(?: shifts?)?`;
+const WHEN = String.raw`(?:${HOURS}|(?:full|part)[- ]time(?: ?[/&] ?(?:full|part)[- ]time)?|(?:day|night|evening|weekend|overnight|1st|2nd|3rd|first|second|third) shifts?|prn|per diem|(?:spring|summer|fall|winter) 20\d\d|20\d\d(?:-\d\d)?|1099)`;
+const WHEN_FIRST = new RegExp(String.raw`^(?:${WHEN}(?:\s*[-–/&,]\s*|\s+)|(?:ft|pt)\s+(?![&/]))+(?=\S)`, 'i');
+const WHEN_LAST = new RegExp(String.raw`(?:(?:\s*[-–/&,]\s*|\s+)(?:${WHEN}|ft|pt)(?: (?:to|or|and|at|from))?)+$`, 'i');
+/** The hours a title names are no part of the role: "Medication Technician 2pm-10pm", "Part Time Caregiver", "RN-PRN". */
+const withoutHours = (head: string): string => (new RegExp(`^${WHEN}$`, 'i').test(head) ? '' : head.replace(WHEN_LAST, '').replace(WHEN_FIRST, ''));
 /**
  * A rank without the work: "Director, Cyber Defense" and "Director, Events" are both the role "Director", and have
  * nothing else in common.

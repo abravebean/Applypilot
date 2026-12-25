@@ -42,6 +42,7 @@ import {
   noCounts,
   orderInSteps,
   roleOf,
+  smallWords,
   readList,
   readyToList,
   sortJobs,
@@ -110,7 +111,7 @@ let hiddenCos = new Set(getHiddenCompanies());
 /** Jobs marked "Not for me". One hidden just now keeps its place, with Undo, until the list is next filtered. */
 const hiddenJobs = new Set(getHiddenJobs());
 /** Kinds of job the visitor said no to, after hiding one. */
-let hiddenRoles = new Set(getHiddenRoles());
+let hiddenRoles = new Set(getHiddenRoles().map(smallWords));
 const seen = new Set(getSeen());
 let hideSeen = false;
 /** A saved search just opened, as it was before: "new" then means new in it, until the search changes. */
