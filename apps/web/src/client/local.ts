@@ -30,11 +30,14 @@ function forget(key: string) {
     // Storage is turned off, so nothing was kept.
   }
 }
+/** Counts the saves the browser turned down (full, or storage off), so a restore can tell. */
+let refused = 0;
 function write(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
+    refused++;
     return false;
   }
 }
@@ -95,6 +98,7 @@ function writeAll(shelf: Shelf, use?: Pick<KeptResume, 'profile' | 'resume'>): b
     } catch {
       // Nothing more can be done here: storage was turned off mid-way.
     }
+    refused++;
     return false;
   }
 }
@@ -317,8 +321,10 @@ export function backupData() {
 /**
  * Reads a backup back. A job that has moved on here since the backup was made (a later day, or the same day and a
  * later stage) keeps what it has now: `kept` counts those. `resume: false` leaves the resume and profile saved here alone.
+ * `full`: the browser had no room for some of it.
  */
-export function restoreBackup(data: unknown, use: { resume: boolean } = { resume: true }): { restored: number; kept: number; resume: boolean } {
+export function restoreBackup(data: unknown, use: { resume: boolean } = { resume: true }): { restored: number; kept: number; resume: boolean; full: boolean } {
+  const turnedDown = refused;
   if (!data || typeof data !== 'object' || (data as { app?: unknown }).app !== 'applypilot') throw new Error('This isn’t an ApplyPilot backup file.');
   let restored = 0;
   let kept = 0;
@@ -361,7 +367,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   if (d['phone'] && typeof d['phone'] === 'object' && !getPhone()) setPhone(d['phone']);
   if (Array.isArray(d['stories'])) setStories(readStories([...getStories(), ...(d['stories'] as unknown[])]));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? ''), ...(Array.isArray(s.had) ? { had: s.had.filter((x) => typeof x === 'string').slice(0, 500) } : {}) })));
-  return { restored, kept, resume };
+  return { restored, kept, resume, full: refused > turnedDown };
 }
 
 /** "Delete my data": everything this site stored in this browser. */

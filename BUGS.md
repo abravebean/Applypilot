@@ -17,7 +17,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-4 | High | Unrelated questions are answered with the phone number | CONFIRMED | fixed | |
 | BUG-5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | fixed | |
 | BUG-6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | fixed | |
-| BUG-7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | approved | |
+| BUG-7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | fixed | |
 | BUG-8 | Medium | A note being typed is lost on reload or close | CONFIRMED | approved | |
 | BUG-9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | fixed | |
 | BUG-10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | fixed | |
