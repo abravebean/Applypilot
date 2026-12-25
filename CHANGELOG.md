@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Jobs only for people in other countries leave the US list**: about 300 remote jobs said far down that they hire only in Latin America, South Africa, India or the Philippines. They now count as abroad.
+- **Entry level and senior mean more**: a "Junior" job that asks for 5 years or more is no longer entry level, and an "Assembler III" at $12 an hour is no longer senior.
+- **Years of experience read more fairly**: "3 years with a degree, or 7 without" asks for 3, and years of holding a driver's license or going to school no longer count as work.
+- **Searching "chat support" no longer finds Chattanooga**: words for work ("chat", "baker", "truck") aren't taken for the start of a town's name.
+- **Remote means remote**: jobs marked remote whose text says "remote work is not an option" or "fully on-site, 5 days a week" show as on-site, and more postings past their own closing day are gone.
 - **Searching on a phone no longer freezes**: matches from the newest jobs show at once, and the page keeps scrolling while the older jobs come in. Going back to all jobs is instant. The results are the same.
 - **One company count everywhere**: the home page, the menu and the Companies page now give the same number, and companies hiring only abroad are counted apart.
 - **On a phone, “newest only. Show all” fits on one line** above Filters and Sort.

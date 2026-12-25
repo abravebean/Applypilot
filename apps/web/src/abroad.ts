@@ -95,6 +95,8 @@ export function abroadByText(locations: readonly string[], description: string):
 /** A title that says where its people are: "Software Engineer (LatAm Only)", "Provider Specialist (Mexico)", "Principal Data Engineer - Canada". */
 const TITLE_ENDS = /(?:[-–—|,:(]\s*)([\p{L}][\p{L}.'’& ]{2,40}?)\s*\)?\s*$/u;
 const PART_OF_WORLD = /^(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)$/i;
+/** "Preference given to candidates based in LATAM" */
+const PEOPLE_THERE = /\b(?:based|located|living|residing) in (?:the )?(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)\b/i;
 const ONLY_THERE = /\s+(?:only|based|applicants only|candidates only|residents|remote)$/i;
 /** The title's last piece is a country or a part of the world: "... - Canada", "... (UK)", "... - EMEA". */
 function titleEndsAbroad(title: string): boolean {
@@ -108,7 +110,7 @@ export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'description'>): boo
   if (!said) return false;
   const only = ONLY_THERE.test(said);
   const where = said.replace(ONLY_THERE, '').trim();
-  if (PART_OF_WORLD.test(where)) return only || !saysUs(raw.description);
+  if (PART_OF_WORLD.test(where)) return only || !saysUs(raw.description) || PEOPLE_THERE.test(raw.description);
   return isCountry(where) && (only || !US_WORK.test(raw.description));
 }
 /** "Licensed Clinical Social Worker in Okinawa, Japan", listed in the recruiter's own Seattle. */
@@ -181,6 +183,10 @@ export function remoteAbroad(title: string, locations: readonly string[]): boole
 const BOARD_OF = /(?:^|[\s/(])(?:the )?(?:netherlands|nederland|deutschland|germany|united kingdom|uk|ireland|france|belgium|denmark|sweden|norway|switzerland|austria|spain|italy|poland|canada|australia|new zealand|india|singapore|philippines|japan)\)?$/i;
 export const abroadByName = (raw: Pick<IndexedJob, 'title' | 'company' | 'description'>): boolean =>
   !saysUs(raw.description) && (BOARD_OF.test(raw.company) || GERMAN_FORM.test(raw.title));
+
+/** "LauLau Offshore and Nearshore", "Offshore Launch": firms that hire abroad for American clients, on a job that says only "Remote". */
+const OFFSHORE_FIRM = /\bnearshore\b|\boffshore (?:launch|staff\w*|talent|teams?)\b/i;
+export const offshoreStaff = (raw: Pick<IndexedJob, 'company' | 'workplace'>): boolean => raw.workplace === 'remote' && OFFSHORE_FIRM.test(raw.company);
 
 /** Nobody outside the US is offered these. */
 const US_BENEFITS = /\b401\s?\(?k\)?|\bW-?2\b|\bFMLA\b|\bFLSA\b|\bE-Verify\b/;

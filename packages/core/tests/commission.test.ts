@@ -10,6 +10,11 @@ describe('postings whose pay is all commission', () => {
     '1099 independent contractor, commission-based',
     'The compensation for this role is 100% commission.',
   ])('yes: %s', (line) => expect(paysOnlyCommission('Sales Rep', `Join us.\n${line}`)).toBe(true));
+  it('a share of a fee with nothing promised', () => {
+    expect(paysOnlyCommission('Truck Load Dispatcher', 'For every load you book, you keep 60% of the dispatch fee. Earnings are not guaranteed.')).toBe(true);
+    expect(paysOnlyCommission('Recruiter', 'Your share is 60% of each placement fee. What you make depends on your hires; nothing is guaranteed.')).toBe(true);
+    expect(paysOnlyCommission('Stylist', 'You earn 45% of all service sales on top of $15 an hour.')).toBe(false);
+  });
   it('reads the title too', () => expect(paysOnlyCommission('Home Performance Sales | Phoenix | 100% Commission', '')).toBe(true));
   it.each([
     'Base plus commission pay (or 1099)',

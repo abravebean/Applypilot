@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { fitReport } from '../src/fit.ts';
-import { mustLiveAbroad, mustLiveIn, placesToLive } from '../src/live-in.ts';
+import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, placesToLive } from '../src/live-in.ts';
 import { shutOut, type MatchProfile } from '../src/match.ts';
 import { DEFAULT_FILTERS, FLAG, locationLabel, matches } from '../src/shared.ts';
 import { toJob } from '../src/to-job.ts';
@@ -48,6 +48,47 @@ describe('remote, but only for people in some places', () => {
     expect(mustLiveAbroad('Candidates must reside in the United States, Canada, or Mexico.')).toBe(false);
     expect(mustLiveAbroad('Must be located in Ontario, California.')).toBe(false);
   });
+});
+
+describe('a job that takes people abroad only, though the board says just "Remote"', () => {
+  it.each(['This position is only available for candidates based in LATAM, and all nationalities are welcome!',
+    'Role Details\n- Location: Remote, Latin America (Uruguay, Argentina, Brazil, or other locations with strong UK time-zone overlap)',
+    'This role is fully remote and open only to candidates based in Latin America',
+    'note: This position is 100% remote and open to candidates based in India',
+    'The following information is applicable exclusively to applicants residing in Mexico',
+    'Location: 100% remote, seeking candidates located in LATAM',
+    '- Location: Remote, Philippines (Metro Manila preferred)',
+    'Location: Remote, Colombia',
+    '- Location: 100% Remote, South Africa',
+    '— Note: This group is exclusively for LATAM candidates',
+    '- Location: Remote – Philippines',
+    'This position is open to candidates based in Argentina, Brazil, Colombia, Peru, and the Dominican Republic',
+    'This is a remote position open to candidates based in Asia or Europe',
+    'For this role, we can only consider candidates located in Latin America',
+    'Work Setup: Remote – Philippines',
+    '20four7VA is seeking offshore independent contractors to deliver',
+    '- Location: LATAM or South Africa',
+    '🚨 Location: Remote — South Africa'])('%s', (text) => expect(hiresOnlyAbroad(text)).toBe(true));
+  it.each(['For candidates based in Brazil/Argentina, the estimated total compensation',
+    'We have a strong preference for candidates based in Africa',
+    'We are open to candidates based in Europe or in the Eastern time zone.',
+    'open to candidates based in the US or Canada',
+    'Location: Remote, United States',
+    'Location: Remote (US or Canada)',
+    'Location: Austin, TX',
+    'Location: Remote\nLocation: Mexico\nLocation: Texas',
+    'exclusively for our customers in Europe',
+    'We only hire candidates located in Georgia',
+    'Location: Birmingham',
+    'Location: Remote',
+    'Location: Hybrid',
+    'Location: Lebanon, TN',
+    'Location: Jordan, UT',
+    'Offshore Drilling Engineer seeking offshore experience',
+    'Location: Kansas City',
+    'Location: 200 Peru Ave, Peru, IL',
+    'Location: Peru, Indiana',
+    'Location: Melbourne, FL'])('not: %s', (text) => expect(hiresOnlyAbroad(text)).toBe(false));
 });
 
 describe('on the site', () => {

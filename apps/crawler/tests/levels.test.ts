@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldOf, levelOf } from '../src/classify.ts';
+import { fieldOf, levelFor, levelOf } from '../src/classify.ts';
 
 /** Titles as real employers write them, from a sample read by eye (DECISIONS 119). */
 describe('level from the title', () => {
@@ -36,4 +36,12 @@ describe('"contract" as a kind of employment is not law', () => {
     ['(Contract) GTM Recruiter', 'people'], ['Real Estate Photographer, Naples FL (Contract)', 'marketing'], ['CONTRACT - Content Writer', 'marketing'], ['Founding Smart Contract Engineer', 'software'],
     ['Contract Specialist I', 'legal'], ['Senior Contract Manager', 'legal'], ['Contract & Pricing Manager', 'legal'], ['Environmental Services Technician', 'trades'],
   ])('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+});
+
+describe('the posting’s own ask over the number or the word in its title', () => {
+  it.each([
+    ['Junior Analyst', 7, 0, 'mid'], ['Junior Analyst', 3, 0, 'entry'], ['Junior Analyst', null, 0, 'entry'], ['Entry-Level Painter', 5, 0, 'entry'], ['Library Associate III', null, 31_000, 'mid'], ['Assembler III', null, 25_000, 'mid'],
+    ['Engineer III', 2, 0, 'mid'], ['Engineer III', 5, 150_000, 'senior'], ['Engineer III', null, 0, 'senior'], ['Senior Cook', null, 31_000, 'senior'], ['Senior Engineer III', 2, 0, 'senior'],
+  ] as const)('%s asking %s years at $%s → %s', (title, years, pay, level) => expect(levelFor(title, years, false, pay)).toBe(level));
+  it.each([['Van Driver, Senior Program', 'mid'], ['DVM - Associate', 'mid'], ['Associate or Full Professor', 'mid'], ['Senior Program Manager', 'senior']])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 });

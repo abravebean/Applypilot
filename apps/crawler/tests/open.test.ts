@@ -123,6 +123,9 @@ describe('deadlines', () => {
     expect(deadlineOf('Apply By: November 30,2026')).toBe('2026-11-30');
     expect(deadlineOf('This posting expires at 11:59PM on Friday, October 9, 2026')).toBe('2026-10-09');
     expect(deadlineOf('The Application Deadline has been extended to 12/16/2026.')).toBe('2026-12-16');
+    expect(deadlineOf('Application Due Date: December 22, 2026')).toBe('2026-12-22');
+    expect(deadlineOf('The application deadline for this posting is December 24, 2026, at 5:00 PM (ET).')).toBe('2026-12-24');
+    expect(deadlineOf('APPLICATION DEADLINE: 4:00 p.m., Monday, December 7th, 2026')).toBe('2026-12-07');
     expect(deadlineOf('Applications will be accepted through November 2, 2026, but this window may be extended.')).toBeNull();
   });
 

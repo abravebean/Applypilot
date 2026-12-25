@@ -314,6 +314,14 @@ export function coreRole(title: string): string {
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  // Found by reading everyday searches.
+  ['healthcare', /\borthodontic (?:assistant|aide|tech\w*)\b/i],
+  ['education', /\blibrary media (?:specialist|assistant|aide|teacher|clerk|technician|coordinator)\b/i],
+  ['hospitality', /\bbart?ista\b/i],
+  ['admin', /^\W*scheduler\b.*\bfor\b/i],
+  ['operations', /\b(?:airport|ramp|airline)\b.*\bcrew ?members?\b|\bramp (?:crew|agent|service)\b/i],
+  ['healthcare', /\banimal care ?(?:taker|giver)\b|^\W*(?:\w+ ){0,2}DVM\b(?!.*\brecruit)/i],
+  ['marketing', /\bphotographers?\b.*\bassistants?\b|\btrainee photographers?\b/i],
   // Seen by comparing every job's field with the words of its text.
   ['it', /\bIT (?:(?:support|systems?|infrastructure|network|operations|desktop|field|service) (?:and |& )?){0,2}(?:specialist|engineer|technician|support)\b/i],
   ['security', /^(?!.*\b(?:software|sales|solutions?|support|wi-?fi) (?:\w+ )?(?:engineer|developer|manager)\b)(?:.*\bcyber ?security\b.*\b(?:engineer|architect)\b|.*\bred team(?:er)?\b)|\bretail guard\b|\bpublic safety officer\b/i],
@@ -522,7 +530,7 @@ export const FIELD_LABELS: Record<Field, string> = {
 };
 
 /** Older people as the customers ("Caregiver, Senior Living"), not a rank. */
-const FOR_SENIORS = /(?<=[-–—,(|] ?)\bsenior(?= (?:housing|apartments?|residences?)\b)|(?<=\b(?:help|caring for|caregivers? for) (?:an? )?)seniors?\b|\bsenior(?= care (?:&|and) )|\bsenior(?= (couple|neighbou?rs?|living|citizens?|(?:home |in-home |live-in )?caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
+const FOR_SENIORS = /(?<=[,–—-] ?)\bsenior(?= programs?\W*$)|(?<=[-–—,(|] ?)\bsenior(?= (?:housing|apartments?|residences?)\b)|(?<=\b(?:help|caring for|caregivers? for) (?:an? )?)seniors?\b|\bsenior(?= care (?:&|and) )|\bsenior(?= (couple|neighbou?rs?|living|citizens?|(?:home |in-home |live-in )?caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
 /** Someone who runs an internship or apprenticeship program is not the intern. */
 const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?|co-?ops?)( (and|&) \w+)?( programs?| education| partnerships?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b|\bdirector\b.*\bco-?ops?\W*$/i;
 /** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */
@@ -567,7 +575,7 @@ export function levelOf(full: string): Level {
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
   if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
-  if (!/\bnew grad/i.test(title) && /\bphysician associate\b|\bassociate (?:veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor|(?:general |regional |district |store |branch |restaurant )?manager)\b/i.test(title)) return 'mid';
+  if (!/\bnew grad/i.test(title) && /\bphysician associate\b|\b(?:dvm|veterinarian|dentist)\W+associate\b|\bassociate or (?:full )?professor\b|\bassociate (?:veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor|(?:general |regional |district |store |branch |restaurant )?manager)\b/i.test(title)) return 'mid';
   if (/\bmid[- ]level\b|^\W*journey(?:man|person|worker|[- ]level)\b|\bjourney(?:man|person|worker|[- ]?level)\b(?!.*\bapprentice)/i.test(title)) return 'mid';
   if (/\b(new grad(uate)?s?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?|\band )i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
@@ -615,8 +623,8 @@ const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|r
 /** Remote work named to say this isn't it: "You want a fully remote internship" under "Not a fit if". */
 const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
-/** "Fully on-site, no remote option available". */
-const NO_REMOTE = /\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
+/** "Fully on-site, no remote option available", "remote work is not an option for this position", "This is an onsite role based in our Boston office": plainer than a word about remote work elsewhere in the posting. */
+const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
 const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
@@ -674,7 +682,7 @@ const NOT_HANDS_ON = /\b(?:coach|recruiter|recruiting|manager|director|growth|sa
 const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|(?<!\bnot an? )\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;
 const REMOTE_PLACE = /\bremote\b/i;
 /** Jobs done where the customers, patients or machines are, which some boards call hybrid. */
-const ON_THE_SPOT = /\b(?:cashier|cook|line server|medical assistant|dental assistant|surgical technologist|sterile processing technician|machinist|machine operator|assembler|stocker|crew member|security guard|lifeguard|patient care technician|drivers?(?! (?:development|software|engineer\w*|metrics|performance|hiring|support|platform)))\b/i;
+const ON_THE_SPOT = /\b(?:cashier|cook|line server|medical assistant|dental assistant|surgical technologist|sterile processing technician|machinist|machine operator|assembler|stocker|crew member|security guard|lifeguard|patient care technician|cleaning tech(?:nician)?|drivers?(?! (?:development|software|engineer\w*|metrics|performance|hiring|support|platform)))\b/i;
 /** "This hybrid role is 40% driving and 60% warehouse work", "a hybrid pay": of such jobs, hybrid mostly means two kinds of work. */
 const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\b)|(?<!\bnot a )\bremote(?:ly)?\b|\bfrom home\b|\btelework\w*|\bvirtual(?:ly)?\b/i;
 
@@ -739,14 +747,20 @@ const ENTRY_PAYS_UNDER = 100_000;
 /**
  * The level a job is shown at. The title decides when it names one; the posting's own ask corrects it in the clear
  * cases only: a plain title that needs no experience is entry level, one that asks for 8+ years is senior, and
- * "Associate" or "Engineer I" asking for 3+ years is no entry job. Any title that says its level in words ("Junior",
- * "Entry-Level", "Senior", "Manager") keeps it: there the years are more likely misread than the title is wrong.
+ * "Associate" or "Engineer I" asking for 3+ years is no entry job. A title that says its level in words ("Junior",
+ * "Entry-Level", "Senior", "Manager") keeps it, but a "Junior" who needs 5 years or more is junior to that employer's
+ * other people only, and an "Assembler III" at $12 an hour or asking for a year or two is no senior job: there the
+ * number is the employer's own pay step.
  */
+const JUNIOR = /\b(?:junior|jr\.?)(?![\p{L}\p{N}])/iu;
+const PAY_STEP = /\b(?:iii|iv|level [345]|l3|(?<=[a-z)] )[345])\b/gi;
+const STEP_PAYS_UNDER = 45_000;
 export function levelFor(title: string, yearsMin: number | null, noExperience: boolean, yearlyMin = 0): Level {
   const named = levelOf(title);
   // A law firm's or a fund's "Associate" at $225k is years in.
   if (named === 'entry' && !noExperience && yearlyMin >= ENTRY_PAYS_UNDER && !SAYS_ENTRY.test(title)) return 'mid';
   if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 ? 'senior' : 'mid';
-  if (named === 'entry' && (yearsMin ?? 0) >= 3 && !SAYS_ENTRY_IN_WORDS.test(title)) return 'mid';
+  if (named === 'entry' && (yearsMin ?? 0) >= (!SAYS_ENTRY_IN_WORDS.test(title) ? 3 : JUNIOR.test(title) ? 5 : Infinity)) return 'mid';
+  if (named === 'senior' && ((yearsMin !== null && yearsMin <= 2) || (yearlyMin > 0 && yearlyMin < STEP_PAYS_UNDER)) && ['mid', 'entry'].includes(levelOf(title.replace(PAY_STEP, ' ')))) return 'mid';
   return named;
 }

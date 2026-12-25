@@ -177,6 +177,12 @@ describe('drivers and cashiers a board calls hybrid', () => {
     expect(settleWorkplace('Warehouse Associate', 'THIS IS NOT A REMOTE POSITION', 'hybrid')).toBe('onsite');
     expect(settleWorkplace('Dental Assistant', 'A hybrid schedule: Mondays are from home.', 'hybrid')).toBe('hybrid');
   });
+  it.each([
+    ['This role is fully on-site, 5 days a week, in Bolingbrook, IL. We offer remote work stipends to other teams.', 'onsite'],
+    ['This is an onsite role based in our Boston office. Some teams have remote jobs.', 'onsite'],
+    ['100% On-Site; remote work is not an option for this specific position. Other remote roles are listed on our site.', 'onsite'],
+    ['This is an on-site and remote work role.', 'remote'], ['Remote work is not available outside the United States. This is a remote role.', 'remote'],
+  ] as const)('a board says remote, the posting: %s', (text, want) => expect(settleWorkplace('Manager', text, 'remote')).toBe(want));
   it('"based at physical location and is not a remote position" is on-site', () =>
     expect(settleWorkplace('Diesel Mechanic', 'This position will be based at physical location and is not a remote position.', 'remote')).toBe('onsite'));
 });
