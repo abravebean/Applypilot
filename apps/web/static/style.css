@@ -1122,6 +1122,10 @@ body:not(.simple) .not-sure { display: none; }
 @media (max-width: 560px) { #new-jobs button { margin-left: 0; } }
 
 /* Swipe a job on a phone: right saves, left hides (client/swipe.ts). */
+/* /jobs/: one short block after another. */
+.browse.popular { margin: 0; padding: 8px 0 12px; border: 0; }
+.browse.popular h2 { font-size: 18px; margin: 8px 0; }
+
 .swipe-tip { margin: 0 0 8px; color: var(--ink-2); }
 .swipe-tip[hidden] { display: none; }
 @media (pointer: coarse) {
