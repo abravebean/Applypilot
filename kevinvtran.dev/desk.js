@@ -40,7 +40,7 @@ $('lite').addEventListener('click',()=>{plain(true);$('desk').focus()});
 const start=()=>{
 const T=THREE,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,PI=Math.PI;
 const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
-R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
+R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 const S=new T.Scene();S.background=new T.Color('#0c0a12');
 const cam=new T.PerspectiveCamera(34,1,.1,60);
