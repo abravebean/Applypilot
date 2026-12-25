@@ -19,7 +19,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | fixed | |
 | BUG-7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | approved | |
 | BUG-8 | Medium | A note being typed is lost on reload or close | CONFIRMED | approved | |
-| BUG-9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | approved | |
+| BUG-9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | fixed | |
 | BUG-10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | fixed | |
 | BUG-11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | approved | |
 | BUG-12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | approved | |

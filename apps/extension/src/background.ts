@@ -18,7 +18,7 @@ import { fillSite, syncJobSites } from './sites.ts';
 import type { Opened } from './content/auto.ts';
 import { follow, followed, stopFollowing } from './following.ts';
 import type { FillNow } from './content/filler.ts';
-import { chromeKV, getApplications, getPrefs, KEYS, sessionKV, setPrefs } from './store.ts';
+import { chromeKV, getApplications, getPrefs, KEYS, sessionKV, setAutoFill } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
@@ -167,9 +167,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
     const site = fillSite(sender.url ?? '');
     const on = msg.on === true;
     if (!site) return false;
-    getPrefs(chromeKV)
-      .then((p) => setPrefs(chromeKV, { autoFillSites: [...p.autoFillSites.filter((s) => s !== site), ...(on ? [site] : [])] }))
-      .then(() => reply({ ok: true }), () => reply({ ok: false }));
+    setAutoFill(chromeKV, site, on).then(() => reply({ ok: true }), () => reply({ ok: false }));
     return true;
   }
   if (msg.type === 'ap-place' && typeof msg.url === 'string' && msg.answers && typeof msg.answers === 'object') {

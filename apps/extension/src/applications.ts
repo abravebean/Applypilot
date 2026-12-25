@@ -1,10 +1,12 @@
-import { APPLICATION_STATUSES, getApplications, getJobs, KEYS, type Application, type ApplicationStatus, type KV } from './store.ts';
+import { APPLICATION_STATUSES, getApplications, getJobs, KEYS, oneAtATime, type Application, type ApplicationStatus, type KV } from './store.ts';
 
 /**
  * "I applied" tracking. The person records an application after they submit it themselves; ApplyPilot never
  * submits for them. A job can be recorded only once (never apply twice).
  */
-export async function markApplied(kv: KV, jobId: string, now = new Date()): Promise<Application> {
+export const markApplied = (kv: KV, jobId: string, now = new Date()): Promise<Application> => oneAtATime(() => record(kv, jobId, now));
+
+async function record(kv: KV, jobId: string, now: Date): Promise<Application> {
   const [jobs, apps] = await Promise.all([getJobs(kv), getApplications(kv)]);
   const job = jobs[jobId];
   if (!job) throw new Error('That job is no longer in your list');

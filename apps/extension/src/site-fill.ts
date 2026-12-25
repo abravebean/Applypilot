@@ -5,7 +5,7 @@ import { scoredJob } from './feed.ts';
 import { samePosting } from './fill-context.ts';
 import { INDEX_KEY, rawFromDetail, SITE, type Detail } from './index-feed.ts';
 import { getConfig } from './profile.ts';
-import { getJobs, KEYS, type KV } from './store.ts';
+import { getJobs, KEYS, oneAtATime, type KV } from './store.ts';
 
 /**
  * "Fill with extension" on a job page of the ApplyPilot website. The page only says which job (its id); the
@@ -42,15 +42,17 @@ export async function pickFromSite(kv: KV, http: PoliteHttp, siteId: string, now
   const from = extensionFills(file.url);
   if (!from) return fail('not-fillable');
 
-  const jobs = await getJobs(kv);
-  // Already in their list (from the site or a company's own board): one record, so the filler finds one job.
-  const have = Object.values(jobs).find((j) => j.id === `${INDEX_KEY}:${siteId}` || samePosting(file.url, j.applyUrl) || samePosting(file.url, j.listingUrl));
-  if (have) return { ok: true, url: file.url, jobId: have.id, from };
+  return oneAtATime(async () => {
+    const jobs = await getJobs(kv);
+    // Already in their list (from the site or a company's own board): one record, so the filler finds one job.
+    const have = Object.values(jobs).find((j) => j.id === `${INDEX_KEY}:${siteId}` || samePosting(file.url, j.applyUrl) || samePosting(file.url, j.listingUrl));
+    if (have) return { ok: true, url: file.url, jobId: have.id, from };
 
-  const id = `${INDEX_KEY}:${siteId}`;
-  const at = now.toISOString();
-  const job = normalizeJob(rawFromDetail({ ...file, id: siteId, location: String(file.location ?? ''), otherPlaces: Array.isArray(file.otherPlaces) ? file.otherPlaces : [], states: Array.isArray(file.states) ? file.states : [] }, file), config);
-  jobs[id] = { ...scoredJob(job, id, INDEX_KEY, at, config), firstSeenAt: at, status: 'new', fromSite: true };
-  await kv.set(KEYS.jobs, jobs);
-  return { ok: true, url: file.url, jobId: id, from };
+    const id = `${INDEX_KEY}:${siteId}`;
+    const at = now.toISOString();
+    const job = normalizeJob(rawFromDetail({ ...file, id: siteId, location: String(file.location ?? ''), otherPlaces: Array.isArray(file.otherPlaces) ? file.otherPlaces : [], states: Array.isArray(file.states) ? file.states : [] }, file), config);
+    jobs[id] = { ...scoredJob(job, id, INDEX_KEY, at, config), firstSeenAt: at, status: 'new', fromSite: true };
+    await kv.set(KEYS.jobs, jobs);
+    return { ok: true as const, url: file.url, jobId: id, from };
+  });
 }

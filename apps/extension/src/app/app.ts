@@ -5,7 +5,7 @@ import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
-import { chromeKV, deleteAllData, getPrefs, KEYS, setPrefs, type KV, type Setup } from '../store.ts';
+import { chromeKV, deleteAllData, getPrefs, KEYS, setAutoFill, setPrefs, type KV, type Setup } from '../store.ts';
 import { cannotKeep, getOwnResume, OWN_RESUME_ACCEPT, saveOwnResume } from '../own-resume.ts';
 import { toBase64 } from '../fill-context.ts';
 import { listSent, MOST_FORMS, removeSent, type SentForm } from '../sent.ts';
@@ -513,7 +513,7 @@ document.addEventListener('change', async (e) => {
   if (t.dataset['autoSite']) {
     const site = t.dataset['autoSite'];
     const on = (t as HTMLInputElement).checked;
-    await setPrefs(kv, { autoFillSites: [...(await getPrefs(kv)).autoFillSites.filter((x) => x !== site), ...(on ? [site] : [])] });
+    await setAutoFill(kv, site, on);
     toast(on ? 'Forms there fill as soon as you reach them' : 'Forms there wait for you to press Fill');
   }
   if (t.matches('[name=attach]')) {

@@ -123,11 +123,27 @@ export async function deleteAllData(kv: KV): Promise<void> {
 export async function getPrefs(kv: KV): Promise<Prefs> {
   return { ...DEFAULT_PREFS, ...((await kv.get<Partial<Prefs>>(KEYS.prefs)) ?? {}) };
 }
-export async function setPrefs(kv: KV, patch: Partial<Prefs>): Promise<Prefs> {
-  const next = { ...(await getPrefs(kv)), ...patch };
-  await kv.set(KEYS.prefs, next);
+let last: Promise<unknown> = Promise.resolve();
+/**
+ * One read-and-save at a time, across the background and the extension's pages, or two at once would each save without
+ * the other. Never call it from inside itself.
+ */
+export function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+  const next = last.then(() => (navigator.locks ? navigator.locks.request('applypilot-saved', change) : change())) as Promise<T>;
+  last = next.catch(() => undefined);
   return next;
 }
+
+const changePrefs = (kv: KV, patch: (now: Prefs) => Partial<Prefs>): Promise<Prefs> =>
+  oneAtATime(async () => {
+    const now = await getPrefs(kv);
+    const next = { ...now, ...patch(now) };
+    await kv.set(KEYS.prefs, next);
+    return next;
+  });
+export const setPrefs = (kv: KV, patch: Partial<Prefs>): Promise<Prefs> => changePrefs(kv, () => patch);
+/** Whether forms on this site fill as soon as they open. */
+export const setAutoFill = (kv: KV, site: string, on: boolean): Promise<Prefs> => changePrefs(kv, (p) => ({ autoFillSites: [...p.autoFillSites.filter((s) => s !== site), ...(on ? [site] : [])] }));
 
 export async function getJobs(kv: KV): Promise<Record<string, StoredJob>> {
   return (await kv.get<Record<string, StoredJob>>(KEYS.jobs)) ?? {};
