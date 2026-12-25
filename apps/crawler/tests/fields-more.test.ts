@@ -678,3 +678,19 @@ it.each([
   ['Technician', 'trades'], ['Entry Level Technician', 'trades'], ['Senior Technician - Pittsburgh', 'trades'], ['Technician II', 'trades'], ['Bulk Technician', 'trades'], ['Wastewater Technician', 'trades'],
   ['Engineering Technician', 'engineering'], ['Senior Technician, Avionics', 'engineering'], ['Technician - Controls', 'engineering'],
 ] as const)('a technician whose title says nothing of engineering is under trades: %s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+
+describe('work that people start with', () => {
+  it.each([
+    'Dishwasher', 'Dishwasher - Columbus Chili\'s', 'Overnight Stocker', 'Cashier (Part-Time)', 'Hotel Dishwasher | DoubleTree', 'Courtesy Clerk/Grocery Bagger', 'Produce/Clerk',
+    'Direct Support Professional (DSP) On-Call', 'Burger King Crew Team Member', 'Guest Room Attendant - Hilton Garden Inn', 'Wallowa County - Direct Support Professional (DSP)', 'Seasonal Starbucks Barista, Northridge',
+    'Warehouse Janitorial Cleaner Days', 'Host / Hostess', '1st Shift Picker/Packer', 'Personal Care Aide (PCA)', 'In-Home Caregiver', 'Pool Lifeguard',
+  ])('%s is entry level when the posting asks for no years', (title) => {
+    expect(levelFor(title, null, false)).toBe('entry');
+    expect(levelFor(title, 2, false)).toBe('mid');
+  });
+  it.each([
+    'Registered Nurse', 'Line Cook', 'Server', 'Bartender', 'Dietary Aide / Cook', 'Caregiver / HHA / CNA', 'Team Member, CNC Operator (Mill / Lathe)', 'Construction Laborer / Off Road Truck Driver', 'Experienced Caregiver',
+    'Driller/Exploration Team Member', 'Legal Team Member', 'Accounting Clerk', 'Truck Driver', 'Receptionist', 'Security Officer', 'Social Worker', 'Software Engineer', 'Starbucks Barista Trainer',
+  ])('%s is not', (title) => expect(levelFor(title, null, false)).toBe('mid'));
+  it.each([['Senior Relocation Specialist (Packer, Sorter)', 'mid'], ['Senior Move Assistant', 'mid'], ['Senior Project Manager', 'senior']])('%s: %s', (title, want) => expect(levelOf(title)).toBe(want));
+});

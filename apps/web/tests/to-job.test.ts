@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { decodeIndex, encodeIndex, FLAG, locationLabel, plainPay, yearlyPay } from '../src/shared.ts';
+import { decodeIndex, encodeIndex, FLAG, levelSaid, locationLabel, plainPay, whose, yearlyPay } from '../src/shared.ts';
 import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
@@ -266,5 +266,24 @@ describe('years of experience', () => {
     const both = '- Entry-level Technician: learn repairs\n- Experienced Technician (min 5 years of professional experience): heavy engine work';
     expect(years('Entry-level Auto Technician', both, 5)).toBeNull();
     expect(years('Auto Technician', both, 5)).toBe(5);
+  });
+});
+
+describe('first jobs', () => {
+  const at = (title: string, description: string) => toJob({ ...raw(1), title, description, yearsMin: null } as IndexedJob, '2026-12-20').level;
+  it('are entry level unless the posting wants someone who did it before', () => {
+    expect(at('Dishwasher - Columbus Chili\'s', 'Wash and clean tableware, pots and pans.')).toBe('entry');
+    expect(at('Housekeeper', 'Clean guest rooms. Must have prior housekeeping experience.')).toBe('mid');
+    expect(at('Cleaner', 'Previous janitorial/cleaning experience required')).toBe('mid');
+    expect(at('Pharmacist', 'Fill prescriptions.')).toBe('mid');
+  });
+  it('a level nobody stated is not claimed', () => {
+    expect(levelSaid({ title: 'Pharmacist', level: 'mid', yearsMin: null })).toBe('');
+    expect(levelSaid({ title: 'Pharmacist', level: 'mid', yearsMin: 2 })).toBe('Mid level');
+    expect(levelSaid({ title: 'Software Engineer II', level: 'mid', yearsMin: null })).toBe('Mid level');
+    expect(levelSaid({ title: 'Cashier', level: 'entry', yearsMin: null })).toBe('Entry level');
+  });
+  it('whose site it is reads right', () => {
+    expect(['Acme', 'Road & Rail Services', "Chili's & Maggiano's", 'Macy’s', 'The Kroger Co.'].map(whose)).toEqual(['Acme’s', 'Road & Rail Services’', "Chili's & Maggiano's", 'Macy’s', 'The Kroger Co.’s']);
   });
 });

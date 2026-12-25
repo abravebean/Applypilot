@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **First jobs are under Entry level**: about 15,000 cashier, dishwasher, cleaner, stocker and caregiver jobs that ask for no years said "Mid level" and were missing from the Entry level button. A job that says nothing about its level no longer claims one on its page.
+- **Names read right**: "Kroger Co.. A real employer" and "Chili's & Maggiano's’s site" are gone from job pages.
 - **Searching all jobs is lighter on phones**: reading the list of 330,000 jobs takes about 40% less work and about 110 MB less memory, with the same results.
 - **Hotel and building engineers are under Trades**: about 210 jobs that keep a hotel, hospital or office building running ("Chief Engineer", "Maintenance Engineer") were listed under Engineering, and 40 hospital and treatment center admissions jobs under Education. Another 35 jobs called remote ask for days in the office, and now say hybrid or on-site.
 - **Old jobs don't come back as new**: some employers put a new date on jobs that were open all along, one of them on 748 jobs every few days, and those kept coming up first. A job now keeps the first day it was posted or seen here.

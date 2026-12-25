@@ -1328,6 +1328,13 @@ export function jobType(j: KindFacts): string {
   return contract ? (hours && !(full && part) ? `${hours} contract` : 'Contract') : hours;
 }
 
+/** "Acme’s", "Road & Rail Services’", "Macy’s": what stands before "site". */
+export const whose = (name: string): string => (/['’]s$/i.test(name) ? name : `${name}${/s$/i.test(name) ? '’' : '’s'}`);
+
+/** The level in words, or '' for a job that is under Mid level only because neither its title nor its posting says anything ("Pharmacist"). */
+export const levelSaid = (j: Pick<Job, 'title' | 'level' | 'yearsMin'>): string =>
+  j.level !== 'mid' || j.yearsMin || /\bmid\b|\bjourney|\bintermediate\b|\b(?:ii|2)\b/i.test(j.title) ? LEVEL_LABELS[j.level] : '';
+
 /** "Ohio, Indiana or Michigan". */
 export const inWords = (states: readonly string[]): string => new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(states.map((s) => (s === 'DC' ? 'Washington, DC' : (STATE_NAMES[s] ?? s))));
 
