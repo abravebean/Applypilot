@@ -293,6 +293,19 @@ describe('jobs a board calls remote', () => {
     ['This is not a solely on-site role. You will be working remotely.', 'remote'],
     ['This is a remote position. This onsite role title is only used by the payroll system.', 'remote'],
   ])('said of this very job: %s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
+  it.each([
+    ['This role is based at our HQ in New York City with an on-site requirement of at least three days per week. We are unable to consider remote candidates.', 'hybrid'],
+    ['Location: On-site 4x a week (Tuesday-Friday) at a hub', 'hybrid'],
+    ["You'll be in our Seattle office 3 days a week.", 'hybrid'],
+    ['The coordinator will be on-site in the Santa Monica office five days per week.', 'onsite'],
+    ['- You’re based in NYC and in the office at least 3 days a week, with some flexibility for evening events', 'hybrid'],
+    ['We use a hybrid work model of 3 days in the office per week', 'remote'],
+    ['New York employees work from our office three days a week', 'remote'],
+    ['Must be available to work from the client’s office at least two days per week', 'remote'],
+    ['Location: Remote or hybrid, 3 days a week in the office', 'remote'],
+    ['For Bay Area–based employees, this role requires being in our San Mateo office at least three days a week.', 'remote'],
+    ['This role spends 3 days per week in the field with reps, running in-person ride-alongs.', 'remote'],
+  ] as const)('office days in other words: %s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
   it('a title that starts with Onsite settles it', () => expect(settleWorkplace('Onsite - Medical Assistant', '3 days per week in our office', 'hybrid')).toBe('onsite'));
   it.each([
     ['Coppell, TX\nWork Schedule: Hybrid - Onsite: Tuesdays, Wednesdays, and Thursdays - Work from Home: Mondays and Fridays', 'hybrid'],

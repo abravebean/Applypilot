@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Hotel and building engineers are under Trades**: about 210 jobs that keep a hotel, hospital or office building running ("Chief Engineer", "Maintenance Engineer") were listed under Engineering, and 40 hospital and treatment center admissions jobs under Education. Another 35 jobs called remote ask for days in the office, and now say hybrid or on-site.
 - **Old jobs don't come back as new**: some employers put a new date on jobs that were open all along, one of them on 748 jobs every few days, and those kept coming up first. A job now keeps the first day it was posted or seen here.
 - **More jobs say full-time, part-time or temporary**: about 3,900 postings give their hours only in a sentence ("As a part-time Brand Ambassador, you…", "the range for this full-time position"), and 1,900 say in one that the job ends ("This is a seasonal position"). Both now carry the label, so the job type filter finds them.
 - **Jobs on a system that is offline wait until it is back**: Gem, which many startups hire through, took itself offline on December 24 after a security incident, and every Apply button on its jobs opened an error page. Before each build the site now asks a few boards of each job system. When none of them answers, that system's jobs leave the lists, their own pages and My jobs say why, and they come back by themselves.
