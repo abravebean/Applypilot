@@ -81,6 +81,22 @@ const NONE = ['Lakes Area, MN', 'Várzea Grande, MT, Brazil', 'Tijuana, Baja Cal
 describe('the city a posting names', () => {
   it.each(READ)('%s', (location, cities) => expect(citiesIn(location)).toEqual(cities));
   // A state, a region or a name many states have is not guessed at.
+  it.each([
+    ['Samet Charlotte, NC', 'Charlotte, NC'],
+    ['In-Office in San Francisco, CA', 'San Francisco, CA'],
+    ['Dearborn Center, MI', 'Dearborn, MI'],
+    ['Phoenix Premium Outlet, AZ', 'Phoenix, AZ'],
+    ['SeattleHQ, WA', 'Seattle, WA'],
+    ['Austin-, TX', 'Austin, TX'],
+    ['Minneapolis., MN', 'Minneapolis, MN'],
+    ['Westfield Center, OH', 'Westfield Center, OH'],
+    ['Raleigh Durham, NC', 'Raleigh, NC'],
+  ])('the town in a longer name: %s', (location, city) => expect(citiesIn(location)).toEqual([city]));
+
+  it.each(['Dinosaur National Monument, CO', 'Yakima Valley, WA', 'Little Havana, FL', 'San Marco, FL', 'Seco Canyon, CA'])('no other town in the name of a place: %s', (location) => expect(citiesIn(location)).toEqual([location]));
+
+  it.each(['State Wide, OH', 'Surrounding Areas, TX', 'Customer Site, CA', 'East Coast, NY', 'Varies, MN', 'Upstate New York, NY', 'Zurich, CA', 'Darmstadt, DE', 'Canada, CA'])('no town: %s', (location) => expect(citiesIn(location)).toEqual([]));
+
   it.each(NONE)('no city: %s', (location) => expect(citiesIn(location)).toEqual([]));
 });
 
