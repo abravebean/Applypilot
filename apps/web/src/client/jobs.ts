@@ -1,5 +1,5 @@
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
-import { savesData, type DeviceHints } from '../saves-data.ts';
+import { savesData, TOUCH_ONLY, type DeviceHints } from '../saves-data.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
@@ -53,12 +53,13 @@ import {
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
+import type { PickMode, PickPool } from './picks.ts';
 import { onSwipe } from './swipe.ts';
 import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
 import { SEND_BUTTON_SHORT, sendList } from './send-list.ts';
-import { resumePicker, useResume, boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { resumePicker, useResume, boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTipsOff, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTipsOff, setTracked, stateAsked, type TrackState } from './local.ts';
 
-const { base, day } = boot();
+const { base, day, usJobs } = boot();
 const PAGE = 50;
 // The list ranks with the quick match only. Loading postings' full text for the top results would let the
 // host see which jobs best fit this visitor's resume, so full text is loaded only on a job the visitor opens.
@@ -486,6 +487,7 @@ function apply(pushUrl: boolean) {
   renderPlain();
   renderNarrow();
   noteEl.hidden = true;
+  if (allIn()) for (const go of waiting.splice(0)) go();
   if (pushUrl) {
     history.replaceState(null, '', filtersToQuery(f));
     const q = filtersToQuery({ ...f, sort: filtersFromQuery('').sort });
@@ -494,9 +496,14 @@ function apply(pushUrl: boolean) {
   }
 }
 
+/** The whole list is in, older jobs too, and what waits for that. */
+const allIn = () => loaded && !newestIn && !olderComing;
+const waiting: Array<() => void> = [];
+
 const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
 /** A short name for a saved search, from what it filters on. */
-function searchName() {
+function searchName(g = f) {
+  const f = g;
   const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
@@ -632,12 +639,13 @@ newEl.addEventListener('click', (e) => {
   apply(true);
 });
 const quickEl = $<HTMLElement>('#quick');
+let quickDrawn = '';
 function renderQuick() {
   renderNew();
   // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
-  quickEl.innerHTML =
+  const html =
     '<span class="qchips">' +
     QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
     (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
@@ -647,6 +655,9 @@ function renderQuick() {
     (hiddenRoles.size ? `<span class="muted small">${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
     (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
+  // The same buttons again (older jobs just came in): Safari loses the swiped place when they are drawn twice at once.
+  if (html === quickDrawn) return;
+  quickEl.innerHTML = quickDrawn = html;
   quickEl.querySelector('.qchips')!.scrollLeft = swiped;
   if (focused) quickEl.querySelector<HTMLElement>(`[data-quick="${focused}"]`)?.focus({ preventScroll: true });
 }
@@ -689,27 +700,35 @@ rowsEl.addEventListener('click', (e) => {
 
 // Save and "Not for me" on each row, by button or by swipe. Both stay in this browser.
 type RowAct = 'save' | 'hide' | 'unhide';
+/** Saves a job to My jobs, or takes a saved one off again. False when it stays as it was. */
+function keepJob(j: Job, on: boolean): boolean {
+  const { id } = j;
+  const was = getTracked()[id];
+  if (!on) {
+    if (was?.state !== 'saved') return true;
+    if ((was.notes || was.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return false;
+    setTracked(id, null);
+  } else if (!was && !setTracked(id, { state: 'saved', day: personsDay(day), job: { id, title: j.title, company: j.company, location: j.location } })) {
+    alert('This browser isn’t letting the site save anything (private window or storage turned off).');
+    return false;
+  }
+  return true;
+}
+/** Marks jobs "Not for me", or takes the mark off. */
+function putAway(put: string[], hide: boolean) {
+  // Read again before writing, so jobs hidden in another tab stay hidden.
+  const ids = getHiddenJobs().filter((x) => !put.includes(x));
+  for (const id of put) hide ? hiddenJobs.add(id) : hiddenJobs.delete(id);
+  setHiddenJobs(hide ? [...ids, ...put] : ids);
+}
 function actOn(li: Element, id: string, act: RowAct): boolean {
   const j = current.find((x) => x.id === id);
   if (!j || !loaded) return false;
   // As saved now: another tab may have moved the job since this row was drawn.
-  const was = getTracked()[id];
   if (act === 'save') {
-    if (was?.state === 'saved') {
-      if ((was.notes || was.next) && !confirm('Take this job off My jobs? Your notes for it go too.')) return false;
-      setTracked(id, null);
-    } else if (!was && !setTracked(id, { state: 'saved', day: personsDay(day), job: { id, title: j.title, company: j.company, location: j.location } })) {
-      alert('This browser isn’t letting the site save anything (private window or storage turned off).');
-      return false;
-    }
+    if (!keepJob(j, getTracked()[id]?.state !== 'saved')) return false;
   } else {
-    // Read again before writing, so jobs hidden in another tab stay hidden.
-    const ids = getHiddenJobs().filter((x) => x !== id);
-    if (act === 'hide') {
-      hiddenJobs.add(id);
-      ids.push(id);
-    } else hiddenJobs.delete(id);
-    setHiddenJobs(ids);
+    putAway([id], act === 'hide');
     renderQuick();
   }
   // Only this row changes: the list keeps its place.
@@ -789,6 +808,14 @@ const swipeKnown = () => {
 };
 tipEl.querySelector('button')!.addEventListener('click', swipeKnown);
 const swipeTip = () => (tipEl.hidden = knowsSwipe() || !matchMedia('(pointer: coarse)').matches || !rowsEl.querySelector('[data-hide]'));
+// Back on a phone for another visit: offer the home screen, once.
+const appTipEl = $<HTMLElement>('#app-tip');
+const appTip = () => (appTipEl.hidden = since === null || getTipsOff().includes('app') || !matchMedia(TOUCH_ONLY).matches || matchMedia('(display-mode: standalone)').matches || !tipEl.hidden);
+appTipEl.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('a, button')) return;
+  setTipsOff([...getTipsOff(), 'app']);
+  appTipEl.hidden = true;
+});
 onSwipe(rowsEl, {
   // A swipe only ever saves; taking a job off again is the star's work.
   can: (li, way) => loaded && Boolean(li.querySelector(way === 'right' ? '[data-save][aria-pressed="false"]' : '[data-hide]')),
@@ -1160,12 +1187,15 @@ async function load() {
   if (!isDefault() || startNear || startPage) document.body.classList.remove('home', 'simple');
   syncControls();
   personalBanner();
-  // The older jobs are ten times the newest: about 10 MB to download and a few hundred MB once read. A phone that saves
-  // data or has little memory gets them at the first search or filter, or when asked, not just for opening the page.
-  // Anyone who arrives with a search, a page number or a resume gets the whole list, so counts are never short.
-  const later = savesData(navigator as DeviceHints) && isDefault() && !resumed && !startNear && !startPage && !profile;
+  // The older jobs are ten times the newest: about 10 MB to download and a few hundred MB once read. A phone, or
+  // any device that saves data, gets them at the first search or filter, or when asked, not just for opening the page.
+  // Anyone who arrives with a search, a page number, a saved search or a resume gets the whole list, so counts are never short.
+  const touchOnly = matchMedia(TOUCH_ONLY).matches;
+  const later = savesData(navigator as DeviceHints, touchOnly) && !getSearches().length && isDefault() && !resumed && !startNear && !startPage && !profile;
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
-  const older = later ? Promise.resolve(null) : readList(base, 'data/list-older.js', { priority: 'low' }).catch(() => null);
+  // On a phone only once the newest are on screen: the two downloads would share a slow connection.
+  const askOlder = () => readList(base, 'data/list-older.js', { priority: 'low' }).catch(() => null);
+  const early = later || touchOnly ? null : askOlder();
   try {
     const newest = await decodeInSteps(await readList(base, 'data/list.js', {}, askedEarly));
     jobs = newest;
@@ -1175,6 +1205,7 @@ async function load() {
     await breathe();
     guideBtn.hidden = false;
     quickStart.disabled = false;
+    for (const b of pickLine.querySelectorAll('button')) b.disabled = false;
     newestIn = true;
     olderNote = '<span class="where"> so far, loading older ones…</span>';
     f = readControls(); // anything changed while the list was loading (already in the URL)
@@ -1182,9 +1213,9 @@ async function load() {
     apply(false);
     document.body.dataset.newest = '1';
 
-    const rest = await older;
+    const rest = later ? null : await (early ?? askOlder());
     const more = rest && (await decodeInSteps(rest));
-    olderNote = more ? '' : later ? `<span class="older-note"> · newest only. <button type="button" class="linkish" id="all-jobs">Show all</button></span>` : REFRESH_NOTE;
+    olderNote = more ? '' : later ? `<span class="older-note"> · newest only. <button type="button" class="linkish" id="all-jobs">Show all${usJobs ? ` ${fmt(usJobs)}` : ''}</button></span>` : REFRESH_NOTE;
     if (later && !more) {
       bringOlder = () => {
         if (!bringOlder) return;
@@ -1201,6 +1232,7 @@ async function load() {
     // Search and filters need the list: turn them off rather than show "no jobs match".
     for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('#search input, #search select, #search button, #filters input, #filters select, #filters button')) el.disabled = true;
     document.body.dataset.ready = 'error';
+    for (const go of waiting.splice(0)) go();
     return;
   }
   await makeStartView();
@@ -1225,6 +1257,8 @@ async function load() {
   if (link) [...rowsEl.querySelectorAll('a')].find((a) => a.href === link)?.focus({ preventScroll: true });
   renderLeftOff();
   swipeTip();
+  appTip();
+  if (startPick) void pick(startPick);
   await breathe();
   await suggestTitles();
   await counted;
@@ -1557,11 +1591,80 @@ const guideMe = () => {
       countEl.focus({ preventScroll: true });
       // "Part time cashier", typed as the job, holds a filter too.
       if (loaded && !newestIn) void plainIfBetter();
+      if (pickAfter) void pick(pickAfter, true);
     },
   });
 };
 guideBtn.addEventListener('click', guideMe);
 quickStart.addEventListener('click', guideMe);
+
+// "My 5 best jobs today" and "Swipe yes or no" (picks.ts). Both go by the search on the list, or by the resume and its place.
+const pickLine = $<HTMLElement>('#pick-line');
+const picksEl = $<HTMLDialogElement>('#picks');
+/** Opened from the questions: which of the two to go on to once they are answered. */
+let pickAfter: PickMode | null = null;
+let pickChanged = false;
+async function pickPool(): Promise<PickPool | null> {
+  if (!allIn()) await new Promise<void>((go) => waiting.push(go));
+  if (document.body.dataset.ready === 'error') return null;
+  const g: Filters = { ...f, ...(profile && isDefault() ? await placeFilters() : {}), sort: profile ? 'match' : f.sort };
+  const same = filtersToQuery(g) === filtersToQuery(f);
+  const { rows, more } = same ? folded : foldRepeats(sortJobs(jobsMatching(jobs, g, day).filter(notHidden), g, day, profile ? matchOf : undefined));
+  const name = filtersToQuery({ ...g, sort: 'rel' }) === filtersToQuery(filtersFromQuery('')) ? '' : searchName(g);
+  // Another resume, or other titles picked from it, makes another five.
+  const mine = profile ? [...titlesWanted(profile), profile.skills.length, profile.years].join('|') : '';
+  return { rows, more, key: `${filtersToQuery({ ...g, sort: 'rel' })} ${onlyNew ? 'new ' : ''}${mine}`, label: [profile ? 'For your resume' : 'From your search', name].filter(Boolean).join(' · ') };
+}
+async function pick(mode: PickMode, anyway = false) {
+  const { openPicks } = await import('./picks.ts');
+  pickAfter = null;
+  await openPicks(mode, {
+    dialog: picksEl,
+    base,
+    listDay: day,
+    today: personsDay(day),
+    score: profile ? matchOf : undefined,
+    why: (j) => (profile ? whyFits(j, profile, myFields) : askedFor(j).length ? `Asks for ${askedFor(j).slice(0, 2).join(', ')}` : ''),
+    ask: !anyway && !profile && isDefault() && !onlyNew,
+    guide: () => {
+      picksEl.close();
+      guideMe();
+      pickAfter = mode;
+    },
+    pool: pickPool,
+    find: (id) => jobs.find((j) => j.id === id),
+    opened: (j) => seen.has(j.id),
+    state: (j) => {
+      const at = getTracked()[j.id]?.state;
+      return at ? (at === 'saved' ? 'saved' : 'moved') : hiddenJobs.has(j.id) ? 'hidden' : null;
+    },
+    save: (j, on) => (pickChanged = true) && keepJob(j, on),
+    hide: (ids, on) => {
+      pickChanged = true;
+      putAway(ids, on);
+    },
+  });
+}
+pickLine.addEventListener('click', (e) => {
+  const mode = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]')?.dataset.pick as PickMode | undefined;
+  if (mode) void pick(mode);
+});
+// Closed without an answer: the next time the questions are opened, they are only questions.
+$('#guide').addEventListener('close', () => (pickAfter = null));
+picksEl.addEventListener('close', () => {
+  if (/^#(?:five|swipe)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  if (!pickChanged) return;
+  pickChanged = false;
+  const page = pageNo;
+  apply(false);
+  if (page) {
+    pageNo = page;
+    renderRows();
+  }
+  if (savedIds().length) drawPicked();
+});
+/** Back from a job opened there, or a link to one of the two. */
+const startPick = (/^#(five|swipe)$/.exec(location.hash)?.[1] ?? null) as PickMode | null;
 
 // The quick tour, from its link or from "How it works" (/#tour).
 const tourMe = async () => {
