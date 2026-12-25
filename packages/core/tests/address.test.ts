@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Address, addressAnswer } from '../src/apply/address.ts';
+import { type Address, addressAnswer, namedParts } from '../src/apply/address.ts';
 
 /** Wordings from public application forms for testing jobs, with a made-up address. */
 const home: Address = { street: '1 Main St', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' };
@@ -70,5 +70,46 @@ describe('city, state and country', () => {
     expect(pick('Are you not located in the United States?', yn)).toBeNull();
     expect(pick('Are you located in the United States and willing to relocate?', yn)).toBeNull();
     expect(pick('Do you currently reside in the Bay Area?', yn)).toBeNull();
+  });
+});
+
+describe('a box that names the parts of an address', () => {
+  const parts = (label: string, at = home, type: 'text' | 'select' = 'text') => {
+    const a = namedParts({ label, type, required: true }, at);
+    return a?.kind === 'text' ? a.value : (a?.kind ?? null);
+  };
+  it('writes every part it names, not only one of them', () => {
+    for (const q of ['Mailing Address (Street Address, City, State, Zip Code)', 'List your complete address including city, state, and zip code.'])
+      expect(parts(q), q).toBe('1 Main St, Austin, TX 78701');
+    for (const q of ['What is your City, State and Zip Code?', 'Current Location - Address (City, State, ZIP Code):'])
+      expect(parts(q), q).toBe('Austin, TX 78701');
+    for (const q of [
+      'What city/state do you currently reside in?',
+      'Please list your current city and state of residence.',
+      'Where do you live (City/State)?',
+      'What is your current place of residence (city and state)?',
+    ])
+      expect(parts(q), q).toBe('Austin, TX');
+    for (const q of ['Zip or Postal Code', 'Please provide your current zip code. ']) expect(parts(q), q).toBe('78701');
+  });
+  it('leaves it to the person when a part is not on file', () => {
+    expect(parts('What is your City, State and Zip Code?', { ...home, postal_code: undefined })).toBe('unknown');
+    expect(parts('Mailing Address (Street Address, City, State, Zip Code)', { ...home, street: undefined })).toBe('unknown');
+  });
+  it('stays out of every other question', () => {
+    for (const q of [
+      'What was your previous city and state?',
+      'Which city and state would you move to?',
+      'What city and state is your school in?',
+      'Employer city, state and zip',
+      "I acknowledge and agree to Zip's candidate privacy statement.",
+      'City',
+      'State',
+      'Street Address',
+      'Please state your city',
+      'Zip Code (Current Location)',
+    ])
+      expect(parts(q), q).toBeNull();
+    expect(parts('City, State, Zip', home, 'select')).toBeNull();
   });
 });

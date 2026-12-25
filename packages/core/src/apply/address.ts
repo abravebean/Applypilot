@@ -69,3 +69,33 @@ export function addressAnswer(f: FormField, at: Address): Answer | null {
   }
   return null;
 }
+
+/** The only words a label may be made of for `namedParts`: anything else ("previous", "move to", "your school") is not this. */
+const ADDRESS_WORDS =
+  /^(?:please|provide|enter|list|share|state|what|is|are|where|which|your|you|the|a|an|do|in|of|and|or|including|with|full|complete|current|currently|present|legal|permanent|physical|residential|mailing|home|primary|live|reside|based|located|residence|location|place|address|street|city|town|zip|zipcode|postal|post|code|out)$/i;
+
+/**
+ * A box that names two or more parts of an address, or only the ZIP: "Mailing Address (Street Address, City, State, Zip
+ * Code)", "What is your City, State and Zip Code?", "What city/state do you currently reside in?". Asked before the
+ * ordered rules, which match on one of the words and would write that part alone.
+ */
+export function namedParts(f: FormField, at: Address): Answer | null {
+  if ((f.type !== 'text' && f.type !== 'textarea') || f.combobox) return null;
+  const words = f.label.match(/[\p{L}\p{N}'’]+/gu) ?? [];
+  if (!words.length || !words.every((w) => ADDRESS_WORDS.test(w))) return null;
+  const has = (re: RegExp) => re.test(f.label);
+  const zip = has(/\b(?:zip|zipcode|postal|post code)\b/i);
+  const city = has(/\bcity\b/i);
+  // "Please state your city" asks for no state.
+  const state = has(/\bstate\b/i) && !has(/\bstate your\b/i);
+  const key = zip ? 'zip' : 'location';
+  if (!city && !state) {
+    if (!zip || has(/\b(?:address|street|location)\b/i)) return null;
+    return at.postal_code ? { kind: 'text', value: at.postal_code, key } : null;
+  }
+  if (!city || !state) return null;
+  const whole = has(/\bstreet\b/i) || has(/\b(?:full|complete|mailing|home|legal|permanent|physical|residential) address\b/i);
+  if ((zip && !at.postal_code) || (whole && !at.street)) return { kind: 'unknown', reason: 'asks for more of your address than your profile has', key };
+  const town = `${at.city}, ${at.state}${zip || whole ? ` ${at.postal_code ?? ''}`.trimEnd() : ''}`;
+  return { kind: 'text', value: whole ? `${at.street}, ${town}` : town, key: whole ? 'full_address' : key };
+}

@@ -1,4 +1,4 @@
-import { addressAnswer as addressInOtherWords } from './address.ts';
+import { addressAnswer as addressInOtherWords, namedParts } from './address.ts';
 import { noClearanceAnswer } from './clearance.ts';
 import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
@@ -132,7 +132,7 @@ export function parseRange(option: string): [number, number] | null {
 }
 
 /** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
-const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b/i;
+const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)/i;
 /** What they earn or earned. */
 const PAST_PAY = /current|present|previous|last (salary|job|position)|\bprior\b|\b(starting|ending)\b/i;
 /** A text box asking for a range or a minimum/maximum: one number would not answer it. */
@@ -921,9 +921,11 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   if (status) return status;
   const clearance = noClearanceAnswer(field, answersOf(ctx.config).legal?.active_security_clearance);
   if (clearance) return clearance;
+  const at = ctx.config.profile?.current_location;
+  const parts = at ? namedParts(field, at) : null;
+  if (parts) return parts;
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
-    const at = ctx.config.profile?.current_location;
     const address = at ? addressInOtherWords(field, at) : null;
     // The street alone when the form has a box for the city.
     if (address?.key === 'full_address') return addressAnswer(field, ctx);
