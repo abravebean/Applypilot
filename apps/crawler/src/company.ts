@@ -63,6 +63,7 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&(amp|quot|apos|#39|reg|trade|nbsp);/g, (_, e: string) => ENTITY[e]!)
     .replace(/[™®]/g, '')
+    .replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize('NFKC')) // "Play\ufb02y": two letters printed as one, which no search finds
     .replace(/\s*\\+\/\s*/g, ' / ') // "VersiTech \/ Tonic": the slash as computer code writes it
     .replace(/^\d{5,6}(?:\s*-)?\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond", "168636 - Stone Environmental"
     .replace(/\b(Rent - a - Car|Harley - Davidson|Winston - Salem|Mercedes - Benz)\b/g, (n) => n.replace(/ - /g, '-'))
@@ -111,7 +112,7 @@ export function calmName(name: string, texts: readonly string[]): string {
 
 /** Enough postings to see how an employer writes its own name. */
 const POSTINGS_READ = 30;
-const SMALL_WORD = /^(?:and|of|for|the|in|by|at|to|on)$/;
+const SMALL_WORD = /^(?:and|of|for|the|in|by|at|to|on|a)$/;
 
 /** How the postings themselves write a name that came as one word ("Mainspring Energy"), or null when they don't. */
 export function nameInText(glued: string, texts: readonly string[]): string | null {
@@ -163,15 +164,61 @@ function oneSpelling(names: readonly string[]): Map<string, string> {
   return new Map([...uses.keys()].map((n) => [n, best.get(keyOf(n)) ?? n]));
 }
 
+/**
+ * "Willowhealth.com" is a web address: its postings say "Willow Health". "Monday.com" is what its postings call it, so it
+ * stays. null when the name is no address or the postings don't settle it.
+ */
+export function nameOfAddress(name: string, texts: readonly string[]): string | null {
+  const [, stem, end] = /^([\p{L}\d]{6,})\.(com|co|io|ai|tech|org|net|health)$/iu.exec(name) ?? [];
+  if (!stem || !end) return null;
+  const glued = stem.toLowerCase();
+  const plain = nameInText(glued, texts) ?? nameByStart(glued, texts);
+  if (!plain) return null;
+  const count = (words: string, flags: string) => texts.slice(0, POSTINGS_READ).reduce((n, t) => n + [...t.matchAll(new RegExp(String.raw`(?<![\w@./-])${words}(?!\.?[\w@/])`, flags))].length, 0);
+  // Written with its capital: "Blockchain.com" works on a blockchain.
+  return count(plain, 'g') > 2 * count(`${stem}\\.${end}`, 'gi') ? plain : null;
+}
+
+/** How many times postings must write it one way before a name is written that way too. */
+const OFTEN = 3;
+/**
+ * A name in the capitals its employer uses: "MAPEI" for "Mapei", "Shaner" for "SHANER", "City of Atlanta" for "City Of
+ * Atlanta". Only when the postings never write it as it came and nearly always write it one other way. Small letters
+ * alone ("sonarsource") are its web address, and capitals alone count inside a sentence, where they are no heading.
+ */
+export function asWritten(name: string, texts: readonly string[]): string {
+  const read = texts.slice(0, POSTINGS_READ);
+  if (name.length < 3 || !/\p{L}{2}/u.test(name) || read.length === 0 || read.some((t) => t.includes(name))) return name;
+  const written = new RegExp(String.raw`(?<![\w@./-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\w@-]|\.[a-z])(?=( \p{Ll})?)`, 'giu');
+  const seen = new Map<string, number>();
+  let all = 0;
+  for (const text of read)
+    for (const [form, inSentence] of text.matchAll(written)) {
+      if (form === form.toUpperCase() && inSentence === undefined) continue;
+      seen.set(form, (seen.get(form) ?? 0) + 1);
+      all++;
+    }
+  const [form, times] = [...seen].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  if (times < OFTEN || times < all * 0.8 || form === form.toLowerCase() || (/\s/.test(form) && (form === form.toUpperCase() || /^\p{Ll}+\s/u.test(form)))) return name;
+  // "Best In Boating" for "Best in Boating" is a matter of taste: the plainer way stays. So does "Inc" for "INC", and the
+  // capital of "Credit Union" when the postings speak of the credit union.
+  const own = name.split(' ');
+  const keep = (w: string, was: string, last: boolean) =>
+    (!last && SMALL_WORD.test(was)) || /^(?:INC|LTD|CORP|CO)\b/.test(w) || (own.length > 1 && /^\p{Lu}/u.test(was) && /^\p{Ll}/u.test(w) && !SMALL_WORD.test(w));
+  return form.split(' ').map((w, i, l) => (keep(w, own[i]!, i === l.length - 1) ? own[i]! : w)).join(' ');
+}
+
 /** The same postings, each under its employer's own name. */
 export function nameCompanies<T extends { company: string; board: string; description: string }>(jobs: readonly T[]): T[] {
   const texts = new Map<string, string[]>();
   const tidied = jobs.map((j) => {
     const company = tidyCompany(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
-    if (GLUED.test(company) || SHOUTED.test(company)) texts.set(company, [...(texts.get(company) ?? []), ...(j.description ? [j.description] : [])].slice(0, POSTINGS_READ));
+    const own = texts.get(company);
+    if (!own) texts.set(company, j.description ? [j.description] : []);
+    else if (j.description && own.length < POSTINGS_READ) own.push(j.description);
     return company;
   });
-  const own = new Map([...texts].map(([company, t]) => [company, SHOUTED.test(company) ? calmName(company, t) : (nameInText(company, t) ?? nameByStart(company, t) ?? company)]));
+  const own = new Map([...texts].map(([company, t]) => [company, SHOUTED.test(company) ? calmName(company, t) : (nameInText(company, t) ?? nameByStart(company, t) ?? nameOfAddress(company, t) ?? asWritten(company, t))]));
   const named = tidied.map((c) => own.get(c) ?? c);
   const spelled = oneSpelling(named);
   return jobs.map((j, i) => {

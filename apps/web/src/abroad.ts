@@ -144,6 +144,10 @@ export const onlyAbroad = (text: string): boolean => {
 const OTHER_LETTERS = /[\p{Script=Greek}\p{Script=Thai}\p{Script=Armenian}\p{Script=Cyrillic}\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Georgian}\p{Script=Devanagari}]{3,}/u;
 export const foreignLetters = (raw: Pick<IndexedJob, 'title' | 'description'>): boolean => OTHER_LETTERS.test(raw.title) && !saysUs(raw.description);
 
+/** "Amsterdam, NH": Noord-Holland, not New Hampshire, which has no towns by these names. */
+const NORTH_HOLLAND = /^(?:amsterdam|haarlem|hilversum|hoofddorp|schiphol|zaandam|alkmaar|amstelveen),? NH\b/i;
+export const inHolland = (locations: readonly string[]): boolean => locations.length > 0 && locations.every((l) => NORTH_HOLLAND.test(l.trim()));
+
 /** Counties, regions and towns with no namesake in the US, on boards that leave the country out. */
 const REGIONS_ABROAD =
   /\b(?:(?:oxford|cambridge|buckingham|hertford|bedford|northampton|leicester|nottingham|derby|stafford|shrop|warwick|worcester|gloucester|wilt|lanca|york)shire|(?:west|east) sussex|greater manchester|merseyside|tyne and wear|viet nam|selangor|castries|gros islet|ciudad ju[aá]rez|glasgow city|inverness, highland|george town, grand(?: cayman)?)\b|,\s*(?:cornwall|surrey|west lothian|new south wales|queensland|south australia|western australia|tasmania|baden-w[uü]rttemberg|jalisco|incheon|kanagawa|shizuoka|pichincha)$/i;

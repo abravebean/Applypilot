@@ -106,6 +106,10 @@ const ONLY_OFFICE = /^(?:hq|headquarters|(?:main|corporate|head) office)$/i;
  */
 function meant(text: string): string {
   if (THE_CAPITAL.test(text)) return 'Washington, DC';
+  // "Statewide, WI", "Various, VA", "Multiple Locations, TX", "Remote - MD, MD", "Remote (New York), NY"
+  const [, whole, code] = /^(.+), ([A-Z]{2})$/.exec(text) ?? [];
+  if (code && code in STATE_NAMES && (/^(?:state-?wide|various|multiple|all|several)(?: (?:locations?|sites?|cities|areas?|offices?|counties))?$/i.test(whole!) || stateOf(/^remote\s*(?:[-–—:]\s*|\()([^()]+?)\)?$/i.exec(whole!)?.[1] ?? '') === code)) return code === 'NY' ? 'New York, United States' : STATE_NAMES[code]!;
+  text = text.replace(/^KCMO(?=,|$)/, 'Kansas City').replace(/^remote \(national\)(?=,|$)/i, 'Remote').replace(/^remote or anywhere in the continental (?:us|u\.s\.|united states)$/i, 'Remote (United States)');
   text = text.replace(/^\(([^()]+)\)$/, '$1');
   const parts = text.split(/,\s*/);
   const wide = parts.length > 1 && COUNTRY.test(parts.at(-1)!) ? parts.slice(0, -1) : parts;
