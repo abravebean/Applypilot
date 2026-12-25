@@ -23,7 +23,7 @@ import { isTemporary, typeFromField, typeFromText, typeFromTitle } from '@applyp
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
-import { citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
 import { FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -61,6 +61,17 @@ const likely = (title: string, pay: Job['pay']): Job['pay'] =>
 
 /** "$1,400 - $1,800 per week", "$80 per visit": as the posting says it. */
 const byOther = (raw: Pick<IndexedJob, 'title' | 'description'>): Job['pay'] => otherPay(raw.title, raw.description);
+
+/**
+ * "Compensation: $1,200 - $1,500 per week" is the board's own pay field, saved as a line of its own. A "$20/hour" further
+ * down that can't add up to it in a 50-hour week is the training wage or another rate.
+ */
+const BOARD_LINE = /^Compensation: \$[^\n]{1,60} per week\s*$/im;
+function byBoardLine(raw: Pick<IndexedJob, 'description'>, read: Job['pay']): Job['pay'] {
+  const line = read?.period === 'hour' ? BOARD_LINE.exec(raw.description) : null;
+  const week = line && otherPay('', line[0]);
+  return week && read!.max * 50 < week.min ? week : read;
+}
 
 /** "Compensation: 80k-100k" on a job in the US. */
 function unsigned(raw: Pick<IndexedJob, 'description'>): IndexedJob['pay'] {
@@ -164,7 +175,8 @@ function placesRead(posting: IndexedJob): string[] {
     const only = namesState(listed) || countryOf(listed) === 'intl' ? null : livesIn(posting);
     return only ? placesToLive(only) : listed;
   }
-  if (countryOf(listed) === 'intl' || listed.some((l) => citiesIn(l).length)) return listed;
+  if (countryOf(listed) === 'intl') return listed;
+  if (listed.some((l) => citiesIn(l).length)) return asPosted(listed, posting.title, posting.description);
   const title = tidyTitle(posting.title);
   // "Join Our Team in Willingboro, NJ: Part Time Technician" under "All of New York State": the title names the town.
   const inWords = listed.length < 3 ? cityInWords(posting.title) : '';
@@ -221,7 +233,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // "Remote in 18 states only": the row counts them, and the filters need to know which.
   const states = listed.length ? listed : (only?.states ?? []);
   const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldOf(raw.title);
-  const said = country === 'intl' ? null : (likely(raw.title, sanePay(payOf(raw), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
+  const said = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';

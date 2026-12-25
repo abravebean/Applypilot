@@ -97,6 +97,9 @@ describe('reading postings for the build', () => {
     expect(pay('Compensation: 80k-100k', ['Toronto, Canada'])).toBeNull();
     expect(pay('Pay: $1,400 - $1,800 per week')).toEqual({ min: 1400, max: 1800, period: 'week' });
     expect(pay('Pay: $25 an hour, about $1,000 per week')).toEqual({ min: 25, max: 25, period: 'hour' });
+    // The board's own pay field, and a training wage further down.
+    expect(pay('Compensation: $1,200 - $1,500 per week\nTraining is paid at $20/hour.')).toEqual({ min: 1200, max: 1500, period: 'week' });
+    expect(pay('Compensation: $900 - $1,000 per week\nThat is $25/hour.')).toEqual({ min: 25, max: 25, period: 'hour' });
   });
   it('keeps every way to be paid in the list file, and only years and hours for older readers', () => {
     for (const period of ['year', 'hour', 'week', 'month', 'day', 'visit', 'session', 'class'] as const) {

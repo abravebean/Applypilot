@@ -85,9 +85,37 @@ describe('more ways job systems write a place', () => {
     ['Work From Home', 'Remote'],
     ['100% Remote', 'Remote'],
     ['Anywhere in the United States', 'Remote (United States)'],
+    // The address behind a remote job is the head office's.
+    ['Remote - United States, California, United States', 'Remote (United States)'],
+    ['U.S. Remote, California, United States', 'Remote (United States)'],
+    ['Remote (USA), District of Columbia, United States', 'Remote (United States)'],
+    ['Remote US, MA, United States', 'Remote (United States)'],
+    ['Anywhere, United States', 'Remote (United States)'],
+    ['Work from Anywhere in the U.S.', 'Remote (United States)'],
+    ['Remote - US: All locations', 'Remote (United States)'],
+    ['Remote-United-States', 'Remote (United States)'],
+    ['Remote, California, United States', 'California'],
+    ['Remote - Illinois, Illinois, United States', 'Illinois'],
+    ['Fully Remote, Nevada, United States', 'Nevada'],
+    ['Colorado Remote (USA)', 'Colorado'],
+    ['Remote South Carolina', 'South Carolina'],
+    ['Los Angeles - HQ, California, United States', 'Los Angeles, CA'],
+    ['HQ, California, United States', 'California'],
+    ['Washington D.C., United States', 'Washington, DC'],
+    ['District of Columbia, United States', 'Washington, DC'],
+    ['Hybrid DC', 'Washington, DC'],
+    ['San Francisco (preferred), California, United States', 'San Francisco, CA'],
+    ['San Francisco, CA or Remote (USA), California, United States', 'San Francisco, CA'],
+    ['New York City Hybrid, New York, USA', 'New York, NY'],
+    ['Scottsdale, Onsite', 'Scottsdale, AZ'],
+    ['detroit, mi', 'Detroit, MI'],
+    ['Onsite in Wilmington, Massachusetts', 'Wilmington, MA'],
+    ['London Hybrid, London, United Kingdom', 'London, United Kingdom'],
+    ['Remote, New York, United States', 'New York'],
+    ['Houston-Tx', 'Houston, TX'],
   ])('%s → %s', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual([to]));
 
-  it.each(['Remote (IN)', 'Remote - Global', 'Home Office', 'West Virginia', 'Remote in San Francisco Bay Area, Los Angeles, Seattle'])('%s stays', (place) => expect(placesIn(place)).toEqual([place]));
+  it.each(['Remote (IN)', 'Remote - Global', 'Remote - US & Canada, United States', 'Remote - US: Select locations', 'National (US)', 'Home Office', 'West Virginia', 'Remote in San Francisco Bay Area, Los Angeles, Seattle'])('%s stays', (place) => expect(placesIn(place)).toEqual([place]));
 });
 
 describe('offices and codes written as places', () => {

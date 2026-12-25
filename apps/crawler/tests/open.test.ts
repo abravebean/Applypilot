@@ -304,6 +304,11 @@ describe('only for people who work there', () => {
 describe('leftovers', () => {
   it('a note to a company’s own people is not a job', () => {
     expect(saysNotOpen('Our Power', 'Please only use this for Our Power interns. Thank you.')).toBe(true);
+    expect(saysNotOpen('Acme PSEG', 'Job type: Full-Time\nPlease use this opening for Acme PSEG candidates only. Thank you.')).toBe(true);
+    expect(saysNotOpen('Acme Mechanical Maintenance', "Please use only for Acme Mechanical intern's.")).toBe(true);
+    expect(saysNotOpen('Senior Accountant', 'INTERNAL USE ONLY: - Senior Accountant considerations from applicants applying in other job openings.')).toBe(true);
+    expect(saysNotOpen('Store Associate', 'Compensation: DOE\nTest for training purposes\nMust be able to lift and bend')).toBe(true);
+    expect(saysNotOpen('Lab Tech', 'Please use the side door for interviews only. We test water for training purposes and label it for internal use only.')).toBe(false);
     expect(saysNotOpen('Acme America Positions', 'For open positions in the United States, please visit the Acme USA careers page.')).toBe(true);
     expect(staffOnly('OH ISR Pivots', 'HRE / FM Pivots to ISR')).toBe(true);
   });

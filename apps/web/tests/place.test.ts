@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, withoutPlace, withState } from '../src/place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -163,4 +163,23 @@ describe('a town for a posting whose place names none', () => {
     expect(onlyTownIn('Acme is headquartered in Chicago, IL.')).toBe('');
     expect(onlyTownIn('Knowledge of Excel, IT and HR. Business Analysts, QA.')).toBe('');
   });
+});
+
+describe('a posting that names another town than its board', () => {
+  it.each([
+    ['Security Officer - Jackson, MS', '', ['Birmingham, AL'], ['Jackson, MS', 'Birmingham, AL']],
+    ['Family Physician - Dallas, GA | $250K', '', ['Dallas, TX'], ['Dallas, GA']],
+    ['EHS Manager', 'Join us.\nLocation: Bowling Green, KY\nPay is weekly.', ['Bowling Green, TX'], ['Bowling Green, KY']],
+    ['Network Manager', 'Location: Cedar Rapids, IA', ['Madison, WI'], ['Madison, WI', 'Cedar Rapids, IA']],
+    ['Internship - Raleigh, NC', '', ['Samet Raleigh, North Carolina, United States'], ['Raleigh, NC']],
+    ['Pest Control Technician - Wilkes Barre, PA', '', ['Wilkes-Barre, PA'], ['Wilkes-Barre, PA']],
+    ['Veterinarian - Brick, NJ', '', ['Brick Township, NJ'], ['Brick Township, NJ']],
+    // The board is right, or the title names several places or somewhere to move to.
+    ['Director of IT - Schaumburg (IL)', 'Location: Oakland, CA', ['Schaumburg, IL'], ['Schaumburg, IL']],
+    ['Sales Director - Relocate to Charlottesville, VA!', '', ['Washington, DC'], ['Washington, DC']],
+    ['Purchasing Manager (Amarillo, TX or Yukon, OK)', '', ['Yukon, OK'], ['Yukon, OK']],
+    ['Rep - Northern Colorado & Cheyenne, WY', '', ['Fort Collins, CO'], ['Fort Collins, CO']],
+    ['Merchandiser - Washington, DC Metro', '', ['Laurel, MD'], ['Laurel, MD']],
+    ['Nurse', 'Location: Naperville, IL', ['Chicago, IL'], ['Chicago, IL']],
+  ])('%s', (title, text, listed, want) => expect(asPosted(listed, title, text)).toEqual(want));
 });

@@ -30,6 +30,8 @@ describe('a job whose posting leaves its state out', () => {
   it('reads a ZIP code, a comma in the wrong place and a misspelled state', () => {
     for (const [said, is] of [
       ['78741, United States', 'Austin, TX'],
+      ['USA, 78741', 'Austin, TX'],
+      ['Forth Worth, Texas', 'Fort Worth, Texas'],
       ['1400 Rail Head Blvd Naples FL, 34110', 'Naples, FL'],
       ['Overlook @ Gabriels 1434 - 175 Washington Street, Brighton, MA, 02135', 'Brighton, MA'],
       ['49 Forest Road Monroe, NY, 10950', 'Monroe, NY'],
