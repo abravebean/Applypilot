@@ -900,6 +900,7 @@ write(
   }),
 );
 
+// An older browser can't run the page's script (nor the bookmark, which uses the same rules): the line inside phone-root then stays.
 write(
   'phone',
   page({
@@ -907,7 +908,7 @@ write(
     description: 'A free bookmark that fills job application forms on an iPhone or Android phone from your own answers. No app, no account.',
     path: '/phone/',
     scripts: ['assets/phone.js'],
-    body: `<section class="wrap narrow"><h1>Fill forms on your phone</h1><p class="lede">Set it up once. Then a tap fills job forms.</p><noscript><p>This needs JavaScript.</p></noscript><div id="phone-root"></div>
+    body: `<section class="wrap narrow"><h1>Fill forms on your phone</h1><p class="lede">Set it up once. Then a tap fills job forms.</p><p class="small muted">Needs iOS 16.4 or newer, or Chrome on Android.</p><noscript><p>This needs JavaScript.</p></noscript><div id="phone-root"><p class="phone-old"><b>Nothing here yet? This phone may be too old for Fill.</b> Update it in Settings, or apply on a computer.</p></div>
 <details class="more"><summary>Good to know</summary><ul><li>You check every answer and press Submit yourself.</li><li>Add your resume file yourself.</li><li>Your details are in the bookmark. If your phone syncs bookmarks, it syncs too. Nothing is sent to us.</li><li>Changed a detail? Set it up again.</li><li>It doesn't work on LinkedIn, Indeed and a few other sites. Copy from <a href="${BASE}answers/">My answers</a> there.</li></ul></details></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
   }),
