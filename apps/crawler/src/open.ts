@@ -66,7 +66,9 @@ const STAFF_TEXT = new RegExp(
 );
 
 /** "WS - Library Assistant", "Dining Student Worker", "Federal Work Study": at a school, work for the students it has. */
-const STUDENT_TITLE = /^\W*WS\b\s*[-–—]|\(WS ?- ?N?ST\d\)|\bFWS\b|\bwork[- ]study\b|(?<!\b(?:contract|new) )\bstudent (?:employee|employment|worker)s?(?![a-z])/i;
+const STUDENT_TITLE = /^\W*WS\b\s*[-–—]|\bWS ?- ?(?:N?ST|OSA)\d\b|\bFWS\b|\bwork[- ]study\b|(?<!\b(?:contract|new) )\bstudent (?:employee|employment|worker)s?(?![a-z])/i;
+/** "WS - Spring Term - INTERNSHIP": work-study, also when it is called an internship. */
+const WORK_STUDY = /^\W*WS\b\s*[-–—]/;
 /** "Student Assistant - Ticket Office", "Student Administrative Aide 1", "Student - Library". Elsewhere, an aide for students. */
 const STUDENT_HELP = /(?<!\bindividual )\bstudent (?:(?!life|affairs|success|services?|support|accounts?|records?|data|engagement|personal|apprentice|activities|financial|nurse|health)\w+ )?(?:assistant|aide|helper|clerk)\b(?! (?:professor|dean|coach|principal|director))|^\W*student(?: tutor\b|\s+[-–—]\s)/i;
 const STUDENT_TEXT = /\bclassification: student employee\b|\btype of student employment\s*:\s*(?:student|federal|work|on[- ]campus)|\bis a student employee\b|\bis hiring for a student employee\b|\bstatus: work[- ]study\b/i;
@@ -79,7 +81,7 @@ const ENROLLED_HERE =
 
 /** A school's jobs for the students it already has: nobody else is hired for them. */
 export function ownStudentsOnly(title: string, description: string, company: string): boolean {
-  if (/\bintern|\bco-?op\b/i.test(title)) return false;
+  if (/\bintern|\bco-?op\b/i.test(title) && !WORK_STUDY.test(title)) return false;
   const byTitle = STUDENT_TITLE.test(title) && !STUDENTS_STAFF.test(title);
   const help = STUDENT_HELP.test(title);
   if (!byTitle && !help && !/\benrolled|\bmatriculated|\bcurrent student|\bstudent employ|\bwork[- ]study/i.test(description)) return false;

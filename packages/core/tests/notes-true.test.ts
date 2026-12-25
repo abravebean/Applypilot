@@ -130,6 +130,12 @@ describe('years that are not asked of the person', () => {
     ['Requirements:\n- A hands-on person with no less than 2 years of practical restaurant experience.', 2],
     ['Requirements:\n- 5+ years of university relations, early career recruiting, or intern program management experience', 5],
     ['Requirements:\n- Zero to two years of related experience.', 0],
+    ['Requirements:\n- At least 3 years of licensed driving experience required.', null],
+    ["- Valid Driver's License for a minimum of two years with a good driving record.", null],
+    ['Requirements:\n- 3 years of driving experience with a CDL', 3],
+    ['Requirements:\n- Up to three years of commercial lines experience', null],
+    ['Education: Less than ten (10) years work experience - must have a degree', null],
+    ['Requirements:\n- 1--5 years of experience performing drafting', 1],
     ['Requirements:\n- Must have completed at least 2 years of post-secondary education from an accredited program.', null],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });

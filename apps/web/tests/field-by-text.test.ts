@@ -7,7 +7,7 @@ const PLANT = long('Mechanical design in SolidWorks, HVAC and piping for manufac
 const FACTORY = long('Lead the tooling, machining and HVAC teams. Mechanical design in AutoCAD for our manufacturing plant.');
 const ADMIN = long('Run Active Directory, VMware, Microsoft 365, Cisco switches and firewalls. Keep backups and DNS healthy.');
 const LAWYERS = long('A personal injury law firm needs a case manager to help attorneys with litigation and demand letters.');
-const CLINIC = long('Help patients with treatment plans and discharge. Behavioral health and Medicaid experience needed.');
+const CLINIC = long('Help patients with treatment plans, case management and discharge. Behavioral health and Medicaid experience needed.');
 const DINER = long('Run our restaurant: greet guests, plan the menu, lead kitchen cooks and keep food safety high.');
 
 describe('titles that say too little are filed by their text', () => {
@@ -29,6 +29,8 @@ describe('titles that say too little are filed by their text', () => {
     ['Firmware Engineering Manager', 'software', FACTORY, 'software'],
     ['Case Manager', 'healthcare', LAWYERS, 'legal'],
     ['Case Manager', 'healthcare', CLINIC, 'healthcare'],
+    ['Program Manager', 'product', CLINIC, 'healthcare'],
+    ['Program Manager', 'product', APP, 'product'],
     ['General Manager', 'operations', DINER, 'hospitality'],
     ['General Manager', 'operations', PLANT, 'operations'],
     ['Registered Nurse', 'healthcare', LAWYERS, 'healthcare'],

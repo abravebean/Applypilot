@@ -265,6 +265,7 @@ const YEARS_NUMBER = String.raw`(?<!\d\.)\d{1,2}(?:\.\d)?|zero|one|two|three|fou
 const MONTHS_ASKED = /(?<!(?:[-–]|\bto|\bor)\s?)\b(\d{2})\)?\s*(\+?)\s*(?:-|–|to)?\s*(?:\d{2}\+?\s*)?months?['’]?(?=\s+(?:of\s+)?(?:[\w/&-]+\s+){0,5}experience\b)/gi;
 export function inYears(text: string): string {
   return text
+    .replace(/(\d)\s?--\s?(?=\d{1,2}\+?\s*(?:years?|yrs?)\b)/gi, '$1-') // "1--5 years"
     .replace(MONTHS_ASKED, (all, n: string, plus: string) => (Number(n) >= 12 && Number(n) <= 60 ? `${Math.floor(Number(n) / 12)}${plus} years` : all))
     .replace(/(\d\)?\s*(?:\+|plus|or more)?\s*)(?:full|consecutive|continuous|calendar|total|solid) (?=years?\b)/gi, '$1')
     .replace(/(\d\s*\+?\s*)(?:Y\.?O\.?E\.?)(?![a-z])/gi, '$1years of experience')
@@ -317,9 +318,12 @@ const FOR_NO_DEGREE = /\b(?:in lieu|in place|instead) of (?:an? |the )?[^.;\n]{0
 /** "Completed at least 2 years of relevant coursework", "two years of accredited college education": school, not work. */
 const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|leadership|in|with)\b)[\w-]+ ){0,4}?(?:course ?work|classes|schooling|(?:college|university|higher|undergraduate|post-?secondary)(?:[- ]level)? (?:education|course ?work|stud(?:y|ies)|credits?))\b(?!(?: (?!(?:or|and)\b)[\w-]+){1,5} experience\b)/i;
 /** "Valid driver's license with at least 5 years of driving experience": how long they have driven, unless driving trucks is the work. */
-const LICENSE_HELD = /\blicen[sc]e\b[^.;\n]{0,20}\b(?:with|and) (?:at least |a minimum of |over )?$/i;
+const LICENSE_HELD = /\blicen[sc]e\b[^.;\n]{0,20}\b(?:with|and|for) (?:at least |a minimum of |over )?$/i;
+/** "3 years of licensed driving experience": an insurer's rule for anyone who drives a company car, and no ask where driving is the work. */
+const LICENSED_DRIVING = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:years?|yrs?\.?)['’]? (?:of )?(?:licensed |verifiable |personal )?driving experience/i;
+const DRIVES_FOR_WORK = /\b(?:cdl|commercial driv\w+|trucks?|tractor|trailer|delivery|deliver|chauffeur|courier|bus|shuttle|forklift|route|haul\w*|tow|equipment operator)\b/i;
 /** A most, not a least: "must have fewer than two years of full-time work". */
-const AT_MOST = /(?<!\bno )(?<!\bnot )\b(?:fewer|less) than\s*$|\bno more than\s*$|\bmaximum(?: of)?\s*$|\bnot (?:to )?exceed(?:ing)?\s*$/i;
+const AT_MOST = /(?<!\bno )(?<!\bnot )\b(?:fewer|less) than\s*(?:\w+ \()?$|\bup to\s*(?:\w+ \()?$|\bno more than\s*$|\bmaximum(?: of)?\s*$|\bnot (?:to )?exceed(?:ing)?\s*$/i;
 /** An aside about something else that is nice to have: "2+ years with HVAC (commercial preferred)". Not "(preferred)" itself. */
 const NICE_ASIDE = /\((?!\s*(?:strongly |highly |but )?(?:preferred|desired))[^()\n]{8,}?\b(?:a plus|preferred|desired)\b[^()\n]*\)/gi;
 /** "With over 11 years of experience, Acme grows…": the company talking about itself. */
@@ -347,6 +351,7 @@ export function extractYearsRequired(text: string): number | null {
   text = inYears(text);
   const plain: number[] = [];
   const byDegree: Array<{ n: number; degree: string }> = [];
+  const drives = DRIVES_FOR_WORK.test(text);
   const read = (part: string, listed: boolean) => {
     if (!/y(?:ea)?r/i.test(part)) return; // most lines, and the three patterns below are slow
     part = part.replace(NICE_ASIDE, (aside) => (/\d|\b(?:years?|yrs?)\b/i.test(aside) ? aside : ' '));
@@ -366,6 +371,7 @@ export function extractYearsRequired(text: string): number | null {
         if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before)) continue;
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
+        if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
         if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
         // "many having 10+ years of experience with us": the people who work there.
         if (/^(?: experience)? (?:with|at) (?:us|our (?:company|team|dealership|organization))\b/i.test(rest)) continue;

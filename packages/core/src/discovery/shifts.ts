@@ -29,7 +29,7 @@ const NONE = /\b(?:no|not|never|without|zero|free of|n['’]t|don['’]t|isn['�
 const OFF = /^[^.!?;:•|\n]{0,30}\b(?:off|closed|free|optional)\b|^(?: \w+)?\s*:\s*(?:no|none|n\/a)\b/i;
 
 /** Being available, now and then, or what is paid on top: not the job's own hours. */
-const MAYBE = /\b(?:abl(?:e|ility)|ability|willing\w*|flexib\w*|availab(?:le|ility) (?:to|for|on|during)|open availability|may|might|could|occasional\w*|sometimes|if (?:needed|necessary|required)|as (?:needed|required|necessary)|when (?:needed|necessary|required)|on[- ]call|rotat\w+|periodic\w*|including|to include|inclusive|cover(?:age|ing)?|differentials?|premiums?|bonus(?:es)?|incentives?|extra pay|additional (?:pay|compensation)|travel\w*|stays?|guests?|quiet|varied|varying|variable|supervis\w+ of|some|includes|at least|minimum|per month|a month|increase|than|1 in \d|every third|days? off|step\w* away|tired of|optional|per night|each night|a night|overnight camps?|camp|support campers|every other|alternat\w+|e\/o|(?:one|a|1|single|(?:one|two|2) out of) weekend|\d\w\w weekend|third weekend|fourth weekend)\b/i;
+const MAYBE = /\b(?:abl(?:e|ility)|ability|willing\w*|flexib\w*|availab(?:le|ility) (?:to|for|on|during)|open availability|may|might|could|occasional\w*|sometimes|if (?:needed|necessary|required)|as (?:needed|required|necessary)|when (?:needed|necessary|required)|on[- ]call|rotat\w+|periodic\w*|including|to include|inclusive|cover(?:age|ing)?|differentials?|premiums?|bonus(?:es)?|incentives?|extra pay|additional (?:pay|compensation)|travel\w*|stays?|guests?|quiet|varied|varying|variable|supervis\w+ of|some|includes|at least|minimum|per month|a month|increase|than|1 in \d|every third|days? off|step\w* away|tired of|optional|per night|each night|a night|overnight camps?|camp|support campers|every other|alternat\w+|e\/o|(?:one|a|1|single|(?:one|two|2) out of) weekend|(?:three|four|[34])[- ]day weekends?|\d\w\w weekend|third weekend|fourth weekend)\b/i;
 /** Words that only make sense of another shift: "3rd shift: +$2.00", "$1.75 for nights". */
 const PAID_MORE = /\+ ?\$|\$ ?\d[\d.]*(?:\/hr|\/hour| per hour| an hour)? (?:extra|more|for|on|shift)/i;
 
@@ -41,7 +41,7 @@ const NEXT_FIELD = /\s+[A-Z][\w/]*(?: [A-Z][\w/]*){0,3}\s*:.*$/;
 /** Late evening to morning: "11pm-7am", "7P-7:30A", "22:45-07:15", "10 PM to 6:30 AM". */
 const CLOCK = /\b(?:(?:6|7|8|9|10|11)(?::?[0-5]\d)? ?p\.?m?\.?|12(?::?[0-5]\d)? ?(?:a\.?m?\.?|midnight)|(?:18|19|20|21|22|23):?[0-5]\d) ?(?:-|–|—|to|until|till) ?(?:(?:0?[4-9]|10)(?::?[0-5]\d)? ?a\.?m?\b|0[5-9]:?[0-5]\d\b)/i;
 
-const NIGHT_SHIFT = /\b(?:over-?nights?|nights?|noc|graveyard|3rd|third)[- ](?:shifts?|position|schedule)\b|\b(?:days?|evenings?|swings?|2nd|second)(?: shifts?)? ?(?:,|&|and|or|\/)+ ?(?:and |or )?(?:over-?nights?|nights?|3rd|third) shifts?\b/gi;
+const NIGHT_SHIFT = /\b(?:over-?nights?|nights?|noc|graveyard|3rd|third)[- ](?:shifts?|position|schedule)\b|\b(?:days?|evenings?|swings?|2nd|second)(?: shifts?)? ?(?:,|&|and|or|\/)+ ?(?:and |or )?(?:over-?nights?|nights?|3rd|third) shifts?\b|\b(?:over-?nights?|nights?) ?(?:,|&|and|\/)+ ?(?:and |& )?weekends? shifts?\b/gi;
 const WEEKEND_SHIFT = new RegExp(String.raw`\bweekend(?:[- ](?:only|day|night|morning|evening|overnight|double|part[- ]time))*[- ](?:shifts?|position|package|program|warriors?|crew|schedule|option)\b|\b(?:only|just) (?:on )?weekends\b|\bweekends only\b|\bevery weekend\b|\bdouble weekends?\b`, 'gi');
 
 /** Which other hours a title names: "(1st Shift)", "Day Shift", "PM Part-Time". Then the text's other shifts are other jobs. */
@@ -58,7 +58,7 @@ const around = (line: string, at: number, length: number): { before: string; aft
 const WEEKEND_LINE = new RegExp(String.raw`^\W*(?:${SAT}\s*(?:&|and|\/|-|–|—|to)\s*${SUN}|fri(?:day)?s?\s*(?:-|–|—|to|thru|through)\s*${SUN})\b[^a-z]{0,6}(?:\d|flexible|day|evening|night|only|$)`, 'i');
 const plainly = (line: string, at: number, length: number): boolean => {
   const { before, after } = around(line, at, length);
-  if (/^\W*availability\b/i.test(after) || /\b(?:off|one|a|1|single|every other|\d\w\w)\s*$/i.test(before)) return false;
+  if (/^\W*availability\b/i.test(after) || /\b(?:off|one|a|1|single|every other|\d\w\w|(?:three|four|[34])[- ]day)\s*$/i.test(before)) return false;
   return !NONE.test(before) && !OFF.test(after) && !MAYBE.test(before + ' ' + after) && !PAID_MORE.test(before + after);
 };
 const saysShift = (line: string, re: RegExp): boolean => [...line.matchAll(re)].some((m) => plainly(line, m.index, m[0].length));

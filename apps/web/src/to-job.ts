@@ -177,14 +177,27 @@ function handsOnAt(p: IndexedJob): string[] | null {
 /** "Carolina, PR" is a place of its own, though it is in no state. */
 const ISLANDS = /\b(?:PR|VI|GU|MP|AS|Puerto Rico|Guam|Virgin Islands|Saipan|Samoa)\b/;
 
+/** What our readers of these boards add after a remote job's own places ("New Jersey", then "Remote (US)"): the mark, no second place. */
+const REMOTE_MARK = /^Remote \([^()]+\)$/;
+/** Ashby names the place and gives an address: for one called only "Remote", the address is the head office's. */
+const NAMED_REMOTE = /^(?:fully )?remote, [^,]+, (?:united states|usa?)$/i;
+const JUST_REMOTE = /^remote(?: \(united states\))?$/i;
+function remotePlaces({ ats, locations }: Pick<IndexedJob, 'ats' | 'locations'>): string[] {
+  if (ats === 'greenhouse') return locations;
+  const own = ats === 'ashby' ? locations.map((l) => (NAMED_REMOTE.test(l) ? 'Remote (United States)' : l)) : locations;
+  return own.length > 1 && REMOTE_MARK.test(own.at(-1)!) && own.slice(0, -1).some((l) => statesIn(l).length || citiesIn(l).length) ? own.slice(0, -1) : own;
+}
+
 function placesRead(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnAt(posting) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
-  const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => (posting.workplace === 'remote' && !towns ? l.replace(STATE_AS_CITY, '$1') : l)).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
+  const listed = [...new Map((towns ?? (posting.workplace === 'remote' ? remotePlaces(posting) : posting.locations)).flatMap(placesIn).map((l) => (posting.workplace === 'remote' && !towns ? l.replace(STATE_AS_CITY, '$1') : l)).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
   // A remote job's title names a territory, not where the work is.
   if (posting.workplace === 'remote' && !towns) {
     const only = namesState(listed) || countryOf(listed) === 'intl' ? null : livesIn(posting);
-    return only ? placesToLive(only) : listed;
+    if (only) return placesToLive(only);
+    // "United States" and "Remote" are one answer in two boxes.
+    return listed.some((l) => JUST_US.test(l)) && listed.some((l) => JUST_REMOTE.test(l)) ? ['Remote (United States)', ...listed.filter((l) => !JUST_US.test(l) && !JUST_REMOTE.test(l))] : listed;
   }
   if (countryOf(listed) === 'intl') return listed;
   if (listed.some((l) => citiesIn(l).length)) return asPosted(listed, posting.title, posting.description);
@@ -209,6 +222,14 @@ const HIGHER_RUNG = /^[^\p{L}\n]*(?:experienced|senior|master|lead|journey\w*)\s
 /** The years the rules read today. The crawler read the whole posting, so for a text cut to length its reading stands. */
 export function yearsOf(raw: Pick<IndexedJob, 'title' | 'description' | 'yearsMin'>): number | null {
   if (!raw.description) return raw.yearsMin;
+  const said = yearsSaid(raw);
+  // "No experience? No problem! We will train you" beside "minimum one year work experience" for one of its forms.
+  return said !== null && said > 0 && said <= 3 && (NONE_NEEDED.test(raw.title) || TRAINS_ANYONE.test(raw.description)) ? null : said;
+}
+const NONE_NEEDED = /\bno (?:prior |previous )?experience\b(?: (?:is )?(?:needed|required|necessary))?/i;
+/** The plainest ways of saying that beginners are welcome. */
+const TRAINS_ANYONE = /\bno (?:prior |previous )?experience(?: (?:is )?(?:needed|required|necessary))?\W{1,5}(?:no problem|(?:we|we['’]ll|we will|will)(?: provide)? train)/i;
+function yearsSaid(raw: Pick<IndexedJob, 'title' | 'description' | 'yearsMin'>): number | null {
   if (FIRST_JOB.test(raw.title) && (raw.yearsMin ?? 0) >= 3) return extractYearsRequired(raw.description.replace(HIGHER_RUNG, ''));
   const now = extractYearsRequired(raw.description);
   return /…(?:\n|$)/.test(raw.description) ? (raw.yearsMin ?? now) : now;

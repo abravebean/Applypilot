@@ -44,6 +44,10 @@ describe('night and weekend jobs', () => {
     ['Schedule: Saturday and Sunday, 3pm-11pm', 'weekend'],
     ['Schedule:\n- Saturday & Sunday, 9:00 AM - 5:00 PM', 'weekend'],
     ['- Weekend shifts', 'weekend'],
+    ['Part-time, PRN, day, night, overnight, and weekend shifts', 'night+weekend'],
+    ['- Morning, evening, overnight & weekend shifts', 'night+weekend'],
+    ['Schedule: Monday to Thursday, 5:30 am to 3:30 pm. Three-day weekend every week.', ''],
+    ['Must be willing to work evening, night, and weekend shifts', ''],
     ['Shift: Weekend Nights', 'night+weekend'],
     // Being available, now and then, or the opposite.
     ['Must be able to work nights, weekends and holidays.', ''],

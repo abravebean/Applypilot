@@ -133,6 +133,10 @@ function meant(text: string): string {
   if (code && code in STATE_NAMES && (/^(?:state-?wide|various|multiple|all|several)(?: (?:locations?|sites?|cities|areas?|offices?|counties))?$/i.test(whole!) || stateOf(/^remote\s*(?:[-–—:]\s*|\()([^()]+?)\)?$/i.exec(whole!)?.[1] ?? '') === code)) return code === 'NY' ? 'New York, United States' : STATE_NAMES[code]!;
   text = text.replace(/^KCMO(?=,|$)/, 'Kansas City').replace(/^(Washington,? D\.? ?C\.?), (?:Maryland|MD|Virginia|VA)(?=,|$)/i, '$1').replace(/^remote \(national\)(?=,|$)/i, 'Remote').replace(/^remote or anywhere in the continental (?:us|u\.s\.|united states)$/i, 'Remote (United States)');
   text = text.replace(/^\(([^()]+)\)$/, '$1');
+  // "Remote-Friendly (Travel-Required)", "Remote (Select Territories, USA)"
+  text = text.replace(/^remote[- ]friendly(?:,? \(travel[- ]required\))?(?=,|$)/i, 'Remote').replace(/^remote \((?:select|certain|multiple) (?:states|territories|locations), (usa?|united states)\)/i, 'Remote ($1)').replace(/^US Virgin Islands, Virgin Islands$/, 'US Virgin Islands');
+  // "Greater Houston, TX", "Denver Metropolitan Area, CO", "Boston Area, MA"
+  text = text.replace(/^(?:(?:greater|metro)(?: |\s*-\s*))?(\p{Lu}[\p{L} .'’-]+?)(?: metro(?:politan)?)?(?: area| region)?, ([A-Z]{2})$/iu, (all, town: string, st: string) => (!known(all.slice(0, -4), st) && known(town, st) ? `${town}, ${st}` : all));
   // "Dallas, TX Area", "Greater Boston Area, MA"
   text = text.replace(/^(?:greater )?(\p{Lu}[\p{L} .'’-]+?), ([A-Z]{2}) (?:metro )?area$/iu, (all, town: string, st: string) => (known(town, st) ? `${town}, ${st}` : all));
   const parts = text.split(/,\s*/);
@@ -300,7 +304,7 @@ const cityOf = (name: string): string | undefined => {
  * "Emeryville, or Santa Clara, California": several places in words. Null when any part of it is something else.
  */
 function listed(whole: string): string[] | null {
-  const text = whole.replace(/^any office \((.+)\)$/i, '$1').replace(/,? or remote(?: (?:with)?in [\p{L} ]+)?$/iu, '');
+  const text = whole.replace(/^any office \((.+)\)$/i, '$1').replace(/,? or remote(?: (?:with)?in [\p{L} ]+)?$/iu, '').replace(/ or remote within canada$/i, '');
   const parts = text.split(/\s*,\s*(?:(?:or|and)\s+)?|\s*\/\s*|\s+(?:or|and|&)\s+/i).filter((p) => p && !COUNTRY.test(p));
   if (parts.length < 2 || !parts.every((p) => /^\p{Lu}[\p{L} .'’-]*$/u.test(p))) return null;
   const last = stateOf(parts.at(-1)!);
