@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'My 5 best jobs today', text: 'Good matches picked for you, and others tomorrow.', link: '#five' },
+      { title: 'Swipe yes or no', text: 'Go through jobs one at a time. Yes saves, No hides, and Undo takes it back.', link: '#swipe' },
       { title: 'Dark mode', text: 'Follows your device. Change it with the moon at the top.' },
       { title: 'Easier start', text: 'One tap for remote, entry level or near you, and three steps to begin.' },
       { title: 'Browse jobs', text: 'Every field, city and state on one page.', link: 'browse/' },
