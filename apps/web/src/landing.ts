@@ -3,7 +3,7 @@
  * role in a city ("Registered Nurse jobs in Austin, TX" or "Remote Registered Nurse jobs"). Each lists the newest
  * matching roles from the same public index every visitor downloads, so nothing about a visitor is revealed.
  */
-import { filtersFromQuery, jobsMatching, roleOf, type Job } from './shared.ts';
+import { filtersFromQuery, isRankOnly, jobsMatching, roleOf, type Job } from './shared.ts';
 
 export interface Landing {
   /** Site path, like "/jobs/registered-nurse/austin-tx/". */
@@ -16,18 +16,96 @@ export interface Landing {
   theme?: ThemeKey | 'all';
 }
 
+interface Theme {
+  /** The list's own filter that shows the same jobs. */
+  query: string;
+  title: (place: string) => string;
+  /** At most this many cities get a page. */
+  cities: number;
+  /** A page for the remote ones too, when there are enough. */
+  remote?: boolean;
+}
+
+export const REMOTE = 'Remote';
+const CITIES = 60;
+const SOME_CITIES = 15;
+const inPlace = (place: string) => (place ? ` in ${place}` : '');
+
+/**
+ * Work people search for by a word employers' titles say in several ways: any of these titles counts, whole words, as
+ * in the list's Role filter. "Warehouse jobs" are material handlers too, and a role page holds one title only.
+ */
+const titled = (name: string, ...titles: string[]): Theme => ({
+  query: new URLSearchParams({ role: titles.join('|') }).toString(),
+  title: (place) => (place === REMOTE ? `Remote ${/^[A-Z]{2}/.test(name) ? name : name.toLowerCase()} jobs` : `${name} jobs${inPlace(place)}`),
+  cities: SOME_CITIES,
+  remote: true,
+});
+
 /** Page address, the list's own filter, and how the page is called, everywhere and in a city. */
-const THEMES = {
-  remote: { query: 'workplace=remote', title: () => 'Remote jobs', cities: false },
-  'part-time': { query: 'type=part', title: (place: string) => `Part-time jobs${place && ` in ${place}`}`, cities: true },
-  'no-experience': { query: 'noexp=1', title: (place: string) => `Jobs${place && ` in ${place}`} with no experience needed`, cities: true },
-  'no-degree': { query: 'nodegree=1', title: (place: string) => `Jobs${place && ` in ${place}`} that don’t ask for a degree`, cities: true },
-  internships: { query: 'type=intern', title: (place: string) => `Internships${place && ` in ${place}`}`, cities: true },
-} as const;
-export type ThemeKey = keyof typeof THEMES;
+const THEMES: Record<string, Theme> = {
+  remote: { query: 'workplace=remote', title: () => 'Remote jobs', cities: 0 },
+  'part-time': { query: 'type=part', title: (place) => `Part-time jobs${inPlace(place)}`, cities: CITIES },
+  'no-experience': { query: 'noexp=1', title: (place) => `Jobs${inPlace(place)} with no experience needed`, cities: CITIES },
+  'no-degree': { query: 'nodegree=1', title: (place) => `Jobs${inPlace(place)} that don’t ask for a degree`, cities: CITIES },
+  internships: { query: 'type=intern', title: (place) => `Internships${inPlace(place)}`, cities: CITIES },
+  'entry-level': { query: 'level=entry', title: (place) => `Entry level jobs${inPlace(place)}`, cities: CITIES },
+  'remote-entry-level': { query: 'workplace=remote&level=entry', title: () => 'Remote entry level jobs', cities: 0 },
+  'remote-part-time': { query: 'workplace=remote&type=part', title: () => 'Remote part-time jobs', cities: 0 },
+  'remote-no-experience': { query: 'workplace=remote&noexp=1', title: () => 'Remote jobs with no experience needed', cities: 0 },
+  'remote-no-degree': { query: 'workplace=remote&nodegree=1', title: () => 'Remote jobs that don’t ask for a degree', cities: 0 },
+  contract: { query: 'type=contract', title: (place) => `Contract and temp jobs${inPlace(place)}`, cities: SOME_CITIES },
+  'summer-internships': { query: 'type=intern&term=summer', title: (place) => `Summer internships${inPlace(place)}`, cities: SOME_CITIES },
+  seasonal: titled('Seasonal', 'Seasonal'),
+  'night-shift': titled('Night shift', 'Night Shift', 'Nights', 'Overnight', '3rd Shift', 'Third Shift'),
+  weekend: titled('Weekend', 'Weekend', 'Weekends'),
+  apprenticeships: { ...titled('Apprentice', 'Apprentice', 'Apprenticeship'), title: (place) => `Apprenticeships${inPlace(place)}`, remote: false },
+  warehouse: titled('Warehouse', 'Warehouse', 'Material Handler', 'Forklift', 'Order Picker', 'Order Selector', 'Package Handler'),
+  retail: titled('Retail', 'Retail', 'Cashier', 'Sales Associate', 'Store Associate', 'Stocker'),
+  'customer-service': titled('Customer service', 'Customer Service', 'Customer Support', 'Call Center'),
+  'data-entry': titled('Data entry', 'Data Entry'),
+  office: titled('Office', 'Administrative Assistant', 'Office Assistant', 'Office Manager', 'Receptionist'),
+  restaurant: titled('Restaurant', 'Restaurant', 'Server', 'Cook', 'Dishwasher', 'Bartender', 'Barista', 'Busser'),
+  barista: titled('Barista', 'Barista'),
+  hotel: titled('Hotel', 'Hotel', 'Front Desk', 'Room Attendant'),
+  driver: titled('Driver', 'Driver'),
+  'delivery-driver': titled('Delivery driver', 'Delivery Driver', 'Route Driver'),
+  'truck-driver': titled('Truck driver', 'Truck Driver', 'CDL'),
+  cleaning: titled('Cleaning', 'Cleaner', 'Housekeeper', 'Housekeeping', 'Janitor', 'Custodian'),
+  construction: titled('Construction', 'Construction', 'Carpenter', 'Roofer', 'Concrete'),
+  electrician: titled('Electrician', 'Electrician'),
+  hvac: titled('HVAC', 'HVAC'),
+  plumbing: titled('Plumbing', 'Plumber', 'Plumbing'),
+  welding: titled('Welding', 'Welder', 'Welding'),
+  mechanic: titled('Mechanic', 'Mechanic', 'Automotive Technician', 'Diesel Technician'),
+  maintenance: titled('Maintenance', 'Maintenance'),
+  manufacturing: titled('Manufacturing', 'Manufacturing', 'Production', 'Machine Operator', 'Assembler'),
+  'security-guard': titled('Security guard', 'Security Guard', 'Security Officer'),
+  landscaping: titled('Landscaping', 'Landscaper', 'Landscaping', 'Landscape', 'Groundskeeper'),
+  nursing: titled('Nursing', 'Nurse', 'Nursing', 'RN', 'LPN', 'LVN'),
+  cna: titled('CNA', 'CNA', 'Nursing Assistant', 'Nurse Aide'),
+  caregiver: titled('Caregiver', 'Caregiver', 'Home Health Aide', 'Direct Support Professional'),
+  'medical-assistant': titled('Medical assistant', 'Medical Assistant'),
+  dental: titled('Dental', 'Dental'),
+  pharmacy: titled('Pharmacy', 'Pharmacy', 'Pharmacist'),
+  'social-worker': titled('Social worker', 'Social Worker'),
+  teacher: titled('Teacher', 'Teacher'),
+  'child-care': titled('Child care', 'Child Care', 'Childcare', 'Daycare', 'Preschool', 'Nanny'),
+  accounting: titled('Accounting', 'Accountant', 'Accounting', 'Bookkeeper'),
+  'human-resources': titled('HR', 'Human Resources', 'HR', 'Recruiter'),
+  cybersecurity: titled('Cybersecurity', 'Cybersecurity', 'Cyber Security', 'Security Analyst', 'Security Engineer'),
+  'it-support': titled('IT support', 'IT Support', 'Help Desk', 'Desktop Support', 'Service Desk'),
+  'data-analyst': titled('Data analyst', 'Data Analyst'),
+  'social-media': titled('Social media', 'Social Media'),
+  writing: titled('Writing', 'Writer', 'Copywriter', 'Editor'),
+  'graphic-design': titled('Graphic design', 'Graphic Designer', 'Graphic Design'),
+  paralegal: titled('Paralegal', 'Paralegal', 'Legal Assistant'),
+};
+export type ThemeKey = string;
 /** First path parts these pages use, which no role page may take. */
 export const THEME_SLUGS = ['in', ...Object.keys(THEMES)];
-
+/** The plain searches first: how to work, before what work. */
+export const isPlainSearch = (key: string) => !THEMES[key]?.query.startsWith('role=');
 
 export const slug = (s: string) =>
   s
@@ -37,7 +115,13 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-export const REMOTE = 'Remote';
+/**
+ * A rank with no work in it ("Director", "Senior Manager") that nobody looks for by itself. A store manager is a job.
+ */
+const noJob = (role: string) => isRankOnly(role) && !/^(?:assistant |associate )?(?:store|general|branch|shift|district|regional|restaurant) |^team member$|^executive (?:director|assistant)$/i.test(role);
+
+/** A hundred ads under one title from one or two employers ("T-Mobile", "Aerie"): their name for it, not a search. */
+const oneChain = (jobs: Job[]) => jobs.length >= 100 && new Set(jobs.map((j) => j.company)).size < 3;
 
 /**
  * Picks the pages worth having: roles with at least `minRole` US or remote jobs (at most `maxRoles` of them),
@@ -54,7 +138,7 @@ export function landings(all: Job[], opts: { minRole?: number; minPlace?: number
     if (list) list.push(j);
     else byRole.set(r, [j]);
   }
-  const roles = [...byRole.entries()].filter(([, js]) => js.length >= minRole).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, maxRoles);
+  const roles = [...byRole.entries()].filter(([r, js]) => js.length >= minRole && !noJob(r) && !oneChain(js)).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, maxRoles);
   const out: Landing[] = [];
   const subs: Landing[] = [];
   const seen = new Set<string>(opts.reserved ?? []);
@@ -104,12 +188,14 @@ export function themePages(all: Job[], today: string, opts: { minCity?: number; 
     return [...places].filter(([p, js]) => js.length >= min && slug(p)).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, max);
   };
   const out: Landing[] = byPlace(us, minCity, maxCities).map(([place, jobs]) => ({ path: `/jobs/in/${slug(place)}/`, role: '', place, jobs, theme: 'all' }));
-  for (const [key, t] of Object.entries(THEMES) as Array<[ThemeKey, (typeof THEMES)[ThemeKey]]>) {
+  for (const [key, t] of Object.entries(THEMES)) {
     const f = filtersFromQuery(`?${t.query}`);
     const jobs = jobsMatching(us, f, today);
     if (jobs.length < minTheme) continue;
     out.push({ path: `/jobs/${key}/`, role: '', place: '', jobs, theme: key });
-    if (t.cities) for (const [place, js] of byPlace(jobs, minTheme, 60)) out.push({ path: `/jobs/${key}/${slug(place)}/`, role: '', place, jobs: js, theme: key });
+    const away = t.remote ? jobs.filter((j) => j.workplace === 'remote') : [];
+    if (away.length >= minTheme) out.push({ path: `/jobs/${key}/remote/`, role: '', place: REMOTE, jobs: away, theme: key });
+    if (t.cities) for (const [place, js] of byPlace(jobs, minTheme, t.cities)) out.push({ path: `/jobs/${key}/${slug(place)}/`, role: '', place, jobs: js, theme: key });
   }
   const paths = new Set<string>();
   return out.filter((l) => !paths.has(l.path) && paths.add(l.path));
@@ -118,14 +204,14 @@ export function themePages(all: Job[], today: string, opts: { minCity?: number; 
 /** "Registered Nurse jobs in Austin, TX", "Remote Registered Nurse jobs", "Registered Nurse jobs". */
 export function landingTitle(l: Pick<Landing, 'role' | 'place' | 'theme'>): string {
   if (l.theme === 'all') return `Jobs in ${l.place}`;
-  if (l.theme) return THEMES[l.theme].title(l.place);
+  if (l.theme) return THEMES[l.theme]!.title(l.place);
   if (l.place === REMOTE) return `Remote ${l.role} jobs`;
   return l.place ? `${l.role} jobs in ${l.place}` : `${l.role} jobs`;
 }
 
 /** The jobs-page address that shows the same roles with every filter available. */
 export function landingQuery(l: Pick<Landing, 'role' | 'place' | 'theme'>): string {
-  const p = new URLSearchParams(l.theme && l.theme !== 'all' ? THEMES[l.theme].query : '');
+  const p = new URLSearchParams(l.theme && l.theme !== 'all' ? THEMES[l.theme]!.query : '');
   if (l.role) p.set('role', l.role);
   if (l.place === REMOTE) p.set('workplace', 'remote');
   else if (l.place) p.set('place', l.place);

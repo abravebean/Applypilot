@@ -1,5 +1,5 @@
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
-import { savesData, type DeviceHints } from '../saves-data.ts';
+import { savesData, TOUCH_ONLY, type DeviceHints } from '../saves-data.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
@@ -54,9 +54,9 @@ import { openGuide } from './guide.ts';
 import { onSwipe } from './swipe.ts';
 import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
 import { SEND_BUTTON_SHORT, sendList } from './send-list.ts';
-import { resumePicker, useResume, boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTracked, stateAsked, type TrackState } from './local.ts';
+import { resumePicker, useResume, boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTipsOff, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTipsOff, setTracked, stateAsked, type TrackState } from './local.ts';
 
-const { base, day } = boot();
+const { base, day, usJobs } = boot();
 const PAGE = 50;
 // The list ranks with the quick match only. Loading postings' full text for the top results would let the
 // host see which jobs best fit this visitor's resume, so full text is loaded only on a job the visitor opens.
@@ -787,6 +787,14 @@ const swipeKnown = () => {
 };
 tipEl.querySelector('button')!.addEventListener('click', swipeKnown);
 const swipeTip = () => (tipEl.hidden = knowsSwipe() || !matchMedia('(pointer: coarse)').matches || !rowsEl.querySelector('[data-hide]'));
+// Back on a phone for another visit: offer the home screen, once.
+const appTipEl = $<HTMLElement>('#app-tip');
+const appTip = () => (appTipEl.hidden = since === null || getTipsOff().includes('app') || !matchMedia(TOUCH_ONLY).matches || matchMedia('(display-mode: standalone)').matches || !tipEl.hidden);
+appTipEl.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('a, button')) return;
+  setTipsOff([...getTipsOff(), 'app']);
+  appTipEl.hidden = true;
+});
 onSwipe(rowsEl, {
   // A swipe only ever saves; taking a job off again is the star's work.
   can: (li, way) => loaded && Boolean(li.querySelector(way === 'right' ? '[data-save][aria-pressed="false"]' : '[data-hide]')),
@@ -1158,12 +1166,15 @@ async function load() {
   if (!isDefault() || startNear || startPage) document.body.classList.remove('home', 'simple');
   syncControls();
   personalBanner();
-  // The older jobs are ten times the newest: about 10 MB to download and a few hundred MB once read. A phone that saves
-  // data or has little memory gets them at the first search or filter, or when asked, not just for opening the page.
-  // Anyone who arrives with a search, a page number or a resume gets the whole list, so counts are never short.
-  const later = savesData(navigator as DeviceHints) && isDefault() && !resumed && !startNear && !startPage && !profile;
+  // The older jobs are ten times the newest: about 10 MB to download and a few hundred MB once read. A phone, or
+  // any device that saves data, gets them at the first search or filter, or when asked, not just for opening the page.
+  // Anyone who arrives with a search, a page number, a saved search or a resume gets the whole list, so counts are never short.
+  const touchOnly = matchMedia(TOUCH_ONLY).matches;
+  const later = savesData(navigator as DeviceHints, touchOnly) && !getSearches().length && isDefault() && !resumed && !startNear && !startPage && !profile;
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
-  const older = later ? Promise.resolve(null) : readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
+  // On a phone only once the newest are on screen: the two downloads would share a slow connection.
+  const askOlder = () => readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
+  const early = later || touchOnly ? null : askOlder();
   try {
     const newest = await decodeInSteps(await readList(base, 'data/list.json', {}, askedEarly));
     jobs = newest;
@@ -1180,9 +1191,9 @@ async function load() {
     apply(false);
     document.body.dataset.newest = '1';
 
-    const rest = await older;
+    const rest = later ? null : await (early ?? askOlder());
     const more = rest && (await decodeInSteps(rest));
-    olderNote = more ? '' : later ? `<span class="older-note"> · newest only. <button type="button" class="linkish" id="all-jobs">Show all</button></span>` : REFRESH_NOTE;
+    olderNote = more ? '' : later ? `<span class="older-note"> · newest only. <button type="button" class="linkish" id="all-jobs">Show all${usJobs ? ` ${fmt(usJobs)}` : ''}</button></span>` : REFRESH_NOTE;
     if (later && !more) {
       bringOlder = () => {
         if (!bringOlder) return;
@@ -1223,6 +1234,7 @@ async function load() {
   if (link) [...rowsEl.querySelectorAll('a')].find((a) => a.href === link)?.focus({ preventScroll: true });
   renderLeftOff();
   swipeTip();
+  appTip();
   await breathe();
   await suggestTitles();
   await counted;

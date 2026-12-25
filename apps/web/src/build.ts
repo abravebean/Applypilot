@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build as esbuild } from 'esbuild';
+import { build as esbuild, transform } from 'esbuild';
 import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
@@ -23,7 +23,7 @@ import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { postingText } from '@applypilot/crawler/src/readable.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
-import { landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
+import { isPlainSearch, landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
@@ -287,7 +287,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
 }
 
 const scripts = await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), app: join(here, 'client/app.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
@@ -346,7 +346,7 @@ function page(opts: { title: string; description: string; path: string; body: st
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<script>${ASK_LIST}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
+${opts.path === '/' ? `<script>${ASK_LIST}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="${NAME}"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.description)}">${SITE_URL ? `<meta property="og:image" content="${SITE_URL}/share.png"><meta name="twitter:card" content="summary_large_image">` : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${(opts.scripts ?? []).flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
 </head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
@@ -357,7 +357,7 @@ ${opts.path === '/' ? `<script>${ASK_LIST}</script>${SITE_URL ? ldScript({ '@con
 <main id="main">${opts.body}</main>
 <footer class="foot"${opts.lang ? ' lang="en"' : ''}><div class="wrap foot-in">
 <div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
-<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}answers/">My answers</a><a href="${BASE}phone/">Fill on a phone</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
+<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}answers/">My answers</a><a href="${BASE}phone/">Fill on a phone</a><a href="${BASE}app/">Add to home screen</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
 <nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
 </div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
 ${(opts.scripts ?? []).map((s) => `<script type="module" src="${BASE}${s}?v=${BUILD_ID}"></script>`).join('')}
@@ -459,6 +459,7 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <p class="pay-note small" id="pay-note" hidden></p>
 <p class="swipe-tip small" id="swipe-tip" hidden>Swipe a job right to save it, left to hide it. <button type="button" class="linkish">Got it</button></p>
+<p class="swipe-tip small" id="app-tip" hidden>Put ApplyPilot on your home screen. <a href="${BASE}app/">Show me how</a> <button type="button" class="linkish">No thanks</button></p>
 <ol class="rows" id="rows">${firstRows}</ol>
 <p class="showing muted" id="showing">Showing 1 to ${Math.min(50, different)} of ${fmt(different)}${different < firstList.length ? ' different jobs' : ''}</p>
 <nav class="pager" id="pager" aria-label="Pages of jobs" hidden><button class="btn ghost" id="prev" type="button">← Previous</button><span id="page-no" class="mono"></span><button class="btn solid" id="next" type="button">Next 50 →</button></nav>
@@ -467,7 +468,7 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <section class="wrap browse" aria-labelledby="browse-h">
 <h2 id="browse-h">Browse jobs</h2>
 <div class="browse-grid">
-${pages.some((l) => l.theme && !l.place) ? `<div><h3>Popular</h3><p>${pages.filter((l) => l.theme && !l.place).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))}</a>`).join('')}</p></div>` : ''}
+${pages.some((l) => l.theme && !l.place) ? `<div><h3>Popular</h3><p>${pages.filter((l) => l.theme && !l.place && isPlainSearch(l.theme)).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))}</a>`).join('')}<a href="${BASE}jobs/">All popular searches</a></p></div>` : ''}
 <div><h3>By field</h3><p>${facetFields.map((x) => `<a href="${BASE}?field=${x}&amp;sort=rel">${esc(FIELD_LABELS[x])}</a>`).join('')}</p></div>
 <div><h3>By place</h3><p><a href="${BASE}?workplace=remote&amp;sort=rel">Remote</a>${topPlaces.map(([p]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=rel">${esc(p)}</a>`).join('')}</p></div>
 <div><h3>By state</h3><p>${statePgs.map((st) => `<a href="${BASE}${st.path.slice(1)}">${esc(st.name)}</a>`).join('')}</p></div>
@@ -475,7 +476,7 @@ ${pages.some((l) => l.theme && !l.place) ? `<div><h3>Popular</h3><p>${pages.filt
 <div><h3>By role</h3><p>${pages.filter((l) => l.role && !l.place).slice(0, 15).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(l.role)}</a>`).join('')}</p></div>
 <div><h3>By pay</h3><p><a href="${BASE}?pay=100000&amp;sort=pay">$100k+</a><a href="${BASE}?pay=200000&amp;sort=pay">$200k+</a><a href="${BASE}?pay=300000&amp;sort=pay">$300k+</a></p></div>
 </div></section>
-<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, build: BUILD_ID }).replace(/</g, '\\u003c')}</script>`;
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, build: BUILD_ID, usJobs }).replace(/</g, '\\u003c')}</script>`;
 
 const jobsPage = page({
   title: `${fmt(usJobs)} open jobs in every field · ${NAME}`,
@@ -589,6 +590,27 @@ for (const l of pages) {
 ${cities.length ? `<p class="browse-grid"><span>By city:</span> ${cities.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(c.place)}</a>`).join(' ')}</p>` : ''}
 ${here.length ? `<p class="browse-grid"><span>More in ${esc(l.place)}:</span> ${here.map((c) => `<a href="${BASE}${c.path.slice(1)}">${esc(landingTitle(c).replace(` in ${c.place}`, ''))}</a>`).join(' ')}</p>` : ''}
 ${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ...(parent ? [[landingTitle(parent), parent.path] as const] : []), [title, l.path]])) : ''}</section>`,
+    }),
+  );
+}
+
+// Every popular search on one page: the way in for search engines, and for people who would rather tap than type.
+{
+  const link = (l: (typeof pages)[number]) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))} <span class="n">${fmt(l.jobs.length)}</span></a>`;
+  const top = pages.filter((l) => l.theme && !l.place);
+  const block = (h: string, list: typeof pages) => (list.length ? `<div class="browse popular"><h2>${h}</h2><p>${list.map(link).join('')}</p></div>` : '');
+  write(
+    'jobs',
+    page({
+      title: `Popular job searches · ${NAME}`,
+      description: `Remote, part-time, warehouse, nursing, driving and more: ${fmt(usJobs)} open US jobs by the searches people make most.`,
+      path: '/jobs/',
+      body: `<section class="wrap"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav><h1>Popular searches</h1>
+${block('How you want to work', top.filter((l) => isPlainSearch(l.theme!)))}
+${block('Kinds of work', top.filter((l) => !isPlainSearch(l.theme!)).sort((a, b) => landingTitle(a).localeCompare(landingTitle(b))))}
+${block('From home', pages.filter((l) => l.theme && l.place === 'Remote'))}
+${block('Big cities', pages.filter((l) => l.theme === 'all').slice(0, 40))}
+${block('Job titles', pages.filter((l) => l.role && !l.place).slice(0, 60))}</section>`,
     }),
   );
 }
@@ -753,6 +775,22 @@ write(
     body: `<section class="wrap narrow"><h1>Fill forms on your phone</h1><p class="lede">A bookmark that fills job forms from your answers. Free. No app. You check and submit.</p><noscript><p>Making the bookmark needs JavaScript.</p></noscript><div id="phone-root"></div>
 <details class="more"><summary>Good to know</summary><ul><li>Phone browsers don't take the Chrome extension, so this is a bookmark instead.</li><li>Your details are inside the bookmark. If your phone syncs bookmarks (iCloud or Google), it syncs too. Nothing is sent to us or anyone when you tap it.</li><li>It doesn't attach files: add your resume yourself.</li><li>It leaves any question it isn't sure of, sign-in pages and CAPTCHAs to you, and never works on LinkedIn or Indeed.</li><li>A few job sites block bookmarks like this (Ashby is one). There, copy from <a href="${BASE}answers/">My answers</a>.</li></ul></details></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+write(
+  'app',
+  page({
+    title: `Add ${NAME} to your home screen`,
+    description: `Open ${NAME} from your iPhone or Android home screen like an app. Free, nothing to download.`,
+    path: '/app/',
+    scripts: ['assets/app.js'],
+    body: `<section class="wrap narrow prose" id="add-app"><h1>Add to your home screen</h1><p class="lede">Open ${NAME} like an app. Free, nothing to download.</p>
+<p id="app-in" hidden>You're in it now. <a href="${BASE}">See the jobs</a></p>
+<p id="app-now" hidden><button class="btn solid" type="button" id="app-add">Add ${NAME}</button> <span role="status" id="app-said"></span></p>
+<div id="app-ios"><h2>iPhone</h2><ol><li>Open this page in Safari.</li><li>Tap Share (the square with an arrow). Don't see it? Tap ••• first.</li><li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol>
+<p class="muted small">On iPhone the icon keeps its own saved jobs and resume, apart from Safari's. To bring yours: in Safari open <a href="${BASE}saved/">My jobs</a> and press “Back up”, then in the app open My jobs and press “Restore from backup”.</p></div>
+<div id="app-android"><h2>Android</h2><ol><li>Open this page in Chrome.</li><li>Tap the menu (⋮).</li><li>Tap <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li></ol><p class="muted small">Your saved jobs and resume are there already.</p></div></section>`,
   }),
 );
 
@@ -995,7 +1033,7 @@ if (SITE_URL) {
   const files = sitemapFiles(
     SITE_URL,
     {
-      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
+      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', '/jobs/', '/app/', ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
       companies: now([...companyPages.keys()].map(companyPath)),
       jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: j.postedAt!.slice(0, 10) > today ? today : j.postedAt!.slice(0, 10) })),
     },
@@ -1007,6 +1045,8 @@ if (SITE_URL) {
 writeFileSync(join(out, 'new-jobs.ics'), reminderFile(`${SITE_URL}${BASE}`, today));
 writeFileSync(join(out, '.nojekyll'), '');
 cpSync(join(here, '../static'), out, { recursive: true });
+// Nothing shows on a page until its styles are in, so they go without their comments and spaces.
+writeFileSync(join(out, 'style.css'), (await transform(readFileSync(join(here, '../static/style.css'), 'utf8'), { loader: 'css', minify: true })).code);
 if (usedLogos.size) {
   mkdirSync(join(out, 'logos'), { recursive: true });
   for (const f of usedLogos) cpSync(join(stateDir, 'logos', f), join(out, 'logos', f));
