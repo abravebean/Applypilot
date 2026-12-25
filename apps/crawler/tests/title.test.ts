@@ -45,7 +45,7 @@ describe('tidy job titles', () => {
     ['Journeyman Plumber *4-Day Work Week*', 'Journeyman Plumber 4-Day Work Week'],
     ['Diesel Technician - Hiring Urgently!!!', 'Diesel Technician'],
     ['Medical Support Executive ,Telugu', 'Medical Support Executive, Telugu'],
-    ['Copy of XRay Tech', 'XRay Tech'],
+    ['Copy of XRay Tech', 'XRay Tech'], ['Job Title: Kitchen Supervisor', 'Kitchen Supervisor'], ['Cook - S8495', 'Cook'], ['Pilot - A320', 'Pilot - A320'], ['Cytotechnologist - Cytotechnologist', 'Cytotechnologist'],
     ['SALES ASSOCIATE in COLUMBUS OH S11851', 'Sales Associate'],
     ['LEAD SALES ASSOCIATE-PT - 21 and older only - in WESTPORT WA S21154', 'Lead Sales Associate - Part Time, 21+'],
     ['ASST STORE MGR in ST LOUIS MO S14764', 'Assistant Store Manager'],

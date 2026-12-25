@@ -48,3 +48,16 @@ describe('the posting’s own ask over the number or the word in its title', () 
   ] as const)('%s asking %s years at $%s → %s', (title, years, pay, level) => expect(levelFor(title, years, false, pay)).toBe(level));
   it.each([['Van Driver, Senior Program', 'mid'], ['DVM - Associate', 'mid'], ['Associate or Full Professor', 'mid'], ['Senior Program Manager', 'senior']])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 });
+
+describe('managers of work, not of people', () => {
+  it.each([
+    ['Business Development Manager', 'mid'], ['Strategic Partnerships Manager, Healthcare', 'mid'], ['Household Manager & Family Assistant', 'mid'], ['Global Supply Manager, Raw Metals', 'mid'],
+    ['Contracts Manager', 'mid'], ['Events Manager', 'mid'], ['Lead Proposal Manager', 'senior'], ['Government Affairs Manager', 'mid'],
+    ['Postdoctoral Research Associate', 'mid'], ['Executive Assistant to the Chief Technology Officer', 'mid'], ['Senior Executive Assistant to the CEO', 'senior'], ['Vice President', 'lead'], ['Guest Experience Expert', 'mid'], ['Radar Subject Matter Expert', 'senior'], ['Research Associate', 'entry'], ['Senior Business Development Manager', 'senior'], ['Sr. Communications Manager', 'senior'], ['Junior Contracts Manager', 'entry'],
+    ['Director of Business Development', 'lead'], ['Store Manager', 'lead'], ['Engineering Manager', 'lead'], ['Nurse Manager', 'lead'],
+  ] as const)('%s is %s', (title, level) => expect(levelOf(title)).toBe(level));
+  it('a title that says mid-level stays mid-level', () => {
+    expect(levelFor('Mid-Level Software Engineer', 8, false)).toBe('mid');
+    expect(levelFor('Software Engineer', 8, false)).toBe('senior');
+  });
+});

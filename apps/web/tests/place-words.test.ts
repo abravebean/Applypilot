@@ -41,6 +41,7 @@ describe('a place as a person writes it', () => {
     ['San Juan, PR, United States', 'San Juan, PR'],
     ['San Francisco Bay Area, United States', 'San Francisco Bay Area'],
     ['Bay Area Office, United States', 'San Francisco Bay Area'],
+    ['San Mateo On-site, CA', 'San Mateo, CA'], ['Hybrid (Boston, MA)', 'Boston, MA'], ['New York City (US-Onsite), NY', 'New York, NY'], ['Houston TX (On-site, full-time)', 'Houston, TX'],
     ['Remote (US Timezones), United States', 'Remote (US Timezones)'],
     ['Mountain View CA, United States', 'Mountain View, CA'],
     ['Brooklyn, Kings, United States', 'Brooklyn, NY'],

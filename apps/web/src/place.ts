@@ -308,7 +308,8 @@ const RE = memoOf((place: string): { end: RegExp; start: RegExp } | null => {
   const whole = `${name}${ALSO_WORDS.has(cityKey(city)) ? '' : '?'}`;
   return {
     end: new RegExp(`(?:\\s*[-–—|:]\\s*|,\\s*|\\s+in\\s+(?=\\S))${whole}$|\\s*[([]\\s*${whole}\\s*[)\\]]$|(?<=[a-z)])\\s+${name}$`, 'i'),
-    start: new RegExp(`^(?:${whole}\\s*(?:[-–—|:])\\s*|[([]\\s*${whole}\\s*[)\\]]\\s*[-–—|:]?\\s*)(?=\\p{L})`, 'iu'),
+    // "CT, Winsted - Store Manager" in Winsted, CT: the state first.
+    start: new RegExp(`^(?:${whole}\\s*(?:[-–—|:])\\s*|${state}, (?:${said})\\s*[-–—|:]\\s*|[([]\\s*${whole}\\s*[)\\]]\\s*[-–—|:]?\\s*)(?=\\p{L})`, 'iu'),
   };
 });
 /**

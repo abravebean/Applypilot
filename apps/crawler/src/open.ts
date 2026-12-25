@@ -42,6 +42,8 @@ const NOT_NOW = [
   // "While we do not have active job openings at this time", "This is a general application for new graduates"
   /\bwe (?:do not|don['’]t) (?:currently )?have (?:any )?(?:active|current|open) (?:job )?(?:openings?|positions?|vacanc\w+)(?: (?:at this time|right now|at the moment|today))\b/i,
   /\bthis is an? (?:general|open) application (?:for|to)\b/i,
+  // "This is not a job that's being actively recruited for", "This is not a job application; it's an invitation to stay on our radar", "THIS IS NOT AN EMPLOYMENT OPPORTUNITY"
+  /\bthis is not an? (?:job (?:that['’]s|that is|we are|we['’]re) (?:being )?actively|job application\b|employment opportunity\b)/i,
   // "This position has been filled", "We are no longer accepting applications"
   new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate)| (?:will|may) be\b)`, 'i'),
   // "We are not currently hiring for this position", "This is not currently an open position", "not a posting for a single open role"
@@ -60,6 +62,33 @@ const STAFF_TEXT = new RegExp(
   String.raw`\b(?:(?:this )?(?:\w+ )?${JOB}(?: is| are)?|this|(?<=^|[*.!\n]\s*)open) (?:is |are )?(?:only )?(?:(?:for|to|open to)|posted for\b[^.\n]{0,40}\b(?:internal|by)) (?:all )?(?:current|existing|returning) (?:(?!and |or |external |college |students? )[\w'’]+ ){0,5}(?:employees?|staff|team members|associates) only\b|\b${JOB} (?:is|are) (?:only )?(?:open|available|restricted|limited)(?: only)? to (?:all )?(?:current|internal|existing) (?:(?!and |or |external )\w+ ){0,3}(?:employees?|candidates?|applicants?|staff|team members|associates)(?: only)?\s*(?:[.!)*\n]|$)|\b(?:do not|don['’]?t) want this job going out\b|\bplease upload (?:walk-in )?candidates?\b|\bonly internal (?:applicants?|candidates?)\b[^.\n]{0,60}\bwill be considered\b|(?<=^|\n)\W*(?:this (?:job|position|role) is )?(?:eligible for )?internal (?:applicants?|candidates?|employees) only\b|\bopen only to (?:all )?(?:current|internal|existing) (?:(?!and |or |external |college |students? )[\w'’]+ ){0,9}(?:employees?|staff|team members)\b`,
   'i',
 );
+
+/** "WS - Library Assistant", "Dining Student Worker", "Federal Work Study": at a school, work for the students it has. */
+const STUDENT_TITLE = /^\W*WS\b\s*[-–—]|\(WS ?- ?N?ST\d\)|\bFWS\b|\bwork[- ]study\b|(?<!\b(?:contract|new) )\bstudent (?:employee|employment|worker)s?(?![a-z])/i;
+/** "Student Assistant - Ticket Office", "Student Administrative Aide 1", "Student - Library". Elsewhere, an aide for students. */
+const STUDENT_HELP = /(?<!\bindividual )\bstudent (?:(?!life|affairs|success|services?|support|accounts?|records?|data|engagement|personal|apprentice|activities|financial|nurse|health)\w+ )?(?:assistant|aide|helper|clerk)\b(?! (?:professor|dean|coach|principal|director))|^\W*student(?: tutor\b|\s+[-–—]\s)/i;
+const STUDENT_TEXT = /\bclassification: student employee\b|\btype of student employment\s*:\s*(?:student|federal|work|on[- ]campus)|\bis a student employee\b|\bis hiring for a student employee\b|\bstatus: work[- ]study\b/i;
+const STUDENTS_STAFF = /\b(?:work[- ]study|student (?:employment|employees?|workers?)) (?:and \w+ )?(?:program )?(?:coordinator|manager|director|specialist|advisor|adviser|supervisor|analyst|officer|counselor)\b|\b(?:coordinator|manager|director|specialist|supervisor)\b[^()]{0,30}\b(?:work[- ]study|student (?:employment|employees|workers))\b/i;
+const A_SCHOOL = /\b(?:colleges?|universit\w+|seminary|suny|cuny|polytechnic|institute of technology|a&m|work[- ]study)\b|student ?employ/i;
+const NAMES_SCHOOL = /\p{Lu}[\p{L}.'’&-]+ (?:College|University|Seminary)\b|\bUniversity of \p{Lu}/u;
+/** "Must be enrolled as a full-time student at Kilgore College", "must be a current student at Loma Linda University". */
+const ENROLLED_HERE =
+  /\b(?:[Mm]ust|MUST|[Rr]equired to|[Nn]eed to) be (?:an? )?(?:(?:current|currently|active|actively|full[- ]time|part[- ]time|degree[- ]seeking) )*(?:enrolled|registered|matriculated|student)\b(?: (?:as|in|an?|current|active|full[- ]time|part[- ]time|good|standing|degree[- ]seeking|undergraduate|graduate|student|the)\b)* (?:at|of) (?:the )?(?:(?:\p{Lu}[\p{L}.'’&-]* ){1,4}(?:College|University|Seminary)|University of \p{Lu})/u;
+
+/** A school's jobs for the students it already has: nobody else is hired for them. */
+export function ownStudentsOnly(title: string, description: string, company: string): boolean {
+  if (/\bintern|\bco-?op\b/i.test(title)) return false;
+  const byTitle = STUDENT_TITLE.test(title) && !STUDENTS_STAFF.test(title);
+  const help = STUDENT_HELP.test(title);
+  if (!byTitle && !help && !/\benrolled|\bmatriculated|\bcurrent student|\bstudent employ|\bwork[- ]study/i.test(description)) return false;
+  const text = plainOf(description);
+  if (!byTitle && !help && !STUDENT_TEXT.test(text) && !ENROLLED_HERE.test(text)) return false;
+  // Only at a school: "must be enrolled at NYU" to sell NYU a newspaper is open to any student there.
+  if (A_SCHOOL.test(company)) return true;
+  if (/^[A-Z]{2,5}$/.test(company)) return NAMES_SCHOOL.test(text);
+  const called = company.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return called.length > 3 && new RegExp(`(?<!\\p{L})${called} (?:\\p{Lu}\\p{L}+ )?(?:College|University)\\b`, 'u').test(text);
+}
 
 /** Only people who already work there can apply. */
 export function staffOnly(title: string, description: string): boolean {
@@ -136,12 +165,12 @@ const NO_YEAR = String.raw`${DAY_NAME}((?:jan|feb|mar|apr|may|june?|july?|aug|se
 /** "Application deadline: December 1, 2026", "applications will be accepted through 11/7/26", "Posting Close Date: 12/01/2026". */
 const deadlines = (date: string) => [
   new RegExp(String.raw`\b(?:apply by|application window|(?:appli\w*tion|posting|job|position|submission|final|closing)s? (?:deadline|due date|clos(?:e|ing) date|end date|closes|closing|expires|ends)|closes(?= ?:)|deadline of|deadline (?:to apply|for (?:applications|this (?:job|position|role|posting)(?: posting)?|submission\w*|applying)|date)|clos(?:e|ing) (?:date|on)|^\W*deadline)(?: (?:is|will be|on|closes|until|for this (?:job|position|role|posting)|(?:has been )?extended (?:to|until|through)|at \d{1,2}(?::\d\d)? ?[ap]\.?m\.?))*\s*[-:–*]*\s*(?:\d{1,2}:\d\d ?[ap]\.?m\.?,? (?:on )?)?${date}`, 'im'),
-  new RegExp(String.raw`\b(?:apply|applications?(?: for this \w+)?(?: \w+){0,3} (?:accepted|submitted|received|open|considered|due)|accept(?:ing)? applications(?: \w+){0,4}|application window(?: \w+){0,2}) (?:by|before|until|through|no later than|on or before|closes?(?: on)?|on)(?: \d{1,2}(?::\d\d)? ?[ap]\.?m\.?(?: \w+)?(?: on)?)?(?: \w+){0,1}?,? ?${date}`, 'i'),
+  new RegExp(String.raw`\b(?:apply|applications?(?: for this \w+)?(?: \w+){0,3} (?:accepted|submitted|received|open|considered|due)|accept(?:ing)? applications(?: \w+){0,4}|submit (?:your|an?|the|all) (?:\w+ ){0,2}applications?(?: materials)?|receive your application|application window(?: \w+){0,2}) (?:by|before|until|through|no later than|on or before|closes?(?: on)?|on)(?: \d{1,2}(?::\d\d)? ?[ap]\.?m\.?(?: \w+)?(?: on)?)?(?: \w+){0,1}?,? ?${date}`, 'i'),
 ];
 const DEADLINE = deadlines(DATE);
 const DEADLINE_NO_YEAR = deadlines(NO_YEAR);
 /** The date is a floor, a guess, or of something else than the last day to apply. */
-const SOFT = /\b(?:at least|expected|anticipated|estimated|approximately|until filled|filled|priority|first|initial|early|preferred|consideration|review(?:ed)?|(?:may|might|can|could) be extended|rolling|ongoing|or later)\b/i;
+const SOFT = /\b(?:at least|expected|anticipated|estimated|approximately|until filled|filled|priority|first|initial|early|preferred|consideration|review(?:ed)?|(?:may|might|can|could) be extended|rolling|ongoing|or later|encouraged|(?:who|that) apply|preferences?|bonus|20\d\d start(?! date)|round 1)\b/i;
 
 const dayOf = (said: string): string | null => {
   const iso = /^20\d\d-\d\d-\d\d$/.exec(said);

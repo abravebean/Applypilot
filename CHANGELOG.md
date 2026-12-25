@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Jobs only a school's own students can take are gone**: about 300 "Work Study", "Student Worker" and "Student Assistant" posts from colleges, which nobody else is hired for.
+- **"Business Development Manager" is no boss's job**: about 1,700 jobs that manage work and not people (partnerships, events, contracts, sourcing, households) now show under mid level or senior.
+- **Closing days read better**: "submit your application by November 6" now ends a job on time, and a day that only decides a sign-on bonus or who is read first no longer hides one.
+- **Small wrong labels, found by reading 400 jobs**: compliance, hair, SAP and desk-side IT jobs under the right kind of work, assistants to a vice president no longer listed as managers, and "San Mateo On-site, CA" is San Mateo.
 - **"Remote" leaves out work done at the customer's**: field and equipment inspectors, home infusion nurses, solar technicians and handymen now show as on-site in their town, even when the posting says "remote, 100% travel".
 - **A daycare "Lead Teacher" is no longer a manager job**: about 1,000 of them show under the level most teachers look at.
 - **Places read the way people write them**: "San Juan, PR" without "United States" behind it, "Brooklyn, NY" for "Brooklyn, Kings", and a town in Quebec is no longer in California.

@@ -63,7 +63,7 @@ const LEVEL_LEADING = /^\s*\[(?:entry|mid|senior|junior|executive)[ -]level\]\s*
 /** A staffing board's client codes: "RN: CDL-A Local Driver" is a truck driver, "JB:CDL-A Intermodal Driver" too. */
 const CLIENT_CODE = /^\s*[A-Z]{2}\s?[:-]\s?(?=(?:[A-Z]\w+ ){0,3}CDL\b)/;
 /** "Lube Technician (612)", "Direct Care Staff LPH20260921", "Mechanic I - (27-MS-811006-189)", "Research Scientist (210-2026-58)", "School Counselor-elementary.1503" */
-const CODE_LAST = /\s*(?:[-–—]\s*)?\((?=[^)]*\d{3})\d{2,3}(?:-[A-Z\d]{1,6}){1,2}-\d{2,3}\)\s*$|(?<=\p{L}{3})\.\d{3,5}$|\s[A-Z]{2,5}20\d{6}$|\s*\(\d{3}\)$|\s+-\d{4}(?:-\d{1,2}){1,2}$|\s*#20\d\d-\d{2,4}$|\s\(\d{4}\)(?=\s\()/u;
+const CODE_LAST = /\s*[-–—]\s*[JLRS]\d{3,4}$|\s*(?:[-–—]\s*)?\((?=[^)]*\d{3})\d{2,3}(?:-[A-Z\d]{1,6}){1,2}-\d{2,3}\)\s*$|(?<=\p{L}{3})\.\d{3,5}$|\s[A-Z]{2,5}20\d{6}$|\s*\(\d{3}\)$|\s+-\d{4}(?:-\d{1,2}){1,2}$|\s*#20\d\d-\d{2,4}$|\s\(\d{4}\)(?=\s\()/u;
 /** A school district's "Asst.Nutrition Services", "Elementary.School Counselor": a full stop where a space or a dash goes. "Node.JS" and "ASP.Net" are names. */
 const DOT_JOINED = /(?<=\p{L}{3})\.(?=\p{Lu}\p{Ll}{3})/gu;
 const SHORTENED = /\b(?:asst|assoc|dept|asso|admin|coord|spec|supv|supt|tech|instr)$/i;
@@ -114,7 +114,7 @@ function withoutBonus(t: string): string {
 export const drawnLines = (t: string): string =>
   (t.match(/(?<=\S) I (?=[\p{Lu}\d])/gu)?.length ?? 0) >= 2 && !/\bI I\b|\bI(?:,| or| &| and|\/) ?II\b/.test(t) ? t.replace(/(?<=\S) I (?=[\p{Lu}\d])/gu, ' | ') : t;
 /** "Beauty Advisor - Beauty Advisor, Herald Square": the same words twice in a row. Two grades ("Engineer / Engineer II") stay. */
-const SAID_TWICE = /^((?:\p{L}[\p{L}'’.&]*[ -]){1,5}\p{L}[\p{L}'’.&]*)\s*[-–—,]?\s*(?=\1(?![\p{L}\d]))/u;
+const SAID_TWICE = /^((?:\p{L}[\p{L}'’.&]*[ -]){1,5}\p{L}[\p{L}'’.&]*)\s*[-–—,]?\s*(?=\1(?![\p{L}\d]))|^(\p{L}{6,}) [-–—] (?=\2$)/u;
 /** "(2 positions)", "| Multiple Positions Open", " 2 openings". */
 const HOW_MANY = /(?<!\/)\s*[-–—|:,(]*\s*(?:\b\d{1,2}|\bmultiple|\bseveral|\btwo|\bthree)\s+(?:open(?:ing)?\s+)?(?:positions?|openings?|vacanc(?:y|ies))(?:\s+(?:available|open))?\s*\)?\s*$/i;
 /** Typed without one capital: "cook", "school van driver". */
@@ -145,7 +145,7 @@ export function tidyTitle(raw: string): string {
   const signs = raw.replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
   // "Copy of": left by the job system when someone started from an older posting.
   // "Michigan: Forklift Operator MI-->3rd Shift", "Sales Manager_Austin, TX", "Swim Instructor - Palm Harbor^"
-  let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
+  let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^(?:copy of|job (?:title|description):)\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
   // "02671100-315-15011-Floral Designer-RMPPTX-WP"
   t = withoutCodes(drawnLines(t).replace(/^\d{6,9}-\d{2,4}-\d{4,6}-(\p{Lu}.+?)-[A-Z\d]{4,8}-[A-Z]{2}$/u, '$1'));
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
