@@ -97,6 +97,7 @@ browser like a visitor would; none of them check internals.
 | Keyboard | search, reach a job, open, save, visible focus | `ui/site` |
 | Phone | filters fold behind a button | `ui/site` |
 | Storage blocked | the site still works with no localStorage | `ui/site` |
+| Old browsers | Safari before iOS 16.4, imitated: every page says at the top that the browser is too old; a current one shows nothing of it | `ui/old-browser` |
 | Links | every internal link answers 200 | `ui/site` |
 | Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's flat blue square and white triangle; all three answer on the live site | `ui/site`, `live` |
 | Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) and has an extension section (what it stores, every request it makes, what a job page learns) | `ui/site` |

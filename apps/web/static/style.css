@@ -1482,3 +1482,7 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 .past-list a:hover { border-color: var(--accent); }
 .said { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .start-form { gap: 10px; } .start-form label { flex: 1 1 calc(50% - 5px); } }
+
+/* Shown only where the page's scripts can't run (OLD_NOW in build.ts). */
+.old-note { display: none; margin: 0; padding: 14px 20px; background: var(--warn-soft); border-bottom: 1px solid var(--line-2); text-align: center; }
+.old .old-note { display: block; }
