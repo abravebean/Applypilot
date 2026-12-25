@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Texas" becomes "Laredo, TX"**: when an employer's board names only a state and the job's own text says the town, the town is shown and "near me" finds it.
 - **"Near me" finds 3,700 more jobs**: jobs in townships, on bases, in counties and neighborhoods, and in towns the employer misspelled ("Charlottee, NC", "Pheonix, AZ") now count as near the city they are in or beside.
 - **1,300 more jobs in the right category**: a pharmacy, lab, pool or auto technician is no longer listed under Engineering, and ranch hands, neurosurgeons and bank tellers are out of Other.
 - **Fewer "jobs" with no opening behind them**: about 70 posts that only collect resumes for later ("adjunct pool", "building a pipeline for roles that may become available"), pay nothing or recruit for a paid study are gone.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cityKey, milesBetween, readCities, type CityFile } from '../src/near.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, withoutPlace, withState } from '../src/place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townToldIn, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -236,4 +236,29 @@ describe('places that are no town of their own (data/more-places.json)', () => {
     }).map(([name]) => `${name}, ${state}`));
     expect(wrong).toEqual([]);
   });
+});
+
+describe('the town in the text of a job whose board names only a state', () => {
+  it.each([
+    ['Nurse Practitioner', 'We are hiring a PRN Nurse Practitioner to join our Emergency Department team in Florence, SC! Weekends.', ['SC'], 'Florence, SC'],
+    ['Crusher Fabrication', 'Business Unit: Southwest\nLocation: Farmington, NM\nReports to: Superintendent. Our head office is in Denver, CO.', ['NM'], 'Farmington, NM'],
+    ['Diesel Mechanic', 'Ten hour shift.\nAbility to Commute:\n- Tulsa, OK 74135 (Required)', [], 'Tulsa, OK'],
+    ['Line Cook', 'Come and see us at 12 Mill Road, Weston, CT 06883. The club in Weston, CT is a short drive away.', ['CT'], 'Weston, CT'],
+    ['Data Center Security', 'This role will lead security at our Fargo, North Dakota data center.', ['ND'], 'Fargo, ND'],
+    // Several places, a sales area, a pay range, the employer's own seat, another state.
+    ['Tax Senior', 'Long Island Range: $110,000 - $125,000\nWashington, DC Range: $105,000 - $117,000', [], ''],
+    ['Engineer', 'Hybrid from Rancho Cucamonga, Berkeley, or Folsom, CA.', ['CA'], ''],
+    ['Security Officer', 'Sites in El Segundo & Long Beach, CA.', ['CA'], ''],
+    ['Account Manager', 'We grew from being a regional distributor in Miami, Florida, to a leading designer of tile.', ['FL'], ''],
+    ['Pump Technician', 'Our Tualatin, OR shop repairs pumps.', ['WA'], ''],
+    ['Regional Sales Manager', 'Come join the team in Dallas, TX.', ['TX'], ''],
+    ['Consultant', 'Open to people in Vermont, Wyoming, Washington DC, Puerto Rico.', [], ''],
+    ['Cook', 'Join us in Dallas, TX. We also have a kitchen in Austin, TX.', ['TX'], ''],
+    ['Cook', 'You will cook.', ['TX'], ''],
+    ['Sales Director', 'Being based in Boston, New York City or Los Angeles is a plus.', [], ''],
+    ['Growth Executive', 'With people in London, New York, San Francisco, and Washington, DC, we work everywhere.', [], ''],
+    ['Product Specialist', 'As required by New York City, Vermont, Washington State, and Washington DC laws, the pay is below.', [], ''],
+    ['Auto Technician', 'Headquartered in our hometown of Rochester, New York, where our founder began. Rochester, NY.', [], ''],
+    ['Radar Technician', 'Work is on the Marshall Islands (not Chesapeake, VA).', ['VA'], ''],
+  ])('%s: %s', (title, text, states, town) => expect(townToldIn(title, text, states)).toBe(town));
 });

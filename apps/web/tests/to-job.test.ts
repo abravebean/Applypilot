@@ -74,7 +74,11 @@ describe('reading postings for the build', () => {
     const at = (locations: string[], description: string) => toJob({ ...raw(0), title: 'Teacher', locations, description } as IndexedJob, '2026-12-20');
     expect(at(['West Park Bilingual Academy'], 'Teach at our school in Cleveland, Ohio.')).toMatchObject({ location: 'West Park Bilingual Academy, Cleveland, OH', place: 'Cleveland, OH', states: ['OH'] });
     expect(at(['Various'], 'Teach at our school in Cleveland, Ohio.').location).toBe('Various');
-    expect(at(['United States'], 'Teach at our school in Cleveland, Ohio.').location).toBe('United States');
+    // Once left at "United States", when only a name was looked up in the text.
+    expect(at(['United States'], 'Teach at our school in Cleveland, Ohio.')).toMatchObject({ location: 'Cleveland, OH', place: 'Cleveland, OH', states: ['OH'] });
+    expect(at(['Ohio'], 'Teach at our school in Cleveland, Ohio.').location).toBe('Cleveland, OH');
+    expect(at(['Carolina, PR, United States'], 'Teach at our school in Cleveland, Ohio.').place).not.toBe('Cleveland, OH');
+    expect(at(['Texas'], 'Teach at our school in Cleveland, Ohio.').location).toBe('Texas');
   });
   it('keeps the pay of a posting cut short, where the pay line lost its heading', () => {
     const pay = { min: 17, max: 20, period: 'hour' as const };
