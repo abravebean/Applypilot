@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { parsePay, payFromField, type Pay } from '@applypilot/core/discovery/pay.ts';
@@ -377,7 +378,8 @@ function divInside(html: string, open: RegExp): string {
 function jobPostingIn(html: string): JobPostingData | undefined {
   for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
-      const job = [JSON.parse(m[1]!) as JobPostingData | JobPostingData[]].flat().find((x) => x?.['@type'] === 'JobPosting');
+      // Some sites leave tabs and line ends bare inside the text (a quarter of Kaiser Permanente's pages), which JSON forbids.
+      const job = [JSON.parse(m[1]!.replace(/[\u0000-\u001f]+/g, ' ')) as JobPostingData | JobPostingData[]].flat().find((x) => x?.['@type'] === 'JobPosting');
       if (job) return job;
     } catch {
       // Broken data in one block: the others may be fine, and the page's own text can still be read.
@@ -385,6 +387,9 @@ function jobPostingIn(html: string): JobPostingData | undefined {
   }
   return undefined;
 }
+
+/** Words that tell a kind of job. Some sites put a code of their own there ("dp", "standard", "unavailable"). */
+const KIND_OF_JOB = /\b(?:full|part|contract\w*|temp\w*|intern\w*|per[- ]diem|prn|seasonal|volunteer|flex\w*|freelance|casual|permanent|apprentice\w*|fellowship|hourly|on[- ]call)\b/;
 
 /**
  * A job's own page on JazzHR, Breezy HR or iSolved. All put schema.org JobPosting data in it for machines to read (the text,
@@ -394,7 +399,7 @@ export function parseJobPage(html: string, visible = ''): Partial<Posting> {
   const data = jobPostingIn(html);
   const shown = () => divInside(html, /<div[^>]*(?:\bid=["']job-description["']|\bclass=["']description["'])[^>]*>/i);
   const text = visible || htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
-  const type = [data?.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).filter((t) => t !== 'other').join(', ');
+  const type = [data?.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).filter((t) => KIND_OF_JOB.test(t)).join(', ');
   const v = data?.baseSalary?.value;
   const [min, max, unit] = typeof v === 'object' && v ? [v.minValue ?? v.value, v.maxValue ?? v.value, v.unitText] : [v, v, undefined];
   const usd = (n: number | string | undefined) => {
@@ -1168,7 +1173,7 @@ export function parseSiteJob(html: string, site: EmployerSite, today: string): O
     const a = p?.address;
     const country = typeof a?.addressCountry === 'string' ? a.addressCountry : (a?.addressCountry?.name ?? '');
     // "Indiana, Pennsylvania" names two states unless the state is written as its code.
-    const region = decodeEntities(a?.addressRegion ?? '').trim();
+    const region = decodeEntities(a?.addressRegion ?? '').trim().replace(/,\s*US$/, ''); // "CA,US"
     const code = Object.keys(STATE_NAMES).find((c) => STATE_NAMES[c]!.toLowerCase() === region.toLowerCase());
     const place = [a?.addressLocality, code ?? region, countryName(country.trim())].map((x) => decodeEntities(x ?? '').trim()).filter(Boolean).join(', ');
     return place ? [place] : [];
@@ -1176,7 +1181,7 @@ export function parseSiteJob(html: string, site: EmployerSite, today: string): O
   const text = `${title}\n${description}`;
   const at = (brand: string) => text.search(new RegExp(`(?<![\\p{L}\\d])${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]")}(?![\\p{L}\\d])`, 'iu'));
   const brand = (site.brands ?? []).map((b) => ({ b, i: at(b) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0]?.b;
-  const workType = [data.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).join(', ');
+  const workType = [data.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).filter((t) => KIND_OF_JOB.test(t)).join(', ');
   return { title, locations: [...new Set(locations)], description, postedAt, ...(workType ? { workType } : {}), ...(brand ? { company: brand } : {}) };
 }
 
@@ -1212,7 +1217,8 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
   if (!jobs.size) throw new HttpError(500, from.sitemap, 'its sitemap lists no jobs');
 
   const postings: Posting[] = [];
-  const unread: string[] = [];
+  let unread: string[] = [];
+  let listed = 0;
   const again: string[] = [];
   const oldest = new Date(now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const reread = new Date(now.getTime() - SITE_REREAD_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -1223,7 +1229,14 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
       continue;
     }
     postings.push({ sourceJobId: id, title: old.title, locations: old.locations, description: '', url, postedAt: old.postedAt, company: old.company, listOnly: true, ...(old.workType ? { workType: old.workType } : {}) });
-    if (old.pageRead < reread && (old.postedAt ?? today) >= oldest) again.push(id);
+    if ((old.postedAt ?? today) < oldest) continue;
+    if (old.country !== 'intl') listed++;
+    if (old.pageRead < reread) again.push(id);
+  }
+  // Of a big employer's jobs only so many are listed: the same steady pick each day, spread over all its places.
+  if (from.most !== undefined) {
+    const at = (id: string) => createHash('sha256').update(id).digest('hex');
+    unread = unread.map((id) => [at(id), id] as const).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, Math.max(0, from.most - listed)).map(([, id]) => id);
   }
   const queue = [...unread, ...again];
   const some = async (): Promise<number> => {
@@ -1260,7 +1273,7 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
     return got;
   };
   if ((await some()) && queue.length) later?.(some);
-  return { company: from.name, postings };
+  return { company: from.name, postings, ...(from.newestOnly ? { truncated: true } : {}) };
 }
 
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
