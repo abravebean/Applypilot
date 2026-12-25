@@ -555,3 +555,36 @@ it('a title that says "Entry Level" is entry level, whatever grade it names, and
   const cases = { entry: ['Diesel Technician/Mechanic III - Entry Level', 'Accounts Manager (Entry Level)'], senior: ['Diesel Technician III', 'Entry level - Senior level Diesel Mechanic Openings'], mid: ['Certified Nursing Assistant PRN Premium-Med Surg 5', 'Unit Secretary Tower 3', 'Instructional Assistant PreK 3 - Our Lady of Grace', 'Heavy Equipment Mechanic Benefits Day 1'] };
   for (const [level, titles] of Object.entries(cases)) for (const t of titles) expect([t, levelOf(t)]).toEqual([t, level]);
 });
+
+describe('the second reading of the same titles', () => {
+  it.each([
+    ['software', ['Forward-Deployed Product Engineer', 'Manager, AI Platform Engineering', 'Principal Engineer, Software Engineering', 'Senior Engineer, Backend, Procurement']],
+    ['it', ['Senior UNIX/Linux Systems Engineer', 'Splunk Engineer - SME', 'Junior Network Architect/Engineer', 'IT Systems Admin', 'IT Service Delivery Analyst']],
+    ['healthcare', ['Molecular Technologist I', 'Emergency Technician - Full Time Night', 'Certified Nurses Assistant (CNA) - Pre-Op/PACU', 'Limited X-ray Machine Operator (LXMO) - Urgent Care']],
+    ['sales', ['Therapy Consultant - Inland Empire', 'Surgical Territory Manager - South Texas', 'G&W Roofing - Sales Representative']],
+    ['trades', ['Install Plumber Technician', 'Maintenance Engineer - Hotel Solaya', 'Patient Shuttle Driver', 'Clerk, Inventory Control - 2nd Shift']],
+    ['qa', ['Quality Control CMM Inspector - Day Shift', 'Metrology Technician', 'Quality Auditor - 3rd Shift', 'Construction Quality Control Manager', 'Manager, 3PL Food Safety & Quality']],
+    ['people', ['HR & Payroll Specialist', 'Coordinator, People & Culture (North America)', 'Leave of Absence (LOA) Analyst', 'Human Resources Site Manager']],
+    ['security', ['Analyst/Associate, Information Security', 'Parking Enforcement Officer - Weekend Overnight Shift']],
+    ['hospitality', ['Room Service Attendant', 'PM Front Desk Agent/Overnight Audit - Harbor Hotel', 'Assistant Front End Manager']],
+    ['science', ['Manager, Manufacturing Science & Technology']],
+    ['engineering', ['Backend Wafer Fabrication Process Engineer', 'External Manufacturing Engineer (Assembly/Backend)', 'Engineer - Transmission and Distribution Planning']],
+  ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
+});
+
+it('a title written for someone new to the work is entry level, and one for a trained person is not', () => {
+  const cases = {
+    entry: [
+      'Construction Material Field Technician (No Experience Necessary)', 'CNC Machinist - Night Shift - We Will Train You', 'Chef in Training', 'Nurse Aide In Training', 'Pipefitter Helper', 'Driver Helper',
+      'Registered Nurse Resident', 'RN Resident, Pediatrics, Full Time, Night', 'Junior Network Architect/Engineer', 'Naval Architect Jr',
+    ],
+    mid: [
+      'CIT (Counselor In Training) Coordinator', 'Behavior Analyst (BCBA) / BCBA in Training', 'Resident Assistant', 'Resident Engineer', 'Home Helper', '2027 | Americas | Returnship Program | Dallas | Seasonal Intern',
+      'Geotechnical Staff Engineer', 'Project Architect', 'Architect, Data Center Design', 'Intermediate Architect - Government and Civic', 'Senior Care Assistant - Part Time', 'CNA - Senior Care; FT, Days', 'Case Manager - Senior Services',
+    ],
+    senior: ['Solutions Architect', 'Architect, Martech Platforms', 'Senior Project Architect', 'Senior Services Sales Executive', 'Process Technician III - We Will Train You'],
+    intern: ['Nurse Extern - Emergency Department', 'Veterinary Technician Externship'],
+    lead: ['Director of Dining Services - Senior Living', 'Lead Helper'],
+  };
+  for (const [level, titles] of Object.entries(cases)) for (const t of titles) expect([t, levelOf(t)]).toEqual([t, level]);
+});

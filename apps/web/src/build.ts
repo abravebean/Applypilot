@@ -19,7 +19,7 @@ import { build as esbuild, transform } from 'esbuild';
 import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
-import { nameCompanies, notPublic } from '@applypilot/crawler/src/company.ts';
+import { nameCompanies, NO_NAME, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
@@ -614,7 +614,7 @@ const searchTypes = (j: Job) => (jobType(j) ? kindsOf(j).map((k) => ({ full: 'FU
 const COMPANY_PAGES = { most: 8000, jobs: 3 };
 const companyPages = companySlugs(
   allFacts
-    .filter((c) => c.jobs >= COMPANY_PAGES.jobs)
+    .filter((c) => c.jobs >= COMPANY_PAGES.jobs && c.name !== NO_NAME)
     .sort((a, b) => b.jobs - a.jobs || a.name.localeCompare(b.name))
     .slice(0, COMPANY_PAGES.most)
     .map((c) => c.name),
@@ -623,7 +623,7 @@ const companyPath = (name: string) => `/companies/${companyPages.get(name)}/`;
 /** A company's page: the one search engines read when it has one. */
 const companyLink = (name: string) => (companyPages.has(name) ? `${BASE}${companyPath(name).slice(1)}` : companyUrl(BASE, name));
 const JOB_PAGES = 9000;
-const couldHavePage = indexed.filter((j) => j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl');
+const couldHavePage = indexed.filter((j) => j.company !== NO_NAME && j.postedAt && j.description && jobOf.get(j.id)!.country !== 'intl');
 const staticJobs = steadyPick(couldHavePage, JOB_PAGES)
   .map((j) => ({ ...j, about: postingHtml(j.description, j.company) }))
   .filter((j) => j.about);
@@ -879,6 +879,7 @@ for (const j of jobs) if (j.country !== 'intl') usCount.set(j.company, (usCount.
 for (const [name, n] of usCount) companiesHere.set(name, n);
 // Companies with jobs in the US or remote first; one with none here says so.
 const companyRows = [...companiesHere.entries()]
+  .filter(([name]) => name !== NO_NAME)
   .sort((a, b) => Number(usCount.has(b[0])) - Number(usCount.has(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
   .map(([name, n]): readonly [name: string, jobs: number, abroad?: 1] => (usCount.has(name) ? [name, n] : [name, n, 1]));
 writeFileSync(join(out, 'data', 'companies.js'), JSON.stringify(companyRows));

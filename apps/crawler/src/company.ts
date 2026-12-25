@@ -13,15 +13,17 @@ const BOARD = String.raw`(?:job\s*(?:board|openings?|posts?|postings?|advertisem
 /** After a dash, a bar, a comma or a bracket, shorter words are the board's too: "First Onsite - US", "UMT - Internal". */
 const AFTER_MARK = String.raw`(?:${QUALIFIER}(?:${BOARD}|openings?|opportunities|roles|recruiting|external|internal|corporate|new|active|us|usa|united\s+states|emea|linkedin|default)(?:\s+only)?)`;
 const TAIL = new RegExp(String.raw`(?:(?:\s*[-–—|]\s*|\s*[:/,]\s+)${AFTER_MARK}|\s*\(\s*${AFTER_MARK}\s*\)|\s+${QUALIFIER}${BOARD})(?:\s*-?\s*(?:US|NEW|New))?\s*!?$`, 'i');
-const HEAD = /^(?:working at (?=[A-Z])|welcome to (?:the )?(?=.*\b(?:careers?|jobs?)\b)|(?:careers?|jobs|hiring|(?:employment|career|job) opportunities) (?:at|with) |external only \| |@ )/i;
+const HEAD = /^(?:working at (?=[A-Z])|welcome to (?:the )?(?=.*\b(?:careers?|jobs?)\b)|(?:careers?|jobs|hiring|(?:employment|career|job) opportunities|(?:open|available) positions|(?:current|job) openings|explore opportunities) (?:at|with) |external only \| |@ )/i;
 /** Words a board adds with no mark before them. Written this way only, so "Unite Us" and "Corporate Travel" stay whole. */
 const PLAIN_TAIL = / (?:NEW|Default|Corporate|Internal Career Center!?)$/;
 /** An invitation, or the number a job system added: "Costa Farms - Come Grow With Us!", "Biotage 1708019070". */
-const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|\s*\[\d{4,}\]$|\s+minimal template$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
+const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|(?:\s*[-–|]\s*|\s+)(?:(?:current|open|staff|management|job|available) (?:openings|positions)|employment portal)$|\s*\(all postings\)$|\s*\[\d{4,}\]$|\s+minimal template$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
 /** Which of a chain's stores: "The UPS Store #3814", "IHOP 3024 Bryan", "Precision Tune Auto Care - 2430 Tune Inc", "Cactus Jack's Auto - 2440 W Camelback RD". */
 const STORE_NUMBER = /\s+#\d{2,5}(?:, ?#\d{2,5})*$|(?<=^(?:IHOP|Dairy Queen))\s\d{3,5}\b|(?<=^Precision Tune Auto Care) - .*$|\s+-\s+\d{2,5} (?:[NSEW]\.? )?[\w. ]+ (?:rd|st|ave|blvd|fwy|hwy|dr|ln|pkwy|road|street|avenue)\.?$/i;
 /** Nothing but the board's own words: no employer is named. */
-const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))$`, 'i');
+const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|(?:(?:our|all|current|open|available|seasonal|job)\s+)+(?:positions?|openings?|postings|opportunities)|actively hiring|all company|corporate office|join (?:our team|us)|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))\s*!*$`, 'i');
+/** What a visitor reads when neither the board, its address nor (in `employer-names.ts`) its postings say who is hiring. */
+export const NO_NAME = 'Employer not named';
 /** An employer the rules can't name from what is left of its board's name. */
 const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic' };
 
@@ -84,7 +86,7 @@ export function tidyCompany(raw: string, slug = ''): string {
     if (less === name || !/[a-z0-9]{2}/i.test(less) || /(?:\b(?:and|of|for|the|in|by|at|to)|&)$/i.test(less)) break;
     name = less;
   }
-  if (ONLY_BOARD.test(name)) name = nameFromAddress(slug) || raw.trim();
+  if (ONLY_BOARD.test(name)) name = nameFromAddress(slug) || NO_NAME;
   return FULL_NAME[name] ?? name;
 }
 
