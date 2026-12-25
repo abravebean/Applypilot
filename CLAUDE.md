@@ -111,6 +111,6 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
-- 300 jobs for people abroad sat in the US list: the text spoke of American clients. A plain line about where people must live beats every hint of a country. (#325)
 - 3,700 jobs were missing from "near me" because our town list didn't know their town, and nothing said so. Count what a reader can't read, not only what it gets wrong. (#327)
 - The first word that matched a rule decided a job's category, and 1,200 were wrong. Compare each title's words with the other categories' words to find them. (#330)
+- Fifty employers were called "All Jobs" or "default" for weeks. Read the plain list of every value a visitor sees (names, places, titles), most used first. (#331)

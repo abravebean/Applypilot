@@ -7,3 +7,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - An older run published over a newer one. Only the newest run may publish. (#312)
 - 1,000 jobs hid the years they ask for: the reader wanted the word "experience". Let the heading above a line say what it means, and compare old and new on every job of the crawl. (#323)
 - One job system was down for a night, and 569 employers were each put off as if their own board were broken. Trouble at a shared server says nothing about one employer. (#326)
+- 300 jobs for people abroad sat in the US list: the text spoke of American clients. A plain line about where people must live beats every hint of a country. (#325)

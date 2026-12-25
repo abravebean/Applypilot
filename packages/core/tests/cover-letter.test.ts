@@ -189,3 +189,9 @@ describe('cover letter', () => {
     expect(coverLetterFileName('María López', 'Hope & Health')).toBe('Maria-Lopez-Cover-Letter-Hope-Health.pdf');
   });
 });
+
+it('a letter to an employer nobody names greets the hiring team and names no company', () => {
+  const said = (company: string) => writeCoverLetter(resume, { company, title: 'ICU Nurse' }).text;
+  expect(said('Employer not named')).toMatch(/^Dear Hiring Team,\n\nI am applying for the ICU Nurse role\. /);
+  expect(said('Unknown Worlds')).toMatch(/^Dear Unknown Worlds Hiring Team,\n\nI am applying for the ICU Nurse role at Unknown Worlds\./);
+});

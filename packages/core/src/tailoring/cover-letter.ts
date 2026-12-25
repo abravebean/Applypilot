@@ -170,6 +170,9 @@ export function introduction(summary: string): string {
   return `I am ${article(word)} ${plain ? word[0]!.toLowerCase() + said.slice(1) : said}.`;
 }
 
+/** The whole name says that no employer is named. "Unknown Worlds" and "Company Wrench" are employers. */
+const NOBODY_NAMED = /^(?:employer not named|confidential(?: (?:company|employer|client))?|undisclosed|n\/a)$/i;
+
 /** Listed skills and certificates the posting names, as the person wrote them, that the letter's lines don't show already. */
 function skillsAsked(resume: TailoredResume, terms: readonly LiteralTerm[], said: readonly string[], isFirm: (t: LiteralTerm) => boolean): { items: string[]; firm: boolean } {
   const told = normalizeText(said.join('\n'));
@@ -195,6 +198,7 @@ function skillsAsked(resume: TailoredResume, terms: readonly LiteralTerm[], said
 
 export function writeCoverLetter(resume: TailoredResume, job: LetterJob): CoverLetter {
   const company = saidCompany(job.company);
+  const unnamed = !company || NOBODY_NAMED.test(company);
   const asks = askedIn(job.title, job.description ?? '');
   // Not what the posting says the job isn't ("this is not manual testing").
   const terms = job.description ? postingTerms(job.title, job.description, job.company).filter((t) => asks(t) !== 'no') : [];
@@ -218,14 +222,14 @@ export function writeCoverLetter(resume: TailoredResume, job: LetterJob): CoverL
   if (skills.items.length) sentences.push(`My resume also lists ${listed(skills.items)}, which your posting ${skills.firm ? 'asks for' : 'mentions'}.`);
   // Short on purpose: the job and who they are, two lines that show it, one line to close.
   const body = [
-    [`I am applying for the ${saidTitle(job.title, job.company)} role at ${company.replace(/\.$/, '')}.`, who].filter(Boolean).join(' '),
+    [`I am applying for the ${saidTitle(job.title, job.company)} role${unnamed ? '' : ` at ${company.replace(/\.$/, '')}`}.`, who].filter(Boolean).join(' '),
     sentences.join(' '),
     'My resume is attached. Thank you for your time.',
   ]
     .filter(Boolean)
     .join('\n\n');
   const contact = [resume.contact.email, resume.contact.phone].filter(Boolean).join(' · ');
-  const text = `Dear ${company} Hiring Team,\n\n${body}\n\nSincerely,\n${squash(resume.contact.name)}${contact ? `\n${contact}` : ''}`;
+  const text = `Dear ${unnamed ? '' : `${company} `}Hiring Team,\n\n${body}\n\nSincerely,\n${squash(resume.contact.name)}${contact ? `\n${contact}` : ''}`;
   return { text, body };
 }
 

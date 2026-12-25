@@ -93,12 +93,15 @@ const YEAR_DASH = /\s*(?:[-–—,]\s*)?(?:(?<=[-–—,]\s?)(\d\d)-(\d{3})\b|\(
 const FIRST_CODE = /^\s*(?:20\d{4}_|[A-Z]{1,4}-CPT-\d{3,6}\s+)(?=\p{L})/u;
 /** "Sales Consultant_2MA", "Hourly Technician_2 (West)". */
 const UNDER_CODE = /(?<=\p{L})_[A-Z]{0,2}\d{1,4}[A-Z]{0,2}(?=$|\s|,)/gu;
+/** "(Job 1540)", "[Job - 33038] Creative Director", "(#11157737)", "– Job Code 83517074": the employer's own number for it. */
+const OWN_NUMBER = /\s*[([]\s*(?:(?:job|req)\b[\s.#:-]*|job(?=\d)|#)\s*(?:\d{4,}|(?<=#)\d{3,}[A-Z]?-[A-Z]{2})\s*[)\]]|\s*[-–—,]?\s*\bjob code\s*[:#]?\s*\d{4,}|\s*[-–—]\s*job\.? req\s*#\s?[A-Z]{2,4}\d{2,}$/gi;
 const withoutCodes = (t: string) =>
   t
     .replace(/\\(?=['"])/g, '')
     .replace(/\s*[│┃]\s*/g, ' | ')
     .replace(JOB_ID, '')
     .replace(FIRST_CODE, '')
+    .replace(OWN_NUMBER, '')
     .replace(YEAR_DASH, (all: string, _a, _b, from?: string, to?: string) => (from && Number(to) === Number(from) + 1 ? all : ''))
     .replace(UNDER_CODE, '')
     .replace(/(?<=\p{L}{2,}|\))_\s?(?=\p{L}{2})/gu, ' - ')

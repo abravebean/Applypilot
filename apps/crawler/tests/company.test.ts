@@ -46,8 +46,8 @@ describe('employer names', () => {
     for (const name of ['Internal Job Board', 'Career Page', 'Default', 'Default Career Page - All Jobs', 'Third-Party Job Posts']) expect(tidyCompany(name, 'oak-diner')).toBe('Oak Diner');
     expect(tidyCompany('Third-Party Job Posts', 'cloudbedsthirdpartyboard')).toBe('Cloudbeds');
     expect(tidyCompany('Internal Job Board', 'internaljobsatlush')).toBe('Lush');
-    // An address that is only an id says nothing: the board's name stays.
-    for (const slug of ['', '0a1b2c3d-ed23-4bd5-81cf-357dd783b559', 'abcd.fa.us2']) expect(tidyCompany('Career Page', slug)).toBe('Career Page');
+    // An address that is only an id says nothing, and "Career Page" is nobody's employer.
+    for (const slug of ['', '0a1b2c3d-ed23-4bd5-81cf-357dd783b559', 'abcd.fa.us2']) expect(tidyCompany('Career Page', slug)).toBe('Employer not named');
   });
 
   it('one glued word is written the way the postings write it', () => {
@@ -194,4 +194,21 @@ describe('names as the employer writes them', () => {
   });
 
   it('two letters printed as one are two letters', () => expect(tidyCompany('Play\ufb02y Sports')).toBe('Playfly Sports'));
+});
+
+describe('a board named for its page, not its employer', () => {
+  it.each([
+    ['Open Positions at Start Early', '', 'Start Early'],
+    ['Ray Graham Association Current Openings', '', 'Ray Graham Association'],
+    ['Vermont Law and Graduate School - Staff Openings', '', 'Vermont Law and Graduate School'],
+    ['HMC Hospitality Group (all postings)', '', 'HMC Hospitality Group'],
+    ['All JOB Postings', 'ff517f63-c379-48fb-acc8-8d66e8d5b076', 'Louisiana Cat'],
+    ['Become A Part of our Team!!', 'd6628b21-949b-4400-a3d0-c9082bbf3eb1', 'The Only Facial'],
+    ['Glimp Se', 'glimp-se', 'Glimpse'],
+    // Only the page's words, and no address that says more.
+    ['Current Open Positions', '', 'Employer not named'],
+    ['Join Us', 'e4bef5c3-e180-4405-9043-5a04b2fba3ef', 'Employer not named'],
+    ['Center for Employment Opportunities', '', 'Center for Employment Opportunities'],
+    ['Career Team', '', 'Career Team'],
+  ])('%s (%s) is %s', (raw, slug, name) => expect(tidyCompany(raw, slug)).toBe(name));
 });
