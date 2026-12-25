@@ -405,6 +405,45 @@ export function asPosted(listed: string[], title: string, text: string): string[
   return [...towns].some((c) => c.slice(-2) === told.slice(-2)) || named.length ? listed : [...listed, told];
 }
 
+/** One item of a list of places, a pay range, a sales area or the employer's own seat: not where this job is done. */
+const NOT_THIS_JOB = /\b(?:headquarter\w*|hq|administrative office|founded|born|started|history|regional|range|travel\w*|relocat\w*|cover(?:s|ing)?|across|serv(?:es|ing)|clients?|customers? in|distributor|affiliate|formerly|residents? of|excluding|except|outside|offices in|locations in|sites in|company based|firm based|(?:company|firm|manufacturer|contractor|startup|provider|system|leader|agency|organi[sz]ation|nonprofit|non-profit|university|college|business|headquarters)[^.\n]{0,20} (?:based|located))\b[^.\n]{0,60}$/i;
+const WIDER = /^[\s:-]*(?:-? ?based (?:company|firm)|[Mm]etro\w*|greater|[Rr]egions?|[Aa]reas?|(?:[Pp]ay |[Ss]alary )?[Rr]ange|[Mm]arket|[Hh]eadquarter\w*|HQ|and surrounding|or\b|and (?=\p{Lu})|&|\/|,? (?:and|or) \p{Lu})/u;
+const ROAMS = /\b(?:regional|territor(?:y|ies)|travel(?:ing|ling)?|nationwide|national|district|area (?:sales )?(?:manager|director)|multiple|various|field sales|outside sales|remote)\b/i;
+const LISTED_BEFORE = /(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){0,3})(?:, [A-Z]{2})?\s*(?:,|&|\/|;|,? and|,? or)\s*$/u;
+/**
+ * The town a posting's text gives for a job whose board names only a state or "United States": its "Location:" line, or
+ * the one town in the whole text. '' when the text names several, or speaks of an office, a sales area or a pay range.
+ */
+export function townToldIn(title: string, text: string, states: readonly string[]): string {
+  if (ROAMS.test(title)) return '';
+  const here = (town: string) => !states.length || states.includes(town.slice(-2));
+  const lines = [...text.matchAll(LOCATION_LINE)].map((m) => m[1]!);
+  const inLines = [...new Set(lines.filter((l) => !AROUND.test(l)).flatMap(townsNamed))];
+  if (inLines.length) return inLines.length === 1 && lines.length === 1 && !ONE_OF_SEVERAL.test(lines[0]!) && here(inLines[0]!) ? inLines[0]! : '';
+  const towns = new Set<string>();
+  for (const m of text.matchAll(TOWN_IN_TEXT)) {
+    const state = CODE.get(m[2]!.toLowerCase());
+    const comma = m[0].slice(0, -m[2]!.length).trimEnd().endsWith(',');
+    if (!state || (!comma && m[2]!.length > 2)) continue;
+    const words = m[1]!.split(' ');
+    const at = words.findIndex((_, i) => known(words.slice(i).join(' '), state));
+    if (at < 0 || /^\p{Lu}{2,4}$/u.test(words.slice(at).join(' '))) continue; // "DOJ/DHS, VA"
+    const start = m.index + words.slice(0, at).join(' ').length;
+    const [before, after] = [text.slice(Math.max(0, start - 90), start).split('\n').at(-1)!, text.slice(m.index + m[0].length, m.index + m[0].length + 30).split('\n')[0]!];
+    const beside = LISTED_BEFORE.exec(before)?.[1]?.split(' ');
+    const several = beside?.some((_, i) => known(beside.slice(i).join(' '), state) || CODE.has(beside.slice(i).join(' ').toLowerCase()));
+    // "San Francisco, and Washington, DC", "New Jersey, Vermont, and Washington State, and Washington DC laws"
+    const list = several || (beside && ALL_TOWNS.has(cityKey(beside.join(' ')))) || (beside?.at(-1) === 'State' && CODE.has(beside.slice(0, -1).join(' ').toLowerCase()));
+    // "Boston, New York City or Los Angeles" is no Boston in New York.
+    const cities = m[2] === 'New York' && /^(?: City\b|,? (?:and|or)\b|, \p{Lu}|\/)/u.test(after);
+    if (list || cities || WIDER.test(after) || NOT_THIS_JOB.test(before) || /\bnot\s*$/i.test(before)) return '';
+    towns.add(spelled(words.slice(at).join(' '), state));
+    if (towns.size > 1) return '';
+  }
+  const [town] = towns;
+  return town && here(town) ? town : '';
+}
+
 const NAMES = new RegExp(`\\b(${Object.values(STATE_NAMES).sort((a, b) => b.length - a.length).join('|')})\\b`);
 /** The state an ad names, "BCBA Across New York", "in Rockland County, NY": its code, or ''. */
 export function stateNamed(title: string): string {

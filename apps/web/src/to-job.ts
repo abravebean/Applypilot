@@ -29,7 +29,7 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, townToldIn, withoutPlace, withState } from './place.ts';
 import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -174,6 +174,9 @@ function handsOnAt(p: IndexedJob): string[] | null {
   return town ? [town] : null;
 }
 
+/** "Carolina, PR" is a place of its own, though it is in no state. */
+const ISLANDS = /\b(?:PR|VI|GU|MP|AS|Puerto Rico|Guam|Virgin Islands|Saipan|Samoa)\b/;
+
 function placesRead(posting: IndexedJob): string[] {
   const towns = posting.workplace === 'remote' ? handsOnAt(posting) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
@@ -194,7 +197,10 @@ function placesRead(posting: IndexedJob): string[] {
   if (inTitle) return statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? listed : [inTitle];
   // "West Park Bilingual Academy": a name, and the text says which town it is in.
   const town = listed.length === 1 && countryOf(listed) === 'unknown' && namesPlace(listed) && !cityAbroad(listed[0]!) ? onlyTownIn(posting.description) : '';
-  return town ? [`${listed[0]}, ${town}`] : listed;
+  if (town) return [`${listed[0]}, ${town}`];
+  // "South Carolina" or "United States", and the text says "join our Emergency Department team in Florence, SC".
+  const told = listed.length === 1 && countryOf(listed) === 'us' && !ISLANDS.test(listed[0]!) ? townToldIn(posting.title, posting.description, statesIn(listed[0]!)) : '';
+  return told ? [told] : listed;
 }
 
 /** "Entry-Level Auto Technician" listed with "Experienced Technician (min 5 years)": the second line is another job. */
