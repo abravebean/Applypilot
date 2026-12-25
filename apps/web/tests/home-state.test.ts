@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeStates, mended } from '../src/home-state.ts';
+import { homeStates, mended, withoutEmployer } from '../src/home-state.ts';
 
 const job = (location: string | null, over: Record<string, unknown> = {}) =>
   ({ ats: 'greenhouse' as const, company: 'Elm Cabinets', title: 'Material Handler', description: 'Lift and load.', workplace: 'onsite' as const, locations: location === null ? [] : [location], ...over });
@@ -121,4 +121,20 @@ describe('a job whose posting leaves its state out', () => {
     ['a remote job', [...many('Raleigh, NC'), job(null, { workplace: 'remote' })], []],
     ['another country\u2019s region', [...many('Raleigh, NC'), job('Chihuahua')], ['Chihuahua']],
   ])('stays as it is: %s', (_, jobs, want) => expect(last(...(jobs as ReturnType<typeof job>[]))).toEqual(want));
+});
+
+it('takes the employer’s own name off the front of a town', () => {
+  const read: Array<[string, string, string]> = [
+    ['Acme Dental McDonough, Georgia, United States', 'Acme Dental', 'McDonough, Georgia, United States'],
+    ['Campus Austin, TX', 'Campus', 'Austin, TX'],
+    ['Alloy New York', 'Alloy', 'New York'],
+    ['Archer Lewis - Bremerton, WA', 'Archer Lewis', 'Bremerton, WA'],
+    ['Westfield Center, OH', 'Westfield', 'Westfield Center, OH'],
+    ['Wood River, IL', 'Wood', 'Wood River, IL'],
+    ['Hennig Power, IL', 'Hennig', 'Hennig Power, IL'],
+    ['GameChanger Remote - US', 'GameChanger', 'Remote - US'],
+  ];
+  for (const [said, company, is] of read) expect(withoutEmployer(said, company), said).toBe(is);
+  expect(mended('West Hartford (WHF)')).toBe('West Hartford');
+  expect(mended('London (GBR)')).toBe('London (GBR)');
 });

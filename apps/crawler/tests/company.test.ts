@@ -212,3 +212,19 @@ describe('a board named for its page, not its employer', () => {
     ['Career Team', '', 'Career Team'],
   ])('%s (%s) is %s', (raw, slug, name) => expect(tidyCompany(raw, slug)).toBe(name));
 });
+
+it.each([
+  ['Lakeside Lube LLC dba quick lube southeast', 'Quick Lube Southeast'],
+  ['Acme Holdings Inc (dba Ergoworks)', 'Ergoworks'],
+  ['DBA Construction, Inc.', 'DBA Construction, Inc.'],
+  ['Big Horn Tire Inc - All Locations', 'Big Horn Tire Inc'],
+  ['Opal Corporate Office', 'Opal'],
+  ['27th Street Corporate Office', '27th Street Corporate Office'],
+  ['The CJ Group (Formerly Cornwell Jackson)', 'The CJ Group'],
+  ['Neurons Lab.com', 'Neurons Lab'],
+  ['Mythic Ai.com', 'Mythic AI'],
+  ['Checkout.com', 'Checkout.com'],
+  ['All Locations', 'Employer not named'],
+  ['ALL POSTINGS - please post to YR or Seasonal page', 'Employer not named'],
+  ['Full-Time Year-Round Positions', 'Employer not named'],
+])('the name people know: %s is %s', (raw, name) => expect(tidyCompany(raw)).toBe(name));

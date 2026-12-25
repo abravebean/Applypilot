@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More jobs near you**: about 700 jobs whose place was a list ("San Francisco or New York", "Norton/Barberton, OH") or an office's own name ("TX-Plano Legacy") now count for each town.
+- **1,000 more jobs under the right kind of work**: a "Team Leader" or "Supervisor" takes the kind its employer nearly always hires for.
+- **Clearer employer names**: the name on the door instead of "… LLC dba …", and no more "All Locations" as an employer.
 - **Apply to the employer, not to a middleman**: about 590 posts a job site copied "on behalf of a partner company" are gone, up from 340, when the employer's own post is here too, even when the copy uses other words.
 - **Jobs in Japan are no longer shown in San Diego**: about 60 jobs on bases and sites abroad were listed in the recruiter's own town.
 - **AVP and SVP count as lead jobs**, the same as when the title is written out.

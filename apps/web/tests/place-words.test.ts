@@ -193,4 +193,33 @@ describe('two states, and a state written twice', () => {
     expect(placesIn('Albany, New York')).toEqual(['Albany, NY']);
     expect(placesIn('Washington DC, Maryland, United States')).toEqual(['Washington, DC']);
   });
+
+  it('several places joined in words are that many places, and a part of town is not', () => {
+    const lists: Array<[string, string[]]> = [
+      ['San Francisco or New York', ['San Francisco, CA', 'New York, NY']],
+      ['Seattle, WA & New York City', ['Seattle, WA', 'New York, NY']],
+      ['Chicago, IL or NYC', ['Chicago, IL', 'New York, NY']],
+      ['Any Office (Fremont, CA, Salem, OR, or Pittsburgh, PA)', ['Fremont, CA', 'Salem, OR', 'Pittsburgh, PA']],
+      ['San Francisco, CA, New York, NY, Portland, OR, or Remote within Canada or United States', ['San Francisco, CA', 'New York, NY', 'Portland, OR']],
+      ['Emeryville, or Santa Clara, California', ['Emeryville, CA', 'Santa Clara, CA']],
+      ['Norton/Barberton, OH', ['Norton, OH', 'Barberton, OH']],
+      ['La Jolla, San Diego, CA', ['La Jolla, San Diego, CA']],
+      ['Union Square, New York City, NY, United States', ['Union Square, New York, NY']],
+      ['Woodbury, Nassau County, New York, United States', ['Woodbury, NY']],
+    ];
+    for (const [from, to] of lists) expect(placesIn(from), from).toEqual(to);
+  });
+
+  it('a building beside its town, and the town inside a name for the spot', () => {
+    const names: Array<[string, string]> = [
+      ['Lark Baton Rouge, Baton Rouge, Louisiana, United States', 'Lark Baton Rouge, Baton Rouge, LA'],
+      ['Lakeside Academy, Cleveland, OH', 'Lakeside Academy, Cleveland, OH'],
+      ['TX-Plano Legacy', 'Plano, TX'],
+      ['IL Chicago', 'Chicago, IL'],
+      ['Taylor (TX)', 'Taylor, TX'],
+      ['Dallas, TX Area', 'Dallas, TX'],
+      ['Washington DC, United States, Washington, DC', 'Washington, DC'],
+    ];
+    for (const [from, to] of names) expect(placesIn(from), from).toEqual([to]);
+  });
 });

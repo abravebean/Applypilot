@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldByText } from '../src/field-by-text.ts';
+import { fieldByEmployer, fieldByText } from '../src/field-by-text.ts';
 
 const long = (text: string) => `${text}\n${'You will join a friendly team and grow with us. '.repeat(12)}`;
 const APP = long('Build our SaaS codebase in TypeScript, React and Python on AWS. Review pull requests and design APIs.');
@@ -34,4 +34,14 @@ describe('titles that say too little are filed by their text', () => {
     ['Registered Nurse', 'healthcare', LAWYERS, 'healthcare'],
     ['Staff Engineer', 'engineering', 'Python, React, AWS, APIs', 'engineering'],
   ] as const)('%s (%s)', (title, field, description, want) => expect(fieldByText({ title, description }, field)).toBe(want));
+});
+
+it('a title that names no kind of work takes what its employer nearly always hires for', () => {
+  const at = (company: string, field: 'other' | 'hospitality' | 'trades', n: number, flags = 0) => Array.from({ length: n }, () => ({ company, field, flags }));
+  const [diner] = at('Acme Diner', 'other', 1);
+  const [mixed] = at('Acme Group', 'other', 1);
+  const [small] = at('Tiny Cafe', 'other', 1);
+  const [agency] = at('Acme Staffing', 'other', 1, 4);
+  const jobs = [diner!, mixed!, small!, agency!, ...at('Acme Diner', 'hospitality', 9), ...at('Acme Diner', 'trades', 1), ...at('Acme Group', 'hospitality', 5), ...at('Acme Group', 'trades', 5), ...at('Tiny Cafe', 'hospitality', 4), ...at('Acme Staffing', 'trades', 9, 4)];
+  expect([...fieldByEmployer(jobs, 4)]).toEqual([[diner, 'hospitality']]);
 });

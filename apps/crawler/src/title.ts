@@ -167,6 +167,8 @@ export function tidyTitle(raw: string): string {
   // "Certified Nursing Assistant (CNA": the bracket nobody closed.
   if (/^[^()]+\([^()（）[\]]*[\p{L}\d][^()（）[\]]*$/u.test(t)) t += ')';
   t = t.replace(/^\(([^()]+)$/, '$1');
+  // "Epic Analyst RN 40 hours per week)": one that was never opened. "Direct Support Professional ()" says nothing.
+  t = t.replace(/\s*\(\s*\)/g, '').replace(/^([^()]*[^()\d\s])\)(?=[^()]*$)/, '$1');
   if (NO_CAPITALS.test(t) && /^[a-z ,/&-]+$/.test(t)) t = t.replace(/(?<![a-z])(?!(?:and|of|for|the|in|to|at|or)\b)[a-z]/g, (c) => c.toUpperCase()).replace(/\b(?:Am|Pm|Hr|It|Cna|Lpn|Rn|Cdl)\b/g, (w) => w.toUpperCase());
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();

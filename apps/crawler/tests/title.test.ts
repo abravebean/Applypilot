@@ -311,3 +311,10 @@ describe('the year a posting was written, left in its title', () => {
     ['Crew Member - 2010 Cumberland Ave', 'Crew Member - 2010 Cumberland Ave'],
   ])('%s → %s', (title, want) => expect(withoutPastYear(title, '2026-12-25')).toBe(want));
 });
+
+it.each([
+  ['Ambulatory Practice Supervisor| Primary Care) | Full Time | Days', 'Ambulatory Practice Supervisor| Primary Care | Full Time | Days'],
+  ['RN Case Manager Emergency FT) - Seacoast', 'RN Case Manager Emergency FT - Seacoast'],
+  ['Direct Support Professional ()', 'Direct Support Professional'],
+  ['Mechanical Engineer (HVAC)', 'Mechanical Engineer (HVAC)'],
+])('a bracket nobody opened goes: %s', (raw, want) => expect(tidyTitle(raw)).toBe(want));

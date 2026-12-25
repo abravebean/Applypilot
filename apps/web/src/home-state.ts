@@ -8,7 +8,7 @@ import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { cityOfZip, type CityFile } from './near.ts';
-import { cityAbroad, known, likelyIn, likelyStates, respelled, withState, onlyTownIn } from './place.ts';
+import { citiesIn, cityAbroad, known, likelyIn, likelyStates, respelled, withState, onlyTownIn } from './place.ts';
 
 /** Enough openings with a state to say where an employer hires, and that it hires nowhere else. */
 const SOME = 3;
@@ -44,6 +44,8 @@ const MISSPELLED: Array<[RegExp, string]> = [
   [/^VA Beach(?=, VA\b)/, 'Virginia Beach'],
   // The capital and what is around it, as government contractors write it.
   [/^(?:National Capital Region(?: \(NCR\))?|NCR|DMV)(?: ?- ?Hybrid)?$/, 'Washington, DC'],
+  // "West Hartford (WHF)": a campus and its short name; "London (GBR)" is a country.
+  [/^(\p{Lu}[\p{L} .'’-]+?) \((?!UAE|USA|GBR|CAN|FRA|DEU|ESP|IND|AUS|IRL|POL|ITA|MEX|BRA|NLD|JPN|SGP)[A-Z]{3}\)$/u, '$1'],
   // "KUSA KTVD-TV Denver", "USA (Phoenix)"
   [/^[KW][A-Z]{2,3}(?: [A-Z]{3,4})*-TV (?=\p{Lu}\p{Ll})/u, ''],
   [/^USA \((\p{Lu}\p{Ll}[\p{L} ]+)\)$/u, '$1'],
@@ -78,6 +80,15 @@ export function mended(location: string): string {
   if (right) return location.replace(said![1]!, right.slice(0, -4));
   return location.replace(/, ([A-Z])([a-z])\.?$/, (all, a: string, b: string) => (known(location.split(',')[0]!, a + b.toUpperCase()) ? `, ${a}${b.toUpperCase()}` : all));
 }
+/** "Ideal Dental McDonough, Georgia, United States", "Campus Austin, TX", "Alloy New York": the employer's own name in front of the town. "Westfield Center, OH" is a town. */
+export function withoutEmployer(location: string, company: string): string {
+  if (company.length < 3 || !location.startsWith(`${company} `)) return location;
+  const rest = location.slice(company.length).replace(/^[\s:–—-]+/, '');
+  const states = statesIn(location);
+  const town = rest.split(',')[0]!;
+  if (states.length === 1 && rest.includes(',') && !/^(?:US )?remote\b/i.test(rest)) return known(town, states[0]!) && !known(location.split(',')[0]!, states[0]!) ? rest : location;
+  return /^(?:US )?remote\b/i.test(rest) || (!rest.includes(',') && citiesIn(rest).some((c) => c.startsWith(`${rest},`))) ? rest : location;
+}
 /** "The City of Fort Worth" and its "Water" department. City of Hope is a hospital. */
 const TOWN_OFFICE = /^(?:the )?(?:city|town|village|borough) of (?!hope\b|refuge\b|god\b)(\p{Lu}[\p{L} .'\u2019-]+)$/iu;
 
@@ -89,7 +100,8 @@ const townOf = (location: string): string => location.replace(/\s*\([^)]*\)/g, '
 const inUs = (code: string): string => `${STATE_NAMES[code]!}, United States`;
 
 export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title' | 'locations' | 'workplace' | 'description'>>(raw: readonly T[]): T[] {
-  const jobs = raw.map((j) => (j.locations.some((l) => mended(l) !== l) ? { ...j, locations: j.locations.map(mended) } : j));
+  const read = (l: string, company: string) => mended(withoutEmployer(l, company));
+  const jobs = raw.map((j) => (j.locations.some((l) => read(l, j.company) !== l) ? { ...j, locations: j.locations.map((l) => read(l, j.company)) } : j));
   const homes = new Map<string, Home>();
   const unplaced: number[] = [];
   jobs.forEach((j, i) => {
