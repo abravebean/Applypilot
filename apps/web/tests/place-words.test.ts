@@ -175,4 +175,13 @@ describe('two states, and a state written twice', () => {
   it('a whole state, however it is said', () => {
     for (const [from, to] of [['Statewide, WI', 'Wisconsin'], ['Various, VA', 'Virginia'], ['Multiple Locations, TX', 'Texas'], ['Remote (New York), NY', 'New York, United States'], ['KCMO, MO', 'Kansas City, MO'], ['Remote (National)', 'Remote'], ['Remote or Anywhere in the Continental US', 'Remote (United States)']] as const) expect(placesIn(from), from).toEqual([to]);
   });
+
+  it('a list of cities is that many places', () => {
+    expect(placesIn('US-Chicago, US-Seattle, US-San Francisco')).toEqual(['Chicago, IL', 'Seattle, WA', 'San Francisco, CA']);
+    expect(placesIn('US-SF, US-NYC')).toEqual(['San Francisco, CA', 'New York, NY']);
+    expect(placesIn('New York, Chicago, San Francisco')).toEqual(['New York, NY', 'Chicago, IL', 'San Francisco, CA']);
+    expect(placesIn('Brooklyn, New York')).toEqual(['Brooklyn, NY']);
+    expect(placesIn('Albany, New York')).toEqual(['Albany, NY']);
+    expect(placesIn('Washington DC, Maryland, United States')).toEqual(['Washington, DC']);
+  });
 });

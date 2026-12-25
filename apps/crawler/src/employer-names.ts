@@ -330,6 +330,14 @@ export const NAMED_BY_TEXT: Record<string, string> = {
   polypeptideus: 'PolyPeptide',
   bogaardgroup: 'Bogaard Group',
   soniresources: 'Soni Resources',
+  // A second board of the same employer
+  crestwoodziprecruiterjobs: 'Crestwood Behavioral Health',
+  echodyneinternships: 'Echodyne Corp',
+  fanaticsinc: 'Fanatics',
+  nextrollinc: 'NextRoll',
+  csglinkedinindeed: 'CSG Consultants',
+  episodesixlinkedin: 'Episode Six',
+  zaxbysomnipotent: "Zaxby's",
   // Named for a page, a group's holding company or the address, and called something else in every posting
   '8b5adcb7-f54b-48e5-a5f2-acdd25bf96e9': 'Chetola Resort',
   'b4455c7f-3cf7-472f-9b25-38472c00a4b3': '1888 Industrial Services',
