@@ -6,13 +6,14 @@ import type { SavedSearch } from '../alerts.ts';
 import { readStories, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import { readAnswers, type SavedAnswer } from '../answers.ts';
 import { readApplyList, type ApplyList } from '../apply-list.ts';
+import type { FiveKept } from '../five.ts';
 import { dueStep, personsDay } from '../follow-up.ts';
 import type { MatchProfile } from '../match.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -20,6 +21,13 @@ function read<T>(key: string): T | null {
     return v ? (JSON.parse(v) as T) : null;
   } catch {
     return null;
+  }
+}
+function forget(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage is turned off, so nothing was kept.
   }
 }
 function write(key: string, value: unknown): boolean {
@@ -223,6 +231,20 @@ export function lastVisit(now = Date.now()): number | null {
   return next.prev;
 }
 
+export type Theme = 'dark' | 'light';
+/** Light or dark, when the visitor picked one themselves; null follows the device. */
+export const getTheme = (): Theme | null => {
+  const t = read<string>(KEYS.theme);
+  return t === 'dark' || t === 'light' ? t : null;
+};
+export function setTheme(theme: Theme | null) {
+  if (theme) write(KEYS.theme, theme);
+  else forget(KEYS.theme);
+}
+/** How many times "Is ApplyPilot helping you?" was asked here (quick-feedback.ts). */
+export const askedFeedback = () => Number(read<number>(KEYS.askedFeedback)) || 0;
+export const setAskedFeedback = (n: number) => write(KEYS.askedFeedback, n);
+
 /** Jobs the visitor opened (newest last, capped), so the list can mark or hide them. */
 export const getSeen = (): string[] => read<string[]>(KEYS.seen) ?? [];
 export function markSeen(id: string) {
@@ -240,6 +262,10 @@ export const setHiddenJobs = (ids: string[]) => write(KEYS.hiddenJobs, [...new S
 /** Resume check fixes the person skipped (`tipKey`), so the next ones show instead. */
 export const getTipsOff = (): string[] => read<string[]>(KEYS.tipsOff) ?? [];
 export const setTipsOff = (t: string[]) => write(KEYS.tipsOff, [...new Set(t)].slice(-100));
+
+/** "My 5 best jobs today": today's, and the ones already shown on earlier days (five.ts reads it). */
+export const getFive = (): unknown => read(KEYS.five);
+export const saveFive = (k: FiveKept) => write(KEYS.five, k);
 
 /** Kinds of job (roleOf) the visitor doesn't want to see. */
 export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
@@ -285,7 +311,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words', 'tipsOff'].includes(k)) out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words', 'tipsOff', 'askedFeedback', 'five'].includes(k)) out[k] = read(key);
   return out;
 }
 /**
@@ -361,7 +387,7 @@ export function showDue(day: string) {
   if (n) link.insertAdjacentHTML('beforeend', ` <span class="n due">${n}<span class="sr"> to do now</span></span>`);
 }
 
-export function boot(): { base: string; day: string; ext?: string; google?: string; report?: string } {
+export function boot(): { base: string; day: string; ext?: string; google?: string; report?: string; usJobs?: number } {
   // The page's file is the same for everyone; someone with a resume saved here is not asked to add one.
   if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {

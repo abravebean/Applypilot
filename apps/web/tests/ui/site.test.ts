@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const PAGES = ['/', '/job/?id=JOB', '/companies/', '/company/?name=Acme%20Software', '/resume/', '/saved/', '/answers/', '/lab/', '/about/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/es/', '/no-such-page/'];
+const PAGES = ['/', '/job/?id=JOB', '/companies/', '/company/?name=Acme%20Software', '/resume/', '/saved/', '/answers/', '/lab/', '/about/', '/questions/', '/whats-new/', '/why/', '/extension/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/browse/', '/es/', '/no-such-page/'];
 const SCREENS = process.env.UI_SCREENS;
 
 async function firstJobId(): Promise<string> {
@@ -175,7 +175,7 @@ describe('every page', () => {
     expect(await lab.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
     // Search, then quick filters in one row to swipe, and the first job is still on the first screen.
     const tops = await page.locator('.qchip').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(tops.length).toBeGreaterThan(5);
+    expect(tops.length).toBeGreaterThan(3); // five on purpose: the others are in the filter panel
     expect(new Set(tops).size).toBe(1);
     expect(await overflowsX(page)).toBe(false);
     expect((await page.locator('.row-link').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);

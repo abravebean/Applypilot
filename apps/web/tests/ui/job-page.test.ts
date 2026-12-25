@@ -241,7 +241,7 @@ describe('job page', () => {
     // No extension: a short note and a link to what it is; no button.
     expect(await page.locator('[data-ext=off]').isVisible()).toBe(true);
     expect(await page.locator('[data-applypilot-fill]').isVisible()).toBe(false);
-    expect(await page.locator('[data-ext=off] a').getAttribute('href')).toMatch(/\/about\/#extension$/);
+    expect(await page.locator('[data-ext=off] a').getAttribute('href')).toMatch(/\/extension\/$/);
     // The extension's page script arrives after the page drew (it runs when the page is idle).
     await page.evaluate(() => {
       document.documentElement.dataset['applypilotExtension'] = '1';

@@ -81,7 +81,7 @@ describe('jobs site in a browser', () => {
     expect(errors).toEqual([]);
   }, 30_000);
 
-  it('role and city landing pages are static, listed in the home page and link back to the filters', async () => {
+  it('role and city landing pages are static, listed on the browse page and link back to the filters', async () => {
     const res = await fetch(`${base}/jobs/registered-nurse/austin-tx/`);
     expect(res.status).toBe(200);
     const html = await res.text();
@@ -90,7 +90,7 @@ describe('jobs site in a browser', () => {
     expect(html).not.toContain('__pwned=1"');
     const role = await (await fetch(`${base}/jobs/registered-nurse/`)).text();
     expect(role).toContain('href="/jobs/registered-nurse/austin-tx/"');
-    expect(await (await fetch(`${base}/`)).text()).toContain('href="/jobs/registered-nurse/"');
+    expect(await (await fetch(`${base}/browse/`)).text()).toContain('href="/jobs/registered-nurse/"');
   });
 
   it('a page names every script file it starts with, so they load together and not one after another', async () => {
@@ -134,11 +134,11 @@ describe('jobs site in a browser', () => {
     await page.waitForSelector('body[data-ready="1"]');
     await page.waitForLoadState('networkidle');
     expect(served.filter((p) => p === '/data/list.js')).toHaveLength(1);
-    // The page's one inline script, the one its security policy names, asks for it.
+    // Its two inline scripts (light or dark, then the list), both named by its security policy: any other would not run.
     const html = await (await fetch(`${base}/`)).text();
     const inline = [...html.matchAll(/<script>([^<]*)<\/script>/g)].map((m) => m[1]!);
-    expect(inline).toHaveLength(1);
-    expect(html).toContain(`'sha256-${createHash('sha256').update(inline[0]!).digest('base64')}'`);
+    expect(inline).toHaveLength(2);
+    for (const script of inline) expect(html).toContain(`'sha256-${createHash('sha256').update(script).digest('base64')}'`);
     await page.close();
   });
 
