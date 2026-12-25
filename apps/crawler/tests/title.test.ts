@@ -318,3 +318,8 @@ it.each([
   ['Direct Support Professional ()', 'Direct Support Professional'],
   ['Mechanical Engineer (HVAC)', 'Mechanical Engineer (HVAC)'],
 ])('a bracket nobody opened goes: %s', (raw, want) => expect(tidyTitle(raw)).toBe(want));
+
+it('writes a nurse as RN in a title that is otherwise in normal case', () => {
+  expect(tidyTitle('Rn - Infusion Port Room, First Shift')).toBe('RN - Infusion Port Room, First Shift');
+  expect(tidyTitle('Lead Hvac Mechanic')).toBe('Lead HVAC Mechanic');
+});

@@ -541,7 +541,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['engineering', /\bservice engineer\b.*\b(?:CT|MRI|PET|x-?ray|ultrasound|imaging|conveyor)\b/i],
     ['education', /\bstudent support (?:specialist|coordinator|advisor|counselor)\b/i],
   ],
-  engineering: [
+  engineering: [['healthcare', /\belectrophysiology tech\w*/i], 
     ['admin', /^back office technician\b/i],
     ['trades', /\b(?:lawn|turf|mowing|kennel|floor clean|tank cleaning|industrial cleaner)\b.*\btechnician\b|\btechnician\b.*\btank cleaning\b/i],
     ['it', /^(?!.*\b(?:geographic|security)\b).*\b(?:IS (?:support )?technician(?! (?:SMS|LDAR))|information systems (?:architect|engineer|technician)|IS architect|enterprise information systems)\b/i],
@@ -705,7 +705,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['software', /\bchief technology officer\b/i],
     ['operations', /\bchief (?:executive|operating) officer\b/i],
   ],
-  trades: [
+  trades: [['hospitality', /\b(?:conference|banquet) services? (?:supervisor|manager)\b|\bbanquet porter\b/i], 
     ['sales', /\bapartment locator\b|^full-service rental agent\b/i],
     ['support', /\btelephone operator\b|\brental & return agent\b/i],
     ['security', /^SOC operators?\b/],
@@ -815,7 +815,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['software', /\bforward deployed engineer\b/i],
     ['design', /\bvisual display\b/i],
     ['hospitality', /\blocker room\b/i]],
-  security: [
+  security: [['hospitality', /\blife guards?\b/i], 
     ['sales', /\bsales engineer\b/i],
     ['science', /^research technician\b/i],
     ['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
@@ -882,20 +882,24 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', /\baerial application specialist\b/i],
     ['healthcare', /\bprevention specialist\b/i],
   ],
-  other: [
+  other: [['security', /\b(?:ballistic missile|strategic bomber)\b/i], ['healthcare', /\belectrophysiology tech\w*/i], 
     ['healthcare', /^(?:AEMT|ARNP|CADA?C|CMHW|LCDC|LPTA|LVT|QMA|RDA|DON)$/],
     ['hospitality', /^(?:wok|dish|prep|GSA)$/i],
     ['admin', /\bbadging\b/i], ['marketing', /\bamazon\b.*\b(?:manager|director|media|advertising|marketplaces?|catalog)\b|\b(?:manager|director),? (?:.* )?\(?amazon\b/i],
     ['healthcare', /\bcoding integrity\b/i], ['sales', /\bsls rep\b/i],
     ['hospitality', HAIR],
-    ['security', /\bM?SOC (?:[Ss]upervisor|[Ll]eader|[Mm]anager)\b/],
+    ['hospitality', /\blife guards?\b/i], ['security', /\bM?SOC (?:[Ss]upervisor|[Ll]eader|[Mm]anager)\b/],
     ['legal', MONEY_CRIME],
     ['trades', /\b(?:build|integration|prefabrication|fabrication) (?:supervisor|foreman)\b|\bprefabrication manager\b/i],
     ['healthcare', /^\W*elder (?:associate|assistant|care)\b/i],
   ],
 };
 
-export function fieldOf(raw: string): Field {
+/** What the job gives or asks for, which is not what it is: "Warehouse Associate $17 Hourly plus Benefits", "Sales Representative - Must Have Security Systems Experience". */
+const GIVES_OR_ASKS = /(?:\bplus|\bwith|\bw\/|\bgreat|\bexcellent|\bfull|\bno|\beligible for|\+|\*|\bsalary and) ?benefits\b(?! (?:admin|analyst|coord|manager|special))|\s*[-–,(] ?must[- ]haves?\b.*$|\s*\([^()]*\b(?:experience|exp\.?|licen[sc]e|degree|clearance|fluency) (?:required|preferred|needed|a plus|a must)\)|\s+[-–] [^-–()]*\bexperience (?:required|preferred|needed|a plus|a must)$/gi;
+
+export function fieldOf(written: string): Field {
+  const raw = written.replace(GIVES_OR_ASKS, '').trim() || written;
   const first = fieldRead(raw);
   const field = SECOND_LOOK[first]?.find(([, re]) => re.test(raw))?.[0] ?? first;
   return field === 'engineering' || field === 'other' ? (TECHNICIANS.find(([, re]) => re.test(raw))?.[0] ?? field) : field;

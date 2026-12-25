@@ -202,6 +202,7 @@ describe('a board named for its page, not its employer', () => {
     ['Ray Graham Association Current Openings', '', 'Ray Graham Association'],
     ['Vermont Law and Graduate School - Staff Openings', '', 'Vermont Law and Graduate School'],
     ['HMC Hospitality Group (all postings)', '', 'HMC Hospitality Group'],
+    ['3 Day Blinds (Sales Support)', '', '3 Day Blinds'], ['Omnicell (temp)', '', 'Omnicell'], ['The Helper Bees Inc (Assessor Roles)', '', 'The Helper Bees Inc'], ['Friendly Chevrolet (TX)', '', 'Friendly Chevrolet'], ['Kids in Need of Defense (KIND)', '', 'Kids in Need of Defense (KIND)'],
     ['All JOB Postings', 'ff517f63-c379-48fb-acc8-8d66e8d5b076', 'Louisiana Cat'],
     ['Become A Part of our Team!!', 'd6628b21-949b-4400-a3d0-c9082bbf3eb1', 'The Only Facial'],
     ['Glimp Se', 'glimp-se', 'Glimpse'],
