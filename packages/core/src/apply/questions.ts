@@ -264,7 +264,8 @@ export function yearsTopic(label: string): string {
   const l = label.toLowerCase().replace(/[?*:.]/g, ' ').replace(/\s+/g, ' ').trim();
   // "How many years of Java do you have?", "How many years have you managed people?": not about experience in general.
   if (!/\bexperience\b/.test(l)) return l.replace(/^.*?\byears?\b\s*/, '') || 'something other than experience';
-  const after = l.match(/experience (?:do you have )?(?:with|in|using|doing|working with|as an?) (.+)$/)?.[1] ?? '';
+  // "…do you have practicing family law": any kind of work named by what is done counts too.
+  const after = l.match(/experience (?:do you have |have you had |you have )?(?:with|in|using|doing|working (?:with|in|as|for|on)|as an?|(?=(?!working|including|during)[a-z]+ing )) ?(.+)$/)?.[1] ?? '';
   const before = l.match(/years of (.+?) experience/)?.[1] ?? '';
   const words = `${before} ${after}`.split(' ').filter((w) => w && !GENERIC_YEARS.has(w));
   return words.join(' ');
@@ -399,8 +400,12 @@ const RULES: Rule[] = [
   {
     // "First and last name" in one box, before the rules for either name alone.
     key: 'full_name',
-    test: /\bfirst (name )?(and|&|\+|\/) (legal )?last\b/i,
-    answer: (f, c) => text(`${c.config.profile.contact.legal_first_name} ${c.config.profile.contact.legal_last_name}`, 'full_name', f),
+    test: /\bfirst (name )?(and|&|\+|\/) (legal )?last\b|^\W*((first|given) )?names? ?(and|&|\+|\/|,) ?(your )?(last name|surname|family name)\b|^\W*(last|family)( name)? ?(and|&|\/|,) ?(first|given)\b|^\W*surname ?(and|&|\/|,) ?((first|given) )?name\b/i,
+    answer: (f, c) => {
+      const { legal_first_name: first, legal_last_name: last } = c.config.profile.contact;
+      const lastFirst = /^\W*(last|family|surname)\b/i.test(f.label);
+      return text(lastFirst ? `${last}${/^[^,]*,/.test(f.label) ? ',' : ''} ${first}` : `${first} ${last}`, 'full_name', f);
+    },
   },
   { key: 'first_name', test: /first name|given name|legal first/i, answer: (f, c) => text(c.config.profile.contact.legal_first_name, 'first_name', f) },
   { key: 'last_name', test: /last name|surname|family name|legal last/i, answer: (f, c) => text(c.config.profile.contact.legal_last_name, 'last_name', f) },
@@ -490,11 +495,14 @@ const RULES: Rule[] = [
   {
     key: 'current_company',
     test: /^(?!.*\bwhy\b)(.*((current|present|most recent)( or (most recent|previous|last|former))? (company|employer)|present employer))/i,
-    answer: (f, c) => text(latestRole(c, f.label)?.company, 'current_company', f),
+    answer: (f, c) => {
+      const role = latestRole(c, f.label);
+      return text(role && /\btitle\b/i.test(f.label) ? `${role.company}, ${role.title}` : role?.company, 'current_company', f);
+    },
   },
   {
     key: 'current_title',
-    test: /^(?!.*\bwhy\b)(.*((current|most recent)( or (most recent|previous|last|former))? (job )?title|current (role|position)))/i,
+    test: /^(?!.*\b(why|notice)\b)(.*((current|most recent)( or (most recent|previous|last|former))? (job )?title|current (role|position)))/i,
     answer: (f, c) => text(latestRole(c, f.label)?.title, 'current_title', f),
   },
   // screening: sponsorship before authorization ("authorized ... without sponsorship")
@@ -770,10 +778,11 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
   website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
   // They were asked about their job, not for its name.
-  current_company: /\b(dates?|end(ed|ing)?|second|address|phone|location|city|leav\w*|left|reason|like|say|contact|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
-  current_title: /\b(dates?|end(ed|ing)?|second|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
+  current_company: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how long|address|phone|location|city|leav\w*|left|reason|like|say|contact|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
+  current_title: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how (long|many|much)|years?|months?|since|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
   // answers.yaml covers the US only.
-  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?work authori|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
+  // "Are you based in Atlanta and authorized to work there?" asks where they live as well.
+  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(are|do) you (currently |presently |now )?(physically )?(based|located|live|living|reside|residing) (in|near|within|around)\\b(?! (the )?(us|usa|u\\.s\\.?(a\\.?)?|united states)\\b)|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?work authori|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
   work_without_sponsorship: OTHER_COUNTRY,
   sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,

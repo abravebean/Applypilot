@@ -183,6 +183,8 @@ export function answeredByPerson(field: ScannedField, els = inputsOf(field)): bo
 
 /** The label of each file box Fill gave a file to, with the file: some pages swap the box and show the name elsewhere. */
 const attachedTo = new Map<string, string>();
+/** Sliders Fill has set. */
+const moved = new WeakSet<Element>();
 /** A file's name shown by this file box, not by another one (the resume's name says nothing of the cover letter's box). */
 function namedBeside(el: Element, name: string): boolean {
   for (let box = el.parentElement; box && box.querySelectorAll('input[type="file"]').length <= 1; box = box.parentElement) {
@@ -207,6 +209,8 @@ export function hasAnswer(field: ScannedField, files: FillInput['files']): boole
     const first = el.selectedOptions[0];
     return el.selectedIndex > 0 || (!!first && first.value !== '' && first.text.trim() !== '' && !PLACEHOLDER_OPTION.test(first.text.trim()) && !/^no answer$/i.test(first.text.trim()));
   }
+  // A slider always has a value: only one that was moved is an answer (Teamtailor).
+  if (el.type === 'range') return touched.has(el) || moved.has(el);
   if (els.some((e) => e instanceof HTMLButtonElement || e.type === 'radio' || e.type === 'checkbox')) return els.some((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
   return el.value.trim() !== '';
 }
@@ -254,6 +258,7 @@ export async function answerFor({ field, els }: Suggested, value: string): Promi
 export function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string): void {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
+  if (el.type === 'range') moved.add(el);
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
@@ -853,11 +858,14 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     }
   };
   for (const field of fields) await answerOne(field);
+  const given = new Set(fields.filter((f) => f.type === 'file' && attachedTo.has(f.label)).map((f) => f.label));
   // Questions an answer brought onto the page ("School name" under a degree): theirs to get an answer too.
   for (let round = 0; round < 3; round++) {
     const more = newQuestions(all, input).filter((f) => {
       const el = inputsOf(f)[0];
-      return el && !el.closest(SIGNED_ON) && !el.closest(PAST) && !aboutSomeoneElse(el) && !hasAnswer(f, input.files);
+      return el && !el.closest(SIGNED_ON) && !el.closest(PAST) && !aboutSomeoneElse(el) && !hasAnswer(f, input.files)
+        // An upload tool puts a new, empty box in place of the one that got the file (Teamtailor): once is enough.
+        && !(f.type === 'file' && given.has(f.label));
     });
     if (!more.length) break;
     all.push(...more);
