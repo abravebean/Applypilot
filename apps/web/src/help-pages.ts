@@ -19,7 +19,7 @@ export const questions = ({ base, maxAgeDays }: HelpContext): Array<{ group: str
     items: [
       { id: 'free', q: 'Is it really free?', a: 'Yes. No account, no ads and no paid plan.' },
       { id: 'apply', q: 'Do you apply for me?', a: 'No. You apply on the company’s own site. We get your resume, cover letter and answers ready, and you check them.' },
-      { id: 'phone', q: 'Does it work on a phone?', a: `Yes. You can also <a href="${base}phone/">make a bookmark</a> that fills job forms on your phone.` },
+      { id: 'phone', q: 'Does it work on a phone?', a: `Yes. You can also <a href="${base}phone/">make a bookmark</a> that fills job forms on your phone, or <a href="${base}app/">add the site to your home screen</a>.` },
       { id: 'spanish', q: '¿Hay una página en español?', a: `<span lang="es">Sí. <a href="${base}es/">Busca trabajo en español</a>. Casi todos los anuncios están en inglés.</span>` },
       { id: 'money', q: 'How do you make money?', a: 'We don’t. There are no ads and nothing is sold.' },
     ],
