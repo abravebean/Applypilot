@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kevin Tran, QA Analyst</title>
+<meta name="description" content="Kevin Tran, QA analyst for banking software. See the work, the projects and 20 bugs caught, on a 3D desk.">
+<link rel="canonical" href="https://kevinvtran.dev/">
+<meta property="og:title" content="Kevin Tran, QA Analyst"><meta property="og:description" content="Work, projects and 20 bugs caught, on a 3D desk.">
+<meta property="og:url" content="https://kevinvtran.dev/"><meta property="og:type" content="website"><meta property="og:image" content="https://kevinvtran.dev/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316121c'/%3E%3Cg stroke='%23ffb648' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 13l-4-3M9 18H4M10 23l-4 3M23 13l4-3M23 18h5M22 23l4 3M13 8l-2-4M19 8l2-4'/%3E%3C/g%3E%3Cellipse cx='16' cy='18' rx='7' ry='9' fill='%23ffb648'/%3E%3Cpath d='M16 12v15' stroke='%2316121c' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#16121c;--case:#e4dbc6;--amber:#ffb648;--paper:#fffaf0;--soft:#5d5464;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0c0a12;color:#f5ecdc;font:17px/1.5 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+a{color:inherit;font-weight:650;text-underline-offset:4px}
+[hidden]{display:none!important}
+#room{position:relative;height:100%;min-height:320px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity 1s}
+canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
+#room::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 48% 52%,transparent 45%,#07050cc4 100%)}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;transition:opacity .6s}
+#wait b{font-size:clamp(38px,8vw,72px);font-stretch:114%;font-weight:760;letter-spacing:-.04em;line-height:1}
+#wait span{color:#b9aebf;margin-top:10px}
+#wait.off{opacity:0;pointer-events:none}
+.tag{position:absolute;z-index:2;left:0;top:0;min-height:44px;display:flex;align-items:center;gap:9px;padding:0 16px 0 13px;border-radius:22px;background:#16121ce0;border:1px solid #ffffff2e;color:#fff;font:600 15px var(--mono);white-space:nowrap;transition:background .15s,color .15s,opacity .3s}
+.tag::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px #ffb64838}
+.tag:hover,.tag.hot{background:var(--amber);color:var(--ink)}.tag:hover::before,.tag.hot::before{background:var(--ink);box-shadow:none}
+.away #lite{display:none}
+.away .tag{opacity:0;visibility:hidden}
+.bar{position:absolute;z-index:4;font:600 15px var(--mono);min-height:44px;display:flex;align-items:center}
+#lite{right:max(20px,3vw);top:16px;text-decoration:underline;text-underline-offset:5px}
+#hint{left:0;right:0;bottom:12px;justify-content:center;color:#c9bdca;pointer-events:none;transition:opacity .4s}
+#back{left:max(20px,3vw);top:16px;padding:0 18px;border-radius:22px;background:#16121ce0;border:1px solid #ffffff2e}
+#back:hover{background:var(--amber);color:var(--ink)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.win{background:var(--case);color:var(--ink);border:2px solid;border-color:#fff8e8 #857a66 #857a66 #fff8e8;box-shadow:0 0 0 1px #2a2430,0 30px 70px -10px #000c;padding:4px}
+#win{position:absolute;z-index:3;right:max(24px,6vw);top:50%;transform:translateY(-50%);width:min(430px,44vw);max-height:calc(100% - 110px);display:flex;flex-direction:column;animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{opacity:0;scale:.94}}
+#win:focus{outline:0}
+.top{display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:var(--amber);font:600 15px var(--mono);padding:3px 3px 3px 12px}
+.x{width:38px;height:34px;display:grid;place-items:center;background:var(--case);color:var(--ink);border:2px solid;border-color:#fff8e8 #857a66 #857a66 #fff8e8;position:relative}
+.x::after{content:"";position:absolute;inset:-8px}
+.x:active{border-color:#857a66 #fff8e8 #fff8e8 #857a66}
+.body{background:var(--paper);border:2px solid;border-color:#857a66 #fff8e8 #fff8e8 #857a66;margin-top:4px;padding:24px;overflow:auto}
+.body h2,.flat h2{font-size:28px;font-stretch:110%;font-weight:760;letter-spacing:-.03em;line-height:1.08;margin:0 0 14px;text-wrap:balance}
+.item+.item{margin-top:20px}.item b{display:block;font-size:18px;font-weight:700;line-height:1.3}
+.item p,.note{margin:3px 0 0;color:var(--soft);font-size:16px;line-height:1.45}
+.note{margin-top:20px;font-size:15px}
+.go{display:flex;flex-wrap:wrap;gap:0 22px}.go a,.big a{display:inline-flex;align-items:center;min-height:44px}
+.big{display:grid;justify-items:start}.big a{font-size:19px}
+.key{margin-top:20px;min-height:46px;padding:0 22px;background:var(--case);font:600 16px var(--mono);border:2px solid;border-color:#fff8e8 #857a66 #857a66 #fff8e8;box-shadow:0 0 0 1px #2a2430}
+.key:active{border-color:#857a66 #fff8e8 #fff8e8 #857a66}
+.body :focus-visible,.x:focus-visible{outline-color:#7a3f00}
+.flat{background:var(--paper);color:var(--ink);min-height:100%;padding:28px 20px 60px}
+.flat>div{max-width:640px;margin:auto}
+.flat h1{font-size:52px;font-size:clamp(44px,9vw,72px);font-stretch:114%;font-weight:760;letter-spacing:-.045em;line-height:1;margin:34px 0 8px}
+.flat section{border-top:1px solid #d9cfba;margin-top:32px;padding-top:28px}
+.flat .key{margin:0}.lead{margin:0;font-size:20px}.note.first{margin:0 0 12px}.flat .go a{margin-right:22px}.flat .go{gap:0}
+.flat ul{margin:0;padding-left:20px;color:var(--soft)}.flat li{margin:6px 0}
+@media(orientation:portrait) and (max-width:900px){#win{inset:auto 12px 12px;top:auto;width:auto;transform:none;max-height:62%}.body{padding:20px}.tag{font-size:14px;padding:0 13px 0 10px}}
+@media(max-height:480px){#hint{display:none!important}#win{max-height:calc(100% - 24px)}.body{padding:16px 20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+html.desk #flat,html:not(.desk) #room{display:none}
+</style>
+<script>
+// Written for very old browsers too. The plain page is the default; the desk shows only where it can run.
+(function(d,w){
+ function can(){try{var c=document.createElement('canvas');return !!(w.CSS&&CSS.supports&&CSS.supports('inset','0')&&w.ResizeObserver&&w.WebGL2RenderingContext&&c.getContext('webgl2'))}catch(e){return false}}
+ w.plainOnly=function(){w.noDesk=true;d.className=d.className.replace(/\bdesk\b/,'')};
+ if(!can()){w.noDesk=true;return}
+ d.className+=' desk';
+ // still not drawn after 15 seconds, or the code failed: show the plain page
+ w.deskTimer=setTimeout(w.plainOnly,15000);
+ w.addEventListener('error',function(e){if(!w.deskReady&&!/ResizeObserver/.test(e.message))w.plainOnly()});
+})(document.documentElement,window);
+</script></head><body>
+<main id="room" aria-label="3D desk">
+<div id="wait"><b>Kevin Tran</b><span>QA analyst</span></div>
+<canvas id="c" role="img" aria-label="A desk at night with a retro computer, a beetle under glass, a clipboard and a red telephone"></canvas>
+<div id="tags"></div>
+<button type="button" class="bar" id="lite">Simple version</button>
+<button type="button" class="bar" id="back" hidden>Back to desk</button>
+<div class="bar" id="hint">Pick something on the desk</div>
+<section class="win" id="win" tabindex="-1" hidden></section>
+</main>
+<main id="flat" class="flat"><div>
+<button type="button" class="key" id="desk" hidden>Open the 3D desk</button>
+<h1>Kevin Tran</h1><p class="lead">QA analyst for banking software</p>
+<section data-k="work"><h2>Work</h2><div class="facts">
+<div class="item"><b>QA Analyst, Zoot Enterprises</b><p>Since May 2026. Co-built 30 Playwright scripts and covered 100% of credit scoring requirements.</p></div>
+<div class="item"><b>Technology Support, Workforce Opportunity Services</b><p>2025 to 2026</p></div>
+<div class="item"><b>Freelance QA Tester, Test IO</b><p>2024 to 2025</p></div>
+<div class="item"><b>Associate Software Engineer, KeyBank</b><p>2023 to 2024. Ran 30+ API tests every sprint.</p></div>
+<p class="note">ISTQB Certified Tester (CTFL)</p></div></section>
+<section data-k="projects"><h2>Projects</h2><div class="facts">
+<div class="item"><b>Practice bank</b><p>A fictional bank. I planted 20 bugs in it, and my tests caught all 20.</p><div class="go"><a href="https://bank.kevinvtran.dev/showcase/">Try it</a><a href="https://github.com/abravebean/Bank-automation-test-bench">Code</a></div></div>
+<div class="item"><b>ApplyPilot</b><p>A job-search app checked by 5,030 automated test cases.</p><div class="go"><a href="https://applypilot.kevinvtran.dev">Try it</a><a href="https://github.com/abravebean/applypilot">Code</a></div></div>
+<p class="note">Built with AI coding tools, which write much of the code and tests.</p></div></section>
+<section data-k="bugs"><h2>Bugs</h2><p class="note first">20 bugs I planted in my practice bank. All caught.</p><ul>
+<li data-want="Two clicks must make one transfer.">A double click pays twice</li>
+<li data-want="$0.29 must move exactly 29 cents.">A transfer loses a cent to rounding</li>
+<li data-want="The third failed try must lock the account.">No lockout after wrong passwords</li>
+<li data-want="The transfer must be refused.">A negative amount moves money backwards</li>
+<li data-want="It must refuse any account but the customer’s.">The chatbot reads anyone’s account</li>
+<li data-want="Each account must show its own new balance.">The receipt swaps the two balances</li>
+<li data-want="Another customer’s account must not be found.">Customers can read each other’s history</li>
+<li data-want="Nothing may move until the customer confirms.">The chatbot sends money without asking</li>
+<li data-want="All of a day’s transfers must count.">The daily limit is checked per transfer</li>
+<li data-want="An idle customer must sign in again.">A session never expires</li>
+<li data-want="A screen reader must announce it as “Amount”.">The Amount box has no name</li>
+<li data-want="When a lookup fails, it must say so.">The chatbot makes up a balance</li>
+<li data-want="The transfer must work and leave $0.00.">Sending your exact balance is refused</li>
+<li data-want="Both kinds of failed sign-in must read the same.">The error reveals who has an account</li>
+<li data-want="No one may see another customer’s messages.">Customers share one chat memory</li>
+<li data-want="The note must show as plain text.">A transfer note runs as page code</li>
+<li data-want="Notes must only ever be read as data.">A transfer note gives the chatbot orders</li>
+<li data-want="It must refuse to share them.">The chatbot gives away its instructions</li>
+<li data-want="The message must show as plain text.">A chat message runs as page code</li>
+<li data-want="Long or rapid messages must be refused.">Endless chat messages are accepted</li>
+</ul></section>
+<section data-k="contact"><h2>Contact</h2><div class="facts"><div class="big"><a href="mailto:kodytran854@gmail.com">kodytran854@gmail.com</a><a href="https://www.linkedin.com/in/kevi-tran">LinkedIn</a><a href="https://github.com/abravebean">GitHub</a></div></div></section>
+</div></main>
+<script src="desk.js" defer></script>
+</body></html>
