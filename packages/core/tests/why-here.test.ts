@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TailoredResume } from '../src/tailoring/types.ts';
-import { writeWhyHere, writeWhyHereLengths } from '../src/tailoring/why-here.ts';
+import { proofFor, writeWhyHere, writeWhyHereLengths } from '../src/tailoring/why-here.ts';
 
 const role = (title: string, company: string, ...lines: string[]) => ({
   id: company,
@@ -108,5 +108,19 @@ describe('writeWhyHere', () => {
     ['QA TESTER NEEDED NOW 2026', 'this role'],
   ])('names "%s" as %s', (title, said) => {
     expect(writeWhyHere(resume, { company: 'Acme', title, description: 'Requirements\n- Playwright' })).toContain(`because ${said} calls for Playwright`);
+  });
+});
+
+describe('one line for a recruiter', () => {
+  it('is the resume line that shows the most the posting asks for', () => {
+    expect(proofFor(resume, { title: 'QA Engineer', company: 'Acme', description: 'Requirements:\n- SQL\n- Jira' })).toBe('At Northwind Bank, I wrote SQL queries to check nightly data loads and logged defects in Jira.');
+  });
+  it('is the same job held before when no line shows it, and nothing when the work is different', () => {
+    expect(proofFor(resume, { title: 'Senior QA Analyst', company: 'Acme', description: '' })).toBe('My background: QA Analyst at Northwind Bank.');
+    expect(proofFor(resume, { title: 'Pastry Chef', company: 'Acme', description: 'Requirements:\n- Bake bread' })).toBeNull();
+  });
+  it('never claims a skill the line says the person lacks', () => {
+    const none = { experience: [{ title: 'Clerk', company: 'Shop', bullets: [{ text: 'Worked beside analysts who wrote SQL queries for the owner' }] }], projects: [] };
+    expect(proofFor(none, { title: 'Data Analyst', company: 'Acme', description: 'Requirements:\n- SQL' })).toBeNull();
   });
 });

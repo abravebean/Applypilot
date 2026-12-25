@@ -1281,3 +1281,15 @@ body:not(.simple) .not-sure { display: none; }
   .g-close, .linkish.x { min-width: 40px; min-height: 40px; text-align: center; }
   #searches .qchip { min-height: 40px; }
 }
+
+/* Is this pay fair? Beside the pay, in words; the color only repeats them. */
+.job-summary a.pay-check { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; background: var(--surface); color: var(--ink); }
+.job-summary a.pay-check.more { background: var(--ok-soft); color: var(--ok); }
+.job-summary a.pay-check.less { background: var(--warn-soft); color: var(--warn); }
+
+/* A job word that explains itself when tapped. */
+.word { all: unset; display: inline; cursor: pointer; text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.word:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.word-means { display: block; margin: 6px 0 8px; padding: 8px 12px; border-left: 3px solid var(--accent); border-radius: 6px; background: var(--accent-soft); color: var(--ink); font-size: 14px; }
+.word-hint { margin: 0 0 8px; }
+.refer .lengths { margin-top: 10px; }
