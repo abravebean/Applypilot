@@ -14,11 +14,19 @@ export interface EmployerSite {
   job: RegExp;
   /** Brands with openings here: a job is listed under the first one its posting names. */
   brands?: readonly string[];
+  /** Milliseconds between its pages, when it needs a slower pace than one a second. */
+  everyMs?: number;
 }
 
 export const EMPLOYER_SITES: Readonly<Record<string, EmployerSite>> = {
   // Hair.
-  'jobs.sportclips.com': { name: 'Sport Clips', sitemap: 'https://jobs.sportclips.com/feeds/xml-sitemap', job: /\/jobs\/details\/.+\/(\d+)$/ },
+  'jobs.sportclips.com': {
+    name: 'Sport Clips',
+    sitemap: 'https://jobs.sportclips.com/feeds/xml-sitemap',
+    job: /\/jobs\/details\/.+\/(\d+)$/,
+    // At one page a second it answers about 36 a minute and sends the rest empty, with status 200.
+    everyMs: 2000,
+  },
   'careers.regiscorp.com': {
     name: 'Regis',
     sitemap: 'https://careers.regiscorp.com/sitemap.xml',
