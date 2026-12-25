@@ -690,6 +690,8 @@ ${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ...(sub ? [['Cha
       }),
     );
   }
+}
+
 // Every popular search on one page: the way in for search engines, and for people who would rather tap than type.
 {
   const link = (l: (typeof pages)[number]) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))} <span class="n">${fmt(l.jobs.length)}</span></a>`;
