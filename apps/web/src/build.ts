@@ -145,7 +145,7 @@ lap('reading each posting');
 const postingOf = new Map(postings.map((j) => [j.id, j]));
 const textOf = (id: string) => postingOf.get(id)!.description;
 const boardOf = (id: string) => postingOf.get(id)!.board;
-const twice = new Set([...sameRows(asShown, textOf, boardOf), ...repostedElsewhere(asShown)]);
+const twice = new Set([...sameRows(asShown, textOf, boardOf), ...repostedElsewhere(asShown, textOf)]);
 for (const id of brandCopies(asShown.filter((j) => !twice.has(j.id)), textOf, boardOf)) twice.add(id);
 lap('repeated rows');
 const indexed = postings.filter((j) => !twice.has(j.id));

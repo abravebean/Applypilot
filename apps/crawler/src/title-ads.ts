@@ -72,8 +72,11 @@ const HIRING = /^(?:hiring\s+(?:for\s+)?(?:an?\s+|\d{1,3}\s+)?(?!manager|events?
 /** "SQL Developer (Remote Opportunity)", "Oral Surgeon Opening", "Medical Assistant Float (Seasonal Position)": the word adds nothing. */
 const NOTHING_MORE = /(?<=\(\s*(?:fully )?(?:remote|seasonal|hybrid|temporary|part[- ]time|full[- ]time|casual|per diem|bilingual|after-school|on-?site)(?: (?:remote|seasonal|telehealth))?) (?:opportunity|position)(?=\s*\))|(?<=(?:\p{L}{2}(?:er|or|ist|ian|ant)|nurse|aide|surgeon|clerk|cook)s?) (?:job )?(?:positions?|openings?)\W*$/giu;
 
+/** "Roofing Sales Consultant | Six-Figure Income (Hunters and Closers Wanted)", "Roofing Pro - We Train You - Six-Figure Income Potential". */
+const SIX_FIGURES = /(?<=\p{L}{3})\s*[-–—|(]\s*(?:(?:we train you|no experience (?:needed|required))\s*[-–—|]\s*)?six[- ]figure\b.*$/iu;
+
 export function withoutAds(title: string): string {
-  const quiet = withoutNoise(title).replace(NOTHING_MORE, '');
+  const quiet = withoutNoise(title.replace(SIX_FIGURES, '')).replace(NOTHING_MORE, '');
   // "Dishwasher!", "Caregivers! East Pasco"; a brand keeps its own: "MONOPOLY GO!"
   if (/\b(?:go|yahoo|jeopardy)!/i.test(quiet)) return quiet;
   const calm = quiet.replace(/\s*!+(?=\s*(?:$|[-–—|(,&+)]))/g, '').replace(/(?<=\p{L})!+\s+(?=\p{Lu})/gu, ' - ');

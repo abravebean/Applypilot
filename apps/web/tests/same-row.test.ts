@@ -56,7 +56,26 @@ describe('a copy of an employer\u2019s own posting on a job site that hides its 
       job('no-pay', { company: 'Jobsite', title: 'Business Systems Analyst III', pay: null, flags: FLAG.unnamed }),
       job('named', { company: 'Beta', title: 'Business Systems Analyst III', pay: range }),
     ];
-    expect([...repostedElsewhere(jobs)]).toEqual(['copy']);
+    expect([...repostedElsewhere(jobs, () => '')]).toEqual(['copy']);
+  });
+  // Eighty made-up words a posting: `from` says where in the list they start, so two texts share as many as wanted.
+  const text = (from: number, n = 80) => Array.from({ length: n }, (_, i) => `duty${String.fromCharCode(97 + ((from + i) % 26))}${String.fromCharCode(97 + Math.floor((from + i) / 26))}x`).join(' ');
+  const others = Array.from({ length: 40 }, (_, i) => job(`z${i}`, { company: `Other ${i}`, title: `Clerk ${i}` }));
+  const out = (jobs: ReturnType<typeof job>[], texts: Record<string, string>) => [...repostedElsewhere([...jobs, ...others], (id) => texts[id] ?? `${text(600)} ${id}`)];
+  const remote = { workplace: 'remote' as const, location: 'Remote (United States)', pay: null, title: 'Director, Content Licensing' };
+  it('goes when much of the employer\u2019s text is in it, in other words', () => {
+    expect(out([job('own', { ...remote, company: 'Acme' }), job('copy', { ...remote, company: 'Jobsite', flags: FLAG.unnamed })], { own: text(0), copy: text(30) })).toEqual(['copy']);
+  });
+  it('stays when little is alike, when two employers fit as well, when the title differs or when the job is in another town', () => {
+    const copy = job('copy', { ...remote, company: 'Jobsite', flags: FLAG.unnamed });
+    expect(out([job('own', { ...remote, company: 'Acme' }), copy], { own: text(0), copy: text(60) })).toEqual([]);
+    expect(out([job('own', { ...remote, company: 'Acme' }), job('two', { ...remote, company: 'Beta' }), copy], { own: text(0), two: text(1), copy: text(30) })).toEqual([]);
+    expect(out([job('own', { ...remote, company: 'Acme', title: 'Director, Sales' }), copy], { own: text(0), copy: text(0) })).toEqual([]);
+    expect(out([job('own', { company: 'Acme', location: 'Reno, NV', title: remote.title, pay: null, workplace: 'onsite' }), job('copy', { company: 'Jobsite', location: 'Austin, TX', title: remote.title, pay: null, workplace: 'onsite', flags: FLAG.unnamed })], { own: text(0), copy: text(0) })).toEqual([]);
+  });
+  it('one remote job repeated under several cities by the job site is one row', () => {
+    const at = (id: string, location: string) => job(id, { ...remote, company: 'Jobsite', location, flags: FLAG.unnamed });
+    expect(out([at('a', 'Atlanta, GA'), at('b', 'New York, NY'), at('c', 'Remote (United States)')], { a: text(0), b: text(4), c: text(300) })).toEqual(['b']);
   });
 });
 

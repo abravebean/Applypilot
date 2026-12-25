@@ -128,9 +128,22 @@ export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'descr
 }
 /** "Licensed Clinical Social Worker in Okinawa, Japan", listed in the recruiter's own Seattle. */
 export const workAbroad = (title: string): boolean => {
-  const country = /\bin (?:\p{Lu}[\p{L}.' ]+, )?(\p{Lu}[\p{L} ]+)$/u.exec(title)?.[1];
-  return country !== undefined && !namesUs(title) && /^(?:japan|germany|italy|spain|korea|south korea|united kingdom|england|france|mexico|canada|india|china|philippines|australia|brazil|poland|portugal|ireland)$/i.test(country);
+  if (namesUs(title)) return false;
+  if (IN_COUNTRY.test(title)) return true;
+  if (STATE.test(title) || /\b(?:US|U\.S\.|Alaska|Hawaii|Guam|Puerto Rico)\b/.test(title)) return false;
+  return OVERSEAS.test(title) || DONE_AT.test(title) || TOWN_AND_COUNTRY.test(title) || OWN_PIECE.test(title);
 };
+const COUNTRY =
+  '(?:japan|germany|italy|spain|(?:south |republic of )?korea|united kingdom|england|france|mexico|canada|india|china|philippines|australia|brazil|poland|portugal|ireland|egypt|djibouti|bahrain|kuwait|qatar|saudi arabia|united arab emirates|iraq|israel|greece|romania|belgium|netherlands|norway|singapore|thailand|kenya|honduras|greenland)';
+const IN_COUNTRY = new RegExp(`\\bin (?:\\p{Lu}[\\p{L}.' ]+, )?${COUNTRY}$`, 'iu');
+/** "Generator Technician (Overseas)", "Project Manager II (OCONUS)": military words for a base outside the country. */
+const OVERSEAS = /\((?:overseas|oconus)\b[^()]*\)|[-–—,]\s*(?:overseas|oconus)\s*$/i;
+/** "Pharmacy Technician On Site Okinawa, Japan", "(Position Located at Kunsan Air Base, Republic of Korea)", "(Relocation to Djibouti)": listed in the recruiter's own town. */
+const DONE_AT = new RegExp(`\\b(?:on[- ]?site|located(?: on-?site)? (?:at|in)|relocation to)\\b.*[\\s,]${COUNTRY}\\s*\\)?\\s*$`, 'i');
+/** "Registered Nurse - Kadena, Japan - DHA Contract", "Port Engineer (Alexandria, Egypt)". */
+const TOWN_AND_COUNTRY = new RegExp(`[-–—|(]\\s*[\\p{L}.' ]+, ${COUNTRY}\\s*(?:\\)|\\s[-–—|]\\s)`, 'iu');
+/** "Clinical Psychologist - Japan - DHA Contract", "Mobile Engineer | Canada | Remote". */
+const OWN_PIECE = new RegExp(`\\s[-–—|]\\s*${COUNTRY}\\s*[-–—|]\\s`, 'i');
 /** Large cities abroad with no namesake a US job would mean. */
 const CITY_ABROAD =
   's[aã]o paulo|singapore|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|gurugram|noida|tel aviv|dubai|abu dhabi|riyadh|barcelona|stockholm|z[uü]rich|seoul|tokyo|osaka|mexico city|bogot[aá]|buenos aires|manila|cebu|nairobi|toronto|montr[eé]al|calgary|sydney|brisbane|auckland|munich|frankfurt|hamburg|antwerp|brussels|copenhagen|helsinki|prague|budapest|bucharest|kuala lumpur|jakarta|bangkok|hanoi|shanghai|beijing|shenzhen|hong kong|taipei|istanbul|greater london|london metro';

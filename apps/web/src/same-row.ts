@@ -108,14 +108,73 @@ export function brandCopies(jobs: readonly Job[], textOf: (id: string) => string
   return out;
 }
 
+/** Words that tell one job's text from another's: a reworded copy keeps its tools, numbers and duties. */
+const tellingWords = (text: string): Set<string> => new Set(text.toLowerCase().match(/[a-z][a-z0-9+#.-]{3,}[a-z0-9]|\d[\d,.]*\d/g) ?? []);
+/** How much of the copy's own words the employer's text has, rare words counting more. Unrelated jobs score under 0.2, copies 0.4 to 0.8. */
+const COPY_AT = 0.42;
+const CLEARLY = 0.1;
+const SAMPLE = 8000;
+
 /**
- * Job sites repost an employer's opening without its name ("listed on behalf of a partner company"). When the employer's
- * own posting is here too, with the same title and the same pay range, the copy goes: applying directly is better.
+ * Job sites repost an employer's opening without its name ("listed on behalf of a partner company"), often in other words. When
+ * the employer's own posting is here too, with the same title and either the same pay range or much the same words, the
+ * copy goes: applying directly is better. So do a site's own repeats of one remote job under several cities.
  */
-export function repostedElsewhere(jobs: readonly Job[]): Set<string> {
-  const keyOf = (j: Job) => (j.pay && j.pay.min !== j.pay.max ? `${normalizeTitle(j.title)}|${j.pay.period}|${j.pay.min}|${j.pay.max}` : '');
+export function repostedElsewhere(jobs: readonly Job[], textOf: (id: string) => string): Set<string> {
+  const out = new Set<string>();
   const unnamed = (j: Job) => ((j.flags ?? 0) & FLAG.unnamed) !== 0;
-  const direct = new Set(jobs.filter((j) => !unnamed(j)).map(keyOf));
-  direct.delete('');
-  return new Set(jobs.filter((j) => unnamed(j) && direct.has(keyOf(j))).map((j) => j.id));
+  const copies = jobs.filter(unnamed);
+  if (!copies.length) return out;
+  const titles = new Set(copies.map((j) => normalizeTitle(j.title)));
+  const direct = new Map<string, Job[]>();
+  for (const j of jobs) {
+    if (unnamed(j) || j.country === 'intl') continue;
+    const title = normalizeTitle(j.title);
+    if (titles.has(title)) (direct.get(title) ?? direct.set(title, []).get(title)!).push(j);
+  }
+  const read = new Map<string, Set<string>>();
+  const wordsOf = (id: string) => read.get(id) ?? read.set(id, tellingWords(textOf(id))).get(id)!;
+  // How common each word is, from an even sample of the list.
+  const seen = new Map<string, number>();
+  const step = Math.max(1, Math.floor(jobs.length / SAMPLE));
+  let sampled = 0;
+  for (let i = 0; i < jobs.length; i += step, sampled++) for (const w of tellingWords(textOf(jobs[i]!.id))) seen.set(w, (seen.get(w) ?? 0) + 1);
+  const weight = (w: string) => Math.log((sampled + 1) / (1 + (seen.get(w) ?? 0)));
+  const alike = (copy: Set<string>, own: Set<string>, title: Set<string>) => {
+    let all = 0;
+    let both = 0;
+    for (const w of copy) {
+      if (title.has(w)) continue;
+      all += weight(w);
+      if (own.has(w)) both += weight(w);
+    }
+    return all > 0 ? both / all : 0;
+  };
+  const sameRange = (a: Job, b: Job) => !!a.pay && !!b.pay && a.pay.min !== a.pay.max && a.pay.period === b.pay.period && a.pay.min === b.pay.min && a.pay.max === b.pay.max;
+  const kept = new Map<string, Job[]>();
+  for (const j of copies) {
+    const title = normalizeTitle(j.title);
+    const own = direct.get(title) ?? [];
+    if (own.some((o) => sameRange(j, o))) {
+      out.add(j.id);
+      continue;
+    }
+    const words = wordsOf(j.id);
+    const inTitle = tellingWords(j.title);
+    // A few words can be alike by chance.
+    if (words.size >= 60) {
+      const best = new Map<string, number>(); // by employer
+      for (const o of own) if (j.workplace === 'remote' || j.location === o.location) best.set(o.company, Math.max(best.get(o.company) ?? 0, alike(words, wordsOf(o.id), inTitle)));
+      const [first = 0, second = 0] = [...best.values()].sort((a, b) => b - a);
+      if (first >= COPY_AT && first - second >= CLEARLY) {
+        out.add(j.id);
+        continue;
+      }
+      const mine = `${j.company}|${title}`;
+      const before = kept.get(mine) ?? kept.set(mine, []).get(mine)!;
+      if (j.workplace === 'remote' && before.some((o) => alike(words, wordsOf(o.id), inTitle) >= 0.7)) out.add(j.id);
+      else if (j.workplace === 'remote') before.push(j);
+    }
+  }
+  return out;
 }

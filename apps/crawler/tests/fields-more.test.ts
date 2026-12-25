@@ -433,6 +433,13 @@ describe('one line of work named in the title, another one filed', () => {
     ['Investor Relations, Retail', 'finance'],
     ['Emergency Room Director', 'healthcare'],
     ['VP, Engineering - Data Center Design', 'engineering'],
+    ['101-09 Assistant Residential House Manager', 'healthcare'],
+    ['Assistant Front of House Manager', 'hospitality'],
+    ['House Manager & Family Assistant', 'admin'],
+    ['Controls Revit Designer - Data Center', 'engineering'],
+    ['Senior Professional, Certified Coding Integrity', 'healthcare'],
+    ['JV Outdoor Traveler Sls Rep', 'sales'],
+    ['"A" technician automotive', 'trades'],
   ] as const)('%s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
 });
 
@@ -609,5 +616,14 @@ describe('business systems, money crime and state inspectors', () => {
     ['Hair Stylist or Hair Designer, Licensed Cosmetologist', 'hospitality'], ['Hair Color Bar Assistant', 'hospitality'], ['Deskside Engineer', 'it'],
     ['SOC Supervisor', 'security'], ['Social Media Supervisor', 'marketing'],
     ['Lube Technician and State Inspector', 'trades'], ['Vehicle Inspector', 'trades'], ['Bridge Inspector', 'engineering'],
+  ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+});
+
+describe('stretching, receiving, auditors and "Technician, …"', () => {
+  it.each([
+    ['Stretch Specialist', 'healthcare'], ['Receiver', 'trades'], ['Receiver - Part Time', 'trades'], ['Clerk, Shipping & Receiving', 'trades'], ['Shipping & Receiving Coordinator', 'trades'], ['Receiving Inspector', 'qa'],
+    ['Technician, Pharmacy', 'healthcare'], ['Technician II - Chiller Mechanic', 'trades'], ['Technician I, Pest', 'trades'], ['Technician - Electromechanical', 'engineering'],
+    ['FSQ Auditor', 'qa'], ['Night Auditor', 'hospitality'], ['Internal Auditor', 'finance'], ['Shipping Auditor', 'trades'],
+    ['Backwaiter', 'hospitality'], ['Bookseller', 'hospitality'], ['Debit Card Specialist', 'finance'], ['Passenger Service Agent', 'support'], ['Branding Specialist', 'marketing'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
