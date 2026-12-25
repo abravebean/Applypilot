@@ -346,6 +346,18 @@ describe('review fixes', () => {
     expect(postedDay(fresh, '2026-12-09')).toBe('2026-12-09');
   });
 
+  it('a new date on a job still open does not make it new', () => {
+    const read = (day: string) => ({ postings: [{ sourceJobId: '1', title: 'Nurse', locations: [], description: '', url: 'https://x/1', postedAt: day }] });
+    const first = indexPostings(seed, read('2026-12-01'), null, '2026-12-08');
+    const saved = { key: 'greenhouse:acme', seed, company: 'Acme', lastRead: '2026-12-08', since: '2026-12-08', lastError: null, jobs: first.jobs };
+    const again = indexPostings(seed, read('2026-12-20T09:00:00Z'), saved, '2026-12-21');
+    expect(again.jobs[0]!.postedAt).toBe('2026-12-01');
+    // An employer that corrects the day to an earlier one is believed.
+    expect(indexPostings(seed, read('2026-11-20'), saved, '2026-12-21').jobs[0]!.postedAt).toBe('2026-11-20');
+    // Saved with its new date before this rule: the day it was first seen stands.
+    expect(postedDay({ ...first.jobs[0]!, postedAt: '2026-12-20' }, '2026-12-21')).toBe('2026-12-08');
+  });
+
   it('a capped read keeps the jobs it did not reach', () => {
     const prev = indexPostings(seed, { postings: [1, 2, 3].map((i) => ({ sourceJobId: String(i), title: `Job ${i}`, locations: [], description: '', url: `https://x/${i}`, postedAt: null })) }, null, '2026-12-08');
     const state = { key: 'greenhouse:acme', seed, company: 'Acme', lastRead: '2026-12-08', since: '2026-12-08', lastError: null, jobs: prev.jobs };

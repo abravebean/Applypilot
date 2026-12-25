@@ -157,6 +157,9 @@ function formsWaiting(jobs: readonly IndexedJob[], today: string): IndexedJob[] 
     .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
 }
 
+/** The earlier of two posting days: an employer that puts a new date on a job still open doesn't make it a new job. */
+const earlier = (day: string | null, before: string | null | undefined): string | null => (day && before ? (before < day ? before : day) : (day ?? before ?? null));
+
 /** Days after a careers site's first read in which its "posted today" is not believed. */
 const SITE_FILLS = 7;
 /**
@@ -228,7 +231,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       skills: postingSkills(title, description, p.company?.trim() || company),
       description,
       url: trustedUrl(seed, p)!,
-      postedAt: seed.ats === 'site' ? sitePostedAt(p.postedAt, old, prev?.since, today) : (p.postedAt ?? old?.postedAt ?? null),
+      postedAt: seed.ats === 'site' ? sitePostedAt(p.postedAt, old, prev?.since, today) : earlier(p.postedAt, old?.postedAt),
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,
