@@ -20,9 +20,19 @@ export function aboutOf(company: string, texts: readonly string[]): string | und
   return best && best[1] >= Math.min(2, texts.length) ? best[0] : undefined;
 }
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** The company's first word in plain letters, kept for its next sentence. */
+let asked = '';
+let word = '';
+function firstWord(company: string): string {
+  if (company !== asked) [asked, word] = [company, letters(company.replace(/^the /i, '').split(/\s+/)[0]!)];
+  return word;
+}
 /** The sentence names the company first, so it can be read on its own. "Acme's team ..." is about something else. */
 export function startsWithName(s: string, company: string): boolean {
-  const first = letters(company.replace(/^the /i, '').split(/\s+/)[0]!);
-  const [start = ''] = s.replace(/^the /i, '').split(/\s+/);
-  return first.length > 1 && !/[’']s$/.test(start) && letters(s.replace(/^the /i, '')).startsWith(first);
+  const first = firstWord(company);
+  const said = s.replace(/^the /i, '');
+  // Most sentences start with another letter: they are passed over before anything is cut up.
+  if (first.length < 2 || !/[\p{L}\p{N}]/u.exec(said)?.[0].toLowerCase().startsWith(first[0]!)) return false;
+  const [start = ''] = said.split(/\s+/);
+  return !/[’']s$/.test(start) && letters(said).startsWith(first);
 }

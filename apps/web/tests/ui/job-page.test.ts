@@ -2,7 +2,7 @@ import { gunzipSync } from 'node:zlib';
 /** A job's own page: facts, apply link, save / applied tracking, and every way it can fail to load. */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { base, changeJobs, launch, listReady, open } from './browser.ts';
+import { a11y, base, changeJobs, launch, listReady, open, overflowsX } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -194,6 +194,46 @@ describe('job page', () => {
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await facts.textContent()).not.toContain('Similar jobs pay');
+    await clean();
+  });
+
+  it('says beside the pay how it compares, and nothing when too few companies list theirs', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let companies = 12;
+    await changeJobs(page, () => ({ pay: { min: 40_000, max: 44_000, period: 'year' }, flags: 0, typical: { min: 52_000, max: 68_000, period: 'year', companies, where: 'Washington' } }));
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.pay-check').textContent()).toBe('Pays less than most similar jobs');
+    expect(await page.locator('#similar-pay').textContent()).toContain('This job pays less than most of them.');
+    expect(await a11y(page)).toEqual([]);
+    companies = 6;
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.pay-check').count()).toBe(0);
+    await clean();
+  });
+
+  it('a job word opens its meaning under the line and closes again, in the title too', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher', 'phone');
+    await listReady(page);
+    await changeJobs(page, () => ({ title: 'Teacher (PRN)', description: 'Requirements:\n- Know HIPAA rules and other HIPAA papers\n- This is a non-exempt role' }));
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.word').allTextContents()).toEqual(['PRN', 'HIPAA', 'non-exempt']);
+    expect(await page.textContent('h1')).toBe('Teacher (PRN)');
+    expect(await page.locator('.word-hint').count()).toBe(1);
+    const word = page.locator('.word', { hasText: 'HIPAA' });
+    await word.focus();
+    await page.keyboard.press('Enter');
+    expect(await page.locator('.word-means').textContent()).toBe('HIPAA: The US law that keeps patients’ health information private.');
+    expect(await word.getAttribute('aria-expanded')).toBe('true');
+    await page.locator('.word', { hasText: 'PRN' }).click();
+    expect(await page.locator('.job-head + .word-means').textContent()).toContain('Work as needed');
+    expect(await overflowsX(page)).toBe(false);
+    expect(await a11y(page)).toEqual([]);
+    await word.click();
+    expect(await page.locator('.word-means').count()).toBe(1);
     await clean();
   });
 

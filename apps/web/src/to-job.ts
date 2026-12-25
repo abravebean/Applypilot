@@ -3,7 +3,7 @@
  * there are 260,000 of them, so the build reads each one once and shares the work between the machine's processors.
  */
 import { availableParallelism } from 'node:os';
-import { Worker } from 'node:worker_threads';
+import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
@@ -311,24 +311,6 @@ const settled = (jobs: Job[], raws: IndexedJob[]): Job[] => {
 /** `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that. */
 export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism()): Promise<Job[]> {
   if (workers < 2) return settled(raws.map((r) => toJob(r, day)), raws);
-  const batches: Job[][] = [];
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(workers, Math.ceil(raws.length / BATCH)) }, async () => {
-      const worker = new Worker(new URL('./to-job.worker.ts', import.meta.url));
-      try {
-        while (next * BATCH < raws.length) {
-          const n = next++;
-          batches[n] = await new Promise<Job[]>((done, failed) => {
-            worker.once('message', done).once('error', failed);
-            worker.postMessage({ raws: raws.slice(n * BATCH, (n + 1) * BATCH), day });
-          });
-          worker.removeAllListeners('error');
-        }
-      } finally {
-        await worker.terminate();
-      }
-    }),
-  );
+  const batches = await inThreads<{ raws: IndexedJob[]; day: string }, Job[]>(new URL('./to-job.worker.ts', import.meta.url), Math.ceil(raws.length / BATCH), (n) => ({ raws: raws.slice(n * BATCH, (n + 1) * BATCH), day }), workers);
   return settled(batches.flat(), raws);
 }

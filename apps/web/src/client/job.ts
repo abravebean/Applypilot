@@ -16,8 +16,11 @@ import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, resumePicker, useResume, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
-import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, standardQuestions } from '../interview.ts';
-import { personsDay, referralNote } from '../follow-up.ts';
+import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, linkedinRecruitersUrl, standardQuestions } from '../interview.ts';
+import { personsDay, recruiterNote, referralNote } from '../follow-up.ts';
+import { PAY_CHECK_LABELS, payCheck, payNote } from '../pay-check.ts';
+import { setupWords } from './words.ts';
+import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
 import { scamSign, warnsOfFakes } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
@@ -352,15 +355,48 @@ ${hasResume ? '' : `<p class="muted small"><a href="${base}resume/">Add your res
 </details>`;
 }
 
-/** A note asking someone they know at the company to refer them. Built here from the posting and their name; nothing is stored or sent. */
-function referBox(d: Detail): string {
-  const note = referralNote(d, getResume()?.master.contact.name || getGoogle()?.name || '');
-  const people = linkedinPeopleUrl(d.company);
-  return `<details class="prep refer" id="refer"><summary><h2 class="prep-h">Know someone at ${esc(d.company)}? Ask for a referral</h2></summary>
-<p class="small">Referred people get hired more often. Send this to someone you know there. Edit, then copy.</p>
-${people ? `<p class="small prep-real"><a href="${esc(people)}" target="_blank" rel="noopener noreferrer">See who you know at ${esc(d.company)} on LinkedIn</a> <span class="muted">(opens LinkedIn in a new tab: your connections, and people they know)</span></p>` : ''}
-<label class="sr" for="refer-note">Referral note</label><textarea id="refer-note" rows="10">${esc(note)}</textarea>
+/**
+ * A message to send to someone at the company: its recruiter, or someone they know. Built here from the posting, their
+ * name and, for a recruiter, one line of their resume; nothing is stored or sent.
+ */
+type Reader = 'recruiter' | 'friend';
+function messageBox(d: Detail): string {
+  const friends = linkedinPeopleUrl(d.company);
+  const recruiters = linkedinRecruitersUrl(d.company);
+  const find = (who: Reader, url: string, label: string) =>
+    url ? `<p class="small prep-real" data-for="${who}"${who === 'recruiter' ? '' : ' hidden'}><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a> <span class="muted">(opens LinkedIn in a new tab)</span></p>` : '';
+  return `<details class="prep refer" id="refer"><summary><h2 class="prep-h">Message someone at ${esc(d.company)}</h2></summary>
+<div class="lengths" role="group" aria-label="Who it is for"><button type="button" class="chip" data-reader="recruiter" aria-pressed="true">A recruiter</button><button type="button" class="chip" data-reader="friend" aria-pressed="false">Someone I know</button></div>
+${find('recruiter', recruiters, `Find recruiters at ${d.company} on LinkedIn`)}${find('friend', friends, `See who you know at ${d.company} on LinkedIn`)}
+<label class="sr" for="refer-note">Your message</label><textarea id="refer-note" rows="14"></textarea>
+<p class="small muted" id="refer-tip"></p>
 <button class="btn ghost sm" type="button" id="refer-copy">Copy text</button> <span class="muted small" role="status" id="refer-status"></span></details>`;
+}
+
+function setupMessage(d: Detail) {
+  const box = root.querySelector<HTMLElement>('#refer')!;
+  const text = box.querySelector<HTMLTextAreaElement>('#refer-note')!;
+  const master = getResume()?.master;
+  const name = master?.contact.name || getGoogle()?.name || '';
+  const proof = master ? proofFor(master, d) : null;
+  // Each keeps its edits while the other is shown.
+  const notes: Record<Reader, string> = { recruiter: recruiterNote(d, name, proof, isApplied(d.id)), friend: referralNote(d, name) };
+  let reader: Reader = 'recruiter';
+  const draw = () => {
+    text.value = notes[reader];
+    for (const b of box.querySelectorAll<HTMLElement>('[data-reader]')) b.setAttribute('aria-pressed', String(b.dataset['reader'] === reader));
+    for (const p of box.querySelectorAll<HTMLElement>('[data-for]')) p.hidden = p.dataset['for'] !== reader;
+    box.querySelector('#refer-tip')!.innerHTML =
+      reader === 'friend' ? 'Fill in the [brackets], then send it yourself.' : proof ? 'Has a line from your resume. Fill in the [brackets], then send it yourself.' : master ? 'Fill in the [brackets], then send it yourself.' : `<a href="${base}resume/">Add my resume</a> to put a line from it here.`;
+    box.querySelector('#refer-status')!.textContent = '';
+  };
+  text.addEventListener('input', () => (notes[reader] = text.value));
+  for (const b of box.querySelectorAll<HTMLElement>('[data-reader]'))
+    b.addEventListener('click', () => {
+      reader = b.dataset['reader'] as Reader;
+      draw();
+    });
+  draw();
 }
 
 const monthDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -468,6 +504,7 @@ function render(d: Detail) {
   const pay = formatPay(d.pay, d.flags);
   const commission = paysOnlyCommission(d.title, d.description);
   const notAllBase = !commission && d.pay && countsCommission(d.description, d.pay, d.title);
+  const fair = commission || notAllBase ? null : payCheck(d, d.typical);
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [
@@ -480,7 +517,7 @@ function render(d: Detail) {
     ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : [])],
-    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), `The middle half of the pay ${d.typical.companies} companies in ${d.typical.where} list for this title and level. This job may pay more or less.`]] : []),
+    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair)]] : []),
     ['Posted', postedLabel(d.posted, day)],
     // A row that only says "not stated" tells nothing.
   ].filter(([, v, note]) => v !== 'Not stated' || note);
@@ -501,7 +538,7 @@ function render(d: Detail) {
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x]) => `<span>${icon(mark)} ${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x], i) => `<span>${icon(mark)} ${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${resumePicker('which-resume')}
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
@@ -524,11 +561,11 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 ${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(d.company)}’s page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
 <p><a href="${esc(base + moreLike(d).query)}" data-more>${esc(moreLike(d).label)} →</a></p>
-${referBox(d)}
+${messageBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
 </section>
 <aside class="job-side">
-<dl class="facts">${facts.map(([k, v, note]) => `<div><dt>${k}</dt><dd>${esc(v!)}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
+<dl class="facts">${facts.map(([k, v, note]) => `<div${k === 'Similar jobs pay' ? ' id="similar-pay"' : ''}><dt>${k}</dt><dd>${esc(v!)}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
 ${
   m
     ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${tone(m.score)}">${m.score}%</span></h2>
@@ -544,6 +581,8 @@ ${extensionBox(d)}
 <p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
 </aside></div>`;
   showExtension();
+  setupWords(root);
+  setupMessage(d);
   // Back to the list goes back in history when we came from it, so its page and filters are kept.
   root.querySelector('[data-back]')?.addEventListener('click', (e) => {
     if (document.referrer.startsWith(location.origin + base) && !document.referrer.includes('/job/') && history.length > 1) {

@@ -43,7 +43,8 @@ describe('job page', () => {
     await page.waitForSelector('.before');
     expect(await page.textContent('.before')).toBe('You’ve applied at Ledger & Co before: <b>Teacher</b> (Dec 1).');
     await page.click('#refer summary');
-    const link = page.locator('#refer a');
+    await page.click('[data-reader="friend"]');
+    const link = page.locator('#refer a:visible');
     expect(await link.textContent()).toBe('See who you know at Ledger & Co on LinkedIn');
     expect(new URL((await link.getAttribute('href'))!).searchParams.get('keywords')).toBe('Ledger & Co');
     expect(await link.getAttribute('rel')).toBe('noopener noreferrer');

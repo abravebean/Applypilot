@@ -8,6 +8,9 @@ What changed for people using ApplyPilot, newest first.
 - **Remote jobs you can do from your state**: pick your state and remote jobs that are only for people elsewhere leave the list.
 - **Hide companies you don't like**: type a name under "More filters", or use the button on a company's page. Show them again any time.
 - **A shorter filter list**: the filters used most come first, and the rest are folded under "More filters".
+- **Is this pay fair?** Beside a job's pay, the job page says when it is less than, more than or about what similar jobs pay. It says nothing when too few companies list theirs.
+- **Tap a job word to see what it means**: words like "PRN", "non-exempt", "OTE" and "cross-functional" have a dotted line on job pages. Tap one for a plain explanation.
+- **A message for a recruiter**: "Message someone at..." on a job page writes a short note with the job and one true line from your resume. You read it, copy it and send it yourself. The note for someone you know is there too.
 - **New pages for people starting out or starting over**: jobs for new graduates (`/new-grads/`), jobs that hire under 18 (`/teens/`, with the youngest age on each), and other kinds of work that count the experience you have (`/career-change/`). A job is listed only when its posting says so.
 - **Fill gets more questions right**: "Name and Surname" gets both names, "Notice period" gets your notice, and questions about one kind of work, a city you may not live in, or an older employer are left for you. A slider nobody moved and "No answer" now count as empty, and your resume is attached once.
 - **Much faster on a phone**: opening the site on an iPhone, iPad or Android phone downloads about 1 MB instead of 10. You see the newest jobs first; the older ones load when you search, filter or tap "Show all".
@@ -18,6 +21,9 @@ What changed for people using ApplyPilot, newest first.
 - **Ready for more visitors at once**: the job list now comes from a copy close to you, and if the site is briefly too busy, it tries again by itself. A job posted minutes ago no longer shows as closed.
 - **The right resume, every time**: when you switch resumes on a job page, the apply kit is made again from the one you picked. Fill also attaches your resume on forms that list file types like ".pdf,.doc,.docx", where it used to skip it.
 - **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
+- **City lists read as cities**: "US-Chicago, US-Seattle, US-San Francisco" and "New York, Chicago, San Francisco" now show and search as separate places.
+- **Fewer jobs under the wrong kind of work**: cloud architects are under Software, claim representatives under Finance, and truck technicians under Trades.
+- **Fixes reach the site sooner**: building the site's 400,000 jobs shares its slowest steps among all processor cores.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.
 - **Fill learns Oracle applications**: it picks from Oracle's lists and Yes/No buttons, and opens a job or school from your resume at a time. You press Save on each, and Fill adds the next. Tried on practice forms so far.
 - **Employers under their own names**: about 520 names are written the way the employer writes them ("MAPEI", "City of Atlanta", "Willow Health" instead of "Willowhealth.com"), and boards named for a holding company show the business you'd recognize (Rowan, Lion's Choice, Zankou Chicken, International Paper).

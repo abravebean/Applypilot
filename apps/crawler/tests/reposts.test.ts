@@ -48,4 +48,17 @@ describe('reposted jobs', () => {
     const { live, old } = await readJobs(store, '2026-12-02');
     expect([live.map((j) => j.title), old.map((j) => j.title)]).toEqual([['Host', 'Baker'], ['Cook']]);
   });
+  it('threads that share the boards read the same jobs in the same order, with texts cleaned', async () => {
+    const store = new FileStore(await mkdtemp(join(tmpdir(), 'many-')));
+    await store.init();
+    for (let i = 0; i < 230; i++) {
+      const board = read(null, '2026-12-01', [{ ...post(`a${i}`, `Cook ${i}`), description: 'We cook &amp; serve lunch for people who work here.' }, post(`b${i}`, 'Host', 'Austin, TX', '2026-08-01')]);
+      const jobs = board.jobs.map((j) => ({ ...j, id: `${j.id}${i}`, ...(i % 50 === 7 ? { numbered: { n: i, written: '2026-11-30' } } : {}) }));
+      await store.writeBoard({ ...board, key: `greenhouse:acme${i}`, jobs });
+    }
+    const alone = await readJobs(store, '2026-12-02', 0);
+    expect([alone.live.length, alone.old.length]).toEqual([235, 225]);
+    expect(alone.live[0]!.description).toContain('cook & serve');
+    expect(await readJobs(store, '2026-12-02', 2)).toEqual(alone);
+  });
 });
