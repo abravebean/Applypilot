@@ -140,11 +140,11 @@ test('a backup brings every resume to another browser', async () => {
   await another(a.page, DEV);
   const stored = await a.page.evaluate(() => ({ app: 'applypilot', v: 1, profile: JSON.parse(localStorage.getItem('ap.profile.v1')!), resume: JSON.parse(localStorage.getItem('ap.resume.v1')!), resumes: JSON.parse(localStorage.getItem('ap.resumes.v1')!) }));
   const b = await open(browser, '/saved/');
-  for (let i = 0; i < 2; i++) {
-    await b.page.setInputFiles('[data-restore]', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(stored)) });
-    await b.page.waitForFunction(() => !!localStorage.getItem('ap.resumes.v1'));
-    await b.page.goto(`${base()}/saved/`);
-  }
+  const restore = () => b.page.setInputFiles('[data-restore]', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(stored)) });
+  // The first one brings a resume, so the page loads itself again: going elsewhere before it has would cut into that.
+  await Promise.all([b.page.waitForEvent('load'), restore()]);
+  // The same file again changes nothing, and doesn't add the resumes twice.
+  await Promise.all([b.page.waitForEvent('dialog'), restore()]);
   await b.page.goto(`${base()}/resume/`);
   expect(await names(b.page)).toEqual(['Registered Nurse, ICU', 'Software Engineer']);
   await b.clean();
