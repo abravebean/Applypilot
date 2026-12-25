@@ -7,7 +7,9 @@ import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
 
-const { base, day: built } = boot();
+const { base, day: built, down = [] } = boot();
+/** On a job system that is offline right now: not in the lists, but not closed. */
+const isDown = (t: Tracked) => down.includes(URL.canParse(t.job.url ?? '') ? new URL(t.job.url!).host : '');
 const day = personsDay(built);
 const root = document.getElementById('saved-root')!;
 const LABEL: Record<TrackState, string> = { saved: 'Saved', applied: 'Applied', interview: 'Interview', offer: 'Offer', closed: 'Not selected' };
@@ -74,7 +76,7 @@ function item(id: string, t: Tracked): string {
   const next = NEXT[t.state];
   return `<li data-li="${esc(id)}">${jobLink(id, t, `<strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(shortPlace(t.job.location))}</span>` : ''}`)}
 <span class="muted small">${esc(when(t))}</span>
-${t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
+${t.state === 'saved' && gone.has(id) && isDown(t) ? '<span class="gone small">Its application site is offline right now. Try again in a few days.</span>' : t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
 ${needsFollowUp(t, day) && !t.followed && !dueStep(t, day) ? followBtn(id, t) : ''}
 ${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Thank-you note for ${esc(t.job.title)}">Thank-you note</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}

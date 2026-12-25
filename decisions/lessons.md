@@ -12,3 +12,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
 - The first word that matched a rule decided a job's category, and 1,200 were wrong. Compare each title's words with the other categories' words to find them. (#330)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
+- The runner read words that were on the page before the click as its result. Compare with the page before. (#324)

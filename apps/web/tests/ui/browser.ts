@@ -78,6 +78,9 @@ export async function open(browser: Browser, path = '/', size: keyof typeof VIEW
   const requests: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
+    // Safari's words for a file of our own it was still loading when the test went to the next page: a file from the same
+    // site has no access control to fail.
+    if (/due to access control checks/.test(m.text()) && m.text().includes(base())) return;
     // A 404 for a closed job's file is expected; the page handles it.
     if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(`console: ${m.text()}`);
   });

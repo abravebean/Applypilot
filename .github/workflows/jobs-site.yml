@@ -175,6 +175,14 @@ jobs:
           key: read-before-${{ steps.reader.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: read-before-${{ steps.reader.outputs.hash }}-
 
+      # Jobs on a job system that is offline right now leave the lists until it is back (systems.ts).
+      - name: Is a job system down?
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node apps/crawler/src/systems.ts --state "$STATE"
+
       - name: Build site
         id: build
         env:
