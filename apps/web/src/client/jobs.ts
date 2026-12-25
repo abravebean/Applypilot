@@ -1641,7 +1641,7 @@ filtersEl.addEventListener('click', (e) => {
 cityIn.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    addCity();
+    void addCity();
   }
 });
 cityIn.addEventListener('change', (e) => e.stopPropagation());
@@ -1738,7 +1738,7 @@ async function pick(mode: PickMode, anyway = false) {
       const at = getTracked()[j.id]?.state;
       return at ? (at === 'saved' ? 'saved' : 'moved') : hiddenJobs.has(j.id) ? 'hidden' : null;
     },
-    save: (j, on) => (pickChanged = true) && keepJob(j, on),
+    save: (j, on) => ((pickChanged = true), keepJob(j, on)),
     hide: (ids, on) => {
       pickChanged = true;
       putAway(ids, on);
