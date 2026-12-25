@@ -28,6 +28,7 @@ browser like a visitor would; none of them check internals.
 | Area | What is checked | File |
 |---|---|---|
 | Home page for someone new | first line says it is a free job search; one-tap starts give the same list as their links, “Near me” asks for a place; “Start here” in three steps with a demo that plays once, pauses, downloads nothing and stays still for less motion; gone with a resume or on a later visit, before any script draws | `ui/home-look` |
+| Long words | a pasted link in the search boxes, a 300-letter title on a job page, in My jobs and in the job fit report: no sideways scroll, desktop and phone | `ui/long-words` |
 | Dark mode | follows the device, the header button is kept from page to page, 23 pages pass axe in the dark with and without a resume | `ui/home-look` |
 | Browse | /browse/ lists every field, role, city, state, level and pay with counts; home page keeps the popular searches; footer is one row | `e2e.test.ts`, `ui/city-pages`, `ui/site` |
 | Jobs list | loads all US + remote jobs, the newest first (up to two weeks, at most about 40,000; filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, City, State, Job type & shift, Pay, More filters (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
