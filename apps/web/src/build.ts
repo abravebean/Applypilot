@@ -364,10 +364,10 @@ ${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@con
 </div></header>
 <main id="main">${opts.body}</main>
 <footer class="foot"${opts.lang ? ' lang="en"' : ''}><div class="wrap foot-in">
-<div><a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a><p class="muted">Every job links to the company's own posting. Your resume never leaves your browser.</p></div>
-<nav aria-label="Footer"><a href="${BASE}">Jobs</a><a href="${BASE}companies/">Companies</a><a href="${BASE}resume/">Add my resume</a><a href="${BASE}saved/">My jobs</a><a href="${BASE}answers/">My answers</a><a href="${BASE}phone/">Fill on a phone</a><a href="${BASE}lab/">Job fit report</a><a href="${BASE}about/">How it works</a><a href="${BASE}feedback/">Send feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
-<nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers &amp; our crawler</a><a href="${BASE}bot/#removal">Report a problem</a></nav>
-</div><div class="wrap muted small">© ${today.slice(0, 4)} ${NAME}. Updated ${esc(today)}. Job details come from each company's public job board.</div></footer>
+<a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
+<nav aria-label="Footer"><a href="${BASE}about/">How it works</a><a href="${BASE}browse/">Browse jobs</a><a href="${BASE}answers/">My answers</a><a href="${BASE}phone/">Fill on a phone</a><a href="${BASE}feedback/">Feedback</a><a href="${BASE}es/" lang="es" hreflang="es">En español</a></nav>
+</div><div class="wrap foot-end"><span>© ${today.slice(0, 4)} ${NAME} · Updated ${esc(new Date(`${today}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</span>
+<nav aria-label="Legal"><a href="${BASE}privacy/">Privacy</a><a href="${BASE}terms/">Terms</a><a href="${BASE}bot/">For employers</a><a href="${BASE}bot/#removal">Report a problem</a></nav></div></footer>
 ${['assets/theme.js', ...(opts.scripts ?? [])].map((s) => `<script type="module" src="${BASE}${s}?v=${BUILD_ID}"></script>`).join('')}
 </body></html>`;
 }
@@ -411,6 +411,8 @@ const topRoles = [...roleCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].lo
 const FIELD_SHOWN = 5;
 const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((a, b) => (counts.fields.get(b) ?? 0) - (counts.fields.get(a) ?? 0));
 
+/** The plain searches across the country ("Remote jobs"): the few links under the list. Everything else is on /browse/. */
+const popular = pages.filter((l) => l.theme && !l.place);
 const jobsBody = `
 <div class="hero-band"><section class="hero wrap">
 <h1>Free job search, matched to you</h1>
@@ -481,17 +483,7 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <nav class="pager" id="pager" aria-label="Pages of jobs" hidden><button class="btn ghost" id="prev" type="button">← Previous</button><span id="page-no" class="mono"></span><button class="btn solid" id="next" type="button">Next 50 →</button></nav>
 </div></div>
 </section>
-<section class="wrap browse" aria-labelledby="browse-h">
-<h2 id="browse-h">Browse jobs</h2>
-<div class="browse-grid">
-${pages.some((l) => l.theme && !l.place) ? `<div><h3>Popular</h3><p>${pages.filter((l) => l.theme && !l.place).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))}</a>`).join('')}</p></div>` : ''}
-<div><h3>By field</h3><p>${facetFields.map((x) => `<a href="${BASE}?field=${x}&amp;sort=rel">${esc(FIELD_LABELS[x])}</a>`).join('')}</p></div>
-<div><h3>By place</h3><p><a href="${BASE}?workplace=remote&amp;sort=rel">Remote</a>${topPlaces.map(([p]) => `<a href="${BASE}?place=${encodeURIComponent(p)}&amp;sort=rel">${esc(p)}</a>`).join('')}</p></div>
-<div><h3>By state</h3><p>${statePgs.map((st) => `<a href="${BASE}${st.path.slice(1)}">${esc(st.name)}</a>`).join('')}</p></div>
-<div><h3>By level</h3><p>${(Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => `<a href="${BASE}?level=${x}&amp;sort=rel">${esc(LEVEL_LABELS[x])}</a>`).join('')}</p></div>
-<div><h3>By role</h3><p>${pages.filter((l) => l.role && !l.place).slice(0, 15).map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(l.role)}</a>`).join('')}</p></div>
-<div><h3>By pay</h3><p><a href="${BASE}?pay=100000&amp;sort=pay">$100k+</a><a href="${BASE}?pay=200000&amp;sort=pay">$200k+</a><a href="${BASE}?pay=300000&amp;sort=pay">$300k+</a></p></div>
-</div></section>
+${popular.length ? `<section class="wrap popular" aria-labelledby="popular-h"><h2 id="popular-h">Popular searches</h2><p>${popular.map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))}</a>`).join('')}<a class="all" href="${BASE}browse/">All fields, cities and states →</a></p></section>` : ''}
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, build: BUILD_ID }).replace(/</g, '\\u003c')}</script>`;
 
 const jobsPage = page({
@@ -661,6 +653,28 @@ write(
 <p class="trust-line"><strong>Cuidado con las estafas.</strong> Una empresa de verdad nunca te pide dinero para darte trabajo.</p></section>`,
   }),
 );
+// Every way into the list, on one page: the home page links here instead of carrying a wall of links.
+const browseList = (title: string, links: Array<[href: string, label: string, n?: number]>) =>
+  links.length ? `<section><h2>${title}</h2><ul>${links.map(([href, label, n]) => `<li><a href="${BASE}${href}">${esc(label)}</a>${n === undefined ? '' : ` <span class="n">${fmt(n)}</span>`}</li>`).join('')}</ul></section>` : '';
+write(
+  'browse',
+  page({
+    title: `Browse jobs · ${NAME}`,
+    description: `Open jobs by field, city, state, role, level and pay, with counts, read daily from company job boards.`,
+    path: '/browse/',
+    body: `<div class="wrap browse-all"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
+<h1>Browse jobs</h1>
+${browseList('Popular', popular.map((l) => [l.path.slice(1), landingTitle(l), l.jobs.length]))}
+${browseList('Fields', facetFields.map((x) => [`?field=${x}&amp;sort=rel`, FIELD_LABELS[x], counts.fields.get(x)]))}
+${browseList('Roles', pages.filter((l) => l.role && !l.place).slice(0, 24).map((l) => [l.path.slice(1), l.role, l.jobs.length]))}
+${browseList('Cities', topPlaces.map(([p, n]) => [`?place=${encodeURIComponent(p)}&amp;sort=rel`, p, n]))}
+${browseList('States', statePgs.map((st) => [st.path.slice(1), st.name, st.jobs.length]))}
+${browseList('Levels', (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => [`?level=${x}&amp;sort=rel`, LEVEL_LABELS[x], counts.levels.get(x) ?? 0]))}
+${browseList('Pay', [[`?pay=100000&amp;sort=pay`, '$100k and up'], [`?pay=200000&amp;sort=pay`, '$200k and up'], [`?pay=300000&amp;sort=pay`, '$300k and up']])}
+</div>`,
+  }),
+);
+
 write(
   'states',
   page({
@@ -1026,7 +1040,7 @@ if (SITE_URL) {
   const files = sitemapFiles(
     SITE_URL,
     {
-      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
+      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/browse/', '/states/', '/es/', ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
       companies: now([...companyPages.keys()].map(companyPath)),
       jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: j.postedAt!.slice(0, 10) > today ? today : j.postedAt!.slice(0, 10) })),
     },
