@@ -130,6 +130,19 @@ describe('years asked for without the word "experience"', () => {
     ['Ideally 1–2 years in operations at a startup', null],
     ['Preferred Qualifications:\n- 5+ years previous maintenance experience in a plant', null],
     ['Requirements:\n- 2+ years in retail\nPreferred Qualifications:\n- 5+ years in retail', 2],
+    ['Minimum of 24 months of experience in a kitchen', 2],
+    ['18+ months of warehouse experience', 1],
+    ['High school diploma or 6-12 months of related experience', null],
+    ['GED; or six to 12 months related experience', null],
+    ['A 12 month contract. 6 months of experience', null],
+    ['Requires at least two (2) full years of nursing experience', 2],
+    ['3+ YOE in backend work', 3],
+    ['Deep engineering experience. 10+ years building software', 10],
+    ['2-3 years of licensing experience ideally related to consumer lending', 2],
+    ['Degree, highly preferred and a minimum of two years of experience managing people', 2],
+    ['Minimum of 1 year in service department', 1],
+    ['4 years in service with us', null],
+    ['3 to 5 yrs exp in sales', 3],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
 

@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Jobs in the right category**: a "Staff Engineer" who writes software is under Software, IT support and cybersecurity engineers are under IT and Security, and resident assistants, ER technicians, restaurant general managers and law firm case managers are where people look for them.
+- **Truer "entry level"**: "Physician Associate", "Associate General Manager" and journeyman jobs no longer count as first jobs, and "24 months of experience" or "3+ YOE" is read as years.
 - **The right town**: about 400 jobs whose title names a town ("Security Officer - Jackson, MS") now show that town, not the head office's, and a town listed in the wrong state (Bowling Green in Texas) is put right.
 - **Remote means remote**: "Remote - US" with the head office's address behind it no longer reads as a California job, and about 400 other odd ways of writing a place are plain now ("Washington, DC", "Los Angeles, CA").
 - **Pay by the week** shows as the employer posted it, not as a training wage from further down. What a company's clients spend is no longer read as pay.

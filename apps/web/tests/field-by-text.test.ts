@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { fieldByText } from '../src/field-by-text.ts';
+
+const long = (text: string) => `${text}\n${'You will join a friendly team and grow with us. '.repeat(12)}`;
+const APP = long('Build our SaaS codebase in TypeScript, React and Python on AWS. Review pull requests and design APIs.');
+const PLANT = long('Mechanical design in SolidWorks, HVAC and piping for manufacturing plants. Some Python and AWS is a plus.');
+const ADMIN = long('Run Active Directory, VMware, Microsoft 365, Cisco switches and firewalls. Keep backups and DNS healthy.');
+const LAWYERS = long('A personal injury law firm needs a case manager to help attorneys with litigation and demand letters.');
+const CLINIC = long('Help patients with treatment plans and discharge. Behavioral health and Medicaid experience needed.');
+const DINER = long('Run our restaurant: greet guests, plan the menu, lead kitchen cooks and keep food safety high.');
+
+describe('titles that say too little are filed by their text', () => {
+  it.each([
+    ['Staff Engineer', 'engineering', APP, 'software'],
+    ['Senior Product Engineer II', 'engineering', APP, 'software'],
+    ['Director of Engineering', 'engineering', APP, 'software'],
+    ['Research Engineer', 'science', APP, 'software'],
+    ['Staff Engineer', 'engineering', PLANT, 'engineering'],
+    ['Senior Mechanical Engineer', 'engineering', APP, 'engineering'],
+    ['Systems Engineer', 'engineering', ADMIN, 'it'],
+    ['Case Manager', 'healthcare', LAWYERS, 'legal'],
+    ['Case Manager', 'healthcare', CLINIC, 'healthcare'],
+    ['General Manager', 'operations', DINER, 'hospitality'],
+    ['General Manager', 'operations', PLANT, 'operations'],
+    ['Registered Nurse', 'healthcare', LAWYERS, 'healthcare'],
+    ['Staff Engineer', 'engineering', 'Python, React, AWS, APIs', 'engineering'],
+  ] as const)('%s (%s)', (title, field, description, want) => expect(fieldByText({ title, description }, field)).toBe(want));
+});
