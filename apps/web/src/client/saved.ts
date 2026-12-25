@@ -338,6 +338,9 @@ add.querySelector('form')!.addEventListener('submit', (e) => {
   if (!title || !company) return void (status.textContent = 'Add the job title and company.');
   const url = !link ? undefined : /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? link.replace(/^http:/i, 'https:') : `https://${link}`;
   if (url && (safeUrl(url) === '#' || !URL.canParse(url))) return void (status.textContent = 'That link doesn’t look right.');
+  const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const have = Object.values(getTracked()).find((t) => plain(t.job.title) === plain(title) && plain(t.job.company) === plain(company) && (!url || t.job.url === url));
+  if (have) return void (status.textContent = 'That job is already on your list. If this is another opening, add its link.');
   const id = `my${[...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join('')}`;
   if (!setTracked(id, { state: 'applied', day: applied, applied, job: { id, title, company, location: '', ...(url ? { url } : {}), own: true } })) return void (status.textContent = 'This browser isn’t letting the site save anything.');
   form.reset();
