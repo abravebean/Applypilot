@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'My 5 best jobs today', text: 'Good matches picked for you, and others tomorrow.', link: '#five' },
+      { title: 'Swipe yes or no', text: 'Go through jobs one at a time. Yes saves, No hides, and Undo takes it back.', link: '#swipe' },
       { title: 'Common questions', text: 'Short answers about cost, privacy, matches and more.', link: 'questions/' },
       { title: 'About ApplyPilot', text: 'Why it exists and what it promises.', link: 'why/' },
       { title: 'More kinds of work', text: 'We now read some employers’ own careers sites too.', link: 'companies/' },
