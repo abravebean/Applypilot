@@ -90,6 +90,15 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it.each(['Accepted: .pdf,.doc,.docx', 'File types:.pdf', 'Drop a file here (.doc,.docx,.pdf)'])('a file box that lists its file types has no file yet (%s)', async (hint) => {
+    const page = await open('greenhouse.html', ready);
+    await page.$eval('#resume', (i, h) => i.insertAdjacentHTML('afterend', `<small>${h}</small>`), hint);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 5000 }).toBe(1);
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    await page.close();
+  });
+
   it('a press made by the page’s own script fills nothing; the person’s press does', async () => {
     const page = await open('greenhouse.html', ready);
     await fillButton(page).waitFor();
@@ -610,12 +619,25 @@ describe('form filler on mock forms', () => {
     // The box read "303-555-0188" as +30 (Greece).
     expect(await page.inputValue('#phone')).toBe('+1 3035550188');
     expect(await page.textContent('#country')).toBe('United States');
-    if (ready.resume) expect(await page.textContent('#cv-name')).toBe(ready.resume.name);
+    expect(await page.textContent('#cv-name')).toBe(ready.resume!.name);
     expect(await page.textContent('#cl-name')).toBe('');
     const panel = await page.locator('applypilot-filler').evaluate((h) => (h.shadowRoot!.querySelector('.ap') as HTMLElement).innerText);
     expect(panel).not.toContain('filled by the page');
     expect(panel).toMatch(/optional left blank/);
     expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
+  it('sends a file once to a box the page swaps, and takes no untouched slider or "No answer" for an answer (Teamtailor, JazzHR)', async () => {
+    const page = await open('live-finds-3.html', ready);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count()).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as { uploads: number }).uploads)).toBe(1);
+    expect(await page.inputValue('#years')).toBe('4');
+    const mark = (id: string) => page.evaluate((i) => document.getElementById(i)!.closest('[data-applypilot-mark]')?.getAttribute('data-applypilot-mark'), id);
+    expect(await mark('years')).toBe('filled');
+    expect(await mark('stairs')).toBe('you');
+    expect(await mark('attorney')).toBe('you');
     await page.close();
   });
 

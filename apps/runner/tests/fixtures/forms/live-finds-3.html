@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charge Nurse at Pine Ridge Clinic</title>
+<style>body { font-family: sans-serif; max-width: 640px; margin: 24px auto; } .q { margin: 12px 0; } .q label { display: block; } .dz { position: absolute; width: 1px; height: 1px; opacity: 0; }</style>
+</head>
+<body>
+<!-- Found on real forms. Teamtailor: the upload tool puts a new file box in place of the one that got a file, and a
+     slider starts in the middle. JazzHR: "-- No answer --" is the list's first line, with a value. -->
+<h1>Charge Nurse</h1>
+<form id="application" action="/submit" method="post">
+  <div class="q"><label for="first">First name *</label><input id="first" required></div>
+  <div class="q"><label for="last">Last name *</label><input id="last" required></div>
+  <div class="q"><label for="email">Email *</label><input id="email" type="email" required></div>
+  <div class="q"><label for="cv">Upload resume *</label><input id="cv" class="dz" type="file" required><ul id="files"></ul></div>
+  <div class="q"><label for="years">How many years of relevant work experience do you have? *</label><input id="years" type="range" min="0" max="20" required></div>
+  <div class="q"><label for="stairs">How many flights of stairs can you climb? *</label><input id="stairs" type="range" min="0" max="20" required></div>
+  <div class="q"><label for="attorney">Are you a licensed attorney? *</label><select id="attorney" required><option value="no_answer">-- No answer --</option><option>Yes</option><option>No</option></select></div>
+  <button type="submit">Send</button>
+</form>
+<script src="_guard.js"></script>
+<script>
+  window.uploads = 0;
+  const watch = (box) => box.addEventListener('change', () => {
+    window.uploads++;
+    const fresh = Object.assign(document.createElement('input'), { type: 'file', id: 'cv', className: 'dz', required: true }); // empty
+    box.replaceWith(fresh);
+    watch(fresh);
+  });
+  watch(document.getElementById('cv'));
+</script>
+</body>
+</html>
