@@ -44,7 +44,7 @@ Outside services: the job systems' public APIs, Common Crawl, FormSubmit (feedba
 
 ```sh
 npm ci                                  # once per fresh container (~5s)
-npm run check                           # everything: lint, typecheck, every test (~9 min; CI runs it on every push and pull request)
+npm run check                           # everything: lint, typecheck, every test (~9 min; CI does the same in ~5 on every push and pull request)
 npm run check:changed                   # before pushing: lint, then changed workspaces and their dependents, browser tests included
 npm run check:fast                      # inner loop: same without browser tests (seconds; ~4 min when the extension is included)
 node scripts/check.ts web core          # name workspaces
@@ -113,3 +113,4 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
 - 1,000 jobs hid the years they ask for: the reader wanted the word "experience". Let the heading above a line say what it means, and compare old and new on every job of the crawl. (#323)
 - 300 jobs for people abroad sat in the US list: the text spoke of American clients. A plain line about where people must live beats every hint of a country. (#325)
+- One job system was down for a night, and 569 employers were each put off as if their own board were broken. Trouble at a shared server says nothing about one employer. (#326)

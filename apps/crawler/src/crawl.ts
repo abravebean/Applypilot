@@ -515,7 +515,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       const status = err instanceof HttpError ? err.status : null;
       const message = err instanceof HttpError ? err.message : networkErrorText(err);
       // Rate limiting and network trouble say nothing about this board: keep its state, retry next run.
-      if (status === 429 || !(err instanceof HttpError)) {
+      // So does a server that is down (502 to 504): in one night Gem was, and 569 employers were each put off as if their board were broken.
+      if (status === 429 || (status !== null && status >= 502 && status <= 504) || !(err instanceof HttpError)) {
         report.boardsNotReached++;
         count(seed.ats).notReached++;
         log(`  ${key}: not reached (${status ?? message})`);

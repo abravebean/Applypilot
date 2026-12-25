@@ -70,13 +70,15 @@ const byOther = (raw: Pick<IndexedJob, 'title' | 'description'>): Job['pay'] => 
 
 /**
  * "Compensation: $1,200 - $1,500 per week" is the board's own pay field, saved as a line of its own. A "$20/hour" further
- * down that can't add up to it in a 50-hour week is the training wage or another rate.
+ * down that can't add up to it in a 50-hour week is the training wage or another rate. "$75-$125 per visit" isn't by the
+ * hour because the text says the same amounts again next to one.
  */
-const BOARD_LINE = /^Compensation: \$[^\n]{1,60} per week\s*$/im;
+const BOARD_LINE = /^Compensation: \$[^\n]{1,60} per (?:week|day|visit|session|class)\s*$/im;
 function byBoardLine(raw: Pick<IndexedJob, 'description'>, read: Job['pay']): Job['pay'] {
   const line = read?.period === 'hour' ? BOARD_LINE.exec(raw.description) : null;
-  const week = line && otherPay('', line[0]);
-  return week && read!.max * 50 < week.min ? week : read;
+  const said = line && otherPay('', line[0]);
+  if (!said) return read;
+  return (said.period === 'week' && read!.max * 50 < said.min) || (said.min === read!.min && said.max === read!.max) ? said : read;
 }
 
 /** "Compensation: 80k-100k" on a job in the US. */

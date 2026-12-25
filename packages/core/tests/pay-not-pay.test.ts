@@ -80,6 +80,8 @@ describe('both ends of a range', () => {
     ['Spend your days outdoors and earn $20 - $25 per hour.', '20-25/hour'],
     ['Base Salary: $88,000–$115,000K (based on experience)', '88000-115000/year'],
     ['Requisition 20,144 - $95,000 salary', null],
+    ['Shift differentials with the potential to earn up to an additional $10 per hour, based on shift.', null],
+    ['Pay: $21 an hour, plus an additional $12 per hour on holidays', '21-21/hour'],
     ['Salaries range from $125,000 and $165,000.', '125000-165000/year'],
     ['Pay: $60,000 a year - 401k and health', '60000-60000/year'],
     ['Compensation: $60,000 - 401K, PTO', '60000-60000/year'],

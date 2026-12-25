@@ -98,6 +98,12 @@ const PART_OF_WORLD = /^(?:latam|latin america|south america|apac|emea|europe|as
 /** "Preference given to candidates based in LATAM" */
 const PEOPLE_THERE = /\b(?:based|located|living|residing) in (?:the )?(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)\b/i;
 const ONLY_THERE = /\s+(?:only|based|applicants only|candidates only|residents|remote)$/i;
+/** "Non-US - Technical Product Owner". */
+const NOT_US = /^(?!.*\bU\.?S\.?\s*-?\s*based\b(?<!non-U\.?S\.?\s*-?\s*based)).*\bnon-U\.?S\b/i;
+/** Work that is often done from here for customers there: a "Sales Manager, LATAM" in Miami. A "Video Editor (LATAM)" lives there. */
+const FOR_THERE = /\b(?:sales|account|partner\w*|customer|client|market\w*|business|growth|director|manager|head|vp|president|chief|lead|solutions|support|sdr|bdr|counsel|trials?|recruiter|regional|country)\b/i;
+/** "Graphic Designer (Africa/Europe) (DTC)", "Growth Lead - Europe (Fully remote, UTC to UTC+1)", "Senior Engineer - Remote Europe/International": the same with more around it. */
+const TITLE_PARTS = /[-–—|,:(]\s*(?:remote\s+)?((?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)(?:\s*(?:\/|&|and)\s*(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east|international))?)\s*\)?\s*(?:\([^()]*\)?\s*)?$/i;
 /** The title's last piece is a country or a part of the world: "... - Canada", "... (UK)", "... - EMEA". */
 function titleEndsAbroad(title: string): boolean {
   const where = TITLE_ENDS.exec(title)?.[1]?.trim().replace(ONLY_THERE, '').trim() ?? '';
@@ -105,7 +111,11 @@ function titleEndsAbroad(title: string): boolean {
 }
 /** Asked only when no place says the country. A company's "EMEA" manager paid in dollars may well sit in the US; one for "Mexico" does not. */
 export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'description'>): boolean {
+  if (NOT_US.test(raw.title)) return true;
   if (namesUs(raw.title) || STATE.test(raw.title)) return false;
+  const part = TITLE_PARTS.exec(raw.title);
+  if (part && (!FOR_THERE.test(raw.title.slice(0, part.index)) || /\bremote\b/i.test(raw.title.slice(part.index)))) return true;
+  if (/[-–—|,(]\s*(?:UK|UAE|EU)\s*\)?\s*$/.test(raw.title)) return !US_WORK.test(raw.description);
   const said = TITLE_ENDS.exec(raw.title)?.[1]?.trim();
   if (!said) return false;
   const only = ONLY_THERE.test(said);

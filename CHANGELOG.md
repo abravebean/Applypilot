@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Fewer "jobs" with no opening behind them**: about 70 posts that only collect resumes for later ("adjunct pool", "building a pipeline for roles that may become available"), pay nothing or recruit for a paid study are gone.
+- **Remote means remote, again**: home health nurses, school teachers, plant managers and roof inspectors whose employer ticked "remote" by mistake now show as on-site in their town.
+- **Pay read more carefully**: "an extra $10 an hour for nights" is no longer shown as the wage, and "$75 to $125 per visit" is no longer shown as per hour.
+- **One job system being down no longer costs a night**: the crawler rests and asks again, and employers on it aren't put off for days.
 - **Jobs only for people in other countries leave the US list**: about 300 remote jobs said far down that they hire only in Latin America, South Africa, India or the Philippines. They now count as abroad.
 - **Entry level and senior mean more**: a "Junior" job that asks for 5 years or more is no longer entry level, and an "Assembler III" at $12 an hour is no longer senior.
 - **Years of experience read more fairly**: "3 years with a degree, or 7 without" asks for 3, and years of holding a driver's license or going to school no longer count as work.

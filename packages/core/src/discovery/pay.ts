@@ -97,6 +97,8 @@ function hourlyWithoutUnit(before: string, said: string, after: string, a: numbe
 
 function period(before: string, after: string, values: number[]): 'year' | 'hour' | null {
   if (HOURLY_WORDS.test(after)) {
+    // "earn up to an additional $10 per hour": a shift's extra, on top of a wage the posting doesn't say.
+    if (/\b(?:additional|extra)\s*$/i.test(before)) return null;
     // Under $10 an hour is a wage only where the posting calls it one: "an extra $8 per hour" is on top of it.
     const lo = RANGE_LABEL.test(before) && !NOT_WAGES.test(before) ? LEGAL_MINIMUM : HOURLY.lo;
     return values.every((v) => v >= lo && v <= HOURLY.hi) ? 'hour' : null;

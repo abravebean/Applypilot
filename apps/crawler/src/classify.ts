@@ -251,7 +251,8 @@ const REST_RULES: Array<[Field, RegExp]> = [
   ['hospitality', /\b(?:wait help|hooters girl|gas station|arcade|front service|pawnbrokers?|spa manager)\b/i],
   ['healthcare', /\b(?:release of information|mobile crisis|supported living|mstc)\b/i],
   ['finance', /\b(?:foreclosure|cash posting)\b/i],
-  ['trades', /\b(?:package handlers?|swine|lot support)\b/i],
+  ['trades', /\b(?:package handlers?|swine|lot support|(?:steel|iron|metal|building|scaffold|crane|tent|precast) erectors?|(?:coil|motor|armature) winders?|(?:seed|egg|grain|bird) handlers?|dive (?:supervisor|tender)|clean-?up crew|grounds ?keeping crew)\b/i],
+  ['healthcare', /\baba (?:fieldwork|mentee)\b/i],
   ['healthcare', /\b(victim (services )?advocate|(family|parent) peer|aac specialist|augmentative|therapeutic specialist)\b/i],
   ['security', /\b(animal control|park ranger|probation)\b/i],
   ['engineering', /\b((architecture|survey|public works|land development|land\/site development|site development|materials) (intern(ship)?|co-?op|new grad)|intern\W+(architecture|materials)|architecture \(mid|(?<!(?:program|and) )controls specialist)\b/i],
@@ -344,7 +345,7 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['software', /^(?!.*\b(?:sales|marketing|recruit\w*|manager|qa|test|data)\b)(?:.*\bengineer\w*\b.*\bfull[- ]stack\b|.*\bback end (?:engineer|developer)\b)/i],
   // In Ohio's schools an "Intervention Specialist" teaches special education; a crisis or substance-use one doesn't.
   ['education', /^(?!.*\b(?:crisis|substance|addiction|famil\w*|domestic|violence|youth|peer|behaviou?r\w*|prevention|clinical|communit\w*|abuse|early|juvenile|mental|housing|detox|sud|recovery|street|parent\w*|home|diversion|overdose|medical|therap\w*|social|trauma|suicide|gang|homeless\w*|tenan\w*|eviction|critical|stabilization|child|cognitive|aba|rbt)\b).*\b(?:interventionists?|intervention specialists?)\b|\bassessment designer\b/i],
-  ['healthcare', /\b(?:tms|ekg|ecg|eeg|electrocardiography|neurodiagnostic|sterile processing|multi-?modality)\b.*\btechs?(?:nicians?|nologists?)?\b|\bmds coordinator\b/i],
+  ['healthcare', /\b(?:tms|ekg|ecg|eeg|cardiac diagnostics?|electrocardiography|neurodiagnostic|sterile processing|multi-?modality)\b.*\btechs?(?:nicians?|nologists?)?\b|\bmds coordinator\b/i],
   ['trades', /\bfire (?:alarm|sprinkler|extinguisher|suppression)\b.*\btech(?:nician)?s?\b|\boil change\b|\b(?:hotel|building|apartment|resort) maintenance (?:engineer|supervisor)\b|\bmedical courier\b/i],
   ['finance', /\bbanking center\b(?!.*\b(?:assistant to|cleaner|custodian|janitor|security)\b)|\bsales (?:(?:and|&) use )?tax\b/i],
   ['sales', /\bsales\b.*\bdesign consultants?\b|\bdesign sales (?:specialist|consultant)\b|\bconsultant\b.*\bequipment\b.*\bsales\W*$/i],
@@ -500,7 +501,7 @@ const INVITATION = new RegExp(
 /** Someone who runs a talent pool or a waitlist has a real job. */
 const RUNS_ONE = /\b(talent (pool|community|network|pipeline|bank)|general interest|future opportunities|wait ?list|open applications?|general applications?) (\w+ ){0,2}(manager|coordinator|specialist|director|lead|partner|associate|analyst|engineer|developer|reporter|editor|recruiter|administrator|intern)\b|\b(manager|director|head|vp|lead|coordinator|specialist)( of|,) (the )?(talent (pool|community|network|pipeline)|wait ?list)/i;
 /** A title that is only a wave: "Join Our Team!", "General Position", "Work With Us". */
-const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume|all positions|general (?:job )?(?:postings?|candidates?|opening\W+create your own role)|(?:sales |career )?opportunities|(?:practicum\/)?internship (?:application|opportunit(?:y|ies)))\W*$|^\W*application for employment\W*$|\b(?:all positions|(?:job|pool) post(?:ing)?)\W*$|\bgeneral \w{2,12} application$/i;
+const ONLY_A_WAVE = /^\W*(general|(come )?(join|work with) (us|our (team|company|crew|staff))( today| now)?|(general|open) (positions?|openings?|opportunit(y|ies)|hiring|roles?)|open|we are hiring|immediate openings?|(caring|kind|big) hearts (wanted|needed)|interview today( and|,)? start \w+|hiring event( today)?|leave your resume|all positions|general (?:job )?(?:postings?|candidates?|opening\W+create your own role)|(?:sales |career )?opportunities|(?:practicum\/)?internship (?:application|opportunit(?:y|ies)))\W*$|^\W*application for employment\W*$|^apply to (?!\w+ing\b)|\b(?:all positions|(?:job|pool) post(?:ing)?)\W*$|\bgeneral \w{2,12} application$/i;
 export const isPlaceholder = (title: string): boolean =>
   ONLY_A_WAVE.test(title) || ((PLACEHOLDER.test(title) || INVITATION.test(title)) && !RUNS_ONE.test(title));
 
@@ -582,7 +583,7 @@ export function levelOf(full: string): Level {
 }
 
 /** "This is not a remote role", "non-remote", "remote work is not available" say the opposite of the words they use. */
-const NOT_THAT = /\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid)\b)?(?: (?:role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
+const NOT_THAT = /\bif (?:this|the) (?:position |role |job )?is (?:an? )?(?:remote|hybrid)\b(?: (?:role|position|job))?|\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid)\b)?(?: (?:role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
 
 export function workplaceFrom(locations: string[], text: string, boardSaysRemote: boolean | undefined): Workplace {
   const loc = locations.join(' | ');
@@ -624,7 +625,7 @@ const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|r
 const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
 /** "Fully on-site, no remote option available", "remote work is not an option for this position", "This is an onsite role based in our Boston office": plainer than a word about remote work elsewhere in the posting. */
-const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:job|role|position|opportunity) is not (?:a )?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
+const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:(?:job|role|position|opportunity) )?(?:is not|isn['’]t) (?:an? )?(?:hybrid (?:or |\/))?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
 const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
@@ -656,7 +657,7 @@ function daysAsked(text: string): Workplace | null {
  * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
  */
 export function settleWorkplace(title: string, text: string, workplace: Workplace): Workplace {
-  if (/^\s*on-?site\s*[-–—:|]\s/i.test(title)) return 'onsite';
+  if (/^\s*on-?site\s*[-–—:|]\s|\(\s*(?:100% |fully )?on-?site(?:\)|\s*[-–—:|]\s)/i.test(title)) return 'onsite';
   // "(Remote/Hybrid)" offers both: what the board says stands.
   if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
@@ -688,12 +689,21 @@ const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\
 
 export const isHandsOn = (title: string, text: string): boolean => HANDS_ON.test(title) && (!NOT_HANDS_ON.test(title) || /\bfield service engineer\b/i.test(title)) && !TEXT_SAYS_REMOTE.test(text.replace(NOT_THAT, ' '));
 
+/** Work tied to a school, a patient, a plant or a building, though its title says nothing of tools. */
+const PLACE_BOUND =
+  /\b(?:(?:elementary|middle|high)[- ]school\b[^,|]{0,20}\bteacher|(?:pre-?k|preschool|kindergarten|classroom|infant|toddler) (?:lead |assistant )?teacher|home health\w*|in[- ]home|(?:physical|occupational) therap(?:ist|y)(?: assistant)?|speech[- ]language pathologist|registered nurse|licensed (?:practical|vocational) nurse|lpn|lvn|cna|hha|patient care (?:associate|technician)|medical assistant|(?:in-)?plant manager|(?:restaurant|store|site|facilit(?:y|ies)) manager|facilit(?:y|ies) (?:engineer|maintenance \w+)|manufacturing engineer|safety coordinator|(?:roof|quality|home|building|construction|property) inspector|quality control manager|close protection|cdl|brand ambassador|videographer|ground operations|survey crew)\b/i;
+const NOT_BOUND = /\b(?:remote|virtual|tele\w*|online|wfh|triage|utilization|review\w*|cod(?:er|ing)|recruiter|consultant|consulting|software|supplier|case manager|informatics|educator|writer)\b/i;
+/** Any word at all of working from somewhere else. */
+const FROM_AFAR = /\bremote|\bhybrid\b|\bfrom home\b|\bvirtual|\btele(?!vision|scop)|\bhome[- ]?(?:based|office)|\banywhere\b|\bwfh\b|\bnationwide\b|\bdistributed (?:team|company|workforce)\b/i;
+/** A text long enough to have said that a school nurse's job is done from home, and it doesn't. */
+const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && text.length >= 600 && !FROM_AFAR.test(text);
+
 /**
  * Painters, drivers and caregivers whose board ticked "remote" (or means "no fixed office"). Nobody paints from home, so
  * the job is on-site in the town it names. Null when the job names no town, says itself that it is remote, or isn't such work.
  */
 export function handsOnPlaces(title: string, text: string, locations: string[]): string[] | null {
-  if (!isHandsOn(title, text)) return null;
+  if (!isHandsOn(title, text) && !boundToPlace(title, text)) return null;
   const towns = locations.filter((l) => !REMOTE_PLACE.test(l));
   return towns.some((l) => statesIn(l).length > 0) ? towns : null;
 }
