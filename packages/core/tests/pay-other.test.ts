@@ -42,6 +42,11 @@ describe('pay by the week, day or visit', () => {
     'Our customers save $500 per month.',
     '- $400/mo lunch credit',
     '- $500 per month credit for waiving medical benefits',
+    'Our top performers earn up to $11,000+ per month in incentive pay.',
+    'Monthly pay: earn an additional $1,750 USD per month in variable compensation.',
+    '- Paid an additional $320 per week (on top of hourly pay) during training',
+    'With earning potential of $9,000 per month, this is an opportunity to grow.',
+    'New reps typically target $5,000 to $8,000 a month through performance bonuses.',
   ])('nothing: %s', (text) => expect(say(text)).toBeNull());
 });
 

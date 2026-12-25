@@ -60,12 +60,12 @@ describe('posting checks (no resume needed)', () => {
     expect(postingChecks(text, { education: [], text: 'Nothing here' })[0]!.you).toMatch(/doesn.t mention/);
   });
 
-  it('flags spam-like wording, and quotes long paragraphs by sentence only', () => {
-    const long = `${'We are a growing team. '.repeat(20)}No experience needed, full training provided.`;
-    const [c] = postingChecks(long);
-    expect(c!.kind).toBe('suspicious');
+  it('"no experience required" is good news for a beginner, not a warning; long paragraphs are quoted by sentence', () => {
+    expect(postingChecks('Requirements:\n- No experience needed, full training provided.')).toEqual([]);
+    const [c] = postingChecks(`${'We are a growing team. '.repeat(20)}An active Secret clearance is required.`);
+    expect(c!.kind).toBe('clearance');
     expect(c!.evidence.length).toBeLessThanOrEqual(240);
-    expect(c!.evidence).toContain('No experience needed');
+    expect(c!.evidence).toContain('Secret clearance');
   });
 
   it('nothing to check without a description', () => {

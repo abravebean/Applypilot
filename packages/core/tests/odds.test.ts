@@ -220,8 +220,10 @@ describe('softer wording and the warm path', () => {
     expect(level(s, 'wording')?.multiplier).toBe(0.5);
   });
 
-  it('"no experience needed" spam wording is 0.4x', () => {
-    const s = scoreJob(plain({ description: fixture('fresh-strong-fit').job.description + '\nNo experience needed. Full training provided.' }), alex, ctx('fresh-strong-fit'));
+  it('"no experience needed" is 0.4x on a tester job, where it is a lure, and nothing on any other', () => {
+    const other = scoreJob(plain({ title: 'Cashier', description: fixture('fresh-strong-fit').job.description + '\nNo experience needed. Full training provided.' }), alex, ctx('fresh-strong-fit'));
+    expect(level(other, 'wording')?.multiplier ?? 1).toBe(1);
+    const s = scoreJob(plain({ title: 'QA Tester', description: fixture('fresh-strong-fit').job.description + '\nNo experience needed. Full training provided.' }), alex, ctx('fresh-strong-fit'));
     expect(level(s, 'wording')?.multiplier).toBe(0.4);
   });
 

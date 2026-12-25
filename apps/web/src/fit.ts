@@ -28,14 +28,16 @@ export interface ResumeFacts {
   text: string;
 }
 
-const TITLES: Record<BlockerKind, string> = {
+/** "No experience required" is no warning: a nurse's, a cashier's and a caregiver's posting say it. Signs of a scam have their own check (`scam-signs.ts`). */
+type CheckKind = Exclude<BlockerKind, 'suspicious'>;
+
+const TITLES: Record<CheckKind, string> = {
   clearance: 'Asks for a security clearance',
   citizenship: 'Asks for US citizenship',
   sponsorship: 'Says it won’t sponsor a work visa',
   degree: 'Asks for a degree, with no experience alternative',
-  suspicious: 'Wording often seen in spam job posts',
 };
-const ORDER: BlockerKind[] = ['clearance', 'citizenship', 'sponsorship', 'degree', 'suspicious'];
+const ORDER: CheckKind[] = ['clearance', 'citizenship', 'sponsorship', 'degree'];
 const DEGREE_LINE = /\b(bachelor|master|associate|doctor|ph\.?\s?d|mba|bsn|msn|b\.?\s?sc?|m\.?\s?sc?|b\.?\s?a|m\.?\s?a|degree|diploma)\b/i;
 const CLEARANCE_TEXT = /\b(clearance|ts\/sci|top secret|public trust)\b/i;
 const MAX_QUOTE = 240;
@@ -45,9 +47,8 @@ function shorten(s: string): string {
   return t.length <= MAX_QUOTE ? t : `${t.slice(0, MAX_QUOTE - 1).trimEnd()}…`;
 }
 
-function compare(kind: BlockerKind, r: ResumeFacts | undefined): string | undefined {
+function compare(kind: CheckKind, r: ResumeFacts | undefined): string | undefined {
   if (kind === 'sponsorship') return 'This matters only if you’ll need visa sponsorship to work in the US.';
-  if (kind === 'suspicious') return 'Look the company up before you share personal details.';
   if (!r) return undefined;
   if (kind === 'degree') {
     const line = r.education.find((e) => DEGREE_LINE.test(e)) ?? r.education[0];
@@ -65,6 +66,7 @@ export function postingChecks(description: string, resume?: ResumeFacts): Postin
   if (!description.trim()) return [];
   const found = findBlockers(classifyLines(description), { requiresSponsorship: true });
   return found
+    .filter((b): b is typeof b & { kind: CheckKind } => b.kind !== 'suspicious')
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
     .map((b) => {
       const you = compare(b.kind, resume);

@@ -26,9 +26,11 @@ const OWN_BOSS =
 /** Both ways are open, another job is meant, or the opposite is said. */
 const NOT_OWN_BOSS = /\b(?:not?|n['’]t|never|without|or|either|if|may|whether|agenc\w+|third|corp|c2c|manag\w+|recruit\w*|experience|onboard\w*|pay(?:ing|roll|ments?)|tax(?:es)?|forms?|previous|former|other|convert\w*)\b|\bW-?2\b/i;
 
+/** "We offer both W-2 employee and 1099 independent contractor opportunities": the person picks. */
+const EITHER_WAY = /\bW-?2\b[^.\n]{0,40}\b(?:and|or)\b[^.\n]{0,25}\b1099\b|\b1099\b[^.\n]{0,40}\b(?:and|or)\b[^.\n]{0,25}\bW-?2\b|\bW-?2 ?\/ ?1099\b|\b1099 ?\/ ?W-?2\b/i;
 /** "This is a 1099 independent contractor role": no employee, so no benefits and no taxes taken out. */
 export const isOwnContractor = (title: string, text: string): boolean =>
-  /\b(?:1099|independent[- ]contractor)\b/i.test(`${title}\n${text}`) && [title, ...linesOf(text)].some((l) => (OWN_BOSS.test(l) || /\(?\b1099\b\)?\s*$/.test(l) && l === title) && !NOT_OWN_BOSS.test(l));
+  /\b(?:1099|independent[- ]contractor)\b/i.test(`${title}\n${text}`) && !EITHER_WAY.test(`${title}\n${text}`) && [title, ...linesOf(text)].some((l) => (OWN_BOSS.test(l) || /\(?\b1099\b\)?\s*$/.test(l) && l === title) && !NOT_OWN_BOSS.test(l));
 
 const FOR_ANOTHER = [
   // "This position is listed on behalf of a partner company, who manages all applications"

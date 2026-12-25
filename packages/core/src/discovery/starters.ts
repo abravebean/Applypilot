@@ -32,7 +32,7 @@ const AGES = [
   new RegExp(String.raw`\bage ${N} with (?:a )?(?:valid )?work permit`, 'gi'),
 ];
 /** The age is of someone looked after, taught, insured or sold to, or on a vaccine record ("issued at the age of 16 or older"). */
-const NOT_STAFF = /\b(?:child(?:ren)?|kids|patients?|clients?|residents|participants?|campers|dependents?|youth,|students? (?:ages?|between)|individuals served|customers?|guests|benefits?|401|insurance|eligib\w+ (?:for|to participate)|pets|household|issued|immuni[sz]\w*|vaccin\w*|tuberculosis|TB)\b/i;
+const NOT_STAFF = /\b(?:child(?:ren)?|kids|patients?|clients?|residents|participants?|campers|dependents?|youth,|students? \(?(?:aged?|ages|between)|victims?|older youth|foster care|individuals served|customers?|guests|benefits?|401|insurance|eligib\w+ (?:for|to participate)|pets|household|issued|immuni[sz]\w*|vaccin\w*|tuberculosis|TB)\b/i;
 /** An older age asked for one duty: "18 to drive", "21 for any position that serves alcohol". */
 const ONE_DUTY = /\b(?:driv\w+|vehicles?|operat\w+|equipment|machin\w+|slicers?|alcohol\w*|deliver\w*|notary|kiddie|depending on)\b/i;
 
@@ -87,16 +87,16 @@ export function wantsChangers(text: string): Said | null {
 export type Past = 'retail' | 'food' | 'service' | 'office' | 'teaching' | 'care' | 'warehouse' | 'sales' | 'construction' | 'military';
 /** Each kind of past work, as postings name it. */
 const PAST: Record<Past, RegExp> = {
-  retail: /\bretail\b/gi,
-  food: /\b(?:restaurants?|food[- ]service|food (?:and|&) beverage|hospitality|hotels?|bartend\w*|barista|serving)\b/gi,
+  retail: /\bretail\b(?! (?:construction|fit|space|automotive|lending|build))/gi,
+  food: /\b(?:restaurants?(?! construction)|food[- ]service|food (?:and|&) beverage|hospitality|hotels?|bartend\w*|barista|serving)\b/gi,
   service: /\b(?:customer[- ]service|customer support|call[- ]cent(?:er|re)s?|contact center)\b/gi,
   office: /\b(?:clerical|administrative|office administration|front desk|receptionist)\b/gi,
   teaching: /\b(?:teaching(?! (?:skills|of))|teachers?|child ?care|tutoring)\b|(?<=, )education(?=,)/gi,
   care: /\b(?:caregiving|caregivers?|home health|patient care|medical office)\b|(?<=, |\bor )health ?care(?=,|$|\.| is| or| a plus)/gi,
-  warehouse: /\b(?:warehouse|warehousing|logistics|manufacturing|assembly)\b/gi,
+  warehouse: /\b(?:warehouse|warehousing|(?<!\b(?:show|event|travel|meeting) )logistics|manufacturing|assembly)\b/gi,
   sales: /\bsales\b/gi,
-  construction: /\b(?:construction|skilled trades?|landscaping|carpentry)\b/gi,
-  military: /\b(?:military|veterans?|armed forces)\b/gi,
+  construction: /\b(?:construction(?! (?:accounting|equipment|law|customers))|skilled trades?|landscaping|carpentry)\b/gi,
+  military: /\b(?:military|veterans?(?![- ](?:management|leader\w*|team|owned|staff|coach\w*|instructor))|armed forces)\b/gi,
 };
 export const PASTS = Object.keys(PAST) as Past[];
 /** The past work's own jobs: someone leaving a kitchen is not looking for "Line Cook". By the job's title and field. */
@@ -114,11 +114,13 @@ const OWN: Record<Past, { title: RegExp; fields: readonly string[] }> = {
 };
 /** Needs a license or a degree that past work in another field doesn't give. */
 const LICENSED = /\b(?:nurses?|rn|lpn|lvn|therapists?|physicians?|pharmacists?|dentists?|hygienist|psychologist|attorney|counsel|bcba|paramedic|veterinarian|dietitian|audiologist|engineers?|project managers?|architects?|scientists?)\b/i;
+/** Nobody starts over at the top. */
+const AT_THE_TOP = /\b(?:director|vice president|vp|svp|chief|head of|c[efo]o)\b/i;
 /** Other kinds of work a list like this names; one beside the person's own shows the line is a list of backgrounds. */
 const OTHER_WORK = /\b(?:customer[- ]facing|client[- ]facing|public[- ]facing|events?|fitness|banking|insurance|marketing|recruit(?:ing|ment)|social (?:work|services)|counseling|athletics|sports|real estate|property management|leasing|transportation|automotive|agriculture|cleaning|housekeeping|collections|account management|customer success|non-?profits?|public service|law enforcement|security|accounting|other (?:field|industry|industries))\b/i;
 const EXPERIENCE = /\b(?:experience|backgrounds?)\b/gi;
 /** The kinds of work are who the company sells to, one trade's own demand, or not about the person at all. */
-const NOT_A_PAST = /\b(?:sell(?:ing)? (?:to|into)|sold|vendors?|software|saas|b2b|data|tax|erp|construction projects?|multi-site|regulat\w+|certif\w+|licen[sc]\w+|bachelor|degree|design(?:ing)?|audit\w*|manag(?:ing|ement) (?:of|a|the)|supervis\w+|leadership|years? of (?:progressive|management)|background (?:checks?|screening)|benefits|discounts?|compensation|equivalent combination|not replace|enhance|shopping|shaping|whether they|provider of|factors|criteria|unforgettable|exceptional|delivering|seamless|our (?:\w+ )?(?:experience|customers|guests|patients|clients))\b/i;
+const NOT_A_PAST = /\b(?:fit-?outs?|tenant improvements|multi-?family|medical bills|sell(?:ing)? (?:to|into)|sold|vendors?|software|saas|b2b|data|tax|erp|construction projects?|multi-site|regulat\w+|certif\w+|licen[sc]\w+|bachelor|degree|design(?:ing)?|audit\w*|manag(?:ing|ement) (?:of|a|the)|supervis\w+|leadership|years? of (?:progressive|management)|background (?:checks?|screening)|benefits|discounts?|compensation|equivalent combination|not replace|enhance|shopping|shaping|whether they|provider of|factors|criteria|unforgettable|exceptional|delivering|seamless|our (?:\w+ )?(?:experience|customers|guests|patients|clients))\b/i;
 
 /** How far a kind of work may stand from the word "experience" to be the experience meant. */
 const near = (s: string, re: RegExp): boolean => {
@@ -133,7 +135,7 @@ const near = (s: string, re: RegExp): boolean => {
  */
 export function countsPast(job: { title: string; field: string }, text: string): Map<Past, string> {
   const out = new Map<Past, string>();
-  if (LICENSED.test(job.title)) return out;
+  if (LICENSED.test(job.title) || AT_THE_TOP.test(job.title)) return out;
   for (const s of sentences(text)) {
     if (s.length > 320 || !/\b(?:experience|backgrounds?)\b/i.test(s) || !/,|\/|\bor\b/.test(s) || NOT_A_PAST.test(s)) continue;
     const named = PASTS.filter((p) => near(s, PAST[p]));

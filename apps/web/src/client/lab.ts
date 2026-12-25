@@ -673,7 +673,7 @@ function gapsCard(m: Mission): string {
   const o = m.odds;
   const risk = m.checks.length
     ? `<p class="stopline"><strong>${plural(m.checks.length, 'deal-breaker')}:</strong> ${m.checks.map((c) => esc(c.title)).join('; ')}</p>`
-    : '<p class="okline">No deal-breakers: no clearance, citizenship, sponsorship, degree-only or spam wording.</p>';
+    : '<p class="okline">No deal-breakers: no clearance, citizenship, sponsorship or degree-only wording.</p>';
   const odds = !o ? 'Odds skipped (needs your work-authorization answers)' : o.kind === 'excluded' ? 'Excluded by a deal-breaker' : `${o.odds.toFixed(1)}× a typical application · ${esc(o.tier)}`;
   const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
