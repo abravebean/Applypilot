@@ -487,3 +487,11 @@ it('titles found by comparing categories with the words of the postings', () => 
   ];
   for (const [title, field] of cases) expect(fieldOf(title), title).toBe(field);
 });
+
+it('titles found by reading everyday searches', () => {
+  const cases: Array<[string, string]> = [
+    ['Orthodontic Assistant', 'healthcare'], ['Library Media Specialist', 'education'], ['Bartista', 'hospitality'], ['Scheduler for Security Guard Company', 'admin'], ['Surgery Scheduler for Clinic', 'healthcare'],
+    ['Airport Crewmember', 'operations'], ['Ramp Agent', 'operations'], ['Crew Member - Airport', 'hospitality'], ['Animal Caretaker', 'healthcare'], ['Trainee Photographers & Assistants', 'marketing'], ['DVM - Associate', 'healthcare'], ['Senior Manager, DVM Campus Recruiting', 'people'],
+  ];
+  for (const [title, field] of cases) expect(fieldOf(title), title).toBe(field);
+});

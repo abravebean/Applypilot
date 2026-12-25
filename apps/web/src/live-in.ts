@@ -117,6 +117,32 @@ export function mustLiveAbroad(text: string): boolean {
   return false;
 }
 
+/** People of a posting: "candidates currently based in", "applicants who are located in". */
+const PEOPLE = String.raw`\b(?:candidates?|applicants?|people|talent|individuals|residents|professionals|contractors|those) (?:who are |that are )?(?:currently |physically )?(?:based|located|living|residing|from)\b(?: in)?`;
+/** "This position is only available for candidates based in", "100% remote and open to candidates based in", "exclusively for". */
+const ONLY_FROM = new RegExp(String.raw`\b(?:only|exclusively|solely)\b[^.\n]{0,60}${PEOPLE} |\b(?:open|seeking|looking for|hiring) (?:(?:only|exclusively) )?(?:to |for )?${PEOPLE} |\bexclusively for (?=[^.\n]{2,30} (?:candidates|applicants|residents)\b)`, 'gi');
+/** "Location: 100% Remote, South Africa", "Work Setup: Remote – Philippines", as a line of its own. */
+const PLACE_LINE = /^[^\p{L}\n]*(?:job |work )?(?:location|set-?up|arrangement)\s*:\s*([^\n]{4,120})$/gimu;
+const REMOTE_FIRST = /^(?:(?:100 ?%|fully)\s*)?(?:remote)?[\s,:|(–—-]*/i;
+/** "seeking offshore independent contractors" */
+const OFFSHORE = /\b(?:seeking|hiring|recruiting) (?:\w+ )?offshore (?:\w+ )?(?:contractors?|talent|candidates|professionals|assistants|staff)\b/i;
+/** "Europe or the Eastern time zone" takes in part of the US. */
+const HERE_TOO = /\b(?:eastern|pacific|mountain) (?:time|standard)|\bnorth america\b|\bthe americas\b|\bworldwide\b|\banywhere (?:in the world|else)\b/i;
+const abroadOnly = (where: string): boolean => !namesUs(where) && !HERE_TOO.test(where) && !placesAhead(where) && !statesIn(where).length && (PART_OF_WORLD.test(where) || countryOf([where.split(/[,/&|()]|\bor\b|\band\b/)[0]!.replace(/\b(?:candidates?|applicants?|residents?|only)\b.*$/i, '').trim()]) === 'intl');
+/**
+ * "This position is only available for candidates based in LATAM", on a board that says just "Remote". Staffing firms that
+ * hire abroad for American clients speak of the US all through the posting, so only such a line gives them away.
+ */
+export function hiresOnlyAbroad(text: string): boolean {
+  if (OFFSHORE.test(text)) return true;
+  for (const m of text.matchAll(ONLY_FROM)) {
+    if (NOT_THIS.test(before(text, m.index))) continue;
+    if (abroadOnly(/^[^.;\n•]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 90))![0].trim().replace(/^(?:the|either|one of)\s+/i, ''))) return true;
+  }
+  const lines = [...text.matchAll(PLACE_LINE)].map((m) => m[1]!.replace(REMOTE_FIRST, '').trim()).filter(Boolean);
+  return lines.length > 0 && lines.every(abroadOnly);
+}
+
 const FEW = 3;
 /** The place such a job shows: "Remote in Ohio or Michigan only", "Remote in 18 states only", or its towns. */
 export function placesToLive({ states, towns }: LivesIn): string[] {

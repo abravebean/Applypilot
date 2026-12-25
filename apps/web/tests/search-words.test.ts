@@ -203,6 +203,16 @@ describe('searching for an employer', () => {
     expect(sortJobs(jobs, { ...DEFAULT_FILTERS, q: 'clerk' }, TODAY).at(-1)).toBe(jobs[0]);
   });
 
+  it('a word for work is not the start of a town’s name', () => {
+    const inTown = (title: string, place: string) => at('Oak Care', title, { location: place, place });
+    expect(finds('chat support', inTown('Support Associate', 'Chattanooga, TN'))).toBe(false);
+    expect(finds('chat support', inTown('Live Chat Support Agent', 'Dallas, TX'))).toBe(true);
+    expect(finds('chat', at('Oak Care', 'Chatbot Developer'))).toBe(true);
+    expect(finds('baker', inTown('Nurse', 'Bakersfield, CA'))).toBe(false);
+    expect(finds('bakersfield', inTown('Nurse', 'Bakersfield, CA'))).toBe(true);
+    expect(finds('truck driver', inTown('School Bus Driver', 'Truckee, CA'))).toBe(false);
+  });
+
   it('a letter on its own is a whole word once more is typed', () => {
     expect(finds('t-mobile', at('Oak Care', 'Territory Manager, Mobile'))).toBe(false);
     expect(finds('t-mobile', at('T-Mobile'))).toBe(true);

@@ -238,6 +238,17 @@ const NOT_WORK_YEARS = /^[^.;\n]{0,40}\b(?:driv\w+|driver['’]?s|licen[sc]\w*|a
 const YEARS_ASKED = /(?:^|[\n(])[\s\-•*·▪●◦–—]*(?:[\w'’&/ -]{1,40}:\s*)?(?:about |approximately |typically |around )?$|\byou(?:['’]ve|r)?\b[^.\n]{0,50}[.!?] $|\b(?:degree|bachelor['’]?s|master['’]?s|B\.?[SA]\.?|M\.?S\.?)(?=[\s,(])[^.\n;]{0,80}\band $|\b(?:typically|usually|generally) $|\b(?:you|you['’]ve(?: spent)?|have|has|having|bring|minimum(?: of)?|min\.?|at least|with|requires?|required|must|tenure|proven|someone)\b[^.\n;]{0,25}$|\bexperience[.:]\s*$/i;
 /** The employer's own years ("our team has 10 years of experience"), or children's ages. */
 const NOT_THE_PERSON = /\bI (?:spent|have|had)\b|\bhas spent\b|\b(?:we|we['’]ve|our)\b(?!.*\b(?:look|search|seek|requir|need|want|ask|expect|hir|you\b|candidate|applicant|someone|join))|\b(?:ages?|aged|children|after|within|next|past|last|every|for (?:over|more than|nearly|almost))\b[^.\n;,]{0,20}$/i;
+/** "Ben Smith brings more than ten years of agency experience": the owner, not the person hired. */
+const OWNER_BRINGS = /\b(?!(?:Ideal|Right|Best|Successful|Strong) )\p{Lu}\p{Ll}+ (?!(?:Candidate|Applicant|Person|Hire)\b)\p{Lu}\p{Ll}+ brings\b[^.\n]*$/u;
+/** "3 years plus a bachelor's, or 7 years in lieu of a degree": the longer amount is for people without the degree. */
+const INSTEAD_OF_DEGREE = /^[^.;\n]{0,80}?\b(?:(?:in lieu|in place|instead) of|substitut\w+ for|(?:may|can|will) replace)\b[^.;\n]{0,40}\b(?:degree|education|bachelor|diploma|college)|^[^.;,\n]{0,30}\bin lieu\W*(?:$|\n)/i;
+/** Where the words about another amount begin: "10 years of testing (or 18 years in place of a degree)" asks for 10. */
+const NEXT_AMOUNT = /\d|\byears?\b|\bor in (?:lieu|place)\b/i;
+const FOR_NO_DEGREE = /\b(?:in lieu|in place|instead) of (?:an? |the )?[^.;\n]{0,30}\b(?:degree|education|bachelor['’]?s|diploma)\b(?!\W+with\b)[^.;\n]{0,30}$/i;
+/** "Completed at least 2 years of relevant coursework", "two years of accredited college education": school, not work. */
+const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|leadership|in|with)\b)[\w-]+ ){0,4}?(?:course ?work|classes|schooling|(?:college|university|higher|undergraduate|post-?secondary)(?:[- ]level)? (?:education|course ?work|stud(?:y|ies)|credits?))\b(?!(?: (?!(?:or|and)\b)[\w-]+){1,5} experience\b)/i;
+/** "Valid driver's license with at least 5 years of driving experience": how long they have driven, unless driving trucks is the work. */
+const LICENSE_HELD = /\blicen[sc]e\b[^.;\n]{0,20}\b(?:with|and) (?:at least |a minimum of |over )?$/i;
 /** A most, not a least: "must have fewer than two years of full-time work". */
 const AT_MOST = /(?<!\bno )(?<!\bnot )\b(?:fewer|less) than\s*$|\bno more than\s*$|\bmaximum(?: of)?\s*$|\bnot (?:to )?exceed(?:ing)?\s*$/i;
 /** An aside about something else that is nice to have: "2+ years with HVAC (commercial preferred)". Not "(preferred)" itself. */
@@ -283,7 +294,9 @@ export function extractYearsRequired(text: string): number | null {
         const rest = part.slice(m.index + m[0].length, m.index + m[0].length + 60);
         const after = /^[^.\n;,]*/.exec(rest)![0];
         // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
-        if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before)) continue;
+        if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before)) continue;
+        if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
+        if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
         // "many having 10+ years of experience with us": the people who work there.
         if (/^(?: experience)? (?:with|at) (?:us|our (?:company|team|dealership|organization))\b/i.test(rest)) continue;

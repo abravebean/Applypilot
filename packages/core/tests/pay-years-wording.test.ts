@@ -247,3 +247,24 @@ describe('years written other ways', () => {
     ['- A PhD with 3+ years of relevant work experience, or an MSc with 5+ years, in biomedical engineering', 3],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
+
+describe('years that are not an ask for work: a degree’s stand-in, school, a license, the owner', () => {
+  it.each([
+    ["Requirements:\n- At least 3 years of relevant experience, plus a Bachelor's degree (or 7 years of relevant experience in lieu of a degree)", 3],
+    ['Requirements:\n- Three (3) years of experience in software development. Seven (7) years of experience in software development may be substituted in lieu of a degree.', 3],
+    ["Requirements:\n- Valid driver's license with at least 5 years of driving experience", null],
+    ['Requirements:\n- CDL license with 2 years of driving experience', 2],
+    ['Requirements:\n- Completed at least 2 years of relevant coursework', null],
+    ['Requirements:\n- Minimum 2 years of ABET-accredited college education completed', null],
+    ['Requirements:\n- 2 years of college or professional level football experience', 2],
+    ['Requirements:\n- Three years of higher education academic advising experience is required', 3],
+    ['Requirements:\n- 7+ years of experience in higher education advancement', 7],
+    ['Requirements:\n- 10 or more years of related experience (or 18 years of experience can be substituted for degree)', 10],
+    ["Requirements:\n- Bachelor's degree with a minimum of 5 years of tactical experience, or in lieu of degree, eight years of relevant experience", 5],
+    ['Requirements:\n- Eight (8) years of additional relevant experience in lieu of a degree, with a minimum of five (5) years of relevant experience', 5],
+    ['Dana Reyes brings more than ten years of agency ownership experience', null],
+    ['The ideal candidate brings 5+ years of experience', 5],
+    ["Requirements:\n- Bachelor's degree or 4 years of experience", 4],
+    ['5 years of experience in sales. Education may be substituted for experience.', 5],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});
