@@ -29,7 +29,7 @@ describe('job page', () => {
     expect(await apply.getAttribute('target')).toBe('_blank');
     expect(await apply.getAttribute('rel')).toContain('noopener');
     // Next to Apply: it's the company's own posting, and what a real employer never asks.
-    expect(await page.locator('.job-actions + .trust-line').textContent()).toMatch(/own job posting.*never ask you to pay a fee/);
+    expect(await page.locator('.job-actions + .trust-line').textContent()).toMatch(/apply directly with Ledger.*never asks you to pay/);
     // The breadcrumb goes back to the list; the company link opens the company's page.
     await page.click('.lede a');
     await page.waitForSelector('text=See all 4 jobs');

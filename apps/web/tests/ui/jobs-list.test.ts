@@ -251,8 +251,9 @@ describe('jobs list', () => {
     await listReady(page);
     await page.fill('#city-in', 'Dallas, TX');
     await page.click('#city-btn');
+    // The city is added once the failed download is known, a moment after the press.
+    await expect.poll(() => page.locator('#chips').textContent()).toContain('Dallas, TX');
     expect(await listReady(page)).toBeGreaterThan(1);
-    expect(await page.locator('#chips').textContent()).toContain('Dallas, TX');
   });
 
   it('a misspelled search is offered put right, typed or from a link, and only when that finds something', async () => {
@@ -552,7 +553,7 @@ describe('jobs list', () => {
     expect(legends).toContain('Degree');
     const labels = await page.locator('input[name="degree"]').evaluateAll((is) => is.map((i) => i.closest('label')!.textContent!.trim()));
     expect(labels).toEqual(['Any', 'No degree required', 'Associate', 'Bachelor’s', 'Master’s', 'PhD']);
-    expect(await page.locator('details[data-group="degree"]').textContent()).toContain('that degree or a lower one');
+    expect(await page.locator('details[data-group="degree"]').textContent()).toContain('ask for it or less');
     // One job at a time, found by its title: true when it shows with that degree picked (unreadable ones hidden).
     const shows = async (value: string, title: string) => {
       await page.goto(`${base()}/?degree=${value}&degreeunk=0&q=${encodeURIComponent(title)}`);
