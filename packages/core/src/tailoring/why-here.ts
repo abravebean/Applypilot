@@ -132,16 +132,14 @@ export interface Lengths {
 
 export const writeWhyHere = (resume: TailoredResume, job: LetterJob): string | null => writeWhyHereLengths(resume, job)?.medium ?? null;
 
-/** Short: what they do and what matches. Medium: with the one or two lines that show it. Long: with up to four. */
-export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Lengths | null {
-  const name = saidCompany(job.company);
-  const role = roleName(job.title);
+/** The resume's lines, each with what it shows that this job asks for. */
+function linesFor(resume: ResumeLines, job: LetterJob): Line[] {
   const description = job.description ?? '';
   const asks = askedIn(job.title, description);
   // "Nurse" is the job, not something the job asks for.
   const inTitle = (term: string) => letters(job.title).includes(letters(term));
 
-  const lines: Line[] = [
+  return [
     ...resume.experience.map((e) => ({ title: e.title, where: squash(e.company) ? `At ${squash(e.company)}` : `As ${squash(e.title)}`, bullets: e.bullets })),
     ...resume.projects.map((p) => ({ title: '', where: `In my project ${squash(p.name)}`, bullets: p.bullets })),
   ].flatMap((r) =>
@@ -153,6 +151,38 @@ export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Len
         return { text, title: r.title, where: r.where, terms: shows.filter((t) => !inTitle(t)), ofTitle: shows.some((t) => inTitle(t) && !A_PERSON.test(t)) };
       }),
   );
+}
+
+/** The part of a resume these answers are made from: the master and a tailored one both have it. */
+export interface ResumeLines {
+  experience: ReadonlyArray<{ title: string; company: string; bullets: ReadonlyArray<{ text: string }> }>;
+  projects: ReadonlyArray<{ name: string; bullets: ReadonlyArray<{ text: string }> }>;
+}
+
+/** Longer than this is too much for a message to a stranger. */
+const LONGEST_PROOF = 170;
+
+/**
+ * One sentence for a message to a recruiter: the resume line that shows the most of what the posting asks for, else the
+ * same job held before, by its title. Null when the resume shows neither.
+ */
+export function proofFor(resume: ResumeLines, job: LetterJob): string | null {
+  const lines = linesFor(resume, job);
+  const best = lines
+    .filter((l) => (l.terms.length || l.ofTitle) && l.text.length <= LONGEST_PROOF && firstPerson(l.text.replace(/[\s.;,]+$/, '')))
+    .sort((a, b) => b.terms.length - a.terms.length)[0];
+  if (best) return sayLine(best, undefined);
+  const held = resume.experience.find((e) => e.title && squash(e.company) && sameWork(e.title, job.title));
+  return held ? `My background: ${squash(held.title)} at ${squash(held.company)}.` : null;
+}
+
+/** Short: what they do and what matches. Medium: with the one or two lines that show it. Long: with up to four. */
+export function writeWhyHereLengths(resume: TailoredResume, job: LetterJob): Lengths | null {
+  const name = saidCompany(job.company);
+  const role = roleName(job.title);
+  const description = job.description ?? '';
+  const asks = askedIn(job.title, description);
+  const lines = linesFor(resume, job);
 
   // Each pick shows the most asked-for things the ones before it didn't; a line that reads as a sentence wins a tie.
   const picked: Line[] = [];
