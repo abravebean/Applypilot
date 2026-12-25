@@ -13,3 +13,5 @@ search engines to read. They are in `WELL_KNOWN` (`apps/crawler/src/employer-sit
 - **A sitemap that stops at the newest jobs** (Walgreens at 500, Allied Universal at 10,000) can't say a job is closed:
   `newestOnly` keeps such jobs until they are 10 days unseen.
 - The note "Jobs at X aren't listed here" (`apps/web/src/elsewhere.ts`) goes by itself once X has jobs on the list.
+- **Walmart and Disney** (added right after) give no schema.org data, but the same facts in a form of their own: `read` names the
+  reader for such a site (`apps/crawler/src/sources/site-data.ts`). Ross was tried too: 20 of 26 posting days were months old.

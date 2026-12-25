@@ -1,3 +1,5 @@
+import { disneyJob, walmartJob, type JobPostingData } from './sources/site-data.ts';
+
 /**
  * Careers sites employers run themselves, for kinds of work the shared job systems hardly have: on Dec 25, 2026 the
  * whole crawl held 270 hair stylist jobs, 49 dog groomers and 184 bus drivers. Each was checked by hand: its robots.txt
@@ -20,6 +22,8 @@ export interface EmployerSite {
   most?: number;
   /** Its sitemap stops at its newest jobs, so one that is no longer named there may well be open. */
   newestOnly?: true;
+  /** Reads its pages, when they carry a job's facts in a form of their own. */
+  read?: (html: string) => JobPostingData | undefined;
 }
 
 /** Jobs of one big employer at most, and a page every two seconds: about 40 minutes for the first read, a few new pages a day after it. */
@@ -41,12 +45,13 @@ const eightfold = (host: string, name: string, domain: string): [string, Employe
 /**
  * The employers people look for by name (Dec 25, 2026): most were missing, because their Workday or own systems can't be
  * read. Of 200 tried, these allow their job pages in robots.txt and give each job's text, places and posting day. Left out:
- * Walmart, Disney, Ross and Verizon (no job data in the page), Home Depot and Wendy's (posting days from years ago), Spectrum
+ * Verizon (asks for a person), Gap (no job data in the page), Ross (most posting days are months ago), Home Depot and Wendy's (posting days from years ago), Spectrum
  * (one posting day for everything), Bank of America (its sitemap names a test site), Dick's (asks for ten seconds a page),
  * and Amazon, Costco, McDonald's, Best Buy, Google, Apple and Microsoft (no sitemap, or robots.txt says no).
  */
 const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   // Shops.
+  ['careers.walmart.com', { name: 'Walmart', sitemap: 'https://careers.walmart.com/sitemap.xml', job: /\/us\/en\/jobs\/([\w-]+)$/, brands: ["Sam's Club"], read: walmartJob, ...BIG }],
   ['corporate.target.com', { name: 'Target', sitemap: 'https://corporate.target.com/sitemapjob.xml', job: /\/jobs\/w\d+\/\d+\/([^/]+)$/, ...BIG }],
   phenom('jobs.cvshealth.com', 'CVS Health', 'us', 'sitemap_index.xml', SLOWER),
   phenom('talent.lowes.com', "Lowe's"),
@@ -76,6 +81,7 @@ const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   phenom('www.jobs-ups.com', 'UPS', 'us', 'sitemap.xml'),
   ['jobs.aus.com', { ...radancy('jobs.aus.com', 'Allied Universal')[1], newestOnly: true }],
   radancy('jobs.sixflags.com', 'Six Flags'),
+  ['www.disneycareers.com', { ...radancy('www.disneycareers.com', 'Disney', 'en/')[1], read: disneyJob }],
   phenom('careers.united.com', 'United Airlines', 'us', 'sitemap.xml'),
   // Banks and cards.
   radancy('www.capitalonecareers.com', 'Capital One'),

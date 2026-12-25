@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError, type PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { parsePay, payFromField, type Pay } from '@applypilot/core/discovery/pay.ts';
+import { divInside, type JobPostingData } from './site-data.ts';
 import { decodeEntities, htmlToText } from '@applypilot/core/discovery/normalize.ts';
 import { parseAshby, type AshbyResponse } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse, type GreenhouseResponse } from '@applypilot/core/discovery/sources/greenhouse.ts';
@@ -343,37 +344,6 @@ async function bamboohr(seed: Seed, context: ReadContext): Promise<BoardRead> {
   return read;
 }
 
-interface JobPlace {
-  address?: { addressLocality?: string | null; addressRegion?: string | null; addressCountry?: string | { name?: string } | null } | null;
-}
-
-interface JobPostingData {
-  '@type'?: string;
-  title?: string;
-  validThrough?: string;
-  jobLocation?: JobPlace | JobPlace[];
-  description?: string;
-  datePosted?: string;
-  employmentType?: string | string[];
-  baseSalary?: {
-    currency?: string;
-    value?: number | string | { value?: number | string; minValue?: number | string; maxValue?: number | string; unitText?: string };
-  };
-}
-
-/** The inside of the first <div> whose opening tag matches, to its own closing tag. */
-function divInside(html: string, open: RegExp): string {
-  const at = open.exec(html);
-  if (!at) return '';
-  const start = at.index + at[0].length;
-  let depth = 1;
-  for (const tag of html.slice(start).matchAll(/<(\/?)div\b/gi)) {
-    depth += tag[1] ? -1 : 1;
-    if (depth === 0) return html.slice(start, start + tag.index);
-  }
-  return '';
-}
-
 /** The schema.org data about the job a page is for, when it has any. */
 function jobPostingIn(html: string): JobPostingData | undefined {
   for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -395,8 +365,7 @@ const KIND_OF_JOB = /\b(?:full|part|contract\w*|temp\w*|intern\w*|per[- ]diem|pr
  * A job's own page on JazzHR, Breezy HR or iSolved. All put schema.org JobPosting data in it for machines to read (the text,
  * posting day, job type and, when the company gives it, pay). A page without that still shows its text to visitors.
  */
-export function parseJobPage(html: string, visible = ''): Partial<Posting> {
-  const data = jobPostingIn(html);
+export function parseJobPage(html: string, visible = '', data = jobPostingIn(html)): Partial<Posting> {
   const shown = () => divInside(html, /<div[^>]*(?:\bid=["']job-description["']|\bclass=["']description["'])[^>]*>/i);
   const text = visible || htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
   const type = [data?.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).filter((t) => KIND_OF_JOB.test(t)).join(', ');
@@ -1164,9 +1133,9 @@ const countryName = (c: string) => SITE_COUNTRIES[c.toLowerCase()] ?? c;
 
 /** One job on an employer's own careers site, or null when its page no longer offers one (filled, expired). */
 export function parseSiteJob(html: string, site: EmployerSite, today: string): Omit<Posting, 'sourceJobId' | 'url'> | null {
-  const data = jobPostingIn(html);
+  const data = site.read ? site.read(html) : jobPostingIn(html);
   const title = decodeEntities(data?.title ?? '').trim();
-  const { description = '', postedAt } = parseJobPage(html);
+  const { description = '', postedAt } = parseJobPage(html, '', data);
   // With no posting day the job's age can't be told.
   if (!data || !title || !postedAt || (/^\d{4}-\d{2}-\d{2}/.test(data.validThrough ?? '') && data.validThrough!.slice(0, 10) < today)) return null;
   const locations = [data.jobLocation ?? []].flat().flatMap((p) => {
@@ -1180,7 +1149,9 @@ export function parseSiteJob(html: string, site: EmployerSite, today: string): O
   });
   const text = `${title}\n${description}`;
   const at = (brand: string) => text.search(new RegExp(`(?<![\\p{L}\\d])${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]")}(?![\\p{L}\\d])`, 'iu'));
-  const brand = (site.brands ?? []).map((b) => ({ b, i: at(b) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0]?.b;
+  // A page that names its own shop is believed over the first one its text names.
+  const own = decodeEntities(data.hiringOrganization?.name ?? '').trim();
+  const brand = site.read ? site.brands?.find((b) => b === own) : (site.brands ?? []).map((b) => ({ b, i: at(b) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0]?.b;
   const workType = [data.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).filter((t) => KIND_OF_JOB.test(t)).join(', ');
   return { title, locations: [...new Set(locations)], description, postedAt, ...(workType ? { workType } : {}), ...(brand ? { company: brand } : {}) };
 }
