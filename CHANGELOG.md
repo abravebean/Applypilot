@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **New filters**: no degree needed, will train, nights, weekends, hiring right away, and applications that take 5 minutes or less. Each shows only jobs whose posting says so, with how many there are. You can type them too: "night shift warehouse", "paid training".
+- **Remote jobs you can do from your state**: pick your state and remote jobs that are only for people elsewhere leave the list.
+- **Hide companies you don't like**: type a name under "More filters", or use the button on a company's page. Show them again any time.
+- **A shorter filter list**: the filters used most come first, and the rest are folded under "More filters".
 - **Is this pay fair?** Beside a job's pay, the job page says when it is less than, more than or about what similar jobs pay. It says nothing when too few companies list theirs.
 - **Tap a job word to see what it means**: words like "PRN", "non-exempt", "OTE" and "cross-functional" have a dotted line on job pages. Tap one for a plain explanation.
 - **A message for a recruiter**: "Message someone at..." on a job page writes a short note with the job and one true line from your resume. You read it, copy it and send it yourself. The note for someone you know is there too.

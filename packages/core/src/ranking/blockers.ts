@@ -38,22 +38,25 @@ const NO_CLEARANCE = /\bno (security )?clearance\b|\bclearance (is |are )?not (r
 const CITIZENSHIP =
   /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
 /** "Employer-sponsored health insurance" is a benefit, so only sponsor, sponsoring and sponsorship count. */
-const VISA_SPONSOR = String.raw`(?<!\b(?:the|trial|study|clinical|event|executive|project|title|corporate|bank) )\bsponsor(?:ing|ship)?\b(?! (?:banks?|deals?|sales|revenue|partner\w*|packages?|activations?|brands?|events?|stud(?:y|ies))\b)`;
+const VISA_SPONSOR = String.raw`(?<!\b(?:the|trial|study|clinical|event|executive|project|title|corporate|bank) )\bsponsor(?:ing|ships?)?\b(?! (?:banks?|deals?|sales|revenue|partner\w*|packages?|activations?|brands?|events?|stud(?:y|ies))\b)`;
 export const NO_SPONSORSHIP = new RegExp(
   [
     String.raw`(?<!\bwhether or )\b(?:unable|not able|cannot|\w+n['’]t|will not|does not|do not|not)\b(?! limited to)[^.]{0,60}${VISA_SPONSOR}`,
-    String.raw`\b(?:without|no)\b[^.]{0,40}\bsponsorship\b`,
+    String.raw`\b(?:without|no)\b[^.]{0,40}\bsponsorships?\b`,
     // "without the need for current or future employment-based visa sponsorship", "without requiring employer-sponsored visa support"
     String.raw`\bwithout (?:the |any )?(?:need|requir)[^.]{0,90}\b(?:sponsorship|visa support)\b`,
     // "not currently hiring people who now or in the future will require sponsorship"
-    String.raw`(?<!\bwhether or )\bnot\b(?! limited to)[^.]{0,110}\b(?:requir|need)\w*[^.]{0,40}\bsponsorship\b`,
+    String.raw`(?<!\bwhether or )\bnot\b(?! limited to)[^.]{0,110}\b(?:requir|need)\w*[^.]{0,40}\bsponsorships?\b`,
     String.raw`\bprohibited from\b[^.]{0,30}\bsponsor`,
-    String.raw`\bsponsorship (?:is |are |will )?(?:not|unavailable)\b`,
+    String.raw`\bsponsorships? (?:for (?:this|the) (?:role|position|job) )?(?:is |are |will )?(?:currently )?(?:not|unavailable)\b`,
     // "Employment-based visa sponsorship, including H-1B, is not offered"
-    String.raw`\bsponsorship\b[^.]{0,80}\b(?:is|are|will|can)(?:not| not) (?:be )?(?:offered|available|provided|supported|considered)\b`,
+    String.raw`\bsponsorships?\b[^.]{0,80}\b(?:is|are|will|can)(?:not| not) (?:be )?(?:offered|available|provided|supported|considered)\b`,
     // "Visa Sponsorship Available: No"
-    String.raw`\bsponsorship\b(?: \w+){0,3}\s*[:?]\s*(?:no|none|n\/a|unavailable|not (?:available|offered|provided|eligible|supported))\b`,
+    String.raw`\bsponsorships?\b(?: \w+){0,3}\s*[:?]\s*(?:no|none|n\/a|unavailable|not (?:available|offered|provided|eligible|supported))\b`,
     String.raw`\b(?:not|unable|cannot|can['’]t|won['’]t|doesn['’]t|don['’]t)\b[^.]{0,40}\b(?:visa|immigration) (?:support|assistance)\b`,
+    // "unable to provide company sponsored visas", "employer-sponsored visa support is not available"
+    String.raw`\b(?:not|unable|cannot|can['’]t)\b[^.]{0,40}\bsponsored visas?\b`,
+    String.raw`\bsponsored visa support (?:is |are )?not\b`,
   ].join('|'),
   'i',
 );
@@ -62,19 +65,23 @@ const SPONSORS = new RegExp(
   [
     String.raw`\b(?:visas?|h-?1b|tn|green card|immigration) sponsorship(?: and relocation(?: \w+)?)? (?:is |are )?(?:available|provided|offered|where (?:applicable|needed|required))\b`,
     String.raw`\bsponsorship available\b`,
-    String.raw`\bsponsorship\b(?: \w+){0,3}\s*[:?]\s*(?:yes|available)\b`,
+    String.raw`\bsponsorships?\b(?: \w+){0,3}\s*[:?]\s*(?:yes|available)\b`,
     String.raw`\b(?:will|we|can|do|does|to) sponsor (?:an? |your |the |work |employment |new )*(?:visas?|h-?1b|green cards?|immigration|(?:qualified |right |eligible |exceptional )?(?:candidates?|applicants?|person))\b`,
     String.raw`\bsponsors (?:(?:qualified|eligible|exceptional) )?(?:(?:candidates?|applicants?|employees) for )?(?:an? |the |work )*(?:visas?|h-?1b|o-?1|green cards?)\b`,
-    String.raw`\b(?:offers?|provides?|offering|providing)\b[^.]{0,25}\b(?:visas?|h-?1b|tn|green card|immigration) sponsorship\b`,
-    String.raw`\beligible for (?:an? )?(?:visas?|h-?1b|tn|green card|immigration) sponsorship\b`,
+    String.raw`\b(?:offers?|provides?|offering|providing)\b[^.]{0,25}\b(?:visas?|h-?1b|tn|green card|immigration) sponsorships?\b`,
+    String.raw`\beligible for (?:an? )?(?:visas?|h-?1b|tn|green card|immigration) sponsorships?\b`,
     String.raw`\b(?:requir|need)\w* (?:visa |h-?1b |immigration )?sponsorship (?:are|is) (?:welcome|encouraged)\b`,
-    String.raw`\bopen to sponsor`,
+    String.raw`\bopen to (?:visa )?sponsor`,
+    String.raw`\b(?:we|do) (?:support visa sponsorship|sponsor (?:and take over|international candidates))\b`,
+    String.raw`\bfull visa sponsorship\b`,
   ].join('|'),
   'i',
 );
 const NOT_ALWAYS = /\bevery\b|\balways\b|\bguarantee/i;
 const MAYBE_SPONSORS = /\bcase[- ]by[- ]case\b|\bmay\b|\bmight\b|\bdepend(?:s|ing)\b|\bwhether\b|\b(?:do|will|would|are) you\b|\b(?:not|cannot|unable|limited)\b/i;
 
+/** A benefit on a line of its own: "- Visa sponsorship", "Visa sponsorship and relocation support". */
+const AS_BENEFIT = /^[^\p{L}\n]*(?:(?:full |generous )?(?:visas?|h-?1b)(?:(?: ?\/ ?| (?:and|&) )(?:green card|permanent residence))? sponsorships?)(?:,? (?:and|&) (?:relocation|immigration|green card)(?: (?:support|assistance|help))?)?(?: (?:opportunities|for qualified (?:employees?|candidates?)))?[^\p{L}\n]*$/imu;
 /** What a posting says about sponsoring a visa: 'no', 'yes', or null when it doesn't say. */
 export function visaSponsorship(text: string): 'yes' | 'no' | null {
   if (!/sponsor|\b(?:visa|immigration) (?:support|assistance)/i.test(text)) return null;
@@ -90,6 +97,9 @@ export function visaSponsorship(text: string): 'yes' | 'no' | null {
     const after = /^(?:(?! - )[^.!?;•])*/.exec(t.slice(m.index + m[0].length, m.index + m[0].length + 90))![0];
     if (!MAYBE_SPONSORS.test(before + m[0] + after)) return 'yes';
   }
+  // A heading reads the same: "Visa sponsorship" with "may be considered" under it is no yes.
+  const line = AS_BENEFIT.exec(text);
+  if (line && /^\s*[-•*·✓✅]/.test(line[0]) && !MAYBE_SPONSORS.test(text.slice(line.index + line[0].length).split('\n').slice(0, 2).join(' '))) return 'yes';
   return null;
 }
 

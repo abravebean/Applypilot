@@ -40,7 +40,7 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 const NOWHERE = { places: [], within: 0, states: [], orRemote: false, workplaces: [] } satisfies Partial<Filters>;
 
 export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
-  let f: Filters = { ...host.start, ...NOWHERE, q: '', exact: false, fields: [], roles: [], levels: [], noExperience: false, quickApply: false, noDegree: false, degree: '', visa: '', terms: [], kinds: [], posted: '', payMin: 0, company: '', region: 'us' };
+  let f: Filters = { ...host.start, ...NOWHERE, q: '', exact: false, fields: [], roles: [], levels: [], noExperience: false, quickApply: false, noDegree: false, willTrain: false, shifts: [], hiringNow: false, shortForm: false, liveIn: '', degree: '', visa: '', terms: [], kinds: [], posted: '', payMin: 0, company: '', region: 'us' };
   let typedPlace = host.near;
   let remoteToo = true;
   let at = 0;

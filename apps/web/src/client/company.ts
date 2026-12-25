@@ -3,7 +3,7 @@ import { readPack } from './asked.ts';
 import type { CompanyFacts } from '../company.ts';
 import { companyHtml } from '../company-html.ts';
 import { canUnpack, companyPackOf } from '../shared.ts';
-import { boot, getTracked } from './local.ts';
+import { boot, getHiddenCompanies, getTracked, setHiddenCompanies } from './local.ts';
 
 const { base, day } = boot();
 const root = document.getElementById('company')!;
@@ -12,6 +12,17 @@ const name = new URLSearchParams(location.search).get('name') ?? '';
 function render(c: CompanyFacts) {
   document.title = `${c.name}: jobs and pay · ApplyPilot`;
   root.innerHTML = companyHtml(c, { base, day, tracked: getTracked() });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn ghost big';
+  const draw = () => (btn.textContent = getHiddenCompanies().includes(c.name) ? 'Show its jobs again' : 'Hide this company');
+  btn.addEventListener('click', () => {
+    const others = getHiddenCompanies().filter((x) => x !== c.name);
+    setHiddenCompanies(getHiddenCompanies().includes(c.name) ? others : [...others, c.name]);
+    draw();
+  });
+  draw();
+  root.querySelector('.job-actions')?.append(' ', btn);
 }
 
 const missing = (title: string, text: string) => (root.innerHTML = `<h1>${title}</h1><p>${text} <a href="${base}companies/">All companies</a></p>`);

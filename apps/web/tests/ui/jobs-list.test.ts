@@ -29,7 +29,7 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     const legends = (await page.locator('#filters legend').allTextContents()).map((t) => t.trim().split(/\s/)[0]);
-    expect(legends.slice(0, 6)).toEqual(['Workplace', 'Posted', 'Level', 'Category', 'Role', 'City']);
+    expect(legends.slice(0, 6)).toEqual(['Workplace', 'Posted', 'Level', 'Category', 'City', 'State']);
     const px = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(await px('#filters .opt')).toBeLessThan(await px('.row-link .title'));
     await clean();
@@ -552,7 +552,7 @@ describe('jobs list', () => {
     const legends = (await page.locator('#filters legend').allTextContents()).map((t) => t.trim().split(/\s/)[0]);
     expect(legends).toContain('Degree');
     const labels = await page.locator('input[name="degree"]').evaluateAll((is) => is.map((i) => i.closest('label')!.textContent!.trim()));
-    expect(labels).toEqual(['Any', 'No degree required', 'Associate', 'Bachelor’s', 'Master’s', 'PhD']);
+    expect(labels).toEqual(['Any', 'No degree', 'Associate', 'Bachelor’s', 'Master’s', 'PhD']);
     expect(await page.locator('details[data-group="degree"]').textContent()).toContain('ask for it or less');
     // One job at a time, found by its title: true when it shows with that degree picked (unreadable ones hidden).
     const shows = async (value: string, title: string) => {

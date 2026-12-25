@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { shiftsOf } from '../src/discovery/shifts.ts';
+
+const read = (title: string, text = '') => {
+  const s = shiftsOf(title, text);
+  return [s.night && 'night', s.weekend && 'weekend'].filter(Boolean).join('+');
+};
+
+describe('night and weekend jobs', () => {
+  it.each([
+    ['Overnight Stocker', 'night'],
+    ['Machine Operator - 3rd Shift', 'night'],
+    ['Caregiver (NOC Shift)', 'night'],
+    ['Medication Technician - NOC', 'night'],
+    ['Night Auditor - Part Time', 'night'],
+    ['Security Officer - Weekend Nights', 'night+weekend'],
+    ['Cashier - Weekends', 'weekend'],
+    ['Assembly Tech - 3x12 (Fri - Sun)', 'weekend'],
+    ['Saturday Receptionist', 'weekend'],
+    ['Team Member (Sundays 2p-6p)', 'weekend'],
+    ['Physical Therapist - Weekend Home Health', 'weekend'],
+    ['NOC Engineer', ''],
+    ['Network Operations Center (NOC) Analyst', ''],
+    ['3rd Grade Teacher', ''],
+    ['Third Party Risk Manager', ''],
+    ['Overnight Camp Coordinator', ''],
+    ['CDL Driver - Home Every Night', ''],
+    ['CDL-A Driver - Home Weekends', ''],
+    ['X-Ray Technologist | No Nights, Weekends, or Holidays', ''],
+    ['Diesel Technician - Weekends Off!', ''],
+    ['Caregiver - Every Other Weekend', ''],
+    ['Housekeeper - Tuesday-Saturday', ''],
+    ['Warehouse Associate Sunday - Thursday', ''],
+    ['Maintenance Tech - Days Off: Sunday & Monday', ''],
+    ['Satellite Systems Operator', ''],
+  ])('title: %s → "%s"', (title, want) => expect(read(title)).toBe(want));
+
+  it.each([
+    ['Shift: Night', 'night'],
+    ['Work Schedule: Overnight | Four 10-hour shifts', 'night'],
+    ['Hours: Tuesday-Saturday, 11:00 p.m.-7:30 a.m.', 'night'],
+    ['Shifts available: 2:45p-11p and 11p-7a', 'night'],
+    ['- Day and overnight shifts available', 'night'],
+    ['Schedule: Saturday and Sunday, 3pm-11pm', 'weekend'],
+    ['Schedule:\n- Saturday & Sunday, 9:00 AM - 5:00 PM', 'weekend'],
+    ['- Weekend shifts', 'weekend'],
+    ['Shift: Weekend Nights', 'night+weekend'],
+    // Being available, now and then, or the opposite.
+    ['Must be able to work nights, weekends and holidays.', ''],
+    ['Flexible schedule, including nights and weekends', ''],
+    ['May work occasional overnight shifts', ''],
+    ['No nights, weekends, or on-call', ''],
+    ['Overnight travel as needed', ''],
+    ['Schedule: M-F, 9am – 5pm, some weekend and evening availability required', ''],
+    ['Schedule: weekend availability highly preferred', ''],
+    ['One weekend shift required (not both)', ''],
+    ['Shift: Every third weekend', ''],
+    ['Weekend Schedule: No', ''],
+    ['Shift: Sunday to Thursday, 8am to 5pm (off Friday/Saturday)', ''],
+    // What is paid on top.
+    ['- Shift differentials: Additional $1.00/hour for PM shifts, $2.00/hour for NOC shifts, and $4.00/hr for weekend shifts!', ''],
+    ['+$1.00/hr overnight shift differential', ''],
+    ['Ready to step away from night shifts and call?', ''],
+    ['Quiet hours are 10pm - 7am', ''],
+  ])('text: %s → "%s"', (text, want) => expect(read('Team Member', text)).toBe(want));
+
+  it('keeps to the shift the title names', () => {
+    expect(read('Test Technician (1st Shift)', '- 1st shift 6:00 AM - 2:30 PM\n- 3rd shift 10 PM - 6:30 AM')).toBe('');
+    expect(read('RN, Day Shift', 'Night shift nurses are paid more.')).toBe('');
+  });
+});
