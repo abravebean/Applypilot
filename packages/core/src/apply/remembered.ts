@@ -38,7 +38,9 @@ const NEVER_WORDS =
 const NUMBER_SIGN = /\b(licen[cs]e|lic\.?|account|acct|card|permit|visa|dl|passport|routing|member|policy|case)\s*#/i;
 /** S.S.N. is SSN, A-Number and I-94 are immigration numbers. */
 const asWords = (label: string) => label.replace(/\b([a-z])\.(?=[a-z]\b)/gi, '$1').replace(/[-_]/g, ' ');
-const NEVER = { test: (label: string): boolean => NUMBER_SIGN.test(label) || /\bA[- ](Number|No\b|#)/.test(label) || NEVER_WORDS.test(label) || NEVER_WORDS.test(asWords(label)) };
+/** "Do you have a record?" means a criminal one. */
+const HAS_RECORD = /\b(?:have|has|had|got)\b.{0,20}\brecords?\W*$/i;
+const NEVER = { test: (label: string): boolean => HAS_RECORD.test(label) || NUMBER_SIGN.test(label) || /\bA[- ](Number|No\b|#)/.test(label) || NEVER_WORDS.test(label) || NEVER_WORDS.test(asWords(label)) };
 /** What was typed gives it away: a Social Security or card number, or "I'd rather not say". */
 const PRIVATE_VALUE = /\b\d{3}-\d{2}-\d{4}\b|(\d[ -]?){13,}|\b(prefer not|rather not|decline to|(do not|don['’]t) wish)\b/i;
 /** Written for one employer, whatever the question was. */

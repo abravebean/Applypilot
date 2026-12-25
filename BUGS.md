@@ -28,7 +28,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | approved | |
 | BUG-16 | Low | Clearing a search throws when storage is blocked | CONFIRMED | approved | |
 | BUG-17 | Low | Letter lines like "I test cases written" | CONFIRMED | fixed | |
-| BUG-18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | approved | |
+| BUG-18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | fixed | |
 | BUG-19 | Low | Adding the same job by hand twice makes two entries | CONFIRMED | approved | |
 | BUG-20 | Low | Short job numbers count as the same application | CONFIRMED | approved | |
 | BUG-21 | Medium | Extension storage fills up and is never cleaned | SUSPECTED | open | |
