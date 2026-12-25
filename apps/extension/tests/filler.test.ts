@@ -485,6 +485,23 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('keeps her phone number hers, credits a file only to its own box, and reads headed checkboxes as one question (Recruitee, Breezy)', async () => {
+    const page = await open('live-finds-2.html', ready);
+    expect(await seen(page)).toEqual(['Full name | text | required', 'Email address | email | required', 'Phone number | tel | required', 'CV or resume | file | required', 'Cover letter | file', 'How did you come to know about this job opportunity? | checkbox | required']);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 5000 }).toBe(1);
+    // The box read "303-555-0188" as +30 (Greece).
+    expect(await page.inputValue('#phone')).toBe('+1 3035550188');
+    expect(await page.textContent('#country')).toBe('United States');
+    if (ready.resume) expect(await page.textContent('#cv-name')).toBe(ready.resume.name);
+    expect(await page.textContent('#cl-name')).toBe('');
+    const panel = await page.locator('applypilot-filler').evaluate((h) => (h.shadowRoot!.querySelector('.ap') as HTMLElement).innerText);
+    expect(panel).not.toContain('filled by the page');
+    expect(panel).toMatch(/optional left blank/);
+    expect(await page.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+    await page.close();
+  });
+
   it('picks her "how did you hear" answer on the form, and leaves it when she chose none', async () => {
     const hear = async (howDidYouHear: string | null) => {
       const kv = memoryKV();

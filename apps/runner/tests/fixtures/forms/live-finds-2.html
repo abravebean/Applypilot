@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charge Nurse at Pine Ridge Clinic</title>
+<style>body { font-family: sans-serif; max-width: 640px; margin: 24px auto; } .q { margin: 12px 0; } .q label { display: block; }</style>
+</head>
+<body>
+<!-- Found on real forms. Recruitee: the phone box takes the first digits as a country code ("303…" is +30, Greece).
+     Recruitee and Ashby: two file boxes, the attached file's name shown beside its own.
+     Breezy: checkboxes with one name under a heading, and nothing around them that says they are one question. -->
+<h1>Charge Nurse</h1>
+<form id="application" action="/submit" method="post">
+  <div class="q"><label for="name">Full name *</label><input id="name" required></div>
+  <div class="q"><label for="email">Email address *</label><input id="email" type="email" required></div>
+  <div class="q"><label for="phone">Phone number *</label><button type="button" id="country">United States</button><input id="phone" type="tel" required></div>
+  <div class="q"><label for="cv">CV or resume *</label><input id="cv" type="file" required><span id="cv-name"></span></div>
+  <div class="q"><label for="cl">Cover letter</label><input id="cl" type="file"><span id="cl-name"></span></div>
+  <div class="q"><h3>How did you come to know about this job opportunity?*</h3><ul>
+    <li><label><input type="checkbox" name="section_1_question_13" value="Recruiter" required> <span>Recruiter</span></label></li>
+    <li><label><input type="checkbox" name="section_1_question_13" value="Career Fair" required> <span>Career Fair</span></label></li>
+    <li><label><input type="checkbox" name="section_1_question_13" value="Job Boards" required> <span>Job Boards</span></label></li>
+  </ul></div>
+  <button type="submit">Send</button>
+</form>
+<script src="_guard.js"></script>
+<script>
+  const phone = document.getElementById('phone');
+  phone.addEventListener('input', () => {
+    const digits = phone.value.replace(/\D/g, '');
+    const [code, country] = digits.startsWith('1') ? ['1', 'United States'] : digits.startsWith('30') ? ['30', 'Greece'] : ['', ''];
+    if (!code) return;
+    document.getElementById('country').textContent = country;
+    phone.value = `+${code} ${digits.slice(code.length)}`;
+  });
+  for (const id of ['cv', 'cl']) document.getElementById(id).addEventListener('change', (e) => {
+    document.getElementById(`${id}-name`).textContent = e.target.files[0]?.name ?? '';
+    e.target.value = ''; // the page took the file; its box is empty again
+  });
+</script>
+</body>
+</html>
