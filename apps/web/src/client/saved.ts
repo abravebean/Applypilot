@@ -348,6 +348,12 @@ add.querySelector('form')!.addEventListener('submit', (e) => {
   render();
   focusJob(id);
 });
+// Kept as it is typed: "change" comes only on leaving the box, which closing the page never does.
+root.addEventListener('input', (e) => {
+  const { dataset, value } = e.target as HTMLTextAreaElement;
+  const t = dataset.notes === undefined ? undefined : getTracked()[dataset.notes];
+  if (t) setTracked(dataset.notes!, { ...t, notes: value.slice(0, 2000) || undefined });
+});
 root.addEventListener('change', async (e) => {
   const el = e.target as HTMLInputElement | HTMLTextAreaElement;
   const t = getTracked();
@@ -358,7 +364,7 @@ root.addEventListener('change', async (e) => {
     undo = null;
     moved.textContent = '';
   }
-  if (notesId && t[notesId]) setTracked(notesId, { ...t[notesId]!, notes: el.value.slice(0, 2000) || undefined });
+  if (notesId && t[notesId] && !setTracked(notesId, { ...t[notesId]!, notes: el.value.slice(0, 2000) || undefined })) moved.textContent = 'This browser isn’t letting the site save that note.';
   if (nextId && t[nextId]) {
     setTracked(nextId, { ...t[nextId]!, next: /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : undefined });
     render();
