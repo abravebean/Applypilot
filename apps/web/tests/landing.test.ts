@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landingQuery, landings, landingTitle, slug, themePages } from '../src/landing.ts';
+import { landingQuery, landings, landingTitle, slug, THEME_SLUGS, themePages } from '../src/landing.ts';
 import { filtersFromQuery, matches, type Job } from '../src/shared.ts';
 
 let n = 0;
@@ -48,7 +48,7 @@ describe('landing pages', () => {
       ...Array.from({ length: 6 }, () => job('Baker', 'Austin, TX', { workplace: 'remote' })),
     ];
     const pages = themePages(some, '2026-12-23', { minCity: 15 });
-    expect(pages.map((l) => [l.path, landingTitle(l)])).toEqual([
+    expect(pages.filter((l) => l.theme === 'all' || ['remote', 'part-time', 'internships'].includes(l.theme!)).map((l) => [l.path, landingTitle(l)])).toEqual([
       ['/jobs/in/austin-tx/', 'Jobs in Austin, TX'],
       ['/jobs/in/dallas-tx/', 'Jobs in Dallas, TX'],
       ['/jobs/remote/', 'Remote jobs'],
@@ -61,5 +61,37 @@ describe('landing pages', () => {
       const f = filtersFromQuery(landingQuery(l));
       expect(some.filter((j) => matches(j, f, '2026-12-23')).length, l.path).toBe(l.jobs.length);
     }
+  });
+
+  it('a popular search gathers the titles employers use for it, with its cities and its remote jobs', () => {
+    const some = [
+      ...Array.from({ length: 6 }, () => job('Material Handler', 'Dallas, TX')),
+      ...Array.from({ length: 6 }, () => job('Warehouse Associate', 'Dallas, TX')),
+      ...Array.from({ length: 12 }, () => job('Customer Support Specialist', '', { workplace: 'remote' })),
+      ...Array.from({ length: 12 }, () => job('HR Generalist', '', { workplace: 'remote' })),
+    ];
+    const pages = new Map(themePages(some, '2026-12-23').map((l) => [l.path, l]));
+    expect(pages.get('/jobs/warehouse/dallas-tx/')!.jobs).toHaveLength(12);
+    expect(landingTitle(pages.get('/jobs/warehouse/dallas-tx/')!)).toBe('Warehouse jobs in Dallas, TX');
+    expect(landingTitle(pages.get('/jobs/customer-service/remote/')!)).toBe('Remote customer service jobs');
+    expect(landingTitle(pages.get('/jobs/human-resources/remote/')!)).toBe('Remote HR jobs');
+    expect(pages.has('/jobs/warehouse/remote/')).toBe(false);
+    for (const l of pages.values()) {
+      const f = filtersFromQuery(landingQuery(l));
+      expect(some.filter((j) => matches(j, f, '2026-12-23')).length, l.path).toBe(l.jobs.length);
+    }
+  });
+
+  it('every popular search keeps all its titles in its link', () => {
+    for (const key of THEME_SLUGS.filter((k) => k !== 'in')) {
+      const roles = new URLSearchParams(landingQuery({ role: '', place: '', theme: key })).get('role');
+      if (roles) expect(filtersFromQuery(landingQuery({ role: '', place: '', theme: key })).roles.join('|'), key).toBe(roles);
+    }
+  });
+
+  it('no page for a bare rank or for one chain’s own title, but one for store managers', () => {
+    const many = (title: string, n: number, extra: Partial<Job> = {}) => Array.from({ length: n }, () => job(title, 'Austin, TX', extra));
+    const paths = landings([...many('Director', 20), ...many('Senior Manager', 20), ...many('Store Manager', 20), ...many('T-Mobile', 120, { company: 'T-Mobile' })]).map((l) => l.path);
+    expect(paths.filter((p) => p.split('/').length === 4)).toEqual(['/jobs/store-manager/']);
   });
 });
