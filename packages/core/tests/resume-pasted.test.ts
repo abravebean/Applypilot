@@ -46,3 +46,17 @@ describe('pasted resumes', () => {
     expect(textLines('Rated #1 * of 12 stores\nmy_file_name and 5*3').map((l) => l.text)).toEqual(['Rated #1 * of 12 stores', 'my_file_name and 5*3']);
   });
 });
+
+describe('pasted with no bullet marks, an employer of one word and a support job', () => {
+  const POINTS = ['Paid 240 people in four towns every two weeks without a late run.', 'Set up laptops and phones for new teachers across the district.', 'Booked rooms, travel and lunches for a team of thirty people.'];
+  const JOBS = [['Payroll Clerk', 'Blue Harbor', 'Feb 2022 – Present'], ['IT Support', 'Lakeside Community Services', 'Apr 2020 – Jan 2022'], ['Office Assistant', 'GreenLeaf', 'Jun 2017 – Mar 2020']] as const;
+  it.each<[string, (t: string, c: string, d: string) => string]>([
+    ['the employer under the title and dates', (t, c, d) => `${t}  ${d}\n${c}`],
+    ['the title under the employer and dates', (t, c, d) => `${c}  ${d}\n${t}`],
+    ['title, dates, employer', (t, c, d) => `${t}\n${d}\n${c}`],
+    ['dates, title, employer', (t, c, d) => `${d}\n${t}\n${c}`],
+  ])('%s', (_, header) => {
+    const m = parseResume(textLines(`Sam Rivera\n${CONTACT}\nEXPERIENCE\n${JOBS.map(([t, c, d], i) => `${header(t, c, d)}\n${POINTS[i]}`).join('\n')}`)).master;
+    expect(m.experience.map((e) => [e.title, e.company, e.bullets.map((b) => b.text)])).toEqual(JOBS.map(([t, c], i) => [t, c, [POINTS[i]]]));
+  });
+});
