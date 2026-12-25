@@ -423,6 +423,29 @@ export const CONFIRMED =
 const REJECTED = /(is|are) required|please (enter|fill|complete|select|provide|correct)|invalid|correct the (errors|following)|there (was|were) (a |some )?(problem|errors?)|could not be submitted/i;
 
 /**
+ * The button that sends the form that was filled: one saying Submit or Apply, else its last submit button. With none in
+ * that form, one saying so outside any other form (pages that use no form). Never another form's, like a newsletter's.
+ */
+async function submitButton(page: Page, filled: string[]): Promise<Locator | null> {
+  const mark = 'data-aab-form';
+  for (const id of filled) {
+    await page.locator(`[data-aab-id="${id}"]`).evaluateAll((els, m) => els.forEach((e) => ((e as HTMLInputElement).form ?? e.closest('form'))?.setAttribute(m, '')), mark);
+  }
+  const shown = await page.locator('button[type="submit"], input[type="submit"]').or(page.getByRole('button', { name: SUBMIT })).filter({ visible: true }).all();
+  const found = await Promise.all(
+    shown.map(async (button) => {
+      const [form, says] = await button.evaluate((b, m) => {
+        const f = (b as HTMLButtonElement).form ?? b.closest('form');
+        return [f ? (f.hasAttribute(m) ? 'filled' : 'other') : 'none', (b as HTMLInputElement).value || b.getAttribute('aria-label') || b.textContent || ''] as const;
+      }, mark);
+      return { button, form, named: SUBMIT.test(says) };
+    }),
+  );
+  const own = found.filter((b) => b.form === 'filled');
+  return (own.findLast((b) => b.named) ?? own.at(-1) ?? found.findLast((b) => b.form === 'none' && b.named))?.button ?? null;
+}
+
+/**
  * Clicks the form's submit button once, then watches for 20s: a confirmation
  * (submitted), a CAPTCHA (blocked, never solved), or new error text (rejected,
  * sent to review). A click with none of these is "unconfirmed".
@@ -432,7 +455,7 @@ async function submitAndConfirm(
   result: ApplyResult,
   shoot: (name: string) => Promise<void>,
   permit: SubmitPermit,
-  check: { applicationId: string; valuesHash: string; beforeSubmit?: (permit: SubmitPermit) => Promise<void> },
+  check: { applicationId: string; valuesHash: string; /** Ids of the filled fields. */ filled: string[]; beforeSubmit?: (permit: SubmitPermit) => Promise<void> },
 ): Promise<ApplyResult> {
   // Throws for a permit verifyApproval didn't issue, or one for other values. Nothing is clicked.
   assertPermit(permit, check.applicationId, check.valuesHash);
@@ -441,12 +464,8 @@ async function submitAndConfirm(
     await shoot('blocked');
     return { ...result, outcome: 'blocked', reason: `Stopped at ${wallBefore} before submitting; needs you` };
   }
-  const button = page
-    .locator('form button[type="submit"], form input[type="submit"]')
-    .or(page.getByRole('button', { name: SUBMIT }))
-    .filter({ visible: true })
-    .last();
-  if (!(await button.count())) {
+  const button = await submitButton(page, check.filled);
+  if (!button) {
     return { ...result, outcome: 'needs_review', reason: 'Form filled, but no submit button was found' };
   }
   const before = new Set((await page.evaluate(() => document.body.innerText)).split('\n').map((l) => l.trim()));
@@ -660,6 +679,7 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
     return await submitAndConfirm(page, result, shoot, check.permit, {
       applicationId: opts.applicationId,
       valuesHash: result.valuesHash,
+      filled: filled.written.map((w) => w.field.id),
       beforeSubmit: opts.approval.beforeSubmit,
     });
   } catch (err) {

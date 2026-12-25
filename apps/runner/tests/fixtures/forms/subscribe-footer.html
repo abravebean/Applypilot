@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cook</title></head><body><h1>Cook</h1>
+<form id="f"><label for="fn">First Name *</label><input id="fn" required><label for="em">Email *</label><input id="em" type="email" required><button type="submit">Submit Application</button></form>
+<footer><form id="n"><label for="nl">Get our newsletter</label><input id="nl" type="email"><button type="submit">Subscribe</button></form></footer>
+<script>const f=document.getElementById('f'),n=document.getElementById('n');
+f.addEventListener('submit',(e)=>{e.preventDefault();document.body.dataset.submitted='true';f.insertAdjacentHTML('afterend','<p>Thank you for applying</p>');});
+n.addEventListener('submit',(e)=>{e.preventDefault();document.body.dataset.newsletter='true';});</script></body></html>
