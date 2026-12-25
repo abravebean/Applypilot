@@ -23,7 +23,7 @@ import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
 import { willTrain } from '@applypilot/core/discovery/will-train.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
-import { isTemporary, typeFromField, typeFromText, typeFromTitle } from '@applypilot/core/discovery/job-type.ts';
+import { isTemporary, workTypeOf } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
@@ -254,11 +254,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const flags = postingFlags(j.description) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
   const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
-  // The board's own field, else the posting's words. Neither: the site says the type isn't stated.
-  const stated = typeFromField(raw.workType) ?? typeFromText(j.description);
-  // A title that says "Part-Time" or "PRN" is about this one job; the field is often left at the board's default.
-  const titled = typeFromTitle(raw.title);
-  const type = titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+  // Nothing says it: the site says the type isn't stated.
+  const type = workTypeOf(raw.title, raw.workType, j.description);
   const shifts = shiftsOf(raw.title, raw.description);
   const typeFlags =
     (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |

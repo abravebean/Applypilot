@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { typeFromField, typeFromText } from '../src/discovery/job-type.ts';
+import { typeFromField, typeFromText, withoutWrongType, workTypeOf } from '../src/discovery/job-type.ts';
 
 const short = (t: ReturnType<typeof typeFromText>) => (t ? [t.full && 'full', t.part && 'part', t.contract && 'contract'].filter(Boolean).join('+') : '');
 
@@ -36,4 +36,29 @@ describe('full-time, part-time or contract, only as the company says it', () => 
     'Position: Contract Manager, Legal',
     'Schedule: contract reviews twice a week',
   ])('says nothing: %s', (text) => expect(typeFromText(text)).toBeNull());
+});
+
+describe('hours when the title, the text and the board disagree', () => {
+  it.each([
+    ['Caregiver', 'Full-Time', 'Pay: $21\nJob Type: Part-Time', 'part'],
+    ['Alarm Monitor', 'Full time', 'This is a Part-Time position.', 'part'],
+    ['Automotive Technician', 'Part-time', 'Employment Type: Full-Time', 'full'],
+    ['Practical Nurse', 'Part-time', 'Job Type: Full-time, Part-time, or PRN', 'full+part'],
+    ['Cook (Full Time)', 'Part-time', 'Job Type\nPart-time', 'full'],
+    ['Restaurant Server', 'Part Time', 'Job type: full-time\nMeet our guests.', 'part'],
+    ['Restaurant Server', null, 'Job type: full-time\nMeet our guests.', 'full'],
+    ['Restaurant Server', null, 'Job type: full-time, part-time\nMeet our guests.', 'full+part'],
+    ['Pizza Crew Member', 'Full Time/Part Time', 'Looking for part-time money? Apply now.', 'full+part'],
+    ['Night Auditor', 'Full Time/Part Time', 'Status: Full-time', 'full+part'],
+    ['FT External Mall Patrol', 'Full Time', 'Status: Part-time', 'full'],
+    ['Caregiver', null, 'Status: full- and part-time', 'full+part'],
+    ['Archaeologist', 'Seasonal Full-Time', 'This is a part-time position.', 'part+contract'],
+    ['Restaurant Server', null, 'Meet our guests.', ''],
+  ])('%s, board %s: %j → %s', (title, field, text, want) => expect(short(workTypeOf(title, field, text))).toBe(want));
+
+  it('drops our own first line when it is wrong, and nothing a person wrote', () => {
+    expect(withoutWrongType('Night Nurse (Part-Time)', null, 'Compensation: $30 per hour\nJob type: full-time\nCare for people.')).toBe('Compensation: $30 per hour\nCare for people.');
+    expect(withoutWrongType('Night Nurse', null, 'Job type: full-time\nCare for people.')).toBe('Job type: full-time\nCare for people.');
+    expect(withoutWrongType('Night Nurse (Part-Time)', null, 'Job Type: Full-time\nCare for people.')).toBe('Job Type: Full-time\nCare for people.');
+  });
 });

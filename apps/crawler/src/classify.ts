@@ -411,6 +411,18 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['finance', /\bclaims? (?:representative|examiner|handler)s?\b(?!.*\b(?:medical billing|patient)\b)/i],
   ['trades', /\b(?:truck|trailer|tire|fleet|diesel) technician\b|^delivery (?:assistant|helper)\b/i],
   ['it', /^(?:\w+ )?IT (?:&|and) OT\b|\bproduction support analyst\b/i],
+  // Found by comparing every job's category with the words of its text.
+  ['science', /^(?!.*\b(?:coordinator|nurse|assistant|physician|recruit\w*|sales|counsel|legal|billing|finance|contracts?|marketing|business development|account\w*|product|software|regulatory|biostat\w*|technical staff)\b).*\b(?:clinical (?:development|trials?)|clinical research (?:scientist|operations)|medical science liaison)\b|\bpost-?doc(?:toral|s)?\b/i],
+  ['education', /\bnurs(?:e|ing) instructors?\b/i],
+  ['healthcare', /\bpsych(?:iatric)? tech(?:nician)?s?\b|\bcrisis (?:services technician|intervention)\b|\bbehavi?ou?ri?al technicians?\b|\bspecial procedures technologist\b|\bpeer advocate\b|\brefugee resettlement\b|^live-?ins?\b/i],
+  ['trades', /^(?!.*\bsales\b).*\b(?:door|paint|detail|kitchen|crane|raw material\w*)\b[^,|]{0,30}\btechnicians?\b(?!.*\b(?:design|r&d|culinary)\b)|\b(?:plumbing|electrical|hvac|roofing) helper\b|\btire (?:service|tech\w*|installer|changer)\b|\bmachine (?:handler|tender)\b|^solder(?:er)?\b|\bground ?hand\b|\bramp (?:crew ?member|agent|worker)\b|\bdiesel tech\b/i],
+  ['security', /\b(?:information|cyber) ?security analyst\b|\banalyst, (?:information|cyber) ?security\b|\b(?:digital )?forensics? analyst\b(?!.*\b(?:accounting|financial)\b)|^(?!.*\b(?:engineer\w*|developer|sales|pre-sales|software|account|product|marketing|business development|customer|client|legal)\b).*\b(?:identity (?:and|&) access|law enforcement)\b|\b(?:SecOps|security operations) engineer\b|\boutdoor patrol\b/i],
+  ['finance', /^(?!.*\b(?:recruit\w*|software|engineer|product|program|project)\b).*\bfp&a\b|\b(?:budget|fiscal services|fiscal) (?:manager|analyst|director|officer)\b|\bfund (?:services|finance|accounting)\b(?!.*\b(?:engineer|developer|recruit\w*)\b)|\bcash collateral\b|\bCMBS\b/i],
+  ['hospitality', /\bpastry\b|\blounge (?:manager|supervisor|attendant)\b|\b(?:complimentary|public(?: area)?) attendant\b|\bpizza (?:staff|maker|cook)\b|\blittle caesars\b|\b(?:food|bar|bag|expo) runner\b/i],
+  ['qa', /\bfsqa\b|\bndt (?:tech\w*|inspector|level|company)\b/i],
+  ['engineering', /^(?!.*\bdesign).*\blandscape architect(?:ure)?\b/i],
+  ['engineering', /\b(?:land|site) development (?:engineer\w*|intern|designer)\b/i],
+  ['sales', /\bsecurity (?:business development|sales)\b/i],
   // Jobs posted in Spanish.
   ['healthcare', /\bauxiliar de salud\b|\bcuidador(?:a|es)?\b/i],
   ['sales', /\basesor(?:a|es)? de ventas\b/i],

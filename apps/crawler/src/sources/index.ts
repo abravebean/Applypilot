@@ -394,7 +394,7 @@ export function parseJobPage(html: string, visible = ''): Partial<Posting> {
   const data = jobPostingIn(html);
   const shown = () => divInside(html, /<div[^>]*(?:\bid=["']job-description["']|\bclass=["']description["'])[^>]*>/i);
   const text = visible || htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
-  const type = [data?.employmentType ?? []].flat()[0]?.toLowerCase().replace(/_/g, '-');
+  const type = [data?.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).filter((t) => t !== 'other').join(', ');
   const v = data?.baseSalary?.value;
   const [min, max, unit] = typeof v === 'object' && v ? [v.minValue ?? v.value, v.maxValue ?? v.value, v.unitText] : [v, v, undefined];
   const usd = (n: number | string | undefined) => {
@@ -403,7 +403,7 @@ export function parseJobPage(html: string, visible = ''): Partial<Posting> {
   };
   const range = usd(max) && usd(max) !== usd(min) ? `${usd(min)} - ${usd(max)}` : usd(min);
   const pay = data?.baseSalary?.currency === 'USD' && usd(min) ? `${range}${unit ? ` per ${unit.toLowerCase()}` : ''}` : '';
-  const facts = [...(pay ? [`Compensation: ${pay}`] : []), ...(type && type !== 'other' ? [`Job type: ${type}`] : [])];
+  const facts = [...(pay ? [`Compensation: ${pay}`] : []), ...(type ? [`Job type: ${type}`] : [])];
   const day = /^\d{4}-\d{2}-\d{2}/.exec(data?.datePosted ?? '')?.[0];
   return { description: text ? [...facts, text].join('\n') : '', ...(day ? { postedAt: day } : {}) };
 }
