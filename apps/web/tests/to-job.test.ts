@@ -127,6 +127,14 @@ describe('reading postings for the build', () => {
     expect(toJob(analyst, '2026-12-20').workplace).toBe('remote');
     expect(placesShown(analyst)).toHaveLength(2);
   });
+  it('a caregiver job a board calls remote is in the town its title ends with', () => {
+    const at = (title: string, description = 'Help a client at home.') => ((j) => [j.workplace, j.place])(toJob({ ...raw(1), title, description, locations: ['Remote (United States)'], workplace: 'remote' } as IndexedJob, '2026-12-20'));
+    expect(at('Certified Caregiver (CNA/HHA) | Oviedo')).toEqual(['onsite', 'Oviedo, FL']);
+    expect(at('Certified Caregiver (CNA/HHA) | Greater Orlando')).toEqual(['onsite', 'Orlando, FL']);
+    expect(at('Lead HVAC Technician (Salt Lake City, UT)')).toEqual(['onsite', 'Salt Lake City, UT']);
+    expect(at('Caregiver')[0]).toBe('remote');
+    expect(at('Caregiver Recruiter | Oviedo')[0]).toBe('remote');
+  });
   it('"California City, California" on a remote job is the state, and the real town on a job in it', () => {
     const at = (workplace: string, ...locations: string[]) => toJob({ ...raw(1), title: 'Marketing Consultant', workplace, locations } as IndexedJob, '2026-12-20').location;
     expect(at('remote', 'California City, California, United States')).toBe('California, United States');

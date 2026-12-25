@@ -6,7 +6,7 @@ import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { countryOf, fieldOf, handsOnPlaces, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { mustLiveAbroad, mustLiveIn, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
@@ -146,8 +146,17 @@ const JUST_US = /^(?:the )?(?:united states(?: of america)?|usa?)$/i;
 const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? mustLiveIn(posting.description) : null);
 const namesState = (locations: readonly string[]): boolean => locations.some((l) => statesIn(l).length > 0);
 
+/** Where hands-on work a board calls remote is done: the towns it lists, or else the one its title ends with ("Certified Caregiver | Greater Orlando"). */
+function handsOnAt(p: IndexedJob): string[] | null {
+  const listed = handsOnPlaces(p.title, p.description, p.locations);
+  if (listed || namesState(p.locations) || countryOf(p.locations) === 'intl' || !isHandsOn(p.title, p.description)) return listed;
+  const title = tidyTitle(p.title).replace(/\bGreater (?=\p{Lu})/u, '');
+  const town = cityInTitle(title) || cityInWords(title) || cityAlone(title);
+  return town ? [town] : null;
+}
+
 function placesRead(posting: IndexedJob): string[] {
-  const towns = posting.workplace === 'remote' ? handsOnPlaces(posting.title, posting.description, posting.locations) : null;
+  const towns = posting.workplace === 'remote' ? handsOnAt(posting) : null;
   // "Munroe Falls, Ohio, United States" and "Munroe Falls, OH" are one place.
   const listed = [...new Map((towns ?? posting.locations).flatMap(placesIn).map((l) => (posting.workplace === 'remote' && !towns ? l.replace(STATE_AS_CITY, '$1') : l)).map((l) => withState(l, posting.description)).map(stateInFull).map((l) => [shortPlace(l), l])).values()];
   // A remote job's title names a territory, not where the work is.
@@ -199,7 +208,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // Greenhouse sends the job's own place first: "Distributed", with the sales territory's office behind it.
   const fromHome = (l: string) => FROM_HOME.test(l.trim());
   const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && (crawled.locations.every(fromHome) || (crawled.ats === 'greenhouse' && fromHome(crawled.locations[0]!))) ? { ...crawled, workplace: 'remote' as const } : crawled;
-  const raw: IndexedJob = { ...posting, yearsMin: yearsOf(posting), ...(posting.workplace === 'remote' && handsOnPlaces(posting.title, posting.description, posting.locations) ? { workplace: 'onsite' as const } : {}) };
+  const raw: IndexedJob = { ...posting, yearsMin: yearsOf(posting), ...(posting.workplace === 'remote' && handsOnAt(posting) ? { workplace: 'onsite' as const } : {}) };
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
   const title = tidyTitle(raw.title);

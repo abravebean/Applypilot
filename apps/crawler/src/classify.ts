@@ -599,18 +599,20 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
 
 /** Work done with the hands, where the customer, the building or the truck is. */
 const HANDS_ON =
-  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?) driver|driver[-/ ]warehouse|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health)s?\b/i;
+  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?) driver|driver[-/ ]warehouse|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|(?:cdl|heavy haul|class [ab])\b[^,|]{0,30}\bdriver|driver\b[^,|]{0,6}\bclass [ab]|certified nurs(?:ing|e) assistant|cna|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health)s?\b/i;
 /** A title that names such work to coach, sell to, hire or manage the people who do it. */
 const NOT_HANDS_ON = /\b(?:coach|recruiter|recruiting|manager|director|growth|sales|coordinator|scheduler|dispatch\w*|trainer|instructor|support (?:specialist|associate|representative)|engineer(?! (?:i|ii|iii)\b)|analyst|consultant|outreach|administrator|remote|virtual|tele\w*|online|from home|wfh)\b/i;
 const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;
 const REMOTE_PLACE = /\bremote\b/i;
+
+export const isHandsOn = (title: string, text: string): boolean => HANDS_ON.test(title) && (!NOT_HANDS_ON.test(title) || /\bfield service engineer\b/i.test(title)) && !TEXT_SAYS_REMOTE.test(text);
 
 /**
  * Painters, drivers and caregivers whose board ticked "remote" (or means "no fixed office"). Nobody paints from home, so
  * the job is on-site in the town it names. Null when the job names no town, says itself that it is remote, or isn't such work.
  */
 export function handsOnPlaces(title: string, text: string, locations: string[]): string[] | null {
-  if (!HANDS_ON.test(title) || (NOT_HANDS_ON.test(title) && !/\bfield service engineer\b/i.test(title)) || TEXT_SAYS_REMOTE.test(text)) return null;
+  if (!isHandsOn(title, text)) return null;
   const towns = locations.filter((l) => !REMOTE_PLACE.test(l));
   return towns.some((l) => statesIn(l).length > 0) ? towns : null;
 }
