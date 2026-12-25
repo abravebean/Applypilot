@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The right town**: about 400 jobs whose title names a town ("Security Officer - Jackson, MS") now show that town, not the head office's, and a town listed in the wrong state (Bowling Green in Texas) is put right.
+- **Remote means remote**: "Remote - US" with the head office's address behind it no longer reads as a California job, and about 400 other odd ways of writing a place are plain now ("Washington, DC", "Los Angeles, CA").
+- **Pay by the week** shows as the employer posted it, not as a training wage from further down. What a company's clients spend is no longer read as pay.
+- **Notes to a company's own people** ("internal use only") are out of the list, and empty boxes in descriptions are bullets again.
 - **Keep up to five resumes**: looking for two kinds of work? Press "Add another resume" on My resume, name each one, and pick which one the jobs list, a job page and your apply kit go by. Backups hold all of them.
 - **Many more resume layouts read right**: tried with 24 made-up people in 18 Word and PDF designs. Side columns, icons, dates set off to one side, "2021-03" dates and wrapped lines now give the right jobs, employers and dates. Two files that failed with "couldn't be read" now open.
 - **Fewer wrong matches**: truck drivers no longer see "Truck Driver Recruiter" first, a paralegal is told lawyer jobs need a law license, and driving, caregiving and repair jobs a company calls "remote" show in their own town.

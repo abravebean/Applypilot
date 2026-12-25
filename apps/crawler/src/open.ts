@@ -159,7 +159,7 @@ export function startedLongAgo(description: string, today: string): boolean {
 }
 
 /** "Please only use this for Our Power interns", "For open positions in the United States, please visit the careers page": a note to staff or a signpost. */
-const SIGNPOST = /\bplease only use this for\b|\bfor open positions in [^.\n]{3,40}, please visit\b/i;
+const SIGNPOST = /\bplease (?:only use this|use (?:this (?:opening|posting|requisition|job) )?only|use this (?:opening|posting|requisition|job)) for\b|^\W*internal use only\b|^\W*test for training purposes\W*$|\bfor open positions in [^.\n]{3,40}, please visit\b/im;
 /** Under a title no stranger could read ("OH ISR Pivots"): moves between a company's own teams. */
 const PIVOTS = /\bpivots\W*$/i;
 

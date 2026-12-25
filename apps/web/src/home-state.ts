@@ -31,14 +31,16 @@ const MISSPELLED: Array<[RegExp, string]> = [
   [/\bTenn?ess?ee?\b(?<!Tennessee)/, 'Tennessee'],
   [/\bCali(?:fronia|forna|foria|fornai)\b/, 'California'],
   [/\bIllin(?:ios|os|iois)\b/, 'Illinois'],
+  [/^Forth Worth\b/, 'Fort Worth'],
+  [/^Hunstville\b/, 'Huntsville'],
   [/\bFl(?:ordia|orda|oirda)\b/, 'Florida'],
 ];
 /**
- * "78741, United States" is Austin, "1400 Rail Head Blvd Naples FL, 34110" is Naples, and "Middletown, Pennslyvania" is
+ * "78741, United States" and "USA, 78741" are Austin, "1400 Rail Head Blvd Naples FL, 34110" is Naples, and "Middletown, Pennslyvania" is
  * in Pennsylvania: read before anything asks for the state.
  */
 export function mended(location: string): string {
-  const zip = /^(\d{5})(?:-\d{4})?(?:,\s*(?:United States|USA?))?$|^(.*?),?\s([A-Z]{2}),\s*(\d{5})$/.exec(location.trim());
+  const zip = /^(?:(?:United States|USA?),\s*)?(\d{5})(?:-\d{4})?(?:,\s*(?:United States|USA?))?$|^(.*?),?\s([A-Z]{2}),\s*(\d{5})$/.exec(location.trim());
   const town = zip?.[2]?.split(',').at(-1)!.trim();
   if (town && known(town, zip![3]!)) return `${town}, ${zip![3]}`;
   const at = zip && cityOfZip(ZIPS, zip[1] ?? zip[4]!);
