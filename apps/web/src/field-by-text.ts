@@ -40,6 +40,11 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
     if (software >= 4 && software >= machines * 3) return 'software';
     return field;
   }
+  // "Web SDK Engineer", "Staff Payments Engineer", "Distinguished Architect": any other engineer whose text is plainly about software.
+  if (field === 'engineering' && /\b(?:engineer(?:ing|s)?|architect)\b/i.test(title) && !NAMES_MACHINES.test(title)) {
+    const [software, machines, it] = [uses(text, SOFTWARE), uses(text, MACHINES), uses(text, IT)];
+    return software >= 6 && software >= machines * 4 && software > it ? 'software' : field;
+  }
   if (field === 'healthcare' && /\bcase manager\b/i.test(title)) return uses(text, LAW) >= 3 && uses(text, CARE) <= 2 ? 'legal' : field;
   if (field === 'operations' && /\b(?:general manager|operations leader|(?:assistant|associate) general manager)\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
   return field;

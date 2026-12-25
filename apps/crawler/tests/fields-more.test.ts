@@ -474,3 +474,16 @@ it('titles found misfiled in a random sample of 150 jobs', () => {
   ];
   for (const [title, field] of cases) expect(fieldOf(title), title).toBe(field);
 });
+
+it('titles found by comparing categories with the words of the postings', () => {
+  const cases: Array<[string, string]> = [
+    ['Director, Clinical Development', 'science'], ['Senior Medical Science Liaison', 'science'], ['Postdoctoral Scholar - Neurology', 'science'], ['Clinical Trial Nurse', 'healthcare'],
+    ['Nursing Instructor', 'education'], ['Psych Technician', 'healthcare'], ['Behavorial Technician', 'healthcare'], ['Special Procedures Technologist', 'healthcare'],
+    ['Pedestrian Door Technicians', 'trades'], ['Kitchen Technician - Night Shift', 'trades'], ['Plumbing Helper / Inspector', 'trades'], ['Mobile Van Tech - Tire Service', 'trades'], ['Tire Sales Associate', 'sales'],
+    ['Analyst, Information Security', 'security'], ['Mid-Level Forensics Analyst', 'security'], ['Law Enforcement Account Executive', 'sales'],
+    ['Senior Analyst, FP&A', 'finance'], ['Fund Services Associate (PCA)', 'finance'], ['Fund Accounting Software Engineer', 'software'], ['Pastry Supervisor', 'hospitality'],
+    ['Senior Manager, FSQA', 'qa'], ['Landscape Architecture Intern', 'engineering'], ['Land Development Intern', 'engineering'], ['Senior iOS Engineer - Identity & Access Management', 'software'], ['Manager, Identity and Access', 'security'],
+    ['Security Account Manager', 'security'], ['Senior SecOps Engineer', 'security'], ['Program Manager, FP&A', 'product'], ['Commercial Security Business Development Manager', 'sales'],
+  ];
+  for (const [title, field] of cases) expect(fieldOf(title), title).toBe(field);
+});

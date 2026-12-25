@@ -8,7 +8,7 @@ export interface WorkType {
   contract: boolean;
 }
 
-const FULL = /\bfull[-_ ]?time|\bfull-or-part/i;
+const FULL = /\bfull[-_ ]?time|\bfull-or-part|\bfull-?,? (?:and|or|&|to) part[- ]?time|\bfull ?\/ ?part[- ]?time/i;
 const PART = /\bpart[-_ ]?time|\bfull-or-part|\bper[-_ ]?diem\b|\bprn\b|\bminijob\b/i;
 const CONTRACT = /\b(contract(or|ed)?|temporary|temp|freelancer?|1099|seasonal)\b|\bfixed[-_ ]?term/i;
 
@@ -24,7 +24,7 @@ export const typeFromField = (value: string | null | undefined): WorkType | null
 const PROGRAM = /\b(?:full|part)[-_ ]?time (?:mba|program|students?|faculty (?:recruit|develop))/gi;
 const SHIFT = '(?:[Dd]ays?|DAYS?|[Nn]ights?|NIGHTS?|[Ee]venings?|EVENINGS?|[Ww]eekends?|WEEKENDS?)';
 /** "Security Officer - Evenings - FT", "RN NICU PT Days", "Cashier (FT/PT)". Not "FT Worth". */
-const FT = new RegExp(String.raw`\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,)/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
+const FT = new RegExp(String.raw`^\W*FT\b(?! (?:W|Worth)\b)|\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,)/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
 const PT = new RegExp(String.raw`\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|\bPT ${SHIFT}\b`);
 /** Full or part time as the title says it: "Ophthalmic Technician, Part-Time", "RN - PRN Nights". */
 export function typeFromTitle(title: string): WorkType | null {
@@ -54,8 +54,38 @@ const SAYS = /(?<!\bif )\bthis(?: position| role| job| opportunity)? is (?:an? |
 /** "seeking a Part-Time Dental Assistant": read only when the posting never says full-time. */
 const HIRING_PART = /\b(?:hiring|seeking|looking for|searching for|join us as|to fill|filling)(?: (?:an?|our|this|multiple|several))?(?: [\w-]+,?){0,2} part[- ]time\b/i;
 
-/** The work type a posting's own words give, or null when it doesn't say. */
-export function typeFromText(text: string): WorkType | null {
+/** The line our reader puts first from a job page's own data on JazzHR, Breezy and iSolved: "Job type: full-time". */
+const BOARD_LINE = /^Job type: [a-z-]+(?:, [a-z-]+)*$\n?/m;
+const boardLine = (text: string) => BOARD_LINE.exec(text.slice(0, 200));
+const withoutBoardLine = (text: string): string => {
+  const line = boardLine(text);
+  return line ? text.slice(0, line.index) + text.slice(line.index + line[0].length) : text;
+};
+
+/**
+ * Full or part time, and contract, for one job. The title is about this one job, so it decides; then the hours the
+ * posting's own text states; then the board's field, which employers often leave at its default.
+ */
+export function workTypeOf(title: string, field: string | null | undefined, text: string): WorkType | null {
+  const own = withoutBoardLine(text);
+  const said = typeStated(own);
+  const board = typeFromField(field) ?? typeFromField(boardLine(text)?.[0]);
+  // A board that names both was filled in on purpose.
+  const stated = said && (said.full || said.part) && !(board?.full && board.part) ? { ...said, contract: said.contract || (board?.contract ?? false) } : (board ?? said ?? typeFromText(own));
+  const titled = typeFromTitle(title);
+  return titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+}
+
+/** A posting's text without a first line "Job type: full-time" that its title or its own words contradict. */
+export function withoutWrongType(title: string, field: string | null | undefined, text: string): string {
+  const line = boardLine(text);
+  if (!line) return text;
+  const [says, is] = [typeFromField(line[0]), workTypeOf(title, field, text)];
+  return says && is && (is.full || is.part) && ((says.full && !is.full) || (says.part && !is.part)) ? withoutBoardLine(text) : text;
+}
+
+/** What a line about the hours, or a sentence about this job, states outright. */
+function typeStated(text: string): WorkType | null {
   for (const m of text.matchAll(TYPE_LINE)) {
     const t = wordsIn(m[1]!);
     if (t) return t;
@@ -65,7 +95,13 @@ export function typeFromText(text: string): WorkType | null {
     if (t?.full || t?.part) return { ...t, contract: false };
   }
   const said = SAYS.exec(text);
-  if (said) return { ...wordsIn(said[1]!)!, contract: false };
+  return said ? { ...wordsIn(said[1]!)!, contract: false } : null;
+}
+
+/** The work type a posting's own words give, or null when it doesn't say. */
+export function typeFromText(text: string): WorkType | null {
+  const stated = typeStated(text);
+  if (stated) return stated;
   if (HIRING_PART.test(text) && !FULL.test(text)) return { full: false, part: true, contract: false };
   return null;
 }
