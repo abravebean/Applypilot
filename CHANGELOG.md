@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Is this pay fair?" compares the same kind of job**: a nurse case manager is no longer set beside a social one, part-time pay by the year beside full-time, or a contractor's rate beside a salary. A job that pays twice the usual says nothing, because it is most likely another job.
+- **A night shift's extra is not the wage**: "$10/hour weekend differential" no longer shows as a nurse's whole pay.
+- **Employers' real names**: "… Home Office", "… Headquarters" and "… Join Us!" are gone from their names.
 - **"No experience required" is no warning**: about 2,300 jobs at hospitals, shops and schools said "Wording often seen in spam job posts" on their page only for that sentence. Real signs of a scam keep their own check.
 - **Clearance and degree, read right**: "Security clearance: No" and "Bachelor's or experience equivalency" no longer count as asking for one.
 - **Monthly pay is what the job pays**: what top sellers made, a bonus or "potential" no longer shows as the pay.

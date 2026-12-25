@@ -625,6 +625,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    ['trades', /\b(?:body|automotive|collision repair|machine) shop assistant\b(?!.*\breceptionist)|^shop assistant\b|\bhazardous waste\b/i],
     ['hospitality', /\bbar (?:&|and) grill\b|\bcafeteria manager\b/i],
     ['healthcare', /\b(?:rehabilitation|blood bank) coordinator\b/i],
     ['education', /\bparaprofessional\b/i],
@@ -823,13 +824,14 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', /\bsous[- ]chef\b/i],
   ],
   qa: [
+    ['engineering', /\bmaterials? (?:and soils |field )?test(?:ing|er)?\b.*\b(?:technician|intern|inspector|engineer|manager|tester)\b|\bbuilding products materials tester\b/i],
     ['admin', /\btest(?:ing)? (?:center )?administrator\b/i],
     ['healthcare', /\b(?:HIV|STI)\b.*\bcounselor\b|\baddiction\b/i],
     ['engineering', /^(?!.*\bquality\b).*\b(?:welding|batch) (?:& |and )?automation engineer\b/i],
     ['sales', /\bbusiness development manager\b/i],
     ['healthcare', /\binfection preventionist\b/i],
   ],
-  product: [['healthcare', /\bresident(?:ial|s)? programs? (?:director|manager|specialist|supervisor|coordinator)\b|\bpeer program specialist\b|\bprogram (?:manager|director|supervisor|specialist)\b.*\b(?:residential|transitional living|treatment|memory care)\b/i]],
+  product: [['healthcare', /\bresiden(?:t|tial|ts|ce) programs? (?:director|manager|specialist|supervisor|coordinator)\b|\bpeer program specialist\b|\bprogram (?:manager|director|supervisor|specialist)\b.*\b(?:residential|transitional living|treatment|memory care)\b/i]],
   legal: [
     ['people', /\bhuman resources\b/i],
     ['data', /\bdata scientist\b/i]],

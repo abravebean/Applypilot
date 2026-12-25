@@ -17,19 +17,19 @@ const HEAD = /^(?:working at (?=[A-Z])|welcome to (?:the )?(?=.*\b(?:careers?|jo
 /** Words a board adds with no mark before them. Written this way only, so "Unite Us" and "Corporate Travel" stay whole. */
 const PLAIN_TAIL = / (?:NEW|Default|Corporate|Internal Career Center!?)$/;
 /** An invitation, or the number a job system added: "Costa Farms - Come Grow With Us!", "Biotage 1708019070". */
-const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|(?:\s*[-–|]\s*|\s+)(?:(?:current|open|staff|management|job|available) (?:openings|positions)|employment portal)$|\s*\(all postings\)$|\s*\[\d{4,}\]$|\s+minimal template$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
+const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|(?:\s*[-–|]\s*|\s+)(?:(?:current|open|staff|management|job|available) (?:openings|positions)|employment portal)$|\s*\(all postings\)$|\s*\[\d{4,}\]$|\s+minimal template$|\s+join us!?$|\s+professional opportunities$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
 /** Which of a chain's stores: "The UPS Store #3814", "IHOP 3024 Bryan", "Precision Tune Auto Care - 2430 Tune Inc", "Cactus Jack's Auto - 2440 W Camelback RD". */
 const STORE_NUMBER = /\s+#\d{2,5}(?:, ?#\d{2,5})*$|(?<=^(?:IHOP|Dairy Queen))\s\d{3,5}\b|(?<=^Precision Tune Auto Care) - .*$|\s+-\s+\d{2,5} (?:[NSEW]\.? )?[\w. ]+ (?:rd|st|ave|blvd|fwy|hwy|dr|ln|pkwy|road|street|avenue)\.?$/i;
 /** "Big Horn Tire Inc - All Locations", "Opal Corporate Office", "The CJ Group (Formerly Cornwell Jackson)". */
-const WHOLE_CHAIN = /(?:\s*[-–|(]\s*|\s+)all locations\)?$|(?<!\bstreet)\s+corporate offices?$|\s*\(formerly [^()]+\)$/i;
+const WHOLE_CHAIN = /(?:\s*[-–|(]\s*|\s+)all locations\)?$|(?<!\bstreet)\s+corporate offices?$|(?:\s+[-–]\s+|(?<=^the .*) )home office$|(?<=\w{3}.*) headquarters$|\s*\(formerly [^()]+\)$/i;
 /** "Bronco Lube LLC dba jiffy lube southeast": the name on the door, which is the one people know. */
 const ON_THE_DOOR = /^.{2,}?,?\s+\(?(?:dba|d\/b\/a)\s+([^()]{3,})\)?$/i;
 /** Nothing but the board's own words: no employer is named. */
-const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|(?:(?:our|all|current|open|available|seasonal|job)\s+)+(?:positions?|openings?|postings|opportunities)|actively hiring|all company|(?:company set )?all postings(?: - .*)?|all locations|(?:full|part)-time (?:[\w-]+ )?positions|check out our .*openings|corporate office|join (?:our team|us)|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))\s*!*$`, 'i');
+const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|(?:(?:our|all|current|open|available|seasonal|job)\s+)+(?:positions?|openings?|postings|opportunities)|actively hiring|all company|(?:company set )?all postings(?: - .*)?|all locations|(?:full|part)-time (?:[\w-]+ )?positions|check out our .*openings|corporate office|our open opportunities \w+|personal care aide job openings \(nys\)|\d{3,5} [a-z ]+ (?:boulevard|avenue|parkway|street|road)|join (?:our team|us)|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))\s*!*$`, 'i');
 /** What a visitor reads when neither the board, its address nor (in `employer-names.ts`) its postings say who is hiring. */
 export const NO_NAME = 'Employer not named';
 /** An employer the rules can't name from what is left of its board's name. */
-const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic' };
+const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic', '-ASG': 'ASG', 'Palm Springs Surf Club Hiring': 'Palm Springs Surf Club', 'The Talent Project Com': 'The Talent Project', 'Hear.com US': 'hear.com', 'S&L Corporate Office': 'S&L', 'KAEKO offers much more than just a ‘job’. We offer': 'KAEKO' };
 
 const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", '#39': "'", reg: '', trade: '', nbsp: ' ' };
 

@@ -504,7 +504,7 @@ function render(d: Detail) {
   const pay = formatPay(d.pay, d.flags);
   const commission = paysOnlyCommission(d.title, d.description);
   const notAllBase = !commission && d.pay && countsCommission(d.description, d.pay, d.title);
-  const fair = commission || notAllBase ? null : payCheck(d, d.typical);
+  const fair = commission || notAllBase || isOwnContractor(d.title, d.description) ? null : payCheck(d, d.typical);
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   const facts = [

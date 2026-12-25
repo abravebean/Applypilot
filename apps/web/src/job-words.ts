@@ -98,7 +98,7 @@ export const JOB_WORDS: readonly JobWord[] = [
   w('A/?P(?=[ /]+(?:and |& ?)?A/?R\\b)', 'Accounts payable: the bills a company has to pay.'),
   w('SOX', 'Sarbanes-Oxley: a US law on how public companies check their finances.'),
   w('KYC', 'Know your customer: checks a bank makes on who its customers are.'),
-  w('AML', 'Anti-money laundering: checks that stop banks from moving criminals’ money.'),
+  w('AML(?!/AVL)', 'Anti-money laundering: checks that stop banks from moving criminals’ money.'),
 ];
 
 /** A piece of posting text: plain, or a word to explain. */
