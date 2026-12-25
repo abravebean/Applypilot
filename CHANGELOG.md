@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **950 more jobs under the right kind of work**: recovery and family support workers are under healthcare, people who test aircraft and wiring under engineering, and Windows and network engineers under IT.
 - **"Is this pay fair?" compares the same kind of job**: a nurse case manager is no longer set beside a social one, part-time pay by the year beside full-time, or a contractor's rate beside a salary. A job that pays twice the usual says nothing, because it is most likely another job.
 - **A night shift's extra is not the wage**: "$10/hour weekend differential" no longer shows as a nurse's whole pay.
 - **Employers' real names**: "… Home Office", "… Headquarters" and "… Join Us!" are gone from their names.

@@ -536,11 +536,16 @@ const MONEY_CRIME = /^(?!.*\b(?:project|program|sales|account executive|data|tec
 const HAIR = /\bhair (?:stylist|designer|assistant|color)\b|\b(?:licensed|master) (?:cosmetologist|a?esthetician)\b|\bcosmetology apprentice\b/i;
 const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   support: [
+    ['healthcare', /\b(?:peer|recovery|family|shelter|residential|caregiver|care|community living) support (?:specialists?|staff|worker|counselor)\b/i],
     // Someone who keeps scanners running at hospitals, not a help desk.
     ['engineering', /\bservice engineer\b.*\b(?:CT|MRI|PET|x-?ray|ultrasound|imaging|conveyor)\b/i],
     ['education', /\bstudent support (?:specialist|coordinator|advisor|counselor)\b/i],
   ],
   engineering: [
+    ['admin', /^back office technician\b/i],
+    ['trades', /\b(?:lawn|turf|mowing|kennel|floor clean|tank cleaning|industrial cleaner)\b.*\btechnician\b|\btechnician\b.*\btank cleaning\b/i],
+    ['it', /^(?!.*\b(?:geographic|security)\b).*\b(?:IS (?:support )?technician(?! (?:SMS|LDAR))|information systems (?:architect|engineer|technician)|IS architect|enterprise information systems)\b/i],
+    ['it', /^(?!.*\b(?:security|information assurance|gtm|partner|sales|cloud development|power|mechanical|electrical|cable|cabling|starlink|satellite|rail)\b).*(?:\b(?:windows|citrix|vmware|intune|end-?point|active directory|virtual desktop|desktop|load balanc\w+|elastic ?search|servicenow|sharepoint|office 365|m365|network(?:ing)?)\b.*\b(?:engineer|architect|technician)\b)/i],
     ['healthcare', /^(?:per diem )?technician echo\b|^rad(?:iology)? technologist\b|\bspec(?:ial)? proc(?:edures?)? tech/i],
     ['qa', /\binspector, incoming quality\b/i],
     ['trades', /\btechnician\/ ?mechanic\b|\bdistribution technician\b|\btechnician\b.*\bapartments\b/i],
@@ -589,6 +594,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['legal', /\bcounsel\b/i],
   ],
   healthcare: [
+    ['education', /\bafter ?school (?:lead |program )?counselor\b/i],
+    ['people', /\b(?:doctor|clinician|physician|caregiver) (?:sourcer|recruiter|recruitment)\b/i],
     ['trades', /\blawn care\b|\bwastewater\b|\bpharmacy machine operator\b/i],
     ['hospitality', new RegExp(String.raw`^(?=.*\b(?:room attendant|housekeep\w+|front desk|barista|cook)\b).*${HOTEL}|\bpharmacy front counter\b`, 'i')],
     ['trades', /\b(?:plant|equipment|materials?|systems?) subject matter expert\b|\bbaggage handling\b|\baircraft recovery technician\b|\bcommercial cleaning\b|\bmulti-skilled technician\b|\bservice attendant\b.*\b(?:gmc|buick|ford|toyota|honda|chevrolet|nissan|hyundai|kia|subaru|dealership)\b|\bplant operator\b.*\bmedical waste\b|\bmotor oil\b/i],
@@ -625,6 +632,10 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    ['it', /\bsys admin\b/i],
+    ['healthcare', /\b(?:habilitation|reproductive health|shelter|shelter resident) assistant\b|^(?:per diem )?technical assistant - MRI\b|^(?:substitute )?health assistants?\b|\bathletics? trainer\b/i],
+    ['trades', /^paint assistant\b/i],
+    ['hospitality', /\b(?:life ?)?cafe assistant\b|\bassistant (?:dietary|culinary|beverage) manager\b|\bbeverage receiver\b|\breceiver\b.*\b(?:lounge|nightclub|new york)\b|\bdeli assistant\b/i],
     ['trades', /\b(?:body|automotive|collision repair|machine) shop assistant\b(?!.*\breceptionist)|^shop assistant\b|\bhazardous waste\b/i],
     ['hospitality', /\bbar (?:&|and) grill\b|\bcafeteria manager\b/i],
     ['healthcare', /\b(?:rehabilitation|blood bank) coordinator\b/i],
@@ -667,6 +678,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['education', /\bpreschool\b|\btutor\b/i],
   ],
   hospitality: [
+    ['healthcare', /\bfront desk\b.*\b(?:surgery|clinic|medical|dental)\b(?!.*\bkennel\b)/i],
     ['engineering', /\bgeotechnical\b/i],
     ['healthcare', /\bcare manager\b/i],
     ['trades', /\bmolding\b/i],
@@ -694,6 +706,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', /\bchief (?:executive|operating) officer\b/i],
   ],
   trades: [
+    ['sales', /\bapartment locator\b|^full-service rental agent\b/i],
+    ['support', /\btelephone operator\b|\brental & return agent\b/i],
+    ['security', /^SOC operators?\b/],
     ['security', /\bgsoc\b|\bpatrol officers?\b/i],
     ['software', /\b(?:automotive cloud|adas) platform\b/i],
     ['engineering', /\bNVH\b/i],
@@ -747,6 +762,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['education', /\badjunct faculty\b/i],
   ],
   operations: [
+    ['healthcare', /\bbehaviou?r(?:al)? consultant\b/i],
+    ['trades', /\bfacilities cleaning assistant\b|\bvehicle cleaner\b|\bcar detailer\b|\boperations specialist \(cleaner\)/i],
+    ['healthcare', /\b(?:hospitalist|ob-?gyn)\b/i],
     ['engineering', /\b(?:acoustics?|noise)\b(?=.*\b(?:consultant|acoustics?)\b)/i],
     ['healthcare', /\bdirect support professionals?\b/i],
     ['education', /\bearly childhood center director\b/i],
@@ -774,6 +792,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', /\btransaction advisory\b/i],
   ],
   software: [
+    ['science', /^member of technical staff\b.*\b(?:\w*biolog\w*|\w*chemist\w*|dmpk|assay|cryo-em|(?:research|applied) scientist|researcher)\b/i],
+    ['engineering', /^member of technical staff\b.*\b(?:mechanical|electrical) (?:design )?engineer\b/i],
     ['engineering', /\bwastewater\b|\bstructures engineer\b/i],
     ['healthcare', /\bblood bank\b|\bmed tech lead\b/i],
     ['design', /\btextile\b/i],
@@ -800,6 +820,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /^research technician\b/i],
     ['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
+    ['finance', /^(?!.*\b(?:data|analytics engineer|systems?|contract|user|paid|NIH|NAVSEA|specialist|intelligence|product|scientist)\b).*\b(?:M ?& ?A|mergers (?:and|&) acquisitions|corporate development|treasury|strategic finance|corporate finance|asset-backed finance|finance operations|accounting (?:operations|(?:& |and )?reporting)|technical accounting|project accounting)\b/i],
+    ['security', /\bmalware analyst\b/i],
+    ['engineering', /\bstructural (?:and stress )?analy(?:st|sis)\b|\bdata hall (?:design|build)\w*/i],
     ['security', /\binformation assurance\b/i],
     ['trades', /\blow[- ]voltage\b|\bfiber\b.*\btech/i],
     ['people', /\btalent acquisition\b/i],
@@ -814,6 +837,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', /\baccounting clerk\b|\baccounts receivable\b/i],
   ],
   education: [
+    ['healthcare', /\b(?:ER|ED|tumor|trauma|oncology|outpatient|OPD|cancer) registrar\b|^registrar(?: ?- ?| \()?(?:PRN|rehab|evenings|FT days)\b|\bhealth coach (?:I|II|III|care)\b|^health coach\b|\bspecialist registrar\b/i],
+    ['product', /\bagile coach\b/i],
+    ['security', /\bschool sentry\b/i],
     ['trades', /\bmotor coach driver\b|\baircraft structures\b/i],
     ['healthcare', /^school[- ]based\W+(?:behavioral|mental) health clinician\b/i],
     ['sales', /\bstrategic accounts\b|\baccount manager\b|\(closer\)|\bexisting business\b/i], ['hospitality', /\bpottery barn\b/i], ['healthcare', /\b(?:speech|language) pathologists?\b|\bspeech[- ]language\b|\badvanced practice provider\b/i],
@@ -824,6 +850,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', /\bsous[- ]chef\b/i],
   ],
   qa: [
+    ['engineering', /^(?!.*\b(?:software|automation|qa|sdet|quality|firmware|cloud|inspector)\b).*(?:\b(?:electrical|electronics|propulsion|flight|avionics|battery|hardware|mechanical|structur\w+|vehicle|engine|hvac|rf|antenna|thermal|vibe|fluids|optical|photonics?|robotics|reactor|hvdc|pcb|radar|manufacturing|production|motorized|power|starship|falcon|dragon|starlink)\b.*\btest(?:ing)?\b.*\b(?:engineers?|engineering|engr|technicians?|technologist|tech|specialist|intern)\b|\btest(?:ing)?\b.*\b(?:engineers?|engineering|technicians?|tech|specialist)\b.*\b(?:electrical|electronics|propulsion|avionics|batter(?:y|ies)|hardware|mechanical|vehicle|thermal|fluids|power|hvdc|pcb|starship|falcon|dragon|starlink|reactor|environmental)\b)/i],
+    ['education', /\btest center manager\b/i],
+    ['hospitality', /\bcosmetology\b/i],
     ['engineering', /\bmaterials? (?:and soils |field )?test(?:ing|er)?\b.*\b(?:technician|intern|inspector|engineer|manager|tester)\b|\bbuilding products materials tester\b/i],
     ['admin', /\btest(?:ing)? (?:center )?administrator\b/i],
     ['healthcare', /\b(?:HIV|STI)\b.*\bcounselor\b|\baddiction\b/i],
@@ -831,7 +860,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['sales', /\bbusiness development manager\b/i],
     ['healthcare', /\binfection preventionist\b/i],
   ],
-  product: [['healthcare', /\bresiden(?:t|tial|ts|ce) programs? (?:director|manager|specialist|supervisor|coordinator)\b|\bpeer program specialist\b|\bprogram (?:manager|director|supervisor|specialist)\b.*\b(?:residential|transitional living|treatment|memory care)\b/i]],
+  product: [
+    ['trades', /\bhome delivery lead\b/i],
+    ['healthcare', /\bresiden(?:t|tial|ts|ce) programs? (?:director|manager|specialist|supervisor|coordinator)\b|\bpeer program specialist\b|\bprogram (?:manager|director|supervisor|specialist)\b.*\b(?:residential|transitional living|treatment|memory care)\b/i]],
   legal: [
     ['people', /\bhuman resources\b/i],
     ['data', /\bdata scientist\b/i]],
@@ -847,7 +878,13 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['engineering', /\bengineer\b.*\belectrical (?:&|and) electronics design\b/i],
     ['engineering', /\b(?:controls|structural|mep|electrical|mechanical|plumbing|piping) (?:revit|cad) (?:designer|drafter)\b|\bcad technicians?\b|\bcad design\/drafter\b/i],
     ['hospitality', HAIR], ['product', /\b(?:construction|landscap\w+) project manager\b/i]],
+  it: [
+    ['trades', /\baerial application specialist\b/i],
+    ['healthcare', /\bprevention specialist\b/i],
+  ],
   other: [
+    ['healthcare', /^(?:AEMT|ARNP|CADA?C|CMHW|LCDC|LPTA|LVT|QMA|RDA|DON)$/],
+    ['hospitality', /^(?:wok|dish|prep|GSA)$/i],
     ['admin', /\bbadging\b/i], ['marketing', /\bamazon\b.*\b(?:manager|director|media|advertising|marketplaces?|catalog)\b|\b(?:manager|director),? (?:.* )?\(?amazon\b/i],
     ['healthcare', /\bcoding integrity\b/i], ['sales', /\bsls rep\b/i],
     ['hospitality', HAIR],

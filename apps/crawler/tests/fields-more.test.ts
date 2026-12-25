@@ -661,5 +661,13 @@ describe('titles whose words belong to another category', () => {
     ['Residence Program Specialist - Bronx (Sat-Sun, 3pm-11pm)', 'healthcare'], ['Body Shop Assistant', 'trades'], ['Hazardous Waste & Facility Assistant', 'trades'], ['Materials Testing Technician II', 'engineering'],
     ['Test Center Administrator', 'admin'], ['HIV/STI Test Counselor', 'healthcare'], ['Senior Batch Automation Engineer', 'engineering'], ['QA Automation Engineer', 'qa'], ['Test Automation Engineer', 'qa'], ['Information Assurance Analyst', 'security'], ['Employee Benefits Producer', 'sales'],
     ['Resident Programs Director', 'healthcare'], ['Residential Program Manager', 'healthcare'], ['Senior Program Manager', 'product'], ['Technical Program Manager', 'product'],
+    // Found by reading 1,000 titles at random, each beside a near neighbour that stays where it was.
+    ['Peer Recovery Support Specialist', 'healthcare'], ['Residential Support Specialist, Recovery House', 'healthcare'], ['Technical Support Specialist', 'support'], ['Habilitation Assistant - Brooklyn (Mon-Fri, 8am-3:30pm)', 'healthcare'], ['Administrative Assistant', 'admin'],
+    ['Electrical Testing Technician (NETA)', 'engineering'], ['Flight Test Engineer - Space Systems', 'engineering'], ['Hardware Test Automation Engineer', 'qa'], ['Test Engineer', 'qa'], ['Test Center Manager', 'education'],
+    ['Senior Windows Engineer', 'it'], ['ServiceNow Engineer', 'it'], ['IS Technician II', 'it'], ['Network Security Engineer', 'security'], ['Cloud Engineer', 'software'],
+    ['Member of Technical Staff, Medicinal Chemistry', 'science'], ['Member of Technical Staff, Mechanical Design Engineer', 'engineering'], ['Member of Technical Staff, Backend', 'software'], ['OB-GYN Hospitalist Site Director', 'healthcare'], ['Behavior Consultant', 'healthcare'],
+    ['Clinic & Doctor Sourcer', 'people'], ['Home Delivery Lead', 'trades'], ['M&A Analyst', 'finance'], ['Finance Data Analyst', 'data'], ['Senior Structural Analyst', 'engineering'],
+    ['Malware Analyst', 'security'], ['Nashville Apartment Locator', 'sales'], ['Telephone Operator', 'support'], ['Front Desk Assistant - DuPont Surgery Center', 'healthcare'], ['Front Desk Agent - Hilton Medical Center', 'hospitality'],
+    ['ER Registrar (Full-time, 7AM-3:30PM)', 'healthcare'], ['High School Registrar', 'education'], ['Kennel Technician', 'trades'], ['Assistant Culinary Manager', 'hospitality'], ['Senior Agile Coach', 'product'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
