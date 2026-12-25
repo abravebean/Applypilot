@@ -1,3 +1,4 @@
+import { noClearanceAnswer } from './clearance.ts';
 import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
@@ -917,6 +918,8 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const field = { ...asked, label };
   const status = usStatusAnswer(field, answersOf(ctx.config).work_authorization?.us_status);
   if (status) return status;
+  const clearance = noClearanceAnswer(field, answersOf(ctx.config).legal?.active_security_clearance);
+  if (clearance) return clearance;
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
     return field.required

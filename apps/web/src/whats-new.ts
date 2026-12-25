@@ -7,7 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
-      { title: 'Citizenship questions, once', text: 'Say it one time in the extension’s setup, and Fill answers it on every form that asks.' },
+      { title: 'Citizenship and clearance, once', text: 'Say your US status and whether you hold a security clearance in the extension’s setup, and Fill answers it on forms that ask, lists of clearance levels too.' },
       { title: 'Fill answers more forms right', text: 'Fill now ticks how you heard about a job, and leaves trick questions about agreements or moving to you.' },
       { title: 'Paid jobs that went missing', text: 'About 700 paid jobs were left out for words like “unpaid lunch” or “unpaid invoices”. They now show.' },
       { title: 'No false warnings', text: 'A job that needs no experience no longer carries a spam warning just for saying so.' },
