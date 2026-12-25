@@ -276,6 +276,9 @@ describe('first jobs', () => {
     expect(at('Housekeeper', 'Clean guest rooms. Must have prior housekeeping experience.')).toBe('mid');
     expect(at('Cleaner', 'Previous janitorial/cleaning experience required')).toBe('mid');
     expect(at('Pharmacist', 'Fill prescriptions.')).toBe('mid');
+    expect(at('Line Cook', '- Previous kitchen experience is a plus but not required.')).toBe('entry');
+    expect(at('Registered Nurse', '- Previous experience is a plus but not required.')).toBe('mid');
+    expect(at('Account Coordinator', 'This entry-level position supports the benefits team.')).toBe('entry');
   });
   it('a level nobody stated is not claimed', () => {
     expect(levelSaid({ title: 'Pharmacist', level: 'mid', yearsMin: null })).toBe('');

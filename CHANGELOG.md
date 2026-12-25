@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Preferred is not required**: about 2,500 jobs said "2+ years asked" where the posting only prefers the years. Postings that say experience is "a plus but not required" now count as no experience needed, for work learned on the job, and ones that call themselves entry level are listed there.
+- **"More jobs like this" finds them**: the link drops hours, shifts and years from the title ("Medication Technician 2pm-10pm", "Part Time Caregiver", "2027 Summer Intern"), on about 10,700 jobs. "Director Of Nursing" reads "Director of Nursing".
 - **First jobs are under Entry level**: about 15,000 cashier, dishwasher, cleaner, stocker and caregiver jobs that ask for no years said "Mid level" and were missing from the Entry level button. A job that says nothing about its level no longer claims one on its page.
 - **Names read right**: "Kroger Co.. A real employer" and "Chili's & Maggiano's’s site" are gone from job pages.
 - **Searching all jobs is lighter on phones**: reading the list of 330,000 jobs takes about 40% less work and about 110 MB less memory, with the same results.

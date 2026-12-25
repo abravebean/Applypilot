@@ -119,6 +119,7 @@ export function readable(text: string): string {
   s = s.replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
   // "page turns.- Assist with"
   if (s.includes('.- ')) s = s.replace(/(?<=[a-z]{3}\.)- (?=[A-Z][a-z])/g, '\n- ');
+  if (/: ?(?:null|undefined|NaN)[ \t]*$/m.test(s)) s = s.replace(/^[^\n]{0,80}: ?(?:null|undefined|NaN)[ \t]*$/gm, '');
   if (s.includes('undefined')) s = s.replace(/\bundefined(?=\p{Lu})/gu, '');
   if (s.includes('<The')) s = s.replace(/<The [^<>\n]{10,200}>/g, '');
   if (s.includes('](')) s = s.replace(/\[([^[\]\n]{1,200})\]\((?:https?:|mailto:)[^\s()]*(?:\([^\s()]*\))?[^\s()]*\)/g, '$1');

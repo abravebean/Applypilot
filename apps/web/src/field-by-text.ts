@@ -67,6 +67,8 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
   }
   // "Engineering Manager" at a factory, "Substation Technical Lead", "Member of Technical Staff" at a chip maker.
   if (field === 'software' && !NAMES_SOFTWARE.test(title) && uses(text, SOFTWARE) <= 1 && uses(text, MACHINES) >= 4) return 'engineering';
+  // The house is a treatment center's, not one with a garage door to mend.
+  if (field === 'trades' && /\bresidential technician\b/i.test(title)) return uses(text, HOMES_OF_CARE) >= 3 ? 'healthcare' : field;
   if (field === 'healthcare' && /\bcase manager\b/i.test(title)) return uses(text, LAW) >= 3 && uses(text, CARE) <= 2 ? 'legal' : field;
   // A law firm's "2027 Summer Associate"; a bank and a consultancy have them too.
   if (field === 'other' && /\bsummer associate\b/i.test(title)) return uses(text, LAW) + uses(text, LAW_SCHOOL) >= 2 ? 'legal' : field;

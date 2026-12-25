@@ -14,7 +14,7 @@ import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { calmCaps, tidyTitle, withoutPastYear } from '@applypilot/crawler/src/title.ts';
 import { tellsNothing } from '@applypilot/crawler/src/readable.ts';
-import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
+import type { Field, IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
@@ -22,7 +22,7 @@ import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
 import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
 import { willTrain } from '@applypilot/core/discovery/will-train.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
-import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
+import { experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '@applypilot/core/discovery/normalize.ts';
 import { isTemporary, workTypeOf } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
@@ -249,6 +249,9 @@ function placesRead(posting: IndexedJob): string[] {
 }
 
 /** "Entry-Level Auto Technician" listed with "Experienced Technician (min 5 years)": the second line is another job. */
+/** Work where "experience is a plus, but not required" means a beginner can have it. In other work a degree or years are taken for granted. */
+const LEARNED_ON_THE_JOB: ReadonlySet<Field> = new Set(['hospitality', 'trades', 'support', 'healthcare', 'admin']);
+const NEEDS_LICENSE = /\b(?:nurse|rn|lpn|lvn|np|pa|aprn|pmhnp|crna|physicians?|doctor|dentist|dental hygienist|therapists?|pathologist|psycholog\w+|psychiatr\w+|pharmacists?|social worker|msw|lcsw|clinician|counselor|bcba|dietitian|sonographer|technologist|surgical|licensed|certified|cna|cma|emt|paramedic|journeyman|electrician|plumber|welder|mechanic|cdl|experienced|assistant manager|supervisor|coordinator)\b/i;
 /** "Must have prior housekeeping experience", "Previous cleaning experience required": no years named, but no first job either. */
 const WANTS_SOME = /\bmust have (?:prior|previous|minimal|some) [^.\n]{0,40}\bexperience\b|\b(?:prior|previous) [^.\n]{0,40}\bexperience (?:is )?(?:required|necessary|a must)\b/i;
 const FIRST_JOB = /\bentry[- ]level\b|\bapprentice\b|\btrainee\b/i;
@@ -316,7 +319,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const place = citiesIn(location)[0] ?? '';
   const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))];
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
-  const noExperience = j.level !== 'senior' && j.level !== 'lead' && needsNoExperience(j.description, j.yearsMin);
+  const noExperience = j.level !== 'senior' && j.level !== 'lead' && (needsNoExperience(j.description, j.yearsMin) || (j.yearsMin === null && LEARNED_ON_THE_JOB.has(field) && !NEEDS_LICENSE.test(raw.title) && experienceIsAPlus(j.description)));
+  const entry = noExperience || ((j.yearsMin ?? 0) <= 2 && saysEntryLevel(j.description));
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
   const flags = postingFlags(j.description) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
@@ -347,7 +351,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     country: j.country,
     workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
-    level: BANK_ASSOCIATE.test(raw.title) && raw.company === 'Goldman Sachs' ? 'mid' : levelFor(raw.title, j.yearsMin ?? (WANTS_SOME.test(j.description) ? 1 : null), noExperience, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
+    level: BANK_ASSOCIATE.test(raw.title) && raw.company === 'Goldman Sachs' ? 'mid' : levelFor(raw.title, j.yearsMin ?? (WANTS_SOME.test(j.description) ? 1 : null), entry, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
     pay: j.pay,
     posted: postedDay(raw, day) ?? '',
     skills: skillsOf(raw),

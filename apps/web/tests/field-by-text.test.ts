@@ -78,3 +78,10 @@ it('a title that names no kind of work takes the one whose jobs ask for the same
   ];
   expect([...fieldBySkills([...taught, money!, mixed!, few!])]).toEqual([[money, 'finance']]);
 });
+
+it('a residential technician works in a treatment home or on garage doors', () => {
+  const home = long('Support residents in our substance use treatment program and keep the house safe. Clinical staff are on call for recovery needs.');
+  const doors = long('Install and repair residential garage doors and openers at customers\' homes.');
+  expect(fieldByText({ title: 'Residential Technician', description: home }, 'trades')).toBe('healthcare');
+  expect(fieldByText({ title: 'Residential Technician', description: doors }, 'trades')).toBe('trades');
+});
