@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FILTERS, jobsMatching, matches, mayMatch, type Filters, type Job } from '../src/shared.ts';
+import { asSaid, DEFAULT_FILTERS, jobsMatching, matches, mayMatch, orderInSteps, sortJobs, type Filters, type Job } from '../src/shared.ts';
 
 const TITLES = ['Registered Nurse - ICU', 'RN II', 'Nursery Teacher', 'Warehouse Associate', 'Warehouse Worker (Night Shift)', 'Babysitter', 'Datadog Engineer', 'Software Engineer, Remote', 'Luxury Sales Associate', 'UX Designer', 'T-Mobile Expert', 'Territory Manager', 'Security Officer', 'Office Manager', 'Server', 'Line Cook', 'Truck Driver', 'Non-CDL Driver', 'C++ Developer', '.NET Developer', 'Cajero', 'Médico', 'HR Generalist $23/hr', 'Clerk'];
 const COMPANIES = ['Target', 'T-Mobile', 'Johnson & Johnson', 'H&M', 'Lowe’s', 'Cedar Health Inc', 'Lakeside Data', '日本 Foods'];
@@ -30,5 +30,24 @@ describe('a search over a long list', () => {
   it('leaves an exact-title search and an empty one to the usual way', () => {
     expect(mayMatch(jobs, { ...DEFAULT_FILTERS, q: 'server', exact: true })).toBe(jobs);
     expect(mayMatch(jobs, DEFAULT_FILTERS)).toBe(jobs);
+  });
+});
+
+describe('a long list in small steps, so a phone never freezes', () => {
+  it('comes out in the order the usual sort gives', () => {
+    const f = { ...DEFAULT_FILTERS };
+    // Many jobs share a day, a company and the start of an id; some have no day.
+    const many = jobs.map((j, i) => ({ ...j, id: `${i % 5 ? 'samestart' : i % 2 ? 'é' : 'ü'}${(i * 7919) % 6_500}`, posted: i % 17 ? `2026-12-${String(1 + (i % 24)).padStart(2, '0')}` : '', pay: i % 3 ? null : { min: 1, max: 2, period: 'hour' as const } }));
+    const steps = orderInSteps(many, f, '2026-12-24');
+    let pauses = 0;
+    let step = steps.next();
+    for (; !step.done; step = steps.next()) pauses++;
+    expect(step.value.map((j) => j.id)).toEqual(sortJobs(jobsMatching(many, f, '2026-12-24'), f, '2026-12-24').map((j) => j.id));
+    expect(pauses).toBeGreaterThan(5);
+  });
+  it('reads plain text the quick way as it reads any other', () => {
+    // A dotless i-umlaut at the end is a letter to both and sends the text the long way; its word is taken off again.
+    const long = (s: string) => asSaid(`${s} ï`).replace(/ ?ï$/, '');
+    for (const s of ['', ' ', '-', 'Registered Nurse - ICU (Nights)', 'C++ / C# Developer', '#1 Sales!', 'A_b  c,d;e', 'IT/OT "Lead" [Remote] ~50%', 'Clerk @ $20 = good?']) expect(asSaid(s), s).toBe(long(s));
   });
 });
