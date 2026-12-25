@@ -111,6 +111,7 @@ State University, B.S. Biology
     expect(await page.locator('textarea[name="education"]').inputValue()).toBe('State University, B.S. Biology | 2012 - 2016');
     // Skills are grouped by where they appear on the resume.
     expect(await page.locator('#skills .skill-group h3').allTextContents()).toEqual(expect.arrayContaining(['In your Skills section', 'Used in your projects']));
+    await page.click('#resume-details > summary');
     await page.fill('textarea[name="education"]', 'State University, B.S. Biology | 2012 - 2016\nColumbia College, A.A.');
     await page.click('text=Save and see matches');
     await page.waitForURL(/\/\?sort=match#near$/);

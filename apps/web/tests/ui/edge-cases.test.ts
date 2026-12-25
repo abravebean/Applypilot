@@ -75,7 +75,7 @@ describe('edge cases', () => {
     expect(await cut.page.locator('#q').isEnabled()).toBe(true);
   });
 
-  it('if the job list can\'t load, the page says so and turns search and filters off instead of showing "no roles"', async () => {
+  it('if the job list can\'t load, the page says so and turns search and filters off instead of showing "no jobs"', async () => {
     const { page } = await open(browser, '');
     await page.route('**/data/list.json', (r) => r.abort());
     await page.goto(`${base()}/`);

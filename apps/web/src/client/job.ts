@@ -38,6 +38,9 @@ type Letter = { text: string; made: string; url: string; file: string; tone: str
 let tailorProblems: string[] = [];
 let tailorError = '';
 
+/** A picture beside words that already say it: seen, never read out. */
+const icon = (mark: string) => `<i class="emo" aria-hidden="true">${mark}</i>`;
+
 /** How long the form takes, when its length is known, and that it needs no account. */
 function applyLabel(flags = 0): string {
   const minutes = minutesToApply({ flags });
@@ -45,7 +48,7 @@ function applyLabel(flags = 0): string {
   if (!minutes && !quick) return '';
   const label = minutes ? `${minutesLabel(minutes)}${quick ? ', no account' : ' to apply'}` : 'Quick apply';
   const why = [minutes ? `${TIME_NOTE}.` : '', quick ? 'The form opens from the posting. You don’t make an account first.' : ''].filter(Boolean).join(' ');
-  return `<span title="${esc(why)}">⚡ ${esc(label)}</span>`;
+  return `<span title="${esc(why)}">${icon('⚡')} ${esc(label)}</span>`;
 }
 
 /**
@@ -230,14 +233,14 @@ function extensionBox(d: Detail): string {
 <p class="small">On your phone, a bookmark fills most forms from your answers. You check and submit.</p><p><a class="btn ghost" href="${base}phone/">Set up Fill on my phone</a></p></section>`;
   if (!from)
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
-<p class="small">The free ApplyPilot Chrome extension scores your resume against any job posting you open, on any site, and lists the posting's keywords your resume has and is missing. It can also fill the company’s form from your answers, for you to check and submit. It runs on your computer. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
+<p class="small">Our free Chrome extension scores your resume against any job page you open and lists the missing keywords. It can fill in the form too, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
-<div data-ext="on" hidden><p class="small">The ApplyPilot extension opens ${esc(d.company)}’s form, fills it from the answers you gave the extension and attaches a resume tailored to this job. You check every answer and press Submit yourself.</p>${from === 'popup' ? `
+<div data-ext="on" hidden><p class="small">Opens ${esc(d.company)}’s form, fills in your answers and attaches a resume made for this job. You check it and press Submit.</p>${from === 'popup' ? `
 <p class="small">On the company’s page, press the Fill button if you see it. If not, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}"${rest.length ? ` data-applypilot-next="${esc(rest.join(','))}"` : ''}>Fill with extension</button>${rest.length ? `
 <p class="small muted">After you submit, press “I submitted it, next job” on the form. Your next saved job opens there.</p>` : ''}
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
-<div data-ext="off"><p class="small">The ApplyPilot Chrome extension can fill this company’s form from your answers and attach a tailored resume, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
+<div data-ext="off"><p class="small">Our Chrome extension fills in this form and attaches a resume made for this job. You check it and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
 }
 
 function showExtension() {
@@ -463,16 +466,18 @@ function render(d: Detail) {
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : [])],
     ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), `The middle half of the pay ${d.typical.companies} companies in ${d.typical.where} list for this title and level. This job may pay more or less.`]] : []),
     ['Posted', postedLabel(d.posted, day)],
-  ];
+    // A row that only says "not stated" tells nothing.
+  ].filter(([, v, note]) => v !== 'Not stated' || note);
   // The few things people check first, in one line under the title.
   const summary = [
-    pay ? `💰 ${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}` : commission ? '💰 Commission only' : null,
-    `📍 ${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}` : 'Remote') : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
-    (d.flags ?? 0) & FLAG.noExperience ? '🎓 No experience required' : d.yearsMin ? `🎓 ${d.yearsMin}+ years asked` : `🎓 ${LEVEL_LABELS[d.level]}`,
-    `🗓️ Posted ${postedLabel(d.posted, day).toLowerCase()}`,
-  ].filter(Boolean) as string[];
+    pay ? ['💰', `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}`] : commission ? ['💰', 'Commission only'] : null,
+    ['📍', `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}` : 'Remote') : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`],
+    (d.flags ?? 0) & FLAG.noExperience ? ['🎓', 'No experience required'] : d.yearsMin ? ['🎓', `${d.yearsMin}+ years asked`] : ['🎓', LEVEL_LABELS[d.level]],
+    ['🗓️', `Posted ${postedLabel(d.posted, day).toLowerCase()}`],
+  ].filter(Boolean) as Array<[mark: string, text: string]>;
   // When the company's own board last listed it: the nightly read, not when this page was built.
   const checked = d.lastSeen ? (d.lastSeen >= day ? 'today' : new Date(`${d.lastSeen}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '';
+  const fitLink = `<a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>`;
   markSeen(d.id);
   root.innerHTML = `
 <p class="crumbs"><a href="${base}" data-back>← Back to jobs</a></p>
@@ -480,17 +485,16 @@ function render(d: Detail) {
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x) => `<span>${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">✓ Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x]) => `<span>${icon(mark)} ${esc(x)}</span>`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${resumePicker('which-resume')}
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
-<a class="btn ghost big" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>
 <p class="asked" id="asked" role="status"></p>
 </div>
 
-<p class="trust-line small"><span aria-hidden="true">✓</span> This links to <strong>${esc(d.company)}’s own job posting</strong>. You apply directly with them, never through a middleman. A real employer will never ask you to pay a fee, buy equipment or gift cards, or chat on WhatsApp or Telegram.</p>
+<p class="trust-line small"><span aria-hidden="true">✓</span> You apply directly with <strong>${esc(d.company)}</strong>. A real employer never asks you to pay, buy gift cards, or chat on WhatsApp or Telegram.</p>
 ${kitBox(d)}
 <div class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
@@ -513,8 +517,8 @@ ${
     ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${tone(m.score)}">${m.score}%</span></h2>
 ${fit && fit.reasons.length ? `<h3 class="fit-h">Why it fits</h3><ul class="fit-list ok-list">${fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
 ${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-list">${fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
-<p class="muted small">${m.full ? '' : d.description ? 'Estimated from the title and listed skills; the company’s posting has the full requirements. ' : 'Estimated from the job title alone: we haven’t read the posting, so requirements, years and skills it asks for are not counted. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p></section>`
-    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a></section>`
+<p class="muted small">${m.full ? '' : d.description ? 'Estimated from the title and listed skills; the company’s posting has the full requirements. ' : 'Estimated from the job title alone: we haven’t read the posting, so requirements, years and skills it asks for are not counted. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p>${fitLink}</section>`
+    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a> ${fitLink}</section>`
 }
 ${checksBox(d)}
 ${atsBox(d)}

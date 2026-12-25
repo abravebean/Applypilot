@@ -97,7 +97,7 @@ describe('easier to use', () => {
     await clean();
   });
 
-  it('job page: a summary line, Apply as the main button, resume check next to it', async () => {
+  it('job page: a summary line, Apply as the main button, the fit report with the fit', async () => {
     const { page, clean } = await open(browser, '/?q=warehouse');
     await listReady(page);
     await page.locator('.row-link').first().click();

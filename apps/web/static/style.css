@@ -15,6 +15,11 @@ a:hover { color: var(--accent-ink); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--bg); padding: 8px 12px; z-index: 10; }
 .skip:focus { left: 8px; }
+/* Seen only when the keyboard reaches it. */
+.to-jobs:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.to-jobs:focus { display: inline-block; margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--ink); color: var(--bg); }
+.emo { font-style: normal; }
+h1[tabindex="-1"]:focus { outline: none; }
 
 .top { border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 5; }
 .top-in { display: flex; align-items: center; gap: 24px; height: 60px; }
@@ -1022,9 +1027,9 @@ details.report[open] { display: block; flex: 1 1 100%; }
 .my-titles .chip { font: 600 13px var(--sans); min-height: 40px; padding: 7px 13px; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink-2); }
 .my-titles .chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .my-titles .chip[aria-pressed=true]::before { content: "✓"; }
-.why-not, .narrow > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; }
-.why-not b, .narrow b { color: var(--ink); }
-.why-not .qchip, .narrow .qchip { min-height: 40px; }
+.why-not, .narrow:not(.wrap) > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; }
+.why-not b, .narrow:not(.wrap) b { color: var(--ink); }
+.why-not .qchip, .narrow:not(.wrap) .qchip { min-height: 40px; }
 .row-hidden { padding: 12px 18px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--ink-2); font-size: 14px; }
 .plain, .elsewhere { margin: 10px 0 0; }
 .plain:empty, .elsewhere:empty { display: none; }
@@ -1130,6 +1135,7 @@ body:not(.simple) .not-sure { display: none; }
 }
 /* Apply kit, saved answers, and the bar for applying one by one */
 .kit { max-width: 760px; margin: 0 0 14px; scroll-margin-top: 80px; }
+#resume-app .kit { max-width: none; }
 .kit-part + .kit-part { border-top: 1px solid var(--line); margin-top: 14px; }
 .kit-part:empty { display: none; }
 .kit h2 { font-size: 18px; margin: 0 0 8px; }
