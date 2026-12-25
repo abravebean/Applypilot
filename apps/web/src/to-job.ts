@@ -23,6 +23,7 @@ import { isTemporary, typeFromField, typeFromText, typeFromTitle } from '@applyp
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
+import { fieldByText } from './field-by-text.ts';
 import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
 import { FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
@@ -215,6 +216,9 @@ function automates(raw: Pick<IndexedJob, 'title' | 'description'>): Job['field']
   return /\btest (?:automation|cases?|plans?|suites?|frameworks?)\b|\bautomated tests?\b|\bselenium\b|\bplaywright\b|\bcypress\b/i.test(raw.description) ? null : 'software';
 }
 
+/** At this bank an "Associate" is the rank after three years as an analyst. "Analyst / Associate" takes both. */
+const BANK_ASSOCIATE = /^(?!.*\banalyst\b).*\bassociate\b/i;
+
 export function toJob(crawled: IndexedJob, day: string): Job {
   // "Work From Home", "Virtual" and "Distributed" as the place, on a board that has no field for remote work.
   // Greenhouse sends the job's own place first: "Distributed", with the sales territory's office behind it.
@@ -232,7 +236,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const listed = [...new Set(locations.flatMap(statesIn))].sort();
   // "Remote in 18 states only": the row counts them, and the filters need to know which.
   const states = listed.length ? listed : (only?.states ?? []);
-  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldOf(raw.title);
+  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldByText(raw, fieldOf(raw.title));
   const said = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
@@ -269,7 +273,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     country: j.country,
     workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
-    level: levelFor(raw.title, j.yearsMin, noExperience, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
+    level: BANK_ASSOCIATE.test(raw.title) && raw.company === 'Goldman Sachs' ? 'mid' : levelFor(raw.title, j.yearsMin, noExperience, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
     pay: j.pay,
     posted: postedDay(raw, day) ?? '',
     skills: skillsOf(raw),

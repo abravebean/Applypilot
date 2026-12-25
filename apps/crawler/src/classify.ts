@@ -247,6 +247,10 @@ const PLAIN_RULES: Array<[Field, RegExp]> = [
 
 /** What was still under Other in the longer Dec 24 2026 crawl. */
 const REST_RULES: Array<[Field, RegExp]> = [
+  ['hospitality', /\b(?:wait help|hooters girl|gas station|arcade|front service|pawnbrokers?|spa manager)\b/i],
+  ['healthcare', /\b(?:release of information|mobile crisis|supported living|mstc)\b/i],
+  ['finance', /\b(?:foreclosure|cash posting)\b/i],
+  ['trades', /\b(?:package handlers?|swine|lot support)\b/i],
   ['healthcare', /\b(victim (services )?advocate|(family|parent) peer|aac specialist|augmentative|therapeutic specialist)\b/i],
   ['security', /\b(animal control|park ranger|probation)\b/i],
   ['engineering', /\b((architecture|survey|public works|land development|land\/site development|site development|materials) (intern(ship)?|co-?op|new grad)|intern\W+(architecture|materials)|architecture \(mid|(?<!(?:program|and) )controls specialist)\b/i],
@@ -309,6 +313,18 @@ export function coreRole(title: string): string {
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
+  // Seen by comparing every job's field with the words of its text.
+  ['it', /\bIT (?:(?:support|systems?|infrastructure|network|operations|desktop|field|service) (?:and |& )?){0,2}(?:specialist|engineer|technician|support)\b/i],
+  ['security', /^(?!.*\b(?:software|sales|solutions?|support|wi-?fi) (?:\w+ )?(?:engineer|developer|manager)\b)(?:.*\bcyber ?security\b.*\b(?:engineer|architect)\b|.*\bred team(?:er)?\b)|\bretail guard\b|\bpublic safety officer\b/i],
+  ['software', /\bdevsecops\b(?!.*\b(?:presales|customer)\b)(?<!\b(?:presales|customer)\b.*)|\bGTM engineer\b/i],
+  ['healthcare', /\b(?:ED|ER) [Tt](?:ECH|ech)(?:nician|NICIAN)?\b/],
+  ['healthcare', /\blactation consultant\b|\bpeer (?:support|recovery) specialist\b|^\W*resident assistant\b(?!.*\b(?:housing|residen(?:ce|tial) (?:life|hall)|universit\w+|apartments?|leasing|student)\b)/i],
+  ['trades', /\bmillwright\b|\b(?:collision|quick lane|low voltage|fiber(?: optic)?|environmental services) (?:\w+ )?tech(?:nician)?s?\b|\btech(?:nician)?s?\b.*\/ ?environmental services\b|\bcmm programmer\b/i],
+  ['science', /\barch(?:a)?eolog\w+/i],
+  ['hospitality', /\b(?:dog(?:gy|gie)?|pet|puppy) day ?care\b|\b(?:outside|complimentary) services attendant\b/i],
+  ['finance', /\bcustod(?:ian|y) operations\b/i],
+  ['engineering', /\bconstruction materials? test\w+\b/i],
+  ['product', /^(?!.*\b(?:software|web|java|\.net|python|sql|app|full[- ]stack|front|back)\b).*\bproject developer\b/i],
   // Seen by counting every title that names one line of work and was filed under another (DECISIONS 235).
   ['people', /\brecruiters?\b(?!.*\bcare coordinator\b)|\btalent acquisition (?:partner|specialist|manager|lead|coordinator|associate|advisor|director)\b/i],
   [
@@ -500,9 +516,9 @@ export function levelOf(full: string): Level {
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
   if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
-  if (!/\bnew grad/i.test(title) && /\bassociate (veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor)\b/i.test(title)) return 'mid';
-  if (/\bmid[- ]level\b|^\W*journey(?:man|person|worker|[- ]level)\b/i.test(title)) return 'mid';
-  if (/\b(new grad(uate)?s?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?)i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
+  if (!/\bnew grad/i.test(title) && /\bphysician associate\b|\bassociate (?:veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor|(?:general |regional |district |store |branch |restaurant )?manager)\b/i.test(title)) return 'mid';
+  if (/\bmid[- ]level\b|^\W*journey(?:man|person|worker|[- ]level)\b|\bjourney(?:man|person|worker|[- ]?level)\b(?!.*\bapprentice)/i.test(title)) return 'mid';
+  if (/\b(new grad(uate)?s?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?|\band )i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }
 

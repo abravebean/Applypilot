@@ -341,12 +341,47 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
     ['2027 Spring Assurance Internship', 'finance'],
     ['Quality Assurance Manager', 'qa'],
     ['Outside Sales & Design Consultant', 'sales'],
+    ['IT Support Specialist', 'it'],
+    ['Senior IT Systems Engineer', 'it'],
+    ['Cybersecurity Engineer III', 'security'],
+    ['Senior Red Team Operator', 'security'],
+    ['Public Safety Officer', 'security'],
+    ['Cybersecurity Software Engineer II', 'software'],
+    ['Cybersecurity Solutions Engineer', 'sales'],
+    ['Package Handler', 'trades'],
+    ['Wait Help', 'hospitality'],
+    ['Release of Information Specialist', 'healthcare'],
+    ['DevSecOps Engineer', 'software'],
+    ['ED Technician', 'healthcare'],
+    ['Ed Tech - Special Education', 'education'],
+    ['Lactation Consultant', 'healthcare'],
+    ['Peer Support Specialist', 'healthcare'],
+    ['Resident Assistant', 'healthcare'],
+    ['Millwright - Growth Opportunities', 'trades'],
+    ['Collision Technician', 'trades'],
+    ['Technician / Environmental Services', 'trades'],
+    ['Low Voltage Fiber Data Technician', 'trades'],
+    ['Archaeology Field Technician', 'science'],
+    ['Doggy Day Care Associate', 'hospitality'],
+    ['Custodian Operations - Analyst', 'finance'],
+    ['CMT Tech - Construction Materials Testing', 'engineering'],
+    ['Associate Project Developer, Northeast', 'product'],
+    ['Software Project Developer', 'software'],
   ] as const)('%s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
 
   it('an Associate Director is no entry job', () => {
     expect(levelFor('AI Product Manager, Associate Director', null, false)).toBe('lead');
     expect(levelFor('Associate Product Manager', null, false)).toBe('entry');
   });
+
+  it.each([
+    ['Physician Associate', 'mid'],
+    ['Associate General Manager', 'mid'],
+    ['Associate Manager, Email & CRM Marketing', 'mid'],
+    ['Autobody Journey Level Body Techs / R and I Assembly Techs', 'mid'],
+    ['Associate Account Manager', 'entry'],
+    ['Plumber | Journeyworker or Skilled Apprentice', 'entry'],
+  ])('%s is %s', (title, want) => expect(levelFor(title, null, false)).toBe(want));
 
   it('a board that lists "All Positions" lists no job', () => {
     for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Daley Job Post', 'Application for Employment', 'Assistant Principal - Middle School (Pool Posting)', 'Introduce Yourself', 'Employee Referrals']) expect(isPlaceholder(t)).toBe(true);
