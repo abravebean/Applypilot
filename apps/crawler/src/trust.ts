@@ -124,6 +124,8 @@ export function trustedUrl(seed: Seed, p: Posting): string | null {
       return h === `${slug}.oraclecloud.com` && u.pathname.endsWith(`/job/${encodeURIComponent(p.sourceJobId)}`) ? u.href : null;
     case 'isolved':
       return h === (seed.host ?? `${slug}.isolvedhire.com`).toLowerCase() && u.pathname === `/jobs/${p.sourceJobId}` ? u.href : null;
+    case 'site':
+      return h === slug ? u.href : null;
     case 'workday':
       return h === seed.host?.toLowerCase() ? u.href : null;
   }

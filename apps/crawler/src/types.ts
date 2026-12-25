@@ -6,12 +6,12 @@
 import type { FormSize } from '@applypilot/core/apply/form-time.ts';
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday' | 'site';
 
 /** One company job board to read. */
 export interface Seed {
   ats: Ats;
-  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, the first part of an iSolved careers host, or a Personio subdomain) or Workday "tenant/site". */
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, the first part of an iSolved careers host, or a Personio subdomain), Workday "tenant/site", or for an employer's own careers site (employer-sites.ts) its host. */
   slug: string;
   /** Workday, Personio and iSolved: the career site's host, e.g. acme.wd5.myworkdayjobs.com, acme.jobs.personio.de or acme.isolvedhire.com. */
   host?: string;

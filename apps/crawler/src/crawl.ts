@@ -6,6 +6,7 @@ import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, workplaceFrom } from './classify.ts';
 import { sameJobKey } from './dedupe.ts';
+import { employerSite } from './employer-sites.ts';
 import { readable } from './readable.ts';
 import type { Robots } from './robots.ts';
 import { greenhouseForm, greenhouseJobId, type GreenhouseForm } from './sources/forms.ts';
@@ -312,6 +313,8 @@ export function probeUrl(seed: Seed): string {
       return oracleList(seed.slug, seed.sites?.[0] ?? 'CX_1');
     case 'isolved':
       return `https://${seed.host}/jobs/`;
+    case 'site':
+      return employerSite(seed.slug)?.sitemap ?? `https://${seed.slug}/sitemap.xml`;
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
@@ -472,6 +475,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
           const old = saved.get(jobId(key, sourceJobId));
           return old !== undefined && old.title === title.trim() && hasDetail(old);
         },
+        saved: (sourceJobId) => saved.get(jobId(key, sourceJobId)),
         allowed: async (url) => (await opts.robots.check(url)) === 'allowed',
         later: (more) => {
           byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more) });
@@ -485,8 +489,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         if (!got) return;
         await save(indexPostings(seed, read, await opts.store.readBoard(key), today));
         const c = count(seed.ats);
-        c.pagesRead! += got;
-        c.pagesWaiting = Math.max(0, c.pagesWaiting! - got);
+        c.pagesRead = (c.pagesRead ?? 0) + got;
+        c.pagesWaiting = Math.max(0, (c.pagesWaiting ?? 0) - got);
         byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more) });
       };
       const indexed = indexPostings(seed, read, prev, today);

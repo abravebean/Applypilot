@@ -9,11 +9,12 @@ import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
 import { countryOf } from '../classify.ts';
 import { bambooForm, jazzForm, recruiteeForm, type BambooForm, type RecruiteeForm } from './forms.ts';
+import { employerSite, type EmployerSite } from '../employer-sites.ts';
 import { HIREOLOGY_FIRST_RECENT } from '../seeds.ts';
 import { MAX_AGE_DAYS } from '../store.ts';
 import { trustedUrl } from '../trust.ts';
 import { zipState } from '../zip-state.ts';
-import type { Ats, BoardRead, Posting, Seed } from '../types.ts';
+import type { Ats, BoardRead, IndexedJob, Posting, Seed } from '../types.ts';
 
 /** One request at most per this many postings is the point of list-level reads: no per-job detail calls. */
 export const WORKDAY_PAGE = 20;
@@ -30,6 +31,8 @@ export interface ReadContext {
   siteId?: string;
   /** True when this job's own page was read on an earlier night, so it isn't asked for again. */
   known?: (sourceJobId: string, title: string) => boolean;
+  /** The job as an earlier read saved it, on systems whose list says nothing but addresses. */
+  saved?: (sourceJobId: string) => IndexedJob | undefined;
   /** Whether robots.txt allows a page beyond the board's list. */
   allowed?: (url: string) => Promise<boolean>;
   /**
@@ -339,8 +342,15 @@ async function bamboohr(seed: Seed, context: ReadContext): Promise<BoardRead> {
   return read;
 }
 
+interface JobPlace {
+  address?: { addressLocality?: string | null; addressRegion?: string | null; addressCountry?: string | { name?: string } | null } | null;
+}
+
 interface JobPostingData {
   '@type'?: string;
+  title?: string;
+  validThrough?: string;
+  jobLocation?: JobPlace | JobPlace[];
   description?: string;
   datePosted?: string;
   employmentType?: string | string[];
@@ -363,20 +373,25 @@ function divInside(html: string, open: RegExp): string {
   return '';
 }
 
+/** The schema.org data about the job a page is for, when it has any. */
+function jobPostingIn(html: string): JobPostingData | undefined {
+  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const job = [JSON.parse(m[1]!) as JobPostingData | JobPostingData[]].flat().find((x) => x?.['@type'] === 'JobPosting');
+      if (job) return job;
+    } catch {
+      // Broken data in one block: the others may be fine, and the page's own text can still be read.
+    }
+  }
+  return undefined;
+}
+
 /**
  * A job's own page on JazzHR, Breezy HR or iSolved. All put schema.org JobPosting data in it for machines to read (the text,
  * posting day, job type and, when the company gives it, pay). A page without that still shows its text to visitors.
  */
 export function parseJobPage(html: string, visible = ''): Partial<Posting> {
-  let data: JobPostingData | undefined;
-  for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    try {
-      const found = JSON.parse(m[1]!) as JobPostingData | JobPostingData[];
-      data ??= [found].flat().find((x) => x?.['@type'] === 'JobPosting');
-    } catch {
-      // Broken data in one block: the page's own text is read instead.
-    }
-  }
+  const data = jobPostingIn(html);
   const shown = () => divInside(html, /<div[^>]*(?:\bid=["']job-description["']|\bclass=["']description["'])[^>]*>/i);
   const text = visible || htmlToText(data?.description ?? '').trim() || htmlToText(shown()).trim();
   const type = [data?.employmentType ?? []].flat()[0]?.toLowerCase().replace(/_/g, '-');
@@ -1138,6 +1153,111 @@ async function isolved(seed: Seed, context: ReadContext): Promise<BoardRead> {
   return { ...(company ? { company } : {}), siteId, postings, ...(Number(data.data?.jobCount) > all.length ? { truncated: true } : {}) };
 }
 
+/** "US" and "CA" are written out: as the last part of a place, "CA" would read as California. */
+const SITE_COUNTRIES: Record<string, string> = { us: 'United States', usa: 'United States', 'united states of america': 'United States', ca: 'Canada', can: 'Canada' };
+const countryName = (c: string) => SITE_COUNTRIES[c.toLowerCase()] ?? c;
+
+/** One job on an employer's own careers site, or null when its page no longer offers one (filled, expired). */
+export function parseSiteJob(html: string, site: EmployerSite, today: string): Omit<Posting, 'sourceJobId' | 'url'> | null {
+  const data = jobPostingIn(html);
+  const title = decodeEntities(data?.title ?? '').trim();
+  const { description = '', postedAt } = parseJobPage(html);
+  // With no posting day the job's age can't be told.
+  if (!data || !title || !postedAt || (/^\d{4}-\d{2}-\d{2}/.test(data.validThrough ?? '') && data.validThrough!.slice(0, 10) < today)) return null;
+  const locations = [data.jobLocation ?? []].flat().flatMap((p) => {
+    const a = p?.address;
+    const country = typeof a?.addressCountry === 'string' ? a.addressCountry : (a?.addressCountry?.name ?? '');
+    // "Indiana, Pennsylvania" names two states unless the state is written as its code.
+    const region = decodeEntities(a?.addressRegion ?? '').trim();
+    const code = Object.keys(STATE_NAMES).find((c) => STATE_NAMES[c]!.toLowerCase() === region.toLowerCase());
+    const place = [a?.addressLocality, code ?? region, countryName(country.trim())].map((x) => decodeEntities(x ?? '').trim()).filter(Boolean).join(', ');
+    return place ? [place] : [];
+  });
+  const text = `${title}\n${description}`;
+  const at = (brand: string) => text.search(new RegExp(`(?<![\\p{L}\\d])${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]")}(?![\\p{L}\\d])`, 'iu'));
+  const brand = (site.brands ?? []).map((b) => ({ b, i: at(b) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0]?.b;
+  const workType = [data.employmentType ?? []].flat().map((t) => t.toLowerCase().replace(/_/g, '-')).join(', ');
+  return { title, locations: [...new Set(locations)], description, postedAt, ...(workType ? { workType } : {}), ...(brand ? { company: brand } : {}) };
+}
+
+/** Pages read on one turn of an employer's own site; it takes turns until all are read, and is saved after each. */
+const SITE_PAGES_A_TURN = 150;
+/** One page that fails is passed over; this many in a row mean the site is down, and the rest waits for the next run. */
+const SITE_FAILURES = 3;
+/** A sitemap can keep a job after it is filled, so a page is opened again this many days after it was last read. */
+const SITE_REREAD_DAYS = 14;
+
+/**
+ * An employer's own careers site (employer-sites.ts). Its sitemap says which jobs there are, and nothing but their
+ * addresses, so a job is listed once its own page has been read; that is done once, then again every two weeks.
+ */
+async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContext): Promise<BoardRead> {
+  const from = employerSite(seed.slug);
+  if (!from) throw new HttpError(404, `https://${seed.slug}/`, 'no longer in the list of employer sites');
+  const today = now.toISOString().slice(0, 10);
+  const load = async (url: string) => (await http.request(url, { headers: { Accept: 'application/xml,text/xml,*/*' } })).text();
+  const locs = (xml: string) => [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s][^<\]]*)/gi)].map((m) => decodeEntities(m[1]!).trim());
+  const map = await load(from.sitemap);
+  let addresses = locs(map);
+  if (/<sitemapindex/i.test(map)) {
+    const parts = addresses.filter((u) => URL.canParse(u) && new URL(u).host === seed.slug);
+    addresses = [];
+    // One that can't be read fails the whole read: its jobs would look closed.
+    for (const p of parts) if ((await allowed?.(p)) !== false) addresses.push(...locs(await load(p)));
+  }
+  const jobs = new Map(addresses.flatMap((u) => (from.job.exec(u) ? [[from.job.exec(u)![1]!, u] as const] : [])));
+  // An empty sitemap is a broken one: an employer this size always has openings.
+  if (!jobs.size) throw new HttpError(500, from.sitemap, 'its sitemap lists no jobs');
+
+  const postings: Posting[] = [];
+  const unread: string[] = [];
+  const again: string[] = [];
+  const oldest = new Date(now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const reread = new Date(now.getTime() - SITE_REREAD_DAYS * 86_400_000).toISOString().slice(0, 10);
+  for (const [id, url] of jobs) {
+    const old = saved?.(id);
+    if (!old?.pageRead) {
+      unread.push(id);
+      continue;
+    }
+    postings.push({ sourceJobId: id, title: old.title, locations: old.locations, description: '', url, postedAt: old.postedAt, company: old.company, listOnly: true, ...(old.workType ? { workType: old.workType } : {}) });
+    if (old.pageRead < reread && (old.postedAt ?? today) >= oldest) again.push(id);
+  }
+  const queue = [...unread, ...again];
+  const some = async (): Promise<number> => {
+    // What the last turn read is saved by now.
+    for (const p of postings) p.listOnly = true;
+    let got = 0;
+    let failed = 0;
+    for (const id of queue.splice(0, SITE_PAGES_A_TURN)) {
+      const url = jobs.get(id)!;
+      if ((await allowed?.(url)) === false) continue;
+      let job: ReturnType<typeof parseSiteJob> = null;
+      try {
+        job = parseSiteJob(await (await http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' })).text(), from, today);
+      } catch (err) {
+        // Gone or sent elsewhere: the job is closed. Asked to slow down or stay out: the rest waits for the next run.
+        const status = err instanceof HttpError ? err.status : 0;
+        if (!(status === 404 || status === 410 || (status >= 300 && status < 400))) {
+          if (status === 429 || status === 403 || status === 401 || ++failed >= SITE_FAILURES) {
+            queue.length = 0;
+            break;
+          }
+          continue;
+        }
+      }
+      failed = 0;
+      got++;
+      const at = postings.findIndex((p) => p.sourceJobId === id);
+      if (at >= 0) postings.splice(at, 1);
+      if (job) postings.push({ ...job, sourceJobId: id, url, listOnly: false });
+    }
+    return got;
+  };
+  if ((await some()) && queue.length) later?.(some);
+  return { company: from.name, postings };
+}
+
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
   greenhouse,
   lever,
@@ -1156,6 +1276,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   oracle,
   isolved,
   workday,
+  site,
 };
 
 /** The host each board's requests go to, so different hosts can be read in parallel. */
@@ -1194,6 +1315,8 @@ export function hostOf(seed: Seed): string {
       return 'oraclecloud.com';
     case 'isolved':
       return seed.host?.endsWith('.applicantpro.com') ? 'applicantpro.com' : 'isolvedhire.com';
+    case 'site':
+      return seed.slug;
     case 'workday':
       return 'myworkdayjobs.com';
   }

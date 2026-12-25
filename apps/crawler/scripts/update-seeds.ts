@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { CATALOG } from '@applypilot/core/discovery/catalog.ts';
 import { gunzipSync } from 'node:zlib';
 import { blocksFor, CC_DATA, ccPrefixes, CC_PREFIXES, missingCcSystems, seedsFromCdx } from '../src/commoncrawl.ts';
+import { EMPLOYER_SITES } from '../src/employer-sites.ts';
 import { mergeSeeds, SEED_LISTS, hireologySeeds, seedsFromListings, seedsFromText } from '../src/seeds.ts';
 import { seedKey, type Seed } from '../src/types.ts';
 import { readExclusions } from '../src/store.ts';
@@ -174,7 +175,7 @@ for (const f of new Set(ccOnly ? [OUT] : [BASE_SEEDS, CC_SEEDS, OUT])) {
     existing.push(...(JSON.parse(await readFile(f, 'utf8')) as Seed[]));
   } catch {}
 }
-const catalog: Seed[] = ccOnly ? [] : CATALOG.map((c) => ({ ats: c.ats, slug: c.board, name: c.name }));
+const catalog: Seed[] = ccOnly ? [] : [...CATALOG.map((c) => ({ ats: c.ats, slug: c.board, name: c.name })), ...Object.entries(EMPLOYER_SITES).map(([slug, s]) => ({ ats: 'site' as const, slug, name: s.name }))];
 // Catalog names are checked by hand, so they go last and are counted many times to win any name vote.
 const excluded = await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname);
 const gone = new Set(excluded.boards.map((b) => b.toLowerCase()));
