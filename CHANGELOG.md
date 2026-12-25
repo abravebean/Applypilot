@@ -6,6 +6,9 @@ What changed for people using ApplyPilot, newest first.
 
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.
 - **Fill learns Oracle applications**: it picks from Oracle's lists and Yes/No buttons, and opens a job or school from your resume at a time. You press Save on each, and Fill adds the next. Tried on practice forms so far.
+- **Employers under their own names**: about 520 names are written the way the employer writes them ("MAPEI", "City of Atlanta", "Willow Health" instead of "Willowhealth.com"), and boards named for a holding company show the business you'd recognize (Rowan, Lion's Choice, Zankou Chicken, International Paper).
+- **Cleaner titles and places**: no more half-open brackets or product codes in titles, and "Statewide, WI" or "Multiple Locations, TX" reads as the state.
+- **More jobs in the right category**: financial analysts are under Finance, retail media under Marketing, and jobs posted in Spanish ("Cocinero", "Oficial de Seguridad") have a category too.
 - **One job, one row**: about 150 jobs that a group and its brand had both posted ("Guild Garage Group" and "Gator Garage Doors") now show once, under the employer the posting names.
 - **"Hybrid" only when it is**: truck drivers, electricians, cashiers and behavior technicians a job board called hybrid are on-site now. "This hybrid position is 40% driving and 60% warehouse work" means two kinds of work, not work from home.
 - **Help desk jobs are all under IT**, cybersecurity analysts under Security, fitters and maintenance technicians under Trades, and front desk receptionists with the other receptionists (about 480 jobs moved).

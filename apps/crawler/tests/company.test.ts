@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calmName, nameByStart, nameCompanies, nameInText, notPublic, tidyCompany } from '../src/company.ts';
+import { asWritten, calmName, nameByStart, nameCompanies, nameInText, nameOfAddress, notPublic, tidyCompany } from '../src/company.ts';
 
 describe('employer names', () => {
   it('drops the words that name the board, not the employer', () => {
@@ -161,4 +161,37 @@ it('a board named for a town or a page gets the employer its postings name', () 
   expect(tidyCompany('Join The Team')).toBe('Join The Team');
   expect(tidyCompany('149824 Golden Pond')).toBe('Golden Pond');
   expect(tidyCompany('1010 Data')).toBe('1010 Data');
+});
+
+describe('names as the employer writes them', () => {
+  const three = (text: string) => [text, text, text];
+  it.each([
+    ['Mapei', 'MAPEI', 'MAPEI is hiring in Dalton.'],
+    ['SHANER', 'Shaner', 'Shaner runs hotels.'],
+    ['City Of Atlanta', 'City of Atlanta', 'The City of Atlanta is hiring.'],
+    ['Cotton on', 'Cotton On', 'Cotton On is a clothing store.'],
+  ])('%s > %s', (came, own, text) => expect(asWritten(came, three(text))).toBe(own));
+
+  it.each([
+    ['Sonarsource', 'Apply at sonarsource today, sonarsource is hiring.'], // its web address
+    ['Tamarind', 'ABOUT TAMARIND\nWe grow fruit.'], // a heading
+    ['Cogent Security', 'COGENT SECURITY is hiring.'],
+    ['Best in Boating', 'Best In Boating is a group of dealers.'],
+    ['Whoop', 'Whoop is a band. At WHOOP we train.'], // both ways
+    ['Oak Diner', 'We serve lunch.'],
+    ['SESLOC Credit Union', 'SESLOC Credit union is local.'],
+    ['HomeBuys, Inc.', 'HomeBuys, INC. is hiring.'],
+  ])('leaves %s', (came, text) => expect(asWritten(came, three(text))).toBe(came));
+
+  it('once or twice is too little to go by', () => expect(asWritten('Mapei', ['MAPEI is hiring.', 'Join us.'])).toBe('Mapei'));
+
+  it('turns a web address into the name, unless that is the name', () => {
+    expect(nameOfAddress('Willowhealth.com', three('At Willow Health we listen. Willow Health is growing.'))).toBe('Willow Health');
+    expect(nameOfAddress('Kraken.com', three('Kraken is a marketplace. Read www.kraken.com'))).toBe('Kraken');
+    expect(nameOfAddress('Monday.com', three('At monday.com we build. monday.com is growing.'))).toBeNull();
+    expect(nameOfAddress('Blockchain.com', three('Blockchain.com is a wallet. We build on the blockchain, a blockchain. Blockchain skills help.'))).toBeNull();
+    expect(nameOfAddress('Oak Diner', three('Oak Diner is open.'))).toBeNull();
+  });
+
+  it('two letters printed as one are two letters', () => expect(tidyCompany('Play\ufb02y Sports')).toBe('Playfly Sports'));
 });

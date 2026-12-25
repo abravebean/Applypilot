@@ -389,6 +389,25 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   ['healthcare', /\b(?:mri|ct|x-?ray|ultrasound|radiolog\w*|cath lab|nuclear medicine)\b.*\btechnologists?\b/i],
   ['trades', /\bconductor trainee\b|^\W*machine trainee\b/i],
   ['people', /^(?!.*\b(?:software|etl|java|sql)\b).*\bjob developers?\b/i],
+  ['legal', /\bpatent (?:prosecution|litigation)\b/i],
+  ['marketing', /\bretail (?:media|marketing|creative)\b(?!.*\b(?:sales|engineer\w*|data|analyst)\b)|\bsocial commerce\b/i],
+  ['sales', /\bhvac sales\s?(?:person|man|people|rep\w*|consultant)\b/i],
+  ['finance', /\b(?:pip|bodily injury|property damage|casualty|claims?|insurance) adjusters?\b(?!.*\b(?:paralegal|recruit\w*)\b)|^(?!.*\b(?:systems?|business|functional|data|sales|crimes?|product|technology|intelligence|software|operations)\b).*\bfinancial\b.*\banalyst\b/i],
+  ['trades', /\b(?:grease|septic|drain|sewer|vac(?:uum)? truck) technicians?\b|\bwildland\b.*\b(?:crew\w*|fire\w*)\b/i],
+  ['engineering', /\btraffic\b.*\bengineering manager\b/i],
+  // Seen among the most common titles that had no category.
+  ['sales', /\boutside sales? rep\w*\b|^appointment (?:generator|setter)s?\b/i],
+  ['finance', /^(?:senior |sr\.? )?commercial lender\b/i],
+  ['healthcare', /\bassistive technology professional\b|\bpractice crd\b|\b(?:outreach worker|house advocate|service navigator|systems navigator)\b(?!.*\b(?:sales|software)\b)/i],
+  ['education', /\bspecial ed (?:asst|assistant|aide|teacher|para\w*)\b|\bbus monitor\b/i],
+  ['hospitality', /\bcannabis advisor\b|\bdoor attendant\b|\bid checkers?\b|\boutlet team (?:associate|member|leader?)\b|\bcolor blender\b/i],
+  ['trades', /^(?:process tech|mixer)(?: (?:i{1,3}|\d))?\s*(?:$|[-–,(])/i],
+  ['security', /\bprotective services? officer\b|\boficial(?:es)? de seguridad\b/i],
+  // Jobs posted in Spanish.
+  ['healthcare', /\bauxiliar de salud\b|\bcuidador(?:a|es)?\b/i],
+  ['sales', /\basesor(?:a|es)? de ventas\b/i],
+  ['hospitality', /\bcociner[oa]s?\b|\bmeser[oa]s?\b|\blavaplatos\b/i],
+  ['trades', /\b(?:jardiner[oa]s?|obrer[oa]s?|limpiador(?:a|es)?|limpieza|soldador(?:a|es)?|carpinter[oa]s?|chofer(?:es)?|mec[aá]nic[oa]s?|fabricador(?:a|es)?|emplead[oa]s? de producci[oó]n|asistente de producci[oó]n|almac[eé]n|(?:equipo|t[eé]cnic[oa]s?|trabajador(?:a|es)?) de (?:mantenimiento|construcci[oó]n)|supervisor(?:a|es)? de construcci[oó]n)(?![\p{L}])/iu],
 ];
 
 /** Job function: the core role decides first ("Product Designer, Analytics" is design), then the whole title. */
@@ -483,7 +502,7 @@ export const FIELD_LABELS: Record<Field, string> = {
 };
 
 /** Older people as the customers ("Caregiver, Senior Living"), not a rank. */
-const FOR_SENIORS = /(?<=\b(?:help|caring for|caregivers? for) (?:an? )?)seniors?\b|\bsenior(?= care (?:&|and) )|\bsenior(?= (couple|neighbou?rs?|living|citizens?|(?:home |in-home |live-in )?caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
+const FOR_SENIORS = /(?<=[-–—,(|] ?)\bsenior(?= (?:housing|apartments?|residences?)\b)|(?<=\b(?:help|caring for|caregivers? for) (?:an? )?)seniors?\b|\bsenior(?= care (?:&|and) )|\bsenior(?= (couple|neighbou?rs?|living|citizens?|(?:home |in-home |live-in )?caregivers?|companions?|helpers?|centers?|adults?|community center)\b| clients?\s*(?:$|[-–,()|])| (health|care)\s*($|[-–,()|]|visits|unit|facility|home)| care partner)/gi;
 /** Someone who runs an internship or apprenticeship program is not the intern. */
 const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?|co-?ops?)( (and|&) \w+)?( programs?| education| partnerships?)? (coordinator|manager|director|instructor|specialist|advis[eo]r|supervisor|recruiter|council|committee)\b|\bdirector\b.*\bco-?ops?\W*$/i;
 /** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */

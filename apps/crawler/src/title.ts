@@ -115,7 +115,8 @@ export function tidyTitle(raw: string): string {
   // "Copy of": left by the job system when someone started from an older posting.
   // "Michigan: Forklift Operator MI-->3rd Shift", "Sales Manager_Austin, TX", "Swim Instructor - Palm Harbor^"
   let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
-  t = withoutCodes(t);
+  // "02671100-315-15011-Floral Designer-RMPPTX-WP"
+  t = withoutCodes(t.replace(/^\d{6,9}-\d{2,4}-\d{4,6}-(\p{Lu}.+?)-[A-Z\d]{4,8}-[A-Z]{2}$/u, '$1'));
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
   const chain = CHAIN_STORE.exec(t);
   if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;
@@ -130,6 +131,11 @@ export function tidyTitle(raw: string): string {
   t = trim(t.replace(OWN_LAST, '').replace(STORE_LAST, '').replace(HASH, '').replace(GLUED, '').replace(BARE_LAST, ''));
   t = trim(trim(withoutAds(t)).replace(OWN_LAST, ''));
   t = calmCaps(t.replace(LOPSIDED, ' - ').replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
+  // "(01/19/2027 - 05/26/2027)" with its end date tidied away, "… Lakes Circle (", "High-Performance Team | Relocation or Sign-On Bonus"
+  t = trim(t.replace(/\s*\((?:\s*\d{1,2}\/\d{1,2}\/\d{2,4})?\s*$/, '').replace(/\s*[|–—-]\s*relocation (?:or|and|&|\+)\s*$/i, '').replace(/[!\s]*\$\d[\d,.]*k?\s+sob\W*$/i, ''));
+  // "Certified Nursing Assistant (CNA": the bracket nobody closed.
+  if (/^[^()]+\([^()（）[\]]*[\p{L}\d][^()（）[\]]*$/u.test(t)) t += ')';
+  t = t.replace(/^\(([^()]+)$/, '$1');
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();
 }

@@ -223,3 +223,11 @@ describe('a job abroad filed under a US office, with a US employer’s fine prin
     [['Remote - Canada', 'San Francisco - SF9'], 'Manager II, Software Engineering'],
   ])('%j "%s" stays', async (locations, title) => expect(await countries(gh('5', locations, title))).not.toEqual(['intl']));
 });
+
+it('"Amsterdam, NH" is Noord-Holland, and an Arabic title under "Alexandria, United States" is not in Virginia', async () => {
+  expect(await countries(raw('1', ['Amsterdam, NH'], FILL))).toEqual(['intl']);
+  expect(await countries(raw('2', ['Manchester, NH'], FILL))).toEqual(['us']);
+  const arabic = 'مطلوب اخصائي شؤون عاملين للعمل في مكتب الشركة '.repeat(6);
+  expect(await countries(raw('3', ['Alexandria, United States'], arabic, { title: 'Personnel Specialist - أخصائي شؤون عاملين' }))).toEqual(['intl']);
+  expect(await countries(raw('4', ['Dearborn, MI'], arabic, { title: 'Personnel Specialist - أخصائي شؤون عاملين' }))).toEqual(['us']);
+});

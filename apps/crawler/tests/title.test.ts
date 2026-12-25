@@ -254,4 +254,14 @@ describe('tidy job titles', () => {
     ['Account Executive, $50M+ Accounts', 50, 60, 'Account Executive, $50M+ Accounts'],
   ])('pay shown beside a title leaves it: %s', (t, min, max, to) => expect(withoutRate(t, { min, max })).toBe(to));
   it('keeps the pay in a title when none is shown', () => expect(withoutRate('Eyewear Rep $23/hr', null)).toBe('Eyewear Rep $23/hr'));
+
+  it.each([
+    ['02671100-315-15011-Floral Designer-RMPPTX-WP', 'Floral Designer'],
+    ['Interim Bilingual Teacher - Glenview ES (12/3/26 - 3/11/27)', 'Interim Bilingual Teacher - Glenview ES'],
+    ['Assistant Teacher on Plantation Lakes Circle (', 'Assistant Teacher on Plantation Lakes Circle'],
+    ['Certified Nursing Assistant ( CNA', 'Certified Nursing Assistant (CNA)'],
+    ['Growth Marketing Manager (投放方向）', 'Growth Marketing Manager (投放方向）'],
+    ['(Senior/Junior AI Engineer, Infra', 'Senior/Junior AI Engineer, Infra'],
+    ['Loan Officer - High-Performance Team | Relocation or', 'Loan Officer - High-Performance Team'],
+  ])('leaves no half of a bracket or a code: %s', (t, to) => expect(tidyTitle(t)).toBe(to));
 });

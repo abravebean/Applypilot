@@ -448,3 +448,18 @@ describe('one job, one category, whatever word follows', () => {
     ['MRI Travel Technologist', 'healthcare'], ['Management Trainee', 'operations'], ['Management Trainee - Sales', 'sales'], ['Assistant Conductor Trainee', 'trades'],
   ])('%s is %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
+
+describe('titles read in everyday searches and among the ones with no category', () => {
+  it.each([
+    ['Patent Prosecution Associate', 'legal'], ['Retail Media Manager', 'marketing'], ['HVAC Salesperson', 'sales'], ['Outside Sale Representative', 'sales'], ['Appointment Setter', 'sales'],
+    ['PIP Adjuster', 'finance'], ['Senior Financial Reporting Analyst', 'finance'], ['Commercial Lender', 'finance'],
+    ['Grease Technician', 'trades'], ['Process Tech II', 'trades'], ['Mixer', 'trades'], ['Traffic Engineering Manager', 'engineering'],
+    ['Outreach Worker', 'healthcare'], ['Assistive Technology Professional', 'healthcare'], ['Special Ed Asst', 'education'], ['Bus Monitor', 'education'],
+    ['Door Attendant', 'hospitality'], ['Protective Service Officer', 'security'],
+    ['Oficial de Seguridad', 'security'], ['Cocinero de preparación', 'hospitality'], ['Jardinero', 'trades'], ['Empleado de Producción General', 'trades'], ['Supervisor de Construcción', 'trades'], ['Asesor de Ventas Automotrices', 'sales'],
+  ])('%s is %s', (title, field) => expect(fieldOf(title)).toBe(field));
+
+  it.each([
+    ['Maintenance Technician - Senior Apartments', 'mid'], ['Senior Maintenance Technician', 'senior'],
+  ])('%s is %s level', (title, level) => expect(levelFor(title, null, false)).toBe(level));
+});
