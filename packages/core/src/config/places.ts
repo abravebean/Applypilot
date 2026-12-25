@@ -116,7 +116,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 const namesBigPlace = (place: string): boolean => CITY_STATE.some(([, re]) => re.test(place)) || place.split(',').some((part) => STATES.some(({ name }) => name.exec(part)?.[0] === part.trim()));
 
 /** Abroad whatever else is read there: Washington in Tyne and Wear, "Bogota D.C. / DC / Colombia", "CA - Canada", "Houston, Greater Georgetown, Demerara". */
-const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
+const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|,\s*(?:QC|ON|BC|AB|MB|SK|NS|NB),\s*CA$|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
 
 function statesInPlace(place: string): string[] {
   if (SURELY_ABROAD.test(place)) return [];

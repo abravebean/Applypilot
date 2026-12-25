@@ -6,7 +6,7 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
 import { citiesIn, known } from './place.ts';
-import { statesIn } from '@applypilot/core/config/places.ts';
+import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 
 const CODE_OF = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code]));
 const COUNTRY = /^(?:united states(?: of america)?(?: \(usa?\))?|usa?|u\.s\.(?:a\.?)?|états-unis(?: d['’]amérique)?|estados unidos)$/i;
@@ -158,6 +158,7 @@ function onePlace(raw: string): string {
   if (store && store[1]! in STATE_NAMES) return `${store[2]}, ${store[1]}`;
   const office = /^(.{3,}?)[ -]+(?:corporate |main )?office$/i.exec(text)?.[1];
   if (office && citiesIn(office).length) text = office;
+  if (/^(?:sf )?bay area office$/i.test(text.replace(/, united states$/i, ''))) return 'San Francisco Bay Area';
   const own = townOfOffice(text);
   if (own) return own;
   const spot = townInWords(text);
@@ -259,6 +260,20 @@ function severalIn(text: string): string[] {
   return towns;
 }
 
+/** "San Juan, PR, United States", "San Francisco Bay Area, United States", "Remote (US Timezones), United States": what is before the country says it already. */
+const withoutCountry = (place: string): string => {
+  const before = /^(.+), United States$/.exec(place)?.[1];
+  if (!before) return place;
+  // "Mountain View CA", then "Brooklyn, Kings" and "Jacksonville, Duval": a town and its county.
+  const [, town, code] = /^(\p{Lu}[\p{L} .'’-]+?) ([A-Z]{2})$/u.exec(before) ?? [];
+  if (town && code! in STATE_NAMES && known(town, code!)) return `${town}, ${code}`;
+  const [, name, county] = /^(\p{Lu}[\p{L} .'’-]+), (\p{Lu}[\p{L} .'’-]+)$/u.exec(before) ?? [];
+  const city = name && !stateOf(county!) && !citiesIn(county!).length && !citiesIn(name).some((c) => !c.startsWith(`${name},`)) ? citiesIn(name)[0] : undefined;
+  if (city) return city;
+  const said = /, (?:PR|GU|VI|MP|AS)$/.test(before) || (!/^[A-Z]{2}$|\bcanada\b/i.test(before) && !stateOf(before.split(',').at(-1)!.trim()) && countryOf([before]) === 'us');
+  return said ? before : place;
+};
+
 /** The same few thousand strings come back on every job, so each is read once. */
 const READ = new Map<string, string[]>();
 
@@ -271,7 +286,7 @@ export function placesIn(raw: string): string[] {
     const kept = towns.length ? towns : pieces.length > 1 && pieces.includes('United States') ? ['United States'] : pieces;
     // "Chicago", "Los Angeles, United States": a city that needs no more said gets its state. In a list of states, New York is one.
     const states = kept.some((p) => p !== 'New York' && stateOf(p.replace(/, United States$/, '')));
-    found = [...new Set(kept.map((p) => (states || !/^[^,]+(?:, United States)?$/.test(p) ? p : (citiesIn(p).find((c) => c.startsWith(`${p.split(',')[0]},`)) ?? p))))];
+    found = [...new Set(kept.map((p) => (states || !/^[^,]+(?:, United States)?$/.test(p) ? p : (citiesIn(p).find((c) => c.startsWith(`${p.split(',')[0]},`)) ?? p))).map(withoutCountry))];
     READ.set(raw, found);
   }
   return found;

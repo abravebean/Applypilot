@@ -50,6 +50,11 @@ describe('classify', () => {
     ['Case Manager - RN', 'mid'],
     ['Assistant Manager', 'mid'],
     ['Registered Nurse', 'mid'],
+    ['Daycare Lead Toddler Teacher - Tutor Time', 'mid'],
+    ["Preschool Lead 4's Teacher", 'mid'],
+    ['Early Childhood Teacher - Lead', 'mid'],
+    ['Lead Teacher Supervisor', 'lead'],
+    ['Team Lead', 'lead'],
   ])('%s → %s', (title, level) => expect(levelOf(title)).toBe(level));
 
   it('reads US states without mistaking words for codes', () => {

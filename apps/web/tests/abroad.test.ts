@@ -82,6 +82,8 @@ describe('jobs abroad whose place names no country', () => {
     const at = (l: string) => countryOf([l]);
     expect(['San Juan, PR', 'Tamuning, Guam', 'Saint Thomas, Virgin Islands', 'St. Croix, US Virgin Islands'].map(at)).toEqual(['us', 'us', 'us', 'us']);
     expect(['Curitiba, PR', 'Tortola, British Virgin Islands'].map(at)).not.toContain('us');
+    expect(at('Blainville, QC, CA')).toBe('intl');
+    expect(at('Ontario, CA')).toBe('us');
   });
 });
 

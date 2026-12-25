@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Remote" leaves out work done at the customer's**: field and equipment inspectors, home infusion nurses, solar technicians and handymen now show as on-site in their town, even when the posting says "remote, 100% travel".
+- **A daycare "Lead Teacher" is no longer a manager job**: about 1,000 of them show under the level most teachers look at.
+- **Places read the way people write them**: "San Juan, PR" without "United States" behind it, "Brooklyn, NY" for "Brooklyn, Kings", and a town in Quebec is no longer in California.
+- **More pay and years read right**: a pay range followed by a line that starts with "HR", and "Minimum Experience (Total Years): 15".
 - **About 290 more "jobs" nobody is being hired for are gone**: posts that say "this is a future opportunity", "we are not currently hiring for this position" or "this posting serves as a talent pool" no longer show as open jobs.
 - **32 more jobs say where they really are**: a job whose text says it is on-site in an office is no longer listed as remote.
 - **What a job asks for is no longer missing from its page**: thousands of postings list it under words of their own, such as "You might thrive in this role if" or "You'll go the extra mile if". Those lists are now read and shown as requirements or as a plus.

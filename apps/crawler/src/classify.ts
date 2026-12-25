@@ -801,10 +801,13 @@ const FOR_BEGINNERS = new RegExp(
 /** Someone who draws buildings, ships or gardens is an architect from the day they are licensed. Of systems, only after years. */
 const DRAWS_BUILDINGS = /^(?!.*\b(?:data(?! cent)|integrations?|security|software|cloud|platforms?|ai|martech|enterprise|solutions?|systems?|networks?|technology platforms?|infrastructure|salesforce|servicenow|sap|oracle|aws|azure)\b)(?:(?:project|registered|licensed|interior|landscape|naval|healthcare|design|production|staff|experienced|intermediate|licensed interior|associate landscape|associate|bim|job) )*architects?(?: (?:i|ii|1|2|jr\.?)\b)?(?=\s*(?:$|[-–—(|/;:]|,|with\b|at\b))/i;
 
+/** "Lead Teacher", "Lead Infant Teacher": the teacher of the room, not someone who runs a team. */
+const LEAD_TEACHER = /\blead(?: |\/)(?!an? )(?=(?:[\w/&()’'-]+ ){0,3}teachers?\b(?! (?:trainer|coach|manager|mentor|supervisor|director)))|(?<=\bteacher\W{1,3})lead\b/gi;
+
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank; a "Jr/Sr" at the end is a school.
   const lined = drawnLines(full).replace(/\bjr\.? ?\/ ?sr\.?(?=\s*(?:$|high\b|middle\b|school\b))/i, ' ');
-  const title = (RECRUITS_EARLY.test(lined) ? lined.replace(RECRUITS_EARLY, ' recruiter ') : lined).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ').replace(IV_LINE, ' ').replace(EVERY_GRADE, ' ').replace(FOR_JUNIORS, ' ').replace(CIVIL_STAFF, ' ');
+  const title = (RECRUITS_EARLY.test(lined) ? lined.replace(RECRUITS_EARLY, ' recruiter ') : lined).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(LEAD_TEACHER, '').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ').replace(IV_LINE, ' ').replace(EVERY_GRADE, ' ').replace(FOR_JUNIORS, ' ').replace(CIVIL_STAFF, ' ');
   // A returnship is for people with years behind them who took a break.
   if (/\breturnship\b/i.test(title)) return 'mid';
   if (/\b(interns?(hips?)?|externs?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
@@ -833,7 +836,7 @@ export function levelOf(full: string): Level {
 }
 
 /** "This is not a remote role", "non-remote", "remote work is not available" say the opposite of the words they use. */
-const NOT_THAT = /\bif (?:this|the) (?:position |role |job )?is (?:an? )?(?:remote|hybrid)\b(?: (?:role|position|job))?|\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid)\b)?(?: (?:role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
+const NOT_THAT = /\bif (?:this|the) (?:position |role |job )?is (?:an? )?(?:remote|hybrid)\b(?: (?:role|position|job))?|\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:desk-based or )?(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid|work[- ]from[- ]home)\b)?(?: (?:job|troubleshooting role|role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
 
 export function workplaceFrom(locations: string[], text: string, boardSaysRemote: boolean | undefined): Workplace {
   const loc = locations.join(' | ');
@@ -938,17 +941,26 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
 
 /** Work done with the hands, where the customer, the building or the truck is. */
 const HANDS_ON =
-  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?|over the road|otr|wholesale milk|shuttle|dump truck) driver|driver[-/ ]warehouse|driver\W{1,3}transporter|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|(?:cdl|heavy haul|class [ab])\b[^,|]{0,30}\bdriver|driver\b[^,|]{0,6}\bclass [ab]|certified nurs(?:ing|e) assistant|cna|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health)s?\b/i;
+  /\b(?:field service (?:technician|engineer|tech)|service technician|field technician|(?:hvac|solar|generator|fire alarm|pest control|tractor|trailer|diesel|voltage|electrical|maintenance|mobile|cable|fiber|roof\w*|appliance|repair|machine|equipment)\b[^,|]{0,30}\b(?:technician|mechanic|installer)|(?:truck|delivery|cdl|van|bus|box truck|route|local|class a|swing,?|over the road|otr|wholesale milk|shuttle|dump truck) driver|driver[-/ ]warehouse|driver\W{1,3}transporter|painter|cleaner|janitor|custodian|housekeeper|carpenter|electrician|plumber|pipefitter|welder|millwright|mason|roofer|drywaller|installer|laborer|landscaper|mechanic|bartender|barista|dishwasher|line cook|caregiver|home health aide|direct support professional|behavior technician|merchandiser|phlebotomist|forklift operator|superintendent|foreman|foreperson|arborist|tree climber|climber|ground ?(?:s?person|sman|man|worker)|grounds maintenance worker|tugboat (?:relief )?captain|deckhand|(?:equipment|crane|excavator|bulldozer|heavy equipment) operator|utility locator|process server|(?:cdl|heavy haul|class [ab])\b[^,|]{0,30}\bdriver|driver\b[^,|]{0,6}\bclass [ab]|certified nurs(?:ing|e) assistant|cna|pallet builder|warehouse associate|material handler|personal trainer|group fitness \w+|chief cook|event staff|physical therapists? skilled home health|(?:field|apprentice|fire\w*|equipment|property|vehicle|building|home) +inspector|field surveyor|field (?:property )?(?:claims )?adjuster|bucket operator|handyman|real estate photographer|home infusion (?:rn|nurse|registered nurse)|field services technician|field engineering technician|calibration technician|protection and control technician|voice (?:&|and) data technician|physical security technician|special security technician|warehouse (?:&|and) logistics associate)s?\b|\bdriver ?\/ ?operators?\b/i;
 /** A title that names such work to coach, sell to, hire or manage the people who do it. */
 const NOT_HANDS_ON = /\b(?:coach|recruiter|recruiting|manager|director|growth|sales|coordinator|scheduler|dispatch\w*|trainer|instructor|support (?:specialist|associate|representative)|engineer(?! (?:i|ii|iii)\b)|analyst|consultant|outreach|administrator|remote|virtual|tele\w*|online|from home|wfh)\b/i;
-const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|(?<!\bnot an? )\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b|\btelehealth\b|\bvirtual\b/i;
+const TEXT_SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|(?<!\bnot an? )\bremote(?:ly)? (?:position|role|opportunity|job|work\w*)\b|\b(?:position|role|job) is (?:\w+ )?remote\b|\bwork(?:ing)?[- ]from[- ]home\b|\bwork(?:ing)? remotely\b/i;
+/** "Fully remote position with 100% travel expected", "a remote position servicing the Northeast": no office, but the work is at the customers'. And words about the company's other jobs. */
+const OUT_OF_A_TRUCK = /[^.\n]*(?:\bremote(?:ly)?\b[^\n]{0,90}\b(?:travel\w*|servicing|territory)\b|\btravel\w*\b[^.\n]{0,40}\bremote\b|\bstipend\b[^\n]{0,90}\b(?:remote|from home)\b|\b(?:majority|most|many) of our (?:roles|jobs|positions)\b[^.\n]*\bremote\b|\bnor is it a[^.\n]{0,20}\bfrom[- ]home\b)[^.\n]*/gi;
+/** Said of the care itself in a caregiver's posting, but of the health plan in a mechanic's ("free virtual visits", "telehealth helpline"). */
+const BY_VIDEO = /\btelehealth\b|\bvirtual\b/i;
+const GIVES_CARE = /\b(?:caregiver|aide|support professional|behavior|nurs\w+|rn|cna|trainer|fitness|therapists?|phlebotomist)\b/i;
 const REMOTE_PLACE = /\bremote\b/i;
 /** Jobs done where the customers, patients or machines are, which some boards call hybrid. */
 const ON_THE_SPOT = /\b(?:cashier|cook|line server|medical assistant|dental assistant|surgical technologist|sterile processing technician|machinist|machine operator|assembler|stocker|crew member|security guard|lifeguard|patient care technician|cleaning tech(?:nician)?|drivers?(?! (?:development|software|engineer\w*|metrics|performance|hiring|support|platform)))\b/i;
 /** "This hybrid role is 40% driving and 60% warehouse work", "a hybrid pay": of such jobs, hybrid mostly means two kinds of work. */
 const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\b)|(?<!\bnot a )\bremote(?:ly)?\b|\bfrom home\b|\btelework\w*|\bvirtual(?:ly)?\b/i;
 
-export const isHandsOn = (title: string, text: string): boolean => HANDS_ON.test(title) && (!NOT_HANDS_ON.test(title) || /\bfield service engineer\b/i.test(title)) && !TEXT_SAYS_REMOTE.test(text.replace(NOT_THAT, ' '));
+export function isHandsOn(title: string, text: string): boolean {
+  if (!HANDS_ON.test(title) || (NOT_HANDS_ON.test(title) && !/\bfield service engineer\b/i.test(title))) return false;
+  const said = text.replace(/\u00a0/g, ' ').replace(NOT_THAT, ' ').replace(OUT_OF_A_TRUCK, ' ');
+  return !TEXT_SAYS_REMOTE.test(said) && !(GIVES_CARE.test(title) && BY_VIDEO.test(said));
+}
 
 /** Work tied to a school, a patient, a plant or a building, though its title says nothing of tools. */
 const PLACE_BOUND =

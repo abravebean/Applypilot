@@ -266,5 +266,7 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ['The ideal candidate brings 5+ years of experience', 5],
     ["Requirements:\n- Bachelor's degree or 4 years of experience", 4],
     ['5 years of experience in sales. Education may be substituted for experience.', 5],
+    ['Minimum Experience (Total Years): 15', 15],
+    ['Experience (years): 6', 6],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
