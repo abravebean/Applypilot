@@ -10,6 +10,7 @@ import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
 import { appliedIn, restOf, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
+import { askQuickFeedback } from './quick-feedback.ts';
 import { reportHtml, setupReport } from './report.ts';
 import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
@@ -233,14 +234,14 @@ function extensionBox(d: Detail): string {
 <p class="small">On your phone, a bookmark fills most forms from your answers. You check and submit.</p><p><a class="btn ghost" href="${base}phone/">Set up Fill on my phone</a></p></section>`;
   if (!from)
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
-<p class="small">Our free Chrome extension scores your resume against any job page you open and lists the missing keywords. It can fill in the form too, for you to check and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></section>`;
+<p class="small">Our free Chrome extension scores your resume against any job page you open and lists the missing keywords. It can fill in the form too, for you to check and submit. <a href="${base}extension/">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
 <div data-ext="on" hidden><p class="small">Opens ${esc(d.company)}’s form, fills in your answers and attaches a resume made for this job. You check it and press Submit.</p>${from === 'popup' ? `
 <p class="small">On the company’s page, press the Fill button if you see it. If not, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}"${rest.length ? ` data-applypilot-next="${esc(rest.join(','))}"` : ''}>Fill with extension</button>${rest.length ? `
 <p class="small muted">After you submit, press “I submitted it, next job” on the form. Your next saved job opens there.</p>` : ''}
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
-<div data-ext="off"><p class="small">Our Chrome extension fills in this form and attaches a resume made for this job. You check it and submit. <a href="${base}about/#extension">About the extension</a>${add}</p></div></section>`;
+<div data-ext="off"><p class="small">Our Chrome extension fills in this form and attaches a resume made for this job. You check it and submit. <a href="${base}extension/">About the extension</a>${add}</p></div></section>`;
 }
 
 function showExtension() {
@@ -500,7 +501,8 @@ ${kitBox(d)}
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
 <button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
 ${reportHtml()}
-${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}about/#extension">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</div>
+${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}extension/">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</div>
+<div id="quick-fb"></div>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
@@ -633,6 +635,7 @@ ${extensionBox(d)}
     }
     drawTrack(d.id, state);
     root.querySelector('#asked')!.innerHTML = '';
+    if (state === 'applied' && isApplied(d.id)) askQuickFeedback(root.querySelector<HTMLElement>('#quick-fb')!, base, report ?? '');
   });
   askApplied(d);
 }

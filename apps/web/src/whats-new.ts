@@ -1,0 +1,40 @@
+/**
+ * What the "What's new" page lists, newest day first. Add a line here when a change is one a visitor would notice:
+ * under 20 words, said the way a visitor would, and only once it works on the site.
+ */
+export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
+export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
+  {
+    day: '2026-12-25',
+    things: [
+      { title: 'Common questions', text: 'Short answers about cost, privacy, matches and more.', link: 'questions/' },
+      { title: 'About ApplyPilot', text: 'Why it exists and what it promises.', link: 'why/' },
+      { title: 'More kinds of work', text: 'We now read some employers’ own careers sites too.', link: 'companies/' },
+    ],
+  },
+  {
+    day: '2026-12-24',
+    things: [
+      { title: 'Fill forms on your phone', text: 'Make a bookmark that fills a job form when you tap it. You check and submit.', link: 'phone/' },
+      { title: 'More than one resume', text: 'Keep up to five and switch between them.', link: 'resume/' },
+      { title: 'Apply kit', text: 'A resume for the job, a cover letter and your saved answers, ready to copy.' },
+      { title: 'Time to apply', text: 'See about how long a job’s form takes, and sort by the quickest.', link: '?sort=fast' },
+      { title: 'New since your last visit', text: 'A box above the list shows the jobs added since you were here.' },
+      { title: 'Report a wrong job', text: 'Closed, wrong pay or a scam? Tell us from the job’s page.' },
+      { title: 'Company pages', text: 'What a company does, its usual pay and similar companies.', link: 'companies/' },
+    ],
+  },
+  {
+    day: '2026-12-23',
+    things: [
+      { title: 'En español', text: 'Search in Spanish, with a page to start from.', link: 'es/' },
+      { title: 'Jobs near you', text: 'Pick a city and see jobs within 25 miles.' },
+      { title: 'No experience required', text: 'Show only jobs that say you can start without it.', link: '?noexp=1' },
+      { title: 'What similar jobs pay', text: 'A job’s page shows it when enough companies state their pay.' },
+    ],
+  },
+  {
+    day: '2026-12-21',
+    things: [{ title: 'Jobs by state', text: 'Every state has its own page and count.', link: 'states/' }],
+  },
+];
