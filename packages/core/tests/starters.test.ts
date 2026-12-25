@@ -39,6 +39,12 @@ describe('new graduates', () => {
   ])('not %s: %s', (title, text) => expect(wantsGraduates(title, text)).toBeNull());
 });
 
+it("the age of someone the job looks after is not the worker's", () => {
+  expect(youngestAge('Handles cases where the victims are 14 years or older.')).toBeNull();
+  expect(youngestAge('Monitor progress, including a transition plan (for students aged 14 and older).')).toBeNull();
+  expect(youngestAge('Must be at least 14 years old')?.age).toBe(14);
+});
+
 describe('career changers', () => {
   it('are welcomed in so many words', () => {
     expect(wantsChangers('Recent graduates and career changers are welcome.')).not.toBeNull();
@@ -57,6 +63,11 @@ describe('career changers', () => {
     expect(past('Security Specialist', 'security', 'Offers are based on factors such as experience, education, training and teaching.')).toEqual([]);
     expect(past('Gas Station Associate', 'support', 'You shape the shopping experience for a retail, hotel or food service guest.')).toEqual([]);
     expect(past('Teller', 'finance', 'Two years of retail experience.')).toEqual([]);
+    // What the company builds or who runs it, and jobs nobody starts over in.
+    expect(past('Spin Instructor', 'hospitality', 'Clubs in Texas, led by a veteran management team with fitness experience.')).toEqual([]);
+    expect(past('Estimator', 'trades', 'Experience with retail construction, restaurant construction or renovations.')).toEqual([]);
+    expect(past('Events Manager', 'marketing', 'Experience with events, from trade show logistics to coordinating sales team meetings.')).not.toContain('warehouse');
+    expect(past('Marketing Director', 'marketing', 'Experience in automotive, retail, hospitality or banking.')).toEqual([]);
   });
   it('reads past work from a title', () => {
     expect(pastOf('Cashier')).toBe('retail');

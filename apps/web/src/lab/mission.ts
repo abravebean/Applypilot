@@ -331,12 +331,12 @@ export function runMission(posting: LabJob, person: LabPerson, opts: MissionOpti
     return { value: { rows, match, report }, headline: `Fit ${match.score}/100 · ${match.matched.length} of ${rows.length} skills`, status: match.score >= 50 ? 'ok' : 'warn' };
   });
 
-  // 3. Walls: things only the posting can rule out (clearance, citizenship, sponsorship, degree, spam wording).
+  // 3. Walls: things only the posting can rule out (clearance, citizenship, sponsorship, degree).
   const checks = rec.agent('walls', 'Risk scanner', 'Finds deal-breakers', (log) => {
     const found = postingChecks(job.description, { education: master.education.map((e) => e.line), text: resumeText });
     log('tool', `postingChecks(posting) → ${found.length} finding${found.length === 1 ? '' : 's'}`);
     for (const c of found) log('warn', `${c.title}: "${short(c.evidence, 90)}"${c.you ? ` (${c.you})` : ''}`);
-    if (!found.length) log('ok', 'No clearance, citizenship, sponsorship, degree-only or spam wording found.');
+    if (!found.length) log('ok', 'No clearance, citizenship, sponsorship or degree-only wording found.');
     return { value: found, headline: found.length ? `${found.length} to read before applying` : 'No deal-breakers', status: found.length ? 'warn' : 'ok' };
   });
 

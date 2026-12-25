@@ -128,8 +128,11 @@ export const workplace: Factor = (job, profile) => {
 /** The company's own words that it is gathering names, not hiring. Boilerplate like "equal opportunity" and "ongoing basis" is deliberately not here. */
 const PIPELINE = /\b(talent pipeline|evergreen|pipeline (role|position|requisition|posting)|building a (talent )?(pool|pipeline|bench))\b/i;
 
+const TESTER = /\b(?:qa|testers?|testing|quality assurance)\b/i;
+
 export const wording: Factor = (job) => {
-  if (SUSPICIOUS.test(job.description)) return { factor: 'wording', level: 'spam', quiet: false, text: 'wording typical of low-quality "no experience needed" postings' };
+  // Said of a software tester it is a lure; said of a cashier or a caregiver it is simply true.
+  if (TESTER.test(job.title) && SUSPICIOUS.test(job.description)) return { factor: 'wording', level: 'spam', quiet: false, text: 'wording typical of low-quality "no experience needed" postings' };
   if (PIPELINE.test(job.description)) return { factor: 'wording', level: 'soft', quiet: false, text: 'talent-pipeline wording, so it may not be an open role' };
   if (job.description.length < 400) return { factor: 'wording', level: 'thin', quiet: false, text: 'very short description, little to judge by' };
   return { factor: 'wording', level: 'clean', quiet: true, text: 'no red-flag wording' };

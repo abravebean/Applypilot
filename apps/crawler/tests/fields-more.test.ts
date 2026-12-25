@@ -654,6 +654,11 @@ describe('titles whose words belong to another category', () => {
     ['Water/Wastewater Project Technical Lead', 'engineering'], ['Creative Operations Manager', 'marketing'],
     ['Low-Voltage Fiber & Data Technician - Retail Remodels', 'trades'], ['University Talent Acquisition Analyst', 'people'], ['Geotechnical Department Manager', 'engineering'], ['Senior Acoustics/Noise Consultant', 'engineering'],
     ['Customer Service Engineer (CT/MRI/PET-CT/X-ray/ANGIO)', 'engineering'], ['Customer Service Engineer', 'support'], ['Anticipated Student Support Specialist', 'education'], ['2027 1L + 2028 2L Cleveland Summer Associate', 'legal'],
+    // Those who draw buildings, wires and pipes are engineers here; those who draw rooms, screens and clothes are designers.
+    ['Architectural Designer', 'engineering'], ['Make Ready Designer – Power Distribution', 'engineering'], ['Manager, Civil/Site Design', 'engineering'], ['Designer II Piping', 'engineering'], ['Design-Build Project Manager', 'engineering'], ['Fire/Life Safety Designer', 'engineering'], ['Control Panel Designer', 'engineering'], ['Design Release Engineer - Restraints', 'engineering'], ['Senior Rail Signal Designer', 'engineering'],
+    ['Interior Designer', 'design'], ['Interior Architectural Designer', 'design'], ['Product Designer', 'design'], ['Senior UX Designer, Energy Products', 'design'], ['Lighting Designer', 'design'], ['Learning Architect & Designer', 'design'], ['Fashion Designer', 'design'], ['Sr. Architectural Graphics & Signage Designer', 'design'], ['Graphic Designer - Architecture Firm', 'design'],
+    ['Design Studio Spc/Home Stylist', 'sales'], ['In-Home Design Consultant', 'sales'], ['Director, Product Management - Design Systems', 'product'],
+    ['Test Center Administrator', 'admin'], ['HIV/STI Test Counselor', 'healthcare'], ['Senior Batch Automation Engineer', 'engineering'], ['QA Automation Engineer', 'qa'], ['Test Automation Engineer', 'qa'], ['Information Assurance Analyst', 'security'], ['Employee Benefits Producer', 'sales'],
     ['Resident Programs Director', 'healthcare'], ['Residential Program Manager', 'healthcare'], ['Senior Program Manager', 'product'], ['Technical Program Manager', 'product'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
