@@ -55,6 +55,12 @@ const MISSPELLED: Array<[RegExp, string]> = [
  * in Pennsylvania: read before anything asks for the state.
  */
 export function mended(location: string): string {
+  // "2nd Floor, Phoenix, Arizona 85003, AZ" and "Tyler 75701, TX": the state twice, or a ZIP before it.
+  const [, before, last] = /^(.*\p{L}),? (?:- )?\d{5}(?:-\d{4})?, ([A-Z]{2})$/u.exec(location) ?? [];
+  if (before && Object.hasOwn(STATE_NAMES, last!)) {
+    const town = before.replace(new RegExp(`,? (?:${STATE_NAMES[last!]}|${last})$`, 'i'), '').replace(/[\s,–-]+$/, '');
+    if (known(town.split(',').at(-1)!.trim(), last!)) return `${town}, ${last}`;
+  }
   const zip = /^(?:(?:United States|USA?),\s*)?(\d{5})(?:-\d{4})?(?:,\s*(?:United States|USA?))?$|^(.*?),?\s([A-Z]{2}),\s*(\d{5})$/.exec(location.trim());
   const town = zip?.[2]?.split(',').at(-1)!.trim();
   if (town && known(town, zip![3]!)) return `${town}, ${zip![3]}`;

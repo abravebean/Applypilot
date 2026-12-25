@@ -22,7 +22,7 @@ function spelled(city: string, state: string): string {
   const alias = state === 'NY' ? ALIAS[cityKey(city)] : state === 'CA' && /^sf$/i.test(city) ? 'San Francisco, CA' : SHORT_NAMES.get(`${cityKey(city)}, ${state}`);
   if (alias) return alias;
   if (state === 'NY' && MORE.get(`${cityKey(city)}, NY`) === 'new york') return 'New York, NY'; // Upper East Side
-  let c = city.replace(/\s+/g, ' ').trim();
+  let c = city.replace(/\s+/g, ' ').replace(/^[\s.,–-]+|[\s.,–-]+$/g, '');
   c = c.replace(/^(\p{Lu}\p{Ll}{2,})(\p{Lu}\p{Ll}+)$/u, (all, a: string, b: string) => (/^(?:Mac|Sea)$/.test(a) || !CITIES.has(`${cityKey(`${a} ${b}`)}, ${state}`) ? all : `${a} ${b}`)); // SanJose
   if (/^[A-Z]{3,5}$/.test(c) && MORE.has(`${c.toLowerCase()}, ${state}`)) return `${c}, ${state}`; // DFW
   if (c === c.toUpperCase() || c === c.toLowerCase()) c = c.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
@@ -110,6 +110,32 @@ function asItStands(text: string): string | undefined {
   return key && (MORE.has(key) || TOWNS_AFTER_ALL.has(key)) ? spelled(name!.trim(), state) : undefined;
 }
 
+/** What a board writes in the town's box when it means none. */
+const NO_TOWN = /^(?:state ?wide|upstate(?: new york)?|surrounding areas?|varies|(?:customer|client|contractor) site\b.*|multiple cities|flexible|preserve|field|federal|headquarters?|independently contracted|(?:eastern|central|mountain|pacific) time zone|(?:east|west) coast|dmv|pnw|apac|emea|hotel|events|socal|norcal|hospital systems)$/i;
+/** What stands behind a town in an office's name: "Dearborn Center", "Montclair Warehouse", "Phoenix Premium Outlet". */
+const OFFICE_AFTER = /^(?:(?:surgery |premium |distribution )?(?:center|outlets?)|branch|lab|campus|warehouse|colocation|factory|city|surroundings|local|hq)$/i;
+/** Towns whose name is the last word of many other names: "Dinosaur National Monument", "Yakima Valley", "Little Havana". */
+const LAST_WORD = /^(?:monument|valley|mills|battlefield|havana|beach|springs?|grove|creek|lake|falls|heights|village|station|centers?|junction|park|harbor|river|island|point|crossing|corners?|plains?|prairie|summit|forest|garden|college|industry|commerce|church|bridge|canyon|campus|enterprise)$/i;
+/** "San Marco" isn't Marco, "McRae Helena" isn't Helena, and "Upstate New York" isn't the city. */
+const PART_OF_NAME = /(?:^|\s)(?:St\.?|Saint|San|Santa|Upstate|Mc\p{Lu}\p{L}+)$/iu;
+/**
+ * The town in a name that says more: "Samet Charlotte", "In-Office in San Francisco", "Dearborn Center", "Austin-", "Minneapolis.".
+ * The longest one at its end, else at its start before a word for an office. Undefined when there is none.
+ */
+export function townInside(name: string, state: string): string | undefined {
+  const at = name.replace(/^[\s.),(–-]+|[\s.),(–-]+$/g, '').replace(/(?<=\p{Ll})HQ$/u, '');
+  if (at !== name && known(at, state)) return at;
+  const words = at.split(/\s+/);
+  const sure = (town: string) => known(town, state) && town.length > 4 && !LAST_WORD.test(town) && !TWO_OF_THEM.test(cityKey(town)) && !MORE.has(`${cityKey(town)}, ${state}`);
+  for (let n = 1; n < words.length; n++) {
+    const [front, town] = [words.slice(0, n).join(' '), words.slice(n).join(' ')];
+    // "Raleigh Durham" and "Dallas Fort Worth" name two: the first leads.
+    if (!PART_OF_NAME.test(front) && sure(town)) return sure(front) ? front : town;
+  }
+  for (let n = words.length - 1; n > 0; n--) if (OFFICE_AFTER.test(words.slice(n).join(' ')) && sure(words.slice(0, n).join(' '))) return words.slice(0, n).join(' ');
+  return undefined;
+}
+
 function placesInPart(part: string): string[] {
   const whole = asItStands(part);
   if (whole) return [whole];
@@ -172,6 +198,9 @@ function placesInPart(part: string): string[] {
   const plain = /^([A-Za-z .'’-]{2,40}?),\s*([A-Za-z ]+?)(?:,|$)/.exec(text);
   if (!plain || CODE.get(plain[2]!.toLowerCase()) !== state) return [];
   const name = plain[1]!.trim();
+  if (NO_TOWN.test(name)) return [];
+  const its = townInside(name, state);
+  if (its) return [spelled(its, state)];
   return NOT_CITY.test(name) || CODE.has(name.toLowerCase()) || CODE.has(name.split(' ').at(-1)!.toLowerCase()) ? [] : [spelled(name, state)];
 }
 
@@ -403,7 +432,9 @@ export function asPosted(listed: string[], title: string, text: string): string[
   const named = AROUND.test(title) || title.split(/\s-\s|[|(–—]/).some((part) => ONE_OF_SEVERAL.test(part)) ? [] : townsNamed(title);
   const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(m[1]!)));
   const told = named.length === 1 ? named[0]! : new Set(lines).size === 1 && listed.length === 1 ? lines[0]! : '';
-  if (!told || towns.has(told)) return listed;
+  if (!told) return listed;
+  // "Samet Raleigh, North Carolina" is an office in Raleigh.
+  if (towns.has(told)) return listed.map((l) => (townInside(l.split(',')[0]!, told.slice(-2)) === told.slice(0, -4) ? told : l));
   // "Polk County, FL" says less than the board's Lakeland, and "Tysons Corner, VA" is next to its Vienna.
   const spot = MORE.has(`${cityKey(told.slice(0, -4))}, ${told.slice(-2)}`) && spotOf(CITIES, told);
   if (spot && [...towns].some((c) => { const at = spotOf(CITIES, c); return at && milesBetween(at, spot) < 60; })) return listed;
