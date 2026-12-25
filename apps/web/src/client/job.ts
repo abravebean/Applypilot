@@ -646,7 +646,7 @@ ${extensionBox(d)}
         const profile = getProfile();
         if (profile) saveProfile(profileAfterEdit(profile, latest.master, master));
       }
-      render(d);
+      renderAnew(d);
       // Nothing added: the skill is already listed, or the job picked is no longer on the resume.
       const say = added ? `Added “${kw}” to your resume. Rescanned.` : w === 'skills' && latest ? `“${kw}” is already in your skills.` : 'Your resume changed on another page. Pick the keyword again.';
       const out = root.querySelector('#kw-note');
