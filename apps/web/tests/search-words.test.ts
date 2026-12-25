@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readNearMe, readPlain } from '../src/plain-search.ts';
 import { bigEmployer } from '../src/elsewhere.ts';
+import { EMPLOYER_SITES } from '@applypilot/crawler/src/employer-sites.ts';
 import { DEFAULT_FILTERS, matches, nameKey, sortJobs, type Job } from '../src/shared.ts';
 
 const TODAY = '2026-12-23';
@@ -191,9 +192,13 @@ describe('searching for an employer', () => {
     expect(sorted.at(-1)).toBe(other);
   });
 
+  it('names an employer as the crawl does, or its jobs would sit beside "aren’t listed here"', () => {
+    for (const { name } of Object.values(EMPLOYER_SITES)) expect([undefined, name.replace("'", '’')], name).toContain(bigEmployer(name, nameKey)?.name.replace("'", '’'));
+  });
+
   it('knows the big employers whose jobs aren’t here, however they are typed', () => {
     const named = (q: string) => bigEmployer(q, nameKey)?.name;
-    for (const [q, name] of [['walmart', 'Walmart'], ['jobs at Wal-Mart', 'Walmart'], ['walmart cashier', 'Walmart'], ['part time amazon warehouse', 'Amazon'], ['mcdonalds', 'McDonald’s'], ['home depot careers', 'The Home Depot'], ['lowe’s', 'Lowe’s'], ['chick fil a', 'Chick-fil-A'], ['t-mobile', 'T-Mobile'], ['target jobs', 'Target'], ['tj maxx', 'TJX (T.J. Maxx, Marshalls)'], ['chase', 'JPMorganChase'], ['bank of america teller', 'Bank of America']]) expect(named(q!), q).toBe(name);
+    for (const [q, name] of [['walmart', 'Walmart'], ['jobs at Wal-Mart', 'Walmart'], ['walmart cashier', 'Walmart'], ['part time amazon warehouse', 'Amazon'], ['mcdonalds', 'McDonald’s'], ['home depot careers', 'The Home Depot'], ['lowe’s', 'Lowe’s'], ['chick fil a', 'Chick-fil-A'], ['t-mobile', 'T-Mobile'], ['target jobs', 'Target'], ['tj maxx', 'TJX: TJ Maxx, Marshalls, HomeGoods'], ['chase', 'JPMorganChase'], ['bank of america teller', 'Bank of America']]) expect(named(q!), q).toBe(name);
     // Words that are also a name mean the employer only on their own.
     for (const q of ['target marketing', 'apple picking', 'meta analysis', 'chase nurse', 'ups technician', 'nurse', '', '&']) expect(named(q), q).toBeUndefined();
   });

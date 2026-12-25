@@ -1,6 +1,6 @@
 /**
- * Big employers people search for by name whose jobs aren't here: their own systems don't offer a public list, or ask not to be
- * read. A search for one gets the address of its own careers page, never a job board's (USAJOBS is the federal government's own). Each address was opened on 24 Dec 2026.
+ * Big employers people search for by name: many of their systems don't offer a public list, or ask not to be read, and one that is
+ * read (the crawler's employer-sites.ts) can be missing for a day. Said only while no job of theirs is listed. A search for one gets the address of its own careers page, never a job board's (USAJOBS is the federal government's own). Each address was opened on 24 Dec 2026.
  */
 const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: string[]]> = [
   ['7-Eleven', 'https://careers.7-eleven.com/', '7 11', 'seven eleven'],
@@ -18,7 +18,7 @@ const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: str
   ['Citi', 'https://jobs.citi.com/', 'citibank'],
   ['Comcast', 'https://jobs.comcast.com/', 'xfinity'],
   ['Costco', 'https://www.costco.com/jobs.html'],
-  ['CVS', 'https://jobs.cvshealth.com/', 'cvs health', 'cvs pharmacy'],
+  ['CVS Health', 'https://jobs.cvshealth.com/', 'cvs', 'cvs pharmacy'],
   ['Disney', 'https://www.disneycareers.com/', 'walt disney', 'disney world', 'disneyland'],
   ['Dollar General', 'https://careers.dollargeneral.com/'],
   ['Dollar Tree', 'https://careers.dollartree.com/', 'family dollar'],
@@ -35,7 +35,7 @@ const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: str
   ['Kohl’s', 'https://careers.kohls.com/'],
   ['Lockheed Martin', 'https://www.lockheedmartinjobs.com/', 'lockheed'],
   ['Lowe’s', 'https://talent.lowes.com/'],
-  ['TJX (T.J. Maxx, Marshalls)', 'https://jobs.tjx.com/', 'marshalls', 'tj maxx', 't.j. maxx', 'tjmaxx', 'tjx', 'homegoods', 'home goods'],
+  ['TJX: TJ Maxx, Marshalls, HomeGoods', 'https://jobs.tjx.com/', 'marshalls', 'tj maxx', 't.j. maxx', 'tjmaxx', 'tjx', 'homegoods', 'home goods'],
   ['McDonald’s', 'https://careers.mcdonalds.com/', 'mcdonald', 'mc donalds'],
   ['Meta', 'https://www.metacareers.com/', 'facebook', 'instagram'],
   ['Microsoft', 'https://careers.microsoft.com/'],

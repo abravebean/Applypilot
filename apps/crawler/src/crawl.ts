@@ -157,6 +157,19 @@ function formsWaiting(jobs: readonly IndexedJob[], today: string): IndexedJob[] 
     .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
 }
 
+/** Days after a careers site's first read in which its "posted today" is not believed. */
+const SITE_FILLS = 7;
+/**
+ * The posting day an employer's own site gives. Some put today's date on whatever changed that day: on Dec 25, 2026 a
+ * third of Lowe's and Merck's jobs, and most of Honda's, were "posted" on Christmas Day. So a day never moves later, and
+ * while the site is first read, "today" and "yesterday" say nothing.
+ */
+function sitePostedAt(day: string | null, old: IndexedJob | undefined, since: string | null | undefined, today: string): string | null {
+  const recent = (from: string | null | undefined, days: number) => from !== undefined && from !== null && Date.parse(today) - Date.parse(from.slice(0, 10)) <= days * DAY;
+  if (old) return old.postedAt && (!day || old.postedAt < day) ? old.postedAt : recent(day, 1) ? old.postedAt : day;
+  return recent(day, 1) && (!since || recent(since, SITE_FILLS)) ? null : day;
+}
+
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number; closed: ClosedJob[] } {
   const key = seedKey(seed);
@@ -185,7 +198,8 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     }
     seen.add(id);
     // A job is really new only if the board had been read before and didn't list it then.
-    const reallyNew = !old && Boolean(prev?.since) && !cameBack;
+    // An employer's own site is read over several days, so there a job not seen before may be an old one.
+    const reallyNew = !old && Boolean(prev?.since) && !cameBack && seed.ats !== 'site';
     if (reallyNew) newCount++;
     const locations = p.locations.map(cleanLocation).filter(Boolean);
     // Only the list was read tonight: what the job's own page said on an earlier night still stands.
@@ -214,7 +228,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       skills: postingSkills(title, description, p.company?.trim() || company),
       description,
       url: trustedUrl(seed, p)!,
-      postedAt: p.postedAt ?? old?.postedAt ?? null,
+      postedAt: seed.ats === 'site' ? sitePostedAt(p.postedAt, old, prev?.since, today) : (p.postedAt ?? old?.postedAt ?? null),
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,

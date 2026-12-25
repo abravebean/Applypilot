@@ -118,6 +118,70 @@ describe('employers’ own careers sites', () => {
     expect(report.bySource.site).toMatchObject({ pagesRead: 650 });
   });
 
+  it('lists only so many jobs of a big employer, and fills the gaps as they age out', async () => {
+    const big = EMPLOYER_SITES[HOST]! as { most?: number };
+    big.most = 5;
+    try {
+      const saved = new Map<string, BoardState>();
+      const pages = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, page()]));
+      await run(careers(pages), saved);
+      const first = saved.get(`site:${HOST}`)!.jobs.map((j) => j.url).sort();
+      expect(first).toHaveLength(5);
+      // The next day the same five, and nothing more is asked for.
+      const next = careers(pages);
+      await run(next, saved, new Date('2026-12-26T12:00:00Z'));
+      expect(next.asked.filter((u) => u.includes('/job/'))).toEqual([]);
+      expect(saved.get(`site:${HOST}`)!.jobs.map((j) => j.url).sort()).toEqual(first);
+      // One is filled: another takes its place.
+      const gone = Number.parseInt(first[0]!.split('/').at(-1)!, 16);
+      const { [gone]: _, ...rest } = pages;
+      await run(careers(rest), saved, new Date('2026-12-27T12:00:00Z'));
+      const jobs = saved.get(`site:${HOST}`)!.jobs.map((j) => j.url);
+      expect(jobs).toHaveLength(5);
+      expect(jobs).not.toContain(first[0]);
+    } finally {
+      delete big.most;
+    }
+  });
+
+  it('doesn\'t believe "posted today" while a site is first read, nor a day that moves later', async () => {
+    const saved = new Map<string, BoardState>();
+    const posted = () => Object.fromEntries(saved.get(`site:${HOST}`)!.jobs.map((j) => [Number.parseInt(j.url.split('/').at(-1)!, 16), j.postedAt]));
+    await run(careers({ 1: page({ datePosted: '2026-12-25' }), 2: page({ datePosted: '2026-12-10' }) }), saved);
+    expect(posted()).toEqual({ 1: null, 2: '2026-12-10' });
+    // Two weeks on both pages say "today", and a job new to the site says it too.
+    const day = '2027-01-10';
+    await run(careers({ 1: page({ datePosted: day }), 2: page({ datePosted: day }), 3: page({ datePosted: day }) }), saved, new Date(`${day}T12:00:00Z`));
+    expect(posted()).toEqual({ 1: null, 2: '2026-12-10', 3: day });
+    expect(saved.get(`site:${HOST}`)!.jobs.some((j) => j.firstSeenIsNew)).toBe(false);
+  });
+
+  it('keeps jobs a sitemap of only the newest ones no longer names', async () => {
+    const site = EMPLOYER_SITES[HOST]! as { newestOnly?: true };
+    site.newestOnly = true;
+    try {
+      const saved = new Map<string, BoardState>();
+      await run(careers({ 1: page(), 2: page() }), saved);
+      await run(careers({ 2: page(), 3: page() }), saved, new Date('2026-12-26T12:00:00Z'));
+      expect(saved.get(`site:${HOST}`)!.jobs).toHaveLength(3);
+    } finally {
+      delete site.newestOnly;
+    }
+  });
+
+  it('reads data with bare tabs and line ends in it, and leaves codes that name no kind of job', () => {
+    const html = page({ description: 'Care for patients.@@Nights.', employmentType: ['DP', 'FULL_TIME'] }).replace('@@', '\n\t');
+    const job = parseSiteJob(html, employerSite(HOST)!, '2026-12-25')!;
+    expect(job.description).toContain('Care for patients. Nights.');
+    expect(job.workType).toBe('full-time');
+    expect(job.description).toContain('Job type: full-time');
+  });
+
+  it('reads a region that carries its country', () => {
+    const [place] = parseSiteJob(page({ jobLocation: { address: { addressLocality: 'Denver', addressRegion: 'CO,US', addressCountry: 'US' } } }), employerSite(HOST)!, '2026-12-25')!.locations;
+    expect(place).toBe('Denver, CO, United States');
+  });
+
   it('stops when the site asks to slow down, and keeps its jobs when the sitemap breaks', async () => {
     const s = careers({ 1: page(), 2: 429, 3: page() });
     expect((await s.read()).postings).toHaveLength(1);
@@ -158,6 +222,23 @@ describe('employers’ own careers sites', () => {
     expect(has('careers.sunrun.com', 'https://careers.sunrun.com/employment/bakersfield-operations-jobs/21632/8597232/6252001-5332921/4')).toBeUndefined();
     expect(has('careers.lifetime.life', 'https://careers.lifetime.life/job/R-178509/Pickleball-Attendant')).toBe('R-178509');
     expect(has('jobs.firststudentinc.com', 'https://jobs.firststudentinc.com/jobs/view/School-Bus-Driver/Prince-George-British-Columbia-CA/996b84f6/')).toBeUndefined();
+    for (const [host, url, id] of [
+      ['corporate.target.com', 'https://corporate.target.com/jobs/w27/32/full-time-hourly-warehouse-operations-t0556', 'full-time-hourly-warehouse-operations-t0556'],
+      ['jobs.cvshealth.com', 'https://jobs.cvshealth.com/us/en/job/R0775025/Store-Associate', 'R0775025'],
+      ['careers.rtx.com', 'https://careers.rtx.com/global/en/job/01852381/Engineer', '01852381'],
+      ['jobs.boeing.com', 'https://jobs.boeing.com/job/hazelwood/engineer/185/101852757184', '101852757184'],
+      ['careers.l3harris.com', 'https://careers.l3harris.com/en/job/rochester/senior-associate/4832/104990026992', '104990026992'],
+      ['careers.fedex.com', 'https://careers.fedex.com/sr-operations-admin/job/P25-363643-2', 'P25-363643-2'],
+      ['apply.starbucks.com', 'https://apply.starbucks.com/careers/job/481082091802-shift-supervisor-charlotte-north-carolina-united-states?domain=starbucks.com', '481082091802'],
+      ['www.accenture.com', 'https://www.accenture.com/us-en/careers/jobdetails?id=R00374460_en', 'R00374460_en'],
+    ] as const)
+      expect(has(host, url), url).toBe(id);
+    for (const [host, url] of [
+      ['jobs.loves.com', 'https://jobs.loves.com/es/maintenance-technician-part-time/job/499215'],
+      ['apply.starbucks.com', 'https://apply.starbucks.com/careers/job/481082091803-barista-vancouver-british-columbia-canada?domain=starbucks.com'],
+      ['jobs.boeing.com', 'https://jobs.boeing.com/category/engineering-jobs/185/9386/1'],
+    ] as const)
+      expect(has(host, url), url).toBeUndefined();
     expect(has('jobs.firststudentinc.com', 'https://jobs.firststudentinc.com/jobs/view/Monitor-Aide/Plaistow-New-Hampshire-US/68581dea/')).toBe('68581dea');
   });
 
