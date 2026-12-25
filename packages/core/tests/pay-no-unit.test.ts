@@ -13,6 +13,8 @@ describe('hourly pay written without "per hour"', () => {
     ['Pay: $27.70 Shift: Monday - Friday', '27.7-27.7/hour'],
     ['The target base range for this position is $38.46- $44.23 and is part of total rewards', '38.46-44.23/hour'],
     ['Compensation: $25 - $35', '25-35/hour'],
+    // "HR" on the next line is human resources.
+    ['Pay Range: $65,000 - $120,000\nHR Division: Sales', '65000-120000/year'],
     ['Hourly Rate: $75.00 - $95.00', '75-95/hour'],
     ['This is a non-exempt role. Salary range: $50 - $60', '50-60/hour'],
     // A unit that used to be missed.

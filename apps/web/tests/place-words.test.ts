@@ -38,6 +38,14 @@ describe('a place as a person writes it', () => {
     ['Remote - US, United States', 'Remote (United States)'],
     ['United States (Remote)', 'Remote (United States)'],
     ['Remote (unspecified)', 'Remote'],
+    ['San Juan, PR, United States', 'San Juan, PR'],
+    ['San Francisco Bay Area, United States', 'San Francisco Bay Area'],
+    ['Bay Area Office, United States', 'San Francisco Bay Area'],
+    ['Remote (US Timezones), United States', 'Remote (US Timezones)'],
+    ['Mountain View CA, United States', 'Mountain View, CA'],
+    ['Brooklyn, Kings, United States', 'Brooklyn, NY'],
+    ['Jacksonville, Duval, United States', 'Jacksonville, FL'],
+    ['Harford, United States', 'Harford, United States'],
   ])('%s → %s', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual([to]));
 
   it.each([

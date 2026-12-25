@@ -321,7 +321,7 @@ describe('jobs a board calls remote', () => {
 
 describe('hands-on work a board calls remote', () => {
   const at = ['Tampa, Florida, United States', 'Remote (United States)'];
-  it.each(['Professional Painter', 'CDL Fleet Milk Driver', 'Heavy Haul Driver - Class A CDL', 'Certified Nursing Assistant', 'Field Service Technician I', 'Caregiver- Butler County', 'Truck Driver-Warehouse Associate', 'Solar Journeyman Electrician', 'Direct Support Professional (DSP) Marion County', 'HVAC Service Technician – Mobile', 'Part-Time In-Home Behavior Technician (BT/RBT)', 'Swing, Driver- Benefits Day One', 'Tugboat Captain', 'Commercial Construction Foreman', 'Traveling Senior Superintendent', 'Arborist Trainee / Climber - Transmission', 'Heavy Equipment Operator - 100% Travel', 'Appliance Repair Technician', 'Underground Private Utility Locators'])('%s is in its town', (t) =>
+  it.each(['Professional Painter', 'Field Inspector 1099 Contractor', 'Bucket Operator - Chapin, SC', 'Driver / Operator', 'Home Infusion RN - Independent Contractor', 'Real Estate Photographer', 'Field Property Claims Adjuster II', 'Handyman Technician', 'Field Services Technician', 'CDL Fleet Milk Driver', 'Heavy Haul Driver - Class A CDL', 'Certified Nursing Assistant', 'Field Service Technician I', 'Caregiver- Butler County', 'Truck Driver-Warehouse Associate', 'Solar Journeyman Electrician', 'Direct Support Professional (DSP) Marion County', 'HVAC Service Technician – Mobile', 'Part-Time In-Home Behavior Technician (BT/RBT)', 'Swing, Driver- Benefits Day One', 'Tugboat Captain', 'Commercial Construction Foreman', 'Traveling Senior Superintendent', 'Arborist Trainee / Climber - Transmission', 'Heavy Equipment Operator - 100% Travel', 'Appliance Repair Technician', 'Underground Private Utility Locators'])('%s is in its town', (t) =>
     expect(handsOnPlaces(t, '', at)).toEqual(['Tampa, Florida, United States']));
   it.each(['Caregiver Coach', 'CDL Driver Recruiter', 'Caregiver Recruiter - Home Care', 'Help Desk Technician', 'Pharmacy Technician', 'NIC Kernel Driver Managing Engineer', 'Director of Driver Growth', 'Data Warehouse Engineer', 'Electrician Support (Remote)', 'Superintendent Recruiter', 'Machine Learning Engineer'])('%s stays as the board says', (t) =>
     expect(handsOnPlaces(t, '', at)).toBeNull());
@@ -329,6 +329,15 @@ describe('hands-on work a board calls remote', () => {
     expect(handsOnPlaces('Service Technician', 'This is a fully remote role.', at)).toBeNull();
     expect(handsOnPlaces('Millwork Installer', '', ['Remote (United States)'])).toBeNull();
     expect(handsOnPlaces('Warehouse Associate', 'If this is a remote position, the pay may be adjusted.', at)).toEqual([at[0]]);
+  });
+  it('reads "not remote" and the health plan for what they are', () => {
+    expect(handsOnPlaces('Field Service Technician II', 'WORK ARRANGEMENT: ON-SITE, FIELD-BASED. THIS IS NOT A REMOTE OR WORK-FROM-HOME JOB.', at)).toEqual([at[0]]);
+    expect(handsOnPlaces('Diesel Mechanic', 'Benefits: free virtual doctor visits and a telehealth helpline.', at)).toEqual([at[0]]);
+    expect(handsOnPlaces('Field Inspector 1099 Contractor', 'Work is primarily outdoors. Fully remote position with 100% travel expected.', at)).toEqual([at[0]]);
+    expect(handsOnPlaces('Field Service Technician', 'While this role is remote, travel to our field sites is a core part.', at)).toEqual([at[0]]);
+    expect(handsOnPlaces('Field Technician', 'WFH Stipend: $150 per month to cover the costs of working from home.', at)).toEqual([at[0]]);
+    expect(handsOnPlaces('Service Technician', 'You answer calls. This is a remote position. Benefits include dental.', at)).toBeNull();
+    expect(handsOnPlaces('Behavior Technician', 'You will run sessions by telehealth.', at)).toBeNull();
   });
   const LONG = 'You will plan the day, keep good notes and work with a kind team. '.repeat(12);
   it.each(['Middle School Teacher for the 2027-2028 SY', 'Physical Therapist - Home Health', 'Licensed Practical Nurse', 'Safety Coordinator', 'Commercial Roof Inspector', 'In-Home Sales Representative'])('%s: done in its town when a long text never speaks of remote work', (t) => {

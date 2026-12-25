@@ -116,7 +116,8 @@ const endsHigher = (before: string, a: number) => (amount(/(\$[\d,.]+\s?k?)\s*\D
 
 export function parsePay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
-  const t = text.replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+  // "Pay Range: $65,000 - $120,000" with "HR Division: Sales" on the next line: human resources, not hours.
+  const t = text.replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
     // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
     // "$24.67. - $30.83".

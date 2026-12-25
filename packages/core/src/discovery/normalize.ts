@@ -284,7 +284,7 @@ const YEARS_OF_WORK = new RegExp(
 );
 /** "Experience: 4+ years", "Years of Experience: 5+", "Experience Level - 3 to 5 years", Oracle's "Years: 6 to 10+ years". */
 const YEARS_LABELLED = new RegExp(
-  String.raw`^[^\p{L}\n]{0,6}(?:(?:[\w/&]+ ){0,4}experience(?: (?:required|needed|level))?|years)[*_ ]*(?::|-|–)[*_ ]*\s*(?:at least |min(?:imum|\.)?(?: of)? )?(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?\b|yrs?\b|(?=[ \t]*(?:\n|$))|(?<=\+[ \t]*)(?=\p{Lu})(?!months?\b|weeks?\b|days?\b|hours?\b))[^\n]*`,
+  String.raw`^[^\p{L}\n]{0,6}(?:(?:[\w/&]+ ){0,4}experience(?: (?:required|needed|level)| \((?:total |in )?years\))?|years)[*_ ]*(?::|-|–)[*_ ]*\s*(?:at least |min(?:imum|\.)?(?: of)? )?(${YEARS_NUMBER})\)?\s*(?:\+|plus\b|or more\b)?\s*(?:(?:-|–|to|or)\s*(?:${YEARS_NUMBER})\s*)?\+?\s*(?:years?\b|yrs?\b|(?=[ \t]*(?:\n|$))|(?<=\+[ \t]*)(?=\p{Lu})(?!months?\b|weeks?\b|days?\b|hours?\b))[^\n]*`,
   'gimu',
 );
 /** "Home care experience of 1+ years", "sales experience for at least 3 years", "Proven experience (5 - 7 years)", "Caregiving: 1 year (Required)", "led teams, typically 10+ years". */
