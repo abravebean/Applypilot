@@ -25,7 +25,60 @@ function reread(s: string): string {
 }
 
 /** "monthly bonuses.Factors which may": two sentences run together. Never an address or a name ("node.Js"). */
-const STUCK = /([.!?])(?=(?!(?:Js|Net|Io|Com|Org|Ai|Co)\b)[A-Z][a-z]* [a-z])(?<=(?:^|[\s(])[a-z]{3,}.)/gm;
+const STUCK = /([.!?])(?=(?!(?:Js|Net|Io|Com|Org|Ai|Co)\b)[A-Z][a-z]*(?:[’'][a-z]+)?,? [A-Za-z])(?<=(?:^|[\s(])[a-z]{3,}\)?.)/gm;
+/** "Preferred Qualifications:Certifications in", "The Drexel Way:We don't": a label run into what it says. Names stay ("Generate:Biomedicines"). */
+const LABEL_STUCK = /:(?=([A-Z][a-z]*)[a-z ,’'])/g;
+const LABELS = /^(?:qualifications?|requirements?|responsibilities|duties|skills|knowledge|education|experience|combination|benefits|supervisor|department|location|schedule|hours|salary|leadership|preferences|time|areas|include|includes|following)$/i;
+const unstuck = (colon: string, next: string, at: number, all: string): string => {
+  const label = /[A-Za-z]{3,}$/.exec(all.slice(Math.max(0, at - 20), at))?.[0];
+  return label && (LABELS.test(label) || OPENS.test(next)) ? ': ' : colon;
+};
+const OPENS = /^(?:This|These|We|The|You|Your|Our|Please|If|As|At|In|An?)$/;
+
+/** Recruiters' tags alone on a line: "#nowhiring #OhioJobs", "[Hashtags]". */
+const TAG_LINE = /^[ \t]*(?:\[hashtags?\]|#\p{L}[\p{L}\d_&’'-]*(?:[ \t,.;|]*#[\p{L}\d][\p{L}\d_&’'-]*)*)[ \t,.;|]*$/gimu;
+/** A picture's address, which is all a text can keep of a picture, with an emoji's name before it (":dart: [https://…]"). */
+const PICTURE = /(?::[a-z0-9_+-]{2,40}: ?)?\[?https?:\/\/[^\s\]]+(?:\/images\/user-content\/[^\s\]]*|\.(?:png|jpe?g|gif|svg|webp)(?:\?[^\s\]]*)?)(?:\]|(?=\s|$))/gi;
+/** A link's long address after the words it was on: the words say it. Kept after "at", "here" or a colon, which point to it. */
+const LINK_ADDRESS = /(?<=[\p{L}\d.!?”"’')%])(?<!\b(?:at|via|here|link|below|to|on|see|visit|by|from|url|website|page|form|and|or|is|in|this)) https?:\/\/\S{70,}?(?=[.,;:!?)]*(?:\s|$))/giu;
+/** "o Lead a team", "¨ Answers calls": a word processor's second kind of bullet. */
+const ODD_BULLET = /^[ \t]*(?:o[ \t]+(?=[\p{Lu}\d(“"$])|[¨§Øüqv][ \t]+(?=\p{Lu}\p{Ll}))/gmu;
+const saysTwice = (text: string): boolean => {
+  if (text.length < 320) return false;
+  const long = text.split('\n').filter((l) => l.length >= 160);
+  return new Set(long).size < long.length;
+};
+/** "at acme.com http://acme.com" */
+const SAME_ADDRESS = / https?:\/\/((?:www\.)?[\w-]+(?:\.[\w-]+)+)\/?(?![\w/])/gi;
+const saidAlready = (link: string, address: string, at: number, all: string): string => {
+  const before = /(?<![\w./@-])(?:www\.)?([\w-]+(?:\.[\w-]+)+)$/i.exec(all.slice(Math.max(0, at - 80), at))?.[1];
+  return before?.toLowerCase() === address.replace(/^www\./i, '').toLowerCase() ? '' : link;
+};
+/** The same long paragraph a second time. */
+function saidOnce(lines: string[]): string[] {
+  const seen = new Set<string>();
+  return lines.filter((l) => {
+    if (l.length < 160 || /^[-•·*]/.test(l)) return true;
+    if (seen.has(l)) return false;
+    seen.add(l);
+    return true;
+  });
+}
+
+/** Characters lost on the way ("\ufffd"): an apostrophe between letters or after a plural, a dash between words, else nothing. */
+const withoutLost = (s: string): string =>
+  s
+    .replace(/\ufffd+(?=\s?[·•])/g, '')
+    .replace(/(?<=\br)\ufffd(sum)\ufffd/gi, 'é$1é')
+    .replace(/(?<=\p{L})\ufffd(?=(?:s|t|re|ve|ll|d|m)\b)/gu, '’')
+    .replace(/(?<=\p{L}s)\ufffd(?= \p{Ll})/gu, (_, i: number, all: string) => (quoted(all, i) ? '' : '’'))
+    .replace(/(?<=\d) ?\ufffd ?(?=\d)/g, '–')
+    .replace(/(?<=\p{L})\ufffd(?=\p{Lu}\p{Ll}|\d)/gu, '-')
+    .replace(/(?<=\p{L}{3}) ?\ufffd ?(?=\p{Lu}\p{Ll})/gu, (at) => (at.endsWith(' ') ? ' – ' : ' '))
+    .replace(/(?<!\p{L})\ufffd+|\ufffd+(?!\p{L})/gu, '')
+    .replace(/(?<=\p{Ll})\ufffd(?=\p{Ll}{4})/gu, '');
+/** "\ufffdgreat time, every times\ufffd": the mark closes a quotation that one before a word opened. */
+const quoted = (s: string, at: number): boolean => /(?:^|[\s(])\ufffd(?=[\p{L}\d])[^\ufffd\n]{0,80}$/u.test(s.slice(Math.max(0, at - 90), at));
 
 const LONE_MARK = /^[ \t]*[-•·*][ \t]*$/m;
 const LONE_MARKS = /^[ \t]*[-•·*][ \t]*\n\s*(?=[^\s\-•·*])/gm;
@@ -40,9 +93,12 @@ export function readable(text: string): string {
   if (s.includes('<!--')) s = s.replace(/<!--[^\n]*?-->/g, '');
   if (s.includes('&')) s = decodeEntities(s);
   // Some boards write the code twice: "the job&amp;#39;s duties".
-  if (/&(?:#\d{2,5}|amp|nbsp|quot|apos|[lr][sd]quo|[mn]dash);/.test(s)) s = decodeEntities(s);
+  if (/&(?:#\d{2,5}|[a-z]{2,8}\d{0,2});/i.test(s)) s = decodeEntities(s);
+  if (s.includes('&')) s = s.replace(/&(?:nbsp|[lr][sd]quo|[mn]dash|bull|middot|hellip)(?![a-z;])/gi, (code) => decodeEntities(`${code};`));
   if (/[\u00c2-\u00f4]/.test(s)) s = s.replace(MISREAD, reread);
-  if (s.includes('\ufffd')) s = s.replace(/\ufffd+(?=\s?[·•])/g, '').replace(/(?<=\p{L})\ufffd(?=(?:s|t|re|ve|ll|d|m)\b)/gu, '’').replace(/(?<!\p{L})\ufffd+(?!\p{L})/gu, '');
+  // "Teamwork â€" Wholeness": the last of a dash's three characters was made a plain quote. "SOCÂ 2": a lost space.
+  if (/â€|Â /.test(s)) s = s.replace(/ ?â€\\?" ?/g, ' – ').replace(/(?<=\S)Â (?=\S)/g, ' ');
+  if (s.includes('\ufffd')) s = withoutLost(s);
   // A word processor's own signs: "\uf0b7" is a bullet in its symbol font and an empty box everywhere else.
   if (/[\ue000-\uf8ff]/.test(s)) s = s.replace(/^[ \t]*(?:[-•·*][ \t]*)?[\ue000-\uf8ff]+[ \t]*/gm, '- ').replace(/[\ue000-\uf8ff]+(?=[ \t]*\S)/g, '•').replace(/[\ue000-\uf8ff]+/g, '');
   if (s.includes('\\u')) s = s.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
@@ -55,15 +111,21 @@ export function readable(text: string): string {
   if (s.includes('**')) s = s.replace(/\*{2,}/g, '');
   if (/^#{1,5} /m.test(s)) s = s.replace(/^#{1,5} +/gm, '');
   if (/[<>=~]{3}/.test(s)) s = s.replace(/[<>=~]{3,}/g, ' ');
-  s = s.replace(STUCK, '$1 ');
+  s = s.replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
+  // "page turns.- Assist with"
+  if (s.includes('.- ')) s = s.replace(/(?<=[a-z]{3}\.)- (?=[A-Z][a-z])/g, '\n- ');
+  if (s.includes('undefined')) s = s.replace(/\bundefined(?=\p{Lu})/gu, '');
+  if (s.includes('<The')) s = s.replace(/<The [^<>\n]{10,200}>/g, '');
+  if (s.includes('](')) s = s.replace(/\[([^[\]\n]{1,200})\]\((?:https?:|mailto:)[^\s()]*(?:\([^\s()]*\))?[^\s()]*\)/g, '$1');
+  if (s.includes("\\'") || s.includes('\\"')) s = s.replace(/\\(?=['"])/g, '');
+  if (/[-–—*_=.]{6}/.test(s)) s = s.replace(/[-–—*=]{6,}/g, '\n').replace(/\.{6,}/g, ' … ');
+  s = s.replace(ODD_BULLET, '- ');
+  if (s.includes('#') || /\[hashtag/i.test(s)) s = s.replace(TAG_LINE, '');
   // A list whose marks stand on lines of their own: "-", then the item.
   if (LONE_MARK.test(s)) s = s.replace(LONE_MARKS, '- ');
-  // "at acme.com http://acme.com"
-  if (s.includes('http')) s = s.replace(/(?<![\w./@-])((?:www\.)?[\w-]+(?:\.[\w-]+)+) https?:\/\/(?:www\.)?\1\/?(?![\w/])/gi, '$1');
-  if (s === text) return text;
-  return s
-    .split('\n')
-    .map((l) => l.replace(/[ \t\u00a0\u202f]+/g, ' ').trim())
+  if (s.includes('http')) s = s.replace(PICTURE, '').replace(LINK_ADDRESS, '').replace(SAME_ADDRESS, saidAlready);
+  if (s === text && !saysTwice(text)) return text;
+  return saidOnce(s.split('\n').map((l) => l.replace(/[ \t\u00a0\u202f\u2002-\u2009]+/g, ' ').trim()))
     .filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== ''))
     .join('\n')
     .trim();
@@ -71,7 +133,7 @@ export function readable(text: string): string {
 
 /** Lines a job system writes itself ("Job type: full-time"), and what recruiters leave in place of a text ("JD to be added", "x"). */
 const FACT_LINE = /^\W*(?:(?:compensation|job type|shift|schedule|allow text messages to candidate|career job type)\s*:.{0,80}|job type (?:full|part)-time|description|requirements|responsibilities|qualifications)\W*$/i;
-const NO_TEXT_YET = /^\W*(?:n\/?a|x+|none|not available|see (?:above|below|attached|description)|jd to be added|(?:enter|add|insert) (?:job )?description(?: here)?|click to view the full job description|coming soon|job description)\W*$/i;
+const NO_TEXT_YET = /^\W*(?:n\/?a|x+|none|not available|see (?:above|below|attached|description)|jd to be added|(?:enter|add|insert) (?:job )?description(?: here)?|(?:click (?:here )?to )?view (?:the )?(?:full )?job description|coming soon|job description)\W*$/i;
 /** The posting tells nothing of the work: what little it has is worth showing, with a word that the rest is on the company's page. */
 export const tellsNothing = (text: string): boolean => text.length < 400 && text.split(/\n+/).every((l) => !HAS_LETTERS.test(l) || FACT_LINE.test(l) || NO_TEXT_YET.test(l) || SAYS_NOTHING.test(l));
 

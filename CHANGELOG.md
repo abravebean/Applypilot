@@ -5,6 +5,8 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **1,500 more hair stylist and barber jobs on the way**: Sport Clips' site sends empty pages when it is read too fast, so 4 in 10 of its jobs were missing. It is now read at half the pace.
+- **Job descriptions read cleanly**: 2,000 jobs showed code such as "&middot;" and "&eacute;" instead of the sign, and others had rows of hashtags, long dashed lines, addresses of pictures or words run together.
+- **Titles without ads and odd marks**: signing bonuses, "--" and "//" are out of 190 more titles, and titles written all in small letters have capitals.
 - **Employers go by their real name**: 58 employers listed as "All Jobs", "default" or "Current Opening" now show who they are, such as Louisiana Cat or Jamestown Regional Medical Center. The few that never say read "Employer not named".
 - **Beginner jobs are easier to find**: titles that say "No experience necessary", "We will train you", "In Training" or "Helper" count as entry level.
 - **Entry-level mechanic jobs show as entry level**: 105 "Diesel Technician III - Entry Level" jobs were marked senior, so "no experience" searches missed them.
