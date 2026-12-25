@@ -31,6 +31,8 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
 import { oneRole } from './one-role.ts';
 import { homeStates } from './home-state.ts';
+import { withWorkingLink } from '@applypilot/crawler/src/links.ts';
+import { workingUrl } from '@applypilot/core/discovery/working-url.ts';
 import { oneSpelling } from './one-spelling.ts';
 import { ownWords } from './own-words.ts';
 import { loadLines, readerHash, saveLines } from './read-before.ts';
@@ -114,7 +116,10 @@ const hiddenCompanies = new Set(exclusions.companies.map((c) => c.toLowerCase())
 const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
-const { live, old: oldJobs } = await readJobs(store, today);
+const { live: asSaved, old: oldJobs } = await readJobs(store, today);
+// Where an employer's own links open nothing, the page that does.
+const links = await store.readLinks();
+const live = asSaved.map((j) => withWorkingLink(j, links));
 lap('reading the crawl');
 // So do boards for a company's own staff ("Internal Job Board") and systems being tried out.
 const forEveryone = (j: { company: string; board: string }) => !notPublic(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
@@ -230,7 +235,9 @@ lap('the lists');
 const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const job = known(jobOf.get(j.id)!);
   const typical = typicalOf(job);
-  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+  // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
+  const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
+  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: j.description, url: j.url, ...(form ? { form } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
 {
@@ -1197,7 +1204,7 @@ write(
 <ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs (on Greenhouse also, once per job, the questions its form asks, to tell how long applying takes), the public job lists on companies' BambooHR and Breezy HR careers sites (and, once per job, that job's own public page there), the public job feeds on companies' Personio and Teamtailor career sites, the public job board APIs behind companies' Gem and Hireology careers pages, the public careers pages of companies on JazzHR and Paylocity (and, once per job, that job's own page), the public job lists of companies' Oracle careers sites (and, once per job, that job's own public record), the public careers sites of companies on iSolved, also called ApplicantPro (and, once per job, that job's own page), companies' public Workday career sites, and the careers sites some employers run themselves, such as Sport Clips and Petco (the sitemap each site publishes, and each job's own page). Once per company it also reads the company's public Greenhouse, Lever or Ashby job board page to save the logo shown there; the jobs list serves that copy from this site, so visitors' browsers never ask anyone else for it.</li>
 <li>It learns which companies have a board from public job lists and from Common Crawl's public web index (the index files on data.commoncrawl.org, not the companies' sites), and from the sitemaps JazzHR, Hireology and iSolved publish. Employers' own careers sites are picked by hand.</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night.</li>
-<li>It reads each company’s list of jobs once a day, or twice when it still has job pages to read, and each job’s own page or list of form questions once (on employers' own careers sites again every two weeks, to see that the job is still open), with pauses between requests: at most two requests in flight per job-board provider (four across Oracle, where every employer has its own site), one request every 3 seconds across all Workday sites, and one a second on each employer's own careers site. It backs off when a server is busy or rate-limits it: a provider that keeps rate-limiting is left alone for the rest of the night (some, like Workable and BambooHR, first rest ten minutes and continue at half the pace).</li>
+<li>It reads each company’s list of jobs once a day, or twice when it still has job pages to read, and each job’s own page or list of form questions once (on employers' own careers sites again every two weeks, to see that the job is still open), and opens one job of each company on Ashby and Greenhouse about once a week, to see that its link works, with pauses between requests: at most two requests in flight per job-board provider (four across Oracle, where every employer has its own site), one request every 3 seconds across all Workday sites, and one a second on each employer's own careers site. It backs off when a server is busy or rate-limits it: a provider that keeps rate-limiting is left alone for the rest of the night (some, like Workable and BambooHR, first rest ten minutes and continue at half the pace).</li>
 <li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>
 
 <li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li></ul>

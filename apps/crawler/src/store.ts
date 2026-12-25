@@ -2,6 +2,7 @@ import { deadlinePassed, eventOver, ownStudentsOnly, staffOnly, saysNotOpen, sta
 import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { LinkStates } from './links.ts';
 import type { StateStore } from './crawl.ts';
 import { withoutWrongType } from '@applypilot/core/discovery/job-type.ts';
 import { postingText } from './readable.ts';
@@ -69,6 +70,19 @@ export class FileStore implements StateStore {
 
   async writeRobots(cache: Record<string, RobotsCacheEntry>) {
     await writeAtomic(join(this.dir, 'robots.json'), JSON.stringify(cache));
+  }
+
+  /** Which boards' own links are dead (links.ts). */
+  async readLinks(): Promise<LinkStates> {
+    try {
+      return JSON.parse(await readFile(join(this.dir, 'links.json'), 'utf8')) as LinkStates;
+    } catch {
+      return {};
+    }
+  }
+
+  async writeLinks(links: LinkStates) {
+    await writeAtomic(join(this.dir, 'links.json'), JSON.stringify(links));
   }
 }
 

@@ -14,6 +14,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'What a job really asks', text: 'Job pages now show requirements that employers put under unusual headings, and background or drug checks.' },
       { title: 'Skills that make sense', text: 'Jobs no longer list skills they never asked for, like hospital software at a shop with an “EPIC experience”.' },
       { title: 'Degree and years, read right', text: 'Jobs that take a bachelor’s degree no longer show as asking for a master’s, and driving years aren’t work years.' },
+      { title: 'Apply links that work', text: 'Some companies’ Apply links led nowhere. We now test them each week and take you to the form that opens.' },
       { title: 'One name per town', text: '“Saint Louis”, “St Louis” and “St. Louis” now show as one town, like hundreds of others.' },
       { title: 'More jobs near you', text: 'Jobs in townships, on bases and in misspelled towns now show up when you search near a city.' },
       { title: 'Names print right', text: 'Letters like Ł and Đ no longer turn into question marks on your resume PDF.' },
