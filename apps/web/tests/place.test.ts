@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cityKey, milesBetween, readCities, type CityFile } from '../src/near.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townToldIn, withoutPlace, withState } from '../src/place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -197,6 +197,12 @@ describe('a place in a title', () => {
   it('gives the city to a posting that names none', () => {
     expect(cityInTitle('Field Service Technician - Tulsa, OK')).toBe('Tulsa, OK');
     expect(cityInTitle('(Hutchinson, KS) Part-Time Interventionist')).toBe('Hutchinson, KS');
+    expect(townsInTitle('Store Manager - Deridder, LA Store')).toEqual(['Deridder, LA']);
+    expect(townsInTitle('Rep (Asheville, NC/Greenville, SC/Spartanburg, SC)')).toEqual(['Asheville, NC', 'Greenville, SC', 'Spartanburg, SC']);
+    expect(townsInTitle('RBT in Great Neck, East Meadow and Baldwin, NY: Paid Training')).toEqual(['Great Neck, NY', 'East Meadow, NY', 'Baldwin, NY']);
+    expect(townsInTitle('Sales Executive (Dublin, CA or USA Remote)')).toEqual([]);
+    expect(townsInTitle('Service - Cincinnati/Dayton, OH')).toEqual(['Cincinnati, OH', 'Dayton, OH']);
+    for (const t of ['Physician, MD', 'Quality, PA Expert', 'Full Time, IT', 'Specialist (Nashville, TN preferred)', 'Manager, MN Oncology']) expect(townsInTitle(t)).toEqual([]);
     for (const t of ['Attorney - Labor, DC', 'Manager, Quality, PA', 'Registered Nurse', 'Driver - Home, KS']) expect(cityInTitle(t)).toBe('');
   });
 });

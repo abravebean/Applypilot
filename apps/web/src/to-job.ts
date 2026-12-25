@@ -7,7 +7,7 @@ import { availableParallelism } from 'node:os';
 import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
@@ -29,7 +29,7 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townToldIn, withoutPlace, withState } from './place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState } from './place.ts';
 import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -175,17 +175,24 @@ const REGION = /^(?:(?:north|south|mid)?-?(?:north|south|east|west|central|midwe
 /** The country and nothing else. */
 const JUST_US = /^(?:the )?(?:united states(?: of america)?|usa?)$/i;
 
-/** Where a remote job's own text says one has to live. Asked only of work that is remote. */
-const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? mustLiveIn(posting.description) : null);
+/** "Territory Manager - Tacoma, WA" under "Remote (United States)": done from a home in that town, not from anywhere. */
+function homeInTitle({ title, locations }: Pick<IndexedJob, 'title' | 'locations'>): LivesIn | null {
+  const towns = townsInTitle(title);
+  return towns.length && towns.length <= 3 && countryOf(locations) !== 'intl' && countryOf(locations) !== 'mixed' ? { states: [...new Set(towns.map((t) => t.slice(-2)))].sort(), towns } : null;
+}
+
+/** Where a remote job's own text says one has to live, or its title. Asked only of work that is remote. */
+const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? (mustLiveIn(posting.description) ?? homeInTitle(posting)) : null);
 const namesState = (locations: readonly string[]): boolean => locations.some((l) => statesIn(l).length > 0);
 
 /** Where hands-on work a board calls remote is done: the towns it lists, or else the one its title ends with ("Certified Caregiver | Greater Orlando"). */
 function handsOnAt(p: IndexedJob): string[] | null {
   const listed = handsOnPlaces(p.title, p.description, p.locations);
-  if (listed || namesState(p.locations) || countryOf(p.locations) === 'intl' || !isHandsOn(p.title, p.description)) return listed;
+  if (listed || namesState(p.locations) || countryOf(p.locations) === 'intl' || (!isHandsOn(p.title, p.description) && !boundToPlace(p.title, p.description))) return listed;
   const title = tidyTitle(p.title).replace(/\bGreater (?=\p{Lu})/u, '');
   const town = cityInTitle(title) || cityInWords(title) || cityAlone(title);
-  return town ? [town] : null;
+  const towns = town ? [] : townsInTitle(title);
+  return town ? [town] : towns.length && towns.length <= 3 ? towns : null;
 }
 
 /** "Carolina, PR" is a place of its own, though it is in no state. */
@@ -210,6 +217,9 @@ function placesRead(posting: IndexedJob): string[] {
   if (posting.workplace === 'remote' && !towns) {
     const only = namesState(listed) || countryOf(listed) === 'intl' ? null : livesIn(posting);
     if (only) return placesToLive(only);
+    // "Illinois" on "Sales Specialist - Chicago, IL".
+    const home = listed.length < 3 && countryOf(listed) === 'us' && !listed.some((l) => citiesIn(l).length) ? homeInTitle(posting) : null;
+    if (home && home.states.every((s) => listed.flatMap(statesIn).includes(s))) return home.towns;
     // "United States" and "Remote" are one answer in two boxes.
     return listed.some((l) => JUST_US.test(l)) && listed.some((l) => JUST_REMOTE.test(l)) ? ['Remote (United States)', ...listed.filter((l) => !JUST_US.test(l) && !JUST_REMOTE.test(l))] : listed;
   }
@@ -226,6 +236,10 @@ function placesRead(posting: IndexedJob): string[] {
   // "United States" or "Texas" on a job titled "Field Rep - Tulsa, OK".
   const inTitle = listed.length < 3 ? cityInTitle(title) || (listed.length === 1 && JUST_US.test(listed[0]!) ? cityAlone(title) : '') : '';
   if (inTitle) return statesIn(listed.join('; ')).some((s) => !inTitle.endsWith(s)) ? listed : [inTitle];
+  // "Ohio" on "Store Manager - Toledo, OH Store", "Federal Services Division" on "Security Officer Honolulu, HI (Nights)".
+  const anywhere = listed.length < 3 ? townsInTitle(title) : [];
+  const theirs = listed.flatMap(statesIn);
+  if (anywhere.length && anywhere.length <= 5 && anywhere.every((t) => !theirs.length || theirs.includes(t.slice(-2)))) return anywhere;
   // "West Park Bilingual Academy": a name, and the text says which town it is in.
   const town = listed.length === 1 && countryOf(listed) === 'unknown' && namesPlace(listed) && !cityAbroad(listed[0]!) ? onlyTownIn(posting.description) : '';
   if (town) return [`${listed[0]}, ${town}`];

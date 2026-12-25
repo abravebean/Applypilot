@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The town in the title is the job's town**: about 540 jobs were listed as "Ohio", "United States" or "Remote (United States)" though their title names the town ("Store Manager - Toledo, OH Store", "Territory Manager - Tacoma, WA"). They now show that town and turn up in searches near it, and doctors' and nurses' jobs at a clinic are no longer called remote.
 - **Heads of accounting, law and kitchens are leaders**: about 550 jobs called Controller, General Counsel, CFO, President or Executive Chef were listed as mid level or senior, and 230 plain "Technician" jobs (car shops, crane and waste services) stood under engineering. They are now under lead / manager and trades.
 - **Towns read out of longer names**: "Samet Charlotte", "In-Office in San Francisco" and "Dearborn Center" now turn up in searches near those towns, and "State Wide", "Customer Site" and "East Coast" are no longer listed as towns. Jobs in Zurich or Darmstadt no longer count as California or Delaware.
 - **Walmart, Sam's Club and Disney**: their careers sites are read too, up to 1,200 US jobs each, with the pay Walmart states. Space that Walmart rents to optometrists is no job and stays out.
