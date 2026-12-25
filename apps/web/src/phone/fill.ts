@@ -145,16 +145,16 @@ async function run(): Promise<void> {
     stopReview();
     clearMarks();
     placeTags(k.tags);
-    if (accountWall()) return sheet(k, 'Sign-in page', el('p', 'ApplyPilot never signs in or creates accounts. Do this step yourself, then press the bookmark again on the form.'), closeRow(k));
+    if (accountWall()) return sheet(k, 'Sign-in page', el('p', 'ApplyPilot never signs in or creates accounts. Do this step yourself, then tap Fill again on the form.'), closeRow(k));
     const fields = applicationFields(true);
     if (!fields.length || !(looksLikeApplication(fields) || fields.some((f) => f.required))) {
       const frame = framedForm();
       if (frame) {
         const open = el('a', 'Open the form', 'btn');
         open.href = frame;
-        return sheet(k, 'The form is in a frame', el('p', 'Open it on its own page, then press the bookmark again there.'), closeRow(k, open));
+        return sheet(k, 'The form is in a frame', el('p', 'Open it on its own page, then tap Fill again there.'), closeRow(k, open));
       }
-      return sheet(k, 'No application form here', el('p', 'Press Apply on the job first. When you see the boxes for your name and email, press the bookmark again.'), closeRow(k));
+      return sheet(k, 'No application form here', el('p', 'Press Apply on the job first. When you see the boxes for your name and email, tap Fill again.'), closeRow(k));
     }
     sheet(k, 'Filling…');
     const data = __AP_PHONE__;
@@ -171,6 +171,8 @@ async function run(): Promise<void> {
     const notes = [...r.notes];
     if (visibleCaptcha()) notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
     startReview(input, k.tags, () => redraw());
+    // Our own practice form (/phone/try/): they set it up right.
+    if (document.querySelector('[data-applypilot-practice]') && r.filled.length) return sheet(k, 'It works!', el('p', 'Do the same on a real job form. Then check it and submit it yourself.'), closeRow(k));
     report(k, notes, r.filled.length);
   } catch {
     sheet(k, 'Couldn’t fill this form', el('p', 'Fill it by hand. Your answers are on ApplyPilot’s My answers page to copy.'), closeRow(k));
