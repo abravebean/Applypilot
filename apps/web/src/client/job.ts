@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, SHIFT_LABELS, shiftsIn, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -512,7 +512,9 @@ function render(d: Detail) {
     ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed', ...((d.flags ?? 0) & FLAG.livesThere ? [`The posting says you have to live in ${inWords(d.states)}.`] : [])],
     ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
     ['Type', jobType(d) || 'Not stated', ...(isOwnContractor(d.title, d.description) ? ['Independent contractor (1099): not an employee, so no taxes are taken out of your pay, and benefits are not usual.'] : [])],
+    ...(shiftsIn(d).length ? [['Shift', shiftsIn(d).map((s) => SHIFT_LABELS[s]).join(' and ')]] : []),
     ['Level', LEVEL_LABELS[d.level]],
+    ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : [])],
     ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair)]] : []),

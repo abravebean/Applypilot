@@ -6,10 +6,10 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES, NEARBY } from './near.ts';
 import { readSpanish } from './spanish.ts';
-import { NEAR_ME, PAY_STEPS, LEVEL_LABELS, type Filters, type Kind } from './shared.ts';
+import { NEAR_ME, PAY_STEPS, LEVEL_LABELS, type Filters, type Kind, type Shift } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
-export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience' | 'quickApply'>> & { q: string };
+export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience' | 'quickApply' | 'willTrain' | 'shifts' | 'hiringNow'>> & { q: string };
 
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
 const HIRING_NOW = / (?:(?:now|urgently|immediately|currently|actively) hiring|hiring (?:now|immediately|asap|urgently|today)|immediate(?:ly)? (?:start|hire|hiring|openings?)|start(?:ing)? (?:immediately|asap|today))(?= )/i;
@@ -66,6 +66,12 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   if (take(/ (?:with )?(?:easy|quick)[- ]apply(?= )/i)) out.quickApply = true;
   if (take(TEENS)) out.noExperience = true;
   if (take(/ (?:(?:with |needing |requiring )?no|without(?: any)?) (?:prior |previous |work )?experience(?: needed| required| necessary)?(?= )/i)) out.noExperience = true;
+  if (take(/ (?:(?:that |who |we )?will train|with (?:paid |on[- ]the[- ]job )?training|(?:paid|on[- ]the[- ]job) training|training (?:provided|included))(?= )/i)) out.willTrain = true;
+  // "Night auditor" and "weekend anchor" are jobs; "night shift", "nights" and "weekend jobs" are hours.
+  const shifts: Shift[] = [];
+  if (take(/ (?:(?:on |the )?(?:over-?night|night|graveyard|3rd|third)[- ]shifts?|nights|overnights?(?= (?:jobs?|work|positions?) | $)|night(?= (?:jobs?|work) ))(?= )/i)) shifts.push('night');
+  if (take(/ (?:and |or |& )?(?:(?:on |the )?weekend[- ]shifts?|weekends(?: only)?|weekend(?= (?:jobs?|work|positions?) | $))(?= )/i)) shifts.push('weekend');
+  if (shifts.length) out.shifts = shifts;
   const level: Level | null = take(/ (?:entry[- ]level|junior|new grad(?:uate)?s?)(?= )/i) ? 'entry' : take(/ internships?(?= )/i) ? 'intern' : take(/ senior[- ]level(?= )/i) ? 'senior' : null;
   if (level && level in LEVEL_LABELS) out.levels = [level];
 
@@ -105,8 +111,8 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
     }
   }
 
-  // "Jobs hiring immediately" and nothing else: no posting is sure to say so; the newest ones are where someone is hiring now.
-  if (Object.keys(out).length === 1 && HIRING_NOW.test(t) && !searchWords(t.replace(HIRING_NOW, ' '))) return { q: '', posted: '7' };
+  // "Jobs hiring immediately" and nothing else: the ones that say so.
+  if (Object.keys(out).length === 1 && HIRING_NOW.test(t) && !searchWords(t.replace(HIRING_NOW, ' '))) return { q: '', hiringNow: true };
   if (Object.keys(out).length === 1) return null;
   out.q = searchWords(t);
   return out;

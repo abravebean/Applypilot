@@ -265,7 +265,7 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .fgroup summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 4px; font-weight: 700; font-size: 14px; cursor: pointer; border-radius: 8px; }
 .fgroup summary::-webkit-details-marker { display: none; }
 .fgroup summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); transition: transform .15s; }
-.fgroup[open] summary::after { transform: rotate(-135deg); }
+.fgroup[open] > summary::after { transform: rotate(-135deg); }
 .fgroup summary:hover { color: var(--accent-ink); }
 .fgroup .picked:not(:empty) { background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; display: inline-grid; place-items: center; }
 .filters .fgroup fieldset { border: 0; padding: 0 4px 12px; margin: 0; min-width: 0; }
@@ -273,6 +273,14 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .city-add input { flex: 1; width: 0; min-width: 0; font: 14px var(--sans); padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); }
 .city-add input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 #city-msg:empty { display: none; }
+.fmore > .fgroup { margin-left: 8px; }
+.filters .opt.from-state { display: block; }
+.filters .opt.from-state select { display: block; width: 100%; margin-top: 4px; }
+#terms { padding-left: 24px; }
+.hidden-cos { list-style: none; margin: 0; padding: 0; }
+.hidden-cos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.hidden-cos li span { min-width: 0; overflow-wrap: anywhere; }
+#hide-msg:empty { display: none; }
 #city-msg, .fgroup .muted.small { margin: 4px 0 8px; }
 .guide-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; }
 #guide-open { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }

@@ -3,6 +3,13 @@ import { degreeOf, FLAG, postingFlags } from '../src/shared.ts';
 
 const visa = (t: string) => { const f = postingFlags(t); return f & FLAG.noSponsor ? 'no' : f & FLAG.sponsors ? 'yes' : ''; };
 
+describe('one kind of degree not required says nothing of the others', () => {
+  it('an engineering degree', () => {
+    expect(postingFlags('Technical enough to help (engineering degree not required).') & FLAG.noDegree).toBe(0);
+    expect(postingFlags('A degree is not required.') & FLAG.noDegree).toBeTruthy();
+  });
+});
+
 describe('what a posting says about visas and degrees', () => {
   it.each([
     ['Benefits include but are not limited to employer-sponsored health insurance.', ''],
@@ -22,6 +29,11 @@ describe('what a posting says about visas and degrees', () => {
     ['This position is not eligible for U.S. work authorization sponsorship. Apply today.', 'no'],
     ['We do sponsor visas!', 'yes'],
     ['Visa sponsorship may be considered on a case-by-case basis.', ''],
+    ['Benefits\n- Dental\n- Visa sponsorship\n- 401(k)', 'yes'],
+    ['We are unable to offer visa sponsorships at this time.', 'no'],
+    ['Visa sponsorship for this role is currently not available.', 'no'],
+    ['We are unable to provide company sponsored visas.', 'no'],
+    ['Visa Sponsorship\nCertain positions may be eligible.', ''],
     ['You will manage our sponsor bank partnerships.', ''],
   ])('visa: %s → "%s"', (text, want) => expect(visa(text)).toBe(want));
 
@@ -32,5 +44,9 @@ describe('what a posting says about visas and degrees', () => {
     ['Requirements:\nHigh school teaching experience', null],
     ["Requirements:\nBachelor's degree in Accounting; CPA preferred", 2],
     ['Requirements:\nCurrently pursuing a BS, MS or PhD in Computer Science', null],
+    ["Bachelor's degree preferred, but not required", 0],
+    ['A degree is not required.', 0],
+    ['Advanced degree preferred but not required', null],
+    ['No engineering degree required', null],
   ])('degree: %s → %s', (text, want) => expect(degreeOf({ flags: postingFlags(text) })).toBe(want));
 });

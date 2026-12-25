@@ -6,7 +6,8 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
-import { gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gzip, gzipSync } from 'node:zlib';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
 import { reminderFile } from './alerts.ts';
@@ -20,7 +21,6 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { nameCompanies, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { postingText } from '@applypilot/crawler/src/readable.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { PAST_NAMES, ROWS, starterFile, starterKeys, starterLists, starterRows, type StarterKey } from './starters.ts';
@@ -46,6 +46,8 @@ import {
   FIELDS,
   jobType,
   KIND_LABELS,
+  SHIFT_LABELS,
+  SHORT_FORM,
   kindsOf,
   LEVEL_LABELS,
   TERM_LABELS,
@@ -110,8 +112,6 @@ const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hidde
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
 const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
-// Texts saved before a rule for them was written are cleaned here too.
-for (const j of named) j.description = postingText(j.description);
 const postings = dedupeJobs(oneRole(homeStates(named)));
 const asShown = await toJobs(postings, today);
 const postingOf = new Map(postings.map((j) => [j.id, j]));
@@ -197,10 +197,20 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   return JSON.stringify({ ...job, logo: undefined, locations: placesShown(j), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
-for (const [file, pack] of packs) {
-  const gz = gzipSync(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`);
-  packBytes += gz.length;
-  writeFileSync(join(out, file), gz);
+{
+  // Zipped on the other cores while the next texts are put together here.
+  const zip = promisify(gzip);
+  const zipping = new Set<Promise<void>>();
+  for (const [file, pack] of packs) {
+    const one = zip(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`).then((gz) => {
+      packBytes += gz.length;
+      writeFileSync(join(out, file), gz);
+      zipping.delete(one);
+    });
+    zipping.add(one);
+    if (zipping.size >= 16) await Promise.race(zipping);
+  }
+  await Promise.all(zipping);
 }
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
@@ -491,18 +501,21 @@ const jobsBody = `
 <aside class="filters" id="filters" aria-label="Filters">
 <div class="sheet-head"><strong>Filters</strong><button type="button" class="btn solid sm" id="filters-done">Show jobs</button></div>
 <div class="filter-top"><button type="button" class="linkish" id="guide-open" hidden>Help me search</button><label class="opt" title="Only jobs whose title contains your search as written, closest titles first"><input type="checkbox" id="exact" name="exact" value="1" form="search"><span>Exact title match</span></label></div>
-${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite', 'unstated'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join(''))}
-${group('posted', 'Posted', true, [['1', 'Past 24h'], ['3', 'Past 3 days'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>')}
-${group('level', 'Level', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join('') + '<label class="opt"><input type="checkbox" name="noexp" value="1"><span>No experience required</span></label><p class="muted small">“No experience required” shows only postings that say so or ask for 0 years.</p>')}
+${group('workplace', 'Workplace', true, (['remote', 'hybrid', 'onsite', 'unstated'] as const).map((x) => opt('workplace', x, WORKPLACE_LABELS[x], counts.workplaces.get(x))).join('') + `<label class="opt from-state"><span>Remote jobs I can do from</span><select name="livein"><option value="">Any state</option>${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('')}</select></label>`)}
+${group('posted', 'Posted', true, [['1', 'Past 24h'], ['3', 'Past 3 days'], ['7', 'Past week'], ['30', 'Past month']].map(([v, l]) => `<label class="opt"><input type="radio" name="posted" value="${v}"><span>${l}</span><span class="n">${fmt(counts.posted.get(v!) ?? 0)}</span></label>`).join('') + '<label class="opt"><input type="radio" name="posted" value="" checked><span>Any time</span></label>' + opt('now', '1', 'Hiring right away', counts.says.get('now')))}
+${group('level', 'Level & training', false, (Object.keys(LEVEL_LABELS) as Array<keyof typeof LEVEL_LABELS>).map((x) => opt('level', x, LEVEL_LABELS[x], counts.levels.get(x))).join('') + opt('noexp', '1', 'No experience required', counts.says.get('noexp')) + opt('nodegree', '1', 'No degree needed', counts.says.get('nodegree')) + opt('train', '1', 'Will train', counts.says.get('train')) + '<p class="muted small">The last three show only postings that say so.</p>')}
 ${group('field', 'Category', false, facetFields.map((x, i) => opt('field', x, FIELD_LABELS[x], counts.fields.get(x)).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('') + (facetFields.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" data-more="field" aria-expanded="false">Show all ${facetFields.length}</button>` : ''))}
-${group('role', 'Role', false, `<div class="city-add"><label class="sr" for="role-in">Any role</label><input id="role-in" type="text" list="role-list" placeholder="Any role, e.g. Nurse" autocomplete="off" enterkeyhint="done" maxlength="60"><button type="button" class="btn ghost sm" id="role-btn">Add</button></div><datalist id="role-list">${topRoles.slice(0, 200).map(([r]) => `<option value="${esc(r)}">`).join('')}</datalist><div id="role-top">${topRoles.slice(0, 3).map(([r, n]) => opt('role', r, r, n)).join('')}</div>`)}
 ${group('place', 'City', false, `<div class="city-add"><label class="sr" for="city-in">Any US city</label><input id="city-in" type="text" list="city-list" placeholder="Any US city, e.g. Dallas" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="city-btn">Add</button></div><datalist id="city-list"></datalist><p class="muted small" id="city-msg" aria-live="polite"></p><label class="opt"><span>Distance</span><select name="within"><option value="0">In the city only</option>${MILES.map((m) => `<option value="${m}">Within ${m} miles</option>`).join('')}</select></label>${topPlaces.map(([p, n], i) => opt('place', p, p, n).replace('class="opt"', i < FIELD_SHOWN ? 'class="opt"' : 'class="opt extra"')).join('')}${topPlaces.length > FIELD_SHOWN ? `<button type="button" class="linkish more-btn" aria-expanded="false">Show all ${topPlaces.length}</button>` : ''}<label class="opt"><input type="checkbox" name="orRemote" value="1"><span>Also show remote jobs</span></label>`)}
 ${group('state', 'State', false, `<label class="sr" for="state-find">Search states</label><input id="state-find" class="state-find" type="search" placeholder="Search states, e.g. tex or TX" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-controls="state-list"><p class="muted small" id="state-find-msg" role="status"></p><div class="state-list" id="state-list">${Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt('state', c, n, counts.states.get(c))).join('')}</div><label class="opt"><input type="checkbox" name="orRemoteState" value="1"><span>Also show remote jobs</span></label><p class="muted small">Remote jobs that name no state show only when this is ticked.</p>`)}
-${group('kind', 'Job type', false, (Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((x) => opt('kind', x, KIND_LABELS[x], counts.kinds.get(x))).join('') + '<label class="opt"><input type="checkbox" name="quick" value="1"><span>Quick apply</span></label><p class="muted small">Quick apply: the form opens right from the posting, with no account to create.</p>')}
-${group('term', 'Internship term', false, (Object.keys(TERM_LABELS) as Array<keyof typeof TERM_LABELS>).map((x) => opt('term', x, TERM_LABELS[x], counts.terms.get(x))).join('') + '<p class="muted small">Internships whose title names the term.</p>')}
+${group('kind', 'Job type & shift', false, (Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((x) => opt('kind', x, KIND_LABELS[x], counts.kinds.get(x))).join('') + `<div id="terms" hidden><p class="muted small">Internship term</p>${(Object.keys(TERM_LABELS) as Array<keyof typeof TERM_LABELS>).map((x) => opt('term', x, TERM_LABELS[x], counts.terms.get(x))).join('')}</div>` + (Object.keys(SHIFT_LABELS) as Array<keyof typeof SHIFT_LABELS>).map((x) => opt('shift', x, SHIFT_LABELS[x], counts.shifts.get(x))).join(''))}
 ${group('pay', 'Pay', false, `<label class="opt"><span>At least</span><select name="pay" aria-label="Minimum yearly pay"><option value="0">Any</option>${[40, 60, 80, 100, 150, 200, 300].map((k) => `<option value="${k * 1000}">$${k}k / yr</option>`).join('')}</select></label><p class="muted small">Only jobs that state pay. Hourly pay is counted as full time.</p>`, false)}
+<details class="fgroup fmore" data-group="more"><summary>More filters<span class="picked"></span></summary>
+${group('role', 'Role', false, `<div class="city-add"><label class="sr" for="role-in">Any role</label><input id="role-in" type="text" list="role-list" placeholder="Any role, e.g. Nurse" autocomplete="off" enterkeyhint="done" maxlength="60"><button type="button" class="btn ghost sm" id="role-btn">Add</button></div><datalist id="role-list">${topRoles.slice(0, 200).map(([r]) => `<option value="${esc(r)}">`).join('')}</datalist><div id="role-top">${topRoles.slice(0, 3).map(([r, n]) => opt('role', r, r, n)).join('')}</div>`)}
 ${group('degree', 'Degree', false, `<p class="muted small" id="degree-help">Pick your highest degree. You'll see jobs that ask for it or less.</p><label class="opt"><input type="radio" name="degree" value="" checked><span>Any</span></label>${DEGREE_KEYS.map((x) => `<label class="opt"><input type="radio" name="degree" value="${x}"><span>${esc(DEGREE_LABELS[x])}</span></label>`).join('')}<label class="opt"><input type="checkbox" name="degreeunk" value="1" checked><span>Also show jobs that don't say what degree they need</span></label><p class="muted small">“Or equivalent experience” counts as not saying.</p>`)}
-${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio" name="visa" value="" checked><span>Any</span></label><label class="opt"><input type="radio" name="visa" value="ok"><span>Hide jobs that won't sponsor a visa</span></label><label class="opt"><input type="radio" name="visa" value="yes"><span>Says it sponsors visas</span></label><label class="opt"><input type="checkbox" name="nodegree" value="1"><span>Says no degree required</span></label><p class="muted small">Many postings don't say, so check the posting.</p>`, false)}
+${group('apply', 'Applying', false, opt('short', '1', `${SHORT_FORM} minutes or less`, counts.says.get('short')) + opt('quick', '1', 'Quick apply', counts.says.get('quick')) + '<p class="muted small">Quick apply: no account to make first. Minutes come from the form’s questions; jobs whose form we can’t see are left out.</p>')}
+${group('visa', 'Visa sponsorship', false, `<label class="opt"><input type="radio" name="visa" value="" checked><span>Any</span></label><label class="opt"><input type="radio" name="visa" value="ok"><span>Hide jobs that won't sponsor a visa</span></label><label class="opt"><input type="radio" name="visa" value="yes"><span>Says it sponsors visas</span></label><p class="muted small">Many postings don't say, so check the posting.</p>`, false)}
+${group('hide', 'Hide companies', false, `<div class="city-add"><label class="sr" for="hide-in">Company to hide</label><input id="hide-in" type="text" list="hide-list" placeholder="Company to hide" autocomplete="off" enterkeyhint="done"><button type="button" class="btn ghost sm" id="hide-btn">Hide</button></div><datalist id="hide-list"></datalist><p class="muted small" id="hide-msg" role="status"></p><ul class="hidden-cos" id="hidden-cos"></ul>`, false)}
+</details>
 </aside>
 <div class="results">
 <h2 class="sr">Jobs</h2>
@@ -530,7 +543,6 @@ const jobsPage = page({
   scripts: ['assets/jobs.js'],
 });
 writeFileSync(join(out, 'index.html'), jobsPage);
-write('jobs', jobsPage);
 
 write(
   'job',

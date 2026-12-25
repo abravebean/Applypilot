@@ -3,7 +3,7 @@
  * there are 260,000 of them, so the build reads each one once and shares the work between the machine's processors.
  */
 import { availableParallelism } from 'node:os';
-import { Worker } from 'node:worker_threads';
+import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
@@ -17,6 +17,9 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
+import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
+import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
+import { willTrain } from '@applypilot/core/discovery/will-train.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { isTemporary, typeFromField, typeFromText, typeFromTitle } from '@applypilot/core/discovery/job-type.ts';
@@ -25,7 +28,7 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
 import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
-import { FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
+import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -254,6 +257,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // A title that says "Part-Time" or "PRN" is about this one job; the field is often left at the board's default.
   const titled = typeFromTitle(raw.title);
   const type = titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+  const shifts = shiftsOf(raw.title, raw.description);
   const typeFlags =
     (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |
     (isTemporary(raw.title) || isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
@@ -261,7 +265,11 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (employerUnnamed(raw.title, raw.description) || MATCHMAKERS.has(raw.company) ? FLAG.unnamed : 0) |
     (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : j.pay && countsCommission(raw.description, j.pay, raw.title) ? FLAG.notAllBase : 0) |
     (only && states.length && states.every((s) => only.states.includes(s)) ? FLAG.livesThere : 0) |
-    (scamSign(raw.title, raw.description) ? FLAG.checkFirst : 0);
+    (scamSign(raw.title, raw.description) ? FLAG.checkFirst : 0) |
+    (willTrain(raw.title, raw.description, { yearsMin: j.yearsMin, degree: (degreeOf({ flags }) ?? 0) > 0 }) ? FLAG.willTrain : 0) |
+    (shifts.night ? FLAG.nights : 0) |
+    (shifts.weekend ? FLAG.weekends : 0) |
+    (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.
@@ -303,24 +311,6 @@ const settled = (jobs: Job[], raws: IndexedJob[]): Job[] => {
 /** `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that. */
 export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism()): Promise<Job[]> {
   if (workers < 2) return settled(raws.map((r) => toJob(r, day)), raws);
-  const batches: Job[][] = [];
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(workers, Math.ceil(raws.length / BATCH)) }, async () => {
-      const worker = new Worker(new URL('./to-job.worker.ts', import.meta.url));
-      try {
-        while (next * BATCH < raws.length) {
-          const n = next++;
-          batches[n] = await new Promise<Job[]>((done, failed) => {
-            worker.once('message', done).once('error', failed);
-            worker.postMessage({ raws: raws.slice(n * BATCH, (n + 1) * BATCH), day });
-          });
-          worker.removeAllListeners('error');
-        }
-      } finally {
-        await worker.terminate();
-      }
-    }),
-  );
+  const batches = await inThreads<{ raws: IndexedJob[]; day: string }, Job[]>(new URL('./to-job.worker.ts', import.meta.url), Math.ceil(raws.length / BATCH), (n) => ({ raws: raws.slice(n * BATCH, (n + 1) * BATCH), day }), workers);
   return settled(batches.flat(), raws);
 }
