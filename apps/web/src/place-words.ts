@@ -294,6 +294,7 @@ function severalIn(text: string): string[] {
 }
 
 const SHORT_NAME: Record<string, string> = { NYC: 'New York', 'New York City': 'New York', SF: 'San Francisco' };
+const BY_LETTERS: Record<string, string> = { NY: 'New York, NY', DC: 'Washington, DC', LA: 'Los Angeles, CA' };
 /** A city that needs no state said, with it: "NYC" is "New York, NY". */
 const cityOf = (name: string): string | undefined => {
   const full = SHORT_NAME[name] ?? name;
@@ -312,10 +313,12 @@ function listed(whole: string): string[] | null {
   // "La Jolla, San Diego, CA" is one place.
   if (last && last !== 'NY' && towns.length > 1 && (towns.length > 2 || /\b(?:or|and)\b|[&/]/.test(text)) && towns.every((t) => !stateOf(t) && known(t, last))) return towns.map((t) => `${t}, ${last}`);
   const found: string[] = [];
+  // "SF, NY, Seattle": letters that are a state's elsewhere, beside a city in short.
+  const inShort = parts.some((p) => /^(?:SF|NYC)$/.test(p) || (p.length > 3 && !stateOf(p) && cityOf(p)));
   for (let i = 0; i < parts.length; i++) {
     const [town, next] = [parts[i]!, stateOf(parts[i + 1] ?? '')];
     const here = next && known(SHORT_NAME[town] ?? town, next) && (/^[A-Z]{2}$/.test(parts[i + 1]!) || !cityOf(parts[i + 1]!)) ? `${SHORT_NAME[town] ?? town}, ${next}` : undefined;
-    const place = here ?? (stateOf(town) && town !== 'New York' ? undefined : cityOf(town));
+    const place = here ?? (stateOf(town) && town !== 'New York' ? undefined : cityOf(town)) ?? (inShort && (town !== 'LA' || parts.includes('SF')) ? BY_LETTERS[town] : undefined);
     if (!place) return null;
     found.push(place);
     if (here) i++;

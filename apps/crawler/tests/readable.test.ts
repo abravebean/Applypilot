@@ -4,6 +4,7 @@ import { postingText, readable, tellsNothing } from '../src/readable.ts';
 
 describe('a posting reads as text', () => {
   it.each([
+    ['marks for code', 'Full-time\n```Duties```\nOperate machines.', 'Full-time\nDuties\nOperate machines.'],
     ['a value the board left empty', 'Hiring Range Minimum and Maximum Per Period: null\nWe care for residents.\nTravel: N/A', 'We care for residents.\nTravel: N/A'],
     ['tracking codes', 'We move freight. #LI-Remote #LI-VN1\nApply today.\n#LI-CL1 #LI-On-site', 'We move freight.\nApply today.'],
     ['a line for a form', 'Paid holidays.\n__________________\nAbout us: - OSHA 10: ______ - HVAC', 'Paid holidays.\n\nAbout us: - OSHA 10: - HVAC'],

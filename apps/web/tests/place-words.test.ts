@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { placesIn } from '../src/place-words.ts';
 import { shortPlace } from '../src/shared.ts';
 
+describe('cities by their letters', () => {
+  it.each([
+    ['SF, NY, Seattle', ['San Francisco, CA', 'New York, NY', 'Seattle, WA']], ['NY, SF', ['New York, NY', 'San Francisco, CA']],
+    ['NY, DC, Oakland', ['New York, NY', 'Washington, DC', 'Oakland, CA']], ['SF, LA', ['San Francisco, CA', 'Los Angeles, CA']],
+    ['New Orleans, LA', ['New Orleans, LA']], ['Buffalo, NY', ['Buffalo, NY']],
+  ])('%s', (said, places) => { expect(placesIn(said)).toEqual(places); });
+});
+
 describe('a place as a person writes it', () => {
   it.each([
     ['Seattle, WA, US, Washington, United States', 'Seattle, WA'],

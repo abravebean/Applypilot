@@ -15,7 +15,7 @@ import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { calmCaps, tidyTitle, withoutPastYear } from '@applypilot/crawler/src/title.ts';
 import { tellsNothing } from '@applypilot/crawler/src/readable.ts';
 import type { Field, IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
+import { hourlyInTitle, otherPay, yearlyInTitle } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
 import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
@@ -29,7 +29,7 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState } from './place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
 import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -308,15 +308,16 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // "Remote in 18 states only": the row counts them, and the filters need to know which.
   const states = listed.length ? listed : (only?.states ?? []);
   const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldByText(raw, fieldOf(raw.title));
-  const read = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
+  const read = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? (hourlyInTitle(raw.title) ?? yearlyInTitle(raw.title)) : null));
   // "Home Health Aide | Per Visit" on a board whose only field is by the hour.
   const said = read?.period === 'hour' && /\bper visit\b/i.test(raw.title) ? { ...read, period: 'visit' as const } : read;
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   // "Baytown: Garth Rd; Houston, TX" leads with the place a reader can find.
   const lead = j.country === 'us' && raw.workplace !== 'remote' && j.locations.length > 1 && countryOf(j.locations.slice(0, 1)) === 'unknown' ? j.locations.find((l) => statesIn(l).length > 0) : undefined;
-  const location = lead ?? (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
-  const place = citiesIn(location)[0] ?? '';
+  const saidPlace = lead ?? (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
+  const place = citiesIn(saidPlace)[0] ?? '';
+  const location = writtenOut(saidPlace, place);
   const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))];
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && (needsNoExperience(j.description, j.yearsMin) || (j.yearsMin === null && LEARNED_ON_THE_JOB.has(field) && !NEEDS_LICENSE.test(raw.title) && experienceIsAPlus(j.description)));

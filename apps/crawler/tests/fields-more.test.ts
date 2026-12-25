@@ -683,7 +683,7 @@ describe('work that people start with', () => {
   it.each([
     'Dishwasher', 'Dishwasher - Columbus Chili\'s', 'Overnight Stocker', 'Cashier (Part-Time)', 'Hotel Dishwasher | DoubleTree', 'Courtesy Clerk/Grocery Bagger', 'Produce/Clerk',
     'Direct Support Professional (DSP) On-Call', 'Burger King Crew Team Member', 'Guest Room Attendant - Hilton Garden Inn', 'Wallowa County - Direct Support Professional (DSP)', 'Seasonal Starbucks Barista, Northridge',
-    'Warehouse Janitorial Cleaner Days', 'Host / Hostess', '1st Shift Picker/Packer', 'Personal Care Aide (PCA)', 'In-Home Caregiver', 'Pool Lifeguard',
+    'Warehouse Janitorial Cleaner Days', 'Warehouse Janitorial Cleaner BNI1', 'WAREHOUSE JANITORIAL CLEANER MLB1 (H)', 'HVAC Parts Runner', 'Sanitation - FLEX Part Time Scheduling', 'Host / Hostess', '1st Shift Picker/Packer', 'Personal Care Aide (PCA)', 'In-Home Caregiver', 'Pool Lifeguard',
   ])('%s is entry level when the posting asks for no years', (title) => {
     expect(levelFor(title, null, false)).toBe('entry');
     expect(levelFor(title, 2, false)).toBe('mid');
@@ -693,4 +693,14 @@ describe('work that people start with', () => {
     'Driller/Exploration Team Member', 'Legal Team Member', 'Accounting Clerk', 'Truck Driver', 'Receptionist', 'Security Officer', 'Social Worker', 'Software Engineer', 'Starbucks Barista Trainer',
   ])('%s is not', (title) => expect(levelFor(title, null, false)).toBe('mid'));
   it.each([['Senior Relocation Specialist (Packer, Sorter)', 'mid'], ['Senior Move Assistant', 'mid'], ['Senior Project Manager', 'senior']])('%s: %s', (title, want) => expect(levelOf(title)).toBe(want));
+});
+
+describe('found on live job pages', () => {
+  it.each([
+    ['OB-GYN Hospitalist Site Director', 'healthcare'], ['Document Controller', 'admin'], ['Inventory Controller', 'trades'], ['Production Controller II', 'operations'], ['Quality Controller', 'qa'],
+    ['Inventory and Cost Accounting Controller', 'finance'], ['Financial Controller', 'finance'], ['Plant Controller', 'finance'],
+  ] as const)('%s: %s', (title, want) => expect(fieldOf(title)).toBe(want));
+  it.each([
+    ['College of Law Dean', 'lead'], ['Associate Dean of Nursing', 'lead'], ['Upper School Dean of Students', 'lead'], ['Administrative Assistant to the Dean', 'mid'], ['Dean’s Office Operations Coordinator', 'mid'], ['Academic Advisor II - Dean Arts & Sciences', 'mid'],
+  ] as const)('%s: %s', (title, want) => expect(levelOf(title)).toBe(want));
 });

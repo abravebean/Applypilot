@@ -66,6 +66,15 @@ export function otherPay(title: string, text: string): OtherPay | null {
   return null;
 }
 
+const YEARLY_IN_TITLE = /\$ ?(\d{2,3})(?:(?:,000|k)\+?(?:\s*(?:-|–|to)\s*\$ ?(\d{2,3})(?:,000|k)\+?)?|\s*(?:-|–|to)\s*\$ ?(\d{2,3})k\+?) ?(?:avg\.?|average|annual(?:ly)?|base|salary|per year|a year)(?![a-z])(?! ?(?:earning )?(?:potential|target))/i;
+/** "$260K Base + Bonus", "$97K Avg Pay", said in the title alone. The most anyone made ("up to") is not what the job pays. */
+export function yearlyInTitle(title: string): { min: number; max: number; period: 'year' } | null {
+  const said = YEARLY_IN_TITLE.exec(title);
+  if (!said || /\b(?:up ?to|ear?n|target|potential)\W*$/i.test(title.slice(0, said.index))) return null;
+  const [min, max] = [Number(said[1]) * 1000, Number(said[2] ?? said[3] ?? said[1]) * 1000];
+  return min >= 20_000 && max >= min && max <= min * 3 ? { min, max, period: 'year' } : null;
+}
+
 const CENTS_IN_TITLE = /(?<![\d.,$]|\d\s?[-–]\s?)\$\s?(?=\d{1,3}(?:\.\d\d|\s*(?:-|–|—|to)\s*\$?\s?\d{1,3}\.\d\d))(\d{1,3}(?:\.\d\d)?)(?:\s*(?:-|–|—|to)\s*\$?\s?(\d{1,3}(?:\.\d\d)?))?(?![\d.,]|\s?[km%]\b|\s*(?:\/|per\b|an?\b|x\b))/i;
 /**
  * "Local Driver - $27.16 - $34.65", "Dockworker - $22.00": dollars and cents of this size in a title are an hourly wage,
