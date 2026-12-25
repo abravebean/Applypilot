@@ -95,6 +95,23 @@ const FIRST_CODE = /^\s*(?:20\d{4}_|[A-Z]{1,4}-CPT-\d{3,6}\s+)(?=\p{L})/u;
 const UNDER_CODE = /(?<=\p{L})_[A-Z]{0,2}\d{1,4}[A-Z]{0,2}(?=$|\s|,)/gu;
 /** "(Job 1540)", "[Job - 33038] Creative Director", "(#11157737)", "– Job Code 83517074": the employer's own number for it. */
 const OWN_NUMBER = /\s*[([]\s*(?:(?:job|req)\b[\s.#:-]*|job(?=\d)|#)\s*(?:\d{4,}|(?<=#)\d{3,}[A-Z]?-[A-Z]{2})\s*[)\]]|\s*[-–—,]?\s*\bjob code\s*[:#]?\s*\d{4,}|\s*[-–—]\s*job\.? req\s*#\s?[A-Z]{2,4}\d{2,}$/gi;
+/** "CNA $1500 Sign On Bonus for FT 3rd shift", "Instructor - $5,000 Sign-On Bonus or Relocation Assistance Available", "$5000 Sign on-Nurse". */
+const BONUS_WITHIN =
+  /\s*[-–—|*,([]*\s*(?:(?:up to|plus|with)\s+)?\$?\d[\d,.]*k?\+?\s+sign(?:ing)?[\s-]*on(?:[\s-]*bonus(?:es)?(?:\s+or\s+relocation\s+assistance\s+available|\s+(?:doe|available|based on experience|with industry experience|including implant course))?|(?=-\p{Lu}))!*[)\]]?(?:\s*[-–—|*,]+|\s+for\b)?\s*/iu;
+function withoutBonus(t: string): string {
+  const open = t.replace(/\s*\(\s*(?:up to\s+)?\$\d[\d,.]*k?\s+sign[\s-]*on\s+bonus\b[^()]*\)/gi, '');
+  const m = BONUS_WITHIN.exec(open);
+  if (!m) return open;
+  const before = open.slice(0, m.index);
+  const after = open.slice(m.index + m[0].length);
+  // In the middle of a bracket or a sentence ("$250, $500, or $800 Sign On Bonus") the rest would not read right alone.
+  if (before.split('(').length > before.split(')').length || /\b(?:or|an?|w)$/i.test(before)) return open;
+  if (!before.trim()) return after;
+  // "& Lodging Stipend", "; Relocation", "Based on Years": more about the offer.
+  return !after || /^(?:[;&+/]|(?:or|upon|based)\b)/i.test(after) ? before.replace(/[\s;,]+$/, '') : `${before} - ${after}`;
+}
+/** Typed without one capital: "cook", "school van driver". */
+const NO_CAPITALS = /^(?=.*[a-z]{4})[^\p{Lu}\d]+$/u;
 const withoutCodes = (t: string) =>
   t
     .replace(/\\(?=['"])/g, '')
@@ -102,6 +119,10 @@ const withoutCodes = (t: string) =>
     .replace(JOB_ID, '')
     .replace(FIRST_CODE, '')
     .replace(OWN_NUMBER, '')
+    // "Med Tech--Sun-Thurs", "Technician // 1st Shift", "Los Angeles,, CA", "Engineering- - Personalization"
+    .replace(/(?<=\p{L})\/\/(?=\p{L})/gu, '/')
+    .replace(/(?<=[^\s-])\s*(?:-{2,}|\/{2,}|- -)\s*(?=[^\s-])/g, ' - ')
+    .replace(/,\s*,/g, ',')
     .replace(YEAR_DASH, (all: string, _a, _b, from?: string, to?: string) => (from && Number(to) === Number(from) + 1 ? all : ''))
     .replace(UNDER_CODE, '')
     .replace(/(?<=\p{L}{2,}|\))_\s?(?=\p{L}{2})/gu, ' - ')
@@ -132,13 +153,14 @@ export function tidyTitle(raw: string): string {
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
   t = trim(t.replace(OWN_LAST, '').replace(STORE_LAST, '').replace(HASH, '').replace(GLUED, '').replace(BARE_LAST, ''));
-  t = trim(trim(withoutAds(t)).replace(OWN_LAST, ''));
+  t = trim(trim(withoutBonus(trim(withoutAds(t)))).replace(OWN_LAST, ''));
   t = calmCaps(t.replace(LOPSIDED, ' - ').replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // "(01/19/2027 - 05/26/2027)" with its end date tidied away, "… Lakes Circle (", "High-Performance Team | Relocation or Sign-On Bonus"
   t = trim(t.replace(/\s*\((?:\s*\d{1,2}\/\d{1,2}\/\d{2,4})?\s*$/, '').replace(/\s*[|–—-]\s*relocation (?:or|and|&|\+)\s*$/i, '').replace(/[!\s]*\$\d[\d,.]*k?\s+sob\W*$/i, ''));
   // "Certified Nursing Assistant (CNA": the bracket nobody closed.
   if (/^[^()]+\([^()（）[\]]*[\p{L}\d][^()（）[\]]*$/u.test(t)) t += ')';
   t = t.replace(/^\(([^()]+)$/, '$1');
+  if (NO_CAPITALS.test(t) && /^[a-z ,/&-]+$/.test(t)) t = t.replace(/(?<![a-z])(?!(?:and|of|for|the|in|to|at|or)\b)[a-z]/g, (c) => c.toUpperCase()).replace(/\b(?:Am|Pm|Hr|It|Cna|Lpn|Rn|Cdl)\b/g, (w) => w.toUpperCase());
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();
 }

@@ -19,15 +19,84 @@ const NAMED_ENTITIES: Record<string, string> = {
   ldquo: '“',
   bull: '•',
   hellip: '…',
+  middot: '·',
+  reg: '®',
+  trade: '™',
+  copy: '©',
+  deg: '°',
+  sect: '§',
+  euro: '€',
+  pound: '£',
+  cent: '¢',
+  laquo: '«',
+  raquo: '»',
+  sbquo: '‚',
+  bdquo: '„',
+  iexcl: '¡',
+  iquest: '¿',
+  rarr: '→',
+  larr: '←',
+  ge: '≥',
+  le: '≤',
+  plusmn: '±',
+  times: '×',
+  frac12: '½',
+  frac14: '¼',
+  frac34: '¾',
+  ordm: 'º',
+  ordf: 'ª',
+  check: '✓',
+  ensp: ' ',
+  emsp: ' ',
+  thinsp: ' ',
+  shy: '',
+  zwj: '',
+  zwnj: '',
+  colon: ':',
+  semi: ';',
+  comma: ',',
+  period: '.',
+  excl: '!',
+  quest: '?',
+  num: '#',
+  dollar: '$',
+  percnt: '%',
+  ast: '*',
+  lpar: '(',
+  rpar: ')',
+  sol: '/',
+  plus: '+',
+  equals: '=',
+  commat: '@',
+  lowbar: '_',
+  hyphen: '-',
+  szlig: 'ß',
+  oslash: 'ø',
+  aelig: 'æ',
+  uml: '¨',
+  radic: '√',
+  sup2: '²',
+  sup3: '³',
+  asymp: '≈',
+  harr: '↔',
+  dagger: '†',
+  prime: '′',
+  loz: '◊',
 };
+/** "&eacute;", "&Ntilde;": a letter and its accent, put together as one character. */
+const ACCENTS: Record<string, string> = { acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', uml: '\u0308', ring: '\u030a', cedil: '\u0327', caron: '\u030c' };
+const ACCENTED = /^([a-z])(acute|grave|circ|tilde|uml|ring|cedil|caron)$/i;
 
 export function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d{0,2});/gi, (match, code: string) => {
     if (code[0] === '#') {
       const n = code[1]?.toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       return n <= 0x10ffff ? String.fromCodePoint(n) : match;
     }
-    return NAMED_ENTITIES[code.toLowerCase()] ?? match;
+    const accented = ACCENTED.exec(code);
+    if (accented) return (accented[1]! + ACCENTS[accented[2]!.toLowerCase()]!).normalize('NFC');
+    const name = code.toLowerCase();
+    return Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name]! : match;
   });
 }
 
