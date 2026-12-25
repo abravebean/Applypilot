@@ -16,7 +16,7 @@ import { STATE_NAMES as STATES } from '@applypilot/core/config/states.ts';
  */
 type Kind = 'job' | 'school' | 'cert' | 'site' | 'lang';
 const KINDS: Kind[] = ['job', 'school', 'cert', 'site', 'lang'];
-type Part = 'title' | 'company' | 'place' | 'city' | 'state' | 'about' | 'school' | 'degree' | 'discipline' | 'cert' | 'url' | 'language' | 'level' | 'now' | 'start' | 'end' | 'month' | 'year';
+type Part = 'title' | 'company' | 'place' | 'city' | 'state' | 'about' | 'school' | 'degree' | 'discipline' | 'cert' | 'url' | 'graduated' | 'kind' | 'language' | 'level' | 'now' | 'start' | 'end' | 'month' | 'year';
 /** On a block's element: the general filler leaves its boxes to this file. */
 export const ENTRY = 'data-applypilot-entry';
 const MOST = 10;
@@ -48,6 +48,8 @@ const PARTS: Record<Kind, Array<[Part, RegExp]>> = {
     ['school', /^((name of )?(school|university|college|institution)|(school|university|college|institution) name|(school|college|university) ?(\/|or|,) ?(school|university|college|institution)( name)?|educational institution)$/i],
     ['degree', /^(degree|degree (type|level|earned|obtained|received)|type of degree|education level|level of education)$/i],
     ['discipline', /^(discipline|major|field of study|area of study|course of study|concentration|major ?\/ ?field of study|degree ?\/ ?major)$/i],
+    ['graduated', /^(did|have) you graduated?\b.{0,20}$|^graduated$/i],
+    ['kind', /^(school|institution) type$|^type of (school|institution)$/i],
     ...DATE_PARTS,
   ],
   // Only the name: a number or a date of issue is the person's to add.
@@ -84,15 +86,24 @@ const ADD_ANY = /^\W*add( another| more| new)?( (one|entry|item))?$/i;
 /** The person, not a job or school: the section ends before these. */
 const PERSON = /\b(first|last|full|legal|preferred) name\b|^name$|\be-?mail\b|\bphone\b|\bresum[eé]\b|\bcover letter\b|\blinkedin\b/i;
 
+/** Boxes of the job itself that sound like the person's: "Company Phone Number" (Paylocity). */
+const EMPLOYERS = /^(the )?(company|employer|supervisor|manager|school)(['’]s)?\b/i;
 const partOf = (kind: Kind, f: ScannedField): Part | null => PARTS[kind].find(([, re]) => re.test(asked(f.label)))?.[0] ?? null;
 const saysOf = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim();
 const shown = (e: Element) => e.getClientRects().length > 0;
+
+/** "Add Education" with a "Cancel" next to it keeps what is in the open boxes, like a "Save": the person's to press. */
+const cancelBeside = (b: Element): boolean => [b.parentElement, b.parentElement?.parentElement].some((p) => p && !p.matches('form, main, body') && [...p.querySelectorAll('button, a, [role="button"]')].some((x) => x !== b && shown(x) && /^\W*(cancel|discard)\W*$/i.test(saysOf(x))));
+const SAVES = /^\s*(save|done|add)( (entry|experience|education|and close))?\s*$/i;
+/** The button that keeps a block's boxes, when it has one of its own. */
+const saveOf = (kind: Kind, box: Element): HTMLElement | null =>
+  [...box.querySelectorAll<HTMLElement>('button, [role="button"]')].find((b) => shown(b) && (SAVES.test(saysOf(b)) || (ADD[kind].test(saysOf(b)) && cancelBeside(b)))) ?? null;
 
 /** A button that adds one more. Never one that could send the form, nor a link to another page. */
 function addButtons(kind: Kind, root: ParentNode = document): HTMLElement[] {
   const all = root === document ? deepAll<HTMLElement>('button, a, [role="button"]') : [...root.querySelectorAll<HTMLElement>('button, a, [role="button"]')];
   const fits = all.filter((b) => {
-    if (!shown(b) || b.closest('applypilot-filler, nav, header, footer')) return false;
+    if (!shown(b) || b.closest('applypilot-filler, nav, header, footer') || cancelBeside(b)) return false;
     if (b instanceof HTMLButtonElement && (b.disabled || (b.form && b.type === 'submit'))) return false;
     if (b instanceof HTMLAnchorElement && b.getAttribute('href') && !/^(#|javascript:)/i.test(b.getAttribute('href')!)) return false;
     const says = saysOf(b) || b.getAttribute('aria-label') || '';
@@ -142,7 +153,7 @@ function blocksOf(kind: Kind): Block[] {
   // "URL" and "Certification" are a section's only by the heading over them.
   const named = byHeading(kind);
   const anchors = fields.filter((f) => f.part === ANCHOR[kind] && (!named || HEADING[kind].test(headBefore(f.els[0]!))));
-  const foreign = fields.filter((f) => PERSON.test(f.field.label) || (!named && others(kind).some((o) => partOf(o, f.field) === ANCHOR[o])));
+  const foreign = fields.filter((f) => (PERSON.test(f.field.label) && !EMPLOYERS.test(asked(f.field.label))) || (!named && others(kind).some((o) => partOf(o, f.field) === ANCHOR[o])));
   const out: Block[] = [];
   for (const a of anchors) {
     const inside = (box: Element, list: typeof fields) => list.filter((f) => box.contains(f.els[0]!));
@@ -150,6 +161,8 @@ function blocksOf(kind: Kind): Block[] {
     for (let up = box?.parentElement; up && !up.matches('form, main, body'); up = up.parentElement) {
       if (inside(up, anchors).length > 1 || inside(up, foreign).length || addButtons(kind, up).length) break;
       box = up;
+      // Boxes with a Save and a Cancel of their own end there.
+      if ([...up.querySelectorAll('button')].some((b) => shown(b) && cancelBeside(b))) break;
     }
     if (!box) continue;
     let parts = inside(box, fields);
@@ -279,6 +292,12 @@ function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext): Entry[] {
       end: s.end,
       now: false,
       give: async (part, f) => {
+        // The resume names a degree only once it is earned (schoolsFrom).
+        if (part === 'graduated') return s.degree ? text(f, 'Yes') : false;
+        if (part === 'kind') {
+          const fits = /^(associate|bachelor)/i.test(s.degree ?? '') ? ((await withOptions(f)).options ?? []).filter((o) => /\b(college|university)\b/i.test(o)) : [];
+          return fits.length === 1 ? text(f, fits[0]) : false;
+        }
         if (!s[part as 'school' | 'degree' | 'discipline']) return false;
         await withOptions(f);
         const answer = answerField({ ...f, label: part === 'school' ? 'School' : part === 'degree' ? 'Degree' : 'Discipline' }, own);
@@ -300,6 +319,9 @@ function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext): Entry[] {
   });
 }
 
+/** The page has a section for jobs or schools to add to, maybe with no box open yet. */
+export const hasSections = (): boolean => (['job', 'school'] as const).some((k) => blocksOf(k).length > 0 || addButton(k, []) !== null);
+
 /** What a block says already, to know whose it is. */
 const said = (b: Block, parts: Part[]) => b.parts.filter((p) => p.part && parts.includes(p.part)).map((p) => words(p.els[0] instanceof HTMLSelectElement ? (p.els[0].selectedIndex > 0 ? p.els[0].selectedOptions[0]!.text : '') : p.field.combobox && !p.field.menu && !p.els[0]!.closest(PROMPT) ? (p.els[0]!.closest('[class*="control"], [class*="select"]')?.textContent ?? p.els[0]!.value) : shownAnswer(p.field, p.els)));
 const empty = (b: Block) => !b.parts.some((p) => p.part && p.part !== 'now' && hasAnswer(p.field, {}));
@@ -308,6 +330,8 @@ export interface SectionsReport {
   filled: Array<{ label: string; value: string }>;
   forYou: Array<{ label: string; reason: string }>;
   notes: string[];
+  /** Buttons that keep an entry Fill wrote: once the person presses one, Fill adds the next. */
+  saves: HTMLElement[];
 }
 
 interface Plan {
@@ -343,7 +367,7 @@ export function planSections(ctx: AnswerContext): Plan[] {
 
 /** After the rest of the page is filled: a page that reads the resume fills these itself, and that comes first. */
 export async function fillSections(plans: Plan[], ctx: AnswerContext): Promise<SectionsReport> {
-  const report: SectionsReport = { filled: [], forYou: [], notes: [] };
+  const report: SectionsReport = { filled: [], forYou: [], notes: [], saves: [] };
   for (const plan of plans) await fillSection(plan, report);
   await fillSkills(ctx.config.master, report);
   // None in the setup: how well someone speaks a language is never guessed.
@@ -444,12 +468,24 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
     return;
   }
   // Entries saved earlier show as plain words in the section.
-  const section = add0?.parentElement?.closest('section, fieldset, [role="group"], div') ?? null;
-  const saved = (e: Entry) => section !== null && !PERSON.test(section.textContent ?? '') && e.names.every((n) => ` ${words(section.textContent ?? '')} `.includes(` ${words(n)} `));
+  const section = add0?.parentElement?.closest<HTMLElement>('section, fieldset, [role="group"], div') ?? null;
+  // As shown, so the words of two lines are not glued together.
+  const saved = (e: Entry) => section !== null && !PERSON.test(section.innerText) && e.names.every((n) => ` ${words(section.innerText)} `.includes(` ${words(n)} `));
 
+  /** Boxes with a Save of their own: pressing it is the person's, and the next entry comes after it. */
+  const askSave = (block: Block, entry: Entry): boolean => {
+    const save = saveOf(kind, block.box);
+    if (!save) return false;
+    report.saves.push(save);
+    report.notes.push(`${what}: check it, then press “${saysOf(save)}” there.${entry === entries.at(-1) ? '' : ' Fill adds the next one after that.'}`);
+    return true;
+  };
   for (const entry of entries) {
     blocks = blocksOf(kind);
-    if (blocks.some((b) => isThere(entry, b)) || saved(entry)) continue;
+    const open = blocks.find((b) => isThere(entry, b));
+    // Filled on an earlier press, and not saved yet.
+    if (open && askSave(open, entry)) break;
+    if (open || saved(entry)) continue;
     let block = blocks.find(empty);
     let added = false;
     if (!block) {
@@ -481,12 +517,7 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
       report.forYou.push({ label: `${what}: ${entry.label}`, reason: kind !== 'site' ? 'this form’s list doesn’t have it by that name; add it yourself' : 'couldn’t put it in; add it yourself' });
       continue;
     }
-    // Boxes with a Save of their own: pressing it is the person's.
-    const save = [...block.box.querySelectorAll('button')].find((b) => shown(b) && /^\s*(save|done|add)( (entry|experience|education|and close))?\s*$/i.test(b.textContent ?? ''));
-    if (save && entry !== entries.at(-1)) {
-      report.notes.push(`${what}: press “${saysOf(save)}” there, then Fill again for the next one.`);
-      break;
-    }
+    if (askSave(block, entry)) break;
   }
 }
 
@@ -505,7 +536,15 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
   const order = [...block.parts].sort((a, b) => Number(b.part === 'now') - Number(a.part === 'now'));
   for (const p of order) {
     const el = p.els[0]!;
-    if (!p.part || !el.isConnected || !shown(el)) continue;
+    if (!el.isConnected || !shown(el)) continue;
+    if (!p.part) {
+      // The employer's phone or street: not on a resume.
+      if (p.field.required && !hasAnswer(p.field, {})) {
+        mark({ label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els }, 'you', 'your resume doesn’t say');
+        missed.push(p.field.label);
+      }
+      continue;
+    }
     let ok = false;
     let why = kind === 'lang' ? 'pick how well you know it' : 'your resume doesn’t say';
     try {

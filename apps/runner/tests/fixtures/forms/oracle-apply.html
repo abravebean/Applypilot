@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Registered Nurse (made up)</title><style>[hidden]{display:none!important} .input-row__hidden-control{position:absolute;opacity:0} .cx-select__list{border:1px solid #999} .cx-select__list-item--content{padding:4px}</style></head><body>
+<!-- Oracle Recruiting's application. The first page follows real ones (labels, ids, trap box). The later pages use the
+     class names Oracle draws its boxes with, but their questions and "Add" forms are made up: not seen on a real page. -->
+<header><h1>Registered Nurse</h1></header>
+<main id="main" aria-labelledby="apply-flow-main-heading"><h2 id="apply-flow-main-heading">Apply</h2><form id="flow" onsubmit="return false"></form></main>
+<script>
+let n = 0; const saved = { job: [], school: [] }; window.saved = saved; const flow = document.getElementById('flow');
+const row = (name, label, must, attrs = 'type="text"') => { const id = `${name}-${n++}`; return `<div class="input-row"><label for="${id}" id="labelText-${id}" class="input-row__label ${must ? 'input-row__label--required' : ''}">${label}</label><div class="input-row__control-container"><input id="${id}" name="${name}" ${attrs} ${must ? 'aria-required="true"' : ''} class="input-row__control"></div></div>`; };
+const pick = (name, label, options, must) => row(name, label, must, `type="text" role="combobox" aria-haspopup="grid" aria-autocomplete="list" aria-expanded="false" autocomplete="off" data-options="${options.join('|')}"`).replace('input-row__control"></div>', 'input-row__control cx-select-input"></div>');
+const pills = (name, label, options, must) => { const id = `${name}-${n++}`; return `<div class="input-row"><div id="labelText-${id}" class="input-row__label ${must ? 'input-row__label--required' : ''}">${label}</div><ul class="cx-select-pills-container" role="group" aria-labelledby="labelText-${id}" data-name="${name}">${options.map((o) => `<li><button type="button" class="cx-select-pill-section" aria-pressed="false"><span class="cx-select-pill-name">${o}</span></button></li>`).join('')}</ul></div>`; };
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const YEARS = Array.from({ length: 40 }, (_, i) => String(2027 - i));
+const when = (name, label, must) => `<div role="group" aria-label="${label}">${pick(`month-${name}`, `${label} Month`, MONTHS, must)}${pick(`year-${name}`, `${label} Year`, YEARS, must)}</div>`;
+const STATES = ['AZ', 'CO', 'KS', 'NE', 'UT'];
+const nav = (last) => `<div class="apply-flow-pagination">${last ? '<button type="button" id="submit">SUBMIT</button>' : '<button type="button" id="next">Next</button>'}</div>`;
+const FORMS = {
+  school: () => pick('contentItemId', 'Degree', ['High School Diploma', "Associate's Degree", "Bachelor's Degree", "Master's Degree"], 1) + pick('educationalEstablishment', 'School', ['Community College of Aurora', 'Community College of Denver', 'University of Denver'], 1) + row('major', 'Major') + when('endDate', 'End Date') + row('gpa', 'GPA'),
+  job: () => row('employerName', 'Employer Name', 1) + row('jobTitle', 'Job Title', 1) + row('employerCity', 'Employer City') + when('startDate', 'Start Date', 1) + when('endDate', 'End Date') + '<label><input type="checkbox" name="currentJobFlag"> Current Job</label>' + `<div class="input-row"><label for="resp-${n}" class="input-row__label">Responsibilities</label><textarea id="resp-${n++}" name="responsibilities" class="input-row__control"></textarea></div>`,
+};
+const tiles = (kind, name) => `<div class="apply-flow-block"><h3 class="apply-flow-block__title">${name}</h3><div class="profile-items" data-kind="${kind}"><div class="tiles"></div><button type="button" class="apply-flow-profile-item-tile__new-tile" data-add="${kind}">Add ${name}</button><div class="entry" hidden></div></div></div>`;
+const SECTIONS = [
+  () => `<div class="apply-flow-block">${row('primary-email', 'Email Address', 1, 'type="email" autocomplete="email"')}<div hidden></div>${row('honey-pot', 'honeypot').replace('class="input-row"', 'class="input-row" style="position:absolute;left:-9999px"')}
+    <label for="legal-disclaimer-checkbox" class="input-row legal-disclaimer-container"><input id="legal-disclaimer-checkbox" type="checkbox" required class="input-row__hidden-control"><span>I agree with the terms and conditions</span></label></div>${nav()}`,
+  () => `<h2>Confirm Your Identity</h2><p>We sent a code to your email.</p>${[1, 2, 3, 4, 5, 6].map((i) => `<input id="pin-code-${i}" type="text" maxlength="1" size="1" aria-label="Digit ${i}" aria-required="true">`).join('')}<button type="button" id="next">Verify</button>`,
+  () => `<h2>Personal Information</h2>${row('lastName', 'Last Name', 1, 'type="text" autocomplete="family-name"')}${row('firstName', 'First Name', 1, 'type="text" autocomplete="given-name"')}${row('email', 'Email Address', 1, 'type="email"')}${pick('phoneCountry', 'Country Code', ['Canada (+1)', 'United States (+1)'])}${row('phoneNumber', 'Phone Number', 1, 'type="tel"')}
+    ${pick('country', 'Country', ['Canada', 'United States'], 1)}${pick('city', 'City', ['Aurora', 'Denver', 'Lakewood'], 1)}${pick('state', 'State', STATES, 1)}
+    <div class="apply-flow-block"><h3>Supporting Documents</h3><div class="file-upload"><label for="attachment-upload-50">Resume</label><input id="attachment-upload-50" type="file" hidden><button type="button">Upload Resume</button></div></div>${nav()}`,
+  () => `<h2>Experience</h2>${tiles('school', 'Education')}${tiles('job', 'Experience')}${nav()}`,
+  () => `<h2>Job Application Questions</h2>${pills('q1', 'Are you legally authorized to work in the United States?', ['Yes', 'No'], 1)}${pills('q2', 'Will you now or in the future require sponsorship for employment visa status?', ['Yes', 'No'], 1)}${pills('q3', 'Which shift do you prefer?', ['Days', 'Evenings', 'Nights'], 1)}${pills('q4', 'Are you at least 18 years old?', ['No', 'Yes'], 1)}
+    ${pick('gender', 'Gender', ['Female', 'Male', 'I do not wish to answer'])}${nav()}`,
+  () => `<h2>E-Signature</h2>${row('fullName', 'Full Name', 1)}${nav(1)}`,
+];
+let at = Number(new URLSearchParams(location.search).get('at') ?? 0);
+const draw = () => { menu?.remove(); flow.innerHTML = SECTIONS[at](); };
+let menu = null;
+const open = (el, words) => { menu?.remove(); menu = document.createElement('div'); menu.className = 'cx-select__list'; menu.setAttribute('role', 'grid');
+  for (const o of el.dataset.options.split('|').filter((x) => x.toLowerCase().includes(words.toLowerCase())).slice(0, 25)) { const r = document.createElement('div'); r.setAttribute('role', 'row'); r.className = 'cx-select__list-item'; r.innerHTML = `<div role="gridcell" class="cx-select__list-item--content"></div>`; r.firstChild.textContent = o;
+    r.onclick = () => { el.value = el.dataset.chosen = o; el.setAttribute('aria-expanded', 'false'); menu?.remove(); menu = null; }; menu.append(r); }
+  el.after(menu); el.setAttribute('aria-expanded', 'true'); };
+const shut = (el) => { menu?.remove(); menu = null; el.setAttribute('aria-expanded', 'false'); el.value = el.dataset.chosen ?? ''; }; // typed words that weren't picked are dropped
+document.addEventListener('input', (e) => { if (e.target.dataset?.options) open(e.target, e.target.value); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.dataset?.options) shut(e.target); });
+document.addEventListener('focusout', (e) => { const el = e.target; if (el.dataset?.options) setTimeout(() => el.getAttribute('aria-expanded') === 'true' && document.activeElement !== el && shut(el), 150); });
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, input'); if (!t) return;
+  if (t.dataset.options && t.getAttribute('aria-expanded') !== 'true') return open(t, '');
+  if (t.matches('.cx-select-pill-section')) { const was = t.getAttribute('aria-pressed') === 'true'; for (const b of t.closest('ul').querySelectorAll('button')) b.setAttribute('aria-pressed', 'false'); t.setAttribute('aria-pressed', String(!was)); }
+  if (t.id === 'next') { document.body.dataset.next = String(Number(document.body.dataset.next ?? 0) + 1); at++; draw(); }
+  if (t.id === 'submit') document.body.dataset.submitted = 'true';
+  const items = t.closest('.profile-items'); if (!items) return;
+  const kind = items.dataset.kind, entry = items.querySelector('.entry'), add = items.querySelector('[data-add]');
+  const close = () => { entry.hidden = true; entry.innerHTML = ''; add.hidden = false; };
+  if (t.dataset.add) setTimeout(() => { entry.innerHTML = `${FORMS[kind]()}<button type="button" class="save-btn">${kind === 'job' ? 'Add Experience' : 'Save'}</button><button type="button" class="cancel-btn">Cancel</button>`; entry.hidden = false; add.hidden = true; }, 60);
+  if (t.matches('.cancel-btn')) close();
+  if (t.matches('.save-btn')) { document.body.dataset.saves = String(Number(document.body.dataset.saves ?? 0) + 1); const said = Object.fromEntries([...entry.querySelectorAll('input, textarea')].map((i) => [i.name, i.type === 'checkbox' ? i.checked : i.value])); saved[kind].push(said);
+    const tile = document.createElement('div'); tile.className = 'apply-flow-profile-item-tile'; tile.innerHTML = '<h4></h4><p></p><button type="button">Edit</button>'; tile.querySelector('h4').textContent = said.jobTitle ?? said.contentItemId; tile.querySelector('p').textContent = said.employerName ?? said.educationalEstablishment; items.querySelector('.tiles').append(tile); setTimeout(close, 60); }
+});
+draw();
+</script><script src="_guard.js"></script></body></html>

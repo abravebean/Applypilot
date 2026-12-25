@@ -77,6 +77,8 @@ export interface FillReport {
   asked: Asked[];
   /** Questions whose answer can be kept for the next form: ones setup doesn't cover, and corrections. */
   canRemember: ToKeep[];
+  /** Buttons that keep a job or school Fill wrote ("Save"): Fill goes on once the person presses one. */
+  saves: HTMLElement[];
   /** The page as it was filled, to notice when the next one comes. */
   step: Step;
 }
@@ -510,7 +512,7 @@ async function resumeRead(): Promise<void> {
 }
 
 /** What goes into the box: a calendar day in the shape the box takes. */
-const valueFor = (field: ScannedField, el: HTMLInputElement, value: string) => (field.type === 'date' ? dateFor(el.type, el.getAttribute('placeholder'), value) : value);
+const valueFor = (field: ScannedField, el: HTMLInputElement, value: string) => (field.type === 'date' && /^\d{4}-\d\d-\d\d$/.test(value) ? dateFor(el.type, el.getAttribute('placeholder'), value) : value);
 
 /** A box that takes the first digits for a country code makes another number of theirs: give it the code (+1) too. */
 async function keepNumber(el: HTMLInputElement, written: string): Promise<void> {
@@ -527,6 +529,15 @@ async function keepNumber(el: HTMLInputElement, written: string): Promise<void> 
   throw new Error('the box turned your number into another country’s; type it yourself');
 }
 
+/** Their city in a list. A box that asks only "City" may list bare names, with the state in a box of its own (Oracle). */
+function cityChoice(label: string, value: string): (options: string[]) => string | undefined {
+  const city = value.split(',')[0]!.trim().toLowerCase();
+  return (options) => {
+    const named = options.filter((o) => o.toLowerCase() === city);
+    return cityOptionMatcher(value)(options) ?? (CITY_BOX.test(label) && named.length === 1 ? named[0] : undefined);
+  };
+}
+
 export async function fill(field: ScannedField, answer: Answer, files: FillInput['files'], els = inputsOf(field)): Promise<void> {
   const el = els[0];
   if (!el) throw new Error('field is gone');
@@ -540,7 +551,7 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
   if (field.menu) {
     if (answer.kind !== 'option' && answer.kind !== 'text') throw new Error('drop-down needs an option');
     const want = answer.value;
-    return pickFromMenu(el, answer.kind === 'option' ? (opts) => opts.find((o) => o === want) : (answer.key === 'location' ? cityOptionMatcher : textOptionMatcher)(want));
+    return pickFromMenu(el, answer.kind === 'option' ? (opts) => opts.find((o) => o === want) : answer.key === 'location' ? cityChoice(field.label, want) : textOptionMatcher(want));
   }
   if (field.combobox) {
     // Already chosen by the page ("United States" on Paylocity).
@@ -562,7 +573,7 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
     }
     if (answer.kind === 'text') {
       const loc = answer.key === 'location';
-      return pickFromCombo(el, loc ? answer.value.split(',')[0]!.trim() : answer.value, (loc ? cityOptionMatcher : textOptionMatcher)(answer.value));
+      return pickFromCombo(el, loc ? answer.value.split(',')[0]!.trim() : answer.value, loc ? cityChoice(field.label, answer.value) : textOptionMatcher(answer.value));
     }
     throw new Error('drop-down needs an option');
   }
@@ -703,7 +714,7 @@ function newQuestions(known: ScannedField[], input: FillInput): ScannedField[] {
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], step: stepNow([]) };
+  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], saves: [], step: stepNow([]) };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
@@ -879,6 +890,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.filled.push(...s.filled);
     report.forYou.push(...s.forYou);
     report.notes.push(...s.notes);
+    report.saves = s.saves;
   }
   // Theirs, as if typed now: Fill never replaces them.
   for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));

@@ -26,7 +26,9 @@ export function scanForm(): ScannedField[] {
     return [...root.querySelectorAll<Element>('*')].flatMap((e) => [...(e.matches(selector) ? [e as T] : []), ...(e.shadowRoot ? all<T>(selector, e.shadowRoot) : [])]);
   };
   const MENU = 'button[aria-haspopup="listbox"], [role="combobox"]:not(input, select, textarea)';
-  const QUESTION = `input, select, textarea, ${MENU}`;
+  /** Choices drawn as a row of buttons with one pressed (Oracle's "Yes" and "No"). */
+  const PILL = 'button.cx-select-pill-section, [role="group"] button[aria-pressed], [role="radiogroup"] button[aria-pressed]';
+  const QUESTION = `input, select, textarea, ${MENU}, ${PILL}`;
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
@@ -142,7 +144,9 @@ export function scanForm(): ScannedField[] {
       const label = [...box.querySelectorAll('label, legend')].find((l) => clean(textOf(l)));
       if (label) return textOf(label);
       const words = seenText(box);
-      const beside = el.textContent?.trim() ? words.replace(el.textContent.trim(), ' ') : words;
+      // The choice it shows now, without the lines of its closed list (Paylocity keeps them inside).
+      const choice = seenText(el).trim() || (el.textContent?.trim() ?? '');
+      const beside = choice ? words.replace(choice, ' ') : words;
       if (/[\p{L}\p{N}]/u.test(beside)) return beside.length > 600 ? '' : beside;
     }
     const aria = el.getAttribute('aria-label') ?? '';
@@ -216,13 +220,48 @@ export function scanForm(): ScannedField[] {
     return '';
   };
 
+  /** The buttons that are choices of the same question as this one, in a box that holds nothing else to answer. */
+  const pillsWith = (b: Element): HTMLButtonElement[] => {
+    const box = b.closest('ul, [role="group"], [role="radiogroup"]');
+    if (!box || box.closest('[role="toolbar"], header, nav, footer') || box.querySelector('input:not([type="hidden"]), select, textarea')) return [];
+    const list = [...box.querySelectorAll('button')].filter(visible);
+    return list.length > 1 && list.every((x) => x.matches(PILL) && clean(x.textContent ?? '')) ? list : [];
+  };
+  const pillsQuestion = (list: HTMLButtonElement[]): string => {
+    const group = list[0]!.closest('ul, [role="group"], [role="radiogroup"]')!;
+    const named = byIds(group, group.getAttribute('aria-labelledby') ?? '');
+    if (clean(named)) return named;
+    if (clean(group.getAttribute('aria-label') ?? '')) return group.getAttribute('aria-label')!;
+    const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>(QUESTION)].some((i) => i.type !== 'hidden' && !list.includes(i as Element as HTMLButtonElement) && visible(i));
+    for (let box: Element | null = group.parentElement; box && !box.matches('form, body') && !others(box); box = box.parentElement) {
+      const text = seenText(box);
+      if (clean(text)) return text.length > 600 ? '' : text;
+    }
+    return '';
+  };
+  /** The page's own mark for "required" on the words of a question whose star is drawn with CSS (Oracle). */
+  const requiredWords = (group: Element): boolean =>
+    group.getAttribute('aria-required') === 'true' || (group.getAttribute('aria-labelledby') ?? '').split(/\s+/).some((id) => id && /--required(\s|$)/.test((group.getRootNode() as Document).getElementById?.(id)?.className ?? ''));
+
   const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; menu?: boolean; group?: boolean }> = [];
   const seenGroups = new Set<string>();
   let n = 0;
   // Tags of an earlier look: a page that moved to its next step may have kept some of the boxes.
   for (const old of all<HTMLElement>('[data-aab-id]')) delete old.dataset['aabId'];
   const yesNoPairs = new Set<Element>();
+  const pressed = new Set<Element>();
   for (const found of all<HTMLElement>(QUESTION)) {
+    if (found.matches(PILL)) {
+      if (pressed.has(found)) continue;
+      const list = pillsWith(found);
+      list.forEach((b) => pressed.add(b));
+      const rawLabel = list.length ? pillsQuestion(list) : '';
+      if (!clean(rawLabel)) continue;
+      const id = `aab${n++}`;
+      list.forEach((b) => (b.dataset['aabId'] = id));
+      fields.push({ id, label: clean(rawLabel), type: 'radio', required: starred(rawLabel) || requiredWords(list[0]!.closest('ul, [role="group"], [role="radiogroup"]')!), options: list.map((b) => clean(b.textContent ?? '')) });
+      continue;
+    }
     if (found.matches(MENU)) {
       // Not the page's own menus: its language picker, a filter in the header. A form's question about a language
       // (Workday's Languages) has a label of its own.
@@ -248,6 +287,8 @@ export function scanForm(): ScannedField[] {
     // Invisible helper inputs that only carry a drop-down's "required" flag: no label, nothing to answer.
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && getComputedStyle(el).opacity === '0' && (!clean(labelFor(el as HTMLElement)) || el.tabIndex < 0)) continue;
 
+    // The code a site sends by email or text is the person's to type, whatever its boxes are called.
+    if (el.getAttribute('autocomplete') === 'one-time-code' || /^(pin|otp|passcode|verification)[-_]?(code|digit|input)?([-_]?\d+)?$/i.test(el.id || (el.getAttribute('name') ?? ''))) continue;
     // A box people can't see, there to catch robots.
     if (/leave (this|it)?.{0,20}\b(blank|empty)\b|honey ?pot/i.test(labelFor(el))) continue;
     if (type !== 'file' && type !== 'radio' && type !== 'checkbox' && trap(el)) continue;
@@ -398,7 +439,8 @@ export function deepAll<T extends Element>(selector: string, root: Document | Sh
 }
 
 /** The choices of an open type-to-search drop-down; Lever's places carry a class, not a role. */
-export const OPTION_SELECTOR = '[role="option"], .dropdown-results .dropdown-location';
+// Oracle lists its choices as the cells of a grid; other grids on a page are tables.
+export const OPTION_SELECTOR = '[role="option"], .dropdown-results .dropdown-location, html:has(input[aria-haspopup="grid"][aria-expanded="true"]) [role="grid"]:not(table) [role="gridcell"]';
 /** Lever showing "Analyzing resume": when it finishes, it writes what it read over the other boxes. */
 export const READING_RESUME = '.resume-upload-working';
 
@@ -419,10 +461,14 @@ export function buttonChosen(b: Element): boolean {
 export function comboChoice(input: Element): string | null {
   if (input.matches('.location-input')) return input.parentElement?.querySelector<HTMLInputElement>('input[name="selectedLocation"]')?.value ?? null;
   if (!input.matches('input')) {
-    // A button that shows the choice as its own text.
-    const shown = (input.textContent ?? '').replace(/\s+/g, ' ').trim();
+    // A button that shows the choice as its own text. Its list can sit inside it, closed (Paylocity): not a choice.
+    const own = input.cloneNode(true) as Element;
+    own.querySelectorAll('[role="listbox"], [role="option"]').forEach((e) => e.remove());
+    const shown = (own.textContent ?? '').replace(/\s+/g, ' ').trim();
     return /^[\s–—-]*((please )?(select|choose)\b.*)?$/i.test(shown) ? '' : shown;
   }
+  // Oracle keeps the choice in the box itself, and drops words that weren't picked once its list closes.
+  if (input.getAttribute('aria-haspopup') === 'grid') return input.getAttribute('aria-expanded') === 'true' ? '' : (input as HTMLInputElement).value.trim();
   // Paylocity shows the choice inside the box around the input.
   const wrap = input.getAttribute('role') === 'combobox' ? null : input.closest('[aria-haspopup="listbox"]');
   if (wrap) {
@@ -438,6 +484,7 @@ export function comboChoice(input: Element): string | null {
 export function dateFor(inputType: string, placeholder: string | null, iso: string): string {
   if (inputType === 'date') return iso;
   const [y = '', m = '', d = ''] = iso.split('-');
+  if (placeholder && /^\W*mm?\W+yy(yy)?\W*$/i.test(placeholder)) return placeholder.trim().replace(/y+/i, (w) => (w.length > 2 ? y : y.slice(2))).replace(/m+/i, m);
   const hint = placeholder && /m/i.test(placeholder) && /d/i.test(placeholder) && /y/i.test(placeholder) ? placeholder : 'mm/dd/yyyy';
   return hint.replace(/y+/i, (w) => (w.length > 2 ? y : y.slice(2))).replace(/m+/i, m).replace(/d+/i, d).trim();
 }
