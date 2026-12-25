@@ -5,6 +5,7 @@ What changed for people using ApplyPilot, newest first.
 ## Unreleased
 
 - **Ready for more visitors at once**: the job list now comes from a copy close to you, and if the site is briefly too busy, it tries again by itself. A job posted minutes ago no longer shows as closed.
+- **The right resume, every time**: when you switch resumes on a job page, the apply kit is made again from the one you picked. Fill also attaches your resume on forms that list file types like ".pdf,.doc,.docx", where it used to skip it.
 - **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.
 - **Fill learns Oracle applications**: it picks from Oracle's lists and Yes/No buttons, and opens a job or school from your resume at a time. You press Save on each, and Fill adds the next. Tried on practice forms so far.

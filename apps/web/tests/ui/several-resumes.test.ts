@@ -134,6 +134,38 @@ test('a job page says which resume it goes by and changes with it, on a phone to
   await clean();
 });
 
+test('the apply kit follows the resume picked on a job page: never the other one’s PDF', async () => {
+  const { page, clean } = await open(browser);
+  await addResume(page);
+  await another(page, DEV);
+  await page.click('#rows a[href*="job/?id="]');
+  await page.click('#tailor');
+  await page.waitForSelector('#resume-pdf');
+  const madeFor = () => page.textContent('#tailor-out .tailored');
+  expect(await madeFor()).toContain('Example Apps');
+  const old = await page.getAttribute('#resume-pdf', 'href');
+  await page.selectOption('#which-resume', { label: 'Registered Nurse, ICU' });
+  await page.waitForFunction((o) => (document.querySelector('#resume-pdf')?.getAttribute('href') ?? o) !== o, old);
+  expect(await madeFor()).toContain('Hope Hospital');
+  expect(await madeFor()).not.toContain('Example Apps');
+  // Picked while one is still being made: the one in use is what they get.
+  await page.evaluate(() => {
+    const pick = (name: string) => {
+      const s = document.querySelector<HTMLSelectElement>('#which-resume')!;
+      s.value = [...s.options].find((o) => o.text === name)!.value;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    pick('Software Engineer');
+    pick('Registered Nurse, ICU');
+    pick('Software Engineer');
+  });
+  await page.waitForFunction(() => document.querySelector('#tailor-out .tailored')?.textContent?.includes('Example Apps'));
+  await page.waitForTimeout(1500);
+  expect(await madeFor()).toContain('Example Apps');
+  expect(await madeFor()).not.toContain('Hope Hospital');
+  await clean();
+});
+
 test('a backup brings every resume to another browser', async () => {
   const a = await open(browser);
   await addResume(a.page);
