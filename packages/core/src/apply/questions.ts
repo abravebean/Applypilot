@@ -334,6 +334,9 @@ function workedHere(f: FormField, c: AnswerContext): Answer {
 // ---------------------------------------------------------------- rules (order matters)
 type Rule = { key: string; test: RegExp; answer: (f: FormField, ctx: AnswerContext) => Answer };
 
+/** Signing away a right to sue, a promise of secrecy, or what an employer may do later: more than a privacy policy. */
+const MORE_THAN_PRIVACY = /\barbitrat|\b(confidentiality|non-?disclosure) agreement|\bdismiss(al|ed)\b|\bterminat(ed|ion)\b|\bat[- ]will\b/i;
+
 const RULES: Rule[] = [
   // "If yes, give their name": about an answer to another question, never about the person's own details
   { key: 'follow_up', test: /^\W*(required )?if (you )?(answered |selected |chose )?['"]?(yes|no|so|not|other)\b/i, answer: (f) => (f.required ? { kind: 'unknown', reason: 'depends on the question before it', key: 'follow_up' } : { kind: 'skip', reason: 'depends on the question before it', key: 'follow_up' }) },
@@ -757,6 +760,9 @@ const RULES: Rule[] = [
     // the salary range?" are questions about the job, and go to the person.
     test: /^(?=.*\b(privacy|personal (data|information)|data protection|data processing|terms (and|&) conditions|terms of (service|use)|arbitration|gdpr|ccpa|candidate (privacy|data))\b).*\b(consent|agree|acknowledge|understand|accept|confirm|permission|read)/i,
     answer: (f, c) => {
+      if (MORE_THAN_PRIVACY.test(f.label) && !/\bconfirm receipt\b/i.test(f.label)) {
+        return f.required ? { kind: 'unknown', reason: 'agrees to more than a privacy policy: your choice', key: 'consent' } : { kind: 'skip', reason: 'optional consent left unticked', key: 'consent' };
+      }
       // Their opt-in covers this application: not later jobs, a talent pool, or a release of information.
       if (/\b(future|other|upcoming) (\w+ )?(vacanc|opportunit|job|position|opening|role|recruitment)|talent (pool|community|network|bank)|\bauthori[sz]e\b.{0,60}\breleas|\brelease of\b/i.test(f.label)) {
         return f.required ? { kind: 'unknown', reason: 'agrees to more than this application: your choice', key: 'consent' } : { kind: 'skip', reason: 'optional consent left unticked', key: 'consent' };

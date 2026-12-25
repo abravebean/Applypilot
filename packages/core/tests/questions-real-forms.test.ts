@@ -123,3 +123,14 @@ describe('a No about relatives is about relatives at the company', () => {
     expect(says('Are you legally authorized to work in the United States?')).toBe('Yes');
   });
 });
+
+it('takes a yes to privacy policies as nothing more than that', () => {
+  const says = (label: string) => answerField(pick(label), ctx).kind;
+  for (const q of [
+    'Please confirm you have reviewed and agree to the Acme Arbitration Agreement prior to submitting your application.',
+    'CONFIDENTIALITY AGREEMENT: I understand that I am responsible to maintain all patients’ rights to privacy.',
+    'I understand that I will be subject to dismissal if anything is found to be false, and that my personal information is checked.',
+  ])
+    expect(says(q), q).toBe('unknown');
+  expect(says('I have read and agree to the Privacy Policy.')).toBe('option');
+});
