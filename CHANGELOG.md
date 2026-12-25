@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Much faster on a phone**: opening the site on an iPhone, iPad or Android phone downloads about 1 MB instead of 10. You see the newest jobs first; the older ones load when you search, filter or tap "Show all".
+- **Add ApplyPilot to your home screen**: short steps for iPhone and Android, and one button where the phone allows it. Find it at the bottom of any page.
+- **Pages for popular searches**: warehouse, retail, customer service, data entry, driving, cleaning, nursing, night shift, remote with no experience and about 50 more, many with their own cities. A page like "Warehouse jobs" also holds material handlers and forklift drivers.
 - **My 5 best jobs today**: one press above the list shows up to five good matches for your resume (or your search). They stay the same all day, and tomorrow brings others.
 - **Swipe yes or no**: go through jobs one at a time. Yes saves the job, No hides it, and Undo takes back any answer. Use a finger, the buttons or the arrow keys.
 - **Ready for more visitors at once**: the job list now comes from a copy close to you, and if the site is briefly too busy, it tries again by itself. A job posted minutes ago no longer shows as closed.
