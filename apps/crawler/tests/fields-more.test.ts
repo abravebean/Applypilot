@@ -601,3 +601,13 @@ describe('categories found by reading searches', () => {
     ['Landscaping Construction Project Manager', 'product'], ['Build Supervisor', 'trades'], ['Prefabrication Manager', 'trades'], ['Elder Associate', 'healthcare'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
+
+describe('business systems, money crime and state inspectors', () => {
+  it.each([
+    ['D365 Business Central Consultant - SCM', 'it'], ['Dynamics 365 Supply Chain Consultant', 'it'], ['Dynamics 365 Sales Executive', 'sales'], ['Class A CDL Truck Driver (SAP program accepted)', 'trades'],
+    ['KYC Analyst', 'legal'], ['AML Investigator', 'legal'], ['Customer Due Diligence', 'legal'], ['Senior Construction Project Manager, Site Selection & Due Diligence', 'product'],
+    ['Hair Stylist or Hair Designer, Licensed Cosmetologist', 'hospitality'], ['Hair Color Bar Assistant', 'hospitality'], ['Deskside Engineer', 'it'],
+    ['SOC Supervisor', 'security'], ['Social Media Supervisor', 'marketing'],
+    ['Lube Technician and State Inspector', 'trades'], ['Vehicle Inspector', 'trades'], ['Bridge Inspector', 'engineering'],
+  ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+});

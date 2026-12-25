@@ -521,8 +521,17 @@ const inFull = (title: string): string => (SHORT_FORM.test(title) ? LONG_FORM.re
  * Benefits" isn't in people work, and an "Engineer - Embassy Suites by Hilton" fixes the building.
  */
 const HOTEL = String.raw`\b(?:hotel|hilton|doubletree|embassy suites|waldorf|marriott|hyatt|sheraton|westin|fairfield|springhill|hampton inn|resort)\b`;
+/** "D365 Business Central Consultant", "SAP Functional Consultant": they set up a company's software. */
+const BUSINESS_SYSTEMS = /^(?!.*\b(?:sales|account|finance|payroll|recruit\w*|trainer|driver)\b).*(?:\b(?:D365|dynamics 365|business central|netsuite|SAP|workday|salesforce|servicenow)\b.*\b(?:consultant|architect|administrator|admin|developer)\b)/i;
+/** "AML Analyst", "KYC Operations Associate": they check customers for money laundering, as "AML Investigator" does. */
+const MONEY_CRIME = /^(?!.*\b(?:project|program|sales|account executive|data|technology|engineer|fraud|audit\w*)\b).*(?:\b(?:AML|KYC)\b|\bcustomer due diligence\b)/i;
+/** "Hair Stylist or Hair Designer", "Hair Color Bar Assistant, Licensed Cosmetologist". */
+const HAIR = /\bhair (?:stylist|designer|assistant|color)\b|\b(?:licensed|master) (?:cosmetologist|a?esthetician)\b|\bcosmetology apprentice\b/i;
 const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   engineering: [
+    ['hospitality', HAIR],
+    ['it', /\bdesk ?-?side\b/i],
+    ['trades', /\b(?:lube tech\w*|oil changers?|automotive|emissions?|vehicle)\b.*\binspector\b|\bstate inspector \(emissions/i],
     ['security', /\b(?:property ?(?:(?:&|and|\/) ?)?)?evidence (?:technician|custodian|clerk|specialist)\b/i],
     ['trades', new RegExp(String.raw`^(?:(?:shift|chief|lead|hotel|assistant chief|flex|maintenance|overnight|weekend) ){0,2}engineer(?:ing manager)?(?:\/houseman)?\b.*${HOTEL}`, 'i')],
     ['healthcare', /^(?!.*\b(?:equipment|engineering|service|automotive|vehicle|driver|gravure|mr\. best)\b).*(?:\b(?:cardiac|cath lab|telemetry|assisted living|radiology|scrub|perioperative|operating room|medication|ultrasound|emergency (?:room|department|technician)|e\.?r\.?|rbt|pre[- ]?analytical|mr|infection prevention|mobility|ccu|critical care|behaviou?r|mammo|stereotactic|imaging|internal medicine|cvt|lvt|rvt|rpsgt|clinic|clinical|dexa|mental health|observation unit|surgery)\b.*\b(?:technicians?|technologists?)\b|\b(?:technicians?|technologists?)\b.*\b(?:cardiac|radiology|scrub|operating room|ultrasound|emergency department|clinical|mental health|observation unit|internal medicine|rbt|er\b|surgery center)\b|\bdiagnostic technologist\b)/i],
@@ -568,6 +577,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    ['hospitality', HAIR],
     ['healthcare', /\bcertified nu\w*sing assistants?\b|\bregistered nurse\b|\(rn\)|\b(?:physical|occupational) ?therapist\b|\boptometry technician\b|\bimaging assistant\b|\blanguage pathology\b/i],
     ['engineering', /\bbridge inspection\b/i],
     ['education', /\bnann(?:y|ies)\b|\bteachers?\b(?! retirement)|\b(?:before|after)[- ](?:&|and|school)\b|\bhead start\b|\bmontessori\b|\bschool[- ]age care\b/i],
@@ -608,6 +618,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', /\bchief (?:executive|operating) officer\b/i],
   ],
   trades: [
+    ['hospitality', HAIR],
     ['sales', /\boutside sales\b|\bnew logo\b/i],
     ['finance', /\bassurance manager\b/i],
     ['marketing', /\b(?:audio|media) production\b|\blicensed ip\b/i],
@@ -624,6 +635,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /\bmanufacturing scien(?:ce|ces) (?:and|&) technolog/i],
   ],
   finance: [
+    ['legal', MONEY_CRIME],
     ['people', /\bpayroll (?:&|and) (?:human|people)\b|\bhuman resources\b|\brecruiting manager\b/i],
     ['sales', /\binternal sales\b|\baccount executive\b|\bdevelopment representative\b/i],
     ['software', /\bsoftware engineer(?:ing)?\b|\bdata engineering\b/i],
@@ -637,6 +649,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['education', /\badjunct faculty\b/i],
   ],
   operations: [
+    ['it', BUSINESS_SYSTEMS],
+    ['legal', MONEY_CRIME],
     ['hospitality', /\bgift registry\b/i],
     ['healthcare', /\bregistered nurse\b|\bdischarge planner\b/i],
     ['education', /\bbefore (?:&|and) after\b|\bschool[- ]age\b|\btoddler teacher\b/i],
@@ -652,6 +666,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   sales: [['hospitality', /\blocker room\b/i]],
   security: [['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
+    ['legal', MONEY_CRIME],
     ['legal', /\bcounsel\b/i], ['healthcare', /\bcoding analyst\b/i], ['sales', /\baccount executive\b/i], ['people', /\bpeople (?:&|and) culture\b|\bhr\b/i],
     ['security', /\binformation security\b|\bcybersecurity\b(?!.*\blitigation\b)/i],
     ['it', /\bit service\b|\bsystem administrator\b/i],
@@ -669,8 +684,11 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   ],
   legal: [['data', /\bdata scientist\b/i]],
   science: [['trades', /\benvironmental services? (?:associate|aide|attendant|worker|tech(?:nician)?)\b/i]],
-  design: [['product', /\b(?:construction|landscap\w+) project manager\b/i]],
+  design: [['hospitality', HAIR], ['product', /\b(?:construction|landscap\w+) project manager\b/i]],
   other: [
+    ['hospitality', HAIR],
+    ['security', /\bM?SOC (?:[Ss]upervisor|[Ll]eader|[Mm]anager)\b/],
+    ['legal', MONEY_CRIME],
     ['trades', /\b(?:build|integration|prefabrication|fabrication) (?:supervisor|foreman)\b|\bprefabrication manager\b/i],
     ['healthcare', /^\W*elder (?:associate|assistant|care)\b/i],
   ],
@@ -810,6 +828,8 @@ export function levelOf(full: string): Level {
   const title = (RECRUITS_EARLY.test(lined) ? lined.replace(RECRUITS_EARLY, ' recruiter ') : lined).replace(/\blead (gen(erat(ion|or))?|capture|qualification|management|development)\b/gi, ' ').replace(LEAD_TEACHER, '').replace(FOR_SENIORS, ' ').replace(UNIT_LEVEL, ' ').replace(IV_LINE, ' ').replace(EVERY_GRADE, ' ').replace(FOR_JUNIORS, ' ').replace(CIVIL_STAFF, ' ');
   // A returnship is for people with years behind them who took a break.
   if (/\breturnship\b/i.test(title)) return 'mid';
+  // An "Executive Assistant to the Vice President" is no vice president.
+  if (/\bassistant to (?!.*\bmanager$)/i.test(title)) return levelOf(title.replace(/\bassistant to .*$/i, 'assistant'));
   if (/\b(interns?(hips?)?|externs?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
   // Hired to learn the job, not to run it yet.
   if (/\b(?:manager|director|supervisor|administrator|leader)[ -]+(?:trainee|in[ -]training)\b|^(?:manager|management) (?:trainee|in training)\b/i.test(title)) return 'entry';
@@ -820,17 +840,19 @@ export function levelOf(full: string): Level {
   // An "Associate Director" or "Associate Principal" is years in, whatever stands before it ("AI Product Manager, Associate Director").
   if (/\bassociate (?:director|vice president|vp)\b/i.test(title)) return 'lead';
   if (/\bassociate (?:principal|partner)\b/i.test(title)) return 'senior';
-  const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims)\s+manager\b/i.test(title);
+  const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims|business development|partnerships?(?: development)?|partner development|household|sourcing|global supply|contracts|events?|communications|demand generation|proposal|capture|paid (?:media|search|social)|clinical trial|renewals|grants|commodity|analyst relations|(?:government|public|external) (?:affairs|relations)|design phase|project controls|growth|lifecycle|vendor|alliances|curriculum|configuration|(?:sales|revenue|gtm) enablement|deal desk|commissioning)\s+manager\b/i.test(title);
   if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
-  if (/\b(associate|assistant|deputy) general counsel\b|\blead (?:technical )?(?:product|program|project) manager\b|\bgroup product manager\b/i.test(title)) return 'senior';
+  if (/\b(associate|assistant|deputy) general counsel\b|\blead (?:technical )?(?:product|program|project|proposal|partnerships?|events?|sourcing) manager\b|\bgroup product manager\b/i.test(title)) return 'senior';
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
   if (DRAWS_BUILDINGS.test(title.trim())) return /\b(?:junior|jr|associate|i|1)\b/i.test(coreRole(title)) ? 'entry' : 'mid';
   if (/\b(?:junior|jr)\b/i.test(title) && !/\b(?:senior|sr|mid|or|to)\b/i.test(title)) return 'entry';
   if (FOR_BEGINNERS.test(title) && !/\b(?:senior|sr|iii|iv|principal|expert|advanced|or experienced)\b/i.test(title)) return 'entry';
-  if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
+  if (/\b(senior|sr\.?|iii|iv|level [345]|l3|(?<!\b(sales|closing|product|retail|beauty|service|guest|customer|brand|store|environment|culinary|housekeeping|guest experience|service support|member|cruise|home solutions|saddle) )expert|principal|architect|distinguished|technical fellow)\b/i.test(title) || STAFF_RANK.test(title) || graded(title, '345')) return 'senior';
   // These need a degree or license of their own, whatever "associate" means there.
   if (!/\bnew grad/i.test(title) && /\bphysician associate\b|\b(?:dvm|veterinarian|dentist)\W+associate\b|\bassociate or (?:full )?professor\b|\bassociate (?:veterinarian|dentist|orthodontist|optometrist|physician|dean|provost|professor|pastor|(?:general |regional |district |store |branch |restaurant )?manager)\b/i.test(title)) return 'mid';
   if (/\bmid[- ]level\b|^\W*journey(?:man|person|worker|[- ]level)\b|\bjourney(?:man|person|worker|[- ]?level)\b(?!.*\bapprentice)/i.test(title)) return 'mid';
+  // A "Postdoctoral Research Associate" has a doctorate.
+  if (/\bpost-?doc(?:toral)?\b.*\bassociate\b/i.test(title)) return 'mid';
   if (/\b(new grad(uate)?s?|graduate|junior|jr\.?|entry[- ]level|early career|associate|trainee|apprentice(ship)?|(?<![&+/] ?|\band )i(?! ?[&+/])|level 1|l1)\b/i.test(title) || graded(title, '1')) return 'entry';
   return 'mid';
 }
@@ -1042,7 +1064,7 @@ export function levelFor(title: string, yearsMin: number | null, noExperience: b
   const named = levelOf(title);
   // A law firm's or a fund's "Associate" at $225k is years in.
   if (named === 'entry' && !noExperience && yearlyMin >= ENTRY_PAYS_UNDER && !SAYS_ENTRY.test(title)) return 'mid';
-  if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 ? 'senior' : 'mid';
+  if (named === 'mid') return noExperience ? 'entry' : (yearsMin ?? 0) >= 8 && !/\bmid[- ]?(?:level|career)\b/i.test(title) ? 'senior' : 'mid';
   if (named === 'entry' && (yearsMin ?? 0) >= (!SAYS_ENTRY_IN_WORDS.test(title) ? 3 : JUNIOR.test(title) ? 5 : Infinity)) return 'mid';
   if (named === 'senior' && ((yearsMin !== null && yearsMin <= 2) || (yearlyMin > 0 && yearlyMin < STEP_PAYS_UNDER)) && ['mid', 'entry'].includes(levelOf(title.replace(PAY_STEP, ' ')))) return 'mid';
   return named;

@@ -12,7 +12,7 @@ const CODE_OF = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.
 const COUNTRY = /^(?:united states(?: of america)?(?: \(usa?\))?|usa?|u\.s\.(?:a\.?)?|états-unis(?: d['’]amérique)?|estados unidos)$/i;
 const COUNTRY_INSIDE = /united states(?: of america)?|\bu\.?s\.?a?\b\.?/gi;
 /** Said of the office or of the kind of work, which the site shows on its own. */
-const NOTE = /\s*\((?:hybrid(?: workplace| schedule)?|on-?site|in[- ](?:person|office)|hq|headquarters|\d{3,})\)/gi;
+const NOTE = /\s*\((?:hybrid(?: workplace| schedule)?|(?:us[- ])?on-?site(?:, (?:full|part)[- ]time)?|in[- ](?:person|office)|hq|headquarters|\d{3,})\)/gi;
 /** "Denver, CO - Hybrid", "Hybrid - San Francisco", "Santa Clara, CA or Remote", "Montgomery, AL - Remote". */
 const NOTE_LAST = /\s*(?:[-–—/|_]|,? or)\s*(?:hybrid|on-?site|in[- ](?:person|office)|(?:fully )?remote)(?=$|,)/gi;
 const NOTE_FIRST = /^(?:hybrid|on-?site|in[- ](?:person|office))\s*[-–—/:]\s*/i;
@@ -129,6 +129,9 @@ function meant(text: string): string {
     .replace(/\s+\((?:preferred|usa?|u\.s\.|united states)\)(?=$|,)/gi, (all) => (text.includes(',') ? '' : all))
     // "Scottsdale, Onsite", "New York City Hybrid, New York", "Hybrid, NYC", "Hybrid DC"
     .replace(/(?<=\p{L})(?:,\s*(?:hybrid|on[- ]?site)|\s+hybrid)(?=$|,)/giu, '')
+    // "Hybrid (Boston, MA)", "San Mateo On-site, CA", "Omaha, NE Onsite, Nebraska"
+    .replace(/^(?:hybrid|on-?site)\s*\((\p{Lu}[\p{L} .'’-]+, [A-Z]{2})\)$/iu, '$1')
+    .replace(/(?<=\p{L}{2})\s+on-?site(?=,)/iu, '')
     .replace(/^(?:hybrid|on-?site)(?:,\s*|\s+)(?:in\s+)?(?=\p{Lu})/iu, '')
     // "London Hybrid, London, United Kingdom"
     .replace(/^(?!New York)([^,]+), \1(?=, )/i, '$1');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handsOnPlaces, remoteByText, settleWorkplace } from '../src/classify.ts';
-import { deadlineOf, deadlinePassed, eventOver, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
+import { deadlineOf, deadlinePassed, eventOver, ownStudentsOnly, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
 const TODAY = '2026-12-24';
@@ -447,4 +447,49 @@ describe('a remote job its board calls on-site', () => {
 it('a summer camp job of this year is over in December', () => {
   expect(seasonOver('Summer Camp Assistant Director - 2026', TODAY)).toBe(true);
   expect(seasonOver('Summer Camp Assistant Director - 2027', TODAY)).toBe(false);
+});
+
+describe("a school's jobs for its own students", () => {
+  it.each([
+    ['WS - Admissions Office Assistant - FWS', '', 'University of Lakeside'],
+    ['Student Worker - Library', '', 'Lakeside College'],
+    ['Spring Chem Student Teaching Assistant (WS-ST2)', 'Name and Address of Employer: Lake Anna College, 100 Main St.', 'Lake Anna'],
+    ['Student - Catering Worker', '', 'Lakeside University'],
+    ['Student Administrative Aide 1 - Public Service', 'Requires active enrollment as a student at Lakeside University.', 'Lakeside'],
+    ['Lab Monitor', 'Must be a currently enrolled student at Lakeside College.', 'Lakeside College'],
+  ])('%s at %s%s is left out', (title, text, company) => expect(ownStudentsOnly(title, text, company)).toBe(true));
+  it.each([
+    ['Student Employment Coordinator', 'Lead the Federal Work-Study program.', 'Lakeside College'],
+    ['Student Services Assistant', '', 'Lakeside College'],
+    ['Assistant Athletic Trainer', 'Type of Student Employment: Not applicable. Cares for student employees and athletes.', 'Lakeside College'],
+    ['Student Accounts Clerk', '', 'Lakeside University'],
+    ['Student Affairs Assistant', 'Supervise student workers.', 'Lakeside University'],
+    ['Maintenance Work-Study Program', 'Classes are held at Great Plains College.', 'Lakeside Mining'],
+    ['Bus Driver', 'This position supports the Corporate Work Study Program.', 'Lakeside Jesuit High School'],
+    ['Individual Student Aide', 'Support one student through the day.', 'Lakeside Academy'],
+    ['Contract Student Worker - Firmware Engineer', 'Must be enrolled at a university.', 'Rover Works'],
+    ['Engagement Ambassador', 'Must be enrolled as a student at Lakeside University.', 'Campus Papers'],
+    ['Software Engineer Intern', 'Must be enrolled at Lakeside University.', 'Lakeside University'],
+  ])('%s (%s, %s) stays', (title, text, company) => expect(ownStudentsOnly(title, text, company)).toBe(false));
+});
+
+describe('closing days, more ways', () => {
+  it.each([
+    ['Please submit your online application by January 22nd, 2026, at 11:59 PM PST.', '2026-01-22'],
+    ['Please submit your application by Sunday, April 20, 2025.', '2025-04-20'],
+    ['We should receive your application before November 15, 2026.', '2026-11-15'],
+    ['Deadline: November 1, 2026 Start date: January 5, 2027', '2026-11-01'],
+    ['$500 sign-on bonus for candidates who apply before November 30th, 2026.', null],
+    ['Preferences will be given to candidates who apply by November 15th, 2026.', null],
+    ['Applicants for the fall are encouraged to apply by August 1, 2026.', null],
+    ['To be considered for a January 2027 start, please apply by November 30, 2026.', null],
+  ])('%s', (text, day) => expect(deadlineOf(text)).toBe(day));
+  it.each([
+    ["Please note: this is not a job that's being actively recruited for. We would love to hear from you."],
+    ["This is not a job application; it's an invitation to stay on our radar."],
+    ['THIS IS NOT AN EMPLOYMENT OPPORTUNITY. The mentorship is for students.'],
+  ])('no job: %s', (text) => expect(saysNotOpen('Operations Lead', text)).toBe(true));
+  it('a job that is more than a job stays', () => {
+    for (const t of ['This is not a job. This is a career.', 'This is not a job for someone who wants to sit still.', 'This is not a position for which sponsorship will be provided.']) expect(saysNotOpen('Sales Consultant', t), t).toBe(false);
+  });
 });

@@ -166,6 +166,7 @@ describe('a place in a title', () => {
     ['Team Member - Avon', 'Avon, IN', 'Team Member'],
     ['Nurse in Waco, TX', 'Waco, TX', 'Nurse'],
     ['Nurse | Waco, TX (On-site)', 'Waco, TX', 'Nurse'],
+    ['CT, Winsted - Store Manager [C-Store & Gas]', 'Winsted, CT', 'Store Manager [C-Store & Gas]'],
   ])('leaves the title when it is the job’s own: %s', (title, place, left) => expect(withoutPlace(title, place)).toBe(left));
   it.each([
     ['Staff Nurse - Austin, TX', 'Waco, TX'],
