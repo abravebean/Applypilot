@@ -339,10 +339,11 @@ const ASK_LIST = `(function(u){var a=fetch(u);a.catch(function(){});window.asked
 function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es'; bodyClass?: string }): string {
   // Google's sign-in origins are allowed only on the page that offers it, and only when it's configured.
   const g = opts.google && GOOGLE_CLIENT_ID;
+  // The practice form lets a bookmark's script run, as most companies' forms do. It has no scripts and shows nothing typed elsewhere.
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
 <html lang="${opts.lang ?? 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${opts.path === '/' ? ` 'sha256-${createHash('sha256').update(ASK_LIST).digest('base64')}'` : ''}${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${opts.path === '/phone/try/' ? " 'unsafe-inline'" : ''}${opts.path === '/' ? ` 'sha256-${createHash('sha256').update(ASK_LIST).digest('base64')}'` : ''}${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
@@ -772,9 +773,23 @@ write(
     description: 'A free bookmark that fills job application forms on an iPhone or Android phone from your own answers. No app, no account.',
     path: '/phone/',
     scripts: ['assets/phone.js'],
-    body: `<section class="wrap narrow"><h1>Fill forms on your phone</h1><p class="lede">A bookmark that fills job forms from your answers. Free. No app. You check and submit.</p><noscript><p>Making the bookmark needs JavaScript.</p></noscript><div id="phone-root"></div>
-<details class="more"><summary>Good to know</summary><ul><li>Phone browsers don't take the Chrome extension, so this is a bookmark instead.</li><li>Your details are inside the bookmark. If your phone syncs bookmarks (iCloud or Google), it syncs too. Nothing is sent to us or anyone when you tap it.</li><li>It doesn't attach files: add your resume yourself.</li><li>It leaves any question it isn't sure of, sign-in pages and CAPTCHAs to you, and never works on LinkedIn or Indeed.</li><li>A few job sites block bookmarks like this (Ashby is one). There, copy from <a href="${BASE}answers/">My answers</a>.</li></ul></details></section>
+    body: `<section class="wrap narrow"><h1>Fill forms on your phone</h1><p class="lede">Set it up once. Then a tap fills job forms.</p><noscript><p>This needs JavaScript.</p></noscript><div id="phone-root"></div>
+<details class="more"><summary>Good to know</summary><ul><li>You check every answer and press Submit yourself.</li><li>Add your resume file yourself.</li><li>Your details are in the bookmark. If your phone syncs bookmarks, it syncs too. Nothing is sent to us.</li><li>Changed a detail? Set it up again.</li><li>It doesn't work on LinkedIn, Indeed and a few other sites. Copy from <a href="${BASE}answers/">My answers</a> there.</li></ul></details></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
+  }),
+);
+
+// A made-up form to try the Fill bookmark on. It sends nothing: no action, no button that submits.
+write(
+  'phone/try',
+  page({
+    title: `Practice form · ${NAME}`,
+    description: 'A made-up job form to try your Fill bookmark on. Nothing is sent.',
+    path: '/phone/try/',
+    noindex: true,
+    body: `<section class="wrap narrow"><h1>Practice form</h1><p class="lede"><b>iPhone:</b> tap the address bar, then <b>Fill</b>.<br><b>Android:</b> type <b>Fill</b> in the address bar, tap the one with a star.</p>
+<form class="phone-form" data-applypilot-practice><label><span>First name *</span><input name="first_name" type="text" required></label><label><span>Last name *</span><input name="last_name" type="text" required></label><label><span>Email *</span><input name="email" type="email" required></label><label><span>Phone</span><input name="phone" type="tel"></label><label><span>Are you legally authorized to work in the United States? *</span><select name="auth" required><option value="">Select</option><option>Yes</option><option>No</option></select></label></form>
+<p class="small muted">Made up. Nothing is sent.</p><p class="small"><a href="${BASE}phone/">Didn't fill? Go back a step</a></p></section>`,
   }),
 );
 
