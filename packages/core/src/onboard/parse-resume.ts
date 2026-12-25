@@ -544,7 +544,7 @@ const namesColumns = (l: ResumeLine) => {
   return cells.length > 1 && cells.every((c) => COLUMN_NAME.test(c.replace(/:$/, '')));
 };
 const COLUMN_NAME = /^(?:dates?|years?|period|from|to|employers?|compan(?:y|ies)|company name|organi[sz]ations?|positions?|titles?|job titles?|roles?|locations?|duties|responsibilities|degrees?|schools?|institutions?|skills?|levels?|proficiency|descriptions?)$/i;
-const PHONE_ABROAD = /\+\d[\d\s().-]{7,17}\d/;
+const PHONE_ABROAD = /\+\d(?:[\d().-]|[^\S\n]){7,17}\d/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
 const GITHUB = /(https?:\/\/)?(www\.)?github\.com\/[\w-]+\/?/i;
 // "rileyquinn.dev", "https://www.sam-park.com/work": a web address, never part of an email ("@" before it).
