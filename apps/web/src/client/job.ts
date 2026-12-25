@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, SHIFT_LABELS, shiftsIn, jobType, LEVEL_LABELS, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -252,7 +252,7 @@ function extensionBox(d: Detail): string {
     return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
 <p class="small">Our free Chrome extension scores your resume against any job page you open and lists the missing keywords. It can fill in the form too, for you to check and submit. <a href="${base}extension/">About the extension</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
-<div data-ext="on" hidden><p class="small">Opens ${esc(d.company)}’s form, fills in your answers and attaches a resume made for this job. You check it and press Submit.</p>${from === 'popup' ? `
+<div data-ext="on" hidden><p class="small">Opens ${esc(whose(d.company))} form, fills in your answers and attaches a resume made for this job. You check it and press Submit.</p>${from === 'popup' ? `
 <p class="small">On the company’s page, press the Fill button if you see it. If not, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}"${rest.length ? ` data-applypilot-next="${esc(rest.join(','))}"` : ''}>Fill with extension</button>${rest.length ? `
 <p class="small muted">After you submit, press “I submitted it, next job” on the form. Your next saved job opens there.</p>` : ''}
@@ -513,7 +513,7 @@ function render(d: Detail) {
     ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
     ['Type', jobType(d) || 'Not stated', ...(isOwnContractor(d.title, d.description) ? ['Independent contractor (1099): not an employee, so no taxes are taken out of your pay, and benefits are not usual.'] : [])],
     ...(shiftsIn(d).length ? [['Shift', shiftsIn(d).map((s) => SHIFT_LABELS[s]).join(' and ')]] : []),
-    ['Level', LEVEL_LABELS[d.level]],
+    ['Level', levelSaid(d) || 'Not stated'],
     ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : [])],
@@ -525,7 +525,7 @@ function render(d: Detail) {
   const summary = [
     pay ? ['💰', `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}`] : commission ? ['💰', 'Commission only'] : null,
     ['📍', `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}` : 'Remote') : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`],
-    (d.flags ?? 0) & FLAG.noExperience ? ['🎓', 'No experience required'] : d.yearsMin ? ['🎓', `${d.yearsMin}+ years asked`] : ['🎓', LEVEL_LABELS[d.level]],
+    (d.flags ?? 0) & FLAG.noExperience ? ['🎓', 'No experience required'] : d.yearsMin ? ['🎓', `${d.yearsMin}+ years asked`] : levelSaid(d) ? ['🎓', levelSaid(d)] : null,
     ['🗓️', `Posted ${postedLabel(d.posted, day).toLowerCase()}`],
   ].filter(Boolean) as Array<[mark: string, text: string]>;
   // When the company's own board last listed it: the nightly read, not when this page was built.
@@ -538,16 +538,16 @@ function render(d: Detail) {
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x], i) => `<span>${icon(mark)} ${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(d.company)}’s own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x], i) => `<span>${icon(mark)} ${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(whose(d.company))} own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${resumePicker('which-resume')}
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
-<a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(d.company)}’s site ↗</a>
+<a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(whose(d.company))} site ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
 <p class="asked" id="asked" role="status"></p>
 </div>
 
-<p class="trust-line small"><span aria-hidden="true">✓</span> You apply directly with <strong>${esc(d.company)}</strong>. A real employer never asks you to pay, buy gift cards, or chat on WhatsApp or Telegram.</p>
+<p class="trust-line small"><span aria-hidden="true">✓</span> You apply directly with <strong>${esc(d.company.replace(/\.$/, ''))}</strong>. A real employer never asks you to pay, buy gift cards, or chat on WhatsApp or Telegram.</p>
 ${d.form ? `<p class="small muted" id="form-link">Don’t see the job on their page? <a href="${esc(safeUrl(d.form))}" target="_blank" rel="noopener">Open the form directly ↗</a></p>` : ''}
 ${kitBox(d)}
 <div class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
@@ -559,8 +559,8 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
-${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(d.company)}’s page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
-<p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(d.company)}’s site ↗</a></p>
+${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(whose(d.company))} page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
+<p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(whose(d.company))} site ↗</a></p>
 <p><a href="${esc(base + moreLike(d).query)}" data-more>${esc(moreLike(d).label)} →</a></p>
 ${messageBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
@@ -579,7 +579,7 @@ ${checksBox(d)}
 ${atsBox(d)}
 ${keywordsBox(d)}
 ${extensionBox(d)}
-<p class="muted small">Listing read from ${esc(d.company)}’s public job board. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
+<p class="muted small">Listing read from ${esc(whose(d.company))} public job board. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
 </aside></div>`;
   showExtension();
   setupWords(root);

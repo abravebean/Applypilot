@@ -249,6 +249,8 @@ function placesRead(posting: IndexedJob): string[] {
 }
 
 /** "Entry-Level Auto Technician" listed with "Experienced Technician (min 5 years)": the second line is another job. */
+/** "Must have prior housekeeping experience", "Previous cleaning experience required": no years named, but no first job either. */
+const WANTS_SOME = /\bmust have (?:prior|previous|minimal|some) [^.\n]{0,40}\bexperience\b|\b(?:prior|previous) [^.\n]{0,40}\bexperience (?:is )?(?:required|necessary|a must)\b/i;
 const FIRST_JOB = /\bentry[- ]level\b|\bapprentice\b|\btrainee\b/i;
 const HIGHER_RUNG = /^[^\p{L}\n]*(?:experienced|senior|master|lead|journey\w*)\s[^\n]*$/gimu;
 /** The years the rules read today. The crawler read the whole posting, so for a text cut to length its reading stands. */
@@ -345,7 +347,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     country: j.country,
     workplace: settleWorkplace(raw.title, j.description, j.workplace),
     field: j.field,
-    level: BANK_ASSOCIATE.test(raw.title) && raw.company === 'Goldman Sachs' ? 'mid' : levelFor(raw.title, j.yearsMin, noExperience, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
+    level: BANK_ASSOCIATE.test(raw.title) && raw.company === 'Goldman Sachs' ? 'mid' : levelFor(raw.title, j.yearsMin ?? (WANTS_SOME.test(j.description) ? 1 : null), noExperience, j.pay && edge !== 'most' ? yearlyPay({ ...j.pay, max: j.pay.min }) : 0),
     pay: j.pay,
     posted: postedDay(raw, day) ?? '',
     skills: skillsOf(raw),
