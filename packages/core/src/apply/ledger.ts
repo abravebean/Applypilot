@@ -28,6 +28,8 @@ export interface LedgerStore {
 }
 
 const FINAL: LedgerState[] = ['submitting', 'submitted', 'unconfirmed'];
+/** Sent, or maybe sent: never filled or sent again. */
+export const isFinal = (e: LedgerEntry): boolean => FINAL.includes(e.state);
 
 export type Plan = { action: 'fill' } | { action: 'skip'; reason: string };
 

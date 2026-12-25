@@ -1,9 +1,9 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser } from 'playwright';
-import { applicationId } from '@applypilot/core/apply/application-id.ts';
+import { applicationId, earlierIds } from '@applypilot/core/apply/application-id.ts';
 import { verifyApproval } from '@applypilot/core/apply/approval.ts';
-import { beginSubmit, finishSubmit, planFor, recordFill } from '@applypilot/core/apply/ledger.ts';
+import { beginSubmit, finishSubmit, isFinal, planFor, recordFill } from '@applypilot/core/apply/ledger.ts';
 import type { AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { runLogCsv, runLogSummary, whyFor, type RunLogRow } from '@applypilot/core/apply/run-log.ts';
 import type { BotConfig } from '@applypilot/core/config/types.ts';
@@ -100,7 +100,9 @@ export async function runBatch(o: BatchOptions): Promise<JobResult[]> {
       }
       const appId = await applicationId(person, job.applyUrl);
       const entry = await ledger.get(appId);
-      const plan = planFor(entry, mode, { refill: o.refill });
+      // Sent under an id from before (application-id.ts): still sent.
+      const before = await Promise.all((await earlierIds(person, job.applyUrl)).map((id) => ledger.get(id)));
+      const plan = planFor(before.find((e) => e && isFinal(e)) ?? entry, mode, { refill: o.refill });
       const token = mode === 'real' ? readToken(approvalsDir, appId) : null;
       // Real runs open only forms whose last dry run was approved; the engine checks again against what it fills.
       let approved = mode === 'dry' ? null : entry?.valuesHash ? await verifyApproval(token, { applicationId: appId, valuesHash: entry.valuesHash, trustedKeys, now: now() }) : null;

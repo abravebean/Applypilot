@@ -13,7 +13,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 |---|---|---|---|---|---|
 | BUG-1 | High | Runner records a refused application as sent | CONFIRMED | fixed | |
 | BUG-2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | fixed | |
-| BUG-3 | High | The same job can count as two, and two jobs as one | CONFIRMED | approved | |
+| BUG-3 | High | The same job can count as two, and two jobs as one | CONFIRMED | fixed | |
 | BUG-4 | High | Unrelated questions are answered with the phone number | CONFIRMED | fixed | |
 | BUG-5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | fixed | |
 | BUG-6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | fixed | |
