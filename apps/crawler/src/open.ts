@@ -14,6 +14,9 @@ const TAKEN_TITLE =
 /** "Principal Mechanical Engineer-PIPELINE", "Vice President, (Financial Services) PIPELINE", "Pipeline Future - Senior Manager": the employer's own mark on a posting it keeps for later. A "Pipeline Technician" works on one. */
 const PIPELINE_TITLE = /(?<=\p{Ll}[\p{Ll})]\s?[-–—]?\s?)PIPELINE\)?\s*$|^[Pp]ipeline [Ff]uture\b/u;
 
+/** "Account Manager (Future Opportunities)", "Data Center Manager - Future Opportunities", "Account Manager (Talent Pool Advert)": a mark after the job's name. */
+const POOL_MARK = /[-–—(|:]\s*(?:future (?:opportunit\w+|openings?|needs?|hir\w+|roles?|positions?)|talent pool(?: advert\w*)?)\W*$/i;
+
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
 
@@ -40,7 +43,9 @@ const NOT_NOW = [
   /\bwe (?:do not|don['’]t) (?:currently )?have (?:any )?(?:active|current|open) (?:job )?(?:openings?|positions?|vacanc\w+)(?: (?:at this time|right now|at the moment|today))\b/i,
   /\bthis is an? (?:general|open) application (?:for|to)\b/i,
   // "This position has been filled", "We are no longer accepting applications"
-  new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate))`, 'i'),
+  new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate)| (?:will|may) be\b)`, 'i'),
+  // "We are not currently hiring for this position", "This is not currently an open position", "not a posting for a single open role"
+  new RegExp(String.raw`\b(?:are|['’]re|is) not (?:currently|presently|actively) (?:hiring|recruiting) for this ${JOB}\b(?! in\b)|\bnot filling this ${JOB} (?:immediately|right now|at this time)\b|\bthis is not (?:currently |presently )?an? (?:currently )?(?:open|active|existing) ${JOB}\b|\bthis is not an? (?:posting|opening|listing) for an? (?:single |specific |existing |particular )(?:open )?${JOB}\b`, 'i'),
   new RegExp(String.raw`\b(?:we are|we['’]re|this (?:\w+ )?${JOB} is) (?:no longer|not (?:currently|presently)) accepting (?:new |any )?(?:applications|applicants|candidates|resumes)\b`, 'i'),
 ];
 /** "(INTERNAL APPLICANTS ONLY)", "Internal Job Posting: ...", "NOC Admin - internal hire only": for people who work there already. */
@@ -63,8 +68,11 @@ export function staffOnly(title: string, description: string): boolean {
   return STAFF_TEXT.test(plainOf(description));
 }
 
+/** "until the position is filled", "may be on hold": said before it, these take it back. "This is not an immediate opening, and work will depend on clients" stands. */
+const NOT_SAID_YET = /\b(?:may|might|will|should|even|after|before)\b/i;
 /** "until the position is filled", "if this role has been filled", "we are not currently accepting applications from agencies". */
-const NOT_SAID = /\b(?:until|till|once|if|when|whenever|after|unless|may|might|before|will|should|even|whether|by the time|agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
+const NOT_SAID = /\b(?:until|till|once|if|when|whenever|unless|whether|by the time)\b/i;
+const FROM_SOME = /\b(?:agenc(?:y|ies)|third[- ]party|sponsor\w*|visa|outside|residents?|from)\b/i;
 
 /** "When a candidate is selected, their profile is activated in our talent pool", "Although you may not see a current opening": what applying gets is a place on a list. */
 const ON_A_LIST = new RegExp(
@@ -78,21 +86,46 @@ const ON_A_LIST = new RegExp(
     String.raw`\b(?:recruiting|hiring|interviewing) in anticipation of (?:potential |possible )?future (?:openings?|needs?|vacanc\w+|positions?)\b|\bno guarantee of (?:position|job) availability\b`,
     // "Apply now and we'll reach out when a project in your region mobilizes"; "building a pool of pre-qualified candidates so we can move quickly when a position becomes available"
     String.raw`\b(?:reach out|contact you|be in touch) when a (?:project|position|role|opening)\b[^.\n]{0,30}\b(?:mobilizes|becomes available|opens(?: up)?)\b|\bbuilding an? (?:pool|bench) of (?:[\w-]+ ){0,2}candidates so (?:that )?we can\b`,
+    // "a pipeline requisition, meaning that no hires will be made against this req", "a bench requisition ... in advance of upcoming task order needs"
+    String.raw`\bno hires will be made\b|\bthis is an? (?:bench|pipeline) req(?:uisition)?\b[^.\n]{0,80}\bin advance of\b|\bintended to pipeline candidates\b`,
+    // "an evergreen job posting created to build candidate interest in preparation for when this position receives budget approval"
+    String.raw`\bposting (?:is )?(?:created|designed|intended|meant) to (?:build|attract|gather|gauge)[^.\n]{0,60}\b(?:in preparation for when|receives? budget approval)|\b(?:a )?position may not be immediately available\b|\bdoes not (?:necessarily )?(?:indicate|guarantee|reflect|mean) (?:that there is )?an? (?:immediate|current|active|open)(?:ly)? (?:[\w-]+ )?(?:opening|vacancy|position|need|role)\b`,
+    // "seeking potential General Managers to join our talent network for future opportunities", "is building a talent pipeline for upcoming Claims Adjuster positions"
+    String.raw`\b(?:seeking|looking for) (?:[\w-]+ ){0,6}to join our (?:[\w-]+ ){0,2}(?:talent|candidate) (?:network|pool|pipeline|community|bench) for (?:future|upcoming)\b|\bcandidates to join our talent (?:network|pool|pipeline)\b|\bis building an? (?:talent|candidate) (?:pipeline|pool) for (?:future|upcoming)\b|\bjoin our (?:[\w-]+ ){0,4}talent (?:network|pool|pipeline|community) and be considered for opportunities as they open\b`,
+    // "We're anticipating future openings and are connecting now with great talent", "conversations with leaders interested in a future opportunity at ..."
+    String.raw`\banticipat(?:e|ing) future openings and (?:are|we(?: are|['’]re)) (?:connecting|speaking|talking|meeting)\b|\bconversations with [^.\n]{0,60}\binterested in a future (?:opportunity|role)\b|\bsubmitting your interest adds you to\b`,
+    // "This is a future opportunity: we're building a pool", "This role is for a future opportunity with Acme", "This role is part of our future hiring plans"
+    String.raw`\bthis (?:(?:post|(?:\w+ )?${JOB}) )?is (?:for |part of )?(?:an? |our )?(?:pipeline for an? )?(?:potential )?future (?:opportunit(?:y|ies)|roles?|openings?|hiring)\b|\bfuture (?:consideration|opportunit(?:y|ies)|openings?) only\b|\bnot (?:tied to|associated with|for) an? (?:active|specific|current|open)(?: (?:current|active|open))? (?:job )?(?:opening|vacancy|requisition)\b`,
+    // "This is an ongoing talent pool role", "This posting serves as a general talent pool", "keeping this posting open to build a talent pool"
+    String.raw`\bthis is an? (?:\w+ ){0,2}talent (?:pool|pipeline) (?:role|position|opportunity|post\w*|advert\w*)\b|\bthis (?:post|(?:\w+ )?${JOB}) (?:(?:serves|represents|is being opened) (?:as )?(?:an?|part of an?|the purpose of \w+ our)|supports an ongoing) (?:\w+ ){0,2}talent (?:pool|pipeline)\b|\b(?:this posting open|ongoing posting|post) (?:in order )?to (?:build|maintain) (?:an?|our) (?:\w+ ){0,3}(?:talent|candidate|applicant) (?:pool|pipeline)\b|\bwe(?: are|['’]re) (?:currently )?building an? talent pool of\b`,
+    // "an evergreen requisition designed to identify candidates for anticipated future openings", "rather than an active, open vacancy"
+    String.raw`\b(?:evergreen (?:requisition|posting|role)|we(?: are|['’]re) (?:identifying talent|building a pipeline)|recruiting a bench)\b[^.\n]{0,110}\b(?:for|in) (?:anticipat\w+ (?:of )?|potential |possible )?future (?:hiring|openings?|opportunit\w+)\b|\brather than (?:for )?(?:an?|one) (?:advertisement for an )?(?:active|specific|single|immediate|current|open),? (?:[\w-]+ ){0,3}?(?:vacancy|opening|open role)\b`,
+    // "an interest list of potential candidates for future openings", "This General Interest posting is for", "we currently do not have any positions open"
+    String.raw`\binterest list of (?:potential )?candidates?\b|\bthis (?:is an? )?(?:general[- ]|future )?interest (?:posting|application|form)\b|\bexpressions? of interest only\b|\bfor general interest (?:applicants|in future)\b|(?<!\bif )\bwe (?:currently |presently )?do not (?:currently )?have (?:any (?:positions?|roles?|jobs?) (?:open|available)|an open [^.\n]{0,40}\b(?:position|role))\b|\bby applying to this (?:future openings|talent pool|evergreen posting,? you['’]ll be considered for future)\b`,
+    // "not an application for any existing vacancy", "This is not an actual open position", "While there is no active position at this time"
+    String.raw`\bnot (?:an application|a job application|a listing) for an(?:y|) (?:existing|specific|current|open) (?:\w+ )?(?:vacancy|vacancies|position|role|job|opening)\b|\bnot an actual open position\b|\bdoes not represent an immediate opening\b|\b(?:there is|there are) (?:currently )?no (?:active|open) positions?(?: at this time|, but)\b|\bwe are not currently hiring, but\b|\b(?:is|are) not currently hiring for this position, but\b|\bwe (?:aren['’]t|are not) hiring at th(?:e|is) (?:time|moment)\b|\bmay not have an active need at this time\b|\bwe are not expanding our (?:\w+ )?pool\b`,
+    // "is currently being used as a talent pool", "This is a general requisition to gather candidates for our talent pool", "posting is part of a pipeline for future opportunities"
+    String.raw`\b(?:being|is) (?:used|utilized) (?:as an? talent pool|to build an? (?:pool|pipeline))\b|\b${POSTING} to (?:gather|build)\b[^.\n]{0,60}\b(?:talent|candidate) (?:pool|pipeline)\b|\bpart of (?:a|our ongoing effort to build a) (?:strong )?pipeline\b[^.\n]{0,60}\bfor future opportunities\b|\bthis is a talent[- ]pipeline posting\b|\bfor a future opening to join\b|\bconsidered for this future opportunity\b|\bapplicants will be contacted as soon as funding\b|\bexpression of interest in future openings\b`,
+    // "looking for AI Engineers to join our talent community", "seeking candidates interested in future opportunities", "building our 2027 talent pipeline"
+    String.raw`\b(?:seeking|looking for|searching for)\b(?![^.\n]{0,60}\b(?:linguists?|1099|contract|freelance)\b)[^.\n]{0,90}\bto join our (?:[\w-]+ ){0,2}talent (?:network|pool|community)\b(?! (?:team|manager|(?:and|to) support))|\bseeking\b[^.\n]{0,60}\binterested in (?:being considered for )?future opportunities\b|\bbuilding our (?:20\d\d )?(?:talent|candidate) pipeline\b[^.\n]{0,60}\b(?:for future|and are seeking)\b|\bbuilding a (?:\w+ )?talent (?:network|pool|community) of\b[^.\n]{0,120}\b(?:potential|upcoming|future) (?:upcoming )?(?:programs|projects|opportunities|openings)\b|\btalent community allows us to\b`,
   ].join('|'),
   'i',
 );
 /** How a page that is no job starts: "Don't see the right opening? We'd still love to hear from you", "Join Our BCBA Talent Network". */
-const NO_JOB_FIRST = /^\W*(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b/i;
+const NO_JOB_FIRST = /^\W*(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b|^\W*explore future opportunities with\b/i;
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
-  if (TAKEN_TITLE.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title)) return true;
+  if (TAKEN_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title)) return true;
   const text = plainOf(description);
   if (ON_A_LIST.test(text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
   return text
     .split(/(?<=[.!?])\s+|\n+/)
-    .some((s) => NOT_NOW.some((re) => re.test(s)) && !NOT_SAID.test(s.replace(/\bfor (?:when|whenever|if|once|(?:roles?|positions?|openings?) (?:that|which) (?:may|might|could))\b.*$/i, '')));
+    .some((s) => NOT_NOW.some((re) => {
+      const m = re.exec(s);
+      return m !== null && !NOT_SAID_YET.test(s.slice(0, m.index)) && !(/accept|hiring|recruiting/i.test(m[0]) && FROM_SOME.test(s));
+    }) && !NOT_SAID.test(s.replace(/\bfor (?:when|whenever|if|once|(?:roles?|positions?|openings?) (?:that|which) (?:may|might|could))\b.*$/i, '')));
 }
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');

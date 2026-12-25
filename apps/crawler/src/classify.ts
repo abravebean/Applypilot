@@ -706,7 +706,7 @@ function fieldRead(raw: string): Field {
 
 /** Not a job: a board's template, or an open invitation to send a resume ("General Application", "Expression of Interest"). */
 const PLACEHOLDER =
-  /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community)|no job posted|(internal )?(employee )?referral application)\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions|introduce yourself|(employee )?referrals|let us know how you can help)\W*$/i;
+  /^\W*(default job template|job template|(general|open|spontaneous|speculative|unsolicited) (job |employment |interest )?applications?|general (interest|inquir(y|ies)|applicants?|resume submission)|expressions? of interest|initiativbewerbung|talent (pool|community)|no job posted|(internal )?(employee )?referral application)\b|^\W*(future (opportunities|openings|consideration)|join (us|our team)|other positions|introduce yourself|(employee )?referrals|let us know how you can help|potential applicants?|express interest|opportunistic application|future talent|apply here|general resume submittal|interested in (applying|working with us|joining the team\W+apply here)|share your information with us|add your resume to our database|are you (the talent we['’]re looking for|ready for what is next))\W*$/i;
 /** The same invitation anywhere in a title ("Clinical Roles - Join Our Talent Community", "Electrician - Future Openings"). */
 const INVITATION = new RegExp(
   [
@@ -888,6 +888,17 @@ const DAYS_ASKED = new RegExp(
 const ONLY_SOME = /\b(?:if|those|candidates?|employees who|anyone|local|locals|near|within(?! (?:an? )?(?:reasonable|commut\w+)\b)|miles|radius|outside|prioriti\w*|prefer\w*|ideal\w*|optional|fewer|hybrid option|remote-based|for (?:folks|\w* ?\w* ?employees|team members|people|anyone)|may|might|or (?:\w+ )?remote|remote (?:or|option)|except|unless|first|onboarding|listed as|some(?! (?:regular|in-office))|most|other roles|depending|encouraged|as you|typically)\b/i;
 const OPEN_TO_REMOTE = /\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bwork from anywhere\b|\bopen to remote\b|\bremote (?:candidates|applicants|option|position|role)\b|\b(?:location|workplace|work model)\s*:\s*[^\n.]{0,30}\bremote\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i;
 
+/**
+ * "This full-time, onsite position is ...", "Onsite role: must be able to work in person in the New York office", "considered for
+ * an in-office role, based in Atlanta": said of this job, so a word about working remotely elsewhere in the text doesn't undo it.
+ */
+const HERE_ONSITE =
+  /\bthis (?:is an? )?(?:(?!not\b|remote|hybrid|travel)[\w%-]+,? ){0,4}(?:on-?site|in[- ](?:person|office)) (?:position|role|job|opportunity)\b|^\W*(?:on-?site|in[- ](?:person|office)) (?:position|role) ?(?::|at our\b)|\(\s*(?:on-?site position|(?:in[- ]person|on-?site) required)\s*\)|\bapplicants will be considered for an in[- ]office role\b/i;
+const onsiteHere = (text: string): boolean =>
+  /\b(?:on-?site|in[- ](?:person|office))\b/i.test(text) &&
+  !/\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i.test(text) &&
+  text.split(/(?<=[.!?])\s+|\n+/).some((s) => HERE_ONSITE.test(s) && !/\b(?:remote|hybrid|travel\w*)\b/i.test(s) && !ONLY_SOME.test(s));
+
 /** Days in the office asked of everyone in a job its board calls remote: hybrid, or on-site for all five. */
 function daysAsked(text: string): Workplace | null {
   if (!/\bhybrid\b|\bdays?\b[^.\n]{0,20}\bweek/i.test(text) || OPEN_TO_REMOTE.test(text)) return null;
@@ -919,7 +930,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
-    if (NO_REMOTE.test(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
+    if (NO_REMOTE.test(said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
     return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : workplace);
   }
   return workplace;

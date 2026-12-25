@@ -384,7 +384,7 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
   ])('%s is %s', (title, want) => expect(levelFor(title, null, false)).toBe(want));
 
   it('a board that lists "All Positions" lists no job', () => {
-    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Daley Job Post', 'Application for Employment', 'Assistant Principal - Middle School (Pool Posting)', 'Introduce Yourself', 'Employee Referrals', 'Apply to Eyes On Eyecare']) expect(isPlaceholder(t)).toBe(true);
+    for (const t of ['All Positions', 'General Job Posting', 'SLC Job Posting', 'Sales Opportunities', 'Internship Opportunities', 'IUS General OK Application', 'Daley Job Post', 'Application for Employment', 'Assistant Principal - Middle School (Pool Posting)', 'Introduce Yourself', 'Employee Referrals', 'Apply to Eyes On Eyecare', 'Opportunistic Application', 'Potential Applicants', 'Apply Here', 'Interested in Working With Us?', 'Are you the talent we’re looking for?']) expect(isPlaceholder(t)).toBe(true);
     for (const t of ['Job Posting Specialist', 'General Manager', 'Sales Manager', 'Referrals Coordinator']) expect(isPlaceholder(t)).toBe(false);
   });
 });
