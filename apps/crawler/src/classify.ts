@@ -514,8 +514,106 @@ const ASSISTANT_MANAGER = /\bassistant (?:general )?manager\b(?: (?:trainee|in t
 const SHORT_FORM = /\b(?:mgr|asst|supv|proc)\b|\p{Ll}\d/iu;
 const inFull = (title: string): string => (SHORT_FORM.test(title) ? LONG_FORM.reduce((t, [re, to]) => t.replace(re, to), title) : title);
 
+/**
+ * A second look at a category, by what else the title says. Found on Dec 25 2026 by comparing each title's words with the
+ * words of every other category: "Healthcare Account Executive" sells, a "Heavy Equipment Mechanic, 1st Shift, PTO &
+ * Benefits" isn't in people work, and an "Engineer - Embassy Suites by Hilton" fixes the building.
+ */
+const HOTEL = String.raw`\b(?:hotel|hilton|doubletree|embassy suites|waldorf|marriott|hyatt|sheraton|westin|fairfield|springhill|hampton inn|resort)\b`;
+const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
+  engineering: [
+    ['trades', new RegExp(String.raw`^(?:(?:shift|chief|lead|hotel|assistant chief) )?engineer(?:ing manager)?(?:\/houseman)?\W+.*${HOTEL}`, 'i')],
+    ['healthcare', /^(?!.*\b(?:equipment|engineering|service|automotive|vehicle|driver|gravure|mr\. best)\b).*(?:\b(?:cardiac|cath lab|telemetry|assisted living|radiology|scrub|perioperative|operating room|medication|ultrasound|emergency (?:room|department|technician)|e\.?r\.?|rbt|pre[- ]?analytical|mr|infection prevention|mobility|ccu|critical care|behaviou?r|mammo|stereotactic|imaging|internal medicine|cvt|lvt|rvt|rpsgt|clinic|clinical|dexa|mental health|observation unit|surgery)\b.*\b(?:technicians?|technologists?)\b|\b(?:technicians?|technologists?)\b.*\b(?:cardiac|radiology|scrub|operating room|ultrasound|emergency department|clinical|mental health|observation unit|internal medicine|rbt|er\b|surgery center)\b|\bdiagnostic technologist\b)/i],
+    ['trades', /\b(?:maintenance mechanic|heavy equipment (?:operator|mechanic|inspector)|inspector packer|technician mechanic|dent repair|body shop|b-technician|flat rate|draught beer|set-?up technician|painting technician|make-?ready|mold(?:ing)? process technician|railcar technician|epoxy technician|construction equipment|environmental services|evs|grease driver|pump technician|auto(?:motive)? (?:interior )?(?:repair|technician)|machine operator)\b|\btechnicians?\b.*\b(?:machine operator|chrysler|toyota|hyundai|honda|flat rate)\b/i],
+    ['legal', /\bcivil litigation\b|\bintellectual property associate\b/i],
+    ['security', /\b(?:offensive security|incident response|information (?:assurance|security)|cyber ?security|detection and deception|exposure management|infrastructure (?:and|&) security|endpoint security|intelligence security)\b/i],
+    ['software', /^(?!.*\b(?:hardware|manufacturing|controls|robotics|mechanical|electrical)\b)(?:.*\b(?:inference|ai training|applied ai|agentic|agents?|identity|mobile app|mobile payments|graph|ruby|\.net|python|react|hpc|virtualization|orchestration|forward deployed|(?:partner|forward) deployed|interpretability|search (?:&|and) retrieval|internal tool(?:s|ing)|web|cloud (?:software|migration|\/ server)|perception|power platform|sre)\b[^|]*\bengineer(?:ing)?\b|.*\bengineer(?:ing)?\b[^|]*\b(?:applied ai|\(ai\)|ai platform|agentic|agent platform|\.net\b|python\b|react\b|\(sre\)|cloud software|search (?:&|and) retrieval|member of technical staff|mobile payments|ai (?:&|and) internal))/i],
+    ['qa', /\bquality (?:control )?(?:inspector|engineer|manager|assurance)\b|\bnon[- ]destructive testing\b/i],
+    ['support', /\bcustomer success\b|\bdispatcher\b.*\bcustomer\b/i],
+    ['sales', /\b(?:commercial )?solutions engineering\b/i],
+    ['it', /\b(?:support desk engineer|it infrastructure)\b/i],
+    ['education', /\bdean, college\b|\bsummer camp\b/i],
+    ['hospitality', /\broom attendant\b/i],
+    ['people', /\brecruitment manager\b/i],
+    ['data', /\bdata analyst\b/i],
+  ],
+  healthcare: [
+    ['sales', /^(?!.*\b(?:optician|nurse|rn|physician liaison|therapist)\b).*(?:\baccount executive\b|\bbusiness development (?:representative|executive|manager)|\bbusiness development \(|\bsales (?:executive|representative|engineering|manager|director)|\bdirector, (?:sales|business development)|\bnew logo\b|\bmarket development manager\b|\barea business director\b)/i],
+    ['education', /^(?!.*\b(?:nurse|therapist|health|clinical|mental|licensed|substance|rn|lpn|behaviou?r)\b).*(?:\bcounselors?\b.*\b(?:child ?care|school[- ]age|(?:before|after)[- ](?:&|and|school)|camp)\b|\b(?:camp|dance|site)\b.*\bcounselors?\b)|\bcounselors? - (?:school[- ]age|preschool) child care\b|\brecess aide\b|\bcollege counseling\b|\bearly learning center\b|^dean\b/i],
+    ['product', /\bproduct manager\b|\bdigital product management\b/i],
+    ['software', /\bchief technology officer\b|\bmigration engineer\b|\baem technical lead\b/i],
+    ['marketing', /^(?!.*\b(?:liaison|nurse|rn)\b).*\b(?:marketing|marketer|advertising|press officer|demand generation|creative strategist|social media)\b/i],
+    ['legal', /\b(?:government relations|external affairs|health policy|associate gc|criminal defense|general liability|business immigration)\b/i],
+    ['finance', /\b(?:accounts receivable|cash posting|transaction advisory|assurance (?:experienced|senior|manager)|practice finance)\b/i],
+    ['support', /\bcustomer success\b/i],
+    ['trades', /\b(?:trailer repair|service attendant - mercedes|driver class [ab]|cnc operator|healthcare construction|equipment delivery)\b/i],
+    ['operations', /\b(?:property caretaker|chief of staff|supply chain|commercial strategy|commercial insights|strategy (?:&|and) operations)\b/i],
+    ['engineering', /\bjob captain\b|\bproject architect\b/i],
+  ],
+  admin: [
+    ['healthcare', /\bcertified nu\w*sing assistants?\b|\bregistered nurse\b|\(rn\)|\b(?:physical|occupational) ?therapist\b|\boptometry technician\b|\bimaging assistant\b|\blanguage pathology\b/i],
+    ['education', /\bteachers?\b(?! retirement)|\b(?:before|after)[- ](?:&|and|school)\b|\bhead start\b|\bmontessori\b|\bschool[- ]age care\b/i],
+    ['finance', /\baccounts payable\b|\b(?:of lending|, portfolio management)\b/i],
+    ['hospitality', new RegExp(String.raw`^(?=.*\b(?:front office|banquets?|steward|recreation|serving|housekeeping|hospitality)\b).*${HOTEL}|\bbanquets? assistant|\bprepared foods manager\b|\bma[iî]tre\b`, 'i')],
+    ['trades', /\b(?:shipper|craftsman|production line|aircraft painter|laborer)\b/i],
+    ['it', /\b(?:it infrastructure|noc|endpoint) administrator\b/i],
+    ['marketing', /\b(?:digital media|major gifts|news director)\b/i],
+    ['people', /\btotal rewards\b/i],
+    ['engineering', /\belectrical engineer\b/i],
+    ['sales', /\binside sales\b/i],
+  ],
+  people: [
+    ['trades', /^(?!.*\b(?:human resources?|hr generalist|recruit\w*|talent|trainer|benefits technician|hiring)\b).*\b(?:mechanic|welder|driver|technician|operator)\b/i],
+    ['healthcare', /\b(?:youth care worker|direct care|caregiver)\b(?!.*\b(?:recruit\w*|talent)\b)/i],
+    ['education', /\bpreschool\b|\btutor\b/i],
+  ],
+  hospitality: [
+    ['it', /\bit infrastructure\b/i],
+    ['qa', /\bquality manager\b.*\bserver\b/i],
+    ['admin', /\boffice administrator\b.*\b(?:injury|law|legal)\b/i],
+    ['trades', /\bsteel service center\b|\bcnc\b/i],
+    ['sales', /\bautomotive retail consultant\b|\bautomotive industry\b|\benterprise gtm\b/i],
+    ['healthcare', /\bcase manager\b/i],
+  ],
+  trades: [
+    ['sales', /\boutside sales\b|\bnew logo\b/i],
+    ['finance', /\bassurance manager\b/i],
+    ['marketing', /\b(?:audio|media) production\b|\blicensed ip\b/i],
+    ['healthcare', /\badmitting\b|\bsupported employment\b/i],
+    ['engineering', /\bvehicle dynamics\b|\boptical packaging\b|\bfuel cycle\b/i],
+    ['it', /\bmanager, it\b|\bdata center hardware\b/i],
+    ['support', /\bsuccess specialist\b/i],
+    ['hospitality', /\bbar (?:porter|helper)\b|\bma[iî]tre\b|\bnutritional services\b/i],
+  ],
+  finance: [
+    ['people', /\bpayroll (?:&|and) (?:human|people)\b|\bhuman resources\b|\brecruiting manager\b/i],
+    ['sales', /\binternal sales\b|\baccount executive\b|\bdevelopment representative\b/i],
+    ['software', /\bsoftware engineer(?:ing)?\b|\bdata engineering\b/i],
+    ['hospitality', /\bbusser\b/i],
+    ['legal', /\binsurance defense\b/i],
+    ['support', /\bcustomer service representative\b/i],
+  ],
+  operations: [
+    ['healthcare', /\bregistered nurse\b|\bdischarge planner\b/i],
+    ['education', /\bbefore (?:&|and) after\b|\bschool[- ]age\b|\btoddler teacher\b/i],
+    ['marketing', /\bpaid ads\b/i],
+    ['sales', /\bsales associate\b/i],
+    ['software', /\bmember of technical staff\b/i],
+    ['trades', /\bskilled tradesman\b|\bgeneral helper\b/i],
+    ['finance', /\btransaction advisory\b/i],
+  ],
+  software: [['trades', new RegExp(String.raw`\bpress brake\b|^engineering manager\W+.*${HOTEL}`, 'i')], ['sales', /\binside sales\b/i]],
+  marketing: [['hospitality', /\bfront desk\b/i], ['software', /\bsoftware engineer(?:ing)?\b/i], ['science', /\bsewage enforcement\b/i], ['engineering', /\bpayload electronics\b|\belectronics technician\b/i]],
+  sales: [['hospitality', /\blocker room\b/i]],
+  security: [['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
+  data: [['legal', /\bcounsel\b/i], ['healthcare', /\bcoding analyst\b/i], ['sales', /\baccount executive\b/i], ['people', /\bpeople (?:&|and) culture\b|\bhr\b/i]],
+  education: [['sales', /\bstrategic accounts\b|\baccount manager\b|\(closer\)|\bexisting business\b/i], ['hospitality', /\bpottery barn\b/i], ['healthcare', /\b(?:speech|language) pathologists?\b|\bspeech[- ]language\b|\badvanced practice provider\b/i]],
+  legal: [['data', /\bdata scientist\b/i]],
+};
+
 export function fieldOf(raw: string): Field {
-  const field = fieldRead(raw);
+  const first = fieldRead(raw);
+  const field = SECOND_LOOK[first]?.find(([, re]) => re.test(raw))?.[0] ?? first;
   return field === 'engineering' || field === 'other' ? (TECHNICIANS.find(([, re]) => re.test(raw))?.[0] ?? field) : field;
 }
 function fieldRead(raw: string): Field {
@@ -606,7 +704,7 @@ const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|profe
 /** A grade after the role ("Engineer 3"). Not a shop, a shift or ages ("Store 5", "Shift 3", "K-5", "1:1"). */
 const graded = (title: string, digits: string) =>
   !/\b(mid|entry)[- ]level\b|\bbeginner\b|^student\b/i.test(title) &&
-  [title, coreRole(title)].some((t) => new RegExp(`(?<=[\\p{L})] )(?<!\\b(site|shift|store|unit|building|location|route|zone|district|area|grade|floor|room|station|region|terminal|phase|team|ages?|post|line|bay|plant|camp|pool|language|plaza|building|suite|floor) )[${digits}]$`, 'iu').test(t.trim()));
+  [title, coreRole(title)].some((t) => new RegExp(`(?<=[\\p{L})] )(?<!\\b(site|shift|store|unit|building|location|route|zone|district|area|grade|floor|room|station|region|terminal|phase|team|ages?|post|line|bay|plant|camp|pool|language|plaza|building|suite|floor|bldg?|box|pre-?k|surg|wing|tower|pod|house|season|day|part|week|lot|gate|campus|precinct|ward) )[${digits}]$`, 'iu').test(t.trim()));
 
 /** The unit's level of care, not the nurse's: "RN, NICU Level 4", "Level II Trauma Center". */
 const UNIT_LEVEL = /\b(?:nicu|neonatal|nursery|intensive care unit|icu|trauma(?: center)?),? (?:level (?:[1-4]|iv|i{1,3}))\b|\blevel (?:[1-4]|iv|i{1,3}) (?:nicu|neonatal|nursery|trauma)\b/gi;
@@ -630,6 +728,8 @@ export function levelOf(full: string): Level {
   if (/\b(interns?(hips?)?|co-?ops?|summer analyst|summer associate)\b/i.test(title) && !RUNS_INTERNS.test(title)) return 'intern';
   // Hired to learn the job, not to run it yet.
   if (/\b(?:manager|director|supervisor|administrator|leader)[ -]+(?:trainee|in[ -]training)\b|^(?:manager|management) (?:trainee|in training)\b/i.test(title)) return 'entry';
+  // "Diesel Technician/Mechanic III - Entry Level", "Accounts Manager (Entry Level)": the title says so itself.
+  if (/\bentry[- ]level\b/i.test(title) && !/\b(?:senior|sr|mid|supervisor|director|principal|(?:not|non|above|beyond)[- ](?:an? )?entry)\b/i.test(title)) return 'entry';
   if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   // An "Associate Director" or "Associate Principal" is years in, whatever stands before it ("AI Product Manager, Associate Director").

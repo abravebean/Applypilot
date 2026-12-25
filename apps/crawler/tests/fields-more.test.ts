@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldOf, isPlaceholder, levelFor } from '../src/classify.ts';
+import { fieldOf, isPlaceholder, levelFor, levelOf } from '../src/classify.ts';
 
 describe('categories for titles that used to be misfiled', () => {
   it.each([
@@ -532,4 +532,26 @@ describe('titles read from the 8,700 that had no category', () => {
     // Nothing in the title says what the work is.
     ['other', ['Team Lead', 'Supervisor', 'Associate Manager', 'Summer Intern', 'Regional Director', 'Principal']],
   ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
+});
+
+describe('a second look at the category', () => {
+  it.each([
+    ['sales', ['Healthcare Account Executive, Northwest', 'Healthcare Partner (HME Sales Representative)', 'Manager, Solutions Engineering | West Coast | Remote', 'HVAC Comfort Advisor - Outside Sales']],
+    ['trades', ['Heavy Equipment Mechanic 1st Shift PTO & Benefits', 'Engineer - Embassy Suites by Hilton Atlanta Buckhead', 'Electrical Maintenance Mechanic (1st shift, Mon-Fri 7am-3pm)', 'Certified Technician - Chrysler, Dodge, RAM and Jeep', 'CNC Set-Up Technician - 2nd Shift', 'Press Brake Programmer + Operator', 'Engineering Manager - Waldorf Astoria Atlanta Buckhead', 'CNC Shift Lead']],
+    ['healthcare', ['Emergency Room (ER) Technician', 'Scrub Technologist - PRN', 'MR Technologist- (3) 12-hour shifts', 'Foster Care Case Manager Cook County', 'Discharge Planner', 'Camp Nurse', 'Behavioral Health Counselor - Summer Camp Program']],
+    ['software', ['Senior Ruby on Rails Engineer', 'Inference Engineer', 'Staff Agentic Systems Engineer', 'Security Software Engineer', 'Marketing Software Engineering Manager']],
+    ['engineering', ['Forward Deployed Manufacturing Engineer', 'Director, Mechanical Engineering, Numenor (Reactor)', 'Product Engineer', 'Engineer II', 'Senior Job Captain for Healthcare Market']],
+    ['security', ['Incident Response Engineer', 'Staff Engineer, Offensive Security']],
+    ['qa', ['Quality Inspector 2nd Shift', 'Quality Control Inspector (Aerospace)']],
+    ['education', ['Assistant Teachers, Childtime on E Paris', 'Camp K Counselor', 'Counselor - School Age Child Care', 'Dean of Nursing', 'Site Counselor - After School Care']],
+    ['people', ['HR Systems Analyst', 'Human Resources Technician', 'Recruiting Assistant - Driver Hiring Center', 'Payroll & Human Resources Assistant']],
+    ['legal', ['Senior Associate - Civil Litigation | Remote', 'Criminal Defense Case Manager']],
+    ['marketing', ['Home Health Marketing Manager', 'Vice President, Engagement, Healthcare Advertising']],
+    ['it', ['IT Infrastructure Manager - Network, Server & Azure']],
+  ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
+});
+
+it('a title that says "Entry Level" is entry level, whatever grade it names, and an address is no grade', () => {
+  const cases = { entry: ['Diesel Technician/Mechanic III - Entry Level', 'Accounts Manager (Entry Level)'], senior: ['Diesel Technician III', 'Entry level - Senior level Diesel Mechanic Openings'], mid: ['Certified Nursing Assistant PRN Premium-Med Surg 5', 'Unit Secretary Tower 3', 'Instructional Assistant PreK 3 - Our Lady of Grace', 'Heavy Equipment Mechanic Benefits Day 1'] };
+  for (const [level, titles] of Object.entries(cases)) for (const t of titles) expect([t, levelOf(t)]).toEqual([t, level]);
 });

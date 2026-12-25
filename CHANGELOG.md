@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Entry-level mechanic jobs show as entry level**: 105 "Diesel Technician III - Entry Level" jobs were marked senior, so "no experience" searches missed them.
+- **1,200 more jobs under the right kind of work**: healthcare sales jobs are sales, emergency room technicians are healthcare, quality inspectors are together, and camp counselors are no longer healthcare.
 - **3,000 jobs under the right kind of work**: 2,800 jobs that had no category now have one, nursing professors are under education, and the software called "Waymo Driver" is no longer a driving job.
 - **Paid interviews are not jobs**: "Paid Interview on…" and "30-Minute Interview on…" posts are out of the list.
 - **"SF, CA" says San Francisco**: short city names are spelled out, so searches near the city find those jobs.
