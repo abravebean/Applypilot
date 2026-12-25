@@ -9,3 +9,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - One job system was down for a night, and 569 employers were each put off as if their own board were broken. Trouble at a shared server says nothing about one employer. (#326)
 - A careers site answered "too fast" with empty pages and status 200, and 1,500 jobs were taken for closed. An empty answer is a failure, never an answer. (#332)
 - 300 jobs for people abroad sat in the US list: the text spoke of American clients. A plain line about where people must live beats every hint of a country. (#325)
+- A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)

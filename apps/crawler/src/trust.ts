@@ -50,8 +50,32 @@ export function looksLikeScam(title: string, description: string): boolean {
 }
 /** Unpaid or volunteer roles: not a job, and a common bait ("unpaid until funding is secured"). */
 const UNPAID_TITLE = /\b(unpaid|volunteer)\b/i;
-const UNPAID =
-  /\bunpaid\b|\b(this|the) (is an? |position is an? |role is an? )?volunteer (position|role|opportunity|basis)\b|\bvolunteer (position|role|opportunity|basis)\b|\bon a volunteer basis\b|\b(no|without) (monetary |financial )?(compensation|pay|salary)\b|\b(compensation|pay) is not (provided|offered|included)\b|\bequity[- ]only\b|\bcommission[- ]only\b|\b(?:for |(?:academic|course|college|school) )credit only\b/i;
+/** The paid job of leading volunteers: "Volunteer Program Manager", "Director of Volunteer Services". Not "Volunteer Assistant Coach". */
+const LEADS = String.raw`(?:coordinat\w+|manager|management|director|specialist|supervisor|recruiter|administrator|liaison|lead)`;
+const LEADS_VOLUNTEERS = new RegExp(
+  [
+    String.raw`\bvolunteer(?:(?: ?[&+/,] ?| and | )(?:services?|engagement|programs?|recruitment|relations|experience|resources|outreach|strategy|intern(?:ship)?|community|events?|training|member|donor))* ${LEADS}\b`,
+    String.raw`\b${LEADS}(?:,| of| for| ?[-–])? (?:[\w-]+ (?:and|&) )?volunteer (?:services?|engagement|programs?|recruitment|relations|experience|resources|outreach|management|strategy)\b`,
+  ].join('|'),
+  'i',
+);
+const UNPAID = new RegExp(
+  [
+    // An intern, a volunteer or a board seat: "clinical experience as a student is unpaid", "Volunteer/Unpaid".
+    String.raw`\b(?:interns?|students?|volunteers?|board (?:service|members?))\b[^.;]{0,40}\b(?:is|are) unpaid\b(?! (?:lunch|meal|break|leave|time))|\bvolunteer ?/ ?unpaid\b|\bunpaid ?/ ?volunteer\b`,
+    // "Unpaid" said of the job. A lunch, a leave, an invoice or a claim can be unpaid in any paid job.
+    String.raw`\bunpaid,? (?:[\w-]+,? ){0,3}(?:roles?|positions?|internships?|interns?|externships?|fellowships?|practicums?|apprenticeships?|traineeships?|opportunit(?:y|ies)|volunteer|gig|job)\b(?! departments?)`,
+    String.raw`\bunpaid (?:basis|board|until|unless we|for (?:now|the first)|at (?:this|the) (?:time|moment|start)\b(?! of))|\b(?:role|position|internship),? unpaid\b`,
+    String.raw`\b(?:this|it|the)(?: [\w-]+){0,2} (?:is|are|will be) (?:currently |initially |strictly |entirely |an? )?unpaid\b(?! (?:lunch|meal|break|leave|time))`,
+    String.raw`\b(?:roles?|positions?|internships?|externships?|opportunity|appointments?|seats?|founders?|compensation|salary|pay|pay (?:rate|range|type)|job type|type|status)(?: (?:is|are|will be)|\s*[:–-])(?: [\w-]+){0,2} unpaid\b(?! (?:lunch|meal|break|leave|time))`,
+    String.raw`^\W*unpaid\W*$|\(\s*unpaid\s*\)\W*$|^\W*unpaid (?=until\b)`,
+    String.raw`\b(?:this|the) (?:is an? |position is an? |role is an? )?volunteer (?:position|role|opportunity|basis)\b|\bvolunteer (?:position|role|opportunity|basis)\b|\bon a volunteer basis\b`,
+    String.raw`\b(?:no|without) (?:monetary |financial )?(?:compensation|pay|salary)\b`,
+    String.raw`\b(?:compensation|pay) is not (?:provided|offered|included)\b`,
+    String.raw`\bequity[- ]only\b|\bcommission[- ]only\b|\b(?:for |(?:academic|course|college|school) )credit only\b`,
+  ].join('|'),
+  'i',
+);
 /** Said of the seat itself, whatever else the sentence speaks of: "Paid board: No (all roles are voluntary)", "This is a volunteer leadership position", "This mentorship program is not compensated". */
 const VOLUNTEER_SEAT =
   /\ball (?:board )?(?:roles|positions|members|seats) (?:are|serve as) (?:unpaid|volunt(?:eers?|ary))\b|\bpaid board: ?(?:no|non-?paid|unpaid)\b|\bthis is not a (?:paid|compensated|salaried) (?:position|role|internship|opportunity|job)\b|\bthis (?:\w+ ){0,2}(?:internship|externship|mentorship|fellowship|practicum|program|position|role)(?: program)? is (?:not (?:paid|compensated)|non-?paid|uncompensated)\b(?! (?:by the hour|hourly|on|during|for))|\bthis (?:\w+ )?(?:is|position is|role is) an? (?:unpaid |fully |part-time |strictly )?(?:volunteer|unpaid)(?: (?!coordinat|manage|engage|service|program|recruit|relation|outreach|support)[\w-]+){0,2} (?:position|role|opportunity|internship)\b|\bis an? volunteer (?:position|role)\b|\bconsidered for this volunteer (?:position|role)\b|\b(?:this|the) (?:position|role|internship|appointment) is (?:strictly |entirely |purely |completely )?(?:voluntary|unpaid|a volunteer)\b(?!-| (?:coordinat|manage|leader|engage|service|program|and paid))/i;
@@ -59,11 +83,33 @@ const VOLUNTEER_SEAT =
 const UNPAID_NOT_THE_JOB =
   /\b(paid )?volunteer(ing)? (time|hours|days?|program|programs|events?|opportunities in|leave)\b|\bvto\b|\bvolunteer(ing)? in (the|our|your) communit|\b(unpaid|without pay) (leave|time off|breaks?|meal)|\bleave without pay\b|\b(paid (and|or|&) )?(unpaid|volunteer) (experience|work (experience)?|service|activities)\b|\b(includ\w*|count\w*|credit for|consider\w*|such as)\b[^.]{0,40}\b(unpaid|volunteer)\b|\b(never|not|isn't|won't)\b[^.]{0,30}\b(unpaid|without (pay|compensation))\b/i;
 
+/**
+ * The same words about something else: no fee for an agency, a pay range that isn't shown, a suspension without pay, a
+ * coordinator who fills volunteer roles, or a job that says it is not commission-only.
+ */
+const OTHER_PAY = new RegExp(
+  [
+    String.raw`\b(?:agenc(?:y|ies)|recruiters?|recruiting firms?|search firms?|staffing firms?|headhunters?|third[- ]part(?:y|ies)|unsolicited)\b`,
+    String.raw`\bno po,? no pay\b|\bno (?:pay|salary|compensation) (?:range|bands?|information|info|details?|data|secrets?|secrecy|transparency|ceiling|cap|limit|cuts?|gaps?|reduction|decrease|history|discrimination|requirements?|expectations?|(?:is |was |has been )?(?:listed|shown|posted|stated|disclosed))\b`,
+    String.raw`\b(?:suspen\w*|disciplin\w*|laid off|lay-?offs?|absen\w*|leaves?|time off|days? off|furlough\w*|after \d+ days) [^.]{0,60}\bwithout (?:pay|compensation)\b|\bwithout pay\b[^.]{0,40}\b(?:suspen\w*|disciplin\w*|leave|absence|time off)\b`,
+    String.raw`\b(?:pay|compensation) is not (?:provided|offered|included) (?:for (?!this|the (?:role|position|internship))|in this|on this)`,
+    String.raw`\b(?:recruit\w*|match\w*|fill\w*|post\w*|promot\w*|coordinat\w*|manag\w*|assign\w*|place|placing|find\w*|creat\w*|develop\w*|identify\w*|oversee\w*|support\w*|each|every|various|other|all|our|his|her|their|regarding|go-to) (?:[\w-]+ ){0,4}volunteer (?:positions?|roles?|opportunit(?:y|ies))\b`,
+    // The applicant's past ("a work or volunteer position"), or a trip or a party someone may choose to join.
+    String.raw`\b(?:paid|work|professional|internship|customer service),?(?: \w+)? or (?:a |in a )?volunteer (?:position|role)\b|\b(?:travel|asked|able to [\w -]+|not(?: [\w-]+)?),? on a volunteer basis\b`,
+    String.raw`\b(?:not|never|no|isn['’]t|aren['’]t) (?:an? )?(?:commission|equity)[- ]only\b|\b(?:commission|equity)[- ]only (?:roles?|jobs?|positions?|pay) (?:is|are) not\b`,
+    String.raw`\bunpaid internships? (?:do|does|will|can|may)(?: not|n['’]t)? (?:be )?count\w*`,
+  ].join('|'),
+  'i',
+);
+/** The seat's own pay, said beside one of those: "our agency offers this internship without pay". */
+const THIS_SEAT_UNPAID =
+  /\b(?:this|the) (?:[\w-]+ ){0,2}(?:role|position|internship|externship|fellowship|opportunity) (?:is|has|offers|comes with|pays) (?:[\w-]+ ){0,2}(?:unpaid|no (?:pay|salary|compensation)|without (?:pay|compensation|salary))\b|\bthere is no (?:pay|salary|compensation) for (?:this|the) (?:role|position|internship)\b/i;
+
 /** An unpaid or volunteer role, by its title or a sentence about the role's pay. */
 export function looksUnpaid(title: string, description: string): boolean {
-  if (UNPAID_TITLE.test(title) || /^Job type: (unpaid|volunteer)/im.test(description)) return true;
+  if ((UNPAID_TITLE.test(title) && !(LEADS_VOLUNTEERS.test(title) && !/\bunpaid\b/i.test(title))) || /^Job type: (unpaid|volunteer)/im.test(description)) return true;
   const plain = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
-  return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => VOLUNTEER_SEAT.test(line) || (UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line)));
+  return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => VOLUNTEER_SEAT.test(line) || THIS_SEAT_UNPAID.test(line) || (UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line) && !OTHER_PAY.test(line)));
 }
 
 /** Words that make a sentence a warning about scams, not a scam. */
