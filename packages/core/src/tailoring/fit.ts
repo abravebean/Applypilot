@@ -1,5 +1,6 @@
 import type { BotConfig } from '../config/types.ts';
 import { extraSkillsFor } from '../ranking/score.ts';
+import { canPrint, NAME_LETTERS } from './printable.ts';
 import { bySubheading, coreRoleFor, leadWord, MAX_SAME_LEAD, selectResume, spreadLeads, trimOneBullet } from './select.ts';
 import type { Bullet, TailoredResume } from './types.ts';
 import { fromMaster, validateResume, type Violation } from './validator.ts';
@@ -57,6 +58,9 @@ export async function tailorForJob(
   const resumeRules = rules.resume_rules;
   const masterIssues = validateResume(fromMaster(master), master, resumeRules);
   if (masterIssues.length) return { ok: false, resume: fromMaster(master), pdf: null, pages: null, violations: masterIssues };
+
+  // Question marks for a name would be worse than no resume.
+  if (!canPrint(master.contact.name)) return { ok: false, resume: fromMaster(master), pdf: null, pages: null, violations: [{ rule: 'name_letters', detail: NAME_LETTERS }] };
 
   const coreRole = coreRoleFor(config.targets, master.experience.map((e) => e.title));
   const { resume: selected, relevance: byLine, shorterSummaries } = selectResume(master, job, {

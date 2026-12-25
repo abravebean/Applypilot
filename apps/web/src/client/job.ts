@@ -646,7 +646,7 @@ ${extensionBox(d)}
         const profile = getProfile();
         if (profile) saveProfile(profileAfterEdit(profile, latest.master, master));
       }
-      render(d);
+      renderAnew(d);
       // Nothing added: the skill is already listed, or the job picked is no longer on the resume.
       const say = added ? `Added “${kw}” to your resume. Rescanned.` : w === 'skills' && latest ? `“${kw}” is already in your skills.` : 'Your resume changed on another page. Pick the keyword again.';
       const out = root.querySelector('#kw-note');
@@ -721,7 +721,17 @@ window.addEventListener('focus', backFromApply);
 // Changed elsewhere, shown here: the job's stage when another tab moves it or the Back button brings this page
 // back as it was left, and the whole page (fit, keywords) when the resume changed meanwhile. With no change,
 // what is on screen (a tailored resume, a note being typed) stays.
-window.addEventListener('storage', () => drawTrack(id, document.activeElement instanceof HTMLElement ? document.activeElement.dataset.track : undefined));
+let redraw = 0;
+window.addEventListener('storage', () => {
+  drawTrack(id, document.activeElement instanceof HTMLElement ? document.activeElement.dataset.track : undefined);
+  // Another resume, or an edit to this one, in another tab. It is saved in parts, so the page waits for the last.
+  clearTimeout(redraw);
+  redraw = window.setTimeout(() => {
+    if (!shown || drawnWith === resumeNow()) return;
+    renderAnew(shown);
+    drawStep(shown);
+  }, 100);
+});
 /** Another resume is in use: a PDF or letter made from the one before must not stay on the page. */
 function renderAnew(d: Detail) {
   dropTailored();

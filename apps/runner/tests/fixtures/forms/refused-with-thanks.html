@@ -1,0 +1,3 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cook</title></head><body><h1>Cook</h1><p>Thank you for your interest in Acme.</p>
+<form id="f"><label for="fn">First Name *</label><input id="fn" required><label for="em">Email *</label><input id="em" type="email" required><button type="submit">Submit Application</button></form>
+<script>document.getElementById('f').addEventListener('submit',(e)=>{e.preventDefault();document.body.insertAdjacentHTML('beforeend','<p class="error">Phone number is required.</p>');});</script></body></html>

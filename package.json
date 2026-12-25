@@ -4,13 +4,25 @@
   "private": true,
   "description": "ApplyPilot: find jobs in any field, rank them against your own resume, and apply on company forms. Runs on your own computer.",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=24" },
-  "devDependencies": { "@types/node": "^26.6.11", "typescript": "^7.0.2" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.0.2"
+  },
   "scripts": {
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "check": "node scripts/check.ts",
+    "lint": "oxlint",
+    "check": "node scripts/check.ts --all",
+    "check:changed": "node scripts/check.ts",
     "check:fast": "node scripts/check.ts --fast"
   }
 }

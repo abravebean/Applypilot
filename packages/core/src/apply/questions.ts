@@ -78,6 +78,20 @@ interface AnswersShape {
 }
 const answersOf = (c: BotConfig) => c.answers as unknown as AnswersShape;
 
+/**
+ * A box for the phone number itself. "Phone", "mobile" and "cell" are also in "excellent", "Phone interview availability" and
+ * "Which mobile platforms…": the label must be only the phone's name, or say number, or ask how to reach them.
+ */
+const PHONE_WORD = String.raw`(?:(?:tele|cell|mobile )?-?phone|cell(?:ular)?(?: phone)?|mobile(?: phone)?)`;
+const PHONE_ASKED = new RegExp(
+  [
+    String.raw`^\W*(?:(?:what is|what's|please|enter|provide|list|add|your|the|best|primary|preferred|main|personal|home|work|day(?:time)?|evening|alternate|secondary|other|contact|current|applicant|candidate|us|number|or|and|a|valid)\W+)*${PHONE_WORD}(?:\W+(?:or |and )?${PHONE_WORD})*(?:\W+contact)?\s*(?:$|[*:()?,/|]|-\s)`,
+    String.raw`\b${PHONE_WORD}(?:\W+(?:or |and )?${PHONE_WORD})*[\s_-]*(?:numbers?\b|no\b|num\b|#)`,
+    String.raw`\breach you\b.*\b${PHONE_WORD}\b|\b${PHONE_WORD}\b.*\breach you\b`,
+  ].join('|'),
+  'i',
+);
+
 // ---------------------------------------------------------------- option helpers
 const YES = /^\s*yes\b/i;
 const NO = /^\s*no\b(?! (answer|response|preference)\b)/i;
@@ -101,9 +115,12 @@ function yesNo(field: FormField, yes: boolean | undefined, key: string): Answer 
   return { kind: 'text', value: yes ? 'Yes' : 'No', key };
 }
 
-/** "2-3", "2 - 3 years", "6+", "Less than 1", "1 to 3", "$80,000 - $100,000", "80k-100k" → [lo, hi]. */
+/** "2-3", "2 - 3 years", "6+", "Less than 1", "1 to 3", "$80,000 - $100,000", "80k-100k", "$80-100K" → [lo, hi]. */
 export function parseRange(option: string): [number, number] | null {
-  const nums = [...option.replace(/,/g, '').matchAll(/(\d+(?:\.\d+)?)\s*(k)?/gi)].map((m) => Number(m[1]) * (m[2] ? 1000 : 1));
+  const found = [...option.replace(/,/g, '').matchAll(/(\d+(?:\.\d+)?)\s*(k)?/gi)];
+  // In "$80-100K" the K is both numbers'.
+  const shared = found.length === 2 && !found[0]![2] && !!found[1]![2] && Number(found[0]![1]) < 1000;
+  const nums = found.map((m) => Number(m[1]) * (m[2] || shared ? 1000 : 1));
   if (nums.length === 0) return null;
   if (/less than|under|<|fewer than/i.test(option)) return [0, nums[0]!];
   if (/\+|or more|and above|over|more than/i.test(option) && nums.length === 1) return [nums[0]!, Infinity];
@@ -421,7 +438,7 @@ const RULES: Rule[] = [
     answer: (f, c) => text(`${c.config.profile.contact.legal_first_name} ${c.config.profile.contact.legal_last_name}`, 'full_name', f),
   },
   { key: 'email', test: /e-?mail/i, answer: (f, c) => text(c.config.profile.contact.email, 'email', f) },
-  { key: 'phone', test: /phone|mobile|cell/i, answer: (f, c) => text(c.config.profile.contact.phone, 'phone', f) },
+  { key: 'phone', test: PHONE_ASKED, answer: (f, c) => text(c.config.profile.contact.phone, 'phone', f) },
   { key: 'linkedin', test: /linkedin/i, answer: (f, c) => text(c.config.profile.contact.linkedin_url, 'linkedin', f) },
   { key: 'github', test: /github/i, answer: (f, c) => text(c.config.profile.contact.github_url, 'github', f) },
   { key: 'website', test: /portfolio|personal (web)?site|website/i, answer: (f, c) => text(c.config.profile.contact.portfolio_url ?? c.config.profile.contact.github_url, 'website', f) },

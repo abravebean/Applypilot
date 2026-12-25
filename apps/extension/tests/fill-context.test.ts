@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { fillContextFor, fillPayload, fromBase64, samePosting, formOfPosting } from '../src/fill-context.ts';
+import { fillPayload, fromBase64, samePosting, formOfPosting } from '../src/fill-context.ts';
 import { markApplied } from '../src/applications.ts';
 import { refreshFeed } from './seed-feed.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
@@ -23,19 +23,18 @@ describe('fill context for a form filler', () => {
 
   it('gives the filler her answers and this job\'s one-page resume as a file; nothing before setup', async () => {
     const kv = memoryKV();
-    expect(await fillContextFor(kv, 'https://job-boards.greenhouse.io/denverhealth/jobs/101')).toBeNull();
+    expect(await fillPayload(kv, 'https://job-boards.greenhouse.io/denverhealth/jobs/101')).toEqual({ ok: false, reason: 'setup' });
     await saveSetup(kv, await nurseSetup());
     await refreshFeed(kv, (await getConfig(kv))!, new PoliteHttp({ userAgent: 't', minIntervalMs: 0, fetchImpl: boardFetch() }));
-    const ctx = (await fillContextFor(kv, 'https://job-boards.greenhouse.io/embed/job_app?for=denverhealth&token=101'))!;
+    const ctx = (await fillPayload(kv, 'https://job-boards.greenhouse.io/embed/job_app?for=denverhealth&token=101')) as Extract<Awaited<ReturnType<typeof fillPayload>>, { ok: true }>;
     expect(ctx.job?.title).toBe('Registered Nurse - Telemetry');
     expect(ctx.config.answers.work_authorization.authorized_to_work_in_us).toBe(true);
     expect(Object.values(ctx.config.answers.eeo).every((v) => v === 'decline')).toBe(true);
     expect(ctx.resume?.name).toBe('Maria_Lopez_Resume.pdf');
-    expect((await PDFDocument.load(await ctx.resume!.file.arrayBuffer())).getPageCount()).toBe(1);
+    expect((await PDFDocument.load(fromBase64(ctx.resume!.base64))).getPageCount()).toBe(1);
     // A form for a job she never saw still gets her answers, but no guessed resume.
-    const other = (await fillContextFor(kv, 'https://jobs.lever.co/acme/xyz'))!;
-    expect(other.job).toBeNull();
-    expect(other.resume).toBeNull();
+    const other = await fillPayload(kv, 'https://jobs.lever.co/acme/xyz');
+    expect(other).toMatchObject({ ok: true, job: null, resume: null });
   });
 });
 

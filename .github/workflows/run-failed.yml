@@ -4,7 +4,7 @@ name: Run failed
 
 on:
   workflow_run:
-    workflows: [Crawl, Jobs site, Extension, Runner, 'Site UI (all browsers)']
+    workflows: [Check, Crawl, Jobs site, Extension, Runner, 'Site UI (all browsers)']
     types: [completed]
     branches: [main]
 

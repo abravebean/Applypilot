@@ -5,8 +5,8 @@ import { getConfig, saveSetup } from '../src/profile.ts';
 import { refreshFeed } from './seed-feed.ts';
 import { tailorJob } from '../src/tailor.ts';
 import { renderResumePdf } from '../src/resume-pdf.ts';
-import { listApplications, markApplied, setApplicationStatus } from '../src/applications.ts';
-import { deleteAllData, getJobs, memoryKV, SCAN_KEYS } from '../src/store.ts';
+import { markApplied } from '../src/applications.ts';
+import { deleteAllData, getApplications, getJobs, memoryKV, SCAN_KEYS } from '../src/store.ts';
 import { boardFetch, nurseSetup } from './helpers.ts';
 
 const http = (f: typeof fetch) => new PoliteHttp({ userAgent: 'test', minIntervalMs: 0, fetchImpl: f, sleep: async () => {} });
@@ -93,16 +93,14 @@ describe('tailored resume, in the browser', () => {
 });
 
 describe('applications', () => {
-  it('records "I applied" once, tracks status, and never twice', async () => {
+  it('records "I applied" once, and never twice', async () => {
     const kv = memoryKV();
     await saveSetup(kv, await nurseSetup());
     await refreshFeed(kv, (await getConfig(kv))!, http(boardFetch()));
     const app = await markApplied(kv, 'index:dh-101', new Date('2026-12-08T15:00:00Z'));
     expect(app).toMatchObject({ company: 'Denver Health', status: 'applied', url: 'https://job-boards.greenhouse.io/denverhealth/jobs/101' });
     await expect(markApplied(kv, 'index:dh-101')).rejects.toThrow(/Already/);
-    await setApplicationStatus(kv, 'index:dh-101', 'interview');
-    const [a] = await listApplications(kv);
-    expect(a!.history.map((h) => h.status)).toEqual(['applied', 'interview']);
+    expect(Object.values(await getApplications(kv)).map((a) => a.history.length)).toEqual([1]);
     expect((await getJobs(kv))['index:dh-101']!.status).toBe('applied');
   });
 });

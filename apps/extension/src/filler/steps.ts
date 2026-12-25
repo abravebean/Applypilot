@@ -41,11 +41,17 @@ function stepName(): string {
 const idsIn = (u: URL): string[] => (u.pathname + u.search).match(/[0-9a-f]{8}-[0-9a-f-]{27}|\d{3,}/gi) ?? [];
 /** Two addresses' numbers are one job's when the shorter list is all in the other: a client's number is on every job. */
 const agree = (x: string[], y: string[]) => (x.length <= y.length ? x.every((id) => y.includes(id)) : y.every((id) => x.includes(id)));
+/** The job an address names after "/careers/" or "/jobs/", when it holds a digit: "45", "A1B2C3D4E5". */
+const jobIn = (u: URL): string | undefined => /\/(?:careers?|jobs?|j|positions?|openings?|postings?|vacanc(?:y|ies)|o)\/(?!(?:step|page|apply)\b)([^/]*\d[^/]*)(?:\/|$)/i.exec(u.pathname)?.[1]?.toLowerCase();
+const otherJob = (a: URL, b: URL): boolean => {
+  const [x, y] = [jobIn(a), jobIn(b)];
+  return x !== undefined && y !== undefined && x !== y;
+};
 /** Still the same application: the same site, and no other job's number in the address. */
 export function sameApplication(before: string, now: string): boolean {
   try {
     const [a, b] = [new URL(before), new URL(now)];
-    if (a.origin !== b.origin) return false;
+    if (a.origin !== b.origin || otherJob(a, b)) return false;
     const [x, y] = [idsIn(a), idsIn(b)];
     return !x.length || !y.length || agree(x, y);
   } catch {
@@ -56,7 +62,7 @@ export function sameApplication(before: string, now: string): boolean {
 export function sameForm(before: string, now: string): boolean {
   try {
     const [a, b] = [new URL(before), new URL(now)];
-    if (a.origin !== b.origin) return false;
+    if (a.origin !== b.origin || otherJob(a, b)) return false;
     const [x, y] = [idsIn(a), idsIn(b)];
     return x.length && y.length ? agree(x, y) : !x.length && !y.length && a.pathname === b.pathname && a.search === b.search;
   } catch {

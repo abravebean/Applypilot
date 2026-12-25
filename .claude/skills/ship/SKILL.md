@@ -5,8 +5,9 @@ description: Check, commit, push to main and confirm the ApplyPilot GitHub Actio
 
 # Ship a change
 
-1. `npm run check` (changed workspaces and dependents, browser tests included). Fix failures by re-running only the
-   failing file (`cd apps/X && npx vitest run tests/foo.test.ts`), then run `npm run check` once more.
+1. `npm run check:changed` (lint, then changed workspaces and dependents, browser tests included). Fix failures by re-running only the
+   failing file (`cd apps/X && npx vitest run tests/foo.test.ts`), then run it once more. CI runs
+   `npm run check`, everything, on every push.
 2. If behavior a visitor or employer can see changed, the privacy/terms/about/bot text in `apps/web/src/build.ts`
    must say so in the same commit. A new lasting choice gets a file in `decisions/`.
    A fix adds its lesson to CLAUDE.md (what caused it, then the rule): `node scripts/lessons.ts` checks the shape.

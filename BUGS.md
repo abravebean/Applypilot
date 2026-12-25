@@ -7,37 +7,37 @@ Running log. **Last scanned commit: `2096c129b3e09c2bde9bec1e5fd07472f94db1ce`**
 - This repo is public: an unfixed security hole or a leaked secret is never written here. Tell Kevin directly.
 
 Checks at that commit: install, type-check and extension build pass; 5,402 tests pass, 8 skipped, 0 fail; `npm audit` finds 0.
-There is no lint step. Line numbers are as of the scanned commit.
+(There was no lint step then.) Line numbers are as of the scanned commit.
 
 | # | Severity | Bug | Label | Status | Fix commit |
 |---|---|---|---|---|---|
-| BUG-1 | High | Runner records a refused application as sent | CONFIRMED | approved | |
-| BUG-2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | approved | |
-| BUG-3 | High | The same job can count as two, and two jobs as one | CONFIRMED | approved | |
-| BUG-4 | High | Unrelated questions are answered with the phone number | CONFIRMED | approved | |
-| BUG-5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | approved | |
-| BUG-6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | approved | |
-| BUG-7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | approved | |
-| BUG-8 | Medium | A note being typed is lost on reload or close | CONFIRMED | approved | |
-| BUG-9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | approved | |
-| BUG-10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | approved | |
-| BUG-11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | approved | |
-| BUG-12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | approved | |
-| BUG-13 | Medium | One bad character code fails a whole job board | CONFIRMED | approved | |
-| BUG-14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | approved | |
-| BUG-15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | approved | |
-| BUG-16 | Low | Clearing a search throws when storage is blocked | CONFIRMED | approved | |
-| BUG-17 | Low | Letter lines like "I test cases written" | CONFIRMED | approved | |
-| BUG-18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | approved | |
-| BUG-19 | Low | Adding the same job by hand twice makes two entries | CONFIRMED | approved | |
-| BUG-20 | Low | Short job numbers count as the same application | CONFIRMED | approved | |
+| BUG-1 | High | Runner records a refused application as sent | CONFIRMED | fixed | `5db9137` |
+| BUG-2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | fixed | `01a36c1` |
+| BUG-3 | High | The same job can count as two, and two jobs as one | CONFIRMED | fixed | `d564616` |
+| BUG-4 | High | Unrelated questions are answered with the phone number | CONFIRMED | fixed | `b91f8b5` |
+| BUG-5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | fixed | `ea5a366` |
+| BUG-6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | fixed | `89a1b78` |
+| BUG-7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | fixed | `58b7256` |
+| BUG-8 | Medium | A note being typed is lost on reload or close | CONFIRMED | fixed | `2da06d2` |
+| BUG-9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | fixed | `6ef41cc` |
+| BUG-10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | fixed | `019d21f` |
+| BUG-11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | fixed | `0b1426f` |
+| BUG-12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | fixed | `a6f3ab9` |
+| BUG-13 | Medium | One bad character code fails a whole job board | CONFIRMED | fixed | `b63808e` |
+| BUG-14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | fixed | `a0f670b` |
+| BUG-15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | fixed | `22882fc` |
+| BUG-16 | Low | Clearing a search throws when storage is blocked | CONFIRMED | fixed | `daa026b` |
+| BUG-17 | Low | Letter lines like "I test cases written" | CONFIRMED | fixed | `85446da` |
+| BUG-18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | fixed | `610044b` |
+| BUG-19 | Low | Adding the same job by hand twice makes two entries | CONFIRMED | fixed | `5ad7354` |
+| BUG-20 | Low | Short job numbers count as the same application | CONFIRMED | fixed | `32e2438` |
 | BUG-21 | Medium | Extension storage fills up and is never cleaned | SUSPECTED | open | |
 | BUG-22 | Medium | The longest crawl can hit GitHub's limit before it saves | SUSPECTED | open | |
 | BUG-23 | Low | False "reposted" note on some job systems | SUSPECTED | open | |
 | BUG-24 | Low | Hireology boards stop at 500 jobs without saying so | SUSPECTED | open | |
 | BUG-25 | Low | The lab says a job is gone when the connection failed | SUSPECTED | open | |
 | BUG-26 | Low | Two saved searches can get the same name | SUSPECTED | open | |
-| BUG-27 | Low | Unused code | CONFIRMED | approved | |
+| BUG-27 | Low | Unused code | CONFIRMED | fixed | `70ce045` |
 
 ## High
 
@@ -46,7 +46,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 - **Breaks:** the application was never accepted, but it is recorded `submitted` and never tried again.
 - **Reproduce:** a mock form whose page already says "Thank you for your interest in Acme" and refuses with "Phone number is required." Submit it with a test token. Outcome: `submitted`.
 - **Root cause:** the confirmation words are looked for in the whole page. Only the refusal check compares with the text from before the click.
-- **Fix:** look for the confirmation only in lines that are new since the click, and check for a refusal first.
+- **Fix:** look for the confirmation only in lines that are new since the click. (Not the refusal first: a page that did take the application can also say "please complete…", and calling that refused would send it twice.)
 
 ### BUG-2. Runner can press the wrong button
 - **Where:** `apps/runner/src/engine.ts:444-448` (`submitAndConfirm`)
@@ -194,7 +194,8 @@ There is no lint step. Line numbers are as of the scanned commit.
 
 - `approve-cli --hours abc` is refused.
 - Very long, malformed, script-like and emoji searches; bad job links; empty, junk and very large pasted resumes: no script errors.
-- No `/g` regex is reused with `.test`. No hard-coded secrets in the files (git history not scanned).
+- The race and ethnicity rule also matches "embrace" and "trace", but all it does is leave the question to the person.
+- No `/g` regex is reused with `.test`. No hard-coded secrets in the files or, since the fixes, in the git history.
 
 ## Past patterns to look for again
 

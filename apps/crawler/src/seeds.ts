@@ -82,13 +82,22 @@ export function hireologySeeds(sitemap: string): Seed[] {
   return [...boards].map((slug) => ({ ats: 'hireology', slug }));
 }
 
+/** An address part as text; '' when it is malformed ("caf%E9"), so one bad link never stops a whole read. */
+export function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return '';
+  }
+}
+
 /** Every board linked from a piece of text, with the company name when the caller knows it. */
 export function seedsFromText(text: string, name?: string): Seed[] {
   const out: Seed[] = [];
   for (const [ats, re] of PATTERNS) {
     re.lastIndex = 0;
     for (let m = re.exec(text); m; m = re.exec(text)) {
-      const slug = decodeURIComponent(m[1]!).toLowerCase().replace(/\.+$/, '');
+      const slug = decoded(m[1]!).toLowerCase().replace(/\.+$/, '');
       if (!slug || NOT_A_BOARD.has(slug) || slug.length > 60) continue;
       out.push({ ats, slug, ...(name ? { name } : {}) });
     }

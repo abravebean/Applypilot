@@ -338,6 +338,9 @@ add.querySelector('form')!.addEventListener('submit', (e) => {
   if (!title || !company) return void (status.textContent = 'Add the job title and company.');
   const url = !link ? undefined : /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? link.replace(/^http:/i, 'https:') : `https://${link}`;
   if (url && (safeUrl(url) === '#' || !URL.canParse(url))) return void (status.textContent = 'That link doesn’t look right.');
+  const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const have = Object.values(getTracked()).find((t) => plain(t.job.title) === plain(title) && plain(t.job.company) === plain(company) && (!url || t.job.url === url));
+  if (have) return void (status.textContent = 'That job is already on your list. If this is another opening, add its link.');
   const id = `my${[...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join('')}`;
   if (!setTracked(id, { state: 'applied', day: applied, applied, job: { id, title, company, location: '', ...(url ? { url } : {}), own: true } })) return void (status.textContent = 'This browser isn’t letting the site save anything.');
   form.reset();
@@ -347,6 +350,12 @@ add.querySelector('form')!.addEventListener('submit', (e) => {
   moved.textContent = `Added ${title}.`;
   render();
   focusJob(id);
+});
+// Kept as it is typed: "change" comes only on leaving the box, which closing the page never does.
+root.addEventListener('input', (e) => {
+  const { dataset, value } = e.target as HTMLTextAreaElement;
+  const t = dataset.notes === undefined ? undefined : getTracked()[dataset.notes];
+  if (t) setTracked(dataset.notes!, { ...t, notes: value.slice(0, 2000) || undefined });
 });
 root.addEventListener('change', async (e) => {
   const el = e.target as HTMLInputElement | HTMLTextAreaElement;
@@ -358,7 +367,7 @@ root.addEventListener('change', async (e) => {
     undo = null;
     moved.textContent = '';
   }
-  if (notesId && t[notesId]) setTracked(notesId, { ...t[notesId]!, notes: el.value.slice(0, 2000) || undefined });
+  if (notesId && t[notesId] && !setTracked(notesId, { ...t[notesId]!, notes: el.value.slice(0, 2000) || undefined })) moved.textContent = 'This browser isn’t letting the site save that note.';
   if (nextId && t[nextId]) {
     setTracked(nextId, { ...t[nextId]!, next: /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : undefined });
     render();
@@ -371,8 +380,9 @@ root.addEventListener('change', async (e) => {
       // A backup can be older than what is here, so it never replaces a different resume without asking.
       const mine = getResume();
       const other = !!mine && !!data?.resume && JSON.stringify(data.resume) !== JSON.stringify(mine);
-      const { restored, kept, resume } = restoreBackup(data, { resume: !other || confirm('This backup has a different resume from the one saved here. Use the resume from the backup?') });
-      alert(`Restored ${resume ? (restored ? 'your resume and ' : 'your resume') : ''}${restored || !resume ? `${restored} ${restored === 1 ? 'job' : 'jobs'}` : ''} from the backup.${kept ? ` ${kept} already here ${kept === 1 ? 'is' : 'are'} newer and stayed as ${kept === 1 ? 'it is' : 'they are'}.` : ''}`);
+      const { restored, kept, resume, full } = restoreBackup(data, { resume: !other || confirm('This backup has a different resume from the one saved here. Use the resume from the backup?') });
+      if (full) alert('This browser has no room for the whole backup, so some or all of it was not kept. Free some space (remove a resume or old jobs, or allow this site to save), then restore it again.');
+      else alert(`Restored ${resume ? (restored ? 'your resume and ' : 'your resume') : ''}${restored || !resume ? `${restored} ${restored === 1 ? 'job' : 'jobs'}` : ''} from the backup.${kept ? ` ${kept} already here ${kept === 1 ? 'is' : 'are'} newer and stayed as ${kept === 1 ? 'it is' : 'they are'}.` : ''}`);
       // The page asks for a resume and hides what it needs one for: drawn again from the start, it knows theirs.
       if (resume) return void location.reload();
     } catch (err) {

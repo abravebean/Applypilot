@@ -12,6 +12,7 @@ import { sameThing } from '@applypilot/core/ranking/same-thing.ts';
 import type { AgentRun, Engine, LabJob, LabPerson, Mission } from '../lab/mission.ts';
 import { boardRef, idForRef } from '../lab/url.ts';
 import { boot, getProfile, getResume, getTracked, keptResume, listResumes } from './local.ts';
+import { canPrint, NAME_LETTERS, plainWords } from '@applypilot/core/tailoring/printable.ts';
 import type { ResumeAdd } from '@applypilot/core/tailoring/resume-adds.ts';
 /** Keyword placement helpers, loaded when first needed so the page script stays small. */
 const adder = () => import('@applypilot/core/tailoring/resume-adds.ts');
@@ -530,10 +531,11 @@ function panel(a: AgentRun, m: Mission) {
 
 /** First_Last_Resume.pdf, the same rule as resumeFileName in core (kept here so the label needs no PDF engine). */
 const resumeName = (name: string) => {
-  const w = name.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).filter(Boolean);
+  const w = plainWords(name).split(/\s+/).filter(Boolean);
   return `${[...(w.length > 1 ? [w[0], w[w.length - 1]] : w), 'Resume'].join('_')}.pdf`;
 };
 async function downloadPdf(m: Mission, note: HTMLElement) {
+  if (!canPrint(m.final.contact.name)) return void (note.textContent = `${NAME_LETTERS}.`);
   note.textContent = 'Typesetting…';
   try {
     const { renderResumePdf, resumeFileName } = await import('@applypilot/core/tailoring/resume-pdf.ts');

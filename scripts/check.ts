@@ -1,7 +1,7 @@
-// Typecheck and test only the workspaces a change touches (plus the ones that depend on them).
+// Lint everything, then type-check and test: every workspace (--all), or only the ones a change touches and those that depend on them.
 //
 //   node scripts/check.ts            changed vs origin/main, plus uncommitted and untracked files
-//   node scripts/check.ts --all      every workspace
+//   node scripts/check.ts --all      every workspace (`npm run check`, and CI)
 //   node scripts/check.ts --fast     skip the real-browser test files (Playwright/Chromium); for inner-loop edits
 //   node scripts/check.ts web core   name workspaces yourself (folder names)
 //
@@ -21,7 +21,7 @@ const named = args.filter((a) => !a.startsWith('--'));
 const BROWSER_TESTS: Record<string, string[]> = {
   web: ['tests/e2e.test.ts', 'tests/ui/**'],
   extension: ['tests/e2e.test.ts'],
-  runner: ['tests/engine-dry.test.ts', 'tests/engine-real.test.ts', 'tests/batch.test.ts'],
+  runner: ['tests/engine-dry.test.ts', 'tests/engine-real.test.ts', 'tests/batch.test.ts', 'tests/bugs/**'],
 };
 // Heaviest last, so quick failures show first.
 const ORDER = ['core', 'crawler', 'web', 'extension', 'runner'];
@@ -95,6 +95,14 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const chosen = pick().sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
 let failed = 0;
 const started = Date.now();
+
+// The whole repository in about a second: rules that find bugs, not style (.oxlintrc.json).
+const lint = await run('npx', ['oxlint', '--quiet', '-f', 'unix'], root);
+if (lint.ok) console.log(`ok   lint ${secs(lint.ms)}`);
+else {
+  failed++;
+  console.log(`FAIL lint\n${tail(lint.out)}`);
+}
 
 // Typecheck is ~0.5s per workspace (tsc 7): run them all at once.
 const tcs = await Promise.all(chosen.map((w) => run('npx', ['tsc', '--noEmit', '-p', '.'], join(root, w.dir))));

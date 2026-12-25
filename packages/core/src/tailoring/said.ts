@@ -53,7 +53,7 @@ export function saidCompany(company: string): string {
 }
 
 /** Words that end like a past-tense verb and describe a thing or a person instead. */
-const NOT_DONE = /^(?:experienced|skilled|certified|licensed|detailed|dedicated|advanced|motivated|required|based|registered|qualified|accomplished|seasoned|talented|related|limited|\w*eed|\w*[- ]\w*)$/i;
+const NOT_DONE = /^(?:experienced|skilled|certified|licensed|detailed|dedicated|advanced|motivated|required|based|united|registered|qualified|accomplished|seasoned|talented|related|limited|\w*eed|\w*[- ]\w*)$/i;
 /** Said of the person whatever follows: "Awarded Employee of the Month", "Named top seller". "I awarded" would turn it around. */
 const DONE_TO_THEM = /^(?:awarded|named|nominated|honou?red|rated|voted|elected|entrusted|tasked|employed|commended|credited)$/i;
 /** Said of the person before these: "Promoted to lead", "Hired as a cook". "Promoted products" and "Hired staff" are their own doing. */
@@ -76,6 +76,9 @@ const pair = (word: string, next: string, then: string) => /^and$/i.test(next) &
 const WITH_PLURAL = /^(?:read|move|train|scan|pack|help|clean|own|launch|close)$/i;
 /** "Lead cook", "Support staff", "Order entry", "Design of": a thing or a person, whatever the lines around it say. */
 const THING_AFTER = /^(?:of|entry|staff|desk|work|improvements?|management|automation|\w*(?:er|or|ist|ian|ant|cook|nurse|tech)s?)$/i;
+/** "Test cases written", "Work orders closed": what was done to a thing, so the first words name it. */
+const DONE = /^(?:\w{3,}ed|written|kept|built|made|run|sent|drawn|taken|given|held)$/i;
+const thingDone = (word: string, next: string, then: string, after: string) => NOW_OR_THING.test(word) && /^[a-z]{3,}[^s\W]s$/i.test(next) && DONE.test(then) && !/^(?:by|in|at|from|on|to|with)$/i.test(after);
 const isVerb = (word: string, next: string, then: string, amongVerbs: boolean) =>
   (amongVerbs && NOW_OR_THING.test(word) && !!next && !THING_AFTER.test(next)) ||
   // "Support for 40 users", "Work on time", "Report in Excel" can be things; "Care for 4 patients" and "Work with nurses" can't.
@@ -95,6 +98,7 @@ export function firstPerson(line: string, amongVerbs = false): string | null {
   // "Trained by the lead": done to them, so "I trained by" would be wrong.
   if (/^by$/i.test(next) || doneToThem(verb, next, then)) return null;
   if (!/^[a-z]+(?:-[a-z]+)?$/i.test(verb) || NOT_DONE.test(verb.replace(/^e-file$/i, 'file')) || !isVerb(verb, next, /^of$/i.test(after) || !after ? '' : then, amongVerbs)) return null;
+  if (thingDone(verb, next, then, after)) return null;
   // "LED lighting" and other names in capitals are no verb.
   if (first.length > 1 && first === first.toUpperCase()) return null;
   return `I ${first[0]!.toLowerCase()}${line.slice(1)}`;

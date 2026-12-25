@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf
 import { formatMonth } from '../onboard/dates.ts';
 import type { PageStyle } from './fit.ts';
 import { pageLayout } from './layout.ts';
+import { plainLetter, plainWords } from './printable.ts';
 import type { TailoredResume } from './types.ts';
 
 /**
@@ -22,13 +23,14 @@ const ROOMY = { body: 11, leading: 1.4 };
 const REPLACE: Record<string, string> = { '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '≈': '~', ' ': ' ', '​': '' };
 function safe(font: PDFFont, s: string): string {
   let out = '';
-  for (const ch of s) {
+  // An accent typed as a character of its own joins its letter first.
+  for (const ch of s.normalize('NFC')) {
     const r = REPLACE[ch] ?? ch;
     try {
       font.widthOfTextAtSize(r, 10);
       out += r;
     } catch {
-      out += ch.normalize('NFKD').replace(/[^\x20-\x7e]/g, '') || '?';
+      out += plainLetter(ch) || '?';
     }
   }
   return out;
@@ -207,7 +209,7 @@ export async function renderCoverLetterPdf(letter: { text: string }, name: strin
 
 /** A file name a recruiter would recognise: First_Last_Resume.pdf (first and last name only; Resume.pdf without one). */
 export function resumeFileName(name: string): string {
-  const words = name.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().split(/\s+/).filter(Boolean);
+  const words = plainWords(name).split(/\s+/).filter(Boolean);
   const who = words.length > 1 ? [words[0], words[words.length - 1]] : words;
   return `${[...who, 'Resume'].join('_')}.pdf`;
 }

@@ -77,8 +77,6 @@ export const postedOf = (j: Pick<StoredJob, 'postedAt' | 'firstSeenAt'>) => j.po
 
 /** App preferences: the fields picked in setup, the daily alert, and whether Fill keeps new answers. */
 export interface Prefs {
-  industries: string[];
-  dailyAlert: boolean;
   rememberAnswers: boolean;
   /** Sites (sites.ts fillSite) where a form is filled as soon as it opens. */
   autoFillSites: string[];
@@ -87,7 +85,7 @@ export interface Prefs {
   /** Keep a copy of the answers on each form they send. */
   saveSent: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { industries: [], dailyAlert: true, rememberAnswers: true, autoFillSites: [], attachResume: 'made', saveSent: true };
+export const DEFAULT_PREFS: Prefs = { rememberAnswers: true, autoFillSites: [], attachResume: 'made', saveSent: true };
 
 export interface ResumeResult {
   ok: boolean;
@@ -97,8 +95,7 @@ export interface ResumeResult {
   builtAt: string;
 }
 
-export const APPLICATION_STATUSES = ['applied', 'response', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type ApplicationStatus = 'applied' | 'response' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
 
 export interface Application {
   jobId: string;
@@ -123,11 +120,27 @@ export async function deleteAllData(kv: KV): Promise<void> {
 export async function getPrefs(kv: KV): Promise<Prefs> {
   return { ...DEFAULT_PREFS, ...((await kv.get<Partial<Prefs>>(KEYS.prefs)) ?? {}) };
 }
-export async function setPrefs(kv: KV, patch: Partial<Prefs>): Promise<Prefs> {
-  const next = { ...(await getPrefs(kv)), ...patch };
-  await kv.set(KEYS.prefs, next);
+let last: Promise<unknown> = Promise.resolve();
+/**
+ * One read-and-save at a time, across the background and the extension's pages, or two at once would each save without
+ * the other. Never call it from inside itself.
+ */
+export function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+  const next = last.then(() => (navigator.locks ? navigator.locks.request('applypilot-saved', change) : change())) as Promise<T>;
+  last = next.catch(() => undefined);
   return next;
 }
+
+const changePrefs = (kv: KV, patch: (now: Prefs) => Partial<Prefs>): Promise<Prefs> =>
+  oneAtATime(async () => {
+    const now = await getPrefs(kv);
+    const next = { ...now, ...patch(now) };
+    await kv.set(KEYS.prefs, next);
+    return next;
+  });
+export const setPrefs = (kv: KV, patch: Partial<Prefs>): Promise<Prefs> => changePrefs(kv, () => patch);
+/** Whether forms on this site fill as soon as they open. */
+export const setAutoFill = (kv: KV, site: string, on: boolean): Promise<Prefs> => changePrefs(kv, (p) => ({ autoFillSites: [...p.autoFillSites.filter((s) => s !== site), ...(on ? [site] : [])] }));
 
 export async function getJobs(kv: KV): Promise<Record<string, StoredJob>> {
   return (await kv.get<Record<string, StoredJob>>(KEYS.jobs)) ?? {};

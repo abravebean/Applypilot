@@ -1,4 +1,5 @@
 import { linesNotDenied } from '@applypilot/core/discovery/scam-signs.ts';
+import { decoded } from './seeds.ts';
 import type { Posting, Seed } from './types.ts';
 
 /**
@@ -69,7 +70,7 @@ export function looksUnpaid(title: string, description: string): boolean {
 const WARNING = /\b(never|not|n['’]t|no\s+one|nor|fraud(ulent)?|scam(s|mers)?|phishing|beware|impersonat\w*|be\s+aware|caution)\b/i;
 
 const host = (u: URL) => u.hostname.toLowerCase();
-const firstSegment = (u: URL) => decodeURIComponent(u.pathname.split('/')[1] ?? '').toLowerCase();
+const firstSegment = (u: URL) => decoded(u.pathname.split('/')[1] ?? '').toLowerCase();
 
 /**
  * The link a job seeker opens: the company's own posting on its job system, so the application goes

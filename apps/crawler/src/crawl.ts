@@ -566,7 +566,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       `${report.boardsFailed} failed, ${report.boardsGone} gone, ${report.boardsBlockedByRobots} blocked by robots.txt, ` +
       `${report.boardsNotReached} not reached (kept for next run), ${report.boardsBackedOff} backed off, ${report.boardsTruncated} capped; ${report.requests} requests in ${Math.round(report.elapsedMs / 1000)}s`,
   );
-  for (const [ats, c] of Object.entries(report.bySource).sort()) {
+  for (const [ats, c] of Object.entries(report.bySource).sort(([a], [b]) => a.localeCompare(b))) {
     log(`  source ${ats}: read ${c.read}/${c.planned}, not reached ${c.notReached}, gone ${c.gone}, failed ${c.failed}, blocked by robots.txt ${c.blockedByRobots}${c.pagesRead === undefined ? '' : `; job pages read ${c.pagesRead}, still waiting ${c.pagesWaiting}`}${c.formsRead === undefined ? '' : `; forms read ${c.formsRead}, still waiting ${c.formsWaiting}`}`);
   }
   log(`  time: ${Math.round(report.elapsedMs / 60_000)} of ${Math.round(opts.budgetMs / 60_000)} minutes used`);

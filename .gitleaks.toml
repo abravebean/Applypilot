@@ -1,0 +1,11 @@
+title = "ApplyPilot secret scan (.github/workflows/check.yml)"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public on purpose: the extension's public key, and checksums of downloaded models"
+condition = "AND"
+paths = ['''^apps/extension/static/manifest\.json$''', '''^apps/web/scripts/fetch-nli\.py$''']
+regexTarget = "line"
+regexes = ['''"key": "MII''', '''[0-9a-f]{64}''']
