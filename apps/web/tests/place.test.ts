@@ -1,9 +1,37 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, withoutPlace, withState } from '../src/place.ts';
+import { cityKey, milesBetween, readCities, type CityFile } from '../src/near.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, withoutPlace, withState } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
   ['Austin, TX', ['Austin, TX']],
+  // Townships, bases, neighborhoods, counties and stores named after a side of town.
+  ['Bay Area, CA', ['Bay Area, CA']],
+  ['Orange County, California, United States', ['Orange County, CA']],
+  ['Town and Country, MO', ['Town and Country, MO']],
+  ['Offutt AFB, NE', ['Offutt AFB, NE']],
+  ['Moon Twp, PA', ['Moon Township, PA']],
+  ['S. Plainfield, NJ', ['South Plainfield, NJ']],
+  ['Mt Olive, NJ', ['Mount Olive, NJ']],
+  ['South Austin, TX', ['Austin, TX']],
+  ['Columbia South, TN', ['Columbia, TN']],
+  ['San Mateo On-site, CA', ['San Mateo, CA']],
+  ['Lubbock #5 (2602 50th St. Suite 300), TX', ['Lubbock, TX']],
+  ['US California (Redwood City) - Office, CA', ['Redwood City, CA']],
+  ['SanJose, CA', ['San Jose, CA']],
+  ['LA, CA', ['Los Angeles, CA']],
+  ['SeaTac, WA', ['SeaTac, WA']],
+  ['SOUTH ABINGTON TWP, PA', ['South Abington Township, PA']],
+  ['Upper East Side, New York, United States', ['New York, NY']],
+  ['newyork, New York', ['New York, NY']],
+  ['Raleigh-Durham, NC', ['Raleigh, NC']],
+  ['DFW, TX', ['DFW, TX']],
+  // Real towns of their own, whose names start or end the same way.
+  ['South Bend, IN', ['South Bend, IN']],
+  ['North Little Rock, AR', ['North Little Rock, AR']],
+  ['West New York, NJ', ['West New York, NJ']],
+  ['East Hartford, CT', ['East Hartford, CT']],
   ['San Francisco, California, United States', ['San Francisco, CA']],
   ['Sunnyvale, California USA', ['Sunnyvale, CA']],
   ['Houston, Texas, United States of America', ['Houston, TX']],
@@ -174,6 +202,8 @@ describe('a posting that names another town than its board', () => {
     ['Internship - Raleigh, NC', '', ['Samet Raleigh, North Carolina, United States'], ['Raleigh, NC']],
     ['Pest Control Technician - Wilkes Barre, PA', '', ['Wilkes-Barre, PA'], ['Wilkes-Barre, PA']],
     ['Veterinarian - Brick, NJ', '', ['Brick Township, NJ'], ['Brick Township, NJ']],
+    ['Nurse - Polk County, FL', '', ['Lakeland, FL'], ['Lakeland, FL']],
+    ['Nurse - Polk County, FL', '', ['Miami, FL'], ['Polk County, FL', 'Miami, FL']],
     // The board is right, or the title names several places or somewhere to move to.
     ['Director of IT - Schaumburg (IL)', 'Location: Oakland, CA', ['Schaumburg, IL'], ['Schaumburg, IL']],
     ['Sales Director - Relocate to Charlottesville, VA!', '', ['Washington, DC'], ['Washington, DC']],
@@ -182,4 +212,28 @@ describe('a posting that names another town than its board', () => {
     ['Merchandiser - Washington, DC Metro', '', ['Laurel, MD'], ['Laurel, MD']],
     ['Nurse', 'Location: Naperville, IL', ['Chicago, IL'], ['Chicago, IL']],
   ])('%s', (title, text, listed, want) => expect(asPosted(listed, title, text)).toEqual(want));
+});
+
+describe('a town spelled wrong', () => {
+  it.each([['Charlottee, NC', 'Charlotte, NC'], ['Pheonix, AZ', 'Phoenix, AZ'], ['Pittsburg, PA', 'Pittsburgh, PA'], ['San Deigo, CA', 'San Diego, CA'], ['Turner Falls, MA', 'Turners Falls, MA'], ['Croton on Husdon, NY', 'Croton on Hudson, NY']])('"%s" is %s', (said, town) => {
+    expect(respelled(said)).toBe(town);
+  });
+  it('keeps a real town, and a name that is a town somewhere else', () => {
+    for (const place of ['Pittsburg, CA', 'Pittsburg, KS', 'Boston, CT', 'Clifton, ME', 'Clinton, ID', 'Austin, TX', 'Bay Area, CA', 'Remote, TX', 'Various, CA']) expect(respelled(place), place).toBeUndefined();
+  });
+  it('leaves two likely towns alone', () => {
+    expect(respelled('Springfeld, XX')).toBeUndefined();
+  });
+});
+
+describe('places that are no town of their own (data/more-places.json)', () => {
+  const file = (name: string) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8')) as CityFile;
+  const [more, cities] = [file('more-places'), readCities(file('us-cities'))];
+  it('are all in us-cities.json, at the town beside them', () => {
+    const wrong = Object.entries(more).flatMap(([state, places]) => places.split(';').map((p) => p.split('=') as [string, string]).filter(([name, beside]) => {
+      const [here, there] = [cities.get(`${name}, ${state}`), cities.get(`${beside}, ${state}`)];
+      return !here || !there || cityKey(name) !== name || milesBetween(here, there) > 0.1;
+    }).map(([name]) => `${name}, ${state}`));
+    expect(wrong).toEqual([]);
+  });
 });

@@ -12,17 +12,21 @@ const CITIES = readCities(JSON.parse(readFileSync(new URL('../data/us-cities.jso
 const CODE = new Map(Object.entries(STATE_NAMES).flatMap(([code, name]) => [[code.toLowerCase(), code], [name.toLowerCase(), code]] as Array<[string, string]>));
 
 /** Names people use for a city that the list has under another. */
-const ALIAS: Record<string, string> = { nyc: 'New York, NY', manhattan: 'New York, NY', 'new york city': 'New York, NY', 'the bronx': 'Bronx, NY', 'washington dc': 'Washington, DC', 'washington d c': 'Washington, DC' };
+const ALIAS: Record<string, string> = { nyc: 'New York, NY', newyork: 'New York, NY', manhattan: 'New York, NY', 'new york city': 'New York, NY', 'the bronx': 'Bronx, NY', 'washington dc': 'Washington, DC', 'washington d c': 'Washington, DC' };
 /** Never a city, though a small town may have the name (Remote, OR; Home, KS; United, PA). */
 const NOT_CITY = /\b(?:remote|hybrid|on-?site|in-?office|home|virtual|anywhere|nationwide|statewide|various|locations?|office|headquarters|hq|all|united|states|usa?|region|area|county|state|north|south|east|west|central|northern|southern|eastern|western)$|\bremote\b|^(?:all|any|greater)\b/i;
 
 /** One spelling: "AUSTIN" and "Austin", "Saint Louis" and "St. Louis", "New York City" and "New York". */
+const SHORT_NAMES = new Map([['la, CA', 'Los Angeles, CA'], ['okc, OK', 'Oklahoma City, OK'], ['philly, PA', 'Philadelphia, PA']]);
 function spelled(city: string, state: string): string {
-  const alias = state === 'NY' ? ALIAS[cityKey(city)] : state === 'CA' && /^sf$/i.test(city) ? 'San Francisco, CA' : undefined;
+  const alias = state === 'NY' ? ALIAS[cityKey(city)] : state === 'CA' && /^sf$/i.test(city) ? 'San Francisco, CA' : SHORT_NAMES.get(`${cityKey(city)}, ${state}`);
   if (alias) return alias;
+  if (state === 'NY' && MORE.get(`${cityKey(city)}, NY`) === 'new york') return 'New York, NY'; // Upper East Side
   let c = city.replace(/\s+/g, ' ').trim();
+  c = c.replace(/^(\p{Lu}\p{Ll}{2,})(\p{Lu}\p{Ll}+)$/u, (all, a: string, b: string) => (/^(?:Mac|Sea)$/.test(a) || !CITIES.has(`${cityKey(`${a} ${b}`)}, ${state}`) ? all : `${a} ${b}`)); // SanJose
+  if (/^[A-Z]{3,5}$/.test(c) && MORE.has(`${c.toLowerCase()}, ${state}`)) return `${c}, ${state}`; // DFW
   if (c === c.toUpperCase() || c === c.toLowerCase()) c = c.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
-  c = c.replace(/^Mc([a-z])/, (_, l: string) => `Mc${l.toUpperCase()}`).replace(/^(?:Saint|St\.?) (?=[A-Z])/, 'St. ').replace(/^Ft\.? /, 'Fort ').replace(/^Mt\.? /, 'Mount ');
+  c = c.replace(/^Mc([a-z])/, (_, l: string) => `Mc${l.toUpperCase()}`).replace(/^(?:Saint|St\.?) (?=[A-Z])/, 'St. ').replace(/^Ft\.? /, 'Fort ').replace(/^Mt\.? /, 'Mount ').replace(/ Afb$/, ' AFB');
   return `${c}, ${state}`;
 }
 
@@ -40,9 +44,75 @@ function memoOf<V>(fn: (k: string) => V): (k: string) => V {
     return seen.get(k)!;
   };
 }
-export const known = (city: string, state: string) => (!NOT_CITY.test(city) || /^key west$/i.test(city)) && spotOf(CITIES, `${city}, ${state}`) !== undefined;
+/** Townships, bases, neighborhoods and counties a job names as its town, at the town beside them. They are in us-cities.json too. */
+const MORE = new Map<string, string>(Object.entries(JSON.parse(readFileSync(new URL('../data/more-places.json', import.meta.url), 'utf8')) as CityFile).flatMap(([state, places]) => places.split(';').map((p) => { const [name, beside] = p.split('='); return [`${name}, ${state}`, beside!] as const; })));
+/** Towns whose name looks like no town's. */
+const TOWNS_AFTER_ALL = new Set(['key west, FL', 'mountain home, AR', 'mountain home, ID', 'mountain home, TX', 'mountain home, NC', 'north east, MD', 'north east, PA', 'sun city west, AZ', 'george west, TX', 'pueblo west, CO', 'sweet home, OR', 'farr west, UT', 'viera east, FL', 'central, LA', 'rotonda west, FL', 'town and country, MO']);
+export const known = (city: string, state: string): boolean => {
+  const key = `${cityKey(city)}, ${state}`;
+  return MORE.has(key) || ((!NOT_CITY.test(city) || TOWNS_AFTER_ALL.has(key)) && spotOf(CITIES, `${city}, ${state}`) !== undefined);
+};
+
+const SHORT: Array<[RegExp, string]> = [
+  [/^N(?:o)?\.? (?=\p{Lu})/u, 'North '], [/^S(?:o)?\.? (?=\p{Lu})/u, 'South '], [/^E\.? (?=\p{Lu})/u, 'East '], [/^W\.? (?=\p{Lu})/u, 'West '], [/^Pt\.? (?=\p{Lu})/u, 'Port '],
+  [/ T(?:wp|WP)\.?$/, ' Township'], [/ Hts\.?$/, ' Heights'], [/ Bch\.?$/, ' Beach'], [/ Vlg\.?$/, ' Village'], [/^(St|Ft|Mt)\.(?=\p{Lu})/u, '$1. '],
+];
+/** Many townships share a name, often far from the town of that name in the same state. */
+const TWO_OF_THEM = /^(?:washington|franklin|hanover|union|clinton|jackson|springfield|robinson|covington|fairfield|lawrence|liberty|hamilton|mansfield|monroe|greenwich|chester|chesterfield|oakland|waterford|oxford|harrison|perry|salem|lincoln|marion|center|green|berlin|middletown|wayne|warren|madison|jefferson|concord|plain|richland) township$/;
+/**
+ * The town a longer name is a part of: "South Austin", "Columbia South", "Kansas City Metro", "Boston Hub", "Lubbock #5 (2602 50th St.)",
+ * "Moon Twp". Undefined when it is no town we know.
+ */
+function townWithin(name: string, state: string): string | undefined {
+  let at = name.replace(/\s*#\s?\d.*$/, '');
+  for (const [short, long] of SHORT) at = at.replace(short, long);
+  const said = (town: string) => (name === name.toUpperCase() ? town.toLowerCase() : town);
+  if (at !== name && known(at, state)) return said(at);
+  if (TWO_OF_THEM.test(cityKey(at))) return undefined;
+  const bare = at
+    .replace(/^(?:Downtown|Uptown|Midtown|Central|Metro|Greater|(?:North|South)(?:ern|east|west|eastern|western)?|East(?:ern)?|West(?:ern)?) (?=\p{Lu})/u, '')
+    .replace(/ (?:(?:Charter )?Township|Boro(?:ugh)?|Village|Metro|Hub|On-?site|Downtown|Midtown|North|South|East|West)$/i, '');
+  return bare !== at && bare.length > 3 && known(bare, state) ? said(bare) : undefined;
+}
+
+/** One letter too many, missing, wrong or swapped with the next. */
+function oneOff(a: string, b: string): 'spelled' | 'other' | null {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1)) return 'spelled';
+  if (a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))) return 'other';
+  return null;
+}
+const TOWNS_OF = new Map<string, string[]>();
+const ALL_TOWNS = new Set<string>();
+for (const place of CITIES.keys()) {
+  const [name, state] = [place.slice(0, -4), place.slice(-2)];
+  TOWNS_OF.set(state, [...(TOWNS_OF.get(state) ?? []), name]);
+  ALL_TOWNS.add(name);
+}
+/** "Charlottee, NC" and "Pheonix, AZ": the one town of that state a letter away, unless the name is a town's somewhere else and only one letter differs. */
+export const respelled = memoOf((place: string): string | undefined => {
+  const [, town, state] = /^(.+), ([A-Z]{2})$/.exec(place) ?? [];
+  const key = town && cityKey(town);
+  if (!key || !state || key.length < 6 || /\d/.test(key) || NOT_CITY.test(town) || known(town, state) || townWithin(town, state)) return undefined;
+  const near = (TOWNS_OF.get(state) ?? []).filter((t) => t[0] === key[0] && Math.abs(t.length - key.length) < 2 && !MORE.has(`${t}, ${state}`)).flatMap((t) => { const how = oneOff(key, t); return how ? [[t, how] as const] : []; });
+  // "de witt" and "dewitt" are one town in two spacings: the spaced one comes first in the list.
+  const names = near.filter((n, i) => near.findIndex((o) => o[0].replace(/ /g, '') === n[0].replace(/ /g, '')) === i);
+  if (names.length !== 1 || (names[0]![1] === 'other' && ALL_TOWNS.has(key))) return undefined;
+  return spelled(names[0]![0], state).replace(/ (Of|On|The|Du|Upon) /g, (w) => w.toLowerCase());
+});
+
+/** "Orange County, CA", "SF Bay Area, California", "Town and Country, MO": known before "Area", "County" and "and" are taken for no part of a name. */
+function asItStands(text: string): string | undefined {
+  const [, name, end] = /^([^,()]+),\s*([^,]+?)(?:,\s*(?:USA?|United States(?: of America)?))?$/.exec(text.trim()) ?? [];
+  const state = end && CODE.get(end.trim().toLowerCase());
+  const key = state && `${cityKey(name!)}, ${state}`;
+  return key && (MORE.has(key) || TOWNS_AFTER_ALL.has(key)) ? spelled(name!.trim(), state) : undefined;
+}
 
 function placesInPart(part: string): string[] {
+  const whole = asItStands(part);
+  if (whole) return [whole];
   const text = part
     .replace(/\((?:[^)]*)\)/g, ' ')
     .replace(/\bD\.\s?C\.?/g, 'DC')
@@ -92,6 +162,11 @@ function placesInPart(part: string): string[] {
     if (CODE.has(city.toLowerCase()) && !(state === 'NY' && /^new york$/i.test(city))) continue;
     if (known(city, state)) return [spelled(city, state)];
   }
+  // "US California (Redwood City) - Office, CA"
+  const inside = [...part.matchAll(/\(([\p{Lu}][^(),]{2,30})\)/gu)].map((m) => m[1]!).find((c) => known(c, state));
+  if (inside) return [spelled(inside, state)];
+  const within = bits[0] && townWithin(bits[0], state);
+  if (within) return [spelled(within, state)];
   if (/\barea\b/i.test(part)) return [];
   // A place the list doesn't have, plainly written: "Research Triangle Park, NC", but not "West Texas, TX".
   const plain = /^([A-Za-z .'’-]{2,40}?),\s*([A-Za-z ]+?)(?:,|$)/.exec(text);
@@ -108,7 +183,8 @@ export function citiesIn(location: string): string[] {
   let found = READ.get(location);
   if (!found) {
     const read = (text: string) => [...new Set(text.split(/[;|•]|\s\/\s|\s(?:or|and|&)\s/).flatMap(placesInPart))];
-    found = read(location);
+    const whole = asItStands(location);
+    found = whole ? [whole] : read(location);
     // The city may be only in brackets: "Hybrid (Burbank, CA)".
     if (!found.length) found = read([...location.matchAll(/\(([^()]+, ?[A-Z]{2})\)/g)].map((m) => m[1]).join(';'));
     READ.set(location, found);
@@ -315,6 +391,9 @@ export function asPosted(listed: string[], title: string, text: string): string[
   const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(m[1]!)));
   const told = named.length === 1 ? named[0]! : new Set(lines).size === 1 && listed.length === 1 ? lines[0]! : '';
   if (!told || towns.has(told)) return listed;
+  // "Polk County, FL" says less than the board's Lakeland, and "Tysons Corner, VA" is next to its Vienna.
+  const spot = MORE.has(`${cityKey(told.slice(0, -4))}, ${told.slice(-2)}`) && spotOf(CITIES, told);
+  if (spot && [...towns].some((c) => { const at = spotOf(CITIES, c); return at && milesBetween(at, spot) < 60; })) return listed;
   // "Wilkes Barre" and "Wilkes-Barre", "Brick" and "Brick Township": the board's own spelling stands.
   const [name, state] = [nameOf(told), told.slice(-2)];
   if ([...towns].some((c) => c.slice(-2) === state && (nameOf(c).startsWith(name) || (nameOf(c).includes(name) && known(c.split(',')[0]!, state))))) return listed;

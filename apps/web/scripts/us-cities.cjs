@@ -29,6 +29,10 @@ const middle = (list) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)]
     byZip.set(key, [...(byZip.get(key) ?? []), z]);
   }
   for (const [key, list] of byZip) found.set(key, { lat: middle(list.map((z) => z.latitude)), lon: middle(list.map((z) => z.longitude)) });
+  // Townships, bases, neighborhoods and counties people name as a job's town, at the town beside them (data/more-places.json).
+  for (const [state, places] of Object.entries(require('../data/more-places.json'))) {
+    for (const [name, beside] of places.split(';').map((p) => p.split('='))) if (!found.has(`${state}|${name}`)) found.set(`${state}|${name}`, found.get(`${state}|${beside}`));
+  }
   const out = {};
   for (const [key, c] of [...found].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const [state, name] = key.split('|');

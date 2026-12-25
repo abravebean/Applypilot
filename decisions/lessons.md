@@ -5,3 +5,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 
 - Two changes made at the same time both edited one long file and conflicted. New notes get a file of their own. (#312)
 - An older run published over a newer one. Only the newest run may publish. (#312)
+- 1,000 jobs hid the years they ask for: the reader wanted the word "experience". Let the heading above a line say what it means, and compare old and new on every job of the crawl. (#323)

@@ -252,7 +252,16 @@ const REST_RULES: Array<[Field, RegExp]> = [
   ['healthcare', /\b(?:release of information|mobile crisis|supported living|mstc)\b/i],
   ['finance', /\b(?:foreclosure|cash posting)\b/i],
   ['trades', /\b(?:package handlers?|swine|lot support|(?:steel|iron|metal|building|scaffold|crane|tent|precast) erectors?|(?:coil|motor|armature) winders?|(?:seed|egg|grain|bird) handlers?|dive (?:supervisor|tender)|clean-?up crew|grounds ?keeping crew)\b/i],
-  ['healthcare', /\baba (?:fieldwork|mentee)\b/i],
+  ['healthcare', /\baba (?:fieldwork|mentee|(?:mid[- ]level )?supervisor)\b/i],
+  ['healthcare', /\b(?:med ?techs?|neurosurgeons?|neonatolog\w+|orthoptists?|aesthetic injector|advanced? practice provider|efda|qidp|intellectual disabilities professional|residential specialist|crisis (?:worker|advocate)|forensic interviewer|huc|milieu specialist)\b/i],
+  ['trades', /\b(?:trash|garbage|refuse|recycling) collectors?\b|\bcollection attendant\b|\bsewer\b(?! authority)|\bsnow ?makers?\b|\btankerm[ae]n\b|\b(?:ranch|farm|barn|stable) (?:hand|worker|staff|manager|help)s?\b|\bmaterial processor\b|\bbatch ?maker\b|\bbaggage handler\b|^general worker\b|^craftsm[ae]n\b|\bbuilding service worker\b|^evs\b|\bevs (?:supervisor|manager|ambassador)\b/i],
+  ['hospitality', /\b(?:butler(?! county|,)|sandwich maker|wait ?staff|(?:bell ?stand|beach|pantry|count team|play center) attendant|carry ?out|linen runner|spa (?:specialist|supervisor)|(?:cheese|wine|sporting goods|counter|fitness center|alterations|store returns) associate|(?:starbucks|boutique) manager|gerente de tienda|^floor staff|outside service (?:personnel|staff)|f (?:and|&) b supervisor|wine director|stockroom supervisor)\b/i],
+  ['education', /\b(?:montessori guide|secondary principal|resident advisor|resident director|preschool program)\b/i],
+  ['operations', /\b(?:(?:apartment|resident|building|association|park) manager|building supervisor|occupancy specialist|housing choice voucher)\b/i],
+  ['finance', /\b(?:(?:personal|business|phone) banking|banking relationship|loss mitigation|collection management officer|casualty general adj)\b/i],
+  ['security', /\b(?:bike officer|control room officer|animal services officer|juvenile (?:supervision|tracking|detention))\b/i],
+  ['marketing', /\b(?:(?:group )?copy supervisor|street team|showrunner|story desk|communications? manager|pr vice president|vice president,? pr)\b/i],
+  ['admin', /\b(?:clerical specialist|mail ?room associate|welcome desk|order taker|title processor)\b/i],
   ['healthcare', /\b(victim (services )?advocate|(family|parent) peer|aac specialist|augmentative|therapeutic specialist)\b/i],
   ['security', /\b(animal control|park ranger|probation)\b/i],
   ['engineering', /\b((architecture|survey|public works|land development|land\/site development|site development|materials) (intern(ship)?|co-?op|new grad)|intern\W+(architecture|materials)|architecture \(mid|(?<!(?:program|and) )controls specialist)\b/i],
@@ -314,6 +323,19 @@ export function coreRole(title: string): string {
 }
 
 /** Asked of the whole title before the role alone: here what follows the comma, dash or bracket says what the job is. */
+/** "Central Sterile Technician", "Flat Rate Automotive Tech": what the technician works on, up to three words before. */
+const technicianOf = (words: string, unless = ''): RegExp =>
+  new RegExp(String.raw`^(?!.*\b(?:engineer(?:ing)?|sales|software|manager|instructor|teacher|recruiter${unless})\b).*\b(?:${words})(?: (?!technician|tech\b)[\w/&-]+){0,3} tech(?:nician|nologist)?s?\b`, 'i');
+/** "Technician" alone is taken for engineering: read from the 1,900 kinds of technician filed there (decisions/327). */
+const TECHNICIANS: Array<[Field, RegExp]> = [
+  ['healthcare', technicianOf(String.raw`hospital services|rehab(?:ilitation)?|treatment support|residential treatment|central sterile|steriliz(?:e|ation)|emergency care|ob|alcohol (?:and|&) drug|recovery support|client care|echo(?:cardio\w*)?|cardiac|gi|endoscop\w+|critical care|donor center|community living|vascular|health information|cytoprep\w*|grossing|histo\w*|ihc|central processing|nutrition|developmental disabilit\w+|tomography`)],
+  ['trades', technicianOf(String.raw`ase certified|light duty|flat rate|auto ?body|airbrush|recon(?:ditioning)?|detail(?:er|ing)?|state inspection|alignment|automotive|motorcycle|retread|hydro-?blast(?:ing)?|powder coat(?:ing)?|bicycle|mosquito|leak detection|water damage|demolition|hardscape|horticultur\w+|inventory|logistics|shipping|receiving|extrusion|(?:injection|blow) molding|mold|finishing|machine(?! learning| vision)|boiler|chiller|gutter|home services|hvac(?:/r)?|plumbing|water heater|sow|swine|hog|livestock|greenhouse|compactor|porta john|slitter|structured cabling|alarm|reefer|forklift|ipm|industrial electrical|grounds|supply|wire harness|wiring|turnover|packout|slot|arcade|floor ?care|marine|trailer|diesel`, String.raw`|pharmac\w*|surg\w+|lab\w*|medical|clinic\w*|dental|veterinary|sterile|data`)],
+  ['it', technicianOf(String.raw`it(?: services)?|pc|deskside|technology support|network operations|telecom\w*|broadband|data center`)],
+  ['science', technicianOf(String.raw`biorepository|sample management|wildlife|aquaculture|fish(?:eries)?`)],
+  ['education', technicianOf('library')],
+  ['admin', technicianOf('administrative|(?:electronic )?document(?: control)?|mail')],
+  ['people', technicianOf('human resources?')],
+];
 const WHOLE_TITLE: Array<[Field, RegExp]> = [
   // Found by reading everyday searches.
   ['healthcare', /\borthodontic (?:assistant|aide|tech\w*)\b/i],
@@ -454,6 +476,10 @@ const SHORT_FORM = /\b(?:mgr|asst|supv|proc)\b|\p{Ll}\d/iu;
 const inFull = (title: string): string => (SHORT_FORM.test(title) ? LONG_FORM.reduce((t, [re, to]) => t.replace(re, to), title) : title);
 
 export function fieldOf(raw: string): Field {
+  const field = fieldRead(raw);
+  return field === 'engineering' || field === 'other' ? (TECHNICIANS.find(([, re]) => re.test(raw))?.[0] ?? field) : field;
+}
+function fieldRead(raw: string): Field {
   const asWritten = inFull(raw);
   // "Sales Associate Bethesda MD", "Shift Lead - Frederick, MD": Maryland, unless something else speaks of medicine.
   const title = /\bMD\b/.test(asWritten) && !MEDICAL.test(asWritten) ? asWritten.replace(/[\s,/(-]*\bMD\b\)?/g, ' ').trim() || asWritten : asWritten;

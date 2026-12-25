@@ -7,6 +7,13 @@ const many = (location: string, n = 5) => Array.from({ length: n }, () => job(lo
 /** What the last job's place becomes. */
 const last = (...jobs: ReturnType<typeof job>[]) => homeStates(jobs).at(-1)!.locations;
 
+it('mends a town spelled wrong, and nothing else', () => {
+  expect(mended('Charlottee, NC')).toBe('Charlotte, NC');
+  expect(mended('Pheonix, Arizona, United States')).toBe('Phoenix, Arizona, United States');
+  expect(mended('Ideal Dental Waxahachie, TX')).toBe('Waxahachie, TX');
+  for (const kept of ['Pittsburg, CA', 'Boston, CT', 'Austin, TX', 'London, United Kingdom', 'Toronto, ON', 'Various, CA', 'Monterey, Mexico']) expect(mended(kept)).toBe(kept);
+});
+
 describe('a job whose posting leaves its state out', () => {
   it('is in the only state of its employer that has the town', () => {
     expect(last(...many('Lancaster, PA', 3), job('Mifflintown'))).toEqual(['Mifflintown, PA']);

@@ -24,6 +24,11 @@ export function readCities(file: CityFile): Map<string, Spot> {
       spots.set(`${name}, ${state}`, [Number(lat) / 100, Number(lon) / 100]);
     }
   }
+  // "LaVista", "SanJose", "Offutt AFB" (listed as "offutt a f b"): the same letters, spaced another way.
+  for (const [name, spot] of [...spots]) {
+    const joined = `${name.slice(0, -4).replace(/ /g, '')}${name.slice(-4)}`;
+    if (!spots.has(joined)) spots.set(joined, spot);
+  }
   return spots;
 }
 
@@ -33,7 +38,7 @@ export function spotOf(spots: ReadonlyMap<string, Spot>, place: string): Spot | 
   if (!m) return undefined;
   const name = cityKey(m[1]!);
   // "New York City, NY" is listed as New York, and "Park City, UT" under its full name.
-  return spots.get(`${name}, ${m[2]}`) ?? spots.get(`${name.replace(/ city$/, '')}, ${m[2]}`);
+  return spots.get(`${name}, ${m[2]}`) ?? spots.get(`${name.replace(/ city$/, '')}, ${m[2]}`) ?? spots.get(`${name.replace(/ /g, '')}, ${m[2]}`);
 }
 
 const RAD = Math.PI / 180;
