@@ -49,10 +49,28 @@ export interface Watched {
   clean: () => Promise<void>;
 }
 
+/** Takes away what Safari got only in iOS 16.4: "(?<!…)" in patterns, and unpacking files (and some newer things). `UI_OLD=1` does so for every page of the suite. */
+export const makeOld = (to: Page | BrowserContext) =>
+  to.addInitScript(() => {
+    const Real = RegExp;
+    const Old = function (p?: string | RegExp, f?: string) {
+      if (typeof p === 'string' && /\(\?<[=!]/.test(p)) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
+      return new Real(p as string, f);
+    };
+    Old.prototype = Real.prototype;
+    Object.setPrototypeOf(Old, Real);
+    Object.assign(window, { RegExp: Old, DecompressionStream: undefined });
+    // From Safari 18.4, 18 and 17.4: the PDF reader wants them.
+    const steps = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+    for (const k of Object.getOwnPropertyNames(steps)) if (k !== 'constructor') delete steps[k];
+    for (const [from, k] of [[window, 'Iterator'], [URL, 'parse'], [ArrayBuffer.prototype, 'transferToFixedLength']] as const) delete (from as unknown as Record<string, unknown>)[k];
+  });
+
 /** Opens a page in a fresh context (empty storage). `manualDialogs` leaves confirm/alert for the test to answer. */
 export async function open(browser: Browser, path = '/', size: keyof typeof VIEWPORTS = 'desktop', opts: { manualDialogs?: boolean; openFilters?: boolean } = {}): Promise<Watched> {
   const context = await browser.newContext({ ...VIEWPORTS[size], acceptDownloads: true });
   contexts.add(context);
+  if (process.env.UI_OLD) await makeOld(context);
   const page = await context.newPage();
   const errors: string[] = [];
   const requests: string[] = [];

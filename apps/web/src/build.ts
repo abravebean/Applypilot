@@ -341,6 +341,8 @@ await esbuild({
   legalComments: 'none',
   logLevel: 'warning',
 });
+// One plain file too, for browsers from before 2023 only (`oldNow` below).
+await esbuild({ entryPoints: { old: join(here, 'client/old.ts') }, outdir: join(out, 'assets'), bundle: true, format: 'iife', platform: 'browser', target: ['safari15'], minify: true, legalComments: 'none', logLevel: 'warning' });
 /** Every file a page's script starts with, by its name: the browser would otherwise learn of them only once the first has arrived. */
 const startsWith = new Map<string, string[]>();
 for (const [file, made] of Object.entries(scripts.metafile.outputs)) {
@@ -385,8 +387,13 @@ const shareTags = (name: keyof typeof SHARE_IMAGES) => {
 const shareCache = new Map<string, string>();
 const shareImage = (name: keyof typeof SHARE_IMAGES) => shareCache.get(name) ?? shareCache.set(name, shareTags(name)).get(name)!;
 
-/** Marks a browser that can't run the site's scripts (Safari before iOS 16.4: no "(?<!…)" in patterns, nothing to unpack a job with), so the page can say so. */
-const OLD_NOW = `try{new RegExp('(?<!a)b');if(!window.DecompressionStream)throw 0}catch(e){document.documentElement.className+=' old'}`;
+/**
+ * A browser that can't run the site's scripts as they are (Safari before iOS 16.4: no "(?<!…)" in patterns, nothing to unpack
+ * a job with) is marked, so the page says it is too old. Then, if it is from iOS 15.4 or newer, it alone gets client/old.ts,
+ * which adds what is missing and takes the mark off. Not on the phone Fill pages: the bookmark runs on employers' pages, without that file.
+ */
+const oldNow = (help: boolean) =>
+  `try{new RegExp('(?<!a)b');if(!window.DecompressionStream)throw 0}catch(e){document.documentElement.className+=' old'${help ? `;if([].at&&Object.hasOwn)document.write('<script src="${BASE}assets/old.js?v=${BUILD_ID}"><\\/script>')` : ''}}`;
 
 function page(opts: { /** What a shared link says and shows, where the page's own title is only a stand-in. */ share?: { title: string; description: string }; image?: keyof typeof SHARE_IMAGES; title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es'; bodyClass?: string; start?: string }): string {
   // Google's sign-in origins are allowed only on the page that offers it, and only when it's configured.
@@ -395,8 +402,8 @@ function page(opts: { /** What a shared link says and shows, where the page's ow
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
 <html lang="${opts.lang ?? 'en'}" data-v="${DATA_V}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${g ? ' https://accounts.google.com/gsi/client' : ''}${opts.path === '/phone/try/' ? " 'unsafe-inline'" : sha(THEME_NOW) + sha(OLD_NOW)}${opts.path === '/' ? sha(HOME_NOW) : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
-<meta name="referrer" content="strict-origin-when-cross-origin"><script>${THEME_NOW}</script><script>${OLD_NOW}</script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${g ? ' https://accounts.google.com/gsi/client' : ''}${opts.path === '/phone/try/' ? " 'unsafe-inline'" : sha(THEME_NOW) + sha(oldNow(!opts.path.startsWith('/phone/')))}${opts.path === '/' ? sha(HOME_NOW) : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
+<meta name="referrer" content="strict-origin-when-cross-origin"><script>${THEME_NOW}</script><script>${oldNow(!opts.path.startsWith('/phone/'))}</script>
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 ${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="${NAME}"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.share?.title ?? opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.share?.description ?? opts.description)}">${opts.lang === 'es' ? '<meta property="og:locale" content="es_US">' : ''}${SITE_URL ? shareImage(opts.image ?? 'share') : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${['assets/theme.js', ...(opts.scripts ?? [])].flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}

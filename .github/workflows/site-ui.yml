@@ -23,6 +23,10 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        old: ['']
+        # The same suite once more in Chromium without what Safari got only in iOS 16.4 (apps/web/src/client/old.ts fills in).
+        include:
+          - { browser: chromium, old: '1' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,12 +73,13 @@ jobs:
         working-directory: apps/web
         env:
           UI_BROWSER: ${{ matrix.browser }}
+          UI_OLD: ${{ matrix.old }}
           UI_SCREENS: ${{ github.workspace }}/screens
         run: npx vitest run tests/ui tests/e2e.test.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.browser }}
+          name: screens-${{ matrix.browser }}${{ matrix.old && '-old' }}
           path: screens
           if-no-files-found: ignore
           retention-days: 14

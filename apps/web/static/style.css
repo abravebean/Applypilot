@@ -796,7 +796,7 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .lab-report .pals .wd-say { font-size: 13px; }
 .judge .pq small, .judge .pa small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--lt2); }
 /* Scam reassurance: the jobs list and each job page. */
-.trust-line { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink-2); font-size: 14px; max-width: 70ch; }
+.trust-line { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink-2); font-size: 14px; max-width: 70ch; }
 .trust-line a { color: var(--accent-ink); }
 .job-actions + .trust-line { margin: 10px 0 14px; }
 /* Quick filters under the search box */
@@ -1483,6 +1483,6 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 .said { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .start-form { gap: 10px; } .start-form label { flex: 1 1 calc(50% - 5px); } }
 
-/* Shown only where the page's scripts can't run (OLD_NOW in build.ts). */
+/* Shown only where the page's scripts can't run (`oldNow` in build.ts). */
 .old-note { display: none; margin: 0; padding: 14px 20px; background: var(--warn-soft); border-bottom: 1px solid var(--line-2); text-align: center; }
 .old .old-note { display: block; }

@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'Older iPhones work', text: 'Search, resume, job pages and My jobs now work from iOS 15.4. PDF resumes open there too.' },
       { title: 'Better cover letters', text: 'The apply kit’s letter now says who you are and what you did, in full sentences.' },
       { title: 'New filters', text: 'No degree needed, will train, nights, weekends, hiring right away, 5 minutes to apply.', link: '?nodegree=1&train=1' },
       { title: 'Remote from your state', text: 'Pick your state to see only remote jobs you can do from there.', link: '?workplace=remote' },
