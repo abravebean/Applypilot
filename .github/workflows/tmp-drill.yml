@@ -1,0 +1,230 @@
+# Builds the jobs site from the boards crawl.yml last read, and publishes it on GitHub Pages: after every crawl and every push.
+# Free on a public repository (Actions minutes and Pages cost nothing there).
+# One-time setup: DEPLOY.md
+name: Jobs site drill (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-21tvs6]
+
+permissions:
+  contents: read
+  actions: read # to see whether a newer run is ready
+
+# Runs build and test at the same time, however many there are, and only publishing takes turns (the publish job).
+# When whole runs took turns, a change waited behind every earlier one: 20 minutes each on a busy evening.
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  STATE: ${{ github.workspace }}/.crawl-state
+
+jobs:
+  # Pushes that waited together: only the newest one builds. A crawl's build always runs.
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.newest.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with: { fetch-depth: 0, ref: main }
+      - id: newest
+        # Same paths as the push trigger above: a later change to them has its own run waiting.
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && git merge-base --is-ancestor "$GITHUB_SHA" HEAD &&
+             ! git diff --quiet "$GITHUB_SHA" HEAD -- apps/web apps/crawler packages/core .github/workflows/jobs-site.yml; then
+            build=false
+            echo "A newer change to the site is waiting: it will publish this one too."
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: newest
+    if: needs.newest.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+
+      # Mission control's optional on-device model (MiniLM, checked against a pinned SHA-256, quantized to int8).
+      # Cached by the script's hash; if it can't be fetched, the site builds without it and the lab runs lexical.
+      - name: Restore on-device model
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.model
+          key: minilm-${{ hashFiles('apps/web/scripts/fetch-model.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.model.outputs.cache-hit != 'true'
+        with: { python-version: '3.12' }
+      - name: Build on-device model
+        if: steps.model.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          pip install onnxruntime==1.29.0 onnx==1.23.2 numpy==2.5.3 tokenizers==0.23.3
+          python3 apps/web/scripts/fetch-model.py
+      # The entailment model (172 MB, pinned): same idea, its own cache; without it the lab offers MiniLM only.
+      - name: Restore entailment model
+        id: nli
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.model-nli
+          key: nli-${{ hashFiles('apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/eval-set.ts', 'apps/web/scripts/model-eval/nli-eval-scores.ts', 'apps/web/src/lab/embed/nli.ts', 'apps/web/src/lab/embed/unigram.ts') }}
+      - uses: actions/setup-python@v5
+        if: steps.nli.outputs.cache-hit != 'true'
+        with: { python-version: '3.12' }
+      - name: Build entailment model
+        if: steps.nli.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/nli-venv && /tmp/nli-venv/bin/pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy==2.2.1 huggingface_hub==0.27.1
+          node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
+          /tmp/nli-venv/bin/python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out apps/web/.model-nli
+          node apps/web/scripts/model-eval/nli-eval-scores.ts apps/web/.model-nli
+
+      - run: bash scripts/install-browser.sh chromium
+      - name: Test crawler and site (including hostile job text in a real browser)
+        run: |
+          npm test -w @applypilot/crawler
+          npm test -w @applypilot/web
+
+  build:
+    needs: newest
+    if: needs.newest.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+
+      # Mission control's optional on-device model (MiniLM, checked against a pinned SHA-256, quantized to int8).
+      # Cached by the script's hash; if it can't be fetched, the site builds without it and the lab runs lexical.
+      - name: Restore on-device model
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.model
+          key: minilm-${{ hashFiles('apps/web/scripts/fetch-model.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.model.outputs.cache-hit != 'true'
+        with: { python-version: '3.12' }
+      - name: Build on-device model
+        if: steps.model.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          pip install onnxruntime==1.29.0 onnx==1.23.2 numpy==2.5.3 tokenizers==0.23.3
+          python3 apps/web/scripts/fetch-model.py
+      # The entailment model (172 MB, pinned): same idea, its own cache; without it the lab offers MiniLM only.
+      - name: Restore entailment model
+        id: nli
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.model-nli
+          key: nli-${{ hashFiles('apps/web/scripts/fetch-nli.py', 'apps/web/src/lab/eval-set.ts', 'apps/web/scripts/model-eval/nli-eval-scores.ts', 'apps/web/src/lab/embed/nli.ts', 'apps/web/src/lab/embed/unigram.ts') }}
+      - uses: actions/setup-python@v5
+        if: steps.nli.outputs.cache-hit != 'true'
+        with: { python-version: '3.12' }
+      - name: Build entailment model
+        if: steps.nli.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/nli-venv && /tmp/nli-venv/bin/pip install onnxruntime==1.20.1 tokenizers==0.21.0 numpy==2.2.1 huggingface_hub==0.27.1
+          node apps/web/scripts/model-eval/dump.ts /tmp/pairs.json
+          /tmp/nli-venv/bin/python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out apps/web/.model-nli
+          node apps/web/scripts/model-eval/nli-eval-scores.ts apps/web/.model-nli
+
+      # What the last crawl read (see crawl.yml).
+      - name: Restore crawl state
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .crawl-state
+          key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: crawl-state-
+      - name: Stop without a crawl state
+        if: steps.restore.outputs.cache-matched-key == ''
+        run: |
+          echo "::error::No saved crawl state to build from: run the Crawl workflow first. The live site stays."
+          exit 1
+
+      # What earlier builds read from each posting (read-before.ts), under the hash of the code that reads them:
+      # a change to a page, or to anything else, then reads only the new postings.
+      - id: reader
+        run: echo "hash=$(node apps/web/src/read-before.ts)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .read-before
+          key: read-before-${{ steps.reader.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: read-before-${{ steps.reader.outputs.hash }}-
+
+      - name: Build site
+        id: build
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://x.test' }}
+          BASE_PATH: ${{ vars.SITE_URL && '/' || '/' }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          FEEDBACK_ID: ${{ vars.FEEDBACK_ID }}
+          EXTENSION_URL: ${{ vars.EXTENSION_URL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: node --max-old-space-size=10240 apps/web/src/build.ts --state "$STATE" --out apps/web/dist --before .read-before
+
+      - name: Refuse to publish a broken or shrunken site
+        env:
+          LIVE: ${{ vars.SITE_URL || 'https://x.test' }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: |
+          n=$(node -e "console.log(require('./apps/web/dist/data/stats.json').jobs)")
+          echo "jobs now: $n"
+          [ "$n" -gt 100 ] || { echo "::error::Only $n jobs: keeping the live site."; exit 1; }
+          live=$(curl -fsS "$LIVE/data/stats.json" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).jobs)}catch{console.log(0)}})" || echo 0)
+          echo "jobs live: $live"
+          if [ "$live" -gt 0 ] && [ $((n * 10)) -lt $((live * 7)) ] && [ "$FORCE" != "true" ]; then
+            echo "::error::Jobs dropped from $live to $n (more than 30%). Keeping the live site. Re-run with 'force' if this is expected."
+            exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: apps/web/dist }
+      - if: steps.build.outputs.reread == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .read-before
+          key: read-before-${{ steps.reader.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "$STATE/last-crawl.json" ] && { echo '### Crawl'; echo '```json'; cat "$STATE/last-crawl.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          [ -f apps/web/dist/data/stats.json ] && { echo '### Site'; echo '```json'; cat apps/web/dist/data/stats.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+
+  # One at a time, and never an older version over a newer one: runs that built side by side can get here in any order.
+  publish:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: jobs-site-drill
+      cancel-in-progress: false
+      # Every waiting run keeps its place. By default a new one would cancel the one waiting.
+      queue: max
+    outputs:
+      published: ${{ steps.turn.outputs.go }}
+      url: none
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts }
+      - name: Is a newer version live, or ready to be?
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE: ${{ vars.SITE_URL }}
+        run: echo "go=$(bash scripts/publish-turn.sh)" >> "$GITHUB_OUTPUT"
+      - run: echo would publish ${{ steps.turn.outputs.go }}; sleep 60
+

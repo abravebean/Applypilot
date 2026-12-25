@@ -99,4 +99,4 @@ answered locally, so nothing leaves the machine.
 - **Legal review** of form filling, each ATS's terms of use, and EEO handling. The extension declines every
   demographic question by default and never submits for the person.
 
-See [DECISIONS.md](DECISIONS.md).
+See [DECISIONS.md](DECISIONS.md), and [decisions/](decisions/) for the newer ones.

@@ -206,8 +206,8 @@ const START_LINKS: Array<[key: StarterKey, label: string]> = [['new-grads', 'New
 const DATA_V = dataHash.digest('hex').slice(0, 12);
 writeFileSync(
   join(out, 'data', 'stats.json'),
-  // `build` lets the post-deploy check wait until Pages serves this build's files.
-  JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID }),
+  // `build` lets the post-deploy check wait until Pages serves this build's files; `run` tells a newer build from an older one.
+  JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID, run: Number(process.env.GITHUB_RUN_NUMBER ?? 0) }),
 );
 const typicalOf = typicalPay(jobs);
 lap('the lists');
