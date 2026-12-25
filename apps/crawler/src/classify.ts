@@ -543,6 +543,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   ],
   engineering: [['healthcare', /\belectrophysiology tech\w*/i], 
     ['admin', /^back office technician\b/i],
+    // Nothing in the title says engineering: a dealership's "Entry Level Technician", a crane service's "Senior Technician".
+    ['trades', /^(?!.*(?:engineer|\btest|design|materials|electr|survey|avionic|control|instrument|propulsion|\blab|research|hardware|\brf\b|harness|starship|falcon|starlink|dragon|robot|semiconductor|investigat|geotech|\bcmt\b|inspection|commissioning|science|optic|laser|process|network|data|software|\bIT\b|audio|video|\bAV\b|sound|stage|broadcast|x-?ray|monitor|cardio|steril|polysom|pharmac|urodyn|clinic|sample|chemi|structur|safety|quality))(?:(?:senior|sr\.?|lead|entry[- ]level|certified|experienced|general|site|field|bulk|crane|wastewater|water|distribution) )*technicians?(?: (?:I{1,3}|IV|[1-4]))?\s*(?:$|[-–,(|@\/])/i],
     ['trades', /\b(?:lawn|turf|mowing|kennel|floor clean|tank cleaning|industrial cleaner)\b.*\btechnician\b|\btechnician\b.*\btank cleaning\b/i],
     ['it', /^(?!.*\b(?:geographic|security)\b).*\b(?:IS (?:support )?technician(?! (?:SMS|LDAR))|information systems (?:architect|engineer|technician)|IS architect|enterprise information systems)\b/i],
     ['it', /^(?!.*\b(?:security|information assurance|gtm|partner|sales|cloud development|power|mechanical|electrical|cable|cabling|starlink|satellite|rail)\b).*(?:\b(?:windows|citrix|vmware|intune|end-?point|active directory|virtual desktop|desktop|load balanc\w+|elastic ?search|servicenow|sharepoint|office 365|m365|network(?:ing)?)\b.*\b(?:engineer|architect|technician)\b)/i],
@@ -1027,6 +1029,11 @@ const DRAWS_BUILDINGS = /^(?!.*\b(?:data(?! cent)|integrations?|security|softwar
 /** "Lead Teacher", "Lead Infant Teacher": the teacher of the room, not someone who runs a team. */
 const LEAD_TEACHER = /\blead(?: |\/)(?!an? )(?=(?:[\w/&()’'-]+ ){0,3}teachers?\b(?! (?:trainer|coach|manager|mentor|supervisor|director)))|(?<=\bteacher\W{1,3})lead\b/gi;
 
+/** A controller runs a company's accounting. An assistant, inventory, document or project controller doesn't. */
+const HEAD_OF_BOOKS = /^\W*(?:(?:senior|sr\.?|interim|fractional|americas|u\.?s\.?|north america|group|global) )*(?:(?:corporate|financial|finance|plant|regional|division(?:al)?|factory|fund|construction|property|hotel|automotive|dealership|accounting|group|area|site|business unit|commercial|manufacturing|club|resort|hospital|school) ){0,3}(?:controller|comptroller)\b(?!['’]s|.*\b(?:trainer|engineer)\b| (?:engineer|technician|tech|operator|programmer|specialist|clerk|assistant|software|hardware|analyst)\b)/i;
+/** Heads of a company, its law or its kitchen whose title has no "director" or "chief" in it. Not their deputies or office. */
+const HEAD_OF_HOUSE = /^\W*(?:(?:senior|sr\.?|interim|fractional|corporate|regional|group|resort|hotel|club|traveling|opening) )*(?:CFO|CEO|COO|CTO|CMO|CIO|CISO|(?:co-?)?founder|general counsel|president|treasurer|executive chef|head chef|chef de cuisine)\b(?!['’]s|\/?(?: (?:intern|assistant|analyst|associate|specialist|office|organization|services|advisory|practice|clinical|reliability|content|brand)\b))/i;
+
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank; a "Jr/Sr" at the end is a school.
   const lined = drawnLines(full).replace(/\bjr\.? ?\/ ?sr\.?(?=\s*(?:$|high\b|middle\b|school\b))/i, ' ');
@@ -1048,6 +1055,7 @@ export function levelOf(full: string): Level {
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims|business development|partnerships?(?: development)?|partner development|household|sourcing|global supply|contracts|events?|communications|demand generation|proposal|capture|paid (?:media|search|social)|clinical trial|renewals|grants|commodity|analyst relations|(?:government|public|external) (?:affairs|relations)|design phase|project controls|growth|lifecycle|vendor|alliances|curriculum|configuration|(?:sales|revenue|gtm) enablement|deal desk|commissioning)\s+manager\b/i.test(title);
   if (/\b(chief|[aefgrs]?vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
   if (/\b(associate|assistant|deputy) general counsel\b|\blead (?:technical )?(?:product|program|project|proposal|partnerships?|events?|sourcing) manager\b|\bgroup product manager\b/i.test(title)) return 'senior';
+  if (HEAD_OF_BOOKS.test(title) || HEAD_OF_HOUSE.test(title)) return 'lead';
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
   if (DRAWS_BUILDINGS.test(title.trim())) return /\b(?:junior|jr|associate|i|1)\b/i.test(coreRole(title)) ? 'entry' : 'mid';
   if (/\b(?:junior|jr)\b/i.test(title) && !/\b(?:senior|sr|mid|or|to)\b/i.test(title)) return 'entry';

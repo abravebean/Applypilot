@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Heads of accounting, law and kitchens are leaders**: about 550 jobs called Controller, General Counsel, CFO, President or Executive Chef were listed as mid level or senior, and 230 plain "Technician" jobs (car shops, crane and waste services) stood under engineering. They are now under lead / manager and trades.
 - **Towns read out of longer names**: "Samet Charlotte", "In-Office in San Francisco" and "Dearborn Center" now turn up in searches near those towns, and "State Wide", "Customer Site" and "East Coast" are no longer listed as towns. Jobs in Zurich or Darmstadt no longer count as California or Delaware.
 - **Walmart, Sam's Club and Disney**: their careers sites are read too, up to 1,200 US jobs each, with the pay Walmart states. Space that Walmart rents to optometrists is no job and stays out.
 - **The employers people look for**: 62 big ones are read now, among them Target, Starbucks, CVS, Lowe's, TJ Maxx, FedEx, UPS, Capital One, Boeing and Kaiser Permanente, from their own careers sites and up to 1,200 US jobs each. "Posted today" is not believed while a site is first read, because a third of Lowe's jobs said it on Christmas Day.

@@ -520,7 +520,7 @@ describe('what a technician works on says the category', () => {
     ['operations', ['Park Manager', 'Occupancy Specialist']],
     ['hospitality', ['Sandwich Maker', 'Bellstand Attendant', 'Boutique Manager']],
     // Still engineering: the word before is the discipline, or nothing is said.
-    ['engineering', ['Technician', 'Engineering Technician II', 'Protection and Control Technician', 'Avionics Technician', 'Automation Technician', 'Electronics Technician', 'Manufacturing Engineering Technician', 'Survey Technician']],
+    ['engineering', ['Engineering Technician II', 'Protection and Control Technician', 'Avionics Technician', 'Automation Technician', 'Electronics Technician', 'Manufacturing Engineering Technician', 'Survey Technician']],
     ['data', ['Machine Learning Technician']],
   ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
 });
@@ -673,3 +673,8 @@ describe('titles whose words belong to another category', () => {
     ['Warehouse Associate $17 Hourly plus Benefits', 'trades'], ['Cook*Full Time*Weekly Pay*Benefits*Sign On Bonus', 'hospitality'], ['Benefits & Leave Specialist', 'people'], ['Benefits Manager', 'people'], ['Outside Commercial Sales Representative-Must Have Integrated Security Systems Experience', 'sales'], ['Senior Collector - Restoration Experience Required', 'finance'], ['Employee Experience Manager', 'people'], ['Strategic Bomber SME (Must Have Security Clearance)', 'security'], ['Life Guard II', 'hospitality'], ['Electrophysiology Tech', 'healthcare'], ['Conference Services Manager', 'hospitality'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
+
+it.each([
+  ['Technician', 'trades'], ['Entry Level Technician', 'trades'], ['Senior Technician - Pittsburgh', 'trades'], ['Technician II', 'trades'], ['Bulk Technician', 'trades'], ['Wastewater Technician', 'trades'],
+  ['Engineering Technician', 'engineering'], ['Senior Technician, Avionics', 'engineering'], ['Technician - Controls', 'engineering'],
+] as const)('a technician whose title says nothing of engineering is under trades: %s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
