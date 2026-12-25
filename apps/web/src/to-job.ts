@@ -2,6 +2,7 @@
  * A crawled posting → the job the site shows. Reading a posting (its skills, flags and level) takes about 2 ms, and
  * there are 260,000 of them, so the build reads each one once and shares the work between the machine's processors.
  */
+import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
@@ -27,6 +28,7 @@ import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
+import type { Line } from './read-before.ts';
 import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
 import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
@@ -308,9 +310,59 @@ const settled = (jobs: Job[], raws: IndexedJob[]): Job[] => {
   return jobs;
 };
 
-/** `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that. */
-export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism()): Promise<Job[]> {
-  if (workers < 2) return settled(raws.map((r) => toJob(r, day)), raws);
-  const batches = await inThreads<{ raws: IndexedJob[]; day: string }, Job[]>(new URL('./to-job.worker.ts', import.meta.url), Math.ceil(raws.length / BATCH), (n) => ({ raws: raws.slice(n * BATCH, (n + 1) * BATCH), day }), workers);
-  return settled(batches.flat(), raws);
+/** A posting without the day it was last seen on its board: that changes with every crawl, and nothing read here depends on it. */
+const asRead = ({ lastSeen: _, ...rest }: IndexedJob) => rest as IndexedJob;
+
+interface Batch {
+  jobs: Job[];
+  /** Every place of each job, as its page shows them (`placesShown`). */
+  places: string[][];
+  /** For the next build, where asked: each job's line, or null when `before` still holds. */
+  lines: Array<Line | null>;
+}
+
+/** Runs in a worker. `before` holds what an earlier build read from these postings; without it nothing is kept for the next. */
+export function readBatch(raws: IndexedJob[], day: string, before?: Array<Line | undefined>): Batch {
+  const batch: Batch = { jobs: [], places: [], lines: [] };
+  raws.forEach((posting, i) => {
+    const raw = asRead(posting);
+    const hash = before && createHash('sha1').update(JSON.stringify(raw)).digest('base64');
+    const known = before?.[i];
+    if (known && known[0] === hash) {
+      // The one fact that depends on today: a posting's date counts once the day has come.
+      const { job, places } = JSON.parse(known[1]) as { job: Job; places: string[] };
+      batch.jobs.push({ ...job, posted: postedDay(raw, day) ?? '' });
+      batch.places.push(places);
+      batch.lines.push(null);
+      return;
+    }
+    const job = toJob(raw, day);
+    const places = placesShown(raw);
+    batch.jobs.push(job);
+    batch.places.push(places);
+    if (hash) batch.lines.push([hash, JSON.stringify({ job, places })]);
+  });
+  return batch;
+}
+
+/**
+ * `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that.
+ * `before` holds the lines an earlier build kept (read-before.ts); it is brought up to date with this one's.
+ * `places` is filled with every place of each job, by its id.
+ */
+export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism(), { before, places }: { before?: Map<string, Line> | undefined; places?: Map<string, string[]> } = {}): Promise<Job[]> {
+  const part = (n: number, size = BATCH): Parameters<typeof readBatch> => {
+    const some = raws.slice(n * size, (n + 1) * size);
+    return [some, day, before && some.map((r) => before.get(r.id))];
+  };
+  const batches = workers < 2 ? [readBatch(...part(0, raws.length))] : await inThreads<Parameters<typeof readBatch>, Batch>(new URL('./to-job.worker.ts', import.meta.url), Math.ceil(raws.length / BATCH), (n) => part(n), workers);
+  const jobs = batches.flatMap((b) => b.jobs);
+  if (places) for (const [i, shown] of batches.flatMap((b) => b.places).entries()) places.set(raws[i]!.id, shown);
+  if (before) {
+    const lines = batches.flatMap((b) => b.lines);
+    const now = raws.map((r, i) => [r.id, lines[i] ?? before.get(r.id)!] as const);
+    before.clear();
+    for (const [id, line] of now) before.set(id, line);
+  }
+  return settled(jobs, raws);
 }
