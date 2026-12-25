@@ -914,6 +914,21 @@ function plainLabel(label: string): string {
     .trim();
 }
 
+const LIVES_THERE = /\b(?:are|do) you\b[^.?!]{0,30}\b(?:located (?:in|near|within|to)|based in|live (?:in|near|within)|local to|resid(?:e|ing) in|within (?:a )?(?:\w+ )?commut\w*)\b/i;
+const OR_WOULD_MOVE = /\b(?:willing|open|able|like|consider\w*|would you|can you)\b[^.?!]{0,30}\breloc|\bor relocat|^if you\b/i;
+const OPTION_LIVES_THERE = /\b(?:i (?:currently |already )?(?:live|reside)|i am (?:currently |already )?(?:located|based|local)|local to|currently (?:live|reside|located|based))\b/i;
+
+/** The answer claims they live near an office that neither the question nor the posting places in their own area. */
+function saysTheyLiveThere(label: string, answer: Answer, ctx: AnswerContext): boolean {
+  if (!('value' in answer) || NO.test(String(answer.value)) || answer.value === false) return false;
+  const claims = OPTION_LIVES_THERE.test(String(answer.value)) || (LIVES_THERE.test(label) && !OR_WOULD_MOVE.test(label));
+  if (!claims) return false;
+  if (awayFromHome(label, ctx.places, ctx.config)) return true;
+  const said = [label, ...(ctx.places ?? [])].join(' ').toLowerCase();
+  const { city } = ctx.config.profile.current_location;
+  return ![city, ...ctx.config.targets.locations.metro.cities].some((c) => said.includes(c.replace(/,.*/, '').trim().toLowerCase()));
+}
+
 export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const label = plainLabel(asked.label);
   const field = { ...asked, label };
@@ -948,6 +963,11 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   // Someone who would move can say Yes to an office anywhere; a No to on-site work is a No everywhere.
   if (rule.key === 'onsite' && 'value' in answer && !NO.test(String(answer.value)) && answer.value !== false && answersOf(ctx.config).relocation?.willing_to_relocate !== true && awayFromHome(label, ctx.places, ctx.config)) {
     const reason = 'about on-site work away from your area';
+    return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
+  // Being willing to come, or to move, is not living there already.
+  if ((rule.key === 'onsite' || rule.key === 'relocate') && 'value' in answer && saysTheyLiveThere(label, answer, ctx)) {
+    const reason = 'would say you already live near that office';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
   if (answer.kind === 'text' && pickable(field) && onlyYesNo(field)) {

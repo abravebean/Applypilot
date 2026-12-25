@@ -73,3 +73,27 @@ describe('how they heard of the job, from a list', () => {
     expect(heard(['Ad on Website', "Shopping Globex's Website", 'LinkedIn']).kind).toBe('unknown');
   });
 });
+
+describe('living near the office, which is not the same as being willing to come', () => {
+  const says = (f: FormField, places?: string[]) => {
+    const a = answerField(f, { ...ctx, ...(places ? { places } : {}) });
+    return 'value' in a ? a.value : a.kind;
+  };
+  it('never says someone in Houston lives somewhere else', () => {
+    for (const q of [
+      'Are you located in the Detroit Metropolitan Area, and can you come on-site 5 days a week?',
+      'Are you currently located in the Greater Boston area and able to commute to our office on a hybrid schedule?',
+      'Are you currently located in the SF Bay Area? We do not provide relocation assistance.',
+      'Are you within a commutable distance to Foster City and willing to commit to a hybrid work schedule?',
+    ])
+      expect(says(pick(q)), q).toBe('unknown');
+    expect(says(pick('Are you able to work onsite in Logan, Utah?', ['Yes, I currently live within commutable distance to Logan, Utah.', 'No'])), 'option').toBe('unknown');
+    expect(says(pick('Are you local to NYC and able to commute in for a hybrid work schedule?', ['Yes, local to NYC', 'No, but willing to relocate to NYC']))).toBe('unknown');
+  });
+  it('still answers when moving is one of the ways to say yes, or the office is in their area', () => {
+    for (const q of ['Are you currently located in Torrance or willing to relocate?', 'If you do not live in the Bay Area, would you consider relocating to the Bay Area?', 'Are you willing to relocate to Pittsburgh?'])
+      expect(says(pick(q)), q).toBe('Yes');
+    expect(says(pick('Are you located in the Houston area and able to work on-site 3 days a week?'))).toBe('Yes');
+    expect(says(pick('Are you within commuting distance and able to work on a hybrid schedule?'), ['Houston, TX'])).toBe('Yes');
+  });
+});
