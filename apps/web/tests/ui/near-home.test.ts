@@ -12,7 +12,7 @@ afterAll(() => browser?.close());
 
 /** The fixture's jobs, plus nurse jobs: some in Muskogee (about 45 miles from Tulsa), some in Ohio, one remote. */
 async function withNurses(page: Page, nearby: number) {
-  await page.route('**/data/list.json', async (r) => {
+  await page.route('**/data/list.js?*', async (r) => {
     const file = await (await r.fetch()).json();
     const jobs = decodeIndex(file);
     const nurse = { ...jobs[0]!, field: 'healthcare' as const, level: 'mid' as const, workplace: 'onsite' as const, skills: ['epic', 'bls'], otherPlaces: [], yearsMin: null };

@@ -57,8 +57,8 @@ function loadModel(base: string, onStatus: (t: string, frac?: number) => void): 
     const [runtime, glue, wasm, model, vocab, emb, { parseVocab }] = await Promise.all([
       pinned(base, 'ort/ort.wasm.min.mjs'),
       pinned(base, 'ort/ort-wasm-simd-threaded.mjs'),
-      pinned(base, 'ort/ort-wasm-simd-threaded.wasm', (n) => ((gotRuntime = n), progress())),
-      pinned(base, 'models/minilm/minilm-int8.onnx', (n) => ((got = n), progress())),
+      pinned(base, 'ort/ort-wasm-simd-threaded.wasm.bin', (n) => ((gotRuntime = n), progress())),
+      pinned(base, 'models/minilm/minilm-int8.onnx.bin', (n) => ((got = n), progress())),
       pinned(base, 'models/minilm/vocab.txt'),
       import('../lab/embed/minilm.ts'),
       import('../lab/embed/wordpiece.ts'),

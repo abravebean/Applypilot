@@ -1,6 +1,6 @@
 /**
  * "Within 25 miles of Plano, TX": where US cities are, so jobs in the towns around one can be found. The whole list
- * (data/cities.json, the same file for everyone) is read by the page and the distance worked out there, so the city
+ * (data/cities.js, the same file for everyone) is read by the page and the distance worked out there, so the city
  * someone picks is sent nowhere. Straight-line miles.
  */
 
@@ -42,7 +42,7 @@ export function milesBetween(a: Spot, b: Spot): number {
   return 7918 * Math.asin(Math.sqrt(h));
 }
 
-/** The city of a ZIP code (data/us-zips.json, served whole as data/zips.json): "dallas", "TX"; null for one that isn't used. */
+/** The city of a ZIP code (data/us-zips.json, served whole as data/zips.js): "dallas", "TX"; null for one that isn't used. */
 export function cityOfZip(file: CityFile, zip: string): [city: string, state: string] | null {
   for (const [state, cities] of Object.entries(file)) {
     for (const c of cities.split(';')) {

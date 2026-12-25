@@ -26,7 +26,7 @@ describe('new since your last visit', () => {
     expect(await page.locator('#new-jobs').isVisible()).toBe(false); // a first visit has nothing to compare with
     // Every job but the nurses was on the site long before.
     let kept = 0;
-    await page.route('**/data/list*.json*', async (r) => {
+    await page.route('**/data/list*.js?*', async (r) => {
       const res = await r.fetch();
       const file = (await res.json()) as PackedIndex;
       const jobs = decodeIndex(file).map((j) => ({ ...j, firstSeen: /Nurse/.test(j.title) ? (kept++, file.day) : '2020-01-01' }));
