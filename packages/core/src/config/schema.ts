@@ -227,6 +227,8 @@ export const AnswersSchema = z
     work_authorization: z.object({
       authorized_to_work_in_us: z.boolean(),
       requires_sponsorship_now_or_future: z.boolean(),
+      /** For "Are you a US citizen?" and "US person" questions. Unset: left for the person. */
+      us_status: z.enum(['citizen', 'permanent_resident']).optional(),
     }),
     eeo: z.record(z.string(), z.string()),
     learned: z.array(z.unknown()).default([]),

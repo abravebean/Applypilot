@@ -23,6 +23,19 @@ describe('setup', () => {
     expect(config.answers.work_authorization).toEqual({ authorized_to_work_in_us: true, requires_sponsorship_now_or_future: false });
   });
 
+  it('keeps a US status given in setup, and sets none when both are ticked Yes', async () => {
+    const base = await nurseSetup();
+    const statusFor = async (extra: object) => {
+      const kv = memoryKV();
+      await saveSetup(kv, { ...base, answers: { ...base.answers, ...extra } });
+      return (await getConfig(kv))!.answers.work_authorization.us_status;
+    };
+    expect(await statusFor({ usCitizen: true })).toBe('citizen');
+    expect(await statusFor({ usCitizen: false, greenCard: true })).toBe('permanent_resident');
+    expect(await statusFor({ usCitizen: true, greenCard: true })).toBeUndefined();
+    expect(await statusFor({ usCitizen: false })).toBeUndefined();
+  });
+
   it('refuses a setup with missing answers, and saves nothing', async () => {
     const kv = memoryKV();
     const bad = { ...(await nurseSetup()), answers: { authorizedToWorkInUs: true } };

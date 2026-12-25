@@ -60,6 +60,8 @@ const nearbyField = (value: unknown) => field('nearby', 'Other cities you could 
 const YES_NO = [
   { name: 'authorized', key: 'authorizedToWorkInUs', label: 'Legally authorized to work in the US?' },
   { name: 'sponsorship', key: 'requiresSponsorship', label: 'Will need visa sponsorship now or later?' },
+  { name: 'citizen', key: 'usCitizen', label: 'A US citizen?', optional: true },
+  { name: 'greencard', key: 'greenCard', label: 'Have a US green card (permanent resident)?', optional: true },
   { name: 'over18', key: 'over18', label: 'At least 18 years old?', optional: true },
   { name: 'relative', key: 'relativeAtCompany', label: 'A relative works at a company you apply to?', optional: true },
   { name: 'background', key: 'backgroundCheckOk', label: 'OK with a background check?', optional: true },

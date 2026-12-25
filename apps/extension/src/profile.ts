@@ -57,6 +57,8 @@ export const SetupSchema = z.object({
     willingToTravel: z.boolean().optional(),
     textsOk: z.boolean().optional(),
     workedForThemBefore: z.boolean().optional(),
+    usCitizen: z.boolean().optional(),
+    greenCard: z.boolean().optional(),
     essentialDutiesOk: z.boolean().optional(),
     reliableTransportation: z.boolean().optional(),
     backgroundCheckOk: z.boolean().optional(),
