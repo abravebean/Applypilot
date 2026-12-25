@@ -21,7 +21,12 @@ let inBrowser = false;
 /** True while a second resume is being added: saving keeps the one here beside it. */
 let adding = false;
 /** A new screen starts at its top: the long form's buttons are far down the page. */
-const toTop = () => window.scrollTo(0, 0);
+const toTop = () => {
+  window.scrollTo(0, 0);
+  // The button pressed is gone with the old screen: a keyboard or screen reader goes on from the new one's title.
+  intro[0]!.tabIndex = -1;
+  intro[0]!.focus({ preventScroll: true });
+};
 /** What was saved when this screen was drawn, to notice a change made on another page or tab since. */
 let drawn = '';
 const stamp = () => JSON.stringify([getResume(), getProfile()]);
@@ -84,7 +89,7 @@ function pickView(error = '') {
   root.innerHTML = `${back}${googleBox()}
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="btn solid">Choose your resume (PDF or Word)</span></label>
-<p class="muted small">Read in this browser; the file itself isn’t kept. What you confirm next (your resume’s text, used for matching and tailored resumes) is saved only in this browser.</p>
+<p class="muted small">Your file isn’t uploaded or kept. What you confirm next is saved only in this browser.</p>
 <p class="start-cta"><strong>No resume yet?</strong> <button class="btn ghost" type="button" id="start">Start one here</button> <span class="muted small">2 minutes.</span></p>
 <details><summary>Or paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
@@ -173,6 +178,7 @@ function drawShelf() {
 function fresh(draft: ReturnType<typeof parseResume>) {
   inBrowser = false;
   reviewView(profileFromDraft(draft), false, draft.master);
+  toTop();
 }
 
 /** A resume being changed on the form: what it holds now, and whether it is already saved in this browser. */
@@ -344,13 +350,15 @@ function reviewView(p: MatchProfile, saved = false, master: MasterResume | null 
   const g = getGoogle();
   const shown = master && { ...master, contact: { ...master.contact, name: master.contact.name || g?.name || '', email: master.contact.email || g?.email || '' } };
   heading(true);
+  // Someone new checks and saves first; their resume to download and fix comes after that.
+  const kit = shown ? kitHtml(shown) : '';
   root.innerHTML = `${shelfHtml()}
 ${saved ? `<p class="ok" role="status">Saved in this browser. <a href="${base}?sort=match#near">See your matches →</a></p>` : '<p class="lede">Check what was found. Fix anything that’s wrong, then save.</p>'}
-${shown ? kitHtml(shown) : ''}
+${saved || inBrowser ? kit : ''}
 <form class="card review" id="review">
 <label>Job titles you’ve held or want <span class="muted small">(one per line)</span><textarea name="titles" rows="4" required>${esc(p.titles.join('\n'))}</textarea></label>
 ${p.titles.length ? '' : `<div class="first-jobs" role="group" aria-label="First jobs"><p class="muted small">${master?.experience.length ? 'What work would you like? Tap any:' : 'No jobs on your resume yet? That’s fine. Tap work you’d like:'}</p>${FIRST_JOBS.map((j) => `<button type="button" class="qchip" data-first-job="${j}" aria-pressed="false">${j}</button>`).join(' ')}</div>`}
-<fieldset><legend>Skills on your resume</legend><p class="muted small">Grouped by where they appear on your resume. Tap a skill to remove it.</p><div class="tags" id="skills"></div>
+<fieldset><legend>Skills on your resume</legend><p class="muted small">Tap a skill to remove it.</p><div class="tags" id="skills"></div>
 <div class="add"><label class="sr" for="add-skill">Add a skill</label><input id="add-skill" placeholder="Add a skill you have"><button class="btn ghost" type="button" id="add">Add</button></div></fieldset>
 <label>Years of experience<input type="number" name="years" min="0" max="60" step="0.5" value="${p.years}"></label>
 <label>Where do you want to work? <span class="muted small">(empty for anywhere)</span><input name="near" value="${esc(p.near ?? master?.contact.location ?? '')}" placeholder="Phoenix, AZ" autocomplete="address-level2"></label>
@@ -364,6 +372,7 @@ ${tailorFields(master, saved)}
 <div class="row-actions"><button class="btn solid" type="submit">Save and see matches</button>${inBrowser ? '' : '<button class="btn ghost" type="button" id="replace">Choose another file</button>'}</div>
 ${inBrowser ? `<div class="row-actions more-resumes">${listResumes().length < MAX_RESUMES ? '<button class="btn ghost" type="button" id="add-another">Add another resume</button>' : `<span class="muted small">You have ${MAX_RESUMES} resumes, the most this browser keeps.</span>`}<button class="btn ghost" type="button" id="replace">Replace this resume</button></div>` : ''}
 </form>
+${saved || inBrowser ? '' : kit}
 <section class="card danger"><h2>Your data</h2><p class="small">Everything above, including your resume’s text, is stored only in this browser. Deleting it also clears your saved and applied jobs.</p><button class="btn ghost" type="button" id="delete">Delete my data</button></section>`;
   wireShelf();
   root.querySelector('#add-another')?.addEventListener('click', () => {
@@ -410,8 +419,12 @@ ${inBrowser ? `<div class="row-actions more-resumes">${listResumes().length < MA
   tags.addEventListener('click', (e) => {
     const s = (e.target as HTMLElement).closest<HTMLElement>('[data-s]')?.dataset.s;
     if (s) {
+      const at = [...tags.querySelectorAll<HTMLElement>('[data-s]')].findIndex((b) => b.dataset.s === s);
       skills = skills.filter((x) => x !== s);
       drawSkills();
+      // The button pressed is gone: the keyboard goes on from the next skill.
+      const left = tags.querySelectorAll<HTMLElement>('[data-s]');
+      (left[Math.min(at, left.length - 1)] ?? addInput).focus();
     }
   });
   const addInput = root.querySelector<HTMLInputElement>('#add-skill')!;
@@ -531,8 +544,11 @@ function tailorFields(m: MasterResume | null, saved: boolean): string {
 <label class="check"><input type="checkbox" name="now-${i}" ${e.end === 'present' ? 'checked' : ''}> I still work here</label></div>`,
     )
     .join('');
-  return `<fieldset><legend>Tailored resumes</legend>
-<p class="small">${firstJob(m) ? `No jobs found, and that’s fine for a first job. On each job page you can build a one-page resume from your education, skills and activities.${m.sections?.length ? ' If your resume does list jobs, add it again as a PDF.' : ''}` : `Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet ${lines === 1 ? 'point' : 'points'}. On each job page you can build a one-page resume that uses only these lines, word for word.`}</p>
+  const note = headingsNote(m);
+  // Read from the resume and rarely wrong, so it is folded; open when something in it needs the person.
+  const open = problems.length > 0 || Boolean(dates) || !c.email || !c.phone;
+  return `<details class="more-states" id="resume-details"${open ? ' open' : ''}><summary>Name, contact, education</summary><fieldset><legend class="sr">Name, contact, education</legend>
+<p class="small">${firstJob(m) ? `No jobs found, and that’s fine for a first job. On each job page you can build a one-page resume from your education, skills and activities.${m.sections?.length ? ' If your resume does list jobs, add it again as a PDF.' : ''}` : `Found ${roles} ${roles === 1 ? 'role' : 'roles'} with ${lines} bullet ${lines === 1 ? 'point' : 'points'}. Resumes made for a job use only these lines, word for word.`}</p>
 <label>Name<input name="c-name" value="${esc(c.name)}" autocomplete="name"></label>
 <label>Email<input name="c-email" value="${esc(c.email)}" autocomplete="email"></label>
 <label>Phone<input name="c-phone" value="${esc(c.phone)}" autocomplete="tel"></label>
@@ -542,7 +558,7 @@ ${dates}
 <label>Education <span class="muted small">(one per line: school, degree, dates; shown as written on your resume)</span><textarea name="education" rows="${Math.max(3, m.education.length + 1)}" placeholder="State University, B.S. Biology, 2019">${esc(m.education.map(eduText).join('\n'))}</textarea></label>
 ${ownSections(m)}
 ${problems.length ? `<div class="${saved ? 'error' : 'note'} small" role="${saved ? 'alert' : 'note'}"><p>Before you can tailor:</p><ul>${problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-</fieldset>`;
+</fieldset></details>${note ? `<p class="note small" id="headings-note">${esc(note)}</p>` : ''}`;
 }
 
 const eduText = (e: MasterResume['education'][number]) => (e.detail ? `${e.line} | ${e.detail}` : e.line);
@@ -551,8 +567,7 @@ const eduText = (e: MasterResume['education'][number]) => (e.detail ? `${e.line}
 function ownSections(m: MasterResume): string {
   const other = (m.sections ?? []).filter((s) => s.kind === 'other' && s.lines?.length).map((s) => s.heading);
   const kept = other.length ? `<p class="small" id="own-sections">Also kept as their own sections, word for word: ${other.map(esc).join(', ')}.</p>` : '';
-  const note = headingsNote(m);
-  return kept + (note ? `<p class="note small"${kept ? '' : ' id="own-sections"'}>${esc(note)}</p>` : '');
+  return kept;
 }
 
 /** Work that asks for no experience, offered to someone whose resume lists no job yet. */

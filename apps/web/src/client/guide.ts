@@ -128,12 +128,23 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
 <p class="g-count" aria-live="polite"></p>
 <div class="g-nav"><button type="button" class="btn ghost" data-back${at === 0 ? ' disabled' : ''}>Back</button><span></span><button type="submit" class="btn solid" data-next>${at === STEPS.length - 1 ? 'Show jobs' : 'Next'}</button></div>
 </form>`;
+    let sent = false;
     const go = async () => {
       if ((await read[step]()) && run === drawn) next();
     };
     dialog.querySelector('form')!.addEventListener('submit', (e) => {
       e.preventDefault();
+      sent = true;
       void go();
+    });
+    // Safari lets the open list of suggestions swallow Enter: if the form hasn't been sent by the next tick, send it.
+    dialog.querySelector('.g-body input[type=text]')?.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key !== 'Enter' || (e as KeyboardEvent).isComposing) return;
+      sent = false;
+      const form = dialog.querySelector('form')!;
+      setTimeout(() => {
+        if (!sent && form.isConnected && dialog.open) form.requestSubmit();
+      }, 0);
     });
     dialog.querySelector('[data-back]')!.addEventListener('click', () => {
       at--;
@@ -175,6 +186,7 @@ export function openGuide(dialog: HTMLDialogElement, host: GuideHost): void {
     }
   };
 
-  draw();
+  // Opened first: a closed dialog can't take the focus, and opening it puts the focus on its first button, Close.
   if (!dialog.open) dialog.showModal();
+  draw();
 }
