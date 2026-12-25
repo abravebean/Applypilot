@@ -1,0 +1,28 @@
+# A fix brings its lesson (CLAUDE.md, "Lessons"), and the list stays short.
+name: Lessons
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ['CLAUDE.md', 'scripts/lessons.ts']
+
+permissions:
+  contents: read
+
+jobs:
+  lessons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: github.event_name == 'push'
+        run: node scripts/lessons.ts
+      - if: github.event_name == 'pull_request'
+        run: node scripts/lessons.ts --pr
+        env: # as data, never into the command
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}

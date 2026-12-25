@@ -9,6 +9,7 @@ description: Check, commit, push to main and confirm the ApplyPilot GitHub Actio
    failing file (`cd apps/X && npx vitest run tests/foo.test.ts`), then run `npm run check` once more.
 2. If behavior a visitor or employer can see changed, the privacy/terms/about/bot text in `apps/web/src/build.ts`
    must say so in the same commit. A new lasting choice gets a file in `decisions/`.
+   A fix adds its lesson to CLAUDE.md (what caused it, then the rule): `node scripts/lessons.ts` checks the shape.
 3. `git diff --stat` and look for anything personal (resumes, emails, names of people Kevin helps). None may be committed.
 4. Commit as `Kevin Tran <abravebean@users.noreply.github.com>`; the message says what changed for the user.
 5. `git push origin HEAD:main` (retry network errors up to 4 times). If the session's permissions block it, push the
