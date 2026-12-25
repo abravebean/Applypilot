@@ -175,10 +175,11 @@ const spots={projects:V(0,.36,1.3),bugs:V(0,2.5,0),work:V(0,.1,1.15),contact:V(0
 const lay=()=>{
  W=room.clientWidth;H=room.clientHeight;if(!W||!H)return;tall=H>W&&W<=900;
  const p=(o,x,z,r)=>{o.position.x=x;o.position.z=z;o.rotation.y=r};
- if(tall){p(pc,-.55,-.55,.08);p(jar,1.75,-.5,0);p(clip,-1.5,2.35,.16);p(tel,1.4,2.35,-.25);p(mug,1.5,.95,.5);p(lamp,-2.35,-1.1,0);sign.position.x=-.55;sign.scale.setScalar(.95)}
- else{p(pc,-.5,-.55,.1);p(jar,2.05,-.6,0);p(clip,-2.75,1.35,.28);p(tel,3.15,1.15,-.38);p(mug,1.35,1.25,.5);p(lamp,-2.75,-.95,0);sign.position.x=-1.35;sign.scale.setScalar(1)}
+ if(tall){p(pc,-.55,-.55,.08);p(jar,1.95,-.5,0);p(clip,-1.72,2.4,.16);p(tel,1.6,2.3,-.25);p(mug,-.03,2.5,.5);p(lamp,-2.75,-1.0,-1.15);sign.position.x=-.82;sign.scale.setScalar(.95)}
+ else{p(pc,-.5,-.55,.1);p(jar,2.05,-.6,0);p(clip,-2.75,1.35,.28);p(tel,3.15,1.15,-.38);p(mug,1.35,1.25,.5);p(lamp,-3.85,-.8,.12);sign.position.x=-1.35;sign.scale.setScalar(1)}
+ spot.position.x=tall?-2.3:-2.7;pool.position.x=tall?-2.4:-3.1;
  R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
- const t=Math.tan(cam.fov*PI/360),d=tall?Math.max(5.7/(2*t*cam.aspect),9/(2*t)):Math.max(6.9/(2*t),8.4/(2*t*cam.aspect));
+ const t=Math.tan(cam.fov*PI/360),d=tall?Math.max(6/(2*t*cam.aspect),9/(2*t)):Math.max(6.9/(2*t),8.4/(2*t*cam.aspect));
  home={at:tall?V(-.15,1.35,.4):V(-.1,1.62,0),dir:tall?V(0,.36,1):V(0,.2,1),d};
  const near=(o,y,dir,size)=>{const q=o.position.clone();q.y=y;return{at:q,dir,d:size/(2*t*Math.min(1,cam.aspect*(tall?1:.62)))}};
  stops={projects:near(pc,1.75,V(.1,.06,1),tall?2.9:3.1),bugs:near(jar,1.15,V(-.1,tall?.62:.12,1),tall?2.2:2.7),work:near(clip,.1,V(.05,1.5,1),tall?2.2:2.5),contact:near(tel,.6,V(-.1,.5,1),tall?2.1:2.5)};
