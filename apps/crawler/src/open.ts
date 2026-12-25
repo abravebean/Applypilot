@@ -185,6 +185,8 @@ const OVER_AFTER: Record<string, number> = { spring: 5, summer: 8, fall: 11, aut
 const SEASON = /\b(spring|summer|fall|autumn)\b\W{0,3}(?:(?:spring|summer|fall|autumn|winter)\W{0,3})?(20\d\d)\b|\b(20\d\d)\b\W{0,3}(spring|summer|fall|autumn)\b/gi;
 /** "Summer Camp 2026", "Summer (2 weeks) 2026" */
 const SEASON_SPLIT = /\b(spring|summer|fall|autumn) (?:camps?|programs?|session|season|semester|term|\([^()]*\))(?: |\W{1,3})(?=20\d\d\b)/gi;
+/** "Summer Camp Assistant Director - 2026" */
+const CAMP_JOB = /\bsummer camps?\b[^\d]{1,60}(?=20\d\d$)/gi;
 /** "Holiday Seasonal Associate", "Holiday Gift Guide Sales Ambassador", "Christmas Lighting Installer"; not "Holiday Inn", "No Holidays" or "Christmas Tree Farm Manager". */
 const HOLIDAY_JOB = /(?<!weekends?\W{1,3}(?:and |or )?)\bholiday (?:seasonal|season associate|stock|cashier|gift|sales|retail|associate|helper|help|temp|temporary|light(?:s|ing)?|d[eé]cor\w*|pop-?up)\b|\bseasonal holiday\b|\bchristmas (?:light(?:s|ing)?|d[eé]cor\w*|break|help|helper|temp|seasonal|season)\b|\bsanta(?:'s|’s)? (?:helper|claus|photo\w*)\b/i;
 const SCHOOL_YEAR = /\b(20\d\d)\s?[-–/]\s?(?:20)?(\d\d)\b(?![-\d])/g;
@@ -200,7 +202,7 @@ export function seasonOver(title: string, today: string): boolean {
     if (`${theirs}-12-25` < today) return true;
   }
   const over: boolean[] = [];
-  let left = title.replace(SEASON_SPLIT, '$1 ');
+  let left = title.replace(SEASON_SPLIT, '$1 ').replace(CAMP_JOB, 'summer ');
   if (SCHOOL.test(title)) {
     left = left.replace(SCHOOL_YEAR, (all, a: string, b: string) => {
       const end = 2000 + Number(b);

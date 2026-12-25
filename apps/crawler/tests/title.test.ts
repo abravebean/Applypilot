@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withoutRate } from '../src/title-ads.ts';
-import { tidyTitle } from '../src/title.ts';
+import { tidyTitle, withoutPastYear } from '../src/title.ts';
 
 describe('tidy job titles', () => {
   it.each([
@@ -264,4 +264,18 @@ describe('tidy job titles', () => {
     ['(Senior/Junior AI Engineer, Infra', 'Senior/Junior AI Engineer, Infra'],
     ['Loan Officer - High-Performance Team | Relocation or', 'Loan Officer - High-Performance Team'],
   ])('leaves no half of a bracket or a code: %s', (t, to) => expect(tidyTitle(t)).toBe(to));
+});
+
+describe('the year a posting was written, left in its title', () => {
+  it.each([
+    ['Bus Driver 2026', 'Bus Driver'],
+    ['Automotive Detailer - 2024', 'Automotive Detailer'],
+    ['Revenue Assurance Specialist (2026)', 'Revenue Assurance Specialist'],
+    ['2026 AI Enablement Trainer', 'AI Enablement Trainer'],
+    ['Investment Analyst 2027', 'Investment Analyst 2027'],
+    ['Technical Sales Representative (December 2026 Grad)', 'Technical Sales Representative (December 2026 Grad)'],
+    ['Lead Teacher 2025-2026', 'Lead Teacher 2025-2026'],
+    ['Systems Administrator, Windows Server 2022', 'Systems Administrator, Windows Server 2022'],
+    ['Crew Member - 2010 Cumberland Ave', 'Crew Member - 2010 Cumberland Ave'],
+  ])('%s → %s', (title, want) => expect(withoutPastYear(title, '2026-12-25')).toBe(want));
 });

@@ -103,3 +103,4 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
+- 1,000 jobs hid the years they ask for: the reader wanted the word "experience". Let the heading above a line say what it means, and compare old and new on every job of the crawl. (#323)
