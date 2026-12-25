@@ -44,13 +44,15 @@ Outside services: the job systems' public APIs, Common Crawl, FormSubmit (feedba
 
 ```sh
 npm ci                                  # once per fresh container (~5s)
-npm run check:fast                      # inner loop: typecheck + tests of changed workspaces and their dependents, no browser tests (~2-5s)
-npm run check                           # before pushing: same, with the real-browser tests (up to ~75s if core changed)
-node scripts/check.ts web core          # name workspaces; --all for everything
+npm run check                           # everything: lint, typecheck, every test (~9 min; CI runs it on every push and pull request)
+npm run check:changed                   # before pushing: lint, then changed workspaces and their dependents, browser tests included
+npm run check:fast                      # inner loop: same without browser tests (seconds; ~4 min when the extension is included)
+node scripts/check.ts web core          # name workspaces
 cd apps/X && npx vitest run tests/foo.test.ts -t "name"   # one test
 ```
 
-`check` prints one line per passing step and only the tail of a failure. Re-run just the failing file while fixing. There is no lint step yet.
+`check` prints one line per passing step and only the tail of a failure. Re-run just the failing file while fixing. Lint (`npm run lint`, `.oxlintrc.json`) holds only rules that find bugs.
+A bug's test is named after it: `tests/bugs/bug-NN-….test.ts`, browser ones in `apps/web/tests/ui/bugs/`. `/bug-scan` looks for new ones.
 Build the site locally without network: `node apps/web/scripts/demo-state.ts <listings.json> --out /tmp/state --today YYYY-MM-DD`
 then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 
@@ -62,7 +64,8 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 6 hours ago, so about twice a day, up to 300 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
   `jobs-site.yml` (on every push and after a crawl: `test` and `build` side by side, then `publish`, one run at a time and never
   an older run over a newer one, then `check-live`; a run that says a newer one publishes its change is fine),
-  `extension.yml`, `runner.yml`. Each runs only when its paths change. A failed run on main opens an issue labeled `run-failed` (`run-failed.yml`).
+  `extension.yml`, `runner.yml`. Each runs only when its paths change. `check.yml` runs `npm run check` on every push and pull request, beside a
+  scan of dependencies and one for secrets in the whole history (`.gitleaks.toml` lists what is public on purpose). A failed run on main opens an issue labeled `run-failed` (`run-failed.yml`).
 - After pushing, watch the run instead of guessing:
   `gh api "repos/abravebean/Applypilot/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[]|[.name,.status,.conclusion]|@tsv'`
   On failure: `gh api repos/abravebean/Applypilot/actions/runs/<id>/jobs --jq '.jobs[]|select(.conclusion=="failure")|.id'`
@@ -99,6 +102,11 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Part of a page kept the first resume's answer after another was picked. Redraw everything made from a resume. (#316)
+- Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#PR)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
+- A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#PR)
+- The runner read words that were on the page before the click as its result. Compare with the page before. (#PR)
+- Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#PR)
+- One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#PR)
+- A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#PR)
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
