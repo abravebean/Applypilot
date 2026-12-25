@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **New pages for people starting out or starting over**: jobs for new graduates (`/new-grads/`), jobs that hire under 18 (`/teens/`, with the youngest age on each), and other kinds of work that count the experience you have (`/career-change/`). A job is listed only when its posting says so.
 - **Ready for more visitors at once**: the job list now comes from a copy close to you, and if the site is briefly too busy, it tries again by itself. A job posted minutes ago no longer shows as closed.
 - **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.

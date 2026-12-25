@@ -1310,3 +1310,14 @@ body:not(.simple) .not-sure { display: none; }
 .more p[id] { scroll-margin-top: 130px; }
 .q-quote { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; } .report-in .q-quote input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
 .quick-fb { margin-bottom: 16px; }
+
+/* Lists for new graduates, teens and career changers (starters.ts). */
+.start-form { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 14px 0 8px; }
+.start-form label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; flex: 0 1 220px; min-width: 0; }
+.start-form select { min-height: 44px; width: 100%; font: 16px var(--sans); padding: 0 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.start-page h2 { margin: 28px 0 0; font-size: 22px; }
+.past-list { list-style: none; padding: 0; margin: 14px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.past-list a { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; }
+.past-list a:hover { border-color: var(--accent); }
+.said { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+@media (max-width: 560px) { .start-form { gap: 10px; } .start-form label { flex: 1 1 calc(50% - 5px); } }
