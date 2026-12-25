@@ -5,6 +5,7 @@ import { jobName } from '../filler/posting.ts';
 import { asFile, chooseResume, resumePart, takeOff, type Chosen, type ResumeMsg } from '../filler/resume-part.ts';
 import { sentNow, stopSent, watchSent, type SentMsg } from '../filler/sent-page.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
+import { hasSections } from '../filler/sections.ts';
 import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
 import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
@@ -341,6 +342,9 @@ function onPageChange(box: HTMLElement): void {
       return;
     }
     void run(box, true);
+  } else if (!fields.length && step && nextButton() && (isNewStep(step, []) || location.href !== following.url) && hasSections()) {
+    // Jobs and schools behind "Add" buttons, with no box open yet (Oracle).
+    void run(box, true);
   } else if (!fields.length && step && submitButton()) {
     const before = following;
     step = stepNow([]);
@@ -370,6 +374,32 @@ const asksResume = (payload: Extract<FillPayload, { ok: true }>, later: boolean)
     const a = answerField(f, { config: payload.config, source: payload.source, resumePath: 'resume.pdf' });
     return a.kind === 'file' && a.key === 'resume';
   });
+
+/** Once they press an entry's own Save and its boxes close, the next job or school is added. Fill never presses it. */
+let stopSaves: () => void = () => undefined;
+function onSaved(buttons: HTMLElement[], go: () => void): void {
+  stopSaves();
+  if (!buttons.length) return;
+  const pressed = (e: MouseEvent) => {
+    const at = e.composedPath();
+    const save = e.isTrusted ? buttons.find((b) => at.includes(b)) : undefined;
+    if (!save) return;
+    let looks = 0;
+    const timer = setInterval(() => {
+      const closed = !save.isConnected || !save.getClientRects().length;
+      if (!closed && ++looks < 40) return; // the form may refuse it: they fix it and press again
+      clearInterval(timer);
+      if (!closed) return;
+      stopSaves();
+      go();
+    }, 150);
+  };
+  document.addEventListener('click', pressed, true);
+  stopSaves = () => {
+    document.removeEventListener('click', pressed, true);
+    stopSaves = () => undefined;
+  };
+}
 
 /** The other resume, on their press: the first one comes off, and Fill runs again with the new one. */
 async function swapResume(box: HTMLElement, now: Chosen): Promise<void> {
@@ -474,6 +504,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
     const name = payload.job ?? jobName();
     watchSent(input, { title: laterPage ? '' : name.title, company: name.company, ...(resume && report.resumeAttached ? { resume: { name: resume.file.name, made: resume.which === 'made' } } : {}) }, send);
   }
+  onSaved(report.saves, () => void run(box, following !== null, true));
   showReport(box, report, payload, resume);
 }
 const stillShown = (name: string) => document.body.innerText.includes(name);

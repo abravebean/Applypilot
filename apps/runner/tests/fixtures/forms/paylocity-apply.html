@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Registered Nurse (made up)</title><style>.hidden{display:none} .rw-list{border:1px solid #999}</style></head><body>
+<!-- After the layout of real Paylocity forms (recruiting.paylocity.com/Recruiting/jobs/Apply/…): labels tied to nothing,
+     no form element, a job's own phone and address among its boxes, lists opened by a div. What comes after "Next Step" is made up. -->
+<h1>Registered Nurse</h1>
+<div id="step1">
+<div><div><input id="btn-resume" type="file" class="hidden"><button data-automation-id="btn-resume">Select Resume to Upload</button></div>
+<input id="useAttachedResumeToFillOutApplication" type="checkbox"><label for="useAttachedResumeToFillOutApplication">Fill out application with my resume</label></div>
+<div id="info"></div><div id="jobs"></div><button data-automation-id="btnAddWorkHistory">Add Work History</button>
+<div id="schools"></div><button data-automation-id="btnAddEducationHistory">Add Education</button>
+<button id="btn-submit" data-automation-id="btnNext">Next Step</button></div>
+<div id="step2" class="hidden"></div>
+<script>
+const req = ' <span><em>(required)</em></span>';
+const box = (id, label, must, attrs = 'type="text"') => `<div class="form-group"><label>${label}${must ? req : ''}</label><div><input id="${id}" ${attrs}></div></div>`;
+const list = (id, label, options, must) => `<div class="form-group"><label>${label}${must ? req : ''}</label><div><div id="${id}" role="combobox" aria-haspopup="true" aria-expanded="false" tabindex="0" class="rw-dropdownlist rw-widget"><div class="rw-input">--</div><div class="rw-popup hidden"><ul id="${id}__listbox" role="listbox" aria-labelledby="${id}" class="rw-list">${['--', ...options].map((o) => `<li role="option">${o}</li>`).join('')}</ul></div></div></div></div>`;
+const pick = (id, label, options, shown) => `<div type="dropdown-wrapper"><label for="${id}"><span>${label}</span><div><div id="${id}-select-wrapper" aria-haspopup="listbox" class="pcty-input-select-full-container"><span class="shown">${shown}</span><input id="${id}" type="text" aria-autocomplete="list" required size="2" data-options="${options.join('|')}"></div></div></label></div>`;
+const plain = (id, label, must) => `<div><label for="${id}"><span>${label}</span></label><input id="${id}" type="text" autocomplete="off" ${must ? 'required' : ''}></div>`;
+const STATES = ['Arizona', 'Colorado', 'Kansas', 'Nebraska', 'Utah'];
+const address = (id) => `<div data-automation-id="${id}">${pick(`${id}-country`, 'Country', ['Canada', 'United States'], 'United States')}
+  <div><label for="${id}-address-1"><span>Address Line 1</span></label><div id="${id}-address-1-status-a" role="status"></div><input id="${id}-address-1" type="text" role="combobox" aria-autocomplete="list" autocomplete="off" required></div>
+  ${plain(`${id}-address-2`, 'Address Line 2<i>(optional)</i>')}${plain(`${id}-city`, 'City', 1)}${plain(`${id}-county`, 'County', 1)}${pick(`${id}-us-state`, 'State', STATES, 'Select a state')}${plain(`${id}-zip`, 'Zip Code', 1)}</div>`;
+info.innerHTML = box('info.firstName', 'First Name', 1) + box('info.lastName', 'Last Name', 1) + box('info.middleName', 'Middle Name') + box('info.preferredName', 'Preferred First Name') + box('info.email', 'Email Address', 1) + box('info.cellPhone', 'Mobile Number', 1) + box('info.phone', 'Home Phone Number')
+  + list('info.haveYouAppliedWithUsBefore', 'Have you applied for a job with us before?', ['Yes', 'No'], 1) + list('info.smsOptedIn', 'We may use SMS during the hiring process. Do you give us permission to text you?', ['Yes', 'No'], 1) + address('public-site-address') + box('info.desiredSalaryDescription', 'Desired Salary') + box('info.referredBy', 'Referred by');
+let nj = 0, ns = 0;
+const add = (root, html) => { const d = document.createElement('div'); d.className = 'panel'; d.innerHTML = html; root.append(d); };
+const job = () => { const k = nj++; add(jobs, box(`workHistory.companyName.${k}`, 'Company Name', 1) + box(`workHistory.position.${k}`, 'Position', 1) + box(`workHistory.companyUrl.${k}`, 'Company Website') + box(`workHistory.companyPhone.${k}`, 'Company Phone Number', 1)
+  + `<div class="form-group"><label>Responsibilities${req}</label><textarea id="workHistory.responsibilities.${k}"></textarea></div>` + address(`public-candidate-work-history-address-${k}`)
+  + box(`txt-workHistory-startDate-${k}`, 'Start Date', 1, 'type="text" placeholder="MM/YYYY"') + box(`txt-workHistory-endDate-${k}`, 'End Date', 1, 'type="text" placeholder="MM/YYYY"') + box(`workHistory.reasonForLeaving.${k}`, 'Reason for Leaving')
+  + `<div><input id="workHistory.currentlyWorkingHere.${k}" type="checkbox"><label for="workHistory.currentlyWorkingHere.${k}">Currently Working Here</label></div>` + list(`workHistory.mayWeContactSupervisor.${k}`, 'May We Contact for Reference?', ['Yes', 'No'], 1)); };
+const school = () => { const k = ns++; add(schools, box(`educationHistory.name.${k}`, 'School Name', 1) + box(`educationHistory.areaOfStudy.${k}`, 'Area of Study') + list(`educationHistory.type.${k}`, 'School Type', ['High School', 'College', 'Graduate School', 'Trade School'], 1) + list(`educationHistory.didYouGraduate.${k}`, 'Did you Graduate?', ['Yes', 'No'], 1)
+  + list(`educationHistory.country.${k}`, 'Country', ['CANADA', 'UNITED STATES']) + box(`educationHistory.city.${k}`, 'City') + list(`educationHistory.state.${k}`, 'State', STATES)); };
+if (!/empty/.test(location.search)) { job(); school(); }
+document.querySelector('[data-automation-id="btnAddWorkHistory"]').onclick = () => setTimeout(job, 80);
+document.querySelector('[data-automation-id="btnAddEducationHistory"]').onclick = () => setTimeout(school, 80);
+document.addEventListener('click', (e) => {
+  const option = e.target.closest('.rw-popup [role="option"]'), dd = e.target.closest('.rw-dropdownlist');
+  if (option) { dd.querySelector('.rw-input').textContent = option.textContent; dd.querySelector('.rw-popup').classList.add('hidden'); dd.setAttribute('aria-expanded', 'false'); return; }
+  for (const p of document.querySelectorAll('.rw-popup')) if (!dd || !dd.contains(p)) p.classList.add('hidden');
+  if (dd) dd.setAttribute('aria-expanded', String(!dd.querySelector('.rw-popup').classList.toggle('hidden')));
+});
+// Paylocity's own drop-down: type in the box, press a line of the list.
+const menus = () => document.querySelectorAll('.pcty-menu').forEach((m) => m.remove());
+document.addEventListener('input', (e) => { if (!e.target.dataset?.options) return; menus(); const m = document.createElement('ul'); m.className = 'pcty-menu'; m.setAttribute('role', 'listbox');
+  for (const o of e.target.dataset.options.split('|').filter((o) => o.toLowerCase().includes(e.target.value.toLowerCase()))) { const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = o; li.onclick = () => { e.target.closest('[aria-haspopup]').querySelector('.shown').textContent = o; e.target.value = ''; menus(); }; m.append(li); } document.body.append(m); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { menus(); document.querySelectorAll('.rw-popup').forEach((p) => p.classList.add('hidden')); } });
+document.getElementById('btn-submit').onclick = () => { document.body.dataset.next = '1'; step1.remove(); step2.classList.remove('hidden');
+  step2.innerHTML = '<h2>Questions</h2>' + list('q1', 'Are you legally authorized to work in the United States?', ['Yes', 'No'], 1) + list('q2', 'Will you now or in the future require sponsorship?', ['Yes', 'No'], 1) + box('q3', 'Which shifts did you work last month?', 1) + '<button id="send" onclick="document.body.dataset.submitted=1">Submit Application</button>'; };
+</script></body></html>

@@ -73,7 +73,9 @@
     "https://*.freshteam.com/*",
     "https://*.zohorecruit.com/*",
     "https://*.catsone.com/*",
-    "https://*.governmentjobs.com/*"
+    "https://*.governmentjobs.com/*",
+    "https://*.isolvedhire.com/*",
+    "https://*.applicantpro.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"

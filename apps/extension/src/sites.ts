@@ -12,7 +12,7 @@ export const JOB_SITES: readonly string[] = [
   '*.smartrecruiters.com', '*.workable.com', '*.jobvite.com', 'ats.rippling.com', '*.dayforcehcm.com', '*.ultipro.com',
   'recruiting.adp.com', 'myjobs.adp.com', 'workforcenow.adp.com', '*.paycomonline.net', 'recruitingbypaycor.com', '*.brassring.com',
   '*.eightfold.ai', '*.pinpointhq.com', '*.applicantstack.com', '*.careerplug.com', '*.clearcompany.com', '*.comeet.com', '*.freshteam.com',
-  '*.zohorecruit.com', '*.catsone.com', '*.governmentjobs.com',
+  '*.zohorecruit.com', '*.catsone.com', '*.governmentjobs.com', '*.isolvedhire.com', '*.applicantpro.com',
 ];
 export const JOB_SITE_ORIGINS: string[] = JOB_SITES.map((h) => `https://${h}/*`);
 

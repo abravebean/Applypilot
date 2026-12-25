@@ -289,6 +289,105 @@ describe('form filler on mock forms', () => {
     await page.close();
   }, 200_000);
 
+  it.each(['paylocity-apply.html', 'paylocity-apply.html?empty'])('copies jobs and school into Paylocity\'s boxes, keeps her own address out of the employer\'s, and fills the next step (%s)', async (form) => {
+    const page = await open(form, ready);
+    const value = (id: string) => page.evaluate((i) => (document.getElementById(i) as HTMLInputElement).value, id);
+    const list = (id: string) => page.evaluate((i) => document.getElementById(i)!.querySelector('.rw-input')!.textContent, id);
+    const shownIn = (id: string) => page.evaluate((i) => document.getElementById(`${i}-select-wrapper`)!.querySelector('.shown')!.textContent, id);
+    const state = async () => ({
+      jobs: await Promise.all([0, 1].map(async (k) => [
+        await value(`workHistory.companyName.${k}`), await value(`workHistory.position.${k}`), await value(`txt-workHistory-startDate-${k}`), await value(`txt-workHistory-endDate-${k}`),
+        await value(`public-candidate-work-history-address-${k}-city`), await shownIn(`public-candidate-work-history-address-${k}-us-state`),
+        await value(`workHistory.companyPhone.${k}`), await value(`public-candidate-work-history-address-${k}-address-1`), await value(`public-candidate-work-history-address-${k}-zip`), await list(`workHistory.mayWeContactSupervisor.${k}`),
+      ])),
+      school: [await value('educationHistory.name.0'), await value('educationHistory.areaOfStudy.0'), await list('educationHistory.type.0'), await list('educationHistory.didYouGraduate.0')],
+      count: await page.evaluate(() => [document.querySelectorAll('#jobs > .panel').length, document.querySelectorAll('#schools > .panel').length]),
+    });
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 60_000 });
+    const got = await state();
+    expect(got).toEqual({
+      jobs: [
+        // The employer's phone, street and ZIP are not on her resume: hers to add, never her own.
+        ['St. Brigid Medical Center', 'Registered Nurse, Telemetry', '06/2023', '', 'Denver', 'Colorado', '', '', '', '--'],
+        ['Front Range Community Hospital', 'Registered Nurse, Medical-Surgical', '08/2021', '05/2023', 'Aurora', 'Colorado', '', '', '', '--'],
+      ],
+      school: ['Community College of Denver', 'Nursing', 'College', 'Yes'],
+      count: [2, 1],
+    });
+    expect(await page.evaluate(() => (document.getElementById('workHistory.currentlyWorkingHere.0') as HTMLInputElement).checked)).toBe(true);
+    // A list that was opened and closed again keeps its lines in the page: that is no answer.
+    expect(await list('info.haveYouAppliedWithUsBefore')).toBe('--');
+    await page.getByText(/Have you applied for a job with us before\?.*only you can answer this/).first().waitFor({ timeout: 5_000 });
+    await page.getByText(/Company Phone Number \(Registered Nurse, Telemetry/).first().waitFor({ timeout: 5_000 });
+    if (process.env['SCREENSHOTS']) await page.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'paylocity.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Close' }).click();
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 60_000 });
+    expect(await state()).toEqual(got);
+    await page.locator('#btn-submit').click();
+    await expect.poll(() => page.evaluate(() => ['q1', 'q2'].map((i) => document.getElementById(i)!.querySelector('.rw-input')!.textContent)), { timeout: 15_000 }).toEqual(['Yes', 'No']);
+    expect(await value('q3')).toBe('');
+    expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({ next: '1' });
+    await page.close();
+  }, 120_000);
+
+  it('goes through an Oracle application with her: its lists, "Yes" and "No" buttons, and each job and school after she presses its Save', async () => {
+    const page = await open('oracle-apply.html?at=2', ready);
+    const val = (name: string) => page.evaluate((n) => (document.querySelector(`[name="${n}"]`) as HTMLInputElement).value, name);
+    const next = () => page.locator('#next').click();
+    await fillButton(page).click();
+    await page.getByText('ApplyPilot fills the next page.').waitFor({ timeout: 30_000 });
+    expect(await Promise.all(['firstName', 'lastName', 'email', 'phoneNumber', 'country', 'city', 'state'].map(val))).toEqual(['Maria', 'Lopez', 'maria.lopez@example.com', '303-555-0188', 'United States', 'Denver', 'CO']);
+    expect(await page.$eval('#attachment-upload-50', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    await next();
+    // A page with nothing but "Add" buttons: one school and one job are opened, and each waits for her to keep it.
+    await page.getByText(/Work experience: check it, then press “Add Experience” there\. Fill adds the next one after that\./).waitFor({ timeout: 30_000 });
+    expect(await val('educationalEstablishment')).toBe('Community College of Denver');
+    expect(await val('contentItemId')).toBe("Associate's Degree");
+    if (process.env['SCREENSHOTS']) await page.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'oracle.png'), fullPage: true });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => document.body.dataset['saves'])).toBeUndefined();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('.apply-flow-profile-item-tile').length)).toBe(1);
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    // The school's boxes are closed; keeping the first job brings the second.
+    await page.locator('[data-kind="job"] .save-btn').click();
+    await expect.poll(() => page.evaluate(() => (document.querySelector('[name="jobTitle"]') as HTMLInputElement | null)?.value), { timeout: 30_000 }).toBe('Registered Nurse, Medical-Surgical');
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    await page.locator('.save-btn').click();
+    await page.waitForTimeout(2500);
+    expect(await page.locator('.save-btn').count()).toBe(0); // nothing is opened a second time
+    const saved = await page.evaluate(() => (window as unknown as { saved: { job: Array<Record<string, unknown>>; school: Array<Record<string, unknown>> } }).saved);
+    expect(saved.school.map((x) => [x['contentItemId'], x['educationalEstablishment'], x['major'], x['gpa']])).toEqual([["Associate's Degree", 'Community College of Denver', 'Nursing', '']]);
+    expect(saved.job.map((x) => ['jobTitle', 'employerName', 'employerCity', 'month-startDate', 'year-startDate', 'month-endDate', 'year-endDate', 'currentJobFlag'].map((k) => x[k]))).toEqual([
+      ['Registered Nurse, Telemetry', 'St. Brigid Medical Center', 'Denver', 'June', '2023', '', '', true],
+      ['Registered Nurse, Medical-Surgical', 'Front Range Community Hospital', 'Aurora', 'August', '2021', 'May', '2023', false],
+    ]);
+    await page.getByText('Ready for your review').waitFor({ timeout: 30_000 });
+    await next();
+    const pressed = () => page.evaluate(() => [...document.querySelectorAll('.cx-select-pills-container')].map((u) => u.querySelector('[aria-pressed="true"]')?.textContent ?? ''));
+    await expect.poll(pressed, { timeout: 15_000 }).toEqual(['Yes', 'No', '', 'Yes']);
+    await page.getByText(/1 question needs you/).waitFor({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Evenings' }).click();
+    await expect.poll(() => page.getByText(/1 question needs you/).count()).toBe(0);
+    await next();
+    await expect.poll(() => page.evaluate(() => (document.querySelector('[name="fullName"]') as HTMLInputElement | null)?.value), { timeout: 15_000 }).toBe('Maria Lopez');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => ({ ...document.body.dataset }))).toEqual({ next: '3', saves: '3' });
+    await page.close();
+  }, 120_000);
+
+  it('never takes the boxes for an emailed code, or a trap box, for questions (Oracle)', async () => {
+    const page = await open('oracle-apply.html', ready);
+    expect(await seen(page)).toEqual(['Email Address | email | required', 'I agree with the terms and conditions | checkbox | required']);
+    await page.locator('#next').click();
+    expect(await seen(page)).toEqual([]);
+    await page.waitForTimeout(900);
+    expect(await fillButton(page).count()).toBe(0);
+    await page.close();
+  });
+
   it('leaves the jobs alone when one there is not on her resume', async () => {
     const page = await open('add-another.html', ready);
     await page.fill('#jobs .title', 'Lifeguard');
