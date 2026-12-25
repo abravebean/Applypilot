@@ -6,8 +6,9 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
-import { gzipSync } from 'node:zlib';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { gzip, gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
 import { reminderFile } from './alerts.ts';
 import { createHash } from 'node:crypto';
@@ -15,12 +16,11 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild, transform } from 'esbuild';
-import { FileStore, readJobs, MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
+import { MAX_AGE_DAYS, readExclusions } from '@applypilot/crawler/src/store.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { nameCompanies, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { postingText } from '@applypilot/crawler/src/readable.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { PAST_NAMES, ROWS, starterFile, starterKeys, starterLists, starterRows, type StarterKey } from './starters.ts';
@@ -31,6 +31,8 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
 import { oneRole } from './one-role.ts';
 import { homeStates } from './home-state.ts';
+import { loadLines, readerHash, saveLines } from './read-before.ts';
+import { readCrawl } from './read-crawl.ts';
 import { placesShown, toJobs } from './to-job.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
@@ -102,13 +104,12 @@ const lap = (part: string) => {
   console.log(`  ${((now - lapped) / 1000).toFixed(1)}s ${part}`);
   lapped = now;
 };
-const store = new FileStore(stateDir);
 const exclusions = await readExclusions(join(here, '../../crawler/seeds/excluded.json'));
 const hiddenCompanies = new Set(exclusions.companies.map((c) => c.toLowerCase()));
 const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
-const { live, old: oldJobs } = await readJobs(store, today);
+const { live, old: oldJobs, tidy } = await readCrawl(stateDir, today);
 lap('reading the crawl');
 // So do boards for a company's own staff ("Internal Job Board") and systems being tried out.
 const forEveryone = (j: { company: string; board: string }) => !notPublic(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
@@ -119,11 +120,24 @@ const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hidde
 const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
 // Texts saved before a rule for them was written are cleaned here too.
-for (const j of named) j.description = postingText(j.description);
+for (const j of named) j.description = tidy(j.description);
 lap('employer names and tidy texts');
 const postings = dedupeJobs(oneRole(homeStates(named)));
 lap('copies across boards');
-const asShown = await toJobs(postings, today);
+// With --before <folder>: what the last build read from each posting, so only new and changed ones are read again.
+const beforeDir = flag('before', '');
+const reader = beforeDir ? await readerHash() : '';
+const before = beforeDir ? loadLines(beforeDir, reader) : undefined;
+const knew = new Map(before);
+const asShown = await toJobs(postings, today, undefined, before);
+if (before) {
+  const again = [...before].filter(([id, line]) => knew.get(id) !== line).length;
+  console.log(`postings read: ${again} of ${postings.length}, the rest as the last build read them`);
+  // Worth saving (and sending to the cache) only once a fair number changed.
+  if (again > postings.length / 50) saveLines(beforeDir, reader, before);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `reread=${again > postings.length / 50}\n`);
+}
+knew.clear();
 lap('reading each posting');
 const postingOf = new Map(postings.map((j) => [j.id, j]));
 const textOf = (id: string) => postingOf.get(id)!.description;
@@ -212,11 +226,19 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   return JSON.stringify({ ...job, logo: undefined, locations: placesShown(j), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
+// Zipped on all processors while the next packs are written out, a few at a time so the texts don't pile up.
+const zip = promisify(gzip);
+const zipping = new Set<Promise<void>>();
 for (const [file, pack] of packs) {
-  const gz = gzipSync(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`);
-  packBytes += gz.length;
-  writeFileSync(join(out, file), gz);
+  const packed = zip(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`).then((gz) => {
+    packBytes += gz.length;
+    writeFileSync(join(out, file), gz);
+    zipping.delete(packed);
+  });
+  zipping.add(packed);
+  if (zipping.size >= 32) await Promise.race(zipping);
 }
+await Promise.all(zipping);
 lap('job packs');
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest

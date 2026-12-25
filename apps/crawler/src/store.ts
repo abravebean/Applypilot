@@ -115,17 +115,23 @@ function isOld(job: IndexedJob, today: string): boolean {
   return posted !== undefined && daysSince(posted, today) > MAX_AGE_DAYS;
 }
 
+/** Puts a job with the ones the site shows (and says so), or with the old ones it leaves out, or nowhere. */
+export function sortJob(j: IndexedJob, today: string, to: { live: IndexedJob[]; old: OldJob[] }): boolean {
+  if (isLive(j, today)) {
+    to.live.push(j);
+    return true;
+  }
+  if (isOld(j, today)) to.old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
+  return false;
+}
+
 /** The jobs the site shows, and the old ones it leaves out. */
 export async function readJobs(store: FileStore, today: string): Promise<{ live: IndexedJob[]; old: OldJob[] }> {
   const live: IndexedJob[] = [];
   const old: OldJob[] = [];
   const numbered: IndexedJob[] = [];
-  const sort = (j: IndexedJob) => {
-    if (isLive(j, today)) live.push(j);
-    else if (isOld(j, today)) old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
-  };
-  for await (const b of store.boards()) for (const j of b.jobs) if (j.numbered) numbered.push(j); else sort(j);
-  for (const j of dateByNumber(numbered)) sort(j);
+  for await (const b of store.boards()) for (const j of b.jobs) if (j.numbered) numbered.push(j); else sortJob(j, today, { live, old });
+  for (const j of dateByNumber(numbered)) sortJob(j, today, { live, old });
   return { live, old };
 }
 

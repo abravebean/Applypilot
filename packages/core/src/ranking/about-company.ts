@@ -20,9 +20,19 @@ export function aboutOf(company: string, texts: readonly string[]): string | und
   return best && best[1] >= Math.min(2, texts.length) ? best[0] : undefined;
 }
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** "The Acme Group" is known by "acme". The same company is asked about for sentence after sentence, so the last answer is kept. */
+let last: [company: string, first: string] = ['', ''];
+const firstWord = (company: string): string => {
+  if (last[0] !== company) last = [company, letters(company.replace(/^the /i, '').split(/\s+/)[0]!)];
+  return last[1];
+};
 /** The sentence names the company first, so it can be read on its own. "Acme's team ..." is about something else. */
 export function startsWithName(s: string, company: string): boolean {
-  const first = letters(company.replace(/^the /i, '').split(/\s+/)[0]!);
-  const [start = ''] = s.replace(/^the /i, '').split(/\s+/);
-  return first.length > 1 && !/[’']s$/.test(start) && letters(s.replace(/^the /i, '')).startsWith(first);
+  const first = firstWord(company);
+  if (first.length < 2) return false;
+  const rest = s.replace(/^the /i, '');
+  // Its first letters settle it, nearly always with "no": the whole sentence is looked at only when signs fill the start.
+  const start = letters(rest.slice(0, first.length + 40));
+  if (!(start.length >= first.length ? start : letters(rest)).startsWith(first)) return false;
+  return !/[’']s$/.test(rest.split(/\s+/, 1)[0]!);
 }

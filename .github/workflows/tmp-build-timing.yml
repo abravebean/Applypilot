@@ -7,22 +7,27 @@ permissions:
 concurrency: { group: tmp-build-timing, cancel-in-progress: true }
 env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  SITE_URL: https://applypilot.kevinvtran.dev
+  BASE_PATH: /
 jobs:
   time:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
-      matrix: { prof: ['', '--cpu-prof --cpu-prof-interval=5000 --cpu-prof-dir=/tmp/prof'] }
+      matrix: { which: [base, new] }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.which == 'base' && 'f0bfcb94ccb1207bc4364520ac93cfecb93d6578' || github.sha }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - uses: actions/cache/restore@v4
+        id: st
         with: { path: .crawl-state, key: crawl-state-x, restore-keys: crawl-state- }
-      - run: du -sh .crawl-state; ls .crawl-state/boards | wc -l; nproc; free -g; df -h .
-      - run: GITHUB_SHA=same SITE_URL=https://applypilot.kevinvtran.dev BASE_PATH=/ node --max-old-space-size=10240 ${{ matrix.prof }} apps/web/src/build.ts --state .crawl-state --out apps/web/dist --today 2026-12-25
-      - run: |
-          cd apps/web/dist; for d in $(ls); do echo "$d $(find $d -type f | sort | xargs sha256sum | sha256sum | cut -c1-16) $(find $d -type f | wc -l) $(du -sh $d | cut -f1)"; done
-      - if: matrix.prof != ''
-        run: node --max-old-space-size=8000 scripts/tmp-prof.mjs /tmp/prof
+      - run: echo "state ${{ steps.st.outputs.cache-matched-key }}"
+      - run: GITHUB_SHA=same node --max-old-space-size=10240 apps/web/src/build.ts --state .crawl-state --out apps/web/dist --today 2026-12-25 --before .read
+      - run: cd apps/web/dist; for d in $(ls); do echo "SUM $d $(find $d -type f | sort | xargs sha256sum | sha256sum | cut -c1-16)"; done
+      - if: matrix.which == 'new'
+        run: du -sh .read; GITHUB_SHA=same node --max-old-space-size=10240 apps/web/src/build.ts --state .crawl-state --out apps/web/dist --today 2026-12-25 --before .read
+      - if: matrix.which == 'new'
+        run: cd apps/web/dist; for d in $(ls); do echo "WARM $d $(find $d -type f | sort | xargs sha256sum | sha256sum | cut -c1-16)"; done
