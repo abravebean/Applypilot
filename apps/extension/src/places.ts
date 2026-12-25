@@ -39,6 +39,13 @@ export async function savePlace(kv: KV, url: string, answers: Record<string, unk
   await kv.set(KEYS.places, [...(Object.keys(next).length ? [{ url, at: now.toISOString(), answers: next }] : []), ...rest].slice(0, MOST_FORMS));
 }
 
+/** After an update: drops what a newer rule calls private, and forms past their two weeks. */
+export async function tidyPlaces(kv: KV, now = new Date()): Promise<void> {
+  if (!(await kv.get(KEYS.places))) return;
+  const all = (await fresh(kv, now)).map((p) => ({ ...p, answers: Object.fromEntries(Object.entries(p.answers).filter(([k, v]) => !tooPrivate(k, v))) }));
+  await kv.set(KEYS.places, all.filter((p) => Object.keys(p.answers).length));
+}
+
 export async function dropPlace(kv: KV, url: string, now = new Date()): Promise<void> {
   await kv.set(KEYS.places, (await fresh(kv, now)).filter((p) => !sameForm(p.url, url)));
 }

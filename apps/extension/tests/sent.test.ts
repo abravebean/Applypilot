@@ -4,7 +4,7 @@ import { deleteAllData, KEYS, memoryKV } from '../src/store.ts';
 import { cannotKeep, getOwnResume, saveOwnResume } from '../src/own-resume.ts';
 import { postingUrl } from '../src/filler/posting.ts';
 import { getConfig, saveSetup } from '../src/profile.ts';
-import { listSent, removeSent, saveSent, type SentPage } from '../src/sent.ts';
+import { hidePrivate, listSent, removeSent, saveSent, type SentPage } from '../src/sent.ts';
 import { tailorPosting } from '../src/tailor.ts';
 import { nurseSetup } from './helpers.ts';
 
@@ -30,6 +30,13 @@ describe('a copy of what she sent', () => {
     expect((await listSent(kv))[0]!.answers.map((a) => [a.label, a.value, a.hidden ?? false])).toEqual([
       ['Gender', '', true], ['Disability Status', '', true], ['Social Security number', '', true], ['Anything else?', '', true], ['I agree to the privacy policy', 'ticked', false],
     ]);
+  });
+
+  it('takes out an answer kept before the rule knew it is private', async () => {
+    const old = { id: '1', url: 'https://jobs.example.com/acme/jobs/4412', title: 'Night Nurse', company: 'Harbor Clinic', at: '2026-12-20T00:00:00.000Z', answers: [q('Driver’s License #', 'X000'), q('Favorite bird', 'Wren')] };
+    const kv = memoryKV({ sent: [old] });
+    await hidePrivate(kv);
+    expect((await listSent(kv))[0]!.answers).toEqual([{ ...q('Driver’s License #', ''), hidden: true }, q('Favorite bird', 'Wren')]);
   });
 
   it('gathers the pages of a long form and counts it only once Submit is pressed', async () => {

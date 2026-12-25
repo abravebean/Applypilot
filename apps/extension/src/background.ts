@@ -5,14 +5,14 @@ import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { markApplied } from './applications.ts';
 import { fillPayload, MADE_KEY, toBase64, type MadeResume, type PayloadFile } from './fill-context.ts';
 import { saveOwnResume } from './own-resume.ts';
-import { saveSent, type SentPage } from './sent.ts';
+import { hidePrivate, saveSent, type SentPage } from './sent.ts';
 import { resumeFileName, tailorPosting } from './tailor.ts';
 import type { Posting } from './filler/posting.ts';
 import { INDEX_KEY, SITE } from './index-feed.ts';
 import { expectForm, forgetTab, formArrived, nextInQueue, queueLength, setQueue } from './queue.ts';
 import { pickFromSite, SITE_FILL_MESSAGES } from './site-fill.ts';
 import { checkSpelling } from './spell.ts';
-import { dropPlace, placeFor, savePlace } from './places.ts';
+import { dropPlace, placeFor, savePlace, tidyPlaces } from './places.ts';
 import { getConfig, getSetup } from './profile.ts';
 import { fillSite, syncJobSites } from './sites.ts';
 import type { Opened } from './content/auto.ts';
@@ -27,6 +27,9 @@ import { DEV, watchForNewBuild } from './dev-reload.ts';
  * chrome.storage.local.
  */
 const APP = 'app.html';
+
+// Chrome lets scripts on web pages read this storage unless told not to. Fill's own get what they need by message.
+void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => undefined);
 
 async function openApp(hash = ''): Promise<void> {
   const url = chrome.runtime.getURL(APP);
@@ -44,6 +47,10 @@ chrome.runtime.onInstalled.addListener(async (d) => {
   void syncJobSites();
   // Earlier versions kept a daily job check; clear it.
   void chrome.alarms?.clearAll();
+  // What an earlier version kept is held to today's rule on private answers.
+  if (d.reason === 'update') void changeRemembered((saved) => remember(saved, [])).catch(() => undefined);
+  void changeSent(() => hidePrivate(chromeKV)).catch(() => undefined);
+  void changePlaces(() => tidyPlaces(chromeKV)).catch(() => undefined);
   // Development: after a self-reload, bring the app page back where it was.
   if (DEV && d.reason === 'update') {
     const { devReopen } = await chrome.storage.local.get('devReopen');

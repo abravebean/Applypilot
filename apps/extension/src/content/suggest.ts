@@ -1,4 +1,5 @@
 import { answerFor, personAnswer, type Suggested } from '../filler/fill-form.ts';
+import { onlyRealPresses } from '../filler/own-press.ts';
 
 /**
  * Answers to pick from, right under a question Fill left empty: what the person answered to a question like it, or a
@@ -35,6 +36,7 @@ function around(s: Suggested): { parent: Element; after: Element | null } | null
 function card(s: Suggested, onPick: () => void): HTMLElement {
   const host = document.createElement(TAG);
   const root = host.attachShadow({ mode: 'open' });
+  onlyRealPresses(root);
   const style = document.createElement('style');
   style.textContent = CSS;
   const box = document.createElement('div');

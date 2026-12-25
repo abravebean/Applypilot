@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormField } from '../src/apply/questions.ts';
-import { canRemember, forget, keepable, MAX_REMEMBERED, remember, rememberedAnswer } from '../src/apply/remembered.ts';
+import { canRemember, forget, keepable, MAX_REMEMBERED, remember, rememberedAnswer, tooPrivate } from '../src/apply/remembered.ts';
 
 const field = (label: string, over: Partial<FormField> = {}): FormField => ({ label, type: 'text', required: true, ...over });
 const saved = remember({}, [{ label: 'Do you own a car? *', value: 'Yes' }, { label: 'Typing speed (words per minute)', value: '80' }], new Date('2026-12-23'));
@@ -56,6 +56,22 @@ describe('remembered answers', () => {
     for (const q of ['Do you own a car?', 'Can you lift 50 lbs?', 'Do you have reliable transportation?', 'Do you have React Native experience?', 'Are you a licensed social worker?', 'Typing speed (words per minute)', 'Have you ever worked in a warehouse?']) {
       expect(canRemember(field(q)), q).toBe(true);
     }
+  });
+
+  it('knows a private number by its sign or short form, and other private facts', () => {
+    const never = [
+      'Driver’s License #', 'Drivers License # *', 'License #:', 'DL #', 'Account #', 'Green card #', 'S.S.N.', 'Please enter your A-Number', 'What is your I-94 number?', 'Work permit number', 'Driver license state',
+      'National Insurance Number', 'Security question', 'Your security answer', 'What is your blood type?', 'Do you have HIV or AIDS?', 'Are you deaf or blind?', 'Do you identify as queer?', 'Are you gay?', 'Black or African American', 'Are you a protected vet?',
+    ];
+    for (const q of never) expect(tooPrivate(q, 'x'), q).toBe(true);
+    for (const q of ['Do you have a valid driver’s license?', 'Do you hold an RN license?', 'Do you have experience with C#?', 'Which state is your RN license in?', 'Do you have a security clearance?', 'Can you give a number of years with Excel?', 'Do you have public hearings experience?']) {
+      expect(keepable(q, 'x'), q).toBe(true);
+    }
+  });
+
+  it('drops an answer kept before a rule called it private', () => {
+    const old = { 'driver s license #': { label: 'Driver’s License #', value: 'X000', at: '2026-12-20T00:00:00.000Z' } };
+    expect(Object.keys(remember({ ...saved, ...old }, []))).toEqual(Object.keys(saved));
   });
 
   it('forgets one answer', () => {
