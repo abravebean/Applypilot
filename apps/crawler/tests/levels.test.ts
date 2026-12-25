@@ -61,3 +61,11 @@ describe('managers of work, not of people', () => {
     expect(levelFor('Software Engineer', 8, false)).toBe('senior');
   });
 });
+
+describe('heads of a company whose title has no "director" in it', () => {
+  it.each([
+    ['Controller', 'lead'], ['Senior Controller', 'lead'], ['Plant Controller', 'lead'], ['Controller - Nonprofit', 'lead'], ['General Counsel', 'lead'], ['CFO - Construction', 'lead'], ['Executive Chef, 550 Madison', 'lead'], ['Head Chef', 'lead'], ['President/CEO', 'lead'],
+    ['Assistant Controller', 'mid'], ['Document Controller', 'mid'], ['Inventory Controller', 'mid'], ['Senior Project Controller', 'senior'], ['Traffic Controller', 'mid'], ["Controller's Administrative Assistant", 'mid'], ['Controller and IO Product Engineer', 'mid'],
+    ['Associate General Counsel, Product', 'senior'], ['Executive Sous Chef', 'mid'], ['CTO Clinical Research Nurse', 'mid'], ['Founder Content Producer', 'mid'], ["President's Office Coordinator", 'mid'],
+  ] as const)('%s is %s', (title, level) => expect(levelOf(title)).toBe(level));
+});
