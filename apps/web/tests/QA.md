@@ -102,6 +102,8 @@ browser like a visitor would; none of them check internals.
 | Links | every internal link answers 200 | `ui/site` |
 | Site icon | every page links the SVG, ICO and Apple touch icon; the SVG uses the header logo's flat blue square and white triangle; all three answer on the live site | `ui/site`, `live` |
 | Legal text | the privacy page names both hosts that see requests (Cloudflare, GitHub Pages) and has an extension section (what it stores, every request it makes, what a job page learns) | `ui/site` |
+| Bad inputs | nothing, junk, malformed, code-like, 5,000 letters and the same thing twice, in search, job links, a pasted resume, a job added by hand and a backup file: a plain reason, nothing saved, no error | `ui/bad-inputs` |
+| Past bugs | one test per bug in BUGS.md, named after it | `ui/bugs/`, `bugs/`, and `tests/bugs/` in the other workspaces |
 | Security | hostile job text never runs on any page; `javascript:` links neutralised | `e2e.test.ts`, every `clean()` |
 | Newcomers, keyboard, screen reader | questions open with the job box focused; "Skip to the jobs" after a search; the search in the page title; each resume screen moves the focus to its title; name, contact and education folded unless one is missing; the form before the PDF until saved; two main buttons on a job page, pictures not read out, no "Not stated" rows | `ui/newcomer` |
 | Feedback | header link opens /feedback/; sending thanks at once and goes in the background, or as a plain form post if that fails; the link is in the phone menu; the privacy page has a feedback section | `ui/site` |
@@ -114,7 +116,8 @@ browser like a visitor would; none of them check internals.
 ## Running
 
 ```sh
-npm run check                                   # everything for changed workspaces, Chromium UI included
+npm run check                                   # lint, types and every test, Chromium UI included (about 9 min; CI runs it on every push)
+npm run check:changed                           # the same for changed workspaces only
 cd apps/web && npx vitest run tests/ui          # just the UI suite (~40 s)
 UI_BROWSER=firefox npx vitest run tests/ui      # needs `npx playwright install firefox` (CI does this)
 UI_SCREENS=/tmp/shots npx vitest run tests/ui/site.test.ts   # screenshots of every page

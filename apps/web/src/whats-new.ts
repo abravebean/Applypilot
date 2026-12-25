@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'Names print right', text: 'Letters like Ł and Đ no longer turn into question marks on your resume PDF.' },
+      { title: 'Notes save as you type', text: 'On My jobs, a note is kept even if you close the page.', link: 'saved/' },
       { title: 'Older iPhones work', text: 'Search, resume, job pages and My jobs now work from iOS 15.4. PDF resumes open there too.' },
       { title: 'Better cover letters', text: 'The apply kit’s letter now says who you are and what you did, in full sentences.' },
       { title: 'New filters', text: 'No degree needed, will train, nights, weekends, hiring right away, 5 minutes to apply.', link: '?nodegree=1&train=1' },
