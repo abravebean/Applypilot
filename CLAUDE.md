@@ -27,7 +27,8 @@ the symbol and read that range, never the whole file.
 | `apps/extension` | Chrome MV3 (resume scan popup + form filler only; its page is just Fill setup; finding jobs is the website's job) | `src/popup/popup.ts`, `src/app/app.ts` (setup), `content/filler.ts` + `filler/`, `site-fill.ts` |
 | `apps/runner` | Local form filler: dry runs with evidence; submits only approved values | `engine.ts`, `batch.ts`, `cli.ts`; skill `verify-dry-run` |
 
-`DECISIONS.md` has numbered past decisions (add a row for a new one). `DEPLOY.md` explains the Pages workflow.
+Past decisions: `DECISIONS.md` (numbered, closed) and `decisions/` (add a file `<PR number>-<topic>.md` for a new one, so
+changes made at the same time don't conflict). `DEPLOY.md` explains the Pages workflow.
 
 ## Commands
 
@@ -49,7 +50,8 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - Pushing to `main` is approved and auto-deploys. Push nowhere else without asking. If a cloud session blocks a direct
   main push, push the thread branch and open a PR for Kevin.
 - CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 6 hours ago, so about twice a day, up to 300 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
-  `jobs-site.yml` (crawler + web tests, build from the saved crawl state, deploy: on every push and after a crawl),
+  `jobs-site.yml` (on every push and after a crawl: `test` and `build` side by side, then `publish`, one run at a time and never
+  an older run over a newer one, then `check-live`; a run that says a newer one publishes its change is fine),
   `extension.yml`, `runner.yml`. Each runs only when its paths change.
 - After pushing, watch the run instead of guessing:
   `gh api "repos/abravebean/Applypilot/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[]|[.name,.status,.conclusion]|@tsv'`
