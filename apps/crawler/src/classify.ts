@@ -317,6 +317,12 @@ const REST_RULES: Array<[Field, RegExp]> = [
 
 /** Read by eye from the 8,700 titles still under Other on Dec 25 2026. Asked last, so nothing filed before moves. */
 const LEFT_OVER: Array<[Field, RegExp]> = [
+  ['healthcare', /\bstretch (?:specialist|therapist)\b|\btechnican\b.*\bbehavior\b|\bbehavior(?:al)? techni?c[ai]n\b|\bdialysis tech\w*|^RMA$|^HCA$|\bmedication (?:tech|aide?)\b|\blive[- ]in\b.*\b(?:caregiver|weekend)\b/i],
+  ['trades', /\btechician\b|\bcusodian\b|\bexterminator\b|\bwindow (?:washing|washer|cleaner)\b|\bramp scrubber\b|\bline service (?:professional|technician|specialist)\b|\bauto(?:motive)? detailing\b|\bgrounds maint\w*|\blot hand\b|^labor$|\bprocessing workers?\b|\blight industrial\b|\bdonation (?:processor|center)\b|\bretail receiv\w+/i],
+  ['hospitality', /\bbeertender\b|\bback ?waiter\b|\bbar attendant\b|\bbeverage runner\b|\bbook ?seller\b|\b(?:subway|domino'?s|store|shop) manager\b|\bshop attendant\b|\bhospitalitiy\b|\brover\b(?=.*health inn)/i],
+  ['support', /\bpassenger service\b|\bairport (?:representative|agent)\b/i],
+  ['finance', /\b(?:deposit|debit card|disbursements?) specialist\b|\bprotection adjuster\b|\bcontribution processor\b/i],
+  ['marketing', /\bbranding specialist\b|\bexecutive communications? (?:specialist|manager)\b|\bscript ?writer\b/i],
   ['legal', /\bAGC\b|\blitigation\b/i],
   ['operations', /\b(?:aviation captain|captain, aviation|gulfstream|phenom \d+|global \d{4} captain|second in command)\b/i],
   ['healthcare', /\bCT scanner tech|\bcoding (?:supervisor|manager)|\bdocumentation and coding\b/i],
@@ -529,6 +535,10 @@ const MONEY_CRIME = /^(?!.*\b(?:project|program|sales|account executive|data|tec
 const HAIR = /\bhair (?:stylist|designer|assistant|color)\b|\b(?:licensed|master) (?:cosmetologist|a?esthetician)\b|\bcosmetology apprentice\b/i;
 const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   engineering: [
+    ['trades', /\btechnician,? automotive\b|\bpit (?:pre-)?pm technician\b/i],
+    ['qa', /\b(?:receiving|incoming) (?:quality )?inspect(?:or|ion)\b/i],
+    ['healthcare', /^\W*(?:\w+ ){0,5}technician[ ,–-]+(?:I{1,3} )?[-–]?\s*(?:pharmacy|non[- ]invasive|central sterile|gastro\w*|urodynamics|video monitoring|clinical)\b/i],
+    ['trades', /^\W*technician(?: (?:I{1,3}|[1-4]))?\s*[-–,(]\s*(?:service|mitigation|pest|fire sprinkler|chiller|plumbing|subaru|commercial truck|rescue tools|lawn|\w+ (?:masters )?(?:turf|lawn)|.*\blawn\b|maintenance|facilities|foundry|production|coater|airframe|field installation)\b/i],
     ['hospitality', HAIR],
     ['it', /\bdesk ?-?side\b/i],
     ['trades', /\b(?:lube tech\w*|oil changers?|automotive|emissions?|vehicle)\b.*\binspector\b|\bstate inspector \(emissions/i],
@@ -577,6 +587,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    ['healthcare', /\b(?:residential|group home) (?:\w+ )?house manager\b/i], ['hospitality', /\b(?:front|back) of (?:the )?house\b|\bcoffee ?house\b/i],
+    ['trades', /^(?!.*\b(?:restaurant|house|new york|miami|las vegas|real estate|assistant|coordinator)\b)(?:.*\b(?:shipping|inventory|warehouse|grocery|night|lead|store|retail)\b.*\breceiv(?:er|ing)\b|.*\breceiv(?:er|ing) (?:clerk|associate|team member|specialist|operator|lead)\b|\W*receiver(?: [-–(].*)?$)/i],
     ['hospitality', HAIR],
     ['healthcare', /\bcertified nu\w*sing assistants?\b|\bregistered nurse\b|\(rn\)|\b(?:physical|occupational) ?therapist\b|\boptometry technician\b|\bimaging assistant\b|\blanguage pathology\b/i],
     ['engineering', /\bbridge inspection\b/i],
@@ -605,6 +617,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['education', /\bpreschool\b|\btutor\b/i],
   ],
   hospitality: [
+    ['healthcare', /\b(?:residential|group home) (?:\w+ )?house manager\b/i],
     ['it', /\bit infrastructure\b/i],
     ['qa', /\bquality manager\b.*\bserver\b/i],
     ['admin', /\boffice administrator\b.*\b(?:injury|law|legal)\b/i],
@@ -618,6 +631,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', /\bchief (?:executive|operating) officer\b/i],
   ],
   trades: [
+    ['product', /\bproduct operator intern\b/i],
     ['hospitality', HAIR],
     ['sales', /\boutside sales\b|\bnew logo\b/i],
     ['finance', /\bassurance manager\b/i],
@@ -635,6 +649,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /\bmanufacturing scien(?:ce|ces) (?:and|&) technolog/i],
   ],
   finance: [
+    ['qa', /\bFSQ auditor\b|\bquality (?:\w+ )?auditor\b|\bassembly auditor\b/i],
+    ['trades', /\b(?:shipping|stockroom|inventory(?: control)?) auditor\b/i],
     ['legal', MONEY_CRIME],
     ['people', /\bpayroll (?:&|and) (?:human|people)\b|\bhuman resources\b|\brecruiting manager\b/i],
     ['sales', /\binternal sales\b|\baccount executive\b|\bdevelopment representative\b/i],
@@ -684,8 +700,11 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   ],
   legal: [['data', /\bdata scientist\b/i]],
   science: [['trades', /\benvironmental services? (?:associate|aide|attendant|worker|tech(?:nician)?)\b/i]],
-  design: [['hospitality', HAIR], ['product', /\b(?:construction|landscap\w+) project manager\b/i]],
+  design: [
+    ['engineering', /\b(?:controls|structural|mep|electrical|mechanical|plumbing|piping) (?:revit|cad) (?:designer|drafter)\b|\bcad technicians?\b|\bcad design\/drafter\b/i],
+    ['hospitality', HAIR], ['product', /\b(?:construction|landscap\w+) project manager\b/i]],
   other: [
+    ['healthcare', /\bcoding integrity\b/i], ['sales', /\bsls rep\b/i],
     ['hospitality', HAIR],
     ['security', /\bM?SOC (?:[Ss]upervisor|[Ll]eader|[Mm]anager)\b/],
     ['legal', MONEY_CRIME],
@@ -841,7 +860,7 @@ export function levelOf(full: string): Level {
   if (/\bassociate (?:director|vice president|vp)\b/i.test(title)) return 'lead';
   if (/\bassociate (?:principal|partner)\b/i.test(title)) return 'senior';
   const icManager = /\b(account|product|program|project|case|client|customer success|success|relationship|territory|partner|community|content|campaign|category|channel|marketing|sales|brand|social media|office|property|care|benefits|payroll|release|delivery|implementation|engagement|portfolio|title|claims|business development|partnerships?(?: development)?|partner development|household|sourcing|global supply|contracts|events?|communications|demand generation|proposal|capture|paid (?:media|search|social)|clinical trial|renewals|grants|commodity|analyst relations|(?:government|public|external) (?:affairs|relations)|design phase|project controls|growth|lifecycle|vendor|alliances|curriculum|configuration|(?:sales|revenue|gtm) enablement|deal desk|commissioning)\s+manager\b/i.test(title);
-  if (/\b(chief|vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
+  if (/\b(chief|[aefgrs]?vp|vice president|head of|director|lead|manager|supervisor|superintendent|foreman)\b/i.test(title) && !icManager && !/\b(assistant|associate)\b(\s+\w+)?\s+manager\b/i.test(title)) return 'lead';
   if (/\b(associate|assistant|deputy) general counsel\b|\blead (?:technical )?(?:product|program|project|proposal|partnerships?|events?|sourcing) manager\b|\bgroup product manager\b/i.test(title)) return 'senior';
   // Staff, principal and architect are senior individual roles. A fellow or a sales expert is not.
   if (DRAWS_BUILDINGS.test(title.trim())) return /\b(?:junior|jr|associate|i|1)\b/i.test(coreRole(title)) ? 'entry' : 'mid';

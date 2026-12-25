@@ -31,6 +31,8 @@ const LEVELS: Array<[string, ReturnType<typeof levelOf>]> = [
   ['Customer Success Manager', 'mid'],
   ['Director of Engineering', 'lead'],
   ['VP, Sales', 'lead'],
+  ['AVP, Finance', 'lead'],
+  ['SVP Product Marketing', 'lead'],
   ['Head of Design', 'lead'],
   ['Staff Software Engineer', 'senior'],
   ['Principal Data Scientist', 'senior'],

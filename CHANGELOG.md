@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Apply to the employer, not to a middleman**: about 590 posts a job site copied "on behalf of a partner company" are gone, up from 340, when the employer's own post is here too, even when the copy uses other words.
+- **Jobs in Japan are no longer shown in San Diego**: about 60 jobs on bases and sites abroad were listed in the recruiter's own town.
+- **AVP and SVP count as lead jobs**, the same as when the title is written out.
+- **330 more jobs under the right kind of work**: receivers, pest and lawn technicians, pharmacy technicians, stretch specialists and quality auditors.
 - **Jobs only a school's own students can take are gone**: about 300 "Work Study", "Student Worker" and "Student Assistant" posts from colleges, which nobody else is hired for.
 - **"Business Development Manager" is no boss's job**: about 1,700 jobs that manage work and not people (partnerships, events, contracts, sourcing, households) now show under mid level or senior.
 - **Closing days read better**: "submit your application by November 6" now ends a job on time, and a day that only decides a sign-on bonus or who is read first no longer hides one.

@@ -160,6 +160,11 @@ it('a title in other letters on a "Remote" job is for people elsewhere, unless t
 it('work in another country is not listed in the recruiter’s own town', async () => {
   expect(await countries(raw('c1', ['Seattle, WA'], FILL, { title: 'Licensed Clinical Social Worker in Okinawa, Japan' }))).toEqual(['intl']);
   expect(await countries(raw('c2', ['Seattle, WA'], FILL, { title: 'Country Manager, Japan' }), raw('c3', ['Santa Fe, NM'], FILL, { title: 'Teacher in New Mexico' }))).toEqual(['us', 'us']);
+  const listed = (ts: string[]) => countries(...ts.map((title, i) => raw(`d${i}`, ['San Diego, CA'], FILL, { title })));
+  const there = ['Pharmacy Technician On Site Okinawa Japan', 'Labor and Delivery Registered Nurse Onsite in Misawa Japan', 'Clinical Psychologist On Site Iwakuni or Sasebo, Japan', 'Physical Therapist (Position Located at Kunsan Air Base, Republic of Korea)', 'Warehouse Specialist (Relocation to Djibouti)', 'Registered Nurse - Mental Health - Kadena, Japan - DHA Contract', 'Clinical Psychologist - Japan - DHA Contract', 'Port Engineer (Alexandria, Egypt)', 'Generator Technician (Overseas: Saudi Arabia)', 'Construction Technician (CST) - OCONUS', 'Mobile Engineer - Session Replay | Canada | Remote'];
+  expect(await listed(there)).toEqual(there.map(() => 'intl'));
+  const here = ['Server Systems Engineer 2 - OCONUS Alaska', 'Senior Customer Engineer - Brazil (US based)', 'Cook - Turkey Creek', 'Wedding Coordinator - Paris Chapel - Full Time', 'Special Education Teacher Poland, Bowdoin, Wales, ME', 'Operations Integrator - Sumter, SC, South Korea, HI', 'Network Engineer (Hybrid Cloud + OCONUS Connectivity)', 'Host - Mercado Little Spain'];
+  expect(await listed(here)).toEqual(here.map(() => 'us'));
 });
 
 it('a "Video Editor (LATAM)" lives there; a "Sales Manager, LATAM" may live here', async () => {
