@@ -25,7 +25,7 @@ export function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
     if (code[0] === '#') {
       const n = code[1]?.toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : match;
+      return n <= 0x10ffff ? String.fromCodePoint(n) : match;
     }
     return NAMED_ENTITIES[code.toLowerCase()] ?? match;
   });
