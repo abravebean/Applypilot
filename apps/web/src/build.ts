@@ -93,6 +93,13 @@ const EXTENSION_URL = storeLink(process.env.EXTENSION_URL || STORE_LINK);
 
 // ------------------------------------------------------------------ data
 
+/** Says in the log how long each part took: a publish waits for this build. */
+let lapped = performance.now();
+const lap = (part: string) => {
+  const now = performance.now();
+  console.log(`  ${((now - lapped) / 1000).toFixed(1)}s ${part}`);
+  lapped = now;
+};
 const store = new FileStore(stateDir);
 const exclusions = await readExclusions(join(here, '../../crawler/seeds/excluded.json'));
 const hiddenCompanies = new Set(exclusions.companies.map((c) => c.toLowerCase()));
@@ -100,6 +107,7 @@ const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
 const { live, old: oldJobs } = await readJobs(store, today);
+lap('reading the crawl');
 // So do boards for a company's own staff ("Internal Job Board") and systems being tried out.
 const forEveryone = (j: { company: string; board: string }) => !notPublic(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
 const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && !hiddenCompanies.has(j.company.toLowerCase()));
@@ -110,13 +118,17 @@ const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
 // Texts saved before a rule for them was written are cleaned here too.
 for (const j of named) j.description = postingText(j.description);
+lap('employer names and tidy texts');
 const postings = dedupeJobs(oneRole(homeStates(named)));
+lap('copies across boards');
 const asShown = await toJobs(postings, today);
+lap('reading each posting');
 const postingOf = new Map(postings.map((j) => [j.id, j]));
 const textOf = (id: string) => postingOf.get(id)!.description;
 const boardOf = (id: string) => postingOf.get(id)!.board;
 const twice = new Set([...sameRows(asShown, textOf, boardOf), ...repostedElsewhere(asShown)]);
 for (const id of brandCopies(asShown.filter((j) => !twice.has(j.id)), textOf, boardOf)) twice.add(id);
+lap('repeated rows');
 const indexed = postings.filter((j) => !twice.has(j.id));
 const read = asShown.filter((j) => !twice.has(j.id));
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
@@ -149,6 +161,7 @@ const usJobs = jobs.filter((j) => j.country !== 'intl').length;
 const pages = [...landings(jobs, { reserved: [...STATE_SLUGS, ...THEME_SLUGS] }), ...themePages(jobs, today)];
 const statePgs = statePages(jobs, today);
 const remoteWide = remoteUsWide(jobs);
+lap('logos, cities and states');
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'data'), { recursive: true });
@@ -176,6 +189,7 @@ writeFileSync(
   JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, build: BUILD_ID }),
 );
 const typicalOf = typicalPay(jobs);
+lap('the lists');
 const OLD_EXTENSION_FILLS: ReadonlySet<string> = new Set(['greenhouse', 'lever', 'ashby']);
 const packs = new Map<string, IndexedJob[]>();
 for (const j of indexed) {
@@ -184,6 +198,7 @@ for (const j of indexed) {
   if (pack) pack.push(j);
   else packs.set(file, [j]);
 }
+lap('sorting into packs');
 const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const job = known(jobOf.get(j.id)!);
   const typical = typicalOf(job);
@@ -195,6 +210,7 @@ for (const [file, pack] of packs) {
   packBytes += gz.length;
   writeFileSync(join(out, file), gz);
 }
+lap('job packs');
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
 // give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 200 MB of one), and a site that can't be published helps nobody.
@@ -213,6 +229,7 @@ for (const j of wantOwn) {
   own++;
   writeFileSync(join(out, 'd', `${j.id}.json`), text);
 }
+lap('files for the old extension');
 // One small file for every few dozen companies, read when someone opens a company's page.
 let allFacts: CompanyFacts[] = [];
 {
@@ -243,6 +260,7 @@ let allFacts: CompanyFacts[] = [];
   const count = (f: (c: CompanyFacts) => unknown) => facts.filter(f).length;
   console.log(`company pages: ${facts.length}, ${(bytes / 1e6).toFixed(1)} MB; ${count((c) => c.about)} say what they do, ${count((c) => c.people)} their size, ${count((c) => c.pay)} usual pay, ${count((c) => c.similar.length)} similar, ${count(manyOld)} many old, ${count(manyReposted)} many reposted`);
 }
+lap('company facts');
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
 console.log(`job files: ${packs.size} packs of ${indexed.length} jobs, ${mb(packBytes)}; ${own} of ${wantOwn.length} files for the old extension, ${mb(ownBytes)}`);
 
@@ -340,6 +358,7 @@ for (const [file, made] of Object.entries(scripts.metafile.outputs)) {
   startsWith.set(basename(file), [...files].map((f) => `assets/${basename(f)}`));
 }
 
+lap('models and scripts');
 const fmt = (n: number) => n.toLocaleString('en-US');
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
@@ -1063,4 +1082,5 @@ if (usedLogos.size) {
   for (const f of usedLogos) cpSync(join(stateDir, 'logos', f), join(out, 'logos', f));
 }
 
+lap('pages');
 console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies into ${out}, using up to ${(process.resourceUsage().maxRSS / 1e6).toFixed(1)} GB of memory`);
