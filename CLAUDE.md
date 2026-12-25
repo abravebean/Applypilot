@@ -102,7 +102,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- A question about a bug ("How did you find the cause?") was answered "Company website". Run the form rules over real application forms and read every answer given, not only the ones left open. (#349)
+- "How did you find the cause of a bug?" was answered "Company website". Run the form rules over real forms and read every answer given, not only the ones left open. (#349)
 - About 700 paid jobs were hidden as unpaid over an "unpaid lunch" or "unpaid invoices". Ask what a word is said of before it hides a job, and read what a rule hides. (#344)
 - Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
