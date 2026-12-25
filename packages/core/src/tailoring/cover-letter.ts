@@ -1,6 +1,7 @@
 import { postingTerms } from '../ranking/keyword-scan.ts';
 import { hasLiteral, normalizeText, type LiteralTerm } from '../ranking/recruiter-scan.ts';
 import { askedIn } from './asked-for.ts';
+import { plainWords } from './printable.ts';
 import { firstPerson, saidCompany, saidOfNow, saidTitle } from './said.ts';
 import { measured } from './select.ts';
 import { toneFindings } from './tone.ts';
@@ -230,6 +231,6 @@ export function writeCoverLetter(resume: TailoredResume, job: LetterJob): CoverL
 
 /** First-Last-Cover-Letter-Company.pdf, next to First-Last-Resume-Company.pdf. */
 export function coverLetterFileName(name: string, company: string): string {
-  const clean = (s: string) => s.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
+  const clean = (s: string) => plainWords(s).replace(/\s+/g, '-');
   return `${clean(name) || 'My'}-Cover-Letter-${clean(company) || 'Job'}.pdf`;
 }

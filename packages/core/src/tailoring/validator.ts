@@ -20,6 +20,7 @@ export type ViolationRule =
   | 'untraceable_certification'
   | 'education_line'
   | 'untraceable_section'
+  | 'name_letters'
   | 'forbidden_term'
   | 'forbidden_pattern'
   | 'degree_claim'

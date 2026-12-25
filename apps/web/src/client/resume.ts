@@ -11,6 +11,7 @@ import { addResume, boot, deleteEverything, listResumes, MAX_RESUMES, removeResu
 import { showGoogleButton } from './google.ts';
 import { draftFromEdit, draftFromForm, formFromMaster, limitsFor, MAX_JOBS, type StartJob } from '@applypilot/core/onboard/start-resume.ts';
 import { resumeTips, type ResumeTip } from '@applypilot/core/onboard/resume-tips.ts';
+import { canPrint, NAME_LETTERS } from '@applypilot/core/tailoring/printable.ts';
 import { fullResume } from '@applypilot/core/tailoring/validator.ts';
 
 const { base, google } = boot();
@@ -328,6 +329,7 @@ function kitHtml(m: MasterResume): string {
 let pdfUrl = '';
 /** The whole resume as a PDF, made in this browser and saved to the device. */
 async function downloadPdf(m: MasterResume, button: HTMLButtonElement, note: HTMLElement) {
+  if (!canPrint(m.contact.name)) return void (note.textContent = `${NAME_LETTERS}, then try again.`);
   button.disabled = true;
   note.textContent = 'Making your PDF…';
   try {
