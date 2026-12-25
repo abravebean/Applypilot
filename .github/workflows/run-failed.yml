@@ -1,0 +1,55 @@
+# When a run on main fails, one issue per workflow says which step broke, for the weekly improvement run to fix. It closes
+# itself when that workflow passes again. Only names of jobs and steps and a link go in: this repository is public.
+name: Run failed
+
+on:
+  workflow_run:
+    workflows: [Crawl, Jobs site, Extension, Runner, 'Site UI (all browsers)']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+# One at a time per workflow, so two failures at once don't open two issues.
+concurrency:
+  group: run-failed-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
+
+jobs:
+  issue:
+    # A pull request from someone's fork can also be on a branch called main.
+    if: github.event.workflow_run.event != 'pull_request' && contains(fromJSON('["failure", "timed_out", "success"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ github.event.workflow_run.name }}
+          RUN: ${{ github.event.workflow_run.id }}
+          URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -o pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          title="Run failed: $NAME"
+          # Only issues this workflow opened: anyone can open one with the same title here.
+          open=$(gh api "$repo/issues?labels=run-failed&state=open&creator=github-actions%5Bbot%5D&per_page=100" | jq -r --arg t "$title" '[.[]|select(.title==$t)][0].number // empty')
+          if [ "$RESULT" = success ]; then
+            [ -z "$open" ] && exit 0
+            # A crawl that wasn't due yet passes without reading anything, which proves nothing.
+            if [ "$NAME" = Crawl ] && ! gh api "$repo/actions/runs/$RUN/jobs" --jq '.jobs[]|select(.name=="crawl").conclusion' | grep -qx success; then exit 0; fi
+            gh api "$repo/issues/$open/comments" -f body="Passes again: $URL" --silent
+            gh api -X PATCH "$repo/issues/$open" -f state=closed -f state_reason=completed --silent
+            exit 0
+          fi
+          steps=$(gh api "$repo/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[]|select(.conclusion=="failure" or .conclusion=="timed_out")|"- \(.name): \([.steps[]|select(.conclusion=="failure" or .conclusion=="timed_out").name]|join(", "))"')
+          body=$(printf '%s at %s\n\n%s\n\n%s' "$RESULT" "${SHA:0:7}" "$steps" "$URL")
+          if [ -n "$open" ]; then
+            gh api "$repo/issues/$open/comments" -f body="$body" --silent
+          else
+            gh api "$repo/issues" -f title="$title" -f body="$body" -f 'labels[]=run-failed' --silent
+          fi
