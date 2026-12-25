@@ -34,7 +34,7 @@ const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i
 
 const CLEARANCE =
   /\bts\/sci\b|\b(top secret|ts\/sci|secret|security|public trust)\s+(security\s+)?clearance\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/i;
-const NO_CLEARANCE = /\bno (active |current |security |government )*clearance\b|\bclearance\b[^.;?]{0,30}[?:] ?(?:no|none|n\/a|not (?:required|applicable|needed))\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
+const NO_CLEARANCE = /\bno (active |current |security |government )*clearance\b|\bclearance\b[^.;?]{0,30}[?:]+ ?(?:no|none|n\/a|not (?:required|applicable|needed))\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
 const CITIZENSHIP =
   /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
 const ANSWERED_NO = /^\W*(?:no|none|n\/?a|not (?:required|applicable|needed))\b(?!,)/i;
