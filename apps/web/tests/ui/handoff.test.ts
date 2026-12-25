@@ -94,10 +94,10 @@ describe('phone to computer', () => {
   it('can be tried again when the job list did not load', async () => {
     const phone = await fromPhone(1);
     const { page } = await open(browser, '');
-    await page.route('**/data/list*.json', (r) => r.abort());
+    await page.route('**/data/list*.js?*', (r) => r.abort());
     await page.goto((await sent(phone.page))!);
     await page.locator('[data-again]').waitFor();
-    await page.unroute('**/data/list*.json');
+    await page.unroute('**/data/list*.js?*');
     await page.click('[data-again]');
     await page.locator('[data-add-sent]').waitFor();
   });

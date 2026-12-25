@@ -247,12 +247,12 @@ describe('jobs list', () => {
 
   it('distances that can’t be loaded leave the city itself, and say so', async () => {
     const { page } = await open(browser, '/');
-    await page.route('**/data/cities.json', (r) => r.abort());
+    await page.route('**/data/cities.js?*', (r) => r.abort());
     await listReady(page);
     await page.fill('#city-in', 'Dallas, TX');
     await page.click('#city-btn');
-    // The city is added once the failed download is known, a moment after the press.
-    await expect.poll(() => page.locator('#chips').textContent()).toContain('Dallas, TX');
+    // The city is added once the failed download is known, after the page has asked twice.
+    await expect.poll(() => page.locator('#chips').textContent(), { timeout: 10_000 }).toContain('Dallas, TX');
     expect(await listReady(page)).toBeGreaterThan(1);
   });
 

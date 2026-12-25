@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const older = (requests: string[]) => requests.filter((u) => u.includes('list-older.json')).length;
+const older = (requests: string[]) => requests.filter((u) => u.includes('list-older.js')).length;
 const count = async (page: import('playwright').Page) => Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
 const smallPhone = () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
 

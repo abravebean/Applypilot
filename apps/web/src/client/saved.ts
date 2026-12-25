@@ -2,7 +2,7 @@ import { trackedCsv } from '../export.ts';
 import { newApplyList } from '../apply-list.ts';
 import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
-import { decodeIndex, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
+import { dataUrl, decodeIndex, fetchAgain, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
@@ -187,7 +187,7 @@ async function loadGaps() {
     let missing = listed.size ? saved.filter((id) => !listed.has(id)) : [];
     if (missing.length) {
       // Jobs only outside the US are in their own file; without it, nothing is called gone.
-      const intl = await fetch(`${base}data/index-intl.json`).catch(() => null);
+      const intl = await fetchAgain(dataUrl(base, 'data/index-intl.js')).catch(() => null);
       const more = intl?.ok ? new Set(((await intl.json()) as IndexFile).jobs.map((r) => r[0])) : null;
       missing = more ? missing.filter((id) => !more.has(id)) : [];
     }
@@ -415,7 +415,7 @@ async function receive() {
     const look = (part: Parameters<typeof decodeIndex>[0]) => indexRows(part).forEach((r, i) => wanted.includes(r[0]) && found.set(r[0], decodeIndex(part, i, i + 1)[0]!));
     for (const part of await Promise.all(LIST_FILES.map((file) => readList(base, file)))) look(part);
     if (found.size < wanted.length) {
-      const intl = await fetch(`${base}data/index-intl.json`).catch(() => null);
+      const intl = await fetchAgain(dataUrl(base, 'data/index-intl.js')).catch(() => null);
       if (intl?.ok) look((await intl.json()) as IndexFile);
     }
     // Another link was opened meanwhile: that one is on its way.

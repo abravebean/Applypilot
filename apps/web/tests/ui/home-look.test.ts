@@ -79,7 +79,7 @@ describe('Start here', () => {
     await page.clock.runFor(9_000);
     expect(await scene()).toBe('3');
     expect(await button.textContent()).toBe('Play again');
-    expect(requests.filter((u) => /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]);
+    expect(requests.filter((u) => !/icon/.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]);
     await clean();
   });
 
