@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **A job no longer asks for more school than it does**: about 650 jobs that take a bachelor's degree, or years of work instead, were shown as asking for a master's or a PhD.
+- **"3+ years" means years of the work**: years of holding a driver's license, "up to 3 years" and "less than 10 years" no longer count, and a job that says "No experience? We will train you" asks for none.
+- **More night jobs found**: "day, evening, overnight and weekend shifts" now counts as nights, and a "three-day weekend" no longer counts as weekend work.
+- **540 more jobs under the right kind of work**: imaging technicians, car and lawn technicians, hotel managers and event managers, school counselors, and managers of homes and shelters.
+- **Remote jobs name one place**: "New Jersey +1" was a remote job in New Jersey, and "United States +1" is now "Remote (United States)". "Greater Houston, TX" is Houston.
 - **More jobs near you**: about 700 jobs whose place was a list ("San Francisco or New York", "Norton/Barberton, OH") or an office's own name ("TX-Plano Legacy") now count for each town.
 - **1,000 more jobs under the right kind of work**: a "Team Leader" or "Supervisor" takes the kind its employer nearly always hires for.
 - **Clearer employer names**: the name on the door instead of "… LLC dba …", and no more "All Locations" as an employer.

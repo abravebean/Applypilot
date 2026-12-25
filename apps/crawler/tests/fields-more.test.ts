@@ -632,3 +632,26 @@ describe('stretching, receiving, auditors and "Technician, …"', () => {
     ['Backwaiter', 'hospitality'], ['Bookseller', 'hospitality'], ['Debit Card Specialist', 'finance'], ['Passenger Service Agent', 'support'], ['Branding Specialist', 'marketing'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });
+
+describe('titles whose words belong to another category', () => {
+  it.each([
+    ['Cat Scan (CT) Technician PRN', 'healthcare'], ['CV Interventional Technologist - Cath Lab', 'healthcare'], ['Secretary/Technician, Per Diem', 'healthcare'], ['Medical Technologist Lead, Blood Bank', 'healthcare'],
+    ['Pre-Owned Car Technician - Lakeside Buick GMC', 'trades'], ['Lead Technician - Handyman / Home Repair', 'trades'], ['Spray Technician - Lawn Care', 'trades'], ['CNC Set Up Technician', 'trades'], ['Service Attendant - Lakeside Toyota', 'trades'],
+    ['Aircraft Recovery Technician - A&P Mechanic', 'trades'], ['Part-Time Motor Coach Driver (CDL Required)', 'trades'], ['Department Manager - Environmental Remediation', 'trades'],
+    ['Desktop and Hardware Support Technician', 'it'], ['Data Systems Administrator - Network Services', 'it'], ['Enterprise IT Service Manager', 'it'],
+    ['Principal Engineer, Network Security', 'security'], ['Senior Data Loss Prevention (DLP) Engineer', 'security'],
+    ['Senior Kubernetes Engineer', 'software'], ['React Native Mobile Architect', 'software'], ['Team Lead, Software Development Engineering (Communications Platform)', 'software'],
+    ['After School/School Age Counselor', 'education'], ['Academic Counselor, TRIO', 'education'], ['School Age Teacher & Bus Driver', 'education'], ['Physician Assistant Adjunct Faculty', 'education'], ['Licensed Mental Health Counselor', 'healthcare'],
+    ['General Manager | Lakeside Marriott Resort', 'hospitality'], ['Senior Event Manager - Hilton Lakeside', 'hospitality'], ['Room Attendant - Hilton Lakeside Medical Center', 'hospitality'], ['Event Manager', 'marketing'],
+    ['Veterinary Customer Service Representative', 'support'], ['Billing Oversight Customer Success Manager', 'support'],
+    ['Household Manager (with Meal Prep Support)', 'admin'], ['PBX Operator', 'admin'], ['District Civil Court Coordinator', 'admin'],
+    ['Transaction Advisory Services Manager', 'finance'], ['Financial Controller with Healthcare Experience', 'finance'],
+    ['Testing & Engineering Business Development Manager', 'sales'], ['Director, Regional Sales - Healthcare West', 'sales'], ['Commercial Roofing Account Executive', 'sales'],
+    ['Chemical Dependency Counselor, Driver Intervention Program', 'healthcare'],
+    ['Limited X-Ray Machine Operator (LXMO)', 'healthcare'], ['Rad Technologist (X-Ray/CT Tech)', 'healthcare'], ['Care Manager, LTSS - Cook County', 'healthcare'], ['Intermediate Care Facilities - Direct Support Professional', 'healthcare'],
+    ['Lawn Care Specialist', 'trades'], ['Blow Molding Shift Supervisor, 3rd Shift', 'trades'], ['Distribution Technician - 2nd Shift', 'trades'], ['Body Shop Manager - Top Pay for Top Talent', 'trades'],
+    ['GSOC Operators & Patrol Officers', 'security'], ['Senior Appsec Sales Engineer', 'sales'], ['Early Childhood Center Director', 'education'], ['Human Resources Benefits and Compliance Analyst', 'people'],
+    ['Water/Wastewater Project Technical Lead', 'engineering'], ['Creative Operations Manager', 'marketing'],
+    ['Resident Programs Director', 'healthcare'], ['Residential Program Manager', 'healthcare'], ['Senior Program Manager', 'product'], ['Technical Program Manager', 'product'],
+  ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+});

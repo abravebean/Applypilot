@@ -17,6 +17,9 @@ const IT = words(
 );
 const LAW = words('law firm|attorneys?|litigation|paralegals?|plaintiffs?|personal injury|settlements?|legal assistant|depositions?|demand letters?|insurance adjusters?');
 const CARE = words('patients?|nursing|clinical|behavioral health|mental health|medicaid|homeless(?:ness)?|treatment plans?|social work(?:er)?|care plans?|discharge');
+/** Homes, shelters and treatment: a "Program Manager" there runs care, not projects. */
+const HOMES_OF_CARE = words('residents?|developmental disabilities|group homes?|residential|direct care|caregivers?|clinical|behavioral health|mental health|treatment|assisted living|shelters?|homeless(?:ness)?|case management|medicaid|substance use|recovery|foster care');
+const RUNS_PROGRAM = /\bprograms? (?:director|manager|supervisor|coordinator|lead|specialist)\b/i;
 const GUESTS = words('restaurants?|guests?|hotels?|menu|kitchen|food safety|dining|hospitality|retail|store|gym|fitness|members|beverages?|culinary|servers?|cooks?|franchise|bartenders?');
 
 /** How many different words of a list the text uses. */
@@ -51,6 +54,7 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
   // "Engineering Manager" at a factory, "Substation Technical Lead", "Member of Technical Staff" at a chip maker.
   if (field === 'software' && !NAMES_SOFTWARE.test(title) && uses(text, SOFTWARE) <= 1 && uses(text, MACHINES) >= 4) return 'engineering';
   if (field === 'healthcare' && /\bcase manager\b/i.test(title)) return uses(text, LAW) >= 3 && uses(text, CARE) <= 2 ? 'legal' : field;
+  if (field === 'product' && RUNS_PROGRAM.test(title)) return uses(text, HOMES_OF_CARE) >= 4 ? 'healthcare' : field;
   if (field === 'operations' && /\b(?:general manager|operations leader|(?:assistant|associate) general manager)\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
   return field;
 }

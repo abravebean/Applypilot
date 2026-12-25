@@ -14,6 +14,12 @@ describe('requiredDegree', () => {
   it('takes the lowest level when several are named', () => {
     expect(level("Requirements:\n- Bachelor's or Master's degree in a related field.")).toBe(2);
   });
+  it("doesn't call a master's a must where a bachelor's, or a bachelor's and years of work, will do", () => {
+    expect(level("Requirements:\n- Bachelor's degree in Statistics, or equivalent experience.\n- Master's degree in Statistics.")).toBeNull();
+    expect(level("Requirements:\n- Master's degree in Economics.\n- Bachelor's degree and 3 years of modeling will be accepted in lieu of a master's.")).toBeNull();
+    expect(level('Led by Dana Smith, MD, PhD, the lab studies sleep.\nRequirements:\n- Two years of lab work.')).toBeNull();
+    expect(level("Requirements:\n- Master's degree in social work.\nThe University offers bachelor's degrees in more than 200 areas.")).toBe(3);
+  });
   it('leaves unreadable postings null, never guessing', () => {
     expect(level('Requirements:\n- Degree required.')).toBeNull();
     expect(level("Requirements:\n- Bachelor's degree or equivalent experience.")).toBeNull();

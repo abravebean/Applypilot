@@ -160,6 +160,12 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
   return [...found.values()];
 }
 
+/** "Led by Dana Smith, MD, PhD, the lab studies…": who runs the place, not who is wanted. */
+const PERSONS_DEGREE = /\b\p{Lu}\p{Ll}+ (?:\p{Lu}\.? )?\p{Lu}[\p{L}'’-]+, (?:M\.?D\.?,? )?Ph\.?\s?D\b\.?/gu;
+
+/** "Baker College grants associate and bachelor's degrees", "home to 2,000 undergraduate and master's students". */
+const SCHOOLS_OWN = /\bgrants?\b|\b(?:undergraduate|graduate|doctoral|master['’]s),? [^.]*\bstudents\b/i;
+
 /** Degree levels a posting can ask for: 1 associate, 2 bachelor's, 3 master's, 4 doctorate. */
 export type DegreeLevel = 1 | 2 | 3 | 4;
 const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
@@ -173,11 +179,16 @@ const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
  * The lowest degree a posting firmly requires, or null when it can't be read: no degree named, only a bare
  * "degree" with no level, a preferred or "or equivalent experience" wording, or a posting that names none.
  * Sentences are judged one at a time like `findBlockers`; "Bachelor's or Master's" asks for the bachelor's, and
- * across sentences the lowest level wins, so a job is never counted as asking for more than it says.
+ * across sentences the lowest level wins, so a job is never counted as asking for more than it says. "Bachelor's or
+ * equivalent experience" on one line and a master's on another: the master's can't be a must, so nothing is said.
  */
 export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
   let best: DegreeLevel | null = null;
+  let least = 5; // the lowest degree named anywhere, also where it is only one way in
   for (const { text: line, context, ownPlus } of lines) {
+    for (const text of DEGREE.test(line) ? sentences(line) : []) {
+      if (!NOT_A_DEGREE.test(text) && !SCHOOLS_OWN.test(text)) least = Math.min(least, DEGREE_LEVELS.find(([, re]) => re.test(text))?.[0] ?? 5);
+    }
     // Under "Preferred" nothing is asked for. A line of the requirements that says "preferred" may mean only its extra.
     if (context === 'ignore' || (context === 'preferred' && !ownPlus)) continue;
     if (ownPlus && DEGREE_EQUIVALENT.test(line)) continue;
@@ -187,7 +198,7 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
     for (const text of sentences(line)) {
       const first = read++ === 0;
       if (NOT_A_DEGREE.test(text)) continue;
-      const asked = text.replace(EXTRA_PREFERRED, ' ');
+      const asked = text.replace(EXTRA_PREFERRED, ' ').replace(PERSONS_DEGREE, ' ');
       const named = DEGREE_LEVELS.filter(([, re]) => re.test(asked)).map(([lv]) => lv);
       // A student is asked for no finished degree, whatever else the posting names.
       if (named.length && APPLICANT_STUDIES.test(text)) return null;
@@ -203,5 +214,5 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
     }
     if (asks !== null && (best === null || asks < best)) best = asks;
   }
-  return best;
+  return best !== null && least < best ? null : best;
 }

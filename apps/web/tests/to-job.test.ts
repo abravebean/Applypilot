@@ -158,6 +158,12 @@ describe('reading postings for the build', () => {
     expect(field('NHE, Inc.', 'Lead leasing and care for residents.')).toBe('operations');
     expect(field('Pika', 'Grow our creators on Discord.')).toBe('marketing');
   });
+  it('a posting that trains anyone asks for no years, whatever its standard form adds', () => {
+    const years = (title: string, description: string) => toJob({ ...raw(1), title, description, yearsMin: null } as IndexedJob, '2026-12-20').yearsMin;
+    expect(years('Home Health Aide', 'No experience? No problem! We will train you.\nRequirements:\n- Minimum one year work experience')).toBeNull();
+    expect(years('No Experience Needed - Car Sales', 'Requirements:\n- 1 year of sales experience')).toBeNull();
+    expect(years('Senior Analyst', 'No experience? No problem, we train.\nRequirements:\n- 6 years of experience')).toBe(6);
+  });
   it('an address and the name of the office there are one place, and the row says the town', () => {
     const at = (...locations: string[]) => ({ ...raw(1), title: 'Data Analyst', workplace: 'onsite', locations }) as IndexedJob;
     const label = (...l: string[]) => locationLabel(toJob(at(...l), '2026-12-20'));
@@ -174,6 +180,12 @@ describe('reading postings for the build', () => {
     const remote = (...locations: string[]) => locationLabel(toJob({ ...at(...locations), workplace: 'remote' } as IndexedJob, '2026-12-20'));
     expect(remote('United States', 'Remote (United States)')).toBe('Remote (United States)');
     expect(remote('Remote', 'Prolific Expert Network')).toBe('Remote');
+    expect(remote('United States', 'Remote')).toBe('Remote (United States)');
+    // Our own readers add "Remote (US)" behind the place a remote job names: that is no second place.
+    const from = (ats: string, ...locations: string[]) => locationLabel(toJob({ ...at(...locations), ats, workplace: 'remote' } as IndexedJob, '2026-12-20'));
+    expect(from('lever', 'New Jersey', 'Remote (US)')).toBe('New Jersey');
+    expect(from('ashby', 'Remote, California, United States', 'Remote (United States)')).toBe('Remote (United States)');
+    expect(from('greenhouse', 'Texas', 'Remote (US)')).toBe('Texas +1');
     expect(remote('Remote (United States)', 'Dearborn, MI')).toBe('Remote (United States) +1');
     expect(remote('New York, NY', 'United States')).toBe('New York, NY +1');
     expect(placesShown(at('0010-2471 Sterling Heights, MI', 'Sterling Heights, MI'))).toEqual(['Sterling Heights, MI']);

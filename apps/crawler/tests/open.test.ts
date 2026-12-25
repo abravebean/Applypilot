@@ -455,6 +455,8 @@ describe("a school's jobs for its own students", () => {
     ['Student Worker - Library', '', 'Lakeside College'],
     ['Spring Chem Student Teaching Assistant (WS-ST2)', 'Name and Address of Employer: Lake Anna College, 100 Main St.', 'Lake Anna'],
     ['Student - Catering Worker', '', 'Lakeside University'],
+    ['WS - Spring Term - INTERNSHIP - Community Care Center', '', 'University of Lakeside'],
+    ['Summer Student Researcher - WS-NST2', 'Name and Address of Employer: Lake Anna College, 100 Main St.', 'Lake Anna'],
     ['Student Administrative Aide 1 - Public Service', 'Requires active enrollment as a student at Lakeside University.', 'Lakeside'],
     ['Lab Monitor', 'Must be a currently enrolled student at Lakeside College.', 'Lakeside College'],
   ])('%s at %s%s is left out', (title, text, company) => expect(ownStudentsOnly(title, text, company)).toBe(true));
