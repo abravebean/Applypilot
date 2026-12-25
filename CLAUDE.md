@@ -102,11 +102,11 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#PR)
+- Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
-- A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#PR)
-- The runner read words that were on the page before the click as its result. Compare with the page before. (#PR)
-- Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#PR)
-- One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#PR)
-- A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#PR)
+- A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#324)
+- The runner read words that were on the page before the click as its result. Compare with the page before. (#324)
+- Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#324)
+- One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#324)
+- A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
