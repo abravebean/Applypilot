@@ -28,7 +28,7 @@ browser like a visitor would; none of them check internals.
 | Area | What is checked | File |
 |---|---|---|
 | Home page for someone new | first line says it is a free job search; one-tap starts give the same list as their links, “Near me” asks for a place; “Start here” in three steps with a demo that plays once, pauses, downloads nothing and stays still for less motion; gone with a resume or on a later visit, before any script draws | `ui/home-look` |
-| Dark mode | follows the device, the header button is kept from page to page, 21 pages pass axe in the dark with and without a resume | `ui/home-look` |
+| Dark mode | follows the device, the header button is kept from page to page, 23 pages pass axe in the dark with and without a resume | `ui/home-look` |
 | Browse | /browse/ lists every field, role, city, state, level and pay with counts; home page keeps the popular searches; footer is one row | `e2e.test.ts`, `ui/city-pages`, `ui/site` |
 | Jobs list | loads all US + remote jobs, the newest first (up to two weeks, at most about 40,000; filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; jobs whose title names the search lead under every sort, also with a resume; "office" does not find officers; everyday and Spanish job names find the employers' titles (`search-words.test.ts`); title, company, city; empty state | `ui/jobs-list` |
@@ -122,4 +122,6 @@ LIVE_URL=https://applypilot.kevinvtran.dev npx vitest run -c vitest.live.config.
 - Filter counts and company counts were below the 4.5:1 contrast minimum.
 - Pressing Save or "I applied" with the keyboard lost focus (the buttons were redrawn); focus now returns.
 | Search engines | every sitemap address is a page that exists, names itself and may be indexed; companies with 3+ jobs have a page with facts, newest jobs and breadcrumbs; job pages link to it and keep their page from build to build; the 404 page explains a closed job | `search-pages.test.ts` |
-| Data-saving phones | a small or data-saving phone opens the home page without the older jobs; they come at the first filter or “Show all”; a link with a search gets them at once | `ui/saves-data` |
+| Data-saving phones | any phone or tablet, or a data-saving computer, opens the home page without the older jobs and says how many there are; they come at the first filter or “Show all”; a link with a search, or a saved search here, gets them at once | `ui/saves-data` |
+| Home screen (/app/) | the tip shows on a phone's second visit and once only; an iPhone sees its own steps; one button where the browser offers to install; axe clean | `ui/saves-data`, `ui/fingers` |
+| Popular searches (/jobs/) | each page holds exactly what its filter link shows; no page for a bare rank or one chain's own title | `landing.test.ts`, `ui/fingers` |

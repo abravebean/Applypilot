@@ -387,7 +387,7 @@ export function showDue(day: string) {
   if (n) link.insertAdjacentHTML('beforeend', ` <span class="n due">${n}<span class="sr"> to do now</span></span>`);
 }
 
-export function boot(): { base: string; day: string; ext?: string; google?: string; report?: string } {
+export function boot(): { base: string; day: string; ext?: string; google?: string; report?: string; usJobs?: number } {
   // The page's file is the same for everyone; someone with a resume saved here is not asked to add one.
   if (getProfile()) for (const a of document.querySelectorAll('.top-actions a[href$="/resume/"], footer a[href$="/resume/"]')) a.textContent = 'My resume';
   try {
