@@ -220,12 +220,15 @@ export function similarCompanies(jobsOf: ReadonlyMap<string, readonly Job[]>): M
 const top = <K>(m: Map<K, number>, n: number): Array<[K, number]> => [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, n);
 const NEWEST = 5;
 
+/** What a company says it does, and how many people it says it has. */
+export interface OwnWords { about: string | undefined; people: string | undefined }
+
 /**
- * `textsOf` is each company's postings, `old` the listings left out for their age (by the name the site shows), and
+ * `textsOf` is each company's postings, `own` what they say when it is worked out already (own-words.ts), `old` the listings left out for their age (by the name the site shows), and
  * `reposted` the ids of jobs put up again.
  * Jobs come newest first, as the build has them.
  */
-export function companyFacts(jobs: readonly Job[], textsOf: ReadonlyMap<string, readonly string[]>, old: ReadonlyArray<{ company: string; title: string; locations: string[]; country: Job['country'] }>, reposted: ReadonlySet<string>, today: string): CompanyFacts[] {
+export function companyFacts(jobs: readonly Job[], textsOf: ReadonlyMap<string, readonly string[]>, old: ReadonlyArray<{ company: string; title: string; locations: string[]; country: Job['country'] }>, reposted: ReadonlySet<string>, today: string, own?: ReadonlyMap<string, OwnWords>): CompanyFacts[] {
   const all = new Map<string, Job[]>();
   for (const j of jobs) {
     const list = all.get(j.company);
@@ -246,8 +249,7 @@ export function companyFacts(jobs: readonly Job[], textsOf: ReadonlyMap<string, 
   return [...all].map(([name, js]) => {
     const here = us.get(name)!;
     const texts = textsOf.get(name) ?? [];
-    const about = aboutOf(name, texts);
-    const people = peopleOf(name, texts);
+    const { about, people } = own?.get(name) ?? { about: aboutOf(name, texts), people: peopleOf(name, texts) };
     const pay = usualPay(here);
     const fields = new Map<Job['field'], number>();
     const places = new Map<string, number>();

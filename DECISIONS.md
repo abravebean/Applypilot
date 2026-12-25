@@ -1,5 +1,7 @@
 # Decisions
 
+Newer ones, from Dec 25 2026 on, are one file each in [decisions/](decisions/): add yours there, not here.
+
 Choices made while building ApplyPilot. Each is the safest reversible option; the first table needs Kevin.
 
 ## Waiting on Kevin

@@ -1,0 +1,4 @@
+# Changes made at the same time add lines at the same spot here: keep both sides instead of a conflict.
+DECISIONS.md merge=union
+apps/web/src/whats-new.ts merge=union
+CHANGELOG.md merge=union
