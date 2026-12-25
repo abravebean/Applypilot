@@ -115,7 +115,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .browse a:hover { border-color: var(--ink); }
 
 .foot { border-top: 1px solid var(--line); margin-top: 48px; padding: 28px 0; }
-.foot-in { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 24px; margin-bottom: 16px; }
+.foot-in { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 24px; margin-bottom: 16px; }
 .foot nav { display: grid; align-content: start; }
 .foot nav a { padding: 3px 0; }
 
@@ -1296,3 +1296,21 @@ body:not(.simple) .not-sure { display: none; }
   .g-close, .linkish.x { min-width: 40px; min-height: 40px; text-align: center; }
   #searches .qchip { min-height: 40px; }
 }
+
+/* About, common questions, What's new and the Chrome extension (help-pages.ts), and the quick question after applying. */
+.more summary h3 { display: inline; margin: 0; font-size: 16px; font-weight: 600; }
+.page-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 24px; }
+.ticks { list-style: none; padding: 0; }
+.ticks li { position: relative; padding-left: 28px; }
+.ticks li::before { content: "✓"; content: "✓" / ""; position: absolute; left: 2px; color: var(--ok); font-weight: 700; }
+.news ul { list-style: none; padding: 0; margin: 10px 0 0; }
+.news li { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; margin: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+.news li span { grid-column: 1; color: var(--ink-2); }
+.news li a { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 10px 0; }
+.soon { margin: 20px 0; padding: 16px 18px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); }
+.soon p { margin: 0 0 8px; } .soon .page-next { margin: 14px 0 0; }
+.shot { margin: 24px 0; } .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 12px; } .shot figcaption { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+.q-more { display: grid; gap: 10px; justify-items: start; width: 100%; } .q-more label:first-child { font-weight: 600; }
+.more p[id] { scroll-margin-top: 130px; }
+.q-quote { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; } .report-in .q-quote input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
+.quick-fb { margin-bottom: 16px; }

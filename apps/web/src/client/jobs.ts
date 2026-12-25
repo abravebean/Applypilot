@@ -632,12 +632,13 @@ newEl.addEventListener('click', (e) => {
   apply(true);
 });
 const quickEl = $<HTMLElement>('#quick');
+let quickDrawn = '';
 function renderQuick() {
   renderNew();
   // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
-  quickEl.innerHTML =
+  const html =
     '<span class="qchips">' +
     QUICK.map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
     (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
@@ -647,6 +648,9 @@ function renderQuick() {
     (hiddenRoles.size ? `<span class="muted small">${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
     (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
+  // The same buttons again (older jobs just came in): Safari loses the swiped place when they are drawn twice at once.
+  if (html === quickDrawn) return;
+  quickEl.innerHTML = quickDrawn = html;
   quickEl.querySelector('.qchips')!.scrollLeft = swiped;
   if (focused) quickEl.querySelector<HTMLElement>(`[data-quick="${focused}"]`)?.focus({ preventScroll: true });
 }

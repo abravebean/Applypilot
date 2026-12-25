@@ -4,7 +4,7 @@
  */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { a11y, base, launch, listReady, open } from './browser.ts';
+import { a11y, base, engine, launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -17,7 +17,8 @@ const count = async (page: import('playwright').Page) => Number((await page.loca
 const smallPhone = () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
 
 describe('an iPhone, which says nothing about itself', () => {
-  it('opens the home page without the older jobs, says how many there are, and gets them at the first filter', async () => {
+  // Playwright's Firefox can't be a touch screen.
+  it.skipIf(engine === 'firefox')('opens the home page without the older jobs, says how many there are, and gets them at the first filter', async () => {
     const { page, requests, clean } = await open(browser, '/', 'phone');
     const newest = await listReady(page);
     expect(older(requests)).toBe(0);
@@ -38,7 +39,7 @@ describe('an iPhone, which says nothing about itself', () => {
     await clean();
   });
 
-  it('offers the home screen on a later visit, once, and the page shows an iPhone its own steps', async () => {
+  it.skipIf(engine === 'firefox')('offers the home screen on a later visit, once, and the page shows an iPhone its own steps', async () => {
     const { page, clean } = await open(browser, '/', 'phone');
     await listReady(page);
     expect(await page.locator('#app-tip').isVisible()).toBe(false);
