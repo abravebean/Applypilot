@@ -46,13 +46,25 @@ const TEMPORARY =
 export const isTemporary = (title: string): boolean => TEMPORARY.test(title) && !NOT_TEMPORARY.test(title) && !(ABOUT_CONTRACTS.test(title) && !/\b(?:temporary|seasonal|freelance|1099|fixed[- ]term|temp)\b|\(contract\)|\bcontract\W*$/i.test(title.replace(ABOUT_CONTRACTS, ' ')));
 
 /** "Job Type: Part-time", "Employment Status - PRN": a line that names the type. */
-const TYPE_LINE = /^[^\p{L}\n]{0,6}(?:job|employment|position|work|role|engagement|FLSA)[ /]*(?:types?|status|classification|category)\s*(?::|-|–|\n)\s*([^\n]{2,70})/gimu;
+const TYPE_LINE = /^[^\p{L}\n]{0,6}(?:job|employment|position|work|role|engagement|assignment|FLSA)[ /]*(?:types?|status|classification|category)\s*(?::|-|–|\n)\s*([^\n]{2,70})/gimu;
 /** "Schedule: Part-time (weekends)": hours, so only full and part are read from it ("Schedule: contract hours vary"). */
 const HOURS_LINE = /^[^\p{L}\n]{0,6}(?:work )?(?:schedule|hours|shift|status|type)(?:\/shift)?\s*(?::|-|–)\s*([^\n]{2,70})/gimu;
 /** "This is a flexible, part-time position", "This role is part time". */
 const SAYS = /(?<!\bif )\bthis(?: position| role| job| opportunity)? is (?:an? |for an? )?(?!not\b)((?:(?!not\b)[\w-]+,? ){0,4}?(?:full|part)[- ]time\b(?:(?: or |\/|, )(?:full|part)[- ]time\b)?)/i;
 /** "seeking a Part-Time Dental Assistant": read only when the posting never says full-time. */
 const HIRING_PART = /\b(?:hiring|seeking|looking for|searching for|join us as|to fill|filling)(?: (?:an?|our|this|multiple|several))?(?: [\w-]+,?){0,2} part[- ]time\b/i;
+
+/** "The base salary range for this full-time position is", "As a part-time Brand Ambassador, you": read only where nothing says it outright. */
+const IN_PASSING = /\bthis (?:(?!is\b|not\b)[\w-]+,? ){0,2}?((?:full|part)[- ]time) (?:(?!and\b|or\b|employ|team)[\w-]+,? ){0,2}?(?:position|role|job|opportunity)\b|\bas (?:an?|the|our) ((?:full|part)[- ]time) (?!employee|team member|associate,? you (?:may|will) be eligible|and\b|or\b|equivalent)(?=[^.\n]{3,60}\b(?:you|will)\b)/gi;
+/** "This is a full-time seasonal position", "This W2 contract role": the job itself ends. */
+const ENDS =
+  /\bthis (?:(?:position|role|job|opportunity|assignment) )?(?:is )?(?:an? |for an? )?(?:(?!not\b|no\b)[\w-]+,? ){0,4}?(?:(?:temporary|seasonal|fixed[- ]term|freelance)(?:,? (?!workers?|staff|employees?|help|agenc|associates?|assistance|labor|contractors)[\w-]+){0,2}?|contract(?:[- ]to[- ](?:hire|perm))?) (?:position|role|job|assignment|opportunity|engagement)\b|\bthis (?:position|role|job|opportunity) is (?:temporary|seasonal|contract[- ]to[- ]hire)\b|\b(?:seeking|hiring|looking for)(?: an?)? (?:[\w-]+,? ){0,2}?(?:temporary|seasonal) (?!workers?\b|staff|labor|help|hiring|housing|structures?|work\b|employment)(?=[a-z]+[^.\n]{0,60}\b(?:for|to|who)\b)/i;
+/** "a permanent role, not temporary", "if this were a contract role", "seasonal hours vary". */
+const NOT_ENDS = /\b(?:not|n['’]t|never|if|non|permanent|year[- ]round|regular|previous|former|may become|in[- ]training)\b/i;
+const endsByText = (text: string): boolean => {
+  const m = ENDS.exec(text);
+  return !!m && !NOT_ENDS.test(m[0]) && !NOT_ENDS.test(/[^.\n]*$/.exec(text.slice(Math.max(0, m.index - 40), m.index))![0]);
+};
 
 /** The line our reader puts first from a job page's own data on JazzHR, Breezy and iSolved: "Job type: full-time". */
 const BOARD_LINE = /^Job type: [a-z-]+(?:, [a-z-]+)*$\n?/m;
@@ -73,7 +85,8 @@ export function workTypeOf(title: string, field: string | null | undefined, text
   // A board that names both was filled in on purpose.
   const stated = said && (said.full || said.part) && !(board?.full && board.part) ? { ...said, contract: said.contract || (board?.contract ?? false) } : (board ?? said ?? typeFromText(own));
   const titled = typeFromTitle(title);
-  return titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+  const type = titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+  return !type?.contract && endsByText(own) ? { full: type?.full ?? false, part: type?.part ?? false, contract: true } : type;
 }
 
 /** A posting's text without a first line "Job type: full-time" that its title or its own words contradict. */
@@ -86,10 +99,9 @@ export function withoutWrongType(title: string, field: string | null | undefined
 
 /** What a line about the hours, or a sentence about this job, states outright. */
 function typeStated(text: string): WorkType | null {
-  for (const m of text.matchAll(TYPE_LINE)) {
-    const t = wordsIn(m[1]!);
-    if (t) return t;
-  }
+  // "Assignment Category: Part Time", then "Job Type: Seasonal 13 week contract": one gives the hours, the other says it ends.
+  const lines = [...text.matchAll(TYPE_LINE)].map((m) => wordsIn(m[1]!)).filter((t) => t !== null);
+  if (lines[0]) return { ...lines[0], contract: lines.some((t) => t.contract) };
   for (const m of text.matchAll(HOURS_LINE)) {
     const t = wordsIn(m[1]!);
     if (t?.full || t?.part) return { ...t, contract: false };
@@ -103,5 +115,7 @@ export function typeFromText(text: string): WorkType | null {
   const stated = typeStated(text);
   if (stated) return stated;
   if (HIRING_PART.test(text) && !FULL.test(text)) return { full: false, part: true, contract: false };
+  const passing = new Set([...text.matchAll(IN_PASSING)].map((m) => (m[1] ?? m[2])!.slice(0, 4).toLowerCase()));
+  if (passing.size === 1) return { full: passing.has('full'), part: passing.has('part'), contract: false };
   return null;
 }

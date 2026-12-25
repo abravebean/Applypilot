@@ -62,3 +62,33 @@ describe('hours when the title, the text and the board disagree', () => {
     expect(withoutWrongType('Night Nurse (Part-Time)', null, 'Job Type: Full-time\nCare for people.')).toBe('Job Type: Full-time\nCare for people.');
   });
 });
+
+describe('what a posting says of itself inside a sentence', () => {
+  const type = (text: string, title = 'Coordinator', field: string | null = null) => {
+    const t = workTypeOf(title, field, text);
+    return t ? [t.full && 'full', t.part && 'part', t.contract && 'contract'].filter(Boolean).join('+') : '';
+  };
+  it.each([
+    ['The base salary range for this full-time position is $80,000 to $90,000.', 'full'],
+    ['As a part-time Brand Ambassador, you bring our brand to life every day.', 'part'],
+    ['Assignment Category: Full-time regular\nJob Shift: Night', 'full'],
+    ['Assignment Category: Part Time 2 - Per Diem\nJob Type: Seasonal 13 week contract', 'part+contract'],
+    ['This is a seasonal position. Hours vary with the weather.', 'contract'],
+    ['This is a full-time temporary position for a project of 4 to 6 months.', 'full+contract'],
+    ['This W2 contract role is open to local educators.', 'contract'],
+    ['We are hiring for a temporary Administrative Assistant to work until March.', 'contract'],
+    // Said of others, of benefits, or the opposite.
+    ['All full-time employees receive equity in the business.', ''],
+    ['As a full-time employee you will be eligible for benefits.', ''],
+    ['This is not a temporary position.', ''],
+    ['This is a permanent role, not a seasonal position.', ''],
+    ['We are seeking a Smart Contract Engineer to work on our product.', ''],
+    ['Hello Heart is hiring a Contract Operations Manager to support our team.', ''],
+    ['As a stylist-in-training in this temporary 90-day position, you learn the business.', ''],
+    ['Pay for this full-time position is $20. Pay for this part-time position is $18.', ''],
+  ])('%s → %s', (text, said) => expect(type(text)).toBe(said));
+  it('the board and the title still decide the hours', () => {
+    expect(type('The range for this full-time position is $50,000.', 'Clerk', 'PartTime')).toBe('part');
+    expect(type('This is a seasonal position.', 'Clerk, Part-Time')).toBe('part+contract');
+  });
+});
