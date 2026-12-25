@@ -11,8 +11,8 @@ export const CRAWL_RATE_GROUPS: RateLimitGroup[] = [
   // leaves each with far less than one.
   ...DEFAULT_RATE_LIMIT_GROUPS.map((g) => (g.hostSuffix === 'oraclecloud.com' ? { ...g, minIntervalMs: 500 } : g)),
   { hostSuffix: 'apply.workable.com', minIntervalMs: 1000 },
-  // Employers' own careers sites: one page a second each.
-  ...Object.keys(EMPLOYER_SITES).map((host) => ({ hostSuffix: host, minIntervalMs: 1000 })),
+  // Employers' own careers sites: one page a second each, or slower.
+  ...Object.entries(EMPLOYER_SITES).map(([host, s]) => ({ hostSuffix: host, minIntervalMs: s.everyMs ?? 1000 })),
 ];
 
 /**

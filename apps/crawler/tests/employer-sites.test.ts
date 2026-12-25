@@ -132,6 +132,20 @@ describe('employers’ own careers sites', () => {
     expect(down.asked).not.toContain(address(5));
   });
 
+  it('never takes an empty page for a closed job', async () => {
+    const saved = new Map<string, BoardState>();
+    await run(careers({ 1: page(), 2: page() }), saved);
+    const jobs = () => saved.get(`site:${HOST}`)!.jobs.map((j) => j.title);
+    expect(jobs()).toHaveLength(2);
+    // Two weeks on the pages are asked for again, and the site is sending empty ones.
+    await run(careers({ 1: '', 2: '<html><head></head><body></body></html>' }), saved, new Date('2027-01-10T12:00:00Z'));
+    expect(jobs()).toHaveLength(2);
+    // Three in a row: it wants us slower, so the rest waits for the next run.
+    const slow = careers({ 1: page(), 2: '', 3: '', 4: '', 5: page() });
+    expect((await slow.read()).postings).toHaveLength(1);
+    expect(slow.asked).not.toContain(address(5));
+  });
+
   it('asks for nothing robots.txt closes', async () => {
     const s = careers({ 1: page(), 2: page() });
     expect((await s.read({ allowed: async (u: string) => u !== address(2) })).postings).toHaveLength(1);
@@ -147,11 +161,12 @@ describe('employers’ own careers sites', () => {
     expect(has('jobs.firststudentinc.com', 'https://jobs.firststudentinc.com/jobs/view/Monitor-Aide/Plaistow-New-Hampshire-US/68581dea/')).toBe('68581dea');
   });
 
-  it('gives each site its own lane, one page a second, and links only to it', () => {
+  it('gives each site its own lane, one page a second or slower, and links only to it', () => {
     for (const [host, s] of Object.entries(EMPLOYER_SITES)) {
       expect(new URL(s.sitemap).host).toBe(host);
       expect(hostOf({ ats: 'site', slug: host })).toBe(host);
-      expect(CRAWL_RATE_GROUPS).toContainEqual({ hostSuffix: host, minIntervalMs: 1000 });
+      expect(CRAWL_RATE_GROUPS).toContainEqual({ hostSuffix: host, minIntervalMs: s.everyMs ?? 1000 });
+      expect(s.everyMs ?? 1000).toBeGreaterThanOrEqual(1000);
       expect(probeUrl({ ats: 'site', slug: host })).toBe(s.sitemap);
     }
     const p = { sourceJobId: '1', title: 'x', locations: [], description: '', postedAt: null };

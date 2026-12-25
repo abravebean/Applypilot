@@ -1184,6 +1184,8 @@ export function parseSiteJob(html: string, site: EmployerSite, today: string): O
 const SITE_PAGES_A_TURN = 150;
 /** One page that fails is passed over; this many in a row mean the site is down, and the rest waits for the next run. */
 const SITE_FAILURES = 3;
+/** A page shorter than this, without a word on it, is empty: real ones run to thousands of characters. */
+const SITE_EMPTY = 200;
 /** A sitemap can keep a job after it is filled, so a page is opened again this many days after it was last read. */
 const SITE_REREAD_DAYS = 14;
 
@@ -1234,7 +1236,10 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
       if ((await allowed?.(url)) === false) continue;
       let job: ReturnType<typeof parseSiteJob> = null;
       try {
-        job = parseSiteJob(await (await http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' })).text(), from, today);
+        const html = await (await http.request(url, { headers: { Accept: 'text/html' }, redirect: 'manual' })).text();
+        // A page with nothing on it is how some sites say "too fast": it says nothing about the job.
+        if (html.length < SITE_EMPTY && !htmlToText(html).trim()) throw new Error('empty page');
+        job = parseSiteJob(html, from, today);
       } catch (err) {
         // Gone or sent elsewhere: the job is closed. Asked to slow down or stay out: the rest waits for the next run.
         const status = err instanceof HttpError ? err.status : 0;
