@@ -73,6 +73,9 @@ export interface PersonSetup {
     /** Worked before for companies they apply to. False: "ever worked here?" is No unless the company is on the resume. */
     workedForThemBefore?: boolean;
     /** Can do a job's essential duties, with or without accommodation. */
+    /** Their US status, for citizenship and "US person" questions. */
+    usCitizen?: boolean;
+    greenCard?: boolean;
     essentialDutiesOk?: boolean;
     reliableTransportation?: boolean;
     backgroundCheckOk?: boolean;
@@ -188,6 +191,8 @@ export function setupToFiles(s: PersonSetup): Record<string, unknown> {
       work_authorization: {
         authorized_to_work_in_us: s.answers.authorizedToWorkInUs,
         requires_sponsorship_now_or_future: s.answers.requiresSponsorship,
+        // Both ticked Yes says two things at once: the questions stay theirs.
+        ...(s.answers.usCitizen === true && s.answers.greenCard !== true ? { us_status: 'citizen' } : s.answers.greenCard === true && s.answers.usCitizen !== true ? { us_status: 'permanent_resident' } : {}),
       },
       ...(s.answers.salaryUsd || s.answers.hourlyUsd
         ? { compensation: { ...(s.answers.salaryUsd ? { expected_annual_salary_usd: s.answers.salaryUsd } : {}), ...(s.answers.hourlyUsd ? { expected_hourly_usd: s.answers.hourlyUsd } : {}), answer_only_if_required: false } }

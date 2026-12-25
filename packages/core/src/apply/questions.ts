@@ -1,3 +1,4 @@
+import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
 import { countryOf, namesUs, statesIn } from '../config/places.ts';
@@ -56,7 +57,7 @@ export interface AnswerContext {
 
 // ---------------------------------------------------------------- answers.yaml access
 interface AnswersShape {
-  work_authorization: { authorized_to_work_in_us: boolean; requires_sponsorship_now_or_future: boolean };
+  work_authorization: { authorized_to_work_in_us: boolean; requires_sponsorship_now_or_future: boolean; us_status?: UsStatus };
   compensation?: { expected_annual_salary_usd?: number; expected_hourly_usd?: number; answer_only_if_required?: boolean };
   availability?: { start_date_answer?: string; notice_period_weeks?: number };
   relocation?: { willing_to_relocate?: boolean };
@@ -914,6 +915,8 @@ function plainLabel(label: string): string {
 export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const label = plainLabel(asked.label);
   const field = { ...asked, label };
+  const status = usStatusAnswer(field, answersOf(ctx.config).work_authorization?.us_status);
+  if (status) return status;
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
     return field.required
