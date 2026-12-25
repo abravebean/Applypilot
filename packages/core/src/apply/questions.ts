@@ -1,4 +1,4 @@
-import { addressAnswer as addressInOtherWords } from './address.ts';
+import { addressAnswer as addressInOtherWords, namedParts } from './address.ts';
 import { noClearanceAnswer } from './clearance.ts';
 import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
@@ -132,7 +132,7 @@ export function parseRange(option: string): [number, number] | null {
 }
 
 /** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
-const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b/i;
+const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)/i;
 /** What they earn or earned. */
 const PAST_PAY = /current|present|previous|last (salary|job|position)|\bprior\b|\b(starting|ending)\b/i;
 /** A text box asking for a range or a minimum/maximum: one number would not answer it. */
@@ -333,6 +333,9 @@ function workedHere(f: FormField, c: AnswerContext): Answer {
 
 // ---------------------------------------------------------------- rules (order matters)
 type Rule = { key: string; test: RegExp; answer: (f: FormField, ctx: AnswerContext) => Answer };
+
+/** Signing away a right to sue, a promise of secrecy, or what an employer may do later: more than a privacy policy. */
+const MORE_THAN_PRIVACY = /\barbitrat|\b(confidentiality|non-?disclosure) agreement|\bdismiss(al|ed)\b|\bterminat(ed|ion)\b|\bat[- ]will\b/i;
 
 const RULES: Rule[] = [
   // "If yes, give their name": about an answer to another question, never about the person's own details
@@ -757,6 +760,9 @@ const RULES: Rule[] = [
     // the salary range?" are questions about the job, and go to the person.
     test: /^(?=.*\b(privacy|personal (data|information)|data protection|data processing|terms (and|&) conditions|terms of (service|use)|arbitration|gdpr|ccpa|candidate (privacy|data))\b).*\b(consent|agree|acknowledge|understand|accept|confirm|permission|read)/i,
     answer: (f, c) => {
+      if (MORE_THAN_PRIVACY.test(f.label) && !/\bconfirm receipt\b/i.test(f.label)) {
+        return f.required ? { kind: 'unknown', reason: 'agrees to more than a privacy policy: your choice', key: 'consent' } : { kind: 'skip', reason: 'optional consent left unticked', key: 'consent' };
+      }
       // Their opt-in covers this application: not later jobs, a talent pool, or a release of information.
       if (/\b(future|other|upcoming) (\w+ )?(vacanc|opportunit|job|position|opening|role|recruitment)|talent (pool|community|network|bank)|\bauthori[sz]e\b.{0,60}\breleas|\brelease of\b/i.test(f.label)) {
         return f.required ? { kind: 'unknown', reason: 'agrees to more than this application: your choice', key: 'consent' } : { kind: 'skip', reason: 'optional consent left unticked', key: 'consent' };
@@ -810,7 +816,7 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   current_title: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how (long|many|much)|years?|months?|since|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
   // answers.yaml covers the US only.
   // "Are you based in Atlanta and authorized to work there?" asks where they live as well.
-  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(are|do) you (currently |presently |now )?(physically )?(based|located|live|living|reside|residing) (in|near|within|around)\\b(?! (the )?(us|usa|u\\.s\\.?(a\\.?)?|united states)\\b)|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?work authori|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
+  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(are|do) you (currently |presently |now )?(physically )?(based|located|live|living|reside|residing) (in|near|within|around)\\b(?! (the )?(us|usa|u\\.s\\.?(a\\.?)?|united states)\\b)|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?(work )?authori|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
   work_without_sponsorship: OTHER_COUNTRY,
   sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
@@ -824,7 +830,8 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   drivers_license: /\b(commercial|cdl|class [a-c]|suspend\w*|revok\w*|expired|ever|clean|good standing|record|insur\w*|transportation|vehicle|car|endorsements?)\b/i,
   security_clearance: /\b(inactive|expired|lapsed|require|ever|previous\w*|past)\b/i,
   travel: /\bhow (many|much|often)\b|^are there\b|^(what|which|how)\b|\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
-  relative_at_company: /^(are|have|were) you,? or\b|^have you or\b|\bwork(s|ing)? in (?!(our|this|the) )/i,
+  // Setup asks about relatives at the company: not friends, people they know, or family in government.
+  relative_at_company: /\bfriends?\b|\bacquaintances?\b|\bknow (of )?(any|some)(one|body)?\b|\bclose(st)? (personal |business )*relationships?\b|\bgovernment (employee|official|agency)|^(are|have|were) you,? or\b|^have you or\b|\bwork(s|ing)? in (?!(our|this|the) )/i,
   essential_duties: /(?<!with (or|and) |with, or |with\/)\bwithout (any |a )?(reasonable )?accommodat|\b(lift|pounds|lbs|climb|describe|if not?)\b/i,
   preferred_name: /\b(maiden|alias(es)?|other names?)\b/i,
   address: /\((state|province|country|zip|postal)\b|\be-?mail\b/i,
@@ -914,6 +921,21 @@ function plainLabel(label: string): string {
     .trim();
 }
 
+const LIVES_THERE = /\b(?:are|do) you\b[^.?!]{0,30}\b(?:located (?:in|near|within|to)|based in|live (?:in|near|within)|local to|resid(?:e|ing) in|within (?:a )?(?:\w+ )?commut\w*)\b/i;
+const OR_WOULD_MOVE = /\b(?:willing|open|able|like|consider\w*|would you|can you)\b[^.?!]{0,30}\breloc|\bor relocat|^if you\b/i;
+const OPTION_LIVES_THERE = /\b(?:i (?:currently |already )?(?:live|reside)|i am (?:currently |already )?(?:located|based|local)|local to|currently (?:live|reside|located|based))\b/i;
+
+/** The answer claims they live near an office that neither the question nor the posting places in their own area. */
+function saysTheyLiveThere(label: string, answer: Answer, ctx: AnswerContext): boolean {
+  if (!('value' in answer) || NO.test(String(answer.value)) || answer.value === false) return false;
+  const claims = OPTION_LIVES_THERE.test(String(answer.value)) || (LIVES_THERE.test(label) && !OR_WOULD_MOVE.test(label));
+  if (!claims) return false;
+  if (awayFromHome(label, ctx.places, ctx.config)) return true;
+  const said = [label, ...(ctx.places ?? [])].join(' ').toLowerCase();
+  const { city } = ctx.config.profile.current_location;
+  return ![city, ...ctx.config.targets.locations.metro.cities].some((c) => said.includes(c.replace(/,.*/, '').trim().toLowerCase()));
+}
+
 export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const label = plainLabel(asked.label);
   const field = { ...asked, label };
@@ -921,9 +943,11 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   if (status) return status;
   const clearance = noClearanceAnswer(field, answersOf(ctx.config).legal?.active_security_clearance);
   if (clearance) return clearance;
+  const at = ctx.config.profile?.current_location;
+  const parts = at ? namedParts(field, at) : null;
+  if (parts) return parts;
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
-    const at = ctx.config.profile?.current_location;
     const address = at ? addressInOtherWords(field, at) : null;
     // The street alone when the form has a box for the city.
     if (address?.key === 'full_address') return addressAnswer(field, ctx);
@@ -946,6 +970,11 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   // Someone who would move can say Yes to an office anywhere; a No to on-site work is a No everywhere.
   if (rule.key === 'onsite' && 'value' in answer && !NO.test(String(answer.value)) && answer.value !== false && answersOf(ctx.config).relocation?.willing_to_relocate !== true && awayFromHome(label, ctx.places, ctx.config)) {
     const reason = 'about on-site work away from your area';
+    return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
+  }
+  // Being willing to come, or to move, is not living there already.
+  if ((rule.key === 'onsite' || rule.key === 'relocate') && 'value' in answer && saysTheyLiveThere(label, answer, ctx)) {
+    const reason = 'would say you already live near that office';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
   if (answer.kind === 'text' && pickable(field) && onlyYesNo(field)) {

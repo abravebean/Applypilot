@@ -73,3 +73,64 @@ describe('how they heard of the job, from a list', () => {
     expect(heard(['Ad on Website', "Shopping Globex's Website", 'LinkedIn']).kind).toBe('unknown');
   });
 });
+
+describe('living near the office, which is not the same as being willing to come', () => {
+  const says = (f: FormField, places?: string[]) => {
+    const a = answerField(f, { ...ctx, ...(places ? { places } : {}) });
+    return 'value' in a ? a.value : a.kind;
+  };
+  it('never says someone in Houston lives somewhere else', () => {
+    for (const q of [
+      'Are you located in the Detroit Metropolitan Area, and can you come on-site 5 days a week?',
+      'Are you currently located in the Greater Boston area and able to commute to our office on a hybrid schedule?',
+      'Are you currently located in the SF Bay Area? We do not provide relocation assistance.',
+      'Are you within a commutable distance to Foster City and willing to commit to a hybrid work schedule?',
+    ])
+      expect(says(pick(q)), q).toBe('unknown');
+    expect(says(pick('Are you able to work onsite in Logan, Utah?', ['Yes, I currently live within commutable distance to Logan, Utah.', 'No'])), 'option').toBe('unknown');
+    expect(says(pick('Are you local to NYC and able to commute in for a hybrid work schedule?', ['Yes, local to NYC', 'No, but willing to relocate to NYC']))).toBe('unknown');
+  });
+  it('still answers when moving is one of the ways to say yes, or the office is in their area', () => {
+    for (const q of ['Are you currently located in Torrance or willing to relocate?', 'If you do not live in the Bay Area, would you consider relocating to the Bay Area?', 'Are you willing to relocate to Pittsburgh?'])
+      expect(says(pick(q)), q).toBe('Yes');
+    expect(says(pick('Are you located in the Houston area and able to work on-site 3 days a week?'))).toBe('Yes');
+    expect(says(pick('Are you within commuting distance and able to work on a hybrid schedule?'), ['Houston, TX'])).toBe('Yes');
+  });
+});
+
+describe('a No about relatives is about relatives at the company', () => {
+  const related = configFromSetup({ ...setup, answers: { ...(setup as any).answers, relativeAtCompany: false } } as unknown as PersonSetup);
+  const says = (label: string) => {
+    const a = answerField(pick(label), { ...ctx, config: related });
+    return 'value' in a ? a.value : a.kind;
+  };
+  it('answers for relatives', () => {
+    for (const q of ['Do you have any relatives who work for the company or any of its subsidiaries?', 'Do you have any family members currently employed by Acme?', 'Do you have any close relatives employed by Acme? If yes, list the name and relationship.'])
+      expect(says(q), q).toBe('No');
+  });
+  it('leaves friends, people they know and family in government to them', () => {
+    for (const q of [
+      'Are you friends or relatives with any current employees at Acme?',
+      'Do you know anyone or are you related to anyone who works at Acme?',
+      'Do you have any relatives or personal acquaintances who are currently employed by Acme?',
+      'Do you have any family members or people you have close relationships with who work for Acme?',
+      'Are you the immediate family member of a current or former government employee who has interacted with Acme as part of their official duties?',
+    ])
+      expect(says(q), q).toBe('unknown');
+  });
+  it('does not say they need a work permit because they are allowed to work', () => {
+    expect(says('Do you now or in the future require authorization to work in this job’s located country?')).toBe('unknown');
+    expect(says('Are you legally authorized to work in the United States?')).toBe('Yes');
+  });
+});
+
+it('takes a yes to privacy policies as nothing more than that', () => {
+  const says = (label: string) => answerField(pick(label), ctx).kind;
+  for (const q of [
+    'Please confirm you have reviewed and agree to the Acme Arbitration Agreement prior to submitting your application.',
+    'CONFIDENTIALITY AGREEMENT: I understand that I am responsible to maintain all patients’ rights to privacy.',
+    'I understand that I will be subject to dismissal if anything is found to be false, and that my personal information is checked.',
+  ])
+    expect(says(q), q).toBe('unknown');
+  expect(says('I have read and agree to the Privacy Policy.')).toBe('option');
+});
