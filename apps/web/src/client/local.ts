@@ -201,11 +201,11 @@ export function setTracked(id: string, t: Tracked | null): boolean {
 /** The filters that came from the last search's own words, and what they were before it (jobs.ts). */
 export interface SearchWords { q: string; set: Partial<Filters>; before: Partial<Filters> }
 export const getSearchWords = () => read<SearchWords>(KEYS.words);
-export const saveSearchWords = (w: SearchWords | null) => (w ? write(KEYS.words, w) : (localStorage.removeItem(KEYS.words), true));
+export const saveSearchWords = (w: SearchWords | null) => (w ? write(KEYS.words, w) : (forget(KEYS.words), true));
 export const getLastSearch = () => read<string>(KEYS.search);
 export const saveLastSearch = (q: string | null) => {
   if (q) return write(KEYS.search, q);
-  for (const k of [KEYS.search, KEYS.words]) localStorage.removeItem(k);
+  for (const k of [KEYS.search, KEYS.words]) forget(k);
   return true;
 };
 
