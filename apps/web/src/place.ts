@@ -241,11 +241,23 @@ function stateInText(city: string, text: string): string | undefined {
   return fit.length === 1 ? fit[0] : undefined;
 }
 
+/** "Lincoln" is a city in Nebraska and a town in Rhode Island: an employer's other jobs may say which, its benefits can't. */
+const inOneState = (city: string): boolean => Object.keys(STATE_NAMES).filter((s) => known(city, s)).length === 1;
+/** "Hanscom AFB", "Fort Meade": named alone everywhere, and each in one state. */
+const BASE = /\b(?:AFB|Air Force Base|JBSA|Joint Base|Naval (?:Base|Air Station)|Arsenal|Proving Ground)\b|^(?:Fort|Ft\.?|Camp) \p{Lu}/iu;
+const stateOfBase = (name: string): string | undefined => {
+  if (!BASE.test(name)) return undefined;
+  const states = Object.keys(STATE_NAMES).filter((s) => known(name, s));
+  return states.length === 1 ? states[0] : undefined;
+};
+/** Benefits and programs only a job in the US speaks of. */
+const ONLY_HERE = /\b401\s?\(?k\)?|\bW-?2\b|\bFMLA\b|\bFLSA\b|\bE-Verify\b|\bMedica(?:re|id)\b/;
 /**
  * A US place written without its state, or with it in small letters, as "Manhasset, NY". Some job systems send
  * "Manhasset, Nassau, United States" or "Spokane, United States", and those jobs were missing from every search for
  * their state and city. A name that means one place is settled by itself, and "Columbus" or "Springfield" only by the
- * posting's own words (`text`): "Columbus, Ohio" written there, or one of its states and few others.
+ * posting's own words (`text`): "Columbus, Ohio" written there, or one of its states and few others. "Eatontown" with no
+ * country counts as a US town when the posting offers a 401(k) or the like, and no larger place abroad has the name.
  */
 export function withState(location: string, text = ''): string {
   if (location.includes(';')) return location.split(/\s*;\s*/).map((l) => withState(l, text)).join('; ');
@@ -259,9 +271,9 @@ export function withState(location: string, text = ''): string {
   if (/^(?:Dist\.? of Columbia|(?:Washington,? )?DC Metro(?: Area)?)(?:, United States)?$/i.test(location)) return 'Washington, DC';
   const mode = /\s\((?:hybrid|remote|on-?site)\)$/i.exec(location)?.[0] ?? '';
   const said = location.slice(0, location.length - mode.length).trim();
-  const code = /^([A-Z]{2})(?:[ -]+(?:office|area|metro|market|hq))?$/i.exec(said)?.[1];
+  const code = /^([A-Z]{2})(?:[ -]+(?:office|address|location|area|metro|market|hq))?$/i.exec(said)?.[1];
   // "GA", "MD": also the codes of countries, so the posting has to say it is in the US.
-  if (code && CODE.has(code.toLowerCase()) && code === code.toUpperCase()) return namesUs(text) || new RegExp(`\\b${STATE_NAMES[code]}\\b`).test(text) ? `${code}, United States${mode}` : location;
+  if (code && CODE.has(code.toLowerCase()) && code === code.toUpperCase()) return namesUs(text) || ONLY_HERE.test(text) || new RegExp(`\\b${STATE_NAMES[code]}\\b`).test(text) ? `${code}, United States${mode}` : location;
   // "AZ_Mesa_HQ"
   const joined = /^([A-Z]{2})_([A-Za-z. ]+?)(?:_.*)?$/.exec(said);
   if (joined && known(joined[2]!, joined[1]!)) return `${spelled(joined[2]!, joined[1]!)}${mode}`;
@@ -279,7 +291,7 @@ export function withState(location: string, text = ''): string {
   if (bits.length > 2 || NOT_CITY.test(city) || CODE.has(city.toLowerCase()) || OTHER_MEANING.has(cityKey(city))) return location;
   // "Southampton, Hampshire" is in England: a county counts only next to "United States", or called a county.
   if (bits.length === 2 && !saidUs && !/ county$/i.test(bits[1]!)) return location;
-  const state = bits.length === 2 ? stateWithCounty(city, bits[1]!) : (stateInText(city, text) ?? only((saidUs ? LIKELY : ANYWHERE).get(cityKey(city))));
+  const state = bits.length === 2 ? stateWithCounty(city, bits[1]!) : (stateInText(city, text) ?? stateOfBase(city) ?? only((saidUs || (ONLY_HERE.test(text) && !ABROAD.has(cityKey(city)) && inOneState(city)) ? LIKELY : ANYWHERE).get(cityKey(city))));
   return state ? `${spelled(city, state)}${mode}` : location;
 }
 

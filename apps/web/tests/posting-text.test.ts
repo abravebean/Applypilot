@@ -21,6 +21,42 @@ describe('what a job page shows of a posting', () => {
     for (const s of postingParts(POSTING, 'Acme')) for (const l of s.lines) expect(POSTING).toContain(l.text);
   });
 
+  it('keeps room for what is asked under a heading of the employer\u2019s own, and for the checks a person has to pass', () => {
+    const duties = Array.from({ length: 30 }, (_, i) => `- Answer the phone for customer ${i + 1} and write down what they say about the honey`).join('\n');
+    const parts = postingParts(`In the shop\n${duties}\nYou might thrive in this role if you:\n- Have 2 years of sales experience\n- Must pass a background check and drug screen\n- Know your bees`);
+    expect(parts.map((s) => s.context)).toEqual(['other', 'required']);
+    expect(parts[1]!.lines).toHaveLength(3);
+    // A sentence that brings in the list stays a sentence.
+    const said = 'We want energetic, dependable, passionate people who are at least 18 years old today and have:';
+    const [, asks] = postingParts(`In the shop\n${duties}\n${said}\n- Experience leading a classroom\n- The ability to meet state rules`);
+    expect([asks!.heading, asks!.context, asks!.lines[0]!.text]).toEqual(['', 'required', said]);
+  });
+
+  it('a heading that is not asks ends a list taken for asks, and lifting makes room for the skills', () => {
+    const duties = Array.from({ length: 5 }, (_, i) => `- Weld the pipe for line ${i} from a drawing and check it with a gauge before it leaves`).join('\n');
+    const text = `In the shop\n${duties}\nYou might thrive here if\n- You have 3 years of welding\n- You are able to read a drawing\nImprovement Activities\n- Collects data for the yearly review`;
+    expect(postingParts(text).map((s) => [s.heading, s.context])).toEqual([['In the shop', 'other'], ['You might thrive here if', 'required'], ['Improvement Activities', 'other']]);
+    const lift = 'Must be able, with or without reasonable accommodation, to lift 50 pounds';
+    const skill = (n: number) => `- Knowledge of ${`welding method number ${n} and `.repeat(5)}tools`;
+    const asks = (n: number) => postingParts(`Requirements\n- ${lift}\n${Array.from({ length: n }, (_, i) => skill(i)).join('\n')}\nDuties\n${duties}`).flatMap((s) => s.lines.map((l) => l.text));
+    expect([asks(1).includes(lift), asks(9).includes(lift)]).toEqual([true, false]);
+  });
+
+  it('leaves out the stock sentences that say nothing of this job, and keeps the ones beside them', () => {
+    const more = ['pipe', 'steel', 'aluminum', 'cast iron'].map((x) => `Weld ${x} from a drawing, check it with a gauge, and write down what you measured for the next shift`);
+    const text = [
+      'Requirements',
+      'To perform this job successfully, an individual must be able to perform each essential duty satisfactorily. The requirements listed below are representative of the knowledge, skill and/or ability required.',
+      '- Two years of welding',
+      'The physical demands described here are representative of those that must be met by an employee. You will lift 50 pounds.',
+      'This job description is not intended to be all-inclusive.',
+      '- The above statements are intended to describe the general nature of the work.',
+      '- This job needs a steady hand',
+      ...more.map((l) => `- ${l}`),
+    ].join('\n');
+    expect(postingParts(text)[0]!.lines.map((l) => l.text)).toEqual(['Two years of welding', 'You will lift 50 pounds.', 'This job needs a steady hand', ...more]);
+  });
+
   it('draws headings and lists, says where it was cut, and escapes what the posting says', () => {
     const html = postingHtml(POSTING.replace('beekeeping', '<img src=x onerror=alert(1)>'), 'Acme');
     expect(html).toMatch(/^<p>We are looking for a beekeeper/); // the page already has an "About the role" heading

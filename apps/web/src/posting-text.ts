@@ -1,4 +1,4 @@
-import { headerContext, isBoilerplateLine, isCompanyBlurb, sentences, type LineContext } from '@applypilot/core/ranking/sections.ts';
+import { headerContext, isBoilerplateLine, isCompanyBlurb, listAsks, sentences, type LineContext } from '@applypilot/core/ranking/sections.ts';
 import { esc } from './shared.ts';
 
 /**
@@ -17,11 +17,27 @@ const NOT_THE_JOB = /\b(benefits?|perks?|offers?|rewards?|insurance|paid|bonus(e
 const REPEATS = /^(job title|title|position( title)?|company( name)?|employer)\s*[:：]/i;
 /** A sentence of an opening paragraph that is about the opening. The rest there is the company's story. */
 const OF_THE_JOB = /\b(this (role|position|job|opportunity|person)|the (role|position|ideal)|as an? |you(’|')?(ll| will| are| have)|looking for|seeking|hiring|responsible for|to join|shifts?|schedule|full[- ]time|part[- ]time|hybrid|remote|on-?site)\b/i;
+/** Said word for word in thousands of postings, and of no use to someone choosing a job. */
+const STOCK = new RegExp(
+  [
+    String.raw`^to perform (this|the) (job|position|role)s? successfully,? an individual must\b`,
+    String.raw`^the (requirements|qualifications|physical demands|work environment)( characteristics)? (listed|described|outlined) (above|below|here)( are|,)`,
+    String.raw`^(the )?(above|preceding|foregoing|following) (statements?|information|(job |position )?(description|duties|list))\b.*\b(intended|designed|describe|general nature|not (all|an? ))`,
+    String.raw`^this (job |position |role )?(description|posting|list|document)\b.*\b(not (intended|designed|meant|an? |all|necessarily|to be)|general (nature|summary|overview)|does not|may change|subject to change)`,
+    String.raw`^(please note )?(the )?(duties|responsibilities|activities|job duties)( and [a-z]+){0,3} (may|are subject to) change\b`,
+    String.raw`\b(nothing in this (job )?(description|posting)|reserves? the right to (change|modify|revise|assign|amend))\b`,
+  ].join('|'),
+  'i',
+);
+/** "Must pass a background check and drug screen": a notice to a keyword reader, but worth knowing before applying. */
+const MUST_PASS = /^\W*(?:(?:must|ability to|able to|willing(?:ness)? to|you (?:must|will)|successful(?:ly)?|pass(?:es|ing)?)\b)(?=.*\b(?:background|drug|fingerprint\w*|criminal|screenings?|clearance)\b)(?!.*\b(?:equal|regardless|privacy|protected)\b)/i;
+/** What the body does in the job, said for the law: the first to go when there is no room for every ask. */
+const EITHER_WAY = /\bwith(?:out)?,? (?:or|and) with(?:out)? (?:an? )?(?:reasonable )?accommodations?\b/i;
 /** An opening paragraph or two sets the scene; the duties below it say more. */
 const SCENE = 280;
 
 type Line = { text: string; bullet: boolean };
-type Section = { heading: string; context: LineContext; lines: Line[]; cut: boolean };
+type Section = { heading: string; context: LineContext; lines: Line[]; cut: boolean; /** Taken for asks by its list alone: what the section before it was. */ after?: LineContext };
 
 /** A line that names what follows it: a heading we know, or a short line right above a list or ending in ":". */
 function isHeading(line: string, next: string | undefined): boolean {
@@ -40,8 +56,20 @@ function contextOf(heading: string, before: LineContext): LineContext {
 function sectionsOf(text: string): Section[] {
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l));
   const out: Section[] = [{ heading: '', context: 'other', lines: [], cut: false }];
+  const listAfter = (i: number): string[] => {
+    let to = i + 1;
+    while (to < lines.length && BULLET.test(lines[to]!)) to++;
+    return lines.slice(i + 1, to);
+  };
   lines.forEach((l, i) => {
-    if (isHeading(l, lines[i + 1])) out.push({ heading: l.replace(/\s*[:：]\s*$/, ''), context: contextOf(l, out.at(-1)!.context), lines: [], cut: false });
+    const { context, after } = out.at(-1)!;
+    // Only its own list made that section asks: the next heading we don't know starts over.
+    const before = after ?? context;
+    const unknown = !BULLET.test(l) && BULLET.test(lines[i + 1] ?? '') && !headerContext(l) && !isAskContext(before);
+    const asks = unknown && !/[.!;,]$/.test(l) ? listAsks(l, listAfter(i)) : null;
+    if (isHeading(l, lines[i + 1])) out.push({ heading: l.replace(/\s*[:：]\s*$/, ''), context: asks ?? contextOf(l, before), lines: [], cut: false, ...(asks && { after: before }) });
+    // "We want dependable people who are at least 18 and have:" is a sentence, and what follows is still what they ask for.
+    else if (asks) out.push({ heading: '', context: asks, lines: [{ text: l, bullet: false }], cut: false, after: before });
     else out.at(-1)!.lines.push({ text: l.replace(BULLET, ''), bullet: BULLET.test(l) });
   });
   return out;
@@ -50,20 +78,21 @@ function sectionsOf(text: string): Section[] {
 /** Without the company's story, perks and notices. */
 function aboutTheJob(all: Section[], company: string): Section[] {
   const headed = all.some((s) => s.heading && s.context !== 'ignore');
-  const says = (s: Section, x: string) => !isBoilerplateLine(x) && !isCompanyBlurb(x, company) && (s.heading !== '' || !headed || OF_THE_JOB.test(x));
+  const says = (s: Section, x: string) => !isBoilerplateLine(x) && !STOCK.test(x.trim()) && !isCompanyBlurb(x, company) && (s.heading !== '' || isAsk(s) || !headed || OF_THE_JOB.test(x));
   return all
     .filter((s) => s.context !== 'ignore')
     .map((s) => ({
       ...s,
       lines: s.lines
-        .map((l) => ({ ...l, text: REPEATS.test(l.text) || (l.bullet && isBoilerplateLine(l.text)) ? '' : l.bullet ? l.text : sentences(l.text).filter((x) => says(s, x)).join(' ') }))
+        .map((l) => ({ ...l, text: REPEATS.test(l.text) || (l.bullet && ((isBoilerplateLine(l.text) && !MUST_PASS.test(l.text)) || STOCK.test(l.text))) ? '' : l.bullet ? l.text : sentences(l.text).filter((x) => says(s, x)).join(' ') }))
         .filter((l) => l.text),
     }))
     .filter((s) => s.lines.length);
 }
 
 const size = (list: Section[]) => list.reduce((n, s) => n + s.heading.length + s.lines.reduce((m, l) => m + l.text.length, 0), 0);
-const isAsk = (s: Section) => s.context === 'required' || s.context === 'preferred';
+const isAskContext = (c: LineContext): boolean => c === 'required' || c === 'preferred';
+const isAsk = (s: Section) => isAskContext(s.context);
 
 /** The first `room` characters of these sections, cut between lines (or between sentences of one long line). */
 function shorten(list: Section[], room: number): Section[] {
@@ -96,7 +125,8 @@ export function postingParts(text: string, company = ''): Section[] {
   // Little left means the rules misread this posting: show it from the top instead.
   const list = size(job) >= Math.min(300, size(all) * 0.5) ? job : all.filter((s) => s.lines.length);
   if (size(list) <= MAX) return list;
-  const asks = list.filter(isAsk);
+  let asks = list.filter(isAsk);
+  if (size(asks) > FOR_ASKS) asks = asks.map((s) => ({ ...s, lines: s.lines.filter((l) => !EITHER_WAY.test(l.text)) })).filter((s) => s.lines.length);
   let rest = list.filter((s) => !isAsk(s));
   if (rest.some((s) => s.lines.some((l) => l.bullet))) rest = rest.flatMap((s) => (s.lines.some((l) => l.bullet) ? [s] : shorten([s], s.heading.length + SCENE)));
   const forAsks = Math.min(size(asks), Math.max(FOR_ASKS, MAX - size(rest)));

@@ -255,7 +255,9 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const said = read?.period === 'hour' && /\bper visit\b/i.test(raw.title) ? { ...read, period: 'visit' as const } : read;
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
-  const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
+  // "Baytown: Garth Rd; Houston, TX" leads with the place a reader can find.
+  const lead = j.country === 'us' && raw.workplace !== 'remote' && j.locations.length > 1 && countryOf(j.locations.slice(0, 1)) === 'unknown' ? j.locations.find((l) => statesIn(l).length > 0) : undefined;
+  const location = lead ?? (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(location)[0] ?? '';
   const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))];
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.

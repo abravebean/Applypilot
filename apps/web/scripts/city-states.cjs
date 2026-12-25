@@ -11,6 +11,8 @@ const { join, resolve } = require('node:path');
 const modules = resolve(process.argv[2]);
 const FIPS = { '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', 10: 'DE', 11: 'DC', 12: 'FL', 13: 'GA', 15: 'HI', 16: 'ID', 17: 'IL', 18: 'IN', 19: 'IA', 20: 'KS', 21: 'KY', 22: 'LA', 23: 'ME', 24: 'MD', 25: 'MA', 26: 'MI', 27: 'MN', 28: 'MS', 29: 'MO', 30: 'MT', 31: 'NE', 32: 'NV', 33: 'NH', 34: 'NJ', 35: 'NM', 36: 'NY', 37: 'NC', 38: 'ND', 39: 'OH', 40: 'OK', 41: 'OR', 42: 'PA', 44: 'RI', 45: 'SC', 46: 'SD', 47: 'TN', 48: 'TX', 49: 'UT', 50: 'VT', 51: 'VA', 53: 'WA', 54: 'WV', 55: 'WI', 56: 'WY' };
 const STATES = new Set(Object.values(FIPS));
+/** In the US, though in no state. */
+const ISLANDS = new Set(['PR', 'GU', 'VI', 'MP', 'AS']);
 /** A name alone stands for one place when that place has this many times the people of the next one. */
 const VERY_CLEAR = 10;
 const CLEARLY_ABROAD = 6;
@@ -24,9 +26,11 @@ const LIKELY = 0.2;
     const us = c.country === 'US' && STATES.has(c.adminCode);
     const n = names.get(cityKey(c.name)) ?? { us: new Map(), abroad: 0 };
     if (us) n.us.set(c.adminCode, Math.max(n.us.get(c.adminCode) ?? 0, c.population));
-    else n.abroad = Math.max(n.abroad, c.population);
+    else if (!ISLANDS.has(c.country)) n.abroad = Math.max(n.abroad, c.population);
     names.set(cityKey(c.name), n);
   }
+  // GeoNames has it as "Genève".
+  names.get('geneva').abroad = 201_818;
   const likely = {};
   const anywhere = {};
   const abroad = [];

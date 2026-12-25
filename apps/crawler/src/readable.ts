@@ -43,6 +43,11 @@ const PICTURE = /(?::[a-z0-9_+-]{2,40}: ?)?\[?https?:\/\/[^\s\]]+(?:\/images\/us
 const LINK_ADDRESS = /(?<=[\p{L}\d.!?”"’')%])(?<!\b(?:at|via|here|link|below|to|on|see|visit|by|from|url|website|page|form|and|or|is|in|this)) https?:\/\/\S{70,}?(?=[.,;:!?)]*(?:\s|$))/giu;
 /** "o Lead a team", "¨ Answers calls": a word processor's second kind of bullet. */
 const ODD_BULLET = /^[ \t]*(?:o[ \t]+(?=[\p{Lu}\d(“"$])|[¨§Øüqv][ \t]+(?=\p{Lu}\p{Ll}))/gmu;
+/** The checks, squares and arrows people type for a bullet; one alone may be a sign in a sentence. */
+const TYPED_BULLET = /^[ \t]*(?:[✓✔✅☑➢➤►▶▸❖‣⁃∙■□➔➜→»›▪]\ufe0f?[ \t]*(?=[\p{L}\p{N}“"($])|[?.][ \t]+(?=\p{Lu}))/gmu;
+const typedBullets = (s: string): string => ((s.match(TYPED_BULLET)?.length ?? 0) > 1 ? s.replace(TYPED_BULLET, '- ') : s);
+/** Spaces that take no room. The one that joins two emoji stays. */
+const NO_ROOM = /[\u200b\u2060\ufeff]/g;
 const saysTwice = (text: string): boolean => {
   if (text.length < 320) return false;
   const long = text.split('\n').filter((l) => l.length >= 160);
@@ -119,7 +124,7 @@ export function readable(text: string): string {
   if (s.includes('](')) s = s.replace(/\[([^[\]\n]{1,200})\]\((?:https?:|mailto:)[^\s()]*(?:\([^\s()]*\))?[^\s()]*\)/g, '$1');
   if (s.includes("\\'") || s.includes('\\"')) s = s.replace(/\\(?=['"])/g, '');
   if (/[-–—*_=.]{6}/.test(s)) s = s.replace(/[-–—*=]{6,}/g, '\n').replace(/\.{6,}/g, ' … ');
-  s = s.replace(ODD_BULLET, '- ');
+  s = typedBullets(s.replace(NO_ROOM, '').replace(ODD_BULLET, '- '));
   if (s.includes('#') || /\[hashtag/i.test(s)) s = s.replace(TAG_LINE, '');
   // A list whose marks stand on lines of their own: "-", then the item.
   if (LONE_MARK.test(s)) s = s.replace(LONE_MARKS, '- ');

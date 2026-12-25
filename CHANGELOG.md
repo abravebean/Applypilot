@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **What a job asks for is no longer missing from its page**: thousands of postings list it under words of their own, such as "You might thrive in this role if" or "You'll go the extra mile if". Those lists are now read and shown as requirements or as a plus.
+- **Checks and physical work show before you apply**: "must pass a background check and drug screen" and "able to lift 50 pounds, with or without reasonable accommodation" stay on the job's page, and stock legal sentences leave it.
+- **Jobs under a bare town name are found by state**: "Emeryville", "Hanscom AFB" or a city's own water department now have their state, and about 50 jobs in Germany, India and elsewhere left the US list.
 - **Factory and building engineers are no longer under software**: about 100 "Engineering Manager", "Technical Lead" and CNC programmer jobs at plants, foundries and power companies are in the right category.
 - **Small fixes from reading 900 search results**: nannies are together, a surgeon is no longer "entry level", pay per visit isn't shown per hour, titles don't repeat themselves, and jobs open only to a company's former interns are out.
 - **1,500 more hair stylist and barber jobs on the way**: Sport Clips' site sends empty pages when it is read too fast, so 4 in 10 of its jobs were missing. It is now read at half the pace.

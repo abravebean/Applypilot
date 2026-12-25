@@ -132,10 +132,26 @@ const AS_WRITTEN: Array<[place: string, text: string]> = [
 
 describe('a US city written without its state', () => {
   it.each(SETTLED)('%s (%s)', (place, text, read) => expect(withState(place, text)).toBe(read));
+  it.each([
+    ['Eatontown', 'We offer health insurance and a 401(k).', 'Eatontown, NJ'],
+    ['Eatontown', 'We offer health insurance.', 'Eatontown'],
+    // A name in one state only: Lincoln is in Nebraska, and the employer's one in Rhode Island.
+    ['Lincoln', 'We offer a 401k.', 'Lincoln'],
+    // In two states, or the name of a larger city abroad: a 401(k) doesn't say which.
+    ['Ramsey', 'We offer a 401k.', 'Ramsey'],
+    ['Liverpool', 'We offer a 401k.', 'Liverpool'],
+  ])('a bare town with a benefit only US jobs have: %s (%s)', (place, text, read) => expect(withState(place, text)).toBe(read));
+  it('a military base is in one state, and "NY office" is a state when the posting is an American one', () => {
+    expect(['Hanscom AFB', 'Eglin AFB', 'Fort Carson'].map((p) => withState(p))).toEqual(['Hanscom AFB, MA', 'Eglin AFB, FL', 'Fort Carson, CO']);
+    expect(withState('NY office', 'We offer a 401(k).')).toBe('NY, United States');
+    expect(withState('NY office')).toBe('NY office');
+  });
   it.each(AS_WRITTEN)('as written: %s (%s)', (place, text) => expect(withState(place, text)).toBe(place));
 
   it('a name a much larger city abroad has', () => {
     expect(['Oxford', 'Bristol', 'Liverpool', 'Bujumbura, BDI', 'Cotia, SP (hybrid)'].filter((p) => !cityAbroad(p))).toEqual([]);
+    // Puerto Rico is in the US.
+    expect(['Ponce', 'Guaynabo', 'Mayaguez'].filter(cityAbroad)).toEqual([]);
     expect(['Columbus', 'Cambridge', 'Remote', 'Geneva, IL', 'Bristol, United States', 'Airport West', 'HQ', ''].filter(cityAbroad)).toEqual([]);
   });
 });

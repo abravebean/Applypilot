@@ -13,9 +13,9 @@ export interface DescriptionLine {
 }
 
 const HEADER_PREFERRED =
-  /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better if|(would|(’|')d) be (great|nice|awesome|a plus)|ideally|extra credit)\b|^((a |strong |big |huge )?plus|preferences|helpful(,? but not required| experience)?|(what (will |would |could |can )?|how to |how you )(make |makes |set |sets )?you (stand out|apart|even better)|(strong )?candidates may also have|strong candidates may.*|.*\bwe prefer\b.*|you (might|may) also.*)$/i;
+  /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better|(would|(’|')d) be (great|nice|awesome|a plus|useful|helpful|advantageous)|ideally|extra (credit|awesome|mile)|(helpful|advantageous),? (but )?not required|not required,? but)\b|^valued experience$|^((a |strong |big |huge )?plus|preferences|helpful(,? but not required| experience)?|(what (will |would |could |can )?|how to |how you )(make |makes |set |sets )?you (stand out|apart|even better)|(strong )?candidates may also have|strong candidates may.*|.*\bwe prefer\b.*|you (might|may) also.*)$/i;
 const PREFERRED_FACT = /^(.+?)[\s,(-]+(?:is |are |strongly |highly |but not required )*(?:preferred|desired|desirable|a plus|a bonus)\)?$/i;
-const HEADING_WORDS = /^(?:(?:job|additional|other|education(?:al)?|qualifications?|skills?|experiences?|requirements?|knowledge|abilities|attributes|background|and|or|&|\/|,)\s*)+$/i;
+const HEADING_WORDS = /^(?:(?:strongly|highly|certifications?|licenses?|job|additional|other|education(?:al)?|qualifications?|skills?|experiences?|requirements?|knowledge|abilities|attributes|background|and|or|&|\/|,)\s*)+$/i;
 /** Work that has the words of a perks heading: a payroll or HR job's own duties. */
 const RUNS_PERKS = /\b(administration|management|enrollment|analysis|operations|design|planning|accounting|processing|reporting|strategy|oversight|partnerships?)\b/i;
 const HEADER_IGNORE = new RegExp(
@@ -102,6 +102,10 @@ const LINE_NOTICE =
 /** What the job gives, not what it asks: a benefits or perks line. */
 const LINE_BENEFIT =
   /\b401\s?\(?k\)?|\bpto\b|\bpaid time off\b|\b(paid|unpaid|parental|maternity|paternity|family|sick|bereavement|caregiver|medical) leave\b|\b(health|medical|dental|vision|life|disability|pet) (insurance|coverage|plans?|benefits|care benefits)\b|\bmedical,? (and )?dental\b|\bdental,? (and |& )?vision\b|\b(hsa|fsa)\b|\bstock options?\b|\bequity (grants?|package|compensation|awards?)\b|\b(wellness|fitness|gym|commuter|learning|education|home office|remote work|childcare|child care|daycare|meal|lunch|phone|internet|cell phone|professional development|learning and development|mental health) (stipends?|reimbursements?|allowances?|benefits?|budgets?|memberships?|subsid(y|ies)|days|support|resources|coverage|program)\b|\btuition (reimbursement|assistance)\b|\bemployee (discounts?|assistance program|stock purchase|resource groups?)\b|\beap\b|\bunlimited (pto|vacation)\b|\bpaid (holidays|vacation|sick|volunteer)\b|\bretirement (plans?|savings)\b|\bfree (lunch|lunches|snacks|meals|parking|coffee)\b|\bcompany[- ](paid|sponsored|match)\b|\b(annual|performance|sign[- ]on|signing|discretionary) bonus(es)?\b|\bbonus (plan|program|eligib\w+)\b|\bcompetitive (salary|pay|compensation|wages?|benefits)\b|\bbenefits (package|include|eligib\w+)\b|\bbackup (child|elder) ?care\b|\bfinancial (planning|wellness) (services|benefits?|program|resources)\b/i;
+/** "Lift 50 pounds, with or without reasonable accommodation" says what the work takes. */
+const EITHER_WAY = /,?\s*\bwith(?:\s?\/\s?|(?:,? or | and | ?\/ ?or )?)without (?:an? )?(?:reasonable )?accommodations?\b/gi;
+/** "3 years of experience with health plans", "Knowledge of PTO systems": asked for, not offered. */
+const LINE_KNOWS = /^\W*(?:\d+\+?(?:\s?(?:-|–|to)\s?\d+)?\+? years?\b|(?:(?:strong|working|direct|prior|previous|proven|solid|deep|demonstrated|hands-on|basic|good|some) )*(?:experience|knowledge|understanding|familiarity)\b|must (?:have|hold|possess|be able)\b)/i;
 /** A job whose work is running those programs is asking for them, not offering them. */
 const LINE_RUNS_BENEFITS = /\b(administer(s|ing)?|administration|process(es|ing)?|manag(e|es|ing)|reconcil(e|es|ing)|audit(s|ing)?|enroll(s|ing|ment)?|design(s|ing)?|oversee(s|ing)?)\b/i;
 
@@ -161,8 +165,8 @@ function companyStarts(company: string): RegExp[] {
  * "accommodation", "dental") are not skills. Blocker checks still read every line: a notice can carry one.
  */
 export function isBoilerplateLine(text: string): boolean {
-  if (LINE_NOTICE.test(text) || LINE_NOT_THE_JOB.test(text)) return true;
-  return LINE_BENEFIT.test(text) && !LINE_RUNS_BENEFITS.test(text);
+  if (LINE_NOTICE.test(text.replace(EITHER_WAY, '')) || LINE_NOT_THE_JOB.test(text)) return true;
+  return LINE_BENEFIT.test(text) && !LINE_RUNS_BENEFITS.test(text) && !LINE_KNOWS.test(text);
 }
 
 export type AskLine = { text: string; context: Exclude<LineContext, 'ignore'> };
@@ -271,6 +275,36 @@ const PART_CONTEXT: Record<PostingPart, LineContext> = {
   preferred: 'preferred',
   ignore: 'ignore',
 };
+/** What an employer asks of a person: under a heading of its own making ("You might thrive in this role if"), a list of these is the requirements. */
+const ASKS = /\byears?\b|\byrs\b|\bdegree\b|\bdiploma\b|\bGED\b|\blicen[sc]ed?\b|\bcertifi(?:ed|cat\w+)\b|\bexperienced? (?:in|with|as|using|working|building|leading|managing)\b|\bexperience\b|\babilit(?:y|ies) to\b|\bable to\b|\bknowledge\b|\bproficien(?:t|cy)\b|\bfamiliar(?:ity)?\b|\bunderstanding of\b|\bskills?\b|\bcomfortable\b|^\W*(?:you |must|strong |excellent |solid |proven |passion|willing)/i;
+/** Under a heading about what the body does, "ability to stand" is a fact about the place, not a skill. */
+const BODILY = /\b(?:lift|carry|stand|sit|walk|bend|stoop|kneel|climb|reach|crouch|push|pull|see|hear|vision|hearing|lbs|pounds)\w*\b/i;
+/** Its words say the list is only a plus. */
+const ONLY_A_PLUS = /\b(?:even better|a plus|plus(?:es)? if|bonus|not required|not necessary|nice|advantageous|useful|(?:would|(?:’|')d) (?:love it|be (?:great|helpful))|helps? if|extra (?:mile|awesome)|stands? out|sets? you apart|may also|might also|valued|perfect world)\b/i;
+/** What the job gives or how it is applied for, whatever the list under it looks like. */
+const NOT_ASKS = /\b(?:benefits?|perks?|pay|compensation|we offer|offers?|you(?:’|')?(?:ll| will) (?:get|receive|learn|gain)|(?:how )?to apply|apply (?:now|today|here|online)|interview|growth|training|time off|holidays|safety-sensitive|not be (?:right|a (?:good )?fit)|sign(?:ing)?[- ]?on|(?:signing|referral|retention) bonus(?:es)?)\b|\$\d/i;
+/** "Spanish strongly preferred, but not required": one plus among the asks, not what the list under it is. */
+const ONE_PLUS = /^[^(:]+ (?:preferred|desired|helpful),? but not (?:required|necessary)[.\s]*$/i;
+const LEAST_ASKS = 0.6;
+/**
+ * Whether the list under a heading we don't know is what the job asks for: 'required' or 'preferred' when most of its
+ * lines are ("5+ years of ...", "Ability to ..."), else null.
+ */
+export function listAsks(heading: string, list: readonly string[]): 'required' | 'preferred' | null {
+  if (list.length < 2 || heading.length > 170 || NOT_ASKS.test(heading)) return null;
+  const least = list.length * LEAST_ASKS;
+  if (list.filter((l) => ASKS.test(l) && (!LINE_BENEFIT.test(l) || LINE_KNOWS.test(l))).length < least || list.filter((l) => BODILY.test(l)).length >= least) return null;
+  // "Hotel experience is always a plus! Applicants should have:" speaks of the list in its last sentence.
+  return ONLY_A_PLUS.test(sentences(heading).at(-1) ?? '') && !ONE_PLUS.test(heading) && !/\bmust[- ]haves?\b/i.test(heading) ? 'preferred' : 'required';
+}
+/** A line that brings in the list under it, and the list. */
+function listUnder(line: string, lines: readonly string[], from: number): string[] {
+  if (BULLET.test(line) || /[.!;,]$/.test(line)) return [];
+  let to = from;
+  while (to < lines.length && BULLET.test(lines[to]!)) to++;
+  return lines.slice(from, to);
+}
+
 /** A longer line that can only be a heading: "What success looks like in your first year". */
 const HEADING_OPENING = /^(what|who|why|how|where|about|in your|your first|here(’|')s what)\b/i;
 
@@ -295,6 +329,9 @@ function looseHeading(line: string, next: string | undefined): PostingPart | nul
 const headingShaped = (line: string, next: string | undefined) =>
   !!next && line.length <= 90 && !BULLET.test(line) && !/[.!;,]$/.test(line) && /^[^\p{L}]*\p{Lu}/u.test(line) && (/[:：?]$/.test(line) || BULLET.test(next) || next.length > 2 * line.length);
 
+/** "$2,500 sign-on bonus", "Pay/Benefits Information". */
+const A_BONUS = /\b(?:sign(?:ing)?[- ]?on|signing|referral|retention|annual|quarterly|performance) bonus(?:es)?\b|^pay ?(?:\/|&|and) ?benefits?\b/i;
+
 /** What part of a posting a heading line starts; null when it is no heading we know. */
 export function headingPart(line: string): PostingPart | null {
   if (/^[-•*·]/.test(line)) return null; // bullets are never headers
@@ -306,7 +343,8 @@ export function headingPart(line: string): PostingPart | null {
   const looksLikeHeader = ending.test(line) || (words <= 5 && !/[.!]$/.test(bare)) || (words <= 9 && HEADING_OPENING.test(bare) && !/[.!,;]/.test(bare));
   if (!looksLikeHeader) return null;
   const said = bare.replace(/[\s?!]+$/, '');
-  if (HEADER_PREFERRED.test(said)) {
+  if (A_BONUS.test(said)) return 'ignore';
+  if (HEADER_PREFERRED.test(said) && !/\bmust[- ]haves?\b/i.test(said)) {
     // "MBA preferred" and "Spanish is a plus" are lines of a plain list, not the start of a preferred section.
     const fact = !/[:：]\s*$/.test(line) && PREFERRED_FACT.exec(said);
     return fact && !HEADING_WORDS.test(fact[1]!) ? null : 'preferred';
@@ -391,6 +429,8 @@ function readParts(description: string): PartLine[] {
     else push(text);
   };
   let unsure = false;
+  // Under a heading we took for asks by its list: the parts to go back to where that list ends.
+  let before: { part: PostingPart; current: LineContext } | null = null;
   const all = description
     .split('\n')
     .flatMap((l) => l.trim().replace(GLUED, '$1\n').split('\n'))
@@ -414,10 +454,23 @@ function readParts(description: string): PartLine[] {
         continue;
       }
       part = header;
+      before = null;
       unsure = false;
       current = header !== 'aside' ? PART_CONTEXT[header] : current === 'ignore' ? 'other' : current;
       // A short "Nice to have: AWS" is a heading and its first line in one: what follows the colon is kept.
       if (said) read(said);
+      continue;
+    }
+    if (before && !BULLET.test(text)) {
+      ({ part, current } = before);
+      before = null;
+    }
+    const asks = part === 'preferred' ? null : listAsks(text, listUnder(text, all, i + 1));
+    if (asks && (asks === 'preferred' || part !== 'required')) {
+      before = { part, current };
+      part = current = asks;
+      unsure = false;
+      if (text.length > 70) read(text);
       continue;
     }
     if ((part === 'ignore' || part === 'aside') && headingShaped(text, all[i + 1])) unsure = true;

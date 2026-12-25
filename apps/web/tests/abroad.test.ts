@@ -27,6 +27,18 @@ describe('jobs abroad whose place names no country', () => {
     expect(abroadByText(['Christchurch'], `${FILL} NZ$30 an hour, in New Zealand.`)).toBe(true);
   });
 
+  it('a German title, a European job system, a "Ltd" or an "EMEA" title in a city abroad says it when the place doesn\u2019t', async () => {
+    const [title, us] = ['Service Techniker (m/w/d)', `${FILL} We also have stores in the United States, with a 401(k).`];
+    expect(await countries(raw('1', ['Witten, NW'], us, { title }), raw('2', ['Montfoort'], '', { ats: 'personio', board: 'personio:b' }), raw('3', ['Harwell'], FILL, { company: 'Refeyn Ltd', board: 'greenhouse:c' }), raw('4', ['Geneva'], us, { title: 'Account Executive - EMEA East', board: 'lever:d' }), raw('5', ['IN_Bangalore'], us, { board: 'lever:e' }))).toEqual(['intl', 'intl', 'intl', 'intl', 'intl']);
+    // An American "Ltd" pays in dollars, and offers a 401(k).
+    expect(await countries(raw('6', ['Harwell'], `${FILL} We offer a 401(k).`, { company: 'Armada Ltd', board: 'greenhouse:f' }), raw('7', ['Berlin, MD'], us, { title, board: 'greenhouse:g' }))).toEqual(['unknown', 'us']);
+  });
+
+  it('leads with the place whose state is known', async () => {
+    const [job] = await toJobs([raw('1', ['Garth Rd I-10', 'Houston, TX'], `${FILL} We offer a 401(k).`)], '2026-12-23');
+    expect(job!.location).toBe('Houston, TX');
+  });
+
   it('tells a place from words that name none', () => {
     expect([['Remote'], ['HQ'], ['Remote, Global'], ['(Multiple states)'], []].map(namesPlace)).toEqual([false, false, false, false, false]);
     expect([['Cairo'], ['Remote', 'Wien'], ['東京都中央区']].map(namesPlace)).toEqual([true, true, true]);
