@@ -50,8 +50,9 @@ export interface Watched {
 }
 
 /** Takes away what Safari got only in iOS 16.4: "(?<!…)" in patterns, and unpacking files (and some newer things). `UI_OLD=1` does so for every page of the suite. */
-export const makeOld = (to: Page | BrowserContext) =>
-  to.addInitScript(() => {
+export const makeOld = (to: Page | BrowserContext, except = '') =>
+  to.addInitScript((except) => {
+    if (except && location.pathname.startsWith(except)) return;
     const Real = RegExp;
     const Old = function (p?: string | RegExp, f?: string) {
       if (typeof p === 'string' && /\(\?<[=!]/.test(p)) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
@@ -64,13 +65,14 @@ export const makeOld = (to: Page | BrowserContext) =>
     const steps = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
     for (const k of Object.getOwnPropertyNames(steps)) if (k !== 'constructor') delete steps[k];
     for (const [from, k] of [[window, 'Iterator'], [URL, 'parse'], [ArrayBuffer.prototype, 'transferToFixedLength']] as const) delete (from as unknown as Record<string, unknown>)[k];
-  });
+  }, except);
 
 /** Opens a page in a fresh context (empty storage). `manualDialogs` leaves confirm/alert for the test to answer. */
 export async function open(browser: Browser, path = '/', size: keyof typeof VIEWPORTS = 'desktop', opts: { manualDialogs?: boolean; openFilters?: boolean } = {}): Promise<Watched> {
   const context = await browser.newContext({ ...VIEWPORTS[size], acceptDownloads: true });
   contexts.add(context);
-  if (process.env.UI_OLD) await makeOld(context);
+  // Filling forms on a phone needs a newer browser, and says so (ui/old-browser).
+  if (process.env.UI_OLD) await makeOld(context, '/phone/');
   const page = await context.newPage();
   const errors: string[] = [];
   const requests: string[] = [];

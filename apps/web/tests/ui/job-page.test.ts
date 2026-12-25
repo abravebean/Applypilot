@@ -266,10 +266,11 @@ describe('job page', () => {
     await offline.page.route('**/d/*.gz', (r) => r.abort());
     await offline.page.goto(`${base()}/job/?id=abcdef123`);
     await expect.poll(() => offline.page.locator('h1').textContent(), { timeout: 10_000 }).toBe('Couldn’t load this job');
+    // A browser that can't unpack a job's file is given what it lacks (client/old.ts), so it hears what became of the job too.
     const old = await open(browser, '');
     await old.page.addInitScript(() => delete (window as Partial<typeof window & { DecompressionStream: unknown }>).DecompressionStream);
     await old.page.goto(`${base()}/job/?id=abcdef123`);
-    await expect.poll(() => old.page.locator('h1').textContent()).toBe('This browser is too old to show jobs');
+    await expect.poll(() => old.page.locator('h1').textContent()).toBe('Job not found');
   });
 
   it('"Fill with extension": a note without the extension, the button once it is there, and only for forms it fills', async () => {
