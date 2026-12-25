@@ -202,29 +202,66 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
   return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, skills, jobs: rows };
 }
 
-/** The index's jobs; `from` and `to` read part of them, so a page can take a long list in steps. */
+/** Lists most jobs share: one empty list instead of a million. Nobody writes into a listed job's lists. */
+const NONE = Object.freeze([]) as unknown as never[];
+const statesOf = memo((s: string): string[] => (s ? s.split(' ') : NONE));
+/** A file's skill names by their number as written in its rows. */
+const SKILL_NAMES = new WeakMap<readonly string[], Map<string, string>>();
+function namesOfSkills(skills: readonly string[]): Map<string, string> {
+  let names = SKILL_NAMES.get(skills);
+  if (!names) SKILL_NAMES.set(skills, (names = new Map(skills.map((s, i) => [i.toString(36), s]))));
+  return names;
+}
+function skillsOf(col: string, names: Map<string, string> | null): string[] {
+  if (!col) return NONE;
+  if (!names) return col.split('|');
+  const out: string[] = [];
+  for (const n of col.split(' ')) {
+    const name = names.get(n);
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+/**
+ * The index's jobs; `from` and `to` read part of them, so a page can take a long list in steps. Every job has the same
+ * fields in the same order, unknown ones as undefined, and is made in one go: over 300,000 jobs that is seconds on a phone.
+ */
 export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCount(file)): Job[] {
-  return indexRows(file, from, to).map((r) => ({
-    id: r[0],
-    title: r[1],
-    company: file.companies[r[2]] ?? '',
-    ...(file.logos?.[r[2]] ? { logo: file.logos[r[2]] } : {}),
-    location: r[3],
-    moreLocations: r[4],
-    states: r[5] ? r[5].split(' ') : [],
-    country: COUNTRIES[r[6]] ?? 'unknown',
-    workplace: WP_BACK[r[7]] ?? 'onsite',
-    field: r[8] as Field,
-    level: r[9] as Level,
-    pay: r[12] ? { min: r[10], max: r[11], period: PERIODS[r[12] - 1] ?? 'hour' } : null,
-    posted: numDay(r[13]),
-    skills: !r[14] ? [] : file.skills ? r[14].split(' ').map((n: string) => file.skills![parseInt(n, 36)] ?? '').filter(Boolean) : r[14].split('|'),
-    yearsMin: r[15] < 0 ? null : r[15],
-    place: r[16] >= 0 ? (file.places[r[16]] ?? '') : '',
-    otherPlaces: (Array.isArray(r[17]) ? r[17] : []).map((i) => file.places[i] ?? '').filter(Boolean),
-    ...(r[18] !== undefined && r[18] >= 0 ? { firstSeen: numDay(r[18]) } : {}),
-    ...(r[19] ? { flags: r[19] } : {}),
-  }));
+  const { companies, logos, places } = file;
+  const names = file.skills ? namesOfSkills(file.skills) : null;
+  const end = Math.min(to, jobCount(file));
+  // The older kind of file has rows: the part asked for, on its side.
+  const [cols, first] = 'cols' in file ? [file.cols, from] : [Array.from({ length: COLUMNS }, (_, c) => file.jobs.slice(from, end).map((r) => r[c])), 0];
+  const [id, title, company, location, moreLocations, states, country, workplace, field, level] = cols as [string[], string[], number[], string[], number[], string[], number[], string[], Field[], Level[]];
+  const [min, max, period, posted, skills, years, place, others = [], seen = [], flags = []] = cols.slice(10) as [number[], number[], number[], number[], string[], number[], number[], unknown[]?, number[]?, number[]?];
+  const out: Job[] = [];
+  for (let i = first; i < first + end - from; i++) {
+    const more = others[i];
+    const since = seen[i];
+    out.push({
+      id: id[i]!,
+      title: title[i]!,
+      company: companies[company[i]!] ?? '',
+      logo: logos?.[company[i]!] || undefined,
+      location: location[i]!,
+      moreLocations: moreLocations[i]!,
+      states: statesOf(states[i]!),
+      country: COUNTRIES[country[i]!] ?? 'unknown',
+      workplace: WP_BACK[workplace[i]!] ?? 'onsite',
+      field: field[i]!,
+      level: level[i]!,
+      pay: period[i] ? { min: min[i]!, max: max[i]!, period: PERIODS[period[i]! - 1] ?? 'hour' } : null,
+      posted: numDay(posted[i]!),
+      skills: skillsOf(skills[i]!, names),
+      yearsMin: years[i]! < 0 ? null : years[i]!,
+      place: places[place[i]!] ?? '',
+      otherPlaces: Array.isArray(more) ? (more as number[]).map((n) => places[n] ?? '').filter(Boolean) : NONE,
+      firstSeen: since !== undefined && since >= 0 ? numDay(since) : undefined,
+      flags: flags[i] || undefined,
+    } as Job);
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ filters
@@ -404,7 +441,7 @@ const HOURLY = /(?:\/|\bper )\s?hrs?\b|\d\s?hrs?\b/gi;
  * and after each, the title's first. `title` is where the title ends, `role` where the job's name in it ends.
  */
 const HAY = new WeakMap<Job, Hay>();
-interface Hay { text: string; title: number; role: number; /** The company, by its number in COMPANIES. */ who: number; /** The last few search words asked about, and how well the title has each (see `inTitle`). */ asked: string[]; hits: number[] }
+interface Hay { text: string; title: number; role: number; /** The company, by its number in COMPANIES. */ who: number; /** The last few search words asked about, and how well the title has each (see `inTitle`). */ asked: string[] | null; hits: number[] }
 /** Where a title stops naming the job and starts on its team, place or shift: "Medical Assistant - Medina Office". */
 const AFTER_ROLE = /\s[-–—|]\s|[,(|:;]/;
 /** The words of a company or place, each with a space after it: many jobs share one. */
@@ -424,7 +461,7 @@ const haystack = (j: Job): Hay => {
     const role = cut < 0 ? title.length - 1 : read(j.title.slice(0, cut)).length + 1;
     const who = companyNo(j.company);
     const about = `${(COMPANY_WORDS[who] ??= spaced(j.company))}${spaced(j.location)}${j.otherPlaces.map(spaced).join('')}${j.states.map((s) => spaced(`${s} ${STATE_NAMES[s] ?? ''}`)).join('')}`;
-    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${about || ' '}`, who, asked: [], hits: [] };
+    h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${about || ' '}`, who, asked: null, hits: NONE };
     HAY.set(j, h);
   }
   return h;
@@ -458,45 +495,47 @@ export function readyToSearch(jobs: readonly Job[], from = 0): number {
 }
 /** What the first list and the filter counts ask of every job, worked out while the list is read, in steps. */
 export const readyToList = (j: Job): void => {
-  sameAs(j);
-  kindsOf(j);
-  roleOf(j.title);
+  const t = titleFacts(j.title);
+  t.role ??= readRole(j.title);
+  t.type ??= readTitleType(j.title);
 };
 
-const SAME = new WeakMap<Job, number>();
-const TITLES_AT = new Map<string, Map<string, number>>();
-let sameCount = 0;
-/** One number for each company and title, worked out once a job: comparing the words again on every filter is slow on a phone. */
-function sameAs(j: Job): number {
-  let n = SAME.get(j);
-  if (n === undefined) {
-    let titles = TITLES_AT.get(j.company);
-    if (!titles) TITLES_AT.set(j.company, (titles = new Map()));
-    n = titles.get(j.title);
-    if (n === undefined) titles.set(j.title, (n = sameCount++));
-    SAME.set(j, n);
-  }
-  return n;
+/**
+ * What is worked out from a title alone, once for every title: 330,000 jobs share 190,000 of them. A note kept for each
+ * job instead (in WeakMaps) took 80 MB more and twice as long.
+ */
+interface TitleFacts { no: number; role: string | null; type: { full: boolean; part: boolean; temporary: boolean } | null }
+const TITLES = new Map<string, TitleFacts>();
+function titleFacts(title: string): TitleFacts {
+  let t = TITLES.get(title);
+  if (!t) TITLES.set(title, (t = { no: TITLES.size, role: null, type: null }));
+  return t;
 }
+const readTitleType = (title: string) => {
+  const said = typeFromTitle(title);
+  return { full: said?.full ?? false, part: said?.part ?? false, temporary: isTemporary(title) };
+};
+/** One number for each company and title: comparing the words again on every filter is slow on a phone. */
+const sameAs = (j: Job): number => companyNo(j.company) * 2 ** 26 + titleFacts(j.title).no;
 
 type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'states' | 'roles' | 'posted' | 'kinds' | 'terms';
 
 const SENIORITY = /^(?:(?:senior|sr\.?|staff|principal|lead|junior|jr\.?|associate|entry[- ]level|mid[- ]level|experienced|new grad(?:uate)?)\s+)+/i;
-const ROLE_OF = new Map<string, string>();
 /**
  * The role a title names, without seniority, level numbers or specialty: "Senior Software Engineer II, Backend
  * (Remote)" → "Software Engineer", "Registered Nurse - ICU" → "Registered Nurse". '' when nothing is left.
  */
 export function roleOf(title: string): string {
-  let r = ROLE_OF.get(title);
-  if (r !== undefined) return r;
+  const t = titleFacts(title);
+  return (t.role ??= readRole(title));
+}
+function readRole(title: string): string {
   const head = title.split(/\s[-–—|/]\s|[,(|:;]/)[0]!.replace(/\s+(?:[ivx]{1,4}|\d)$/i, '').replace(/\s+/g, ' ').trim();
   const bare = head.replace(SENIORITY, '');
   // "Staff Engineer" stays whole: one word left is the seniority's own role.
-  r = bare.includes(' ') ? bare : head;
+  let r = bare.includes(' ') ? bare : head;
   if (r.length < 3 || r.length > 48 || !/[a-z]/i.test(r)) r = '';
   else r = r.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
-  ROLE_OF.set(title, r);
   return r;
 }
 /**
@@ -578,7 +617,9 @@ const SAID_OTHERWISE = 0.6;
 /** How well a word matches the job's title: 1 as a word of its own in the job's name, 0.8 after it (its team, place or shift), less for what it is short for ("qa": "quality") or a part of one ("mechanic" in "Mechanical"). */
 const inTitle = (j: Job, w: string): number => {
   // One change to the list asks this of a job up to five times, for its score, its company and its place in the order.
-  const { asked, hits } = haystack(j);
+  const hay = haystack(j);
+  const asked = (hay.asked ??= ((hay.hits = []), []));
+  const { hits } = hay;
   const known = asked.indexOf(w);
   if (known >= 0) return hits[known]!;
   if (asked.length >= 4) asked.length = hits.length = 0;
@@ -842,34 +883,35 @@ export function termsOf(title: string): Term[] {
 }
 const TERMS_OF = new WeakMap<Job, Term[]>();
 const jobTerms = (j: Job) => {
+  if (j.level !== 'intern') return NONE;
   let t = TERMS_OF.get(j);
-  if (!t) TERMS_OF.set(j, (t = j.level === 'intern' ? termsOf(j.title) : []));
+  if (!t) TERMS_OF.set(j, (t = termsOf(j.title)));
   return t;
 };
 type KindFacts = Pick<Job, 'title' | 'level'> & { flags?: number };
-const KINDS_OF = new WeakMap<KindFacts, Kind[]>();
-/** Read once per job: a list of 120,000 jobs asks this on every keystroke. A job open to both hours is under both. */
-export const kindsOf = (j: KindFacts): Kind[] => {
-  let k = KINDS_OF.get(j);
-  if (!k) KINDS_OF.set(j, (k = readKinds(j)));
-  return k;
-};
-const readKinds = (j: KindFacts): Kind[] => {
-  if (j.level === 'intern') return ['intern'];
-  const { full, part, contract } = typeOf(j);
+const INTERN: Kind[] = ['intern'];
+/** The kinds for contract (1), part-time (2) and full-time (4) work, one list for all jobs alike. A job open to both hours is under both. */
+const KINDS_FOR = Array.from({ length: 8 }, (_, n): Kind[] => {
+  const [contract, part, full] = [(n & 1) !== 0, (n & 2) !== 0, (n & 4) !== 0];
   // Ongoing full-time work is what "Full-time" is picked for, so a contract is not under it. Most postings say
   // nothing and are full-time: those are, and the job says its type isn't stated.
   const kinds: Kind[] = [...(part ? ['part' as const] : []), ...(contract ? ['contract' as const] : [])];
   return (full && !contract) || !kinds.length ? ['full', ...kinds] : kinds;
+});
+export const kindsOf = (j: KindFacts): Kind[] => {
+  if (j.level === 'intern') return INTERN;
+  const { full, part, contract } = typeOf(j);
+  return KINDS_FOR[(contract ? 1 : 0) | (part ? 2 : 0) | (full ? 4 : 0)]!;
 };
 /** What the title says, with what the posting says (flags). A title's "Part-time" outranks a text that names both. */
 const typeOf = (j: KindFacts) => {
   const fl = j.flags ?? 0;
-  const said = typeFromTitle(j.title);
+  const facts = titleFacts(j.title);
+  const said = (facts.type ??= readTitleType(j.title));
   return {
-    part: said?.part || (!said?.full && (fl & FLAG.partTime) !== 0),
-    full: said?.full || (!said?.part && (fl & FLAG.fullTime) !== 0),
-    contract: isTemporary(j.title) || (fl & FLAG.contract) !== 0,
+    part: said.part || (!said.full && (fl & FLAG.partTime) !== 0),
+    full: said.full || (!said.part && (fl & FLAG.fullTime) !== 0),
+    contract: said.temporary || (fl & FLAG.contract) !== 0,
   };
 };
 type Spots = ReadonlyMap<string, Spot>;

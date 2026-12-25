@@ -25,7 +25,8 @@ describe('a copy of what she sent', () => {
   it('never writes down health, demographic or ID answers, only that they were answered', async () => {
     const [kv, drafts] = [memoryKV(), memoryKV()];
     await saveSent(kv, drafts, page({ answers: [q('Gender', 'Female'), q('Disability Status', 'Yes, I have a disability'), q('Social Security number', '123-45-6789'), q('Anything else?', 'My SSN is 123-45-6789'), q('I agree to the privacy policy', 'ticked')] }));
-    const stored = JSON.stringify(kv.data);
+    // Without the random ids: one ended in "6789" by chance.
+    const stored = JSON.stringify(kv.data).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id');
     expect(stored).not.toMatch(/Female|I have a disability|6789/);
     expect((await listSent(kv))[0]!.answers.map((a) => [a.label, a.value, a.hidden ?? false])).toEqual([
       ['Gender', '', true], ['Disability Status', '', true], ['Social Security number', '', true], ['Anything else?', '', true], ['I agree to the privacy policy', 'ticked', false],
