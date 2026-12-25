@@ -55,3 +55,40 @@ describe('PoliteHttp cool-down for a provider that rate-limits', () => {
     expect(c.slept).toEqual([]);
   });
 });
+
+describe('PoliteHttp with a job system that is down', () => {
+  const setup = (statuses: () => number) => {
+    const c = clock();
+    const fetchImpl = (async () => new Response('{}', { status: statuses() })) as typeof fetch;
+    return { c, http: new PoliteHttp({ userAgent: 't', minIntervalMs: 0, retries: 0, groups: [{ hostSuffix: 'myworkdayjobs.com', minIntervalMs: 0 }], fetchImpl, sleep: c.sleep, now: c.now }) };
+  };
+  const board = (n: number) => `https://api.gem.com/job_board/v0/acme${n}/job_posts/`;
+
+  it('rests after five failures in a row, goes on once it answers, and forgets them', async () => {
+    let up = false;
+    const { c, http } = setup(() => (up ? 200 : 503));
+    for (let i = 0; i < 5; i++) await expect(http.request(board(i))).rejects.toMatchObject({ status: 503 });
+    expect(c.slept).toEqual([]);
+    up = true;
+    await http.request(board(6));
+    expect(c.slept).toEqual([600_000]);
+    up = false;
+    await expect(http.request(board(7))).rejects.toMatchObject({ status: 503 });
+    up = true;
+    await http.request(board(8));
+    expect(c.slept).toEqual([600_000]);
+  });
+
+  it('stops asking for the rest of the run when it stays down', async () => {
+    const { http } = setup(() => 503);
+    for (let i = 0; i < 40; i++) await expect(http.request(board(i))).rejects.toMatchObject({ status: 503 });
+    expect(http.requestCount).toBe(11);
+  });
+
+  it('one employer’s own server being down says nothing about the others', async () => {
+    const { c, http } = setup(() => 503);
+    for (let i = 0; i < 40; i++) await expect(http.request(`https://acme${i}.wd5.myworkdayjobs.com/x`)).rejects.toMatchObject({ status: 503 });
+    expect(http.requestCount).toBe(40);
+    expect(c.slept).toEqual([]);
+  });
+});

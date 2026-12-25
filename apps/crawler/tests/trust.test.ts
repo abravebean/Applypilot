@@ -69,6 +69,16 @@ describe('unpaid roles', () => {
   });
 
   it.each([
+    'This is not a paid position. The role is compensated by living onsite with discounted rent.',
+    'This internship is for school credit only.',
+    'The internship this term will offer academic credit only.',
+    'This mentorship program is not compensated.',
+    'Paid Board: Non-paid',
+  ])('leaves out work paid in school credit or not at all: %s', (line) => {
+    expect(looksUnpaid('QA Intern', `Learn with us.\n${line}`)).toBe(true);
+  });
+
+  it.each([
     'Completion of the form is entirely voluntary.',
     'Participation in recorded interviews is voluntary.',
     'This is a volunteer coordinator position.',
@@ -77,6 +87,9 @@ describe('unpaid roles', () => {
     'Benefits include unpaid leave for caregivers.',
     'Experience may include paid and unpaid work, including volunteer service.',
     'This is not an unpaid internship: interns earn $25 an hour.',
+    'This is a paid internship that will meet most university requirements for college credit.',
+    'Travel from home to the first site is not compensated.',
+    'This position is not paid on a holiday unless it is worked.',
   ])('keeps a paid job that says: %s', (line) => {
     expect(looksUnpaid('Data Analyst', `Analyze data.\n${line}`)).toBe(false);
   });
@@ -117,11 +130,14 @@ describe('"get paid to take surveys" ads', () => {
     ['Customer Service Rep', 'We need on-line support in our work at home Panelist Program.'],
     ['Data Entry Clerk', 'You are the person we want. APPLY AT : https://5o6x7a.ttrk.example/5de57100'],
     ['Data Entry Clerk', 'Visit this link to APPLY : http://track.example.com/5ea98'],
+    ['Finance and Operations Leaders: Interview on Reconciliation Tools', ''],
+    ['Desktop Professionals: AI Assistant Usage Study [ Mac Only ]', ''],
   ])('left out: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(true));
   it.each([
     ['Survey Technician', 'Take land surveys with a total station. Earn $30 an hour.'],
     ['Field Interviewer', 'Conduct surveys door to door. You will be paid hourly.'],
     ['Panel Manager', 'Run our market research panel and keep panelists happy. Apply at https://jobs.example.com/tracks/12.'],
+    ['Associate Director, Clinical Study Management', 'You will interview candidates on each study.'],
     ['UX Researcher', 'Design surveys and polls, and recruit people for paid surveys.'],
     ['Instrument Person', 'You will be taking surveys of road beds and earn your license.'],
   ])('kept: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(false));

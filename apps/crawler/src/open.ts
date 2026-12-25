@@ -7,9 +7,9 @@
 const POOL_TITLE =
   /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\bfor pooling\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b|^future (?:[\w&]+ ){1,5}(?:opportunities|openings)\s*$/i;
 
-/** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary"; and what is no job at all: a scholarship, an "Options 201 Course", a seat on a city's "Trails Advisory Committee". */
+/** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary", "Education - Adjunct Pool"; and what is no job at all: a scholarship, an "Options 201 Course", a seat on a city's "Trails Advisory Committee". */
 const TAKEN_TITLE =
-  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship(?: application)?\s*(?:\(20\d\d\))?\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b\d{3} course\s*$|^start your (?:own\b|(?:\w+ )?practice\b)|\bspeculative applications?\b|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor)s? pool\b/i;
+  /\bcandidates? (?:is |already |has been )?(?:under consideration|identified|selected|chosen)\b|\bclosed to (?:new |further )?(?:applicants?|applications?|candidates?)\b|\bposition (?:is |has been )?filled\b|[-–—:(\[]\s*(?:filled|on hold|closed|cancell?ed|offer (?:pending|extended|accepted)|pending offer)\s*[)\]]?\s*$|\bscholarship(?: application)?\s*(?:\(20\d\d\))?\s*$|\badvisory (?:committee|board|council)\s*(?:members?)?\s*$|\b\d{3} course\s*$|^start your (?:own\b|(?:\w+ )?practice\b)|\bspeculative applications?\b|\b(?:principal|teacher|substitute|administrator|coach|counselor|paraeducator|paraprofessional|nurse|driver|custodian|tutor|adjunct|faculty|lecturer|instructor|applicant)s? pool\b|\((?:open|adjunct|applicant) pool\)/i;
 
 /** "Principal Mechanical Engineer-PIPELINE", "Vice President, (Financial Services) PIPELINE", "Pipeline Future - Senior Manager": the employer's own mark on a posting it keeps for later. A "Pipeline Technician" works on one. */
 const PIPELINE_TITLE = /(?<=\p{Ll}[\p{Ll})]\s?[-–—]?\s?)PIPELINE\)?\s*$|^[Pp]ipeline [Ff]uture\b/u;
@@ -29,11 +29,16 @@ const NOT_NOW = [
   /\b(?:there (?:is|are)|we have) (?:currently )?no (?:current |immediate |active |open )+(?:openings?|vacanc(?:y|ies)|positions?|roles?) (?:for this|at this time for)\b/i,
   new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} is (?:only |solely |strictly |posted |intended )?for (?:a |potential |possible )?future (?:\w+ )?(?:openings?|roles?|opportunit\w+|positions?|needs?|consideration|hiring|vacanc\w+)\b`, 'i'),
   // "This posting is designed to build our talent pipeline", "is part of our talent pool", "is for future roles"
-  new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} (?:is|exists|serves) (?:solely |only |strictly |also )?(?:for|to|(?:a )?part of|designed|intended|meant|used|being used|posted|created)\b[^.\n]{0,60}\b(?:(?:talent|candidate) (?:pipeline|pool|community|network)|build (?:a|our) (?:\w+ )?(?:pipeline|pool))\b`, 'i'),
+  new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} (?:is|exists|serves) (?:solely |only |strictly |also )?(?:for|to|(?:a )?part of|designed|intended|meant|used|being used|posted|created)\b[^.\n]{0,60}\b(?:(?:talent|candidate) (?:pipeline|pool|community|network)|(?:build|create|establish) (?:an?|our) (?:\w+ )?(?:pipeline|pool))\b`, 'i'),
   new RegExp(String.raw`\bthis is an? (?:(?!and |sales )\w+[ /]){0,2}(?:pipeline|pipelining|general interest|interest|talent pool|talent pipeline|prospective)(?:/\w+)? ${POSTING}\b`, 'i'),
   /\bthis is an? (?:general |evergreen )?(?:job )?(?:posting|requisition|listing) for (?:potential )?future (?:openings?|roles?|opportunit\w+|positions?|needs?|hiring)\b/i,
   // "This posting is intended to gather interest in potential future opportunities", "not an application for a specific job"
   new RegExp(String.raw`\bthis (?:\w+ )?${POSTING} is (?:\w+ )?to gather interest\b|\bnot an application for an? (?:specific|particular|open) ${JOB}\b`, 'i'),
+  // "We're building a pipeline of Account Executive talent for roles that may become available", "accepting applications to build a pool of qualified candidates for future opportunities"
+  /\b(?:(?:we are|we['’]re) building|accepting applications to build) an? (?:pipeline|pool|bench) of [^.\n]{0,60}\bfor (?:future (?:opportunit\w+|openings?|roles?|positions?)|(?:roles?|positions?|openings?) (?:that|which) (?:may|might|could) (?:become|open))/i,
+  // "While we do not have active job openings at this time", "This is a general application for new graduates"
+  /\bwe (?:do not|don['’]t) (?:currently )?have (?:any )?(?:active|current|open) (?:job )?(?:openings?|positions?|vacanc\w+)(?: (?:at this time|right now|at the moment|today))\b/i,
+  /\bthis is an? (?:general|open) application (?:for|to)\b/i,
   // "This position has been filled", "We are no longer accepting applications"
   new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate))`, 'i'),
   new RegExp(String.raw`\b(?:we are|we['’]re|this (?:\w+ )?${JOB} is) (?:no longer|not (?:currently|presently)) accepting (?:new |any )?(?:applications|applicants|candidates|resumes)\b`, 'i'),
@@ -66,7 +71,7 @@ const ON_A_LIST = new RegExp(
     // "This job remains posted year-round and may not reflect current hiring needs as we seek to have a talent pool"
     String.raw`\bmay not reflect (?:our )?(?:current|actual|immediate) (?:hiring )?(?:needs?|openings?|vacanc\w+)`,
     // "While we may not have an immediate opening for this role today, we review all applications"
-    String.raw`\b(?:while|although|though) we (?:may|might|do) not (?:currently )?have an? (?:(?:immediate|current|open|available) )+(?:opening|position|role|vacancy|need)\b`,
+    String.raw`\b(?:while|although|though) we (?:may|might|do) not (?:currently )?have (?:an? )?(?:(?:immediate|current|open|available|active|job) )+(?:openings?|positions?|roles?|vacanc(?:y|ies)|needs?)\b`,
     // "recruiting in anticipation of potential future openings ... No guarantee of position availability can be made"
     String.raw`\b(?:recruiting|hiring|interviewing) in anticipation of (?:potential |possible )?future (?:openings?|needs?|vacanc\w+|positions?)\b|\bno guarantee of (?:position|job) availability\b`,
     // "Apply now and we'll reach out when a project in your region mobilizes"; "building a pool of pre-qualified candidates so we can move quickly when a position becomes available"
@@ -85,7 +90,7 @@ export function saysNotOpen(title: string, description: string): boolean {
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
   return text
     .split(/(?<=[.!?])\s+|\n+/)
-    .some((s) => NOT_NOW.some((re) => re.test(s)) && !NOT_SAID.test(s.replace(/\bfor (?:when|whenever|if|once)\b.*$/i, '')));
+    .some((s) => NOT_NOW.some((re) => re.test(s)) && !NOT_SAID.test(s.replace(/\bfor (?:when|whenever|if|once|(?:roles?|positions?|openings?) (?:that|which) (?:may|might|could))\b.*$/i, '')));
 }
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');

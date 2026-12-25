@@ -79,6 +79,12 @@ export interface PoliteHttpOptions {
   cooldown?: { buckets: string[]; waitMs: number };
 }
 
+/** One host behind every employer of a job system answered this many requests in a row with 502, 503 or 504: it is down. */
+const DOWN_AFTER = 5;
+/** A system that is down rests this long and is asked once more, this many times; then it is left for the next run. */
+const DOWN_REST_MS = 10 * 60_000;
+const DOWN_RESTS = 6;
+
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** "fetch failed" says nothing; its cause (ENOTFOUND, ECONNRESET, a timeout) says what went wrong. */
@@ -102,6 +108,8 @@ export class PoliteHttp {
   /** Buckets resting after a rate limit: when they may be asked again, and how much slower from then on. */
   private readonly cooling = new Map<string, { until: number }>();
   private readonly slowedBuckets = new Set<string>();
+  /** Failed answers in a row from a host that serves a whole job system. */
+  private readonly downCount = new Map<string, number>();
   requestCount = 0;
   private offline = false;
 
@@ -144,6 +152,8 @@ export class PoliteHttp {
     // Circuit breaker: a site that is still rate-limiting us after every retry won't recover in minutes,
     // and asking again (e.g. the next Workday tenant on the same edge) only burns time and its patience.
     if (this.rateLimited.has(bucket)) throw new HttpError(429, url, `skipped: ${bucket} rate-limited earlier in this run`);
+    // The same for a system that stayed down through every rest: its boards wait for the next run.
+    if ((this.downCount.get(host) ?? 0) >= DOWN_AFTER + DOWN_RESTS) throw new HttpError(503, url, `skipped: ${host} was down earlier in this run`);
     // A bucket on its cool-down rests until the time is up (the rest of the run's lane waits with it).
     const resting = this.cooling.get(bucket);
     if (resting && resting.until > this.opts.now()) await this.opts.sleep(resting.until - this.opts.now());
@@ -182,6 +192,11 @@ export class PoliteHttp {
             this.slowedBuckets.add(bucket);
             this.cooling.set(bucket, { until: this.opts.now() + waitMs });
           } else this.rateLimited.add(bucket);
+        }
+        if (host === bucket) {
+          const failed = res.status >= 502 && res.status <= 504 ? (this.downCount.get(host) ?? 0) + 1 : 0;
+          this.downCount.set(host, failed);
+          if (failed >= DOWN_AFTER) this.cooling.set(bucket, { until: this.opts.now() + DOWN_REST_MS });
         }
         if (!res.ok) throw new HttpError(res.status, url, await res.text().catch(() => ''));
         return res;

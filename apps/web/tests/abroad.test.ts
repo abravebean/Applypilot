@@ -148,6 +148,14 @@ it('work in another country is not listed in the recruiter’s own town', async 
   expect(await countries(raw('c2', ['Seattle, WA'], FILL, { title: 'Country Manager, Japan' }), raw('c3', ['Santa Fe, NM'], FILL, { title: 'Teacher in New Mexico' }))).toEqual(['us', 'us']);
 });
 
+it('a "Video Editor (LATAM)" lives there; a "Sales Manager, LATAM" may live here', async () => {
+  const US = `${FILL} Our team in the United States pays $4,000 a month.`;
+  const remote = (id: string, title: string) => raw(id, ['Remote'], US, { title });
+  const there = ['Digital Production Designer (LATAM)', 'Graphic Designer (Africa/Europe) (DTC)', 'Growth Lead - Europe (Fully remote, time zones UTC to UTC +1)', 'Non-US - Technical Product Owner', 'Business Development Representative (UK)'];
+  expect(await countries(...there.map((t, i) => remote(`e${i}`, t)))).toEqual(there.map(() => 'intl'));
+  expect(await countries(remote('e6', 'Regional Sales Manager - LATAM'), remote('e7', 'Clinical Trial Manager - EMEA'), remote('e8', 'Writer - Asia House, Dallas, TX'), remote('e9', 'Hmong: US - Based Interpreter and Non-US Based'))).not.toContain('intl');
+});
+
 it('a title that says where its people are settles a place that only says "Remote"', async () => {
   const remote = (id: string, title: string, text = FILL) => raw(id, ['Remote'], text, { title });
   expect(await countries(remote('b1', 'Staff Software Engineer (LatAm Only)'), remote('b2', 'Provider Engagement Specialist (Mexico)', `${FILL} Pay: $12 an hour.`), remote('b3', 'Principal Data Engineer - Canada'), remote('b4', 'Credentialing Analyst', `${FILL} Location: Philippines Only`))).toEqual(['intl', 'intl', 'intl', 'intl']);

@@ -285,7 +285,7 @@ describe('trusted postings only', () => {
 
   it('drops template, test and scam postings but keeps real ones', () => {
     const ok = { url: 'https://jobs.lever.co/acme/1' };
-    for (const title of ['Default Job Template', 'Test Posting', 'DO NOT APPLY - internal', 'Sample Job', 'Lorem ipsum', 'test']) expect(untrustedReason(lever, post({ ...ok, title }))).toBe('filler');
+    for (const title of ['Default Job Template', 'Test Posting', 'DO NOT APPLY - internal', 'Sample Job', 'Lorem ipsum', 'test', 'General template', 'Service Coordinator Template']) expect(untrustedReason(lever, post({ ...ok, title }))).toBe('filler');
     expect(untrustedReason(lever, post({ ...ok, description: 'Text our HR on WhatsApp to set up your interview.' }))).toBe('scam');
     expect(untrustedReason(lever, post({ ...ok, description: 'You will purchase equipment with a check we send and be reimbursed.' }))).toBe('scam');
     for (const title of ['Test Engineer', 'QA Test Automation Lead', 'Software Engineer, Templates', 'Demo Engineer']) expect(untrustedReason(lever, post({ ...ok, title }))).toBeNull();

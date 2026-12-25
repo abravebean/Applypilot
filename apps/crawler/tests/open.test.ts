@@ -51,6 +51,13 @@ describe('postings that are not a job to get now', () => {
     ['Principal Mechanical Engineer-PIPELINE', 'Why LeoLabs? We are building the living map of activity in space.'],
     ['Vice President, (Financial Services) PIPELINE', ''],
     ['Pipeline Future - Senior Manager - Digital Product Management Opportunity', ''],
+    ['Education - Adjunct Pool', ''],
+    ['Postdoctoral Opportunities (Open Pool)', ''],
+    ['Account Executive', 'This is an evergreen opportunity. We’re building a pipeline of Account Executive talent for roles that may become available as our team grows.'],
+    ['Boat Electrical Associate', '*This job posting is intended to create a pool of qualified candidates for current and future openings.*'],
+    ['Pitching Coach', 'There is no scheduled date for our next class. However, we are accepting applications to build a pool of qualified candidates for future opportunities as we grow.'],
+    ['Deck Officers, Relief', 'While we do not have active job openings at this time, we anticipate needs for mates and engineers.'],
+    ['New Grad - Business Functions', 'This is a general application for new graduates who want to start their career here.'],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
   it.each([
@@ -60,6 +67,9 @@ describe('postings that are not a job to get now', () => {
     ['Pharmacist for Closed Door Pharmacy', ''],
     ['Research Intern, Closed-Loop RL', ''],
     ['Pool Attendant', ''],
+    ['ICU Nurse, Float Pool', ''],
+    ['Corporate Recruiter', 'You will build a pipeline of qualified candidates for current and future roles.'],
+    ['Billing Specialist', 'If this role isn’t for you, consider our general application.'],
     ['Cook - Golf Course', ''],
     ['Course Developer', ''],
     ['Director of Future Opportunities Fund', ''],
@@ -192,6 +202,8 @@ describe('jobs a board calls remote', () => {
     ['Work Model: On-site 3 days per week at the base.', 'hybrid'],
     ['We are based in Boston with a hybrid schedule of three days per week in the office.', 'hybrid'],
     ['Location: Herndon (fully on-site, no remote option available)', 'onsite'],
+    ['This role is not a hybrid or remote role but expected to be at our properties.', 'onsite'],
+    ['Able to work on-site at our AI Lab in Atlanta. This isn’t a remote role.', 'onsite'],
     ['This is an on-site position, candidates should be able to commute.', 'onsite'],
     ['All staff are required to be on site 5 days a week in the office.', 'onsite'],
     ['We are remote-first. This is a hybrid role for some.', 'remote'],
@@ -244,6 +256,10 @@ describe('jobs a board calls remote', () => {
     'Primary Care Physician - 4 days in clinic, 1 day remote', 'Behavior Analyst (BCBA)- 50% Remote', 'Dispatcher IN-OFFICE, NON-REMOTE', 'Engineer (AI)- NOT REMOTE',
     'Radiologist Grand Rapids or Remote', 'Remote Pilot Operator', 'Remote Sensing Data Scientist', 'Director, Enablement (Remote Eligible)', 'Billing Rep (Onsite, Hybrid, Remote)',
   ])('%s is not', (title) => expect(settleWorkplace(title, '', 'onsite')).not.toBe('remote'));
+  it('and so does one that says on-site', () => {
+    for (const t of ['Assistant Project Manager - (Onsite - HVAC, Plumbing, Mechanical)', 'Construction Project Manager (On-Site)', 'Clerk (100% onsite)']) expect(settleWorkplace(t, '', 'remote')).toBe('onsite');
+    expect(settleWorkplace('Manager, Onsite Events Technology', '', 'remote')).toBe('remote');
+  });
   it('a title that says hybrid settles it', () => expect(settleWorkplace('Paralegal / Hybrid Schedule', '', 'remote')).toBe('hybrid'));
 });
 
@@ -256,7 +272,15 @@ describe('hands-on work a board calls remote', () => {
   it('stays remote when the posting says so, or names no town', () => {
     expect(handsOnPlaces('Service Technician', 'This is a fully remote role.', at)).toBeNull();
     expect(handsOnPlaces('Millwork Installer', '', ['Remote (United States)'])).toBeNull();
+    expect(handsOnPlaces('Warehouse Associate', 'If this is a remote position, the pay may be adjusted.', at)).toEqual([at[0]]);
   });
+  const LONG = 'You will plan the day, keep good notes and work with a kind team. '.repeat(12);
+  it.each(['Middle School Teacher for the 2027-2028 SY', 'Physical Therapist - Home Health', 'Licensed Practical Nurse', 'Safety Coordinator', 'Commercial Roof Inspector', 'In-Home Sales Representative'])('%s: done in its town when a long text never speaks of remote work', (t) => {
+    expect(handsOnPlaces(t, LONG, at)).toEqual([at[0]]);
+    expect(handsOnPlaces(t, `${LONG} You will see patients by telehealth from home.`, at)).toBeNull();
+    expect(handsOnPlaces(t, 'A short text.', at)).toBeNull();
+  });
+  it.each(['Registered Nurse Case Manager', 'Virtual Middle School Teacher', 'Safety Consultant', 'Civil Engineer', 'Account Manager'])('%s stays as the board says', (t) => expect(handsOnPlaces(t, LONG, at)).toBeNull());
 });
 
 describe('a hiring event that is over', () => {

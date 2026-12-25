@@ -1,4 +1,4 @@
-# The same command as on a computer, `npm run check`: lint, type-check and every test, on every push and pull request. The
+# What `npm run check` does on a computer: lint, type-check and every test, on every push and pull request. The
 # tests use made-up data, local mock forms and no network, and nothing here calls a paid service. Beside it: known holes in
 # dependencies, and secrets anywhere in the history (this repository is public).
 name: Check
@@ -17,11 +17,16 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
+  # `npm run check` in three parts side by side: one after the other they take over twice as long.
+  part:
     # A branch of this repository was already checked by its push. Only a fork's pull request needs a run of its own.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        workspaces: ['core crawler web', 'extension', 'runner']
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +34,21 @@ jobs:
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
       - run: bash scripts/install-browser.sh chromium
-      - run: xvfb-run -a npm run check
+      - run: xvfb-run -a node scripts/check.ts ${{ matrix.workspaces }}
+
+  # One answer for the three, and a workspace that is in none of them fails here instead of going untested.
+  check:
+    needs: part
+    if: always() && needs.part.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: test "${{ needs.part.result }}" = success
+      - run: |
+          for w in $(ls -d apps/*/package.json packages/*/package.json | cut -d/ -f2); do
+            grep -qE "workspaces: .*\b$w\b" .github/workflows/check.yml || { echo "$w is in no part of this check"; exit 1; }
+          done
 
   dependencies:
     runs-on: ubuntu-latest

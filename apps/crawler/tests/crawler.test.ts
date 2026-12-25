@@ -318,8 +318,8 @@ describe('review fixes', () => {
     }
   });
 
-  it('rate limits and network errors are "not reached", not failures', async () => {
-    for (const fetchImpl of [async () => new Response('slow down', { status: 429 }), async () => { throw new TypeError('fetch failed'); }]) {
+  it('rate limits, a server that is down and network errors are "not reached", not failures', async () => {
+    for (const fetchImpl of [async () => new Response('slow down', { status: 429 }), async () => new Response('down', { status: 503 }), async () => { throw new TypeError('fetch failed'); }]) {
       const { store, http, robots } = await setup(fetchImpl as typeof fetch);
       const r = await crawl({ seeds: [seed], store, http, robots: robots(), now: new Date('2026-12-09T08:00:00Z'), budgetMs: 60_000 });
       expect(r).toMatchObject({ boardsNotReached: 1, boardsFailed: 0 });
