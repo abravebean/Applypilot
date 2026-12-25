@@ -230,3 +230,9 @@ describe('two states, and a state written twice', () => {
     for (const [from, to] of names) expect(placesIn(from), from).toEqual([to]);
   });
 });
+
+it('shows no sentence about the job as its place', () => {
+  expect(placesIn('The base location of this position is at the individual’s home office. This position does, however, require travel')).toEqual([]);
+  expect(placesIn('OPEN AVAILABILITY REQUIRED')).toEqual([]);
+  expect(placesIn('South Shore, MA')).toEqual(['South Shore, MA']);
+});

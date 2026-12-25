@@ -337,6 +337,9 @@ const withoutCountry = (place: string): string => {
   return said ? before : place;
 };
 
+/** "The base location of this position is at the individual's home office. …", "Open availability required": something about the job, no place. */
+const A_SENTENCE = /\bthis (?:position|role|job)\b|\bsee below\b|\bwork location flexible\b|^open (?:role|availability required)$/i;
+
 /** The same few thousand strings come back on every job, so each is read once. */
 const READ = new Map<string, string[]>();
 
@@ -344,7 +347,7 @@ const READ = new Map<string, string[]>();
 export function placesIn(raw: string): string[] {
   let found = READ.get(raw);
   if (!found) {
-    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(cleanLocation(p))).filter(Boolean);
+    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(cleanLocation(p))).filter((p) => p && !A_SENTENCE.test(p));
     const towns = pieces.filter((p) => !NO_TOWN.test(p) && p !== 'United States');
     const kept = towns.length ? towns : pieces.length > 1 && pieces.includes('United States') ? ['United States'] : pieces;
     // "Chicago", "Los Angeles, United States": a city that needs no more said gets its state. In a list of states, New York is one.

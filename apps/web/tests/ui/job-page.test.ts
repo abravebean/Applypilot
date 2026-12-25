@@ -36,6 +36,16 @@ describe('job page', () => {
     await clean();
   });
 
+  it('a job on the employer\'s own site also links to its form', async () => {
+    const { page, clean } = await open(browser, '/?q=charge+nurse');
+    await listReady(page);
+    await page.locator('.row-link', { hasText: 'Charge Nurse' }).first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#apply').getAttribute('href')).toBe('https://hope.example.com/careers?gh_jid=4567');
+    expect(await page.locator('#form-link a').getAttribute('href')).toBe('https://job-boards.greenhouse.io/embed/job_app?for=hope&token=4567');
+    await clean();
+  });
+
   it('a kept copy older than the list doesn\'t call an open job closed', async () => {
     const { page, clean } = await open(browser, '/?q=accountant');
     await listReady(page);

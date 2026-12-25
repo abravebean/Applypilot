@@ -5,10 +5,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { networkErrorText, PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { crawl } from './crawl.ts';
+import { checkLinks } from './links.ts';
 import { CRAWL_RATE_GROUPS, WORKERS_PER_HOST } from './rates.ts';
 import { Robots, BOT_TOKEN } from './robots.ts';
 import { FileStore, readExclusions } from './store.ts';
-import type { Seed } from './types.ts';
+import { seedKey, type Seed } from './types.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string, fallback?: string) => {
@@ -77,6 +78,18 @@ const robots = new Robots(await store.readRobots(), new Date().toISOString().sli
 });
 
 console.log(`${seeds.length} boards; budget ${budgetMin} min; user agent token ${BOT_TOKEN}`);
+const started = Date.now();
+// Beside the reading: other hosts, one page a second each.
+const linkHttp = new PoliteHttp({ userAgent, minIntervalMs: 1000, timeoutMs: 20_000, retries: 0 });
+const links = await store.readLinks();
+const checking = checkLinks({
+  boards: seeds.filter((s) => s.ats === 'ashby' || s.ats === 'greenhouse').map(seedKey).map((key) => ({ key, jobs: async () => (await store.readBoard(key))?.jobs ?? [] })),
+  links,
+  today: new Date().toISOString().slice(0, 10),
+  open: async (url) => (await linkHttp.request(url, { headers: { Accept: 'text/html' } })).body?.cancel(),
+  allowed: (url) => robots.allows(url),
+  until: () => Date.now() - started > budgetMin * 60_000,
+});
 const report = await crawl({
   seeds,
   store,
@@ -88,6 +101,9 @@ const report = await crawl({
   log: (l) => console.log(l),
   exclusions: await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname),
 });
+const { checked, dead } = await checking;
+await store.writeLinks(links);
+console.log(`apply links: ${checked} boards looked at, ${dead} with dead links; ${Object.values(links).filter((l) => l.dead).length} known`);
 for (const [host, m] of robotsOutcomes) console.log(`robots.txt ${host}: ${[...m].map(([k, n]) => `${k} ×${n}`).join(', ')}`);
 if (report.rateLimited.length) console.log(`rate-limited this run: ${report.rateLimited.join(', ')}`);
 await store.writeRobots(robots.snapshot());

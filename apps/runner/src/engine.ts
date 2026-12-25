@@ -207,7 +207,8 @@ export function directFormUrl(url: string): string {
     }
     if (u.hostname === 'jobs.ashbyhq.com') {
       const m = u.pathname.match(new RegExp(`^/([^/]+)/${uuid}/?$`, 'i'));
-      if (m) return `https://jobs.ashbyhq.com/${m[1]}/${m[2]}/application`;
+      // "?embed=js" stays: without it the page of an employer that shows its jobs only on its own site is not found.
+      if (m) return `https://jobs.ashbyhq.com/${m[1]}/${m[2]}/application${u.searchParams.get('embed') === 'js' ? '?embed=js' : ''}`;
     }
   } catch {
     // not a URL: leave it alone

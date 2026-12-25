@@ -33,7 +33,7 @@ const { base, day, ext, report } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
-type Detail = Job & { locations: string[]; description: string; url: string; ats: string; lastSeen?: string; typical?: TypicalPay };
+type Detail = Job & { locations: string[]; description: string; url: string; form?: string; ats: string; lastSeen?: string; typical?: TypicalPay };
 
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
@@ -548,6 +548,7 @@ ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This jo
 </div>
 
 <p class="trust-line small"><span aria-hidden="true">✓</span> You apply directly with <strong>${esc(d.company)}</strong>. A real employer never asks you to pay, buy gift cards, or chat on WhatsApp or Telegram.</p>
+${d.form ? `<p class="small muted" id="form-link">Don’t see the job on their page? <a href="${esc(safeUrl(d.form))}" target="_blank" rel="noopener">Open the form directly ↗</a></p>` : ''}
 ${kitBox(d)}
 <div class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
