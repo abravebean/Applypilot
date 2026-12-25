@@ -433,6 +433,12 @@ function joined(all: PdfLine[], limit = Infinity): ResumeLine[] {
   // Where the rest of a point stands under its first word, a line back at the bullet's own edge is something new.
   const rest = (l: PdfLine, next?: PdfLine) => !!next && BULLET.test(l.text) && !BULLET.test(next.text) && next.x > l.x + 4 && next.x < l.x + 45;
   const hangs = lines.some((l, i) => rest(l, lines[i + 1]));
+  // The line below ends in a range of dates, or the one below that does with only an employer between.
+  const datesFollow = (i: number) => {
+    const [one, two] = [lines[i + 1], lines[i + 2]];
+    if (!one || BULLET.test(one.text)) return false;
+    return ENDS_IN_DATES.test(one.text) || (!!two && !BULLET.test(two.text) && one.text.length <= 60 && ENDS_IN_DATES.test(two.text));
+  };
   return lines.map(({ end: _, lastAt: __, ...line }, i) => {
     const before = lines[i - 1];
     if (before && DATES_ALONE.test(line.text)) return line;
@@ -448,6 +454,9 @@ function joined(all: PdfLine[], limit = Infinity): ResumeLine[] {
     if (/^[A-Z]/.test(line.text) && DID.test(line.text) && !carriesOn(before.text, line.text)) return line;
     // "Assistant Project Manager" with its dates on the next line.
     if (/^\p{Lu}/u.test(line.text) && lines[i + 1] && DATES_ALONE.test(lines[i + 1]!.text) && looksLikeTitle(line.text) && !carriesOn(before.text, line.text)) return line;
+    // The next job's title under a point that fills its line: its employer and dates follow ("Example Bank | Dallas, TX | 2023 – 2024"),
+    // and it is set in another type, stands left of the bullet, or reads as a title.
+    if (/^\p{Lu}/u.test(line.text) && line.text.length <= 80 && !/[.!;]$/.test(line.text) && !carriesOn(before.text, line.text) && datesFollow(i) && (line.style !== before.style || (BULLET.test(before.text) && line.x < before.x - 4) || looksLikeTitle(line.text))) return line;
     // "Example Hospital — Phoenix, AZ" over "Registered Nurse, Emergency Department"
     if (/, [A-Z]{2}$/.test(before.text) && /^\p{Lu}/u.test(line.text) && looksLikeTitle(line.text) && !BULLET.test(before.text)) return line;
     const letter = (before.end - before.x) / before.text.length;

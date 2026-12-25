@@ -10,3 +10,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A careers site answered "too fast" with empty pages and status 200, and 1,500 jobs were taken for closed. An empty answer is a failure, never an answer. (#332)
 - 300 jobs for people abroad sat in the US list: the text spoke of American clients. A plain line about where people must live beats every hint of a country. (#325)
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
+- A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)

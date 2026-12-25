@@ -27,6 +27,15 @@ describe('PDF templates that draw no bullet marks', () => {
     const m = await pdfOf([...top, ['EXPERIENCE', 40, 90, 12, true], ['May 2021 - Present', 480, 108, 9], ['Line Cook, Example Grill', 40, 112, 12, true], ['Cooked 180 covers a night', 60, 126], ['Jun 2019 - Apr 2021', 480, 146, 9], ['Dishwasher, Sample Diner', 40, 150, 12, true], ['Washed dishes for 90 seats', 60, 164]]);
     expect(jobs(m).map((j) => j.slice(0, 4))).toEqual([['Line Cook', 'Example Grill', '2021-05', 'present'], ['Dishwasher', 'Sample Diner', '2019-06', '2021-04']]);
   });
+  // Every point fits on one line and nearly fills it, so nothing on the page shows where the rest of a point would stand.
+  it.each([['a little left of the bullets', 47], ['level with the bullets', 40]])('a title in bold %s is the next job, not the rest of the point above', async (_, bullet) => {
+    const long = (s: string) => `• ${s} for the whole office, and wrote down each step so others could do it`;
+    const m = await pdfOf([...top, ['EXPERIENCE', 40, 90, 11, true], ['Payroll Clerk', 40, 110, 10, true], ['Blue Harbor Foods | Tulsa, OK | Feb 2022 – Present', 40, 123], [long('Paid 240 people in four towns every two weeks'), bullet, 136], [long('Moved nine years of timesheets to one system'), bullet, 149],
+      ['IT Support', 40, 165, 10, true], ['Lakeside Community Services | Reno, NV | Apr 2020 – Jan 2022', 40, 178], [long('Set up laptops and phones for new teachers'), bullet, 191],
+      ['Office Assistant', 40, 207, 10, true], ['GreenLeaf | Salem, OR | Jun 2017 – Mar 2020', 40, 220], [long('Booked rooms, travel and lunches for 30 staff'), bullet, 233]]);
+    expect(m.experience.map((e) => [e.title, e.company, e.bullets.length])).toEqual([['Payroll Clerk', 'Blue Harbor Foods', 2], ['IT Support', 'Lakeside Community Services', 1], ['Office Assistant', 'GreenLeaf', 1]]);
+    expect(m.experience[0]!.bullets.at(-1)!.text).toMatch(/could do it$/);
+  });
   it('tells the employer from the title by the change of type', async () => {
     const m = await pdfOf([...top, ['EXPERIENCE', 40, 90, 12, true], ['Senior Accountant', 40, 110, 10, true], [', Peachtree Row', 131, 110], ['Sep 2021 - Present', 40, 124], ['Closed the books in five days', 60, 138]]);
     expect(m.experience[0]).toMatchObject({ title: 'Senior Accountant', company: 'Peachtree Row' });
