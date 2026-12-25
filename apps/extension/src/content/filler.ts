@@ -2,6 +2,7 @@ import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan
 import { answerField } from '@applypilot/core/apply/questions.ts';
 import type { FillPayload } from '../fill-context.ts';
 import { jobName } from '../filler/posting.ts';
+import { onlyRealPresses } from '../filler/own-press.ts';
 import { asFile, chooseResume, resumePart, takeOff, type Chosen, type ResumeMsg } from '../filler/resume-part.ts';
 import { sentNow, stopSent, watchSent, type SentMsg } from '../filler/sent-page.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
@@ -70,6 +71,7 @@ function ui(): { root: ShadowRoot; box: HTMLDivElement; host: HTMLElement } {
   const root = host.attachShadow({ mode: 'open' });
   // In a company page's embedded form (an iframe as tall as the form), the bottom corner is far below the fold: sit at the form's top.
   root.innerHTML = `<style>${CSS}</style><div class="tags"></div><div class="ap${window.top !== window ? ' top' : ''}"></div>`;
+  onlyRealPresses(root);
   tagLayer = root.querySelector('.tags')!;
   document.documentElement.appendChild(host);
   return { root, box: root.querySelector('.ap')!, host };

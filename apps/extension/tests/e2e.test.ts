@@ -383,6 +383,13 @@ describe('extension, end to end', () => {
       const create = chrome.tabs.create.bind(chrome.tabs);
       chrome.tabs.create = ((o: chrome.tabs.CreateProperties) => (g.opened.push(o.url ?? ''), create(o))) as typeof chrome.tabs.create;
     });
+    // A script on the page, even one of the extension's own, can't open what the extension keeps.
+    const reach = await ctx.serviceWorkers()[0]!.evaluate(async (url) => {
+      const [tab] = await chrome.tabs.query({ url });
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, func: () => chrome.storage.local.get(null).then((all) => `read ${Object.keys(all).join()}`, (e: Error) => `refused: ${e.message}`) });
+      return r!.result;
+    }, 'https://applypilot.kevinvtran.dev/job/*');
+    expect(reach).toMatch(/^refused: .*not allowed/i);
     const [form] = await Promise.all([ctx.waitForEvent('page'), button.click()]);
     await site.getByText('Opened the company’s form in a new tab').waitFor();
     // The extension opened this tab itself, which Playwright's local answers don't reach on its first load:

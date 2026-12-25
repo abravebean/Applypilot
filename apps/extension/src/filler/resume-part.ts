@@ -99,11 +99,10 @@ export function resumePart(chosen: Chosen, own: PayloadFile | null, send: Send, 
   } else if (chosenFile ?? own) {
     row.append(link('Use my own instead', () => use('own')));
   } else {
+    // Never put on the page: its scripts can't reach this box to hand over a file of their own.
     const pick = document.createElement('input');
     pick.type = 'file';
     pick.accept = OWN_RESUME_ACCEPT;
-    pick.hidden = true;
-    pick.setAttribute('aria-label', 'Your own resume');
     pick.onchange = async () => {
       const f = pick.files?.[0];
       if (!f) return;
@@ -116,7 +115,7 @@ export function resumePart(chosen: Chosen, own: PayloadFile | null, send: Send, 
       await send({ type: 'ap-own-resume', file: chosenFile }).catch(() => undefined);
       use('own');
     };
-    row.append(link('Use my own instead', () => pick.click()), pick);
+    row.append(link('Use my own instead', () => pick.click()));
   }
   part.append(say, row, problem);
   return part;
