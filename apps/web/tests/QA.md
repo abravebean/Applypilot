@@ -97,6 +97,7 @@ browser like a visitor would; none of them check internals.
 | Newcomers, keyboard, screen reader | questions open with the job box focused; "Skip to the jobs" after a search; the search in the page title; each resume screen moves the focus to its title; name, contact and education folded unless one is missing; the form before the PDF until saved; two main buttons on a job page, pictures not read out, no "Not stated" rows | `ui/newcomer` |
 | Feedback | header link opens /feedback/; sending thanks at once and goes in the background, or as a plain form post if that fails; the link is in the phone menu; the privacy page has a feedback section | `ui/site` |
 | Easier for visitors | new since the last visit: a box above the list, by first-listed day, its number is what one press shows, none on a first visit or when nothing is new; quick tour: four short cards, Skip on each, never opens by itself; report a wrong job on its page: nothing goes before Send, only the job and reason go, a failed send keeps what was typed | `ui/visitors` |
+| Best five and swiping | five good matches for the resume (or the search), the same all day, others the next day, no job file or logo asked for; asks what the person wants when it can't know, and goes on after the questions; yes saves, no hides, undo takes back each answer; by button, arrow keys, Ctrl+Z and finger; end of the list; Back from a job; a phone saving data | `ui/picks`, `five` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 
 ## Running
