@@ -21,6 +21,9 @@ import {
   foundNear,
   useCities,
   DEGREE_LABELS,
+  SHIFT_LABELS,
+  SHORT_FORM,
+  type Shift,
   FIELD_LABELS,
   FIELDS,
   filtersFromQuery,
@@ -165,11 +168,17 @@ function syncControls() {
     if (input.name === 'visa') input.checked = (f.visa ?? '') === v;
     if (input.name === 'noexp') input.checked = Boolean(f.noExperience);
     if (input.name === 'quick') input.checked = Boolean(f.quickApply);
+    if (input.name === 'train') input.checked = Boolean(f.willTrain);
+    if (input.name === 'now') input.checked = Boolean(f.hiringNow);
+    if (input.name === 'short') input.checked = Boolean(f.shortForm);
+    if (input.name === 'shift') input.checked = Boolean(f.shifts?.includes(v as Shift));
     if (input.name === 'nodegree') input.checked = Boolean(f.noDegree);
     if (input.name === 'degree') input.checked = (f.degree ?? '') === v;
     if (input.name === 'degreeunk') input.checked = f.degreeUnknown !== false;
   }
   const pay = filtersEl.querySelector<HTMLSelectElement>('select[name=pay]')!;
+  liveInEl.value = f.liveIn ?? '';
+  termsEl.hidden = !f.kinds.includes('intern') && !f.terms.length;
   withinEl().value = String(f.within ?? 0);
   pay.value = [...pay.options].some((o) => o.value === String(f.payMin)) ? String(f.payMin) : '0';
 }
@@ -200,14 +209,24 @@ function readControls(): Filters {
     noDegree: checked('nodegree').length > 0,
     noExperience: checked('noexp').length > 0,
     quickApply: checked('quick').length > 0,
+    willTrain: checked('train').length > 0,
+    hiringNow: checked('now').length > 0,
+    shortForm: checked('short').length > 0,
+    shifts: checked('shift') as Shift[],
+    liveIn: liveInEl.value,
     degree: (checked('degree')[0] ?? '') as Filters['degree'],
     degreeUnknown: checked('degreeunk').length > 0,
     ...(f.payUnknown ? { payUnknown: true } : {}),
   };
 }
 
+const liveInEl = filtersEl.querySelector<HTMLSelectElement>('select[name=livein]')!;
+/** Internship terms: only of use to someone who picked internships. */
+const termsEl = $<HTMLElement>('#terms');
 const roleBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=role]')].map((i) => i.value);
 const placeBoxes = () => [...filtersEl.querySelectorAll<HTMLInputElement>('input[name=place]')].map((i) => i.value);
+
+const SHORT_LABEL = `${SHORT_FORM} minutes or less to apply`;
 
 /** What is filtered on now: its name and how to take it off. */
 let active: Array<{ label: string; clear: () => void }> = [];
@@ -244,8 +263,13 @@ function renderChips() {
   if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
+  if (f.willTrain) chipsEl.append(chip('Will train', () => (f.willTrain = false)));
+  for (const x of f.shifts ?? []) chipsEl.append(chip(SHIFT_LABELS[x], () => (f.shifts = f.shifts!.filter((y) => y !== x))));
+  if (f.hiringNow) chipsEl.append(chip('Hiring right away', () => (f.hiringNow = false)));
+  if (f.shortForm) chipsEl.append(chip(SHORT_LABEL, () => (f.shortForm = false)));
+  if (f.liveIn) chipsEl.append(chip(`Open to ${STATE_NAMES[f.liveIn]}`, () => (f.liveIn = '')));
   if (f.quickApply) chipsEl.append(chip('Quick apply', () => (f.quickApply = false)));
-  if (f.noDegree) chipsEl.append(chip('No degree required', () => (f.noDegree = false)));
+  if (f.noDegree) chipsEl.append(chip('No degree needed', () => (f.noDegree = false)));
   if (f.degree) chipsEl.append(chip(f.degree === 'none' ? 'Degree: none required' : `Degree: up to ${DEGREE_LABELS[f.degree]}`, () => (f.degree = '')));
   if (f.degree && f.degreeUnknown === false) chipsEl.append(chip('Hiding jobs with no stated degree', () => (f.degreeUnknown = true)));
   if (chipsEl.childElementCount > 1) {
@@ -273,8 +297,8 @@ function showCounts(c: ReturnType<typeof facetCounts>) {
     const input = label.querySelector('input');
     const n = label.querySelector('.n');
     if (!input || !n || input.name === 'role') continue; // role boxes are counted by renderRoleTop
-    const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, state: c.states, posted: c.posted, kind: c.kinds, term: c.terms }[input.name as 'field'];
-    if (map && input.value) n.textContent = fmt(map.get(input.value) ?? 0);
+    const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, state: c.states, posted: c.posted, kind: c.kinds, term: c.terms, shift: c.shifts }[input.name as 'field'];
+    n.textContent = fmt((map ? map.get(input.value) : c.says.get(input.name)) ?? 0);
   }
   lastCounts = c;
 }
@@ -306,20 +330,23 @@ function renderGroups(openActive: boolean) {
     place: f.places.length,
     state: f.states.length,
     role: f.roles.length,
-    workplace: f.workplaces.length,
-    kind: f.kinds.length + (f.quickApply ? 1 : 0),
-    level: f.levels.length + (f.noExperience ? 1 : 0),
-    term: f.terms.length,
-    posted: f.posted ? 1 : 0,
+    workplace: f.workplaces.length + (f.liveIn ? 1 : 0),
+    kind: f.kinds.length + f.terms.length + (f.shifts?.length ?? 0),
+    level: f.levels.length + (f.noExperience ? 1 : 0) + (f.noDegree ? 1 : 0) + (f.willTrain ? 1 : 0),
+    posted: (f.posted ? 1 : 0) + (f.hiringNow ? 1 : 0),
     pay: f.payMin ? 1 : 0,
     degree: f.degree ? 1 : 0,
-    extra: (f.visa ? 1 : 0) + (f.noDegree ? 1 : 0),
+    apply: (f.quickApply ? 1 : 0) + (f.shortForm ? 1 : 0),
+    visa: f.visa ? 1 : 0,
+    hide: hiddenCos.size,
   };
+  // What is picked in the groups folded away under "More filters". Hidden companies say so above the list.
+  picked.more = picked.role! + picked.degree! + picked.apply! + picked.visa!;
   for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
     const n = picked[d.dataset.group!] ?? 0;
     // The count is visible text with " picked" for screen readers, so the summary's name matches what it shows.
     d.querySelector('.picked')!.innerHTML = n ? `${n}<span class="sr"> picked</span>` : '';
-    if (openActive && n) d.open = true;
+    if (openActive && n && d.dataset.group !== 'hide') d.open = true;
   }
 }
 
@@ -497,7 +524,7 @@ function apply(pushUrl: boolean) {
 const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery({ ...filtersFromQuery(''), sort: 'rel' });
 /** A short name for a saved search, from what it filters on. */
 function searchName() {
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** A minimum pay leaves out jobs that don't say what they pay, which is about half of them: say how many, and offer them. */
@@ -633,6 +660,7 @@ newEl.addEventListener('click', (e) => {
 });
 const quickEl = $<HTMLElement>('#quick');
 function renderQuick() {
+  drawHidden();
   renderNew();
   // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
@@ -945,6 +973,9 @@ function renderPlain() {
     p.noDegree && 'No degree required',
     p.noExperience && 'No experience required',
     p.quickApply && 'Quick apply',
+    p.willTrain && 'Will train',
+    ...(p.shifts ?? []).map((x) => SHIFT_LABELS[x]),
+    p.hiringNow && 'Hiring right away',
   ].filter(Boolean);
   const n = countOf(g);
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'role' : 'roles'})</span>`;
@@ -1414,6 +1445,9 @@ filtersEl.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.name === 'orRemote' || t.name === 'orRemoteState') for (const b of filtersEl.querySelectorAll<HTMLInputElement>('input[name=orRemote], input[name=orRemoteState]')) b.checked = t.checked;
   f = readControls();
+  // "Remote jobs I can do from Texas" is about remote jobs: the two go on and off together.
+  if (t.name === 'livein' && f.liveIn) f.workplaces = ['remote'];
+  if (t.name === 'workplace' && !f.workplaces.includes('remote')) f.liveIn = '';
   apply(true);
 });
 sortEl.addEventListener('change', () => {
@@ -1488,6 +1522,55 @@ async function addCity() {
   cityMsg.textContent = n ? `Added ${found.join(' and ')}${within && cities && !state ? ` and places within ${within} miles` : ''}.` : `No jobs listed in ${found.join(' or ')} yet. Remote jobs may still fit: tick “Also show remote jobs”.`;
 }
 $('#city-btn').addEventListener('click', addCity);
+
+// Companies the visitor never wants to see: typed here, or "Not this company" on a job.
+const hideIn = $<HTMLInputElement>('#hide-in');
+const hideMsg = $<HTMLElement>('#hide-msg');
+const hiddenEl = $<HTMLElement>('#hidden-cos');
+let companyNames: string[] = [];
+const namesNow = () => (companyNames.length ? companyNames : loaded ? (companyNames = [...new Set(jobs.map((j) => j.company))]) : [...new Set(jobs.map((j) => j.company))]);
+function drawHidden() {
+  hiddenEl.innerHTML = [...hiddenCos].sort((a, b) => a.localeCompare(b)).map((c) => `<li><span>${esc(c)}</span> <button type="button" class="linkish" data-show="${esc(c)}" aria-label="Show ${esc(c)} again">Show again</button></li>`).join('');
+}
+/** Read again before writing, so a company hidden in another tab stays hidden. */
+function hideCompany(name: string, on: boolean) {
+  const all = getHiddenCompanies().filter((c) => c !== name);
+  setHiddenCompanies(on ? [...all, name] : all);
+  hiddenCos = new Set(on ? [...all, name] : all);
+  apply(true);
+}
+function addHidden() {
+  const text = hideIn.value.trim().toLowerCase();
+  if (!text) return;
+  const starts = namesNow().filter((c) => c.toLowerCase().startsWith(text));
+  const name = starts.find((c) => c.toLowerCase() === text) ?? (starts.length === 1 ? starts[0] : undefined);
+  if (!name) {
+    hideMsg.textContent = starts.length ? `${fmt(starts.length)} companies start with that. Pick one from the list.` : 'No company here has that name.';
+    return;
+  }
+  hideCompany(name, true);
+  hideIn.value = '';
+  hideMsg.textContent = `${name} is hidden.`;
+}
+hideIn.addEventListener('input', (e) => {
+  e.stopPropagation();
+  const text = hideIn.value.trim().toLowerCase();
+  $('#hide-list').innerHTML = text.length < 2 ? '' : namesNow().filter((c) => c.toLowerCase().includes(text)).sort((a, b) => +b.toLowerCase().startsWith(text) - +a.toLowerCase().startsWith(text) || a.localeCompare(b)).slice(0, 12).map((c) => `<option value="${esc(c)}">`).join('');
+});
+hideIn.addEventListener('change', (e) => e.stopPropagation());
+hideIn.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  addHidden();
+});
+$('#hide-btn').addEventListener('click', addHidden);
+hiddenEl.addEventListener('click', (e) => {
+  const name = (e.target as HTMLElement).closest<HTMLElement>('[data-show]')?.dataset.show;
+  if (!name) return;
+  hideCompany(name, false);
+  hideMsg.textContent = `${name} is back in the list.`;
+  hideIn.focus({ preventScroll: true });
+});
 
 // Type any role: "registered nurse" picks the listed "Registered Nurse"; anything else is matched in titles as typed.
 const roleTop = $<HTMLElement>('#role-top');

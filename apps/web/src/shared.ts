@@ -57,16 +57,16 @@ export interface Job {
   flags?: number;
 }
 
-export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432 } as const;
+export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432, willTrain: 1 << 26, nights: 1 << 27, weekends: 1 << 28, hiringNow: 1 << 29 } as const;
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
-/** checkFirst, bit 25: the posting asks for something worth checking before sharing details or money (core `discovery/scam-signs.ts`). livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
+/** Bits 26-29: the employer trains (core `will-train.ts`), night and weekend shifts (`shifts.ts`), wants someone right away (`hiring-now.ts`). checkFirst, bit 25: the posting asks for something worth checking before sharing details or money (core `discovery/scam-signs.ts`). livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
 const MINUTES_SHIFT = 19;
 export const minutesFlag = (minutes: number): number => Math.min(MAX_MINUTES, minutes) << MINUTES_SHIFT;
 export const minutesToApply = (j: { flags?: number }): number => ((j.flags ?? 0) >> MINUTES_SHIFT) & MAX_MINUTES;
 export type DegreeKey = 'none' | 'associate' | 'bachelor' | 'master' | 'phd';
 export const DEGREE_KEYS: readonly DegreeKey[] = ['none', 'associate', 'bachelor', 'master', 'phd'];
-export const DEGREE_LABELS: Record<DegreeKey, string> = { none: 'No degree required', associate: 'Associate', bachelor: 'Bachelor’s', master: 'Master’s', phd: 'PhD' };
+export const DEGREE_LABELS: Record<DegreeKey, string> = { none: 'No degree', associate: 'Associate', bachelor: 'Bachelor’s', master: 'Master’s', phd: 'PhD' };
 /** 0 none .. 4 PhD, or null when the posting's degree requirement can't be read. */
 export const degreeOf = (j: { flags?: number }): number | null => {
   const fl = j.flags ?? 0;
@@ -82,7 +82,7 @@ export function postingFlags(text: string): number {
   const t = text.replace(/\s+/g, ' ');
   const visa = visaSponsorship(text);
   if (visa) f |= visa === 'no' ? FLAG.noSponsor : FLAG.sponsors;
-  if (/\bno (college |university |four-year |4-year |bachelor['’]?s? )?degree (is )?(required|needed|necessary)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
+  if (/\bno (college |university |four-year |4-year |bachelor['’]?s? |formal |specific )?degree (is )?(required|needed|necessary)|(?<!(?:law|engineering|advanced|graduate|master['’]?s|medical|nursing|technical|specific) )\bdegree\)?([ ,(]*\b(is|a plus|preferred|desired|desirable|welcome|helpful|but)\b)*[ ,(]*not (required|mandatory|necessary|needed)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
   const lv = requiredDegree(classifyLines(text));
   if (lv) f |= lv << DEGREE_SHIFT;
   // Asking for high school and no more firmly than that is asking for no degree.
@@ -275,6 +275,16 @@ export interface Filters {
   noExperience?: boolean;
   /** Only jobs on systems whose form opens without making an account (to-job.ts). */
   quickApply?: boolean;
+  /** Only jobs whose employer says it teaches the work. */
+  willTrain?: boolean;
+  /** Night shifts, weekend shifts, or either when both are picked. */
+  shifts?: Shift[];
+  /** Only postings that say they want someone right away. */
+  hiringNow?: boolean;
+  /** Only jobs whose application form is known to take SHORT_FORM minutes or less. */
+  shortForm?: boolean;
+  /** The state the person lives in: only remote jobs open to people there. '' = off. */
+  liveIn?: string;
   /** "I have this degree": jobs asking for this or less. '' = off. */
   degree?: '' | DegreeKey;
   /** With a degree chosen, keep jobs whose requirement can't be read (on by default; never hidden silently). */
@@ -285,6 +295,11 @@ export interface Filters {
 
 /** The choices of the minimum pay filter, in dollars a year. */
 export const PAY_STEPS = [40_000, 60_000, 80_000, 100_000, 150_000, 200_000, 300_000] as const;
+
+export type Shift = 'night' | 'weekend';
+export const SHIFT_LABELS: Record<Shift, string> = { night: 'Nights', weekend: 'Weekends' };
+/** "Quick" for an application: at most this many minutes, by the form's own questions. */
+export const SHORT_FORM = 5;
 
 export const DEFAULT_FILTERS: Filters = { q: '', exact: false, fields: [], workplaces: [], levels: [], places: [], states: [], roles: [], orRemote: false, kinds: [], terms: [], posted: '', payMin: 0, company: '', region: 'us', sort: 'rel' };
 
@@ -317,6 +332,11 @@ export function filtersFromQuery(search: string): Filters {
     noDegree: p.get('nodegree') === '1',
     noExperience: p.get('noexp') === '1',
     quickApply: p.get('quick') === '1',
+    ...(p.get('train') === '1' ? { willTrain: true } : {}),
+    ...(p.get('shift') ? { shifts: list(p.get('shift'), Object.keys(SHIFT_LABELS) as Shift[]) } : {}),
+    ...(p.get('now') === '1' ? { hiringNow: true } : {}),
+    ...(p.get('short') === '1' ? { shortForm: true } : {}),
+    ...((p.get('livein') ?? '').toUpperCase() in STATE_NAMES ? { liveIn: p.get('livein')!.toUpperCase() } : {}),
     degree: DEGREE_KEYS.includes(p.get('degree') as DegreeKey) ? (p.get('degree') as DegreeKey) : '',
     degreeUnknown: p.get('degreeunk') !== '0',
     ...(p.get('payunk') === '1' ? { payUnknown: true } : {}),
@@ -346,6 +366,11 @@ export function filtersToQuery(f: Filters): string {
   if (f.noDegree) p.set('nodegree', '1');
   if (f.noExperience) p.set('noexp', '1');
   if (f.quickApply) p.set('quick', '1');
+  if (f.willTrain) p.set('train', '1');
+  if (f.shifts?.length) p.set('shift', f.shifts.join(','));
+  if (f.hiringNow) p.set('now', '1');
+  if (f.shortForm) p.set('short', '1');
+  if (f.liveIn) p.set('livein', f.liveIn);
   if (f.degree) {
     p.set('degree', f.degree);
     if (f.degreeUnknown === false) p.set('degreeunk', '0');
@@ -762,14 +787,24 @@ export const SYNONYMS: Record<string, string[]> = {
   dba: ['database administrator'], bi: ['business intelligence'], cpa: ['accountant'], csr: ['customer service'], cdl: ['truck driver', 'cdl'],
   sales: ['account executive', 'business development'], ae: ['account executive'], bdr: ['business development'], sdr: ['sales development'],
 };
+export const isShortForm = (j: { flags?: number }): boolean => minutesToApply(j) > 0 && minutesToApply(j) <= SHORT_FORM;
+/** A remote job open to someone in this state: it names that state, or no state at all. */
+export const canWorkFrom = (j: Pick<Job, 'workplace' | 'states' | 'country'>, state: string): boolean => j.workplace === 'remote' && j.country !== 'intl' && (!j.states.length || j.states.includes(state));
+export const shiftsIn = (j: { flags?: number }): Shift[] => [...((j.flags ?? 0) & FLAG.nights ? ['night' as const] : []), ...((j.flags ?? 0) & FLAG.weekends ? ['weekend' as const] : [])];
+const shiftOk = (j: Job, f: Filters) => !f.shifts?.length || shiftsIn(j).some((s) => f.shifts!.includes(s));
 const payOk = (j: Job, f: Filters) => !f.payMin || (yearlyPay(j.pay) ? yearlyPay(j.pay) >= f.payMin : !!f.payUnknown);
 const postingOk = (j: Job, f: Filters) => {
   const fl = j.flags ?? 0;
   if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;
   if (f.visa === 'yes' && !(fl & FLAG.sponsors)) return false;
-  if (f.noDegree && !(fl & FLAG.noDegree)) return false;
+  // One that says both ("no degree, with 8 more years") asks for one of most people.
+  if (f.noDegree && degreeOf(j) !== 0) return false;
   if (f.noExperience && !(fl & FLAG.noExperience)) return false;
   if (f.quickApply && !(fl & FLAG.quickApply)) return false;
+  if (f.willTrain && !(fl & FLAG.willTrain)) return false;
+  if (f.hiringNow && !(fl & FLAG.hiringNow)) return false;
+  if (f.shortForm && !isShortForm(j)) return false;
+  if (f.liveIn && !canWorkFrom(j, f.liveIn)) return false;
   if (f.degree) {
     const need = degreeOf(j);
     if (need === null ? f.degreeUnknown === false : need > DEGREE_KEYS.indexOf(f.degree)) return false;
@@ -921,6 +956,7 @@ export function matches(j: Job, f: Filters, today: string, skip?: Facet): boolea
   if (skip !== 'states' && !stateOk(j, f)) return false;
   if (skip !== 'roles' && !roleOk(j, f)) return false;
   if (skip !== 'kinds' && !kindOk(j, f)) return false;
+  if (!shiftOk(j, f)) return false;
   if (skip !== 'terms' && !termOk(j, f)) return false;
   // "Past 24h" means posted today or yesterday by date; "past 3 days" within 3; "past week" within 7 days; "past month" within 30.
   if (skip !== 'posted' && f.posted && daysAgo(j.posted, today) > Number(f.posted)) return false;
@@ -941,13 +977,25 @@ export interface Counts {
   posted: Map<string, number>;
   kinds: Map<string, number>;
   terms: Map<string, number>;
+  shifts: Map<string, number>;
+  /** Jobs that pass every filter and also say this, by the filter's name in the address (see SAYS). */
+  says: Map<string, number>;
 }
 
 /**
  * Facet counts in one pass: a job counts toward a facet's options when it passes every other filter.
  * (A job failing two facets counts nowhere; failing one, only in that one.)
  */
-export const noCounts = (): Counts => ({ fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), states: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map() });
+/** Filters that are one box to tick: their name in the address, and the jobs they keep. */
+const SAYS: Array<[name: string, on: (j: Job) => boolean]> = [
+  ['noexp', (j) => ((j.flags ?? 0) & FLAG.noExperience) !== 0],
+  ['train', (j) => ((j.flags ?? 0) & FLAG.willTrain) !== 0],
+  ['nodegree', (j) => degreeOf(j) === 0],
+  ['now', (j) => ((j.flags ?? 0) & FLAG.hiringNow) !== 0],
+  ['quick', (j) => ((j.flags ?? 0) & FLAG.quickApply) !== 0],
+  ['short', isShortForm],
+];
+export const noCounts = (): Counts => ({ fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), states: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map(), shifts: new Map(), says: new Map() });
 /** Counts for every filter. A long list can be counted in parts: pass the counts so far as `c`. */
 export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: Counts = noCounts()): Counts {
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
@@ -967,9 +1015,10 @@ export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: 
     const failState = !stateOk(j, f);
     const failPosted = f.posted !== '' && age > Number(f.posted);
     const failKind = !kindOk(j, f);
+    const failShift = !shiftOk(j, f);
     const failTerm = !termOk(j, f);
     const failRole = !roleOk(j, f);
-    const fails = +failField + +failWp + +failLevel + +failPlace + +failState + +failPosted + +failKind + +failTerm + +failRole;
+    const fails = +failField + +failWp + +failLevel + +failPlace + +failState + +failPosted + +failKind + +failShift + +failTerm + +failRole;
     if (fails > 1) continue;
     if (!fails || failField) bump(c.fields, j.field);
     if (!fails || failWp) bump(c.workplaces, wpOf(j));
@@ -980,6 +1029,8 @@ export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: 
     }
     if (!fails || failState) for (const x of j.states) bump(c.states, x);
     if (!fails || failKind) for (const k of kindsOf(j)) bump(c.kinds, k);
+    if (!fails || failShift) for (const s of shiftsIn(j)) bump(c.shifts, s);
+    if (!fails && j.flags) for (const [name, on] of SAYS) if (on(j)) bump(c.says, name);
     if (!fails || failRole) {
       const r = roleOf(j.title);
       if (r) bump(c.roles, r);
