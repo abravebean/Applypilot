@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **3,000 jobs under the right kind of work**: 2,800 jobs that had no category now have one, nursing professors are under education, and the software called "Waymo Driver" is no longer a driving job.
+- **Paid interviews are not jobs**: "Paid Interview on…" and "30-Minute Interview on…" posts are out of the list.
+- **"SF, CA" says San Francisco**: short city names are spelled out, so searches near the city find those jobs.
 - **"Texas" becomes "Laredo, TX"**: when an employer's board names only a state and the job's own text says the town, the town is shown and "near me" finds it.
 - **"Near me" finds 3,700 more jobs**: jobs in townships, on bases, in counties and neighborhoods, and in towns the employer misspelled ("Charlottee, NC", "Pheonix, AZ") now count as near the city they are in or beside.
 - **1,300 more jobs in the right category**: a pharmacy, lab, pool or auto technician is no longer listed under Engineering, and ranch hands, neurosurgeons and bank tellers are out of Other.

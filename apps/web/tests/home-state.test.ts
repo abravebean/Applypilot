@@ -11,6 +11,11 @@ it('mends a town spelled wrong, and nothing else', () => {
   expect(mended('Charlottee, NC')).toBe('Charlotte, NC');
   expect(mended('Pheonix, Arizona, United States')).toBe('Phoenix, Arizona, United States');
   expect(mended('Ideal Dental Waxahachie, TX')).toBe('Waxahachie, TX');
+  for (const [said, is] of [
+    ['SF, CA', 'San Francisco, CA'], ['SF Bay Area, CA', 'San Francisco Bay Area, CA'], ['LA, CA', 'Los Angeles, CA'], ['OKC, OK', 'Oklahoma City, OK'], ['FLL, FL', 'Fort Lauderdale, FL'], ['UWS, NY', 'New York, NY'],
+    ['TX - Austin, TX', 'Austin, TX'], ['NJ - Bridgeport (Uptown)', 'Bridgeport, NJ'], ['TN - Nashville (ICEE)', 'Nashville, TN'], ['KUSA KTVD-TV Denver', 'Denver'], ['USA (Phoenix)', 'Phoenix'],
+    ['LA, United States', 'LA, United States'], ['SF or Cambridge, MA', 'SF or Cambridge, MA'], ['US - Remote', 'US - Remote'], ['VA - Washington DC', 'VA - Washington DC'], ['CO - Denver Corp', 'CO - Denver Corp'],
+  ]) expect(mended(said!), said).toBe(is);
   for (const kept of ['Pittsburg, CA', 'Boston, CT', 'Austin, TX', 'London, United Kingdom', 'Toronto, ON', 'Various, CA', 'Monterey, Mexico']) expect(mended(kept)).toBe(kept);
 });
 

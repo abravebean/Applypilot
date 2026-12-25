@@ -28,10 +28,10 @@ const HONEST =
 
 /** "Survey taker" ads: small sums for opinions, dressed up as home data entry. Not a job, and common bait. */
 const SURVEY_TITLE = /\b(survey|poll) takers?\b|\b(paid|take) (online )?(surveys|polls)\b/i;
-const SURVEY_TEXT = /\b(earn|extra (income|money|cash))\b[^.\n]{0,60}\b(by )?(taking|completing|answering) (paid |online )*(surveys|polls)\b|\b(join|participate in) paid (surveys|polls)\b|\btak(?:e|ing) surveys to earn\b|\bpanelist program\b|\bwork (?:from|at) home\b[^.\n]{0,40}\bresearch panel\b|\bpaid research\s?: you can\b/i;
+const SURVEY_TEXT = /\b(earn|extra (income|money|cash))\b[^.\n]{0,60}\b(by )?(taking|completing|answering) (paid |online )*(surveys|polls)\b|\b(join|participate in) paid (surveys|polls)\b|\btak(?:e|ing) surveys to earn\b|\bpanelist program\b|\bwork (?:from|at) home\b[^.\n]{0,40}\bresearch panel\b|\bpaid research\s?: you can\b|\bwe(?:['’]re| are) (?:running|conducting|doing) a (?:short )?paid (?:research )?(?:study|survey|interview)\b/i;
 /** Paid to be studied or recorded for a day, not hired: "Physicians - AI Research Participants", "Finance Leaders: Interview on Reconciliation Tools"; not a "Participant Coordinator". */
 const STUDY_TITLE =
-  /\b(?:research|study|survey|focus[- ]group|clinical trial|(?:voice |audio |video |data )?(?:recording|collection)) (?:participants?|volunteers?|subjects?)\b(?! (?:\w+ )?(?:coordinator|recruit\w*|specialist|manager|services|support|experience|liaison|navigator))|\bparticipants? (?:needed|wanted)\b|: interview on\b|\b(?:usage|user|diary) study\s*(?:[(\[]|$)/i;
+  /\b(?:research|study|survey|focus[- ]group|clinical trial|(?:voice |audio |video |data )?(?:recording|collection)) (?:participants?|volunteers?|subjects?)\b(?! (?:\w+ )?(?:coordinator|recruit\w*|specialist|manager|services|support|experience|liaison|navigator))|\bparticipants? (?:needed|wanted)\b|: (?:(?:paid|\d+[- ]minute|short|remote) )*(?:interview|survey) on\b|\bpaid (?:\d+[- ]minute )?(?:interview|focus group)s?\b(?! (?:coordinator|recruit\w*|specialist|manager|moderator))|\b(?:usage|user|diary) study\s*(?:[(\[]|$)/i;
 /** "APPLY AT : https://track.example.com/5de57": the ad sends people off to an advertiser's click counter. */
 const CLICK_COUNTER = /\b(?:apply(?:\s+(?:at|here))?|link\s+to\s+apply)\s*:?\s*https?:\/\/(?:track\.|[^\s/]*(?:trk|tracking)[^\s/]*)/i;
 

@@ -34,6 +34,17 @@ const MISSPELLED: Array<[RegExp, string]> = [
   [/^Forth Worth\b/, 'Fort Worth'],
   [/^Hunstville\b/, 'Huntsville'],
   [/\bFl(?:ordia|orda|oirda)\b/, 'Florida'],
+  // Short names people type for a city, beside its own state.
+  [/^SF(?= Bay Area\b|, (?:CA|California)\b|$)/, 'San Francisco'],
+  [/^LA(?=, (?:CA|California)\b)/, 'Los Angeles'],
+  [/^OKC(?=, OK\b)/, 'Oklahoma City'],
+  [/^SLC(?=, UT\b)/, 'Salt Lake City'],
+  [/^FLL(?=, FL\b)/, 'Fort Lauderdale'],
+  [/^U[WE]S(?=, NY\b)/, 'New York'],
+  [/^VA Beach(?=, VA\b)/, 'Virginia Beach'],
+  // "KUSA KTVD-TV Denver", "USA (Phoenix)"
+  [/^[KW][A-Z]{2,3}(?: [A-Z]{3,4})*-TV (?=\p{Lu}\p{Ll})/u, ''],
+  [/^USA \((\p{Lu}\p{Ll}[\p{L} ]+)\)$/u, '$1'],
 ];
 /**
  * "78741, United States" and "USA, 78741" are Austin, "1400 Rail Head Blvd Naples FL, 34110" is Naples, and "Middletown, Pennslyvania" is
@@ -49,6 +60,9 @@ export function mended(location: string): string {
   // "Ideal Dental Waxahachie, TX", "US Houston, TX"
   const [, its, code] = /^(?:Ideal Dental|Samet|Strava|US|In Office in|South of) (\p{Lu}[^,]+), ([A-Z]{2})$/u.exec(location) ?? [];
   if (its && known(its, code!)) return `${its}, ${code}`;
+  // "TX - Austin, TX", "NJ - Bridgeport (Uptown)"
+  const [, state, inIt] = /^([A-Z]{2}) - (\p{Lu}[\p{L} .'\u2019-]+?)(?: \([^()]*\))?(?:, \1)?$/u.exec(location) ?? [];
+  if (inIt && known(inIt, state!)) return `${inIt}, ${state}`;
   // "Charlottee, NC", "Pittsburg, Pennsylvania, United States"
   const said = /^([\p{L}][\p{L}\p{M} .'\u2019-]{4,40}), ?([^,;|]+?)(?:, ?(?:USA?|United States))?$/u.exec(location);
   const states = said ? statesIn(`${said[1]!}, ${said[2]!}`) : [];

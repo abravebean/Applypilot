@@ -124,6 +124,10 @@ describe('"get paid to take surveys" ads', () => {
     ['Work From Home Survey Taker - Part Time', ''],
     ['Remote Data Entry Clerk', 'We are looking for people nationwide.\nEarn at Home by Taking Polls - Data Entry Clerk'],
     ['Customer Service Rep', '<p>Make extra income by completing online surveys.</p>'],
+    ['Game Developers: Paid Interview on Porting Workflows', 'Tell us how your studio works.'],
+    ['Platform Engineers: 30-Minute Interview on Platform Selection', 'Tell us how you choose.'],
+    ['School Librarians: Survey on Digital Content', 'What we are researching.'],
+    ['For Hiring Managers: Evaluating AI Agents', 'WHAT WE’RE RESEARCHING We’re running a paid study on how teams buy software.'],
     ['Client Support Representative - Remote Data Entry Clerk', 'We are seeking people across the country to join paid surveys - Apply ASAP!'],
     ['Work From Home - Remote Data Entry Clerk', 'Work at home and take surveys to earn Money. There are many payment options.'],
     ['Data Entry Clerk', 'Join this Work from Home Market Research Panel Today. You have two options when it comes to paid research : you can take part online.'],
@@ -135,6 +139,8 @@ describe('"get paid to take surveys" ads', () => {
   ])('left out: %s', (title, text) => expect(looksLikeSurveyAd(title, text)).toBe(true));
   it.each([
     ['Survey Technician', 'Take land surveys with a total station. Earn $30 an hour.'],
+    ['Paid Focus Group Moderator', 'Lead sessions for our clients. We run paid studies every week.'],
+    ['Finance Experts: Develop Investment Scenarios for AI Training', 'A leading AI company is paying experienced bankers by the hour.'],
     ['Field Interviewer', 'Conduct surveys door to door. You will be paid hourly.'],
     ['Panel Manager', 'Run our market research panel and keep panelists happy. Apply at https://jobs.example.com/tracks/12.'],
     ['Associate Director, Clinical Study Management', 'You will interview candidates on each study.'],
