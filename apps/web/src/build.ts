@@ -34,6 +34,7 @@ import { homeStates } from './home-state.ts';
 import { ownWords } from './own-words.ts';
 import { loadLines, readerHash, saveLines } from './read-before.ts';
 import { toJobs } from './to-job.ts';
+import { fieldByEmployer } from './field-by-text.ts';
 import { typicalPay } from './typical-pay.ts';
 import {
   filtersFromQuery,
@@ -150,6 +151,7 @@ for (const id of brandCopies(asShown.filter((j) => !twice.has(j.id)), textOf, bo
 lap('repeated rows');
 const indexed = postings.filter((j) => !twice.has(j.id));
 const read = asShown.filter((j) => !twice.has(j.id));
+for (const [j, field] of fieldByEmployer(read.filter((x) => x.company !== NO_NAME), FLAG.unnamed)) j.field = field;
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
 const newest = newestDays(read.filter((j) => j.country !== 'intl'), today);
 const jobs = [...read.filter((j) => isNewest(j, today, newest)), ...read.filter((j) => !isNewest(j, today, newest))];

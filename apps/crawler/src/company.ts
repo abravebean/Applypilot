@@ -20,8 +20,12 @@ const PLAIN_TAIL = / (?:NEW|Default|Corporate|Internal Career Center!?)$/;
 const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|(?:\s*[-–|]\s*|\s+)(?:(?:current|open|staff|management|job|available) (?:openings|positions)|employment portal)$|\s*\(all postings\)$|\s*\[\d{4,}\]$|\s+minimal template$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
 /** Which of a chain's stores: "The UPS Store #3814", "IHOP 3024 Bryan", "Precision Tune Auto Care - 2430 Tune Inc", "Cactus Jack's Auto - 2440 W Camelback RD". */
 const STORE_NUMBER = /\s+#\d{2,5}(?:, ?#\d{2,5})*$|(?<=^(?:IHOP|Dairy Queen))\s\d{3,5}\b|(?<=^Precision Tune Auto Care) - .*$|\s+-\s+\d{2,5} (?:[NSEW]\.? )?[\w. ]+ (?:rd|st|ave|blvd|fwy|hwy|dr|ln|pkwy|road|street|avenue)\.?$/i;
+/** "Big Horn Tire Inc - All Locations", "Opal Corporate Office", "The CJ Group (Formerly Cornwell Jackson)". */
+const WHOLE_CHAIN = /(?:\s*[-–|(]\s*|\s+)all locations\)?$|(?<!\bstreet)\s+corporate offices?$|\s*\(formerly [^()]+\)$/i;
+/** "Bronco Lube LLC dba jiffy lube southeast": the name on the door, which is the one people know. */
+const ON_THE_DOOR = /^.{2,}?,?\s+\(?(?:dba|d\/b\/a)\s+([^()]{3,})\)?$/i;
 /** Nothing but the board's own words: no employer is named. */
-const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|(?:(?:our|all|current|open|available|seasonal|job)\s+)+(?:positions?|openings?|postings|opportunities)|actively hiring|all company|corporate office|join (?:our team|us)|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))\s*!*$`, 'i');
+const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home page|(?:default )?career page(?: - all jobs)?|career opportunities|internship opportunities|(?:(?:our|all|current|open|available|seasonal|job)\s+)+(?:positions?|openings?|postings|opportunities)|actively hiring|all company|(?:company set )?all postings(?: - .*)?|all locations|(?:full|part)-time (?:[\w-]+ )?positions|check out our .*openings|corporate office|join (?:our team|us)|referral board|(?:site|career page)?\s*-?\s*(?:new applicants|all jobs))\s*!*$`, 'i');
 /** What a visitor reads when neither the board, its address nor (in `employer-names.ts`) its postings say who is hiring. */
 export const NO_NAME = 'Employer not named';
 /** An employer the rules can't name from what is left of its board's name. */
@@ -75,13 +79,15 @@ export function tidyCompany(raw: string, slug = ''): string {
     .replace(/\.(?:Com|Org|Net|Io|Ai|Co)\b(?:\.[A-Z][a-z]\b)?/g, (dot) => dot.toLowerCase())
     .replace(/\s+/g, ' ')
     .replace(/^(\S+) (?:Com|Io)$/, '$1') // "Skillbench Com" from the address skillbench-com
+    .replace(/(\w \w+)\.com$/i, '$1') // "Neurons Lab.com": a name in two words is no address
     .replace(/ Ai$/, ' AI')
+    .replace(ON_THE_DOOR, (_, door: string) => (/[A-Z]/.test(door) ? door : door.replace(/(?<=^|\s)[a-z]/g, (c) => c.toUpperCase())))
     .replace(/\s+[-–|,]\s*$/, '') // "Always Best Care Senior Services -"
     .trim();
   // "Asapp 2" from the address asapp-2: the job system numbered a second board.
   if (/^[a-z]+-[2-9]$/i.test(slug) && name.toLowerCase().replace(' ', '-') === slug.toLowerCase()) name = name.slice(0, -2);
   for (let i = 0; i < 4 && !ONLY_BOARD.test(name); i++) {
-    const less = name.replace(HEAD, '').replace(NOISE, '').replace(TAIL, '').replace(PLAIN_TAIL, '').trim();
+    const less = name.replace(HEAD, '').replace(NOISE, '').replace(WHOLE_CHAIN, '').replace(TAIL, '').replace(PLAIN_TAIL, '').trim();
     // "Center for Employment Opportunities" is the whole name.
     if (less === name || !/[a-z0-9]{2}/i.test(less) || /(?:\b(?:and|of|for|the|in|by|at|to)|&)$/i.test(less)) break;
     name = less;

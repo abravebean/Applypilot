@@ -76,6 +76,28 @@ function townInWords(whole: string): string | null {
   return name && !/\b(?:remote|hybrid)\b/i.test(text) && known(name, state!) && statesIn(text).length === 1 ? `${name}, ${state}` : null;
 }
 
+/** "TX-Plano Legacy", "IL Chicago", "Taylor (TX)": the town inside an employer's own name for the spot. */
+function townInName(text: string): string | null {
+  const [, behind, code] = /^(\p{Lu}[\p{L} .'’-]+?) \(([A-Z]{2})\)$/u.exec(text) ?? [];
+  if (behind && code! in STATE_NAMES && known(behind, code!)) return `${behind}, ${code}`;
+  const [, state, rest] = /^([A-Z]{2})(?:\s*[-–]\s*| )(\p{Lu}\p{Ll}[\p{L} .'’()-]*)$/u.exec(text) ?? [];
+  if (!state || !(state in STATE_NAMES) || /\b(?:remote|hybrid)\b|\bAFB\b/i.test(text)) return null;
+  const words = rest!.replace(/\s*\(.*$/, '').split(' ');
+  // "OH - North Region" names no town.
+  for (let n = words.length; n > 0; n--) if (known(words.slice(0, n).join(' '), state) && (n > 1 || words[0]!.length > 4)) return `${words.slice(0, n).join(' ')}, ${state}`;
+  return null;
+}
+/** "Lark Baton Rouge, Baton Rouge, Louisiana, United States": the building stays, since two schools of one employer differ only by it, and the rest is written short. "Woodbury, Nassau County, New York" is Woodbury. */
+function besideTown(text: string): string | null {
+  const parts = text.split(/,\s*/).filter((p) => !COUNTRY.test(p));
+  const state = parts.length === 3 ? stateOf(parts[2]!) : undefined;
+  if (!state || /\d|\b(?:remote|hybrid|on[- ]?site)\b|[()]/i.test(text)) return null;
+  if (THE_CAPITAL.test(parts[0]!)) return 'Washington, DC';
+  const [name, town] = [parts[0]!, SHORT_NAME[parts[1]!] ?? parts[1]!];
+  if (/ County$/.test(town)) return !/ County$/.test(name) && known(name, state) ? `${name}, ${state}` : null;
+  return known(town, state) ? `${name}, ${town}, ${state}` : null;
+}
+
 /** "MILL VALLEY, CA", "DAYTON, OH, United States", "CHICAGO": a town in capitals, written as towns are. */
 function calm(text: string): string {
   const [, town, rest] = /^(\p{Lu}[\p{Lu} .'’-]{3,}?)(,.*)?$/u.exec(text) ?? [];
@@ -111,6 +133,8 @@ function meant(text: string): string {
   if (code && code in STATE_NAMES && (/^(?:state-?wide|various|multiple|all|several)(?: (?:locations?|sites?|cities|areas?|offices?|counties))?$/i.test(whole!) || stateOf(/^remote\s*(?:[-–—:]\s*|\()([^()]+?)\)?$/i.exec(whole!)?.[1] ?? '') === code)) return code === 'NY' ? 'New York, United States' : STATE_NAMES[code]!;
   text = text.replace(/^KCMO(?=,|$)/, 'Kansas City').replace(/^(Washington,? D\.? ?C\.?), (?:Maryland|MD|Virginia|VA)(?=,|$)/i, '$1').replace(/^remote \(national\)(?=,|$)/i, 'Remote').replace(/^remote or anywhere in the continental (?:us|u\.s\.|united states)$/i, 'Remote (United States)');
   text = text.replace(/^\(([^()]+)\)$/, '$1');
+  // "Dallas, TX Area", "Greater Boston Area, MA"
+  text = text.replace(/^(?:greater )?(\p{Lu}[\p{L} .'’-]+?), ([A-Z]{2}) (?:metro )?area$/iu, (all, town: string, st: string) => (known(town, st) ? `${town}, ${st}` : all));
   const parts = text.split(/,\s*/);
   const wide = parts.length > 1 && COUNTRY.test(parts.at(-1)!) ? parts.slice(0, -1) : parts;
   const state = wide.length > 1 ? stateOf(wide.at(-1)!) : undefined;
@@ -164,7 +188,7 @@ function onePlace(raw: string): string {
   if (/^(?:sf )?bay area office$/i.test(text.replace(/, united states$/i, ''))) return 'San Francisco Bay Area';
   const own = townOfOffice(text);
   if (own) return own;
-  const spot = townInWords(text);
+  const spot = townInWords(text) ?? townInName(text) ?? besideTown(text);
   if (spot) return spot;
   // "CA", "MD": a state's code alone. "IN" and "DE" could be a country, and `statesIn` knows.
   if (text in STATE_NAMES && statesIn(`${text}, US`).length && !/^(?:IN|DE|CO|ID|IL|MA|PA|AL|AR|GA|LA|ME|MT|SC|NE)$/.test(text)) return STATE_NAMES[text]!;
@@ -248,6 +272,8 @@ function severalIn(text: string): string[] {
   // "New York, Chicago, San Francisco": cities that need no state said. "Brooklyn, New York" is one place.
   const cities = text.split(/,\s*/).map((p) => citiesIn(p).find((c) => c.startsWith(`${p},`)) ?? '');
   if (cities.length > 1 && cities.every((c, i) => c && (i === 0 || c !== 'New York, NY' || !cities[i - 1]!.endsWith(', NY')) && (c === 'New York, NY' || !stateOf(c.split(',')[0]!)))) return cities;
+  const list = listed(text);
+  if (list) return list;
   const parts = text.split(/,|\s\/\s|\s(?:or|and|&)\s/).map((p) => p.trim()).filter((p) => p && !COUNTRY.test(p));
   // "Georgia, North Carolina" is two states, or it reads as a town called Georgia. Nevada, Missouri is a town.
   const [a, b] = parts.map((p) => (/^[A-Z]{2}$/.test(p) ? undefined : stateOf(p)));
@@ -261,6 +287,36 @@ function severalIn(text: string): string[] {
     towns.push(`${town}, ${state}`);
   }
   return towns;
+}
+
+const SHORT_NAME: Record<string, string> = { NYC: 'New York', 'New York City': 'New York', SF: 'San Francisco' };
+/** A city that needs no state said, with it: "NYC" is "New York, NY". */
+const cityOf = (name: string): string | undefined => {
+  const full = SHORT_NAME[name] ?? name;
+  return citiesIn(full).find((c) => c.startsWith(`${full},`));
+};
+/**
+ * "San Francisco or New York", "Seattle, WA & New York City", "Any Office (Fremont, CA, Salem, OR, or Pittsburgh, PA)",
+ * "Emeryville, or Santa Clara, California": several places in words. Null when any part of it is something else.
+ */
+function listed(whole: string): string[] | null {
+  const text = whole.replace(/^any office \((.+)\)$/i, '$1').replace(/,? or remote(?: (?:with)?in [\p{L} ]+)?$/iu, '');
+  const parts = text.split(/\s*,\s*(?:(?:or|and)\s+)?|\s*\/\s*|\s+(?:or|and|&)\s+/i).filter((p) => p && !COUNTRY.test(p));
+  if (parts.length < 2 || !parts.every((p) => /^\p{Lu}[\p{L} .'’-]*$/u.test(p))) return null;
+  const last = stateOf(parts.at(-1)!);
+  const towns = parts.slice(0, -1);
+  // "La Jolla, San Diego, CA" is one place.
+  if (last && last !== 'NY' && towns.length > 1 && (towns.length > 2 || /\b(?:or|and)\b|[&/]/.test(text)) && towns.every((t) => !stateOf(t) && known(t, last))) return towns.map((t) => `${t}, ${last}`);
+  const found: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const [town, next] = [parts[i]!, stateOf(parts[i + 1] ?? '')];
+    const here = next && known(SHORT_NAME[town] ?? town, next) && (/^[A-Z]{2}$/.test(parts[i + 1]!) || !cityOf(parts[i + 1]!)) ? `${SHORT_NAME[town] ?? town}, ${next}` : undefined;
+    const place = here ?? (stateOf(town) && town !== 'New York' ? undefined : cityOf(town));
+    if (!place) return null;
+    found.push(place);
+    if (here) i++;
+  }
+  return found.length > 1 && !(found.length === 2 && found.every((f) => f.endsWith(', NY'))) ? found : null;
 }
 
 /** "San Juan, PR, United States", "San Francisco Bay Area, United States", "Remote (US Timezones), United States": what is before the country says it already. */

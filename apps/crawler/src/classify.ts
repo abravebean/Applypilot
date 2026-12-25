@@ -566,6 +566,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['legal', /\bcounsel\b/i],
   ],
   healthcare: [
+    ['admin', /\bgovernment badging\b/i],
     ['sales', /^(?!.*\b(?:optician|nurse|rn|physician liaison|therapist)\b).*(?:\baccount executive\b|\bbusiness development (?:representative|executive|manager)|\bbusiness development \(|\bsales (?:executive|representative|engineering|manager|director)|\bdirector, (?:sales|business development)|\bnew logo\b|\bmarket development manager\b|\barea business director\b)/i],
     ['education', /^(?!.*\b(?:nurse|therapist|health|clinical|mental|licensed|substance|rn|lpn|behaviou?r)\b).*(?:\bcounselors?\b.*\b(?:child ?care|school[- ]age|(?:before|after)[- ](?:&|and|school)|camp)\b|\b(?:camp|dance|site)\b.*\bcounselors?\b)|\bcounselors? - (?:school[- ]age|preschool) child care\b|\brecess aide\b|\bcollege counseling\b|\bearly learning center\b|^dean\b/i],
     ['product', /\bproduct manager\b|\bdigital product management\b/i],
@@ -587,6 +588,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    ['hospitality', /\bassistant team leader\b.*\bpopshelf\b|^\W*assistant team leader\W*$/i],
     ['healthcare', /\b(?:residential|group home) (?:\w+ )?house manager\b/i], ['hospitality', /\b(?:front|back) of (?:the )?house\b|\bcoffee ?house\b/i],
     ['trades', /^(?!.*\b(?:restaurant|house|new york|miami|las vegas|real estate|assistant|coordinator)\b)(?:.*\b(?:shipping|inventory|warehouse|grocery|night|lead|store|retail)\b.*\breceiv(?:er|ing)\b|.*\breceiv(?:er|ing) (?:clerk|associate|team member|specialist|operator|lead)\b|\W*receiver(?: [-–(].*)?$)/i],
     ['hospitality', HAIR],
@@ -678,7 +680,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   ],
   software: [['trades', new RegExp(String.raw`\bpress brake\b|^engineering manager\W+.*${HOTEL}`, 'i')], ['sales', /\binside sales\b|\bbusiness developer\b/i],
     ['trades', /^(?!.*\bsoftware\b).*(?:\bcnc\b|\bcad\/cam programmer\b)/i], ['engineering', /\b(?:robot(?:ic)?s?(?: welding)?|plc|mechatronics) programmer\b|\b(?:mechanical|facilit(?:y|ies))(?: (?:&|and))? infrastructure engineer\b/i]],
-  marketing: [['hospitality', /\bfront desk\b/i], ['software', /\bsoftware engineer(?:ing)?\b/i], ['science', /\bsewage enforcement\b/i], ['engineering', /\bpayload electronics\b|\belectronics technician\b/i]],
+  marketing: [
+    ['support', /^(?!.*\b(?:corporate|marketing|media)\b).*\bcommunications operator\b/i],
+    ['hospitality', /\bfront desk\b/i], ['software', /\bsoftware engineer(?:ing)?\b/i], ['science', /\bsewage enforcement\b/i], ['engineering', /\bpayload electronics\b|\belectronics technician\b/i]],
   sales: [['hospitality', /\blocker room\b/i]],
   security: [['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
@@ -704,6 +708,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['engineering', /\b(?:controls|structural|mep|electrical|mechanical|plumbing|piping) (?:revit|cad) (?:designer|drafter)\b|\bcad technicians?\b|\bcad design\/drafter\b/i],
     ['hospitality', HAIR], ['product', /\b(?:construction|landscap\w+) project manager\b/i]],
   other: [
+    ['admin', /\bbadging\b/i], ['marketing', /\bamazon\b.*\b(?:manager|director|media|advertising|marketplaces?|catalog)\b|\b(?:manager|director),? (?:.* )?\(?amazon\b/i],
     ['healthcare', /\bcoding integrity\b/i], ['sales', /\bsls rep\b/i],
     ['hospitality', HAIR],
     ['security', /\bM?SOC (?:[Ss]upervisor|[Ll]eader|[Mm]anager)\b/],

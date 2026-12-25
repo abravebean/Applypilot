@@ -54,3 +54,28 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
   if (field === 'operations' && /\b(?:general manager|operations leader|(?:assistant|associate) general manager)\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
   return field;
 }
+
+const VAGUE_LEFT = 5;
+const MOSTLY = 0.8;
+/**
+ * "Team Leader" at a drive-in, "Supervisor" at a home for people with disabilities: a title that names no kind of work
+ * takes the one its employer nearly always hires for (four in five of at least five other jobs).
+ */
+export function fieldByEmployer<T extends { company: string; field: Field; flags?: number | undefined }>(jobs: readonly T[], unnamed: number): Map<T, Field> {
+  const hires = new Map<string, Map<Field, number>>();
+  for (const j of jobs) {
+    if (j.field === 'other' || ((j.flags ?? 0) & unnamed) !== 0) continue;
+    const kinds = hires.get(j.company) ?? new Map<Field, number>();
+    kinds.set(j.field, (kinds.get(j.field) ?? 0) + 1);
+    hires.set(j.company, kinds);
+  }
+  const found = new Map<T, Field>();
+  for (const j of jobs) {
+    const kinds = j.field === 'other' ? hires.get(j.company) : undefined;
+    if (!kinds) continue;
+    const all = [...kinds.values()].reduce((sum, n) => sum + n, 0);
+    const [field, most] = [...kinds].reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (all >= VAGUE_LEFT && most / all >= MOSTLY) found.set(j, field);
+  }
+  return found;
+}
