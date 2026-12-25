@@ -82,7 +82,7 @@ export function postingFlags(text: string): number {
   const t = text.replace(/\s+/g, ' ');
   const visa = visaSponsorship(text);
   if (visa) f |= visa === 'no' ? FLAG.noSponsor : FLAG.sponsors;
-  if (/\bno (college |university |four-year |4-year |bachelor['’]?s? |formal |specific )?degree (is )?(required|needed|necessary)|(?<!(?:law|engineering|advanced|graduate|master['’]?s|medical|nursing|technical|specific) )\bdegree\)?([ ,(]*\b(is|a plus|preferred|desired|desirable|welcome|helpful|but)\b)*[ ,(]*not (required|mandatory|necessary|needed)|\bdegree (is )?not required|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
+  if (/\bno (college |university |four-year |4-year |bachelor['’]?s? |formal |specific )?degree (is )?(required|needed|necessary)|(?<!(?:law|engineering|advanced|graduate|master['’]?s|medical|nursing|technical|specific) )\bdegree\)?([ ,(]*\b(is|a plus|preferred|desired|desirable|welcome|helpful|but)\b)*[ ,(]*not (required|mandatory|necessary|needed)|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
   const lv = requiredDegree(classifyLines(text));
   if (lv) f |= lv << DEGREE_SHIFT;
   // Asking for high school and no more firmly than that is asking for no degree.

@@ -7,6 +7,9 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'New filters', text: 'No degree needed, will train, nights, weekends, hiring right away, 5 minutes to apply.', link: '?nodegree=1&train=1' },
+      { title: 'Remote from your state', text: 'Pick your state to see only remote jobs you can do from there.', link: '?workplace=remote' },
+      { title: 'Hide a company', text: 'Never see a company again: hide it under “More filters” or on its page.', link: 'companies/' },
       { title: 'Faster on phones', text: 'The site opens with the newest jobs. Older ones load when you search.' },
       { title: 'Add to your home screen', text: 'Open ApplyPilot like an app. Nothing to download.', link: 'app/' },
       { title: 'Popular searches', text: 'Warehouse, remote, nursing, night shift and more, one tap each.', link: 'jobs/' },

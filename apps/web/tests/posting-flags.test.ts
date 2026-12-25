@@ -3,6 +3,13 @@ import { degreeOf, FLAG, postingFlags } from '../src/shared.ts';
 
 const visa = (t: string) => { const f = postingFlags(t); return f & FLAG.noSponsor ? 'no' : f & FLAG.sponsors ? 'yes' : ''; };
 
+describe('one kind of degree not required says nothing of the others', () => {
+  it('an engineering degree', () => {
+    expect(postingFlags('Technical enough to help (engineering degree not required).') & FLAG.noDegree).toBe(0);
+    expect(postingFlags('A degree is not required.') & FLAG.noDegree).toBeTruthy();
+  });
+});
+
 describe('what a posting says about visas and degrees', () => {
   it.each([
     ['Benefits include but are not limited to employer-sponsored health insurance.', ''],

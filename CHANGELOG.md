@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **New filters**: no degree needed, will train, nights, weekends, hiring right away, and applications that take 5 minutes or less. Each shows only jobs whose posting says so, with how many there are. You can type them too: "night shift warehouse", "paid training".
+- **Remote jobs you can do from your state**: pick your state and remote jobs that are only for people elsewhere leave the list.
+- **Hide companies you don't like**: type a name under "More filters", or use the button on a company's page. Show them again any time.
+- **A shorter filter list**: the filters used most come first, and the rest are folded under "More filters".
 - **Much faster on a phone**: opening the site on an iPhone, iPad or Android phone downloads about 1 MB instead of 10. You see the newest jobs first; the older ones load when you search, filter or tap "Show all".
 - **Add ApplyPilot to your home screen**: short steps for iPhone and Android, and one button where the phone allows it. Find it at the bottom of any page.
 - **Pages for popular searches**: warehouse, retail, customer service, data entry, driving, cleaning, nursing, night shift, remote with no experience and about 50 more, many with their own cities. A page like "Warehouse jobs" also holds material handlers and forklift drivers.
