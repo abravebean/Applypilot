@@ -750,7 +750,7 @@ function moveLanguages(runs: Run[]): void {
 
 /** Letters after a name ("Maria Lopez RN", "Grace Kim, CNA"): a license, not a surname. After a comma more of them are plain. */
 const LETTERS = 'RN|BSN|MSN|LPN|LVN|CNA|CPA|PMP|MBA|EMT|DNP|FNP|LCSW|LMSW|Ph\\.?D\\.?|PharmD';
-const NAME_LETTERS = new RegExp(`^(.+?)(?:,? (?:${LETTERS})|, ?(?:${LETTERS}|M\\.?D\\.?|D\\.?O\\.?|MA|MS|MPH|MEd|M\\.Ed\\.?|JD|Esq\\.?|PE|CMA|CCMA|RMA|LMT|NP|PA-C|DDS|DVM|CDL|SHRM-CP|PHR|OTR/L|DPT|RDN|RD))$`);
+const NAME_LETTERS = new RegExp(`^(.+?)(?:,? (?:${LETTERS})|, ?(?:${LETTERS}|M\\.?D\\.?|D\\.?O\\.?|MA|MS|MPH|MEd|M\\.Ed\\.?|JD|Esq\\.?|PE|CMA|CCMA|RMA|LMT|NP|PA-C|DDS|DVM|CDL|MSW|LSW|BSW|LICSW|LPC|LMHC|LMFT|EIT|MBA|CFA|CISSP|RDH|CPhT|RRT|SPHR|SHRM-SCP|CSM|CAPM|CPM|SHRM-CP|PHR|OTR/L|DPT|RDN|RD))$`);
 function lettersOff(name: string): { name: string; letters: string } {
   let bare = name;
   for (let m = NAME_LETTERS.exec(bare); m && m[1]!.trim().includes(' '); m = NAME_LETTERS.exec(bare)) bare = m[1]!.trim();

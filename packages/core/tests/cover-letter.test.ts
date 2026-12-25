@@ -1,7 +1,8 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { parseResume, textLines } from '../src/onboard/parse-resume.ts';
-import { coverLetterFileName, saidTitle, writeCoverLetter } from '../src/tailoring/cover-letter.ts';
+import { coverLetterFileName, introduction, saidTitle, writeCoverLetter } from '../src/tailoring/cover-letter.ts';
+import { firstPerson, saidCompany } from '../src/tailoring/said.ts';
 import { renderCoverLetterPdf } from '../src/tailoring/resume-pdf.ts';
 import { toneFindings } from '../src/tailoring/tone.ts';
 import { fromMaster, resumeText } from '../src/tailoring/validator.ts';
@@ -39,65 +40,132 @@ describe('cover letter', () => {
     ['Remote', 'Remote'],
   ])('says "%s" as "%s"', (title, said) => expect(saidTitle(title)).toBe(said));
 
-  it('ends its first sentence once for "Acme, Inc."', () => {
-    expect(writeCoverLetter(resume, { company: 'Acme, Inc.', title: 'Nurse' }).body).toContain('role at Acme, Inc. From my resume:');
+  it.each([
+    ['1st Shift Forklift Operator', '', 'Forklift Operator'],
+    ['079 - Cashier', '', 'Cashier'],
+    ['Pizza Delivery Driver-6037', '', 'Pizza Delivery Driver'],
+    ['Mobile Phlebotomist, Birmingham, AL', '', 'Mobile Phlebotomist'],
+    ['Warehouse Associate, G1', '', 'Warehouse Associate'],
+    ['Server: 7AM–3PM or 11AM–7PM Shifts Available', '', 'Server'],
+    ['Lab Technician 2nd Shift', '', 'Lab Technician'],
+    ['Truck Driver - CDL Class A - Penske Logistics', 'Penske', 'Truck Driver - CDL Class A'],
+    ['Cook - Hilton Garden Inn, Morgantown', 'Hilton Garden Inn Morgantown', 'Cook'],
+    ['CNA - Certified Nursing Aide (Weekends)', '', 'CNA - Certified Nursing Aide'],
+    ['Chinese-to-English Editor', '', 'Chinese-to-English Editor'],
+    ['2027-28 High School Biology Teacher', '', '2027-28 High School Biology Teacher'],
+  ])('says "%s" at "%s" as "%s"', (title, company, said) => expect(saidTitle(title, company)).toBe(said));
+
+  it.each([
+    ['Acme, Inc.', 'Acme'],
+    ['Pandya Medical Center- Gainesville, GA', 'Pandya Medical Center'],
+    ['Moaddel Law Firm Careers Page', 'Moaddel Law Firm'],
+    ['Joe & the Juice / United States', 'Joe & the Juice'],
+    ['Allied Universal', 'Allied Universal'],
+    ['The Kroger Co.', 'The Kroger Co.'],
+  ])('calls "%s" "%s"', (company, said) => expect(saidCompany(company)).toBe(said));
+
+  it('ends its first sentence once for "The Kroger Co."', () => {
+    expect(writeCoverLetter(resume, { company: 'The Kroger Co.', title: 'Nurse' }).body).toContain('role at The Kroger Co. I am');
   });
+
+  const letterOf = (text: string, job: { company: string; title: string; description?: string }) => writeCoverLetter(fromMaster(parseResume(textLines(text)).master), job).body.split('\n\n');
 
   it('leads with lines that show what the posting asks for, not one from an unrelated job', () => {
     const description = 'Requirements\n- Telemetry experience\n- Epic charting\n- BLS';
-    const points = (l: { body: string }) => l.body.split('\n').filter((x) => x.startsWith('- '));
-    expect(points(letter).join()).toContain('Served 200 customers');
-    const asked = points(writeCoverLetter(resume, { company: 'Hope Health', title: 'ICU Nurse', description }));
-    expect(asked).toHaveLength(2);
-    expect(asked.join()).toContain('Epic');
-    expect(asked.join()).not.toContain('Served 200 customers');
+    const { body } = writeCoverLetter(resume, { company: 'Hope Health', title: 'ICU Nurse', description });
+    expect(body).toContain('I also charted in Epic');
+    expect(body).not.toContain('200 customers');
   });
 
-  const said = (text: string, job: { company: string; title: string; description?: string }) =>
-    writeCoverLetter(fromMaster(parseResume(textLines(text)).master), job).body.split('\n').filter((l) => l.startsWith('- '));
-
-  it('fills up from the job most like this one, not from an old one', () => {
+  it('tells of the job most like this one, newest first, not of an old one', () => {
     const text = `Sam Lee\nMesa, AZ | sam@example.com\nEXPERIENCE\nMaintenance Technician | Carolina Beverage | Mesa, AZ | 2020 - Present\n- Repair conveyors and fillers on 4 lines\n- Cut unplanned downtime 18% with a weekly plan\nApprentice Electrician | Piedmont Electric Co. | Mesa, AZ | 2017 - 2020\n- Bent conduit and pulled wire on commercial sites`;
-    expect(said(text, { company: 'Oak Homes', title: 'Maintenance Technician III', description: 'Requirements\n- HVAC certification\n- Boilers' })).toEqual([
-      '- Repair conveyors and fillers on 4 lines (Carolina Beverage)',
-      '- Cut unplanned downtime 18% with a weekly plan (Carolina Beverage)',
-    ]);
+    const [, points] = letterOf(text, { company: 'Oak Homes', title: 'Maintenance Technician III', description: 'Requirements\n- HVAC certification\n- Boilers' });
+    expect(points).toBe('My current role is Maintenance Technician at Carolina Beverage, where I cut unplanned downtime 18% with a weekly plan. Also from that job: Repair conveyors and fillers on 4 lines.');
   });
 
   it('a skills-first resume is told of by the points under its skills', () => {
     const text = `Rosa Jimenez\nEl Paso, TX | rosa@example.com\nRELEVANT SKILLS\nCustomer Service\n• Answered 60 calls a day for a utility company\nOffice Work\n• Kept paper files for 400 clients\nWORK HISTORY\nReceptionist, Hill Dental Clinic, El Paso, TX, 2009 – 2012\nEDUCATION\nGED, 2008`;
-    expect(said(text, { company: 'Oak Homes', title: 'Office Clerk' })).toEqual(['- Answered 60 calls a day for a utility company', '- Kept paper files for 400 clients']);
+    expect(letterOf(text, { company: 'Oak Homes', title: 'Office Clerk' })[1]).toBe('I answered 60 calls a day for a utility company. I also kept paper files for 400 clients.');
+  });
+
+  it('a student with a counter job is told of by what they built', () => {
+    const text = `Ana Diaz\nTempe, AZ | ana@example.com\nPROJECTS\nBus Tracker\n• Built a Flask app that shows live bus times for 3 routes\nEXPERIENCE\nBarista, Bean Cafe, Tempe, AZ, Aug 2024 - Present\n• Make drinks for 100+ customers a shift`;
+    expect(letterOf(text, { company: 'Oak Homes', title: 'Software Intern' }).join(' ')).toContain('In my project Bus Tracker, I built a Flask app that shows live bus times for 3 routes.');
+  });
+
+  it('names listed skills the posting asks for, as written, and never one still being learned', () => {
+    const text = `Kim Doe\nReno, NV | kim@example.com\nEXPERIENCE\nData Analyst, Oak Labs, Reno, NV, 2020 - Present\n- Built 12 dashboards in Tableau for the sales team\nSKILLS\nTableau, Excel (pivot tables), Python (learning), Snowflake`;
+    const { 1: points } = letterOf(text, { company: 'Fir', title: 'Data Analyst', description: 'Requirements\n- Tableau\n- Excel\n- Python\n- Snowflake' });
+    expect(points).toContain('My resume also lists Excel and Snowflake, which your posting asks for.');
+  });
+
+  it.each([
+    ['Line cook with 9 years in busy restaurants. ServSafe certified.', 'I am a line cook with 9 years in busy restaurants.'],
+    ['Registered Nurse with 7 years of experience in telemetry.', 'I am a Registered Nurse with 7 years of experience in telemetry.'],
+    ['IT professional with 8 years of support experience', 'I am an IT professional with 8 years of support experience.'],
+    ['CPA with 7 years in public accounting.', 'I am a CPA with 7 years in public accounting.'],
+    ['Spanish teacher with 4 years in middle schools.', 'I am a Spanish teacher with 4 years in middle schools.'],
+    ['Former high school teacher moving into customer success.', 'I am a former high school teacher moving into customer success.'],
+    ['Results-driven Account Executive with 6 years of sales.', ''],
+    ['Reliable professional with a proven track record of 5 years.', ''],
+    ['To obtain a position as a cashier with 2 years of growth.', ''],
+    ['Work as a cashier with 2 years at a busy store.', ''],
+    ['Seeking a warehouse job.', ''],
+    ['', ''],
+  ])('introduces "%s" as "%s"', (summary, said) => expect(introduction(summary)).toBe(said));
+
+  it.each([
+    ['Load and unload 20 trailers a shift', 'I load and unload 20 trailers a shift'],
+    ['Lead a team of 8 nurses', 'I lead a team of 8 nurses'],
+    ['Read blueprints for a crew of 4', 'I read blueprints for a crew of 4'],
+    ['Lead cook for the evening line', null],
+    ['Clean driving record since 2015', null],
+    ['Support for 40 users in two offices', null],
+    ['Test cases for the mobile app', null],
+    ['Order forms and invoices', null],
+    ['Help desk support for 200 staff', null],
+  ])('says "%s" as "%s"', (line, said) => expect(firstPerson(line)).toBe(said));
+
+  it('a word that is a thing as often is a verb among verbs, but never "Lead cook"', () => {
+    expect(firstPerson('Design pump housings in SolidWorks', true)).toBe('I design pump housings in SolidWorks');
+    expect(firstPerson('Lead cook on weekends', true)).toBeNull();
+  });
+
+  it('"Responsible for" and lines with no verb are still said as sentences', () => {
+    const text = (line: string) => `Al Ray\nReno, NV | al@example.com\nSUMMARY\nSecurity officer with 5 years on night patrol.\nEXPERIENCE\nSecurity Officer, Oak Guard Inc, Reno, NV, 2020 - Present\n- ${line}`;
+    const said = (line: string) => letterOf(text(line), { company: 'Fir', title: 'Guard' })[1];
+    expect(said('Responsible for patrolling a 12-story building')).toBe('At Oak Guard Inc, I am responsible for patrolling a 12-story building.');
+    expect(said('Monitoring 40 cameras and the alarm panel')).toBe('My work at Oak Guard Inc includes monitoring 40 cameras and the alarm panel.');
+    expect(said('Zero incidents in the last 3 years')).toBe('From my work at Oak Guard Inc: Zero incidents in the last 3 years.');
+  });
+
+  it('never says "I answer" of a job that has ended', () => {
+    const text = `Al Ray\nReno, NV | al@example.com\nEXPERIENCE\nReceptionist, Oak Clinic Inc, Reno, NV, 2015 - 2020\n- Answer 60 calls a day for four doctors`;
+    expect(letterOf(text, { company: 'Fir', title: 'Receptionist' }).join(' ')).toContain('My most recent role was Receptionist at Oak Clinic Inc.  From my work there: Answer 60 calls a day for four doctors.'.replace('  ', ' '));
   });
 
   it('uses only lines from the resume, plus the job title and company', () => {
-    const allowed = resumeText(resume);
-    const framing = [
-      /^Dear Hope Health Hiring Team,$/,
-      /^I am applying for the ICU Nurse role at Hope Health\. From my resume:$/,
-      /^My resume is attached\. Thank you for your time\.$/,
-      /^Sincerely,$/,
-    ];
-    for (const line of letter.text.split('\n').filter(Boolean)) {
-      if (framing.some((re) => re.test(line))) continue;
-      const core = line.replace(/^- /, '').replace(/ \([^()]+\)$/, '').split(' · ')[0]!;
-      expect(allowed, `"${line}" is not from the resume`).toContain(core);
-    }
+    const allowed = resumeText(resume).toLowerCase();
+    const said = letter.body.replace('I am applying for the ICU Nurse role at Hope Health.', '').replace('My resume is attached. Thank you for your time.', '');
+    const claims = said.split(/(?<=\.)\s+/).map((x) => x.trim().replace(/^At [^,]+, /, '').replace(/^I (?:also |am an? )?/, '').replace(/\.$/, '')).filter(Boolean);
+    expect(claims.length).toBeGreaterThan(1);
+    for (const claim of claims) expect(allowed, `"${claim}" is not from the resume`).toContain(claim.toLowerCase());
   });
 
-  it('short: at most two highlights, one per role first, each naming where it was done', () => {
-    const points = letter.body.split('\n').filter((l) => l.startsWith('- '));
-    expect(points).toEqual([
-      '- Cared for 4 ICU patients a shift on telemetry (Hope Hospital)',
-      '- Served 200 customers a day (Barista)', // no employer on file: the role names it, nothing is made up
+  it('short, and two lines from the job most like this one', () => {
+    expect(letter.body.split('\n\n')).toEqual([
+      'I am applying for the ICU Nurse role at Hope Health. I am a registered nurse with six years in intensive care and emergency departments.',
+      'At Hope Hospital, I cared for 4 ICU patients a shift on telemetry. I also charted in Epic for every patient and trained 5 new nurses on BLS.',
+      'My resume is attached. Thank you for your time.',
     ]);
-    expect(letter.text.split(/\s+/).length).toBeLessThan(70);
+    expect(letter.text.split(/\s+/).length).toBeLessThan(90);
   });
 
-  it('a fuller line goes before one of three or four words, and a role with only short lines keeps its first', () => {
-    const [nurse, barista] = resume.experience;
-    const role = (r: typeof nurse, texts: string[]) => ({ ...r!, bullets: texts.map((text, i) => ({ ...r!.bullets[0]!, id: `x${i}`, text })) });
-    const made = writeCoverLetter({ ...resume, experience: [role(nurse, ['Chart in Epic', 'Triage 40 patients a shift', 'Train 10 new nurses a year']), role(barista, ['Loaded trucks', 'Made coffee'])] }, { company: 'Hope Health', title: 'Nurse' });
-    expect(made.body.split('\n').filter((l) => l.startsWith('- '))).toEqual(['- Triage 40 patients a shift (Hope Hospital)', '- Loaded trucks (Barista)']);
+  it('a fuller line goes before one of three or four words', () => {
+    const [nurse] = resume.experience;
+    const bullets = ['Chart in Epic', 'Triage 40 patients a shift', 'Train 10 new nurses a year'].map((text, i) => ({ ...nurse!.bullets[0]!, id: `x${i}`, text }));
+    const made = writeCoverLetter({ ...resume, experience: [{ ...nurse!, bullets }] }, { company: 'Hope Health', title: 'Nurse' });
+    expect(made.body).toContain('I triage 40 patients a shift. I also train 10 new nurses a year.');
   });
 
   it('signs with the resume’s own name and contact details; the body has no greeting or sign-off', () => {
@@ -107,7 +175,7 @@ describe('cover letter', () => {
 
   it('with no bullets, it leaves out the highlights instead of making some up', () => {
     const bare = writeCoverLetter({ ...resume, experience: resume.experience.map((e) => ({ ...e, bullets: [] })), projects: [] }, { company: 'A', title: 'B' });
-    expect(bare.body).not.toContain('Highlights');
+    expect(bare.body).not.toMatch(/From my|At /);
   });
 
   it('its own wording passes the tone check', () => {

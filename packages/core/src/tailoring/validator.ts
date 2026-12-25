@@ -102,9 +102,9 @@ export function validateResume(r: TailoredResume, master: MasterResume, rules: R
     if (r.contact[key] !== mc[key]) add('contact_mismatch', `${key}: "${String(r.contact[key])}"`);
   }
 
-  // summary: must be an approved master summary, verbatim
+  // summary: an approved master summary, verbatim, or none (an objective written for another job is left off)
   const summary = master.summaries.find((s) => s.id === r.summary.id);
-  if (!summary || !summary.approved || summary.text !== r.summary.text) {
+  if (!summary || !summary.approved || (r.summary.text !== '' && summary.text !== r.summary.text)) {
     add('untraceable_summary', r.summary.text.slice(0, 80));
   }
 

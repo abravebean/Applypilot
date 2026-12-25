@@ -19,14 +19,19 @@ export const MAX_BULLETS_PER_ROLE = 5; // same as the bot
 
 /** A page with room to spare may show this many bullets under one job. */
 const MAX_BULLETS_FILLED = 10;
-/** Under a job that shows fewer lines than this, first words may repeat freely: a thin job looks worse. */
+/** Under a job that shows fewer lines than this, first words may repeat freely from the start: a thin job looks worse. */
 const THIN_ROLE = 3;
 /** What a line loses for each job newer than its own. */
 const OLDER = 0.2;
 /** Lines that don't fit before the page counts as full (a shorter one may still fit after a long one didn't). */
 const MISSES = 3;
 
-export type Render = (r: TailoredResume, opts?: { tight?: boolean }) => Promise<{ pdf: Uint8Array; pages: number }>;
+/** `tight`: smaller and closer, to fit a page. `roomy`: larger, when the whole resume leaves much of a page empty. */
+export interface PageStyle {
+  tight?: boolean;
+  roomy?: boolean;
+}
+export type Render = (r: TailoredResume, opts?: PageStyle) => Promise<{ pdf: Uint8Array; pages: number }>;
 
 export interface FitResult {
   ok: boolean;
@@ -94,11 +99,20 @@ export async function tailorForJob(
   if (best.pages > limit && limit === 1) best = await fitTo((limit = 2));
   if (best.pages <= limit) {
     let misses = 0;
-    const tried = new Set<string>();
-    for (let next; misses < MISSES && (next = nextLine(master, best.page, relevance, tried)); ) {
-      const r = await render(next, { tight: best.tight });
-      if (r.pages <= limit) best = { ...best, page: next, ...r };
-      else misses++;
+    // First the lines that open with a new word; then, with room still left, the others: four lines that start with
+    // "Responsible for" read better than an empty half page and a missing duty.
+    for (const anyLead of [false, true]) {
+      const tried = new Set<string>();
+      for (let next; misses < MISSES && (next = nextLine(master, best.page, relevance, tried, anyLead)); ) {
+        const r = await render(next, { tight: best.tight });
+        if (r.pages <= limit) best = { ...best, page: next, ...r };
+        else misses++;
+      }
+    }
+    // Everything is on it and it still fits when set larger: a short resume then fills its page better.
+    if (!best.tight && !misses && best.pages === 1) {
+      const r = await render(best.page, { roomy: true });
+      if (r.pages === 1) best = { ...best, ...r };
     }
   }
   resume = best.page;
@@ -113,9 +127,9 @@ export async function tailorForJob(
 
 /**
  * The page with one more line on it: the most relevant one left out, in a job or project that still has a place for it.
- * `tried` remembers every line offered, so each is tried once. Null when none is left.
+ * `tried` remembers every line offered, so each is tried once; `anyLead` lets a first word open a third line. Null when none is left.
  */
-function nextLine(master: TailorConfig['master'], page: TailoredResume, relevance: ReadonlyMap<string, number>, tried: Set<string>): TailoredResume | null {
+function nextLine(master: TailorConfig['master'], page: TailoredResume, relevance: ReadonlyMap<string, number>, tried: Set<string>, anyLead: boolean): TailoredResume | null {
   let best: { key: string; owner: string; bullet: Bullet; worth: number } | null = null;
   const shown = new Map([...page.experience, ...page.projects].map((x) => [x.id, x.bullets]));
   for (const owner of [...master.experience, ...master.projects]) {
@@ -124,7 +138,7 @@ function nextLine(master: TailorConfig['master'], page: TailoredResume, relevanc
     const opens = (word: string) => on.filter((b) => leadWord(b.text) === word).length;
     for (const bullet of owner.bullets) {
       const key = `${owner.id}:${bullet.id}`;
-      if (tried.has(key) || on.some((b) => b.id === bullet.id) || (on.length >= THIN_ROLE && opens(leadWord(bullet.text)) >= MAX_SAME_LEAD)) continue;
+      if (tried.has(key) || on.some((b) => b.id === bullet.id) || (!anyLead && on.length >= THIN_ROLE && opens(leadWord(bullet.text)) >= MAX_SAME_LEAD)) continue;
       const worth = relevance.get(key) ?? 0;
       if (!best || worth > best.worth) best = { key, owner: owner.id, bullet, worth };
     }
