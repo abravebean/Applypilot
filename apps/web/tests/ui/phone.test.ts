@@ -112,6 +112,26 @@ describe('fill on a phone', () => {
     await clean();
   });
 
+  it('says so on a phone too old to run it', async () => {
+    const { page } = await open(browser, '', 'phone');
+    // Safari before iOS 16.4 can't read "(?<!…)" in a pattern, which the form rules use.
+    await page.addInitScript(() => {
+      const Real = RegExp;
+      const Old = function (p: string | RegExp, f?: string) {
+        if (/\(\?<[=!]/.test(String(p))) throw new SyntaxError('Invalid regular expression: invalid group specifier name');
+        return new Real(p, f);
+      };
+      Old.prototype = Real.prototype;
+      (window as unknown as { RegExp: unknown }).RegExp = Old;
+    });
+    await page.goto(`${base()}/phone/`);
+    await expect.poll(() => page.locator('.phone-old').evaluate((e) => getComputedStyle(e).visibility), { timeout: 10_000 }).toBe('visible');
+    expect(await page.locator('.phone-old').textContent()).toContain('too old');
+    expect(await page.locator('main').textContent()).toContain('iOS 16.4');
+    expect(await page.locator('#phone-form').count()).toBe(0);
+    await shot(page, 'old');
+  });
+
   it('fills the practice form and says it works', async () => {
     const { page, clean } = await open(browser, '', 'phone');
     await addResume(page);
