@@ -1199,12 +1199,12 @@ export function isHandsOn(title: string, text: string): boolean {
 
 /** Work tied to a school, a patient, a plant or a building, though its title says nothing of tools. */
 const PLACE_BOUND =
-  /\b(?:(?:elementary|middle|high)[- ]school\b[^,|]{0,20}\bteacher|(?:pre-?k|preschool|kindergarten|classroom|infant|toddler) (?:lead |assistant )?teacher|home health\w*|in[- ]home|(?:physical|occupational) therap(?:ist|y)(?: assistant)?|speech[- ]language pathologist|registered nurse|licensed (?:practical|vocational) nurse|lpn|lvn|cna|hha|patient care (?:associate|technician)|medical assistant|(?:in-)?plant manager|(?:restaurant|store|site|facilit(?:y|ies)) manager|facilit(?:y|ies) (?:engineer|maintenance \w+)|manufacturing engineer|safety coordinator|(?:roof|quality|home|building|construction|property) inspector|quality control manager|close protection|cdl|brand ambassador|videographer|ground operations|survey crew)\b/i;
+  /\b(?:(?:elementary|middle|high)[- ]school\b[^,|]{0,20}\bteacher|(?:pre-?k|preschool|kindergarten|classroom|infant|toddler) (?:lead |assistant )?teacher|home health\w*|in[- ]home|(?:physical|occupational) therap(?:ist|y)(?: assistant)?|speech[- ]language pathologist|registered nurse|licensed (?:practical|vocational) nurse|lpn|lvn|cna|hha|patient care (?:associate|technician)|medical assistant|(?:in-)?plant manager|(?:restaurant|store|site|facilit(?:y|ies)) manager|facilit(?:y|ies) (?:engineer|maintenance \w+)|manufacturing engineer|safety coordinator|(?:roof|quality|home|building|construction|property) inspector|quality control manager|close protection|cdl|brand ambassador|videographer|ground operations|survey crew|primary care physician|family (?:medicine|practice) physician|pediatrician|(?:associate |general )?dentist|optometrist|phlebotomist)\b/i;
 const NOT_BOUND = /\b(?:remote|virtual|tele\w*|online|wfh|triage|utilization|review\w*|cod(?:er|ing)|recruiter|consultant|consulting|software|supplier|case manager|informatics|educator|writer)\b/i;
 /** Any word at all of working from somewhere else. */
-const FROM_AFAR = /\bremote|\bhybrid\b|\bfrom home\b|\bvirtual|\btele(?!vision|scop)|\bhome[- ]?(?:based|office)|\banywhere\b|\bwfh\b|\bnationwide\b|\bdistributed (?:team|company|workforce)\b/i;
+const FROM_AFAR = /\bremote|\bhybrid\b|\bfrom home\b|\bvirtual|\btele(?!vision|scop)|\bhome[- ]?(?:based|office)|\banywhere\b|\bwfh\b|(?<!\b(?:patients|members|customers|clients|people|families|practices|clinics|offices|stores|schools|locations|communities) )\bnationwide\b|\bdistributed (?:team|company|workforce)\b/i;
 /** A text long enough to have said that a school nurse's job is done from home, and it doesn't. */
-const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && text.length >= 600 && !FROM_AFAR.test(text);
+export const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && text.length >= 600 && !FROM_AFAR.test(text);
 
 /**
  * Painters, drivers and caregivers whose board ticked "remote" (or means "no fixed office"). Nobody paints from home, so

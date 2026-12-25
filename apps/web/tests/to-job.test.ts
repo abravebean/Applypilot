@@ -51,7 +51,16 @@ describe('reading postings for the build', () => {
     expect(job('Veterinarian - Dallas, TX', ['Dallas, TX'])).toEqual(['Veterinarian', 'Dallas, TX', 'Dallas, TX', 'TX']);
     expect(job('Veterinarian - Tulsa, OK', ['United States'])).toEqual(['Veterinarian', 'Tulsa, OK', 'Tulsa, OK', 'OK']);
     expect(job('Veterinarian - Tulsa, OK', ['Texas'])[1]).toBe('Texas'); // the two disagree: the board's own field stands
-    expect(job('Account Executive - Tulsa, OK', ['United States'], 'remote')[0]).toBe('Account Executive - Tulsa, OK');
+    // A remote job whose title names one town is done from a home there: "Remote (United States)" sent people everywhere to it.
+    expect(job('Account Executive - Tulsa, OK', ['United States'], 'remote')).toEqual(['Account Executive', 'Tulsa, OK', 'Tulsa, OK', 'OK']);
+    expect(job('Rep (Asheville, NC/Greenville, SC)', ['Remote (United States)'], 'remote').slice(2)).toEqual(['Asheville, NC', 'NC,SC']);
+    expect(job('Sales Specialist - Chicago, IL', ['Illinois'], 'remote')[1]).toBe('Chicago, IL');
+    expect(job('Account Executive - Tulsa, OK', ['Texas'], 'remote')[1]).toBe('Texas');
+    expect(job('Event Specialist (Nashville, TN preferred)', ['United States'], 'remote')[2]).toBe('');
+    const doctor = toJob({ ...raw(1), title: 'Primary Care Physician: Ownership Opportunity in Reno, NV', locations: ['United States - Remote'], workplace: 'remote', description: `${'You see your patients in your own practice. '.repeat(20)}We care for 425,000 patients nationwide.` } as IndexedJob, '2026-12-20');
+    expect([doctor.workplace, doctor.location]).toEqual(['onsite', 'Reno, NV']);
+    expect(job('Store Manager - Toledo, OH Store', ['Ohio'])[1]).toBe('Toledo, OH');
+    expect(job('Store Manager - Toledo, OH Store', ['Texas'])[1]).toBe('Texas');
     expect(job('Veterinarian - Dallas, TX', ['Dallas, TX', 'Austin, TX'])[0]).toBe('Veterinarian - Dallas, TX');
     expect(job('Now Hiring in Tulsa, OK: Technician, We Train You', ['All of New York State'])[1]).toBe('Tulsa, OK');
   });

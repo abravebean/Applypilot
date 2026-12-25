@@ -366,6 +366,32 @@ export function cityInTitle(title: string): string {
   return '';
 }
 
+const TOWN_ANYWHERE = /(?<![\p{L}-])(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){0,3})(,)? ?([A-Z]{2})(?!\p{L}|['’]\p{L}|\/\p{Lu}{2}\b)/gu;
+/** "Washington DC", "Frederick MD": without the comma, letters that are a license or a word more often than a state don't count. */
+const UNSURE_CODE = /^(?:MD|PA|IN|OR|ME|OK|HI|LA|CO|DE|MA|MS|MT|AL|ID|CT)$/;
+const BEFORE_TOWN = /(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})(?:\/|,? (?:&|and) )$/u;
+const AND_BEFORE = /(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})(?:\/|,? (?:&|and) |, )$/u;
+/** Every town a title names with its state, "Store Manager - Toledo, OH Store", "Rep (Asheville, NC/Greenville, SC)". */
+export function townsInTitle(title: string): string[] {
+  const towns = new Set<string>();
+  for (const m of title.matchAll(TOWN_ANYWHERE)) {
+    const [said, name, comma, state] = m;
+    if (!CODE.has(state!.toLowerCase()) || !said.includes(' ') || (!comma && UNSURE_CODE.test(state!)) || /^ (?:is )?preferred|^\)? or [^|–-]{0,20}\bremote\b/i.test(title.slice(m.index + said.length))) continue;
+    const words = name!.split(' ');
+    const town = words.map((_, i) => words.slice(i).join(' ')).find((w) => known(w, state!) && !NOT_CITY.test(w));
+    if (!town) continue;
+    // "Cincinnati/Dayton, OH", "Great Neck, East Meadow and Baldwin, NY"
+    const list = [town];
+    for (let before = title.slice(0, m.index + name!.length - town.length), at = BEFORE_TOWN.exec(before); at; at = AND_BEFORE.exec(before)) {
+      if (!known(at[1]!, state!) || NOT_CITY.test(at[1]!)) break;
+      list.unshift(at[1]!);
+      before = before.slice(0, at.index);
+    }
+    for (const t of list) towns.add(spelled(t, state!));
+  }
+  return [...towns];
+}
+
 /** "Pastry Cook - The Langham, Chicago" under "United States": a city at the end that is in one state only, and is nothing else. */
 const CITY_LAST = /(?:\s[-–—|]\s*|,\s+|\()(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})\)?$/u;
 export function cityAlone(title: string): string {
