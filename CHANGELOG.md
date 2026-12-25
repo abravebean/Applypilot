@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **More jobs say full-time, part-time or temporary**: about 3,900 postings give their hours only in a sentence ("As a part-time Brand Ambassador, you…", "the range for this full-time position"), and 1,900 say in one that the job ends ("This is a seasonal position"). Both now carry the label, so the job type filter finds them.
 - **Jobs on a system that is offline wait until it is back**: Gem, which many startups hire through, took itself offline on December 24 after a security incident, and every Apply button on its jobs opened an error page. Before each build the site now asks a few boards of each job system. When none of them answers, that system's jobs leave the lists, their own pages and My jobs say why, and they come back by themselves.
 - **The town in the title is the job's town**: about 540 jobs were listed as "Ohio", "United States" or "Remote (United States)" though their title names the town ("Store Manager - Toledo, OH Store", "Territory Manager - Tacoma, WA"). They now show that town and turn up in searches near it, and doctors' and nurses' jobs at a clinic are no longer called remote.
 - **Heads of accounting, law and kitchens are leaders**: about 550 jobs called Controller, General Counsel, CFO, President or Executive Chef were listed as mid level or senior, and 230 plain "Technician" jobs (car shops, crane and waste services) stood under engineering. They are now under lead / manager and trades.
