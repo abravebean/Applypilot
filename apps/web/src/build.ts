@@ -33,6 +33,7 @@ import { oneRole } from './one-role.ts';
 import { homeStates } from './home-state.ts';
 import { withWorkingLink } from '@applypilot/crawler/src/links.ts';
 import { workingUrl } from '@applypilot/core/discovery/working-url.ts';
+import { packText } from './pack-text.ts';
 import { oneSpelling } from './one-spelling.ts';
 import { ownWords } from './own-words.ts';
 import { loadLines, readerHash, saveLines } from './read-before.ts';
@@ -237,7 +238,7 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const typical = typicalOf(job);
   // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
-  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: j.description, url: j.url, ...(form ? { form } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl'), url: j.url, ...(form ? { form } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
 {
@@ -267,6 +268,7 @@ let own = 0;
 const wantOwn = indexed
   .filter((j) => jobOf.get(j.id)!.country !== 'intl' && (OLD_EXTENSION_FILLS.has(j.ats) || isNewest(jobOf.get(j.id)!, today, newest)))
   .sort((a, b) => jobOf.get(b.id)!.posted.localeCompare(jobOf.get(a.id)!.posted));
+if (packBytes > JOB_FILES_LIMIT) console.log(`::warning::The job files take ${Math.round(packBytes / 1e6)} MB, over the ${JOB_FILES_LIMIT / 1e6} MB kept for them: GitHub Pages may refuse the site. Shorten the texts (pack-text.ts).`);
 for (const j of wantOwn) {
   const text = jobFile(j, plainPay);
   if (packBytes + (ownBytes + text.length) / UPLOAD_SHRINKS > JOB_FILES_LIMIT) break;
