@@ -155,7 +155,7 @@ describe('a sentence in the search box', () => {
 
 /** The fixture's list with forty part-time warehouse jobs in Reno, a few of which say so in the title. */
 async function withPartTime(page: Page) {
-  await page.route('**/data/list.json', async (r) => {
+  await page.route('**/data/list.js?*', async (r) => {
     const file = await (await r.fetch()).json();
     const jobs = decodeIndex(file);
     const wh = jobs.find((j) => j.title === 'Warehouse Associate')!;

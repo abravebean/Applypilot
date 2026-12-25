@@ -158,10 +158,17 @@ mkdirSync(join(out, 'd'), { recursive: true });
 const usIndex = encodeIndex(jobs.filter((j) => j.country !== 'intl').map(plainPay), today);
 writeFileSync(join(out, 'data', 'index.json'), JSON.stringify(usIndex)); // read by Auto-Apply-Bot
 // The same jobs, smaller, for the site's pages: the newest, then the rest.
-for (const [i, file] of LIST_FILES.entries()) writeFileSync(join(out, file), JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
-cpSync(join(here, '../data/us-zips.json'), join(out, 'data', 'zips.json')); // read when someone types a ZIP code
-cpSync(join(here, '../data/us-cities.json'), join(out, 'data', 'cities.json')); // read when someone asks for a distance around a city
-writeFileSync(join(out, 'data', 'index-intl.json'), JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
+const dataHash = createHash('sha256');
+const writeData = (file: string, text: string | Buffer) => {
+  dataHash.update(text);
+  writeFileSync(join(out, file), text);
+};
+for (const [i, file] of LIST_FILES.entries()) writeData(file, JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
+writeData('data/zips.js', readFileSync(join(here, '../data/us-zips.json'))); // read when someone types a ZIP code
+writeData('data/cities.js', readFileSync(join(here, '../data/us-cities.json'))); // read when someone asks for a distance around a city
+writeData('data/index-intl.js', JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
+/** This data's version, on every page and in each data file's address (`dataUrl`). */
+const DATA_V = dataHash.digest('hex').slice(0, 12);
 writeFileSync(
   join(out, 'data', 'stats.json'),
   // `build` lets the post-deploy check wait until Pages serves this build's files.
@@ -246,19 +253,21 @@ const modelDir = join(here, '../.model');
 let labModel: ModelCard | null = null;
 if (existsSync(join(modelDir, 'model.json'))) {
   const sha256: Record<string, string> = {};
+  // Cloudflare keeps copies of .bin files, not of .onnx or .wasm (see `dataUrl`): the big ones end in .bin.
+  const served = (f: string) => (/\.(onnx|wasm)$/.test(f) ? `${f}.bin` : f);
   const put = (from: string, to: string) => {
     mkdirSync(dirname(join(out, to)), { recursive: true });
     cpSync(from, join(out, to));
     sha256[to] = createHash('sha256').update(readFileSync(from)).digest('hex');
   };
-  for (const f of ['minilm-int8.onnx', 'vocab.txt']) put(join(modelDir, f), `models/minilm/${f}`);
+  for (const f of ['minilm-int8.onnx', 'vocab.txt']) put(join(modelDir, f), `models/minilm/${served(f)}`);
   // The model file must be the one pinned in the repository (fetch-model.py is deterministic), or no model ships.
-  if (sha256['models/minilm/minilm-int8.onnx'] !== MINILM_INT8_SHA256) throw new Error(`apps/web/.model/minilm-int8.onnx is not the pinned model (${sha256['models/minilm/minilm-int8.onnx']})`);
+  if (sha256['models/minilm/minilm-int8.onnx.bin'] !== MINILM_INT8_SHA256) throw new Error(`apps/web/.model/minilm-int8.onnx is not the pinned model (${sha256['models/minilm/minilm-int8.onnx.bin']})`);
   if (sha256['models/minilm/vocab.txt'] !== MINILM_VOCAB_SHA256) throw new Error(`apps/web/.model/vocab.txt is not the pinned vocabulary (${sha256['models/minilm/vocab.txt']})`);
   const ortDist = dirname(createRequire(import.meta.url).resolve('onnxruntime-web'));
   let runtimeBytes = 0;
   for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
-    put(join(ortDist, f), `ort/${f}`);
+    put(join(ortDist, f), `ort/${served(f)}`);
     runtimeBytes += statSync(join(ortDist, f)).size;
   }
   const meta = JSON.parse(readFileSync(join(modelDir, 'model.json'), 'utf8')) as { name: string; license: string; source: string; bytes: number; worstCosineVsFp32: number };
@@ -273,7 +282,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
     const PART = 48 * 1024 * 1024;
     mkdirSync(join(out, 'models/nli'), { recursive: true });
     for (let at = 0, k = 0; at < whole.length; at += PART, k++) {
-      const to = `models/nli/model-int8.onnx.${k}`;
+      const to = `models/nli/model-int8.${k}.bin`;
       const chunk = whole.subarray(at, Math.min(whole.length, at + PART));
       writeFileSync(join(out, to), chunk);
       sha256[to] = createHash('sha256').update(chunk).digest('hex');
@@ -334,14 +343,14 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
 /** The home page asks for its list before any script arrives (read by `askedEarly`). A preload link made Safari download it twice. */
-const ASK_LIST = `(function(u){var a=fetch(u);a.catch(function(){});window.askedEarly={url:u,answer:a}})(${JSON.stringify(`${BASE}data/list.json`)})`;
+const ASK_LIST = `(function(u){var a=fetch(u);a.catch(function(){});window.askedEarly={url:u,answer:a}})(${JSON.stringify(`${BASE}data/list.js?v=${DATA_V}`)})`;
 
 function page(opts: { title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es'; bodyClass?: string }): string {
   // Google's sign-in origins are allowed only on the page that offers it, and only when it's configured.
   const g = opts.google && GOOGLE_CLIENT_ID;
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
-<html lang="${opts.lang ?? 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${opts.lang ?? 'en'}" data-v="${DATA_V}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${opts.path === '/' ? ` 'sha256-${createHash('sha256').update(ASK_LIST).digest('base64')}'` : ''}${g ? ' https://accounts.google.com/gsi/client' : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
@@ -678,7 +687,7 @@ for (const [name, n] of usCount) companiesHere.set(name, n);
 const companyRows = [...companiesHere.entries()]
   .sort((a, b) => Number(usCount.has(b[0])) - Number(usCount.has(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
   .map(([name, n]): readonly [name: string, jobs: number, abroad?: 1] => (usCount.has(name) ? [name, n] : [name, n, 1]));
-writeFileSync(join(out, 'data', 'companies.json'), JSON.stringify(companyRows));
+writeFileSync(join(out, 'data', 'companies.js'), JSON.stringify(companyRows));
 write(
   'companies',
   page({

@@ -47,6 +47,8 @@ import {
   type Filters,
   type IndexFile,
   type Job,
+  dataUrl,
+  fetchAgain,
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
@@ -408,7 +410,7 @@ function renderRows() {
 let cities: ReturnType<typeof readCities> | null = null;
 let citiesDue: Promise<boolean> | null = null;
 function readCitiesOnce(): Promise<boolean> {
-  citiesDue ??= fetch(`${base}data/cities.json`)
+  citiesDue ??= fetchAgain(dataUrl(base, 'data/cities.js'))
     .then(async (r) => {
       if (!r.ok) throw new Error(String(r.status));
       cities = readCities((await r.json()) as CityFile);
@@ -1132,7 +1134,7 @@ async function addOlder() {
   olderNote = '<span class="older-note"> so far, loading older ones…</span>';
   olderComing = true;
   apply(false);
-  const more = await readList(base, 'data/list-older.json')
+  const more = await readList(base, 'data/list-older.js')
     .then(decodeInSteps)
     .catch(() => null);
   olderNote = more ? '' : REFRESH_NOTE;
@@ -1163,9 +1165,9 @@ async function load() {
   // Anyone who arrives with a search, a page number or a resume gets the whole list, so counts are never short.
   const later = savesData(navigator as DeviceHints) && isDefault() && !resumed && !startNear && !startPage && !profile;
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
-  const older = later ? Promise.resolve(null) : readList(base, 'data/list-older.json', { priority: 'low' }).catch(() => null);
+  const older = later ? Promise.resolve(null) : readList(base, 'data/list-older.js', { priority: 'low' }).catch(() => null);
   try {
-    const newest = await decodeInSteps(await readList(base, 'data/list.json', {}, askedEarly));
+    const newest = await decodeInSteps(await readList(base, 'data/list.js', {}, askedEarly));
     jobs = newest;
     if (f.region === 'any') await loadIntl();
     if ((f.within && f.places.length) || getSearches().some((s) => /[?&]within=/.test(s.query))) await readCitiesOnce();
@@ -1254,7 +1256,7 @@ const notFound = (text: string) => `We couldn’t find “${text}”. Try a city
 let zips: Promise<CityFile> | null = null;
 async function zipCity(text: string): Promise<string | null> {
   try {
-    zips ??= fetch(`${base}data/zips.json`).then((r) => (r.ok ? (r.json() as Promise<CityFile>) : Promise.reject(new Error(String(r.status)))));
+    zips ??= fetchAgain(dataUrl(base, 'data/zips.js')).then((r) => (r.ok ? (r.json() as Promise<CityFile>) : Promise.reject(new Error(String(r.status)))));
     const at = cityOfZip(await zips, zipIn(text)!.zip);
     if (!at) return null;
     // Spelled as the listings do ("St. Louis"), when they name it.
@@ -1431,7 +1433,7 @@ regionEl.addEventListener('change', async () => {
 /** Jobs only outside the US: a separate file, fetched the first time "Everywhere" is picked. */
 let intl: Promise<void> | null = null;
 function loadIntl(): Promise<void> {
-  intl ??= fetch(`${base}data/index-intl.json`)
+  intl ??= fetchAgain(dataUrl(base, 'data/index-intl.js'))
     .then((r) => (r.ok ? (r.json() as Promise<IndexFile>) : null))
     .then(async (file) => {
       if (file) {

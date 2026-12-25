@@ -39,7 +39,7 @@ beforeAll(async () => {
     if (path.endsWith('/')) path += 'index.html';
     asked.push(req.url!);
     try {
-      if (offline && path === '/data/companies.json') throw new Error('offline');
+      if (offline && path === '/data/companies.js') throw new Error('offline');
       res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(await readFile(join(out, path)));
     } catch {
       res.writeHead(404).end('not found');
@@ -67,7 +67,7 @@ describe('the companies page', () => {
     await expect.poll(() => rows.count()).toBe(1);
     expect(await rows.first().textContent()).toContain('Zoë & Macy’s');
     expect(await page.locator('#cq-said').textContent()).toBe('1 company');
-    expect(asked.filter((u) => !u.includes('/data/companies.json'))).toEqual([]);
+    expect(asked.filter((u) => !u.includes('/data/companies.js'))).toEqual([]);
     await page.fill('#cq', 'shop 4');
     await expect.poll(() => rows.count()).toBe(30); // 400 to 429
     await page.fill('#cq', 'nobody at all');
