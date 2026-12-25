@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Room for more jobs**: the site was within 5% of the largest size its host has taken. Equal-opportunity notices, which no page shows, and the end of long postings abroad now stay out of the job files (87 MB of 733).
 - **Company names no longer read as job titles**: in some PDF resumes, a job title was glued onto the last bullet of the job above, so the company took its place. If your list of titles shows a company, add your resume again.
 - **Apply links that open the job**: every Apply link of some employers led to a "not found" page (all 177 jobs at Saronic, all 62 at Form Energy). One job per employer is now opened each week, and where the link is dead you are led to the company's form that works. Jobs on a company's own site also get a second link straight to the form, because about 1 in 10 of those pages show a list of jobs instead of the one you picked.
 - **One spelling per town**: "Saint Louis", "St Louis" and "St. Louis" were three towns in the list, and "HOUSTON" and "Houston" two. Now they are one, on about 10,000 jobs.
