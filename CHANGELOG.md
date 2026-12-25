@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.
 - **Fill learns Oracle applications**: it picks from Oracle's lists and Yes/No buttons, and opens a job or school from your resume at a time. You press Save on each, and Fill adds the next. Tried on practice forms so far.
 - **Employers under their own names**: about 520 names are written the way the employer writes them ("MAPEI", "City of Atlanta", "Willow Health" instead of "Willowhealth.com"), and boards named for a holding company show the business you'd recognize (Rowan, Lion's Choice, Zankou Chicken, International Paper).
