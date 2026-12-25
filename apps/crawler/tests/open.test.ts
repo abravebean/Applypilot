@@ -338,6 +338,8 @@ describe('leftovers', () => {
     expect(saysNotOpen('Lab Tech', 'Please use the side door for interviews only. We test water for training purposes and label it for internal use only.')).toBe(false);
     expect(saysNotOpen('Acme America Positions', 'For open positions in the United States, please visit the Acme USA careers page.')).toBe(true);
     expect(staffOnly('OH ISR Pivots', 'HRE / FM Pivots to ISR')).toBe(true);
+    for (const t of ['Electrical Engineer - Former Intern', 'Electrical Engineer Intern - Returning to Lakeside Works', 'Analyst (Returning Interns Only)']) expect(staffOnly(t, ''), t).toBe(true);
+    for (const t of ['Electrical Engineer Intern', 'Coordinator, Former Foster Youth', 'Career Coach - Returning Veterans']) expect(staffOnly(t, ''), t).toBe(false);
   });
   it('a job that began half a year ago or more', () => {
     const day = '2026-12-24';

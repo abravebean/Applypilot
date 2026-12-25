@@ -110,6 +110,13 @@ function withoutBonus(t: string): string {
   // "& Lodging Stipend", "; Relocation", "Based on Years": more about the offer.
   return !after || /^(?:[;&+/]|(?:or|upon|based)\b)/i.test(after) ? before.replace(/[\s;,]+$/, '') : `${before} - ${after}`;
 }
+/** "Ultrasound Tech I Full Time I Weekends": a capital I drawn as a line, twice or before a city and its state; one alone is a grade. */
+export const drawnLines = (t: string): string =>
+  (t.match(/(?<=\S) I (?=[\p{Lu}\d])/gu)?.length ?? 0) >= 2 && !/\bI I\b|\bI(?:,| or| &| and|\/) ?II\b/.test(t) ? t.replace(/(?<=\S) I (?=[\p{Lu}\d])/gu, ' | ') : t;
+/** "Beauty Advisor - Beauty Advisor, Herald Square": the same words twice in a row. Two grades ("Engineer / Engineer II") stay. */
+const SAID_TWICE = /^((?:\p{L}[\p{L}'’.&]*[ -]){1,5}\p{L}[\p{L}'’.&]*)\s*[-–—,]?\s*(?=\1(?![\p{L}\d]))/u;
+/** "(2 positions)", "| Multiple Positions Open", " 2 openings". */
+const HOW_MANY = /(?<!\/)\s*[-–—|:,(]*\s*(?:\b\d{1,2}|\bmultiple|\bseveral|\btwo|\bthree)\s+(?:open(?:ing)?\s+)?(?:positions?|openings?|vacanc(?:y|ies))(?:\s+(?:available|open))?\s*\)?\s*$/i;
 /** Typed without one capital: "cook", "school van driver". */
 const NO_CAPITALS = /^(?=.*[a-z]{4})[^\p{Lu}\d]+$/u;
 const withoutCodes = (t: string) =>
@@ -140,7 +147,7 @@ export function tidyTitle(raw: string): string {
   // "Michigan: Forklift Operator MI-->3rd Shift", "Sales Manager_Austin, TX", "Swim Instructor - Palm Harbor^"
   let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^copy of\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
   // "02671100-315-15011-Floral Designer-RMPPTX-WP"
-  t = withoutCodes(t.replace(/^\d{6,9}-\d{2,4}-\d{4,6}-(\p{Lu}.+?)-[A-Z\d]{4,8}-[A-Z]{2}$/u, '$1'));
+  t = withoutCodes(drawnLines(t).replace(/^\d{6,9}-\d{2,4}-\d{4,6}-(\p{Lu}.+?)-[A-Z\d]{4,8}-[A-Z]{2}$/u, '$1'));
   if (DOTTED.test(t)) t = t.replace(DOTTED, '').replace(/(?<=\p{L})\.(?=\p{Lu})/gu, ' - ');
   const chain = CHAIN_STORE.exec(t);
   if (chain) t = `${chain[1]!.replace(/\bMGR\b/, 'MANAGER').replace(/\bASST\b/, 'ASSISTANT')}${chain[2] ? ` - ${chain[2] === 'PT' ? 'PART TIME' : 'FULL TIME'}` : ''}${chain[3] ? `, ${chain[3]}+` : ''}`;
@@ -153,7 +160,7 @@ export function tidyTitle(raw: string): string {
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
   t = trim(t.replace(OWN_LAST, '').replace(STORE_LAST, '').replace(HASH, '').replace(GLUED, '').replace(BARE_LAST, ''));
-  t = trim(trim(withoutBonus(trim(withoutAds(t)))).replace(OWN_LAST, ''));
+  t = trim(trim(withoutBonus(trim(withoutAds(t)))).replace(OWN_LAST, '').replace(HOW_MANY, '')).replace(SAID_TWICE, '');
   t = calmCaps(t.replace(LOPSIDED, ' - ').replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // "(01/19/2027 - 05/26/2027)" with its end date tidied away, "… Lakes Circle (", "High-Performance Team | Relocation or Sign-On Bonus"
   t = trim(t.replace(/\s*\((?:\s*\d{1,2}\/\d{1,2}\/\d{2,4})?\s*$/, '').replace(/\s*[|–—-]\s*relocation (?:or|and|&|\+)\s*$/i, '').replace(/[!\s]*\$\d[\d,.]*k?\s+sob\W*$/i, ''));

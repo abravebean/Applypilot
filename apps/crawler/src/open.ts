@@ -46,6 +46,8 @@ const NOT_NOW = [
 /** "(INTERNAL APPLICANTS ONLY)", "Internal Job Posting: ...", "NOC Admin - internal hire only": for people who work there already. */
 const STAFF_TITLE =
   /^\W*internal (?:hires?|candidates?|posting)\s*[-–—:]|\binternal\b[^()|]{0,25}\bonly\b|\binternal (?:applicants?|candidates?|employees?|hires?|staff|transfers?)\s*[)\]*]|\binternal (?:job |interest )?(?:posting|opening|opportunity|position application)\b|\binternal (?:employee applying|referral program)\b|\bdepartment transfer request\b|\b(?:current|existing|returning) (?:employees?|staff)(?: members)? only\b|^returning (?:\w+ ){0,4}(?:staff|employees?)\b|\breturning staff application\b/i;
+/** "Electrical Engineer - Former Intern", "Intern - Returning to Davenport Works": for people who were there before. */
+const FORMER_INTERNS = /[-–—(,|]\s*(?:(?:former|past|previous|returning) interns?(?: only)?|returning to\b[^()]*)\)?\s*$/i;
 const ENDS_INTERNAL = /[-–—(]\s*internal\s*\)?\s*$/i;
 /** "Account Manager - Internal" works on the inside, and anyone may apply. */
 const WORKS_INSIDE = /\b(?:sales|accounts?|wholesal\w*|recruit\w*|audit\w*|comm\w*|consult\w*|market\w*|support|engineer\w*|developer|design\w*|product|counsel|events?)\b/i;
@@ -56,7 +58,7 @@ const STAFF_TEXT = new RegExp(
 
 /** Only people who already work there can apply. */
 export function staffOnly(title: string, description: string): boolean {
-  if (STAFF_TITLE.test(title) || PIVOTS.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
+  if (STAFF_TITLE.test(title) || FORMER_INTERNS.test(title) || PIVOTS.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
   if (!/\b(?:current|internal|existing|returning|going out|please upload)\b/i.test(description)) return false;
   return STAFF_TEXT.test(plainOf(description));
 }

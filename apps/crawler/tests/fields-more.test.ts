@@ -588,3 +588,16 @@ it('a title written for someone new to the work is entry level, and one for a tr
   };
   for (const [level, titles] of Object.entries(cases)) for (const t of titles) expect([t, levelOf(t)]).toEqual([t, level]);
 });
+
+/** Seen while reading the results of everyday searches. */
+describe('categories found by reading searches', () => {
+  it.each([
+    ['Nanny/Family Assistant', 'education'], ['Part Time Nanny/Household Assistant', 'education'], ['Family Assistant', 'admin'],
+    ['Police Property & Evidence Technician', 'security'], ['Environmental Service Associate', 'trades'], ['Environmental Scientist', 'science'],
+    ['Assistant Team Leader Trainee, Bridge Inspection', 'engineering'], ['Gift Registry Consultant - Full Time', 'hospitality'],
+    ['Emotional Wellness Coach-(LCSW)', 'healthcare'], ['Franchise Business Coach', 'operations'], ['Driver Coach', 'trades'], ['Swim Coach', 'education'],
+    ['CNC Operator/Programmer', 'trades'], ['Staff Software Engineer, CNC Programming', 'software'], ['Robotic Welding Programmer', 'engineering'], ['PLC Programmer', 'engineering'], ['Landscape Business Developer', 'sales'],
+    ['Senior Mechanical Infrastructure Engineer', 'engineering'], ['Infrastructure Engineer', 'software'],
+    ['Landscaping Construction Project Manager', 'product'], ['Build Supervisor', 'trades'], ['Prefabrication Manager', 'trades'], ['Elder Associate', 'healthcare'],
+  ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
+});

@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Factory and building engineers are no longer under software**: about 100 "Engineering Manager", "Technical Lead" and CNC programmer jobs at plants, foundries and power companies are in the right category.
+- **Small fixes from reading 900 search results**: nannies are together, a surgeon is no longer "entry level", pay per visit isn't shown per hour, titles don't repeat themselves, and jobs open only to a company's former interns are out.
 - **1,500 more hair stylist and barber jobs on the way**: Sport Clips' site sends empty pages when it is read too fast, so 4 in 10 of its jobs were missing. It is now read at half the pace.
 - **Job descriptions read cleanly**: 2,000 jobs showed code such as "&middot;" and "&eacute;" instead of the sign, and others had rows of hashtags, long dashed lines, addresses of pictures or words run together.
 - **Titles without ads and odd marks**: signing bonuses, "--" and "//" are out of 190 more titles, and titles written all in small letters have capitals.

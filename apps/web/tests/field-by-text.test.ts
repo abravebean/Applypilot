@@ -4,6 +4,7 @@ import { fieldByText } from '../src/field-by-text.ts';
 const long = (text: string) => `${text}\n${'You will join a friendly team and grow with us. '.repeat(12)}`;
 const APP = long('Build our SaaS codebase in TypeScript, React and Python on AWS. Review pull requests and design APIs.');
 const PLANT = long('Mechanical design in SolidWorks, HVAC and piping for manufacturing plants. Some Python and AWS is a plus.');
+const FACTORY = long('Lead the tooling, machining and HVAC teams. Mechanical design in AutoCAD for our manufacturing plant.');
 const ADMIN = long('Run Active Directory, VMware, Microsoft 365, Cisco switches and firewalls. Keep backups and DNS healthy.');
 const LAWYERS = long('A personal injury law firm needs a case manager to help attorneys with litigation and demand letters.');
 const CLINIC = long('Help patients with treatment plans and discharge. Behavioral health and Medicaid experience needed.');
@@ -21,6 +22,11 @@ describe('titles that say too little are filed by their text', () => {
     ['Staff Engineer', 'engineering', PLANT, 'engineering'],
     ['Senior Mechanical Engineer', 'engineering', APP, 'engineering'],
     ['Systems Engineer', 'engineering', ADMIN, 'it'],
+    ['Engineering Manager', 'software', FACTORY, 'engineering'],
+    ['Member of Technical Staff', 'software', FACTORY, 'engineering'],
+    ['Engineering Manager', 'software', APP, 'software'],
+    ['Embedded Software Engineer', 'software', FACTORY, 'software'],
+    ['Firmware Engineering Manager', 'software', FACTORY, 'software'],
     ['Case Manager', 'healthcare', LAWYERS, 'legal'],
     ['Case Manager', 'healthcare', CLINIC, 'healthcare'],
     ['General Manager', 'operations', DINER, 'hospitality'],

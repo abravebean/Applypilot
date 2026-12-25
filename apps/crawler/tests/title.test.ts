@@ -4,6 +4,17 @@ import { tidyTitle, withoutPastYear } from '../src/title.ts';
 
 describe('tidy job titles', () => {
   it.each([
+    ['Ultrasound Tech I Full Time I Weekends', 'Ultrasound Tech | Full Time | Weekends'],
+    ['Plastic/Cosmetic Surgeon I Jacksonville, FL I Flexible Schedule', 'Plastic/Cosmetic Surgeon | Jacksonville, FL | Flexible Schedule'],
+    ['Maintenance Technician I Full Time', 'Maintenance Technician I Full Time'],
+    ['Electrician I or II, Grade I Days', 'Electrician I or II, Grade I Days'],
+    ['Beauty Advisor - Beauty Advisor, Herald Square - Part Time', 'Beauty Advisor, Herald Square - Part Time'],
+    ['Sports Digital Marketing Sports Digital Marketing Summer Intern', 'Sports Digital Marketing Summer Intern'],
+    ['Reliability Engineer / Reliability Engineer Associate', 'Reliability Engineer / Reliability Engineer Associate'],
+    ['Janitor : 2 Open Positions', 'Janitor'],
+    ['Direct Care Worker - Butler County | Multiple Positions Open', 'Direct Care Worker - Butler County'],
+    ['Custodian (multiple positions)', 'Custodian'],
+    ['Reliability Engineer (Associate - Senior Level/Multiple Positions)', 'Reliability Engineer (Associate - Senior Level/Multiple Positions)'],
     ['SQL Developer & Analyst (Remote Opportunity)', 'SQL Developer & Analyst (Remote)'],
     ['Oral Surgeon Opening', 'Oral Surgeon'],
     ['Medical Assistant Float (Seasonal Position)', 'Medical Assistant Float (Seasonal)'],
