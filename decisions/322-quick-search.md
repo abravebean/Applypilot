@@ -7,4 +7,5 @@ work the search doesn't need waits until after its results, and they come after 
 data the download starts at a tap on the search box, so typing hides part of it. Clearing a search took 3.9 s, now 0.1 s.
 
 Results are the same as before: 310 searches and orders compared gave the same jobs in the same order. A web worker was left
-out: every filter, count and row reads the jobs directly, and copying them between threads costs as much as it saves.
+out: every filter, count and row reads the jobs directly, so all of
+that would have to move or be copied between threads. Not measured.
