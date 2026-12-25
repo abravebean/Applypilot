@@ -30,20 +30,26 @@ async function makeBookmark(page: Page): Promise<string> {
   await page.waitForSelector('#phone-made:not([hidden])');
   return page.inputValue('#phone-code');
 }
+const fakeClipboard = (page: Page) =>
+  page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = t) } });
+  });
+const step = (page: Page) => page.locator('#phone-card h2').textContent();
+const shot = async (page: Page, name: string) => {
+  if (process.env.PHONE_SHOTS) await page.screenshot({ path: `${process.env.PHONE_SHOTS}/${name}.png` });
+};
 
 describe('fill on a phone', () => {
-  it('makes a bookmark from the resume and two answers, copies it, and fits a phone', async () => {
+  it('asks only what the resume can’t say, then shows one short step at a time', async () => {
     const { page, clean } = await open(browser, '', 'phone');
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = t) } });
-    });
+    await fakeClipboard(page);
     await addResume(page);
     await page.goto(`${base()}/phone/`);
-    expect(await page.inputValue('input[name="first"]')).toBe('Maria');
-    expect(await page.inputValue('input[name="last"]')).toBe('Lopez');
-    expect(await page.inputValue('input[name="state"]')).toBe('TX');
+    // Name, email, phone and city come from the resume: folded into one line.
+    expect(await page.locator('#phone-known summary').textContent()).toContain('Maria Lopez, Dallas, TX');
+    expect(await page.locator('input[name="first"]').isVisible()).toBe(false);
+    await shot(page, '0');
     // Nothing is assumed about the right to work: both questions must be answered.
-    await page.evaluate(() => document.querySelector<HTMLFormElement>('#phone-form')!.setAttribute('novalidate', ''));
     await page.click('#phone-form button[type="submit"]');
     expect(await page.textContent('#phone-status')).toContain('whether you can work in the US');
     expect(await page.locator('#phone-made').isHidden()).toBe(true);
@@ -51,15 +57,72 @@ describe('fill on a phone', () => {
     expect(link.startsWith('javascript:')).toBe(true);
     // Bookmarks sync between devices: keep it far from sizes that could trouble that.
     expect(link.length).toBeLessThan(200_000);
-    await page.click('#phone-copy');
-    await expect.poll(() => page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(link);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ap.phone.v1')!).authorized)).toBe(true);
-    expect(await overflowsX(page)).toBe(false);
+    // Copying moves on by itself; the page's title is the name the bookmark gets.
+    await shot(page, '1');
+    await page.click('#phone-copy');
+    await expect.poll(() => step(page)).toBe('Bookmark this page');
+    expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(link);
+    expect(await page.title()).toBe('Fill');
+    for (const [head, next] of [['Bookmark this page', 'I saved it'], ['Swap its address', 'I pasted it'], ['Try it', '']] as const) {
+      expect(await step(page)).toBe(head);
+      expect((await page.locator('#phone-card').innerText()).split(/\s+/).length).toBeLessThan(55);
+      expect(await overflowsX(page)).toBe(false);
+      expect(await a11y(page)).toEqual([]);
+      await shot(page, head);
+      if (next) await page.click(`text=${next}`);
+    }
+    await clean();
+  });
+
+  it('keeps the step after a reload, goes back, and has Android’s own steps', async () => {
+    const { page, clean } = await open(browser, '', 'phone');
+    await fakeClipboard(page);
+    await addResume(page);
+    await makeBookmark(page);
+    await page.click('#phone-copy');
+    await page.click('text=I saved it');
+    await page.reload();
+    await expect.poll(() => step(page)).toBe('Swap its address');
+    expect((await page.inputValue('#phone-code')).startsWith('javascript:')).toBe(true);
+    await page.click('#phone-other');
+    expect(await page.locator('#phone-card').textContent()).toContain('Clear the URL');
+    await page.click('text=I pasted it');
+    // A Fill bookmark that still has this page's address opens this page: say what to do.
+    await page.goto(`${base()}/phone/`);
+    await expect.poll(() => step(page)).toBe('Swap its address');
+    expect(await page.locator('.phone-warn').textContent()).toContain('isn’t swapped yet');
+    for (let i = 0; i < 3; i++) await page.click('#phone-card button:text-is("Back")');
+    expect(await page.locator('#phone-form').isVisible()).toBe(true);
+    await clean();
+  });
+
+  it('without a resume asks for the details, and shows the text when copying is blocked', async () => {
+    const { page, clean } = await open(browser, '', 'phone');
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } }));
+    await page.goto(`${base()}/phone/`);
+    for (const [k, v] of Object.entries({ first: 'Sam', last: 'Reed', email: 'sam@example.com', phone: '214-555-0111', city: 'Plano', state: 'tx' })) await page.fill(`input[name="${k}"]`, v);
+    await page.check('input[name="authorized"][value="yes"]');
+    await page.check('input[name="sponsorship"][value="no"]');
+    await page.click('#phone-form button[type="submit"]');
+    await page.click('#phone-copy');
+    await page.locator('#phone-code').waitFor();
+    await page.click('text=I copied it');
+    expect(await step(page)).toBe('Bookmark this page');
+    await clean();
+  });
+
+  it('fills the practice form and says it works', async () => {
+    const { page, clean } = await open(browser, '', 'phone');
+    await addResume(page);
+    const link = await makeBookmark(page);
+    await page.goto(`${base()}/phone/try/`);
     expect(await a11y(page)).toEqual([]);
-    if (process.env.PHONE_SHOTS) await page.screenshot({ path: `${process.env.PHONE_SHOTS}/page.png`, fullPage: true });
-    // A changed detail hides the old bookmark.
-    await page.fill('input[name="city"]', 'Plano');
-    expect(await page.locator('#phone-made').isHidden()).toBe(true);
+    await press(page, link);
+    await sheet(page).locator('text=It works!').waitFor();
+    expect(await page.inputValue('input[name="first_name"]')).toBe('Maria');
+    expect(await page.inputValue('select[name="auth"]')).toBe('Yes');
+    await shot(page, 'practice');
     await clean();
   });
 
