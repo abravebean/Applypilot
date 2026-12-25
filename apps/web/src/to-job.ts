@@ -250,7 +250,9 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // "Remote in 18 states only": the row counts them, and the filters need to know which.
   const states = listed.length ? listed : (only?.states ?? []);
   const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldByText(raw, fieldOf(raw.title));
-  const said = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
+  const read = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? hourlyInTitle(raw.title) : null));
+  // "Home Health Aide | Per Visit" on a board whose only field is by the hour.
+  const said = read?.period === 'hour' && /\bper visit\b/i.test(raw.title) ? { ...read, period: 'visit' as const } : read;
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   const location = (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';

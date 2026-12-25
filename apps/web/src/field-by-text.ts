@@ -31,6 +31,9 @@ const PLAIN_ENGINEER = new RegExp(
 /** The rest of a title that names machines, buildings or plants settles it. */
 const NAMES_MACHINES = /\b(?:mechanical|electrical|civil|structural|hardware|manufacturing|process|chemical|hvac|mep|plant|construction|industrial|avionics|propulsion|thermal|power|facilit\w+|field|sales|test|quality|robotics?|embedded|firmware|rf|radar|water|geotechnical|environmental|aerospace|vehicle|battery|optical|packaging)\b/i;
 
+/** What a title says of code stays software, whatever machine the code runs on. */
+const NAMES_SOFTWARE = /\b(?:software|firmware|embedded|perception|simulation|ai|ml|data(?! cent)|web|cloud|dev(?:sec)?ops|linux|full[- ]?stack|back-?end|front-?end|developer(?! *-)|mergers)\b/i;
+
 export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, field: Field): Field {
   const { title, description: text } = raw;
   if (text.length < 400) return field;
@@ -45,6 +48,8 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
     const [software, machines, it] = [uses(text, SOFTWARE), uses(text, MACHINES), uses(text, IT)];
     return software >= 6 && software >= machines * 4 && software > it ? 'software' : field;
   }
+  // "Engineering Manager" at a factory, "Substation Technical Lead", "Member of Technical Staff" at a chip maker.
+  if (field === 'software' && !NAMES_SOFTWARE.test(title) && uses(text, SOFTWARE) <= 1 && uses(text, MACHINES) >= 4) return 'engineering';
   if (field === 'healthcare' && /\bcase manager\b/i.test(title)) return uses(text, LAW) >= 3 && uses(text, CARE) <= 2 ? 'legal' : field;
   if (field === 'operations' && /\b(?:general manager|operations leader|(?:assistant|associate) general manager)\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
   return field;

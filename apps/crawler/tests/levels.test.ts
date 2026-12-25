@@ -19,6 +19,9 @@ describe('level from the title', () => {
     ['Utility Technician I to III', 'mid'], ['Electrician I, II, III, IV, or Journey Level', 'mid'], ['Mechanic 1/2/3', 'mid'], ['Technician III', 'senior'], ['Mechanical Installer I, II or III', 'mid'], ['Journeyman Electrician - Working Lead', 'lead'],
     ['Staff Geotechnical Engineer', 'mid'], ['Staff Civil Engineer - Hydraulics', 'mid'], ['Staff Structural Engineer', 'senior'],
     ['Junior Golf Leader', 'mid'], ['Junior High Teacher', 'mid'], ['Junior Accountant', 'entry'], ['Journeyman - Water Plant (4-Year Apprentice, Electrician)', 'mid'],
+    // A capital I drawn as a line is no grade, and "Jr/Sr" at the end is a school.
+    ['Plastic/Cosmetic Surgeon I Jacksonville, FL I Flexible Schedule', 'mid'], ['Unit Secretary I Part Time I 8am-6:30pm', 'mid'], ['Unit Secretary I - Part Time', 'entry'],
+    ['School Based Counselor - Pulaski Jr/Sr', 'mid'], ['CSAS Jr./Sr. High Science Teacher', 'mid'],
     ['Lead Product Manager', 'senior'], ['Group Product Manager', 'senior'], ['Product Manager', 'mid'], ['Medical Group Program Manager, Radiology', 'mid'],
     ['Patient Care Representative - Family Care Plaza 4', 'mid'], ['Guest Environment Expert - Turndown', 'mid'], ['Internship Coordinator', 'mid'],
     // People who run a program for interns or co-ops are not the interns.
