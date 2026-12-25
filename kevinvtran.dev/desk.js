@@ -90,11 +90,11 @@ for(const y of [.47,.25]){put(round(1.02,.13,.04,.02,.01),beige2,.72,y,1.15,pc);
 put(new T.SphereGeometry(.035,14,10),new T.MeshBasicMaterial({color:'#8dff9a'}),-.2,.36,1.16,pc,false);
 put(new T.CylinderGeometry(.065,.065,.05,24),beige2,1.02,.98,.95,pc).rotation.x=PI/2;
 let crt;const screen=paper(1024,768,()=>{});crt=screen.image.getContext('2d');
-const LOG=['> run tests','','PRACTICE BANK','  20 bugs planted','  20 caught','','APPLYPILOT','  5,030 cases passed','','> '];
+const LOG=['> run tests','','PRACTICE BANK','  20 bugs planted','  20 caught','','APPLYPILOT','  manual tests: me','  automated: AI','','> '];
 const ALL=LOG.join('\n').length;let shown=-1;
 const type=(n,blink)=>{const key=n*2+blink;if(key===shown)return;shown=key;const g=crt,b=g.createRadialGradient(512,384,80,512,384,680);b.addColorStop(0,'#3a2206');b.addColorStop(1,'#140a03');g.fillStyle=b;g.fillRect(0,0,1024,768);
  g.font='600 54px "IBM Plex Mono",monospace';g.textBaseline='top';g.shadowColor='#ff9a1f';g.shadowBlur=20;let left=n,x=90,y=78;
- for(const l of LOG){const s=l.slice(0,Math.max(0,left));g.fillStyle=l[0]===' '||l[0]==='>'?'#ffb648':'#ffe2ac';g.fillText(s,90,y);if(left>=0&&left<=l.length){x=90+g.measureText(s).width;if(blink)g.fillRect(x+4,y+2,28,50)}left-=l.length+1;if(left<0)break;y+=63}
+ for(const l of LOG){const s=l.slice(0,Math.max(0,left));g.fillStyle=l[0]===' '||l[0]==='>'?'#ffb648':'#ffe2ac';g.fillText(s,90,y);if(left>=0&&left<=l.length){x=90+g.measureText(s).width;if(blink)g.fillRect(x+4,y+2,28,50)}left-=l.length+1;if(left<0)break;y+=58}
  g.shadowBlur=0;g.fillStyle='#00000030';for(let i=0;i<768;i+=6)g.fillRect(0,i,1024,2);screen.needsUpdate=true};
 {const g=new T.PlaneGeometry(1.9,1.42,24,18),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,.07*(1-(p.getX(i)/.95)**2*.5-(p.getY(i)/.71)**2*.5));g.computeVertexNormals();
  put(g,new T.MeshBasicMaterial({map:screen,toneMapped:false}),0,1.97,.985,pc,false);
