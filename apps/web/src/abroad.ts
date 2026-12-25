@@ -109,9 +109,12 @@ function titleEndsAbroad(title: string): boolean {
   const where = TITLE_ENDS.exec(title)?.[1]?.trim().replace(ONLY_THERE, '').trim() ?? '';
   return isCountry(where) || PART_OF_WORLD.test(where) || /[-–—|,(]\s*(?:UK|UAE|EU)\s*\)?\s*$/.test(title);
 }
+const SALES_ABROAD = /\b(?:EMEA|APAC|APJ|ANZ|DACH|Benelux|Nordics|Iberia|MENA)\b/;
 /** Asked only when no place says the country. A company's "EMEA" manager paid in dollars may well sit in the US; one for "Mexico" does not. */
-export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'description'>): boolean {
+export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'description'>): boolean {
   if (NOT_US.test(raw.title)) return true;
+  // "Account Executive - EMEA East" in "Geneva".
+  if (SALES_ABROAD.test(raw.title) && raw.locations.length && raw.locations.every(cityAbroad)) return true;
   if (namesUs(raw.title) || STATE.test(raw.title)) return false;
   const part = TITLE_PARTS.exec(raw.title);
   if (part && (!FOR_THERE.test(raw.title.slice(0, part.index)) || /\bremote\b/i.test(raw.title.slice(part.index)))) return true;
@@ -191,8 +194,16 @@ export function remoteAbroad(title: string, locations: readonly string[]): boole
 
 /** The employer's board is one country's ("JD Sports Netherlands"), or the title is, on a job whose place doesn't say. */
 const BOARD_OF = /(?:^|[\s/(])(?:the )?(?:netherlands|nederland|deutschland|germany|united kingdom|uk|ireland|france|belgium|denmark|sweden|norway|switzerland|austria|spain|italy|poland|canada|australia|new zealand|india|singapore|philippines|japan)\)?$/i;
-export const abroadByName = (raw: Pick<IndexedJob, 'title' | 'company' | 'description'>): boolean =>
-  !saysUs(raw.description) && (BOARD_OF.test(raw.company) || GERMAN_FORM.test(raw.title));
+export const abroadByName = (raw: Pick<IndexedJob, 'ats' | 'title' | 'company' | 'locations' | 'workplace' | 'description'>): boolean => {
+  if (!saysUs(raw.description) && (BOARD_OF.test(raw.company) || GERMAN_FORM.test(raw.title))) return true;
+  const somewhere = namesPlace(raw.locations);
+  // "Service Techniker (m/w/d)" in "Witten, NW", whatever its American employer says of itself.
+  if (somewhere && GERMAN_FORM.test(raw.title)) return true;
+  // A European job system, or a "Ltd" or "B.V.", with a town nobody here knows and no word of the US.
+  return ((somewhere && raw.description !== '' && COMPANY_ABROAD.test(raw.company)) || (raw.ats === 'personio' && raw.workplace !== 'remote')) && !worksInUs(raw.description);
+};
+/** How a company's name ends elsewhere. An American one may be an "Ltd" too, but its town is one we know. */
+const COMPANY_ABROAD = /\b(?:Ltd|Limited|GmbH|B\.?V|Pty|ApS|AB)\.?$/i;
 
 /** "LauLau Offshore and Nearshore", "Offshore Launch": firms that hire abroad for American clients, on a job that says only "Remote". */
 const OFFSHORE_FIRM = /\bnearshore\b|\boffshore (?:launch|staff\w*|talent|teams?)\b/i;

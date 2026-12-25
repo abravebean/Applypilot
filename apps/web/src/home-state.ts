@@ -8,7 +8,7 @@ import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { cityOfZip, type CityFile } from './near.ts';
-import { cityAbroad, known, likelyIn, likelyStates, respelled, withState } from './place.ts';
+import { cityAbroad, known, likelyIn, likelyStates, respelled, withState, onlyTownIn } from './place.ts';
 
 /** Enough openings with a state to say where an employer hires, and that it hires nowhere else. */
 const SOME = 3;
@@ -42,6 +42,8 @@ const MISSPELLED: Array<[RegExp, string]> = [
   [/^FLL(?=, FL\b)/, 'Fort Lauderdale'],
   [/^U[WE]S(?=, NY\b)/, 'New York'],
   [/^VA Beach(?=, VA\b)/, 'Virginia Beach'],
+  // The capital and what is around it, as government contractors write it.
+  [/^(?:National Capital Region(?: \(NCR\))?|NCR|DMV)(?: ?- ?Hybrid)?$/, 'Washington, DC'],
   // "KUSA KTVD-TV Denver", "USA (Phoenix)"
   [/^[KW][A-Z]{2,3}(?: [A-Z]{3,4})*-TV (?=\p{Lu}\p{Ll})/u, ''],
   [/^USA \((\p{Lu}\p{Ll}[\p{L} ]+)\)$/u, '$1'],
@@ -56,6 +58,12 @@ export function mended(location: string): string {
   if (town && known(town, zip![3]!)) return `${town}, ${zip![3]}`;
   const at = zip && cityOfZip(ZIPS, zip[1] ?? zip[4]!);
   if (at && (zip[1] || zip[3] === at[1])) return `${at[0].replace(/(?<![\p{L}'\u2019])\p{L}/gu, (c) => c.toUpperCase())}, ${at[1]}`;
+  // A gym chain's own code, then the town and its street corner: "TXBG1 - Baytown: Garth Rd I-10", "FLB1C - Bradenton 14th St. W".
+  const [, its1, corner] = /^([A-Z]{2})[A-Z0-9]{2,4} - (\p{Lu}[^,]{4,80})$/u.exec(location) ?? [];
+  if (corner && Object.hasOwn(STATE_NAMES, its1!)) {
+    const words = corner.split(':')[0]!.split(' ');
+    for (let n = Math.min(words.length, 4); n > 0; n--) if (known(words.slice(0, n).join(' '), its1!)) return `${words.slice(0, n).join(' ')}, ${its1}`;
+  }
   for (const [wrong, right] of MISSPELLED) if (wrong.test(location)) return location.replace(wrong, right);
   // "Ideal Dental Waxahachie, TX", "US Houston, TX"
   const [, its, code] = /^(?:Ideal Dental|Samet|Strava|US|In Office in|South of) (\p{Lu}[^,]+), ([A-Z]{2})$/u.exec(location) ?? [];
@@ -75,7 +83,7 @@ const TOWN_OFFICE = /^(?:the )?(?:city|town|village|borough) of (?!hope\b|refuge
 
 const US_SYSTEMS: ReadonlySet<string> = new Set(['paylocity', 'isolved', 'hireology']);
 
-interface Home { states: Map<string, number>; towns: Map<string, Set<string>>; placed: number; abroad: boolean }
+interface Home { states: Map<string, number>; towns: Map<string, Set<string>>; placed: number; abroad: boolean; learned: boolean }
 
 const townOf = (location: string): string => location.replace(/\s*\([^)]*\)/g, '').split(/,|\s[-\u2013\u2014]\s/)[0]!.trim();
 const inUs = (code: string): string => `${STATE_NAMES[code]!}, United States`;
@@ -86,10 +94,17 @@ export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title
   const unplaced: number[] = [];
   jobs.forEach((j, i) => {
     let home = homes.get(j.company);
-    if (!home) homes.set(j.company, (home = { states: new Map(), towns: new Map(), placed: 0, abroad: false }));
+    if (!home) homes.set(j.company, (home = { states: new Map(), towns: new Map(), placed: 0, abroad: false, learned: false }));
     const states = new Set<string>();
     for (const l of j.locations) {
-      const at = statesIn(l);
+      // "Eatontown" with a 401(k) is in New Jersey, which then says where this employer's "Ramsey" is.
+      let at = statesIn(l);
+      if (!at.length) {
+        // A clinic's or a school's own name says nothing, but its posting may name the one town it is in.
+        at = statesIn(withState(l, j.description));
+        if (!at.length && j.workplace !== 'remote' && l && !NOWHERE.test(l) && countryOf([l]) === 'unknown') at = statesIn(onlyTownIn(j.description));
+        home.learned ||= at.length > 0;
+      }
       for (const s of at) states.add(s);
       if (at.length !== 1) continue;
       const town = townOf(l).toLowerCase();
@@ -106,6 +121,12 @@ export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title
     const j = jobs[i]!;
     const home = homes.get(j.company)!;
     if (j.locations.length > 1) {
+      // "Water/WW; City Hall" at the City of Fort Worth.
+      const town = cityOwn(j, home);
+      if (town && !j.locations.some((l) => statesIn(withState(l, j.description)).length || NOWHERE.test(l))) {
+        out[i] = { ...j, locations: [town] };
+        continue;
+      }
       const locations = j.locations.map((l) => placed(l.trim(), j, home, false) ?? l);
       if (locations.some((l, k) => l !== j.locations[k])) out[i] = { ...j, locations };
       continue;
@@ -116,21 +137,37 @@ export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title
   return out;
 }
 
+/** The town whose own office is hiring, or ''. */
+function cityOwn(j: Pick<IndexedJob, 'company' | 'description'>, home: Home): string {
+  const own = TOWN_OFFICE.exec(j.company)?.[1];
+  if (!own || home.abroad || home.states.size > 1) return '';
+  const at = statesIn(withState(`${own}, United States`, j.description));
+  return at.length === 1 && known(own, at[0]!) ? `${own}, ${at[0]}` : '';
+}
+
 /** Where a place without a state is, or null. `alone`: it is the job's only place, so its employer's one state is its state too. */
 function placed(whole: string, j: Pick<IndexedJob, 'ats' | 'company' | 'title' | 'description'>, home: Home, alone: boolean): string | null {
   // These systems sell to US employers only, so two capitals are a state there. "LA" may still be Los Angeles.
   if (US_SYSTEMS.has(j.ats) && whole !== 'LA' && Object.hasOwn(STATE_NAMES, whole)) return inUs(whole);
-  const own = TOWN_OFFICE.exec(j.company)?.[1];
-  const at = own ? statesIn(withState(`${own}, United States`, j.description)) : [];
-  if (alone && at.length === 1 && known(own!, at[0]!) && !home.abroad && home.states.size <= 1 && !statesIn(withState(whole, j.description)).length) return `${own}, ${at[0]}`;
+  const own = alone ? cityOwn(j, home) : '';
+  if (own && !statesIn(withState(whole, j.description)).length) return own;
   const said = whole.replace(/,\s*(?:United States(?: of America)?|USA?)$|^(?:United States|USA) - (?=\p{Lu})/iu, '');
   const saysUs = said !== whole;
+  const named = said && !NOWHERE.test(said) ? stateInTitle(townOf(said), j.title) : '';
+  if (named) return `${townOf(said)}, ${named}`;
   if ((home.abroad && !saysUs) || home.placed < SOME || (!saysUs && countryOf([whole]) === 'intl')) return null;
   // "Hawthorne - Maui" is an office of Hawthorne Machinery, not the town of Hawthorne.
   if (/\s[-\u2013]\s/.test(said) && j.company.toLowerCase().startsWith(`${townOf(said).toLowerCase()} `)) return null;
   // "United States" alone means it: the job is not in one place.
   if (said && (NOWHERE.test(said) || /^(?:United States|USA?)\b/i.test(said) || statesIn(withState(whole, j.description)).length)) return null;
   return stateOf(said, home, j.title, saysUs, alone);
+}
+
+/** "School Security Officer - Charleston, SC" under "Charleston" says the state itself. */
+function stateInTitle(town: string, title: string): string {
+  if (!town) return '';
+  const code = new RegExp(`(?<!\\p{L})${town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, ?([A-Z]{2})\\b`, 'iu').exec(title)?.[1]?.toUpperCase();
+  return code && STATE_NAMES[code] ? code : '';
 }
 
 function stateOf(said: string, home: Home, title: string, saysUs: boolean, alone: boolean): string | null {
@@ -140,13 +177,12 @@ function stateOf(said: string, home: Home, title: string, saysUs: boolean, alone
   const [first, second, ...more] = said.split(/,\s*/);
   const town = second && !more.length && !likelyStates(first!).length && likelyStates(second).some((s) => home.states.has(s)) ? second : townOf(said);
   if (town) {
-    // "School Security Officer - Charleston, SC" says it itself.
-    const named = new RegExp(`(?<!\\p{L})${town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, ?([A-Z]{2})\\b`, 'iu').exec(title)?.[1]?.toUpperCase();
-    if (named && STATE_NAMES[named]) return `${town}, ${named}`;
+    const named = stateInTitle(town, title);
+    if (named) return `${town}, ${named}`;
     const same = home.towns.get(town.toLowerCase());
     if (same?.size === 1) return `${town}, ${[...same][0]}`;
     const fits = [...home.states.keys()].filter((s) => known(town, s));
-    if (fits.length === 1 && (home.states.size <= FEW_STATES || likelyIn(town, fits[0]!))) return `${town}, ${fits[0]}`;
+    if (fits.length === 1 && ((home.states.size <= FEW_STATES && !home.learned) || likelyIn(town, fits[0]!))) return `${town}, ${fits[0]}`;
     const likely = home.placed >= MANY ? likelyStates(town) : [];
     const here = likely.filter((s) => home.states.has(s));
     if (here.length === 1) return `${town}, ${here[0]}`;

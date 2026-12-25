@@ -56,6 +56,12 @@ describe('a posting reads as text', () => {
     'Use {name} in templates and [optional] tools; we like C# (#1 team).',
   ])('leaves ordinary words alone: %s', (text) => expect(readable(text)).toBe(text));
 
+  it('the signs people type for a bullet are bullets, and letters no one can see are gone', () => {
+    expect(readable('Requirements\n✔ Two years of sales\n✅ A car\n➢ Spanish')).toBe('Requirements\n- Two years of sales\n- A car\n- Spanish');
+    expect(readable('? High school diploma\n? A driver’s license')).toBe('- High school diploma\n- A driver’s license');
+    expect(readable('Do you like people?\n✅ Apply today')).toBe('Do you like people?\n✅ Apply today');
+    expect(readable('Pack\u200b boxes\ufeff')).toBe('Pack boxes');
+  });
   it('knows a text that tells nothing of the work', () => {
     for (const t of ['', 'x', 'JD to be added', 'Job type: Intern\nNA', 'Job Type Full-time\nDescription\n.', 'Compensation: $13 per hour\nEnter Job Description Here']) expect(tellsNothing(t), t).toBe(true);
     for (const t of ['CHHA needed, live-in case', 'Job type: full-time\nBusy dealership needs a driver.']) expect(tellsNothing(t), t).toBe(false);

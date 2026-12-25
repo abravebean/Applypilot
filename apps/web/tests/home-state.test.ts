@@ -75,6 +75,29 @@ describe('a job whose posting leaves its state out', () => {
     expect(last(...wide, job('Reading Room'))).toEqual(['Reading Room']);
     expect(last(...wide, ...many('Tampa, FL'), job('Springfield'))).toEqual(['Springfield']);
   });
+  it('takes the state from a title that gives the same town with it, even at an employer with no other job placed', () => {
+    expect(last(job('Durham', { title: 'Family Physician | Durham, NC' }))).toEqual(['Durham, NC']);
+    expect(last(job('Durham', { title: 'Family Physician | Bonus' }))).toEqual(['Durham']);
+    expect(last(job('Durham', { title: 'Family Physician | Cary, NC' }))).toEqual(['Durham']);
+  });
+  it('learns an employer\u2019s states from its towns that need no state', () => {
+    const benefits = { description: 'We offer a 401(k).' };
+    const towns = ['Eatontown', 'Berkeley Heights', 'Cranford', 'Gahanna'].map((t) => job(t, benefits));
+    expect(last(...towns, job('Ramsey', benefits))).toEqual(['Ramsey, NJ']);
+    expect(last(...towns, job('Bedford', benefits))).toEqual(['Bedford, OH']);
+    expect(last(...towns, job('Quincy', benefits))).toEqual(['Quincy']);
+  });
+  it('puts a city\u2019s own departments in the city, and a gym\u2019s code and street corner in its town', () => {
+    const city = { company: 'The City of Fort Worth' };
+    expect(last({ ...job(null, city), locations: ['Water/WW', 'City Hall'] })).toEqual(['Fort Worth, TX']);
+    expect(last(job('TXBG1 - Baytown: Garth Rd I-10 San Jacinto'))).toEqual(['Baytown, TX']);
+    expect(last(job('FLB1C - Bradenton 14th St. W Cortez Rd W'))).toEqual(['Bradenton, FL']);
+    expect(last(job('National Capital Region (NCR)'))).toEqual(['Washington, DC']);
+  });
+  it('learns the state of a clinic called only by its name from the postings that name their town', () => {
+    const text = (town: string) => ({ description: `Join our team in ${town}, MO.` });
+    expect(last(...['Oak House', 'Elm House', 'Ash House', 'Fir House'].map((h) => job(h, text('St. Louis'))), job('Bethesda Southgate'))).toEqual(['Bethesda Southgate, MO']);
+  });
   it('reads each of several places', () => {
     expect(last(...many('Lancaster, PA', 3), ...many('Trenton, NJ', 3), { ...job(null), locations: ['PA', 'Trenton'] })).toEqual(['Pennsylvania, United States', 'Trenton, NJ']);
     // Mexico is a town in New York too.

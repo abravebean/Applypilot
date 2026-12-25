@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findBlockers } from '../src/ranking/blockers.ts';
-import { askLines, classifyLines, headingPart, isBoilerplateLine, isCompanyBlurb, sentences } from '../src/ranking/sections.ts';
+import { askLines, classifyLines, headingPart, listAsks, isBoilerplateLine, isCompanyBlurb, sentences } from '../src/ranking/sections.ts';
 
 // A whole job page pasted in: the ad, then the pay, legal footer and the apply form.
 const PASTED_PAGE = `Mechanical Engineer Intern (Spring 2027)
@@ -70,6 +70,9 @@ describe('isBoilerplateLine', () => {
     'Administer the 401(k) plan and process parental leave requests', // running benefits is the job here
     'Experience in mental health counseling',
     'Applicants must hold an active RN license',
+    'Must be able to lift 50 pounds, with or without reasonable accommodation',
+    'Working knowledge of how health plans pay for care',
+    '3 to 7 years of experience with government health plans',
   ])('an ask: %s', (line) => expect(isBoilerplateLine(line)).toBe(false));
 });
 
@@ -221,6 +224,43 @@ describe('headings as real postings write them', () => {
     expect(asks('- CPA preferred, 2+ years GAAP, Excel')).toEqual(['2+ years GAAP, Excel']);
     expect(asks('- Strong SQL; Python is a plus')).toEqual(['- Strong SQL']);
     expect(asks('- AWS, Kubernetes and Go preferred')).toEqual([]);
+  });
+
+  it.each([
+    ['What we do all day', 'You might thrive in this role if you:', 'required'],
+    ['About the team', 'What will make you successful', 'required'],
+    ['Benefits', 'We want dependable people who are at least 18 and have:', 'required'],
+    ['Requirements', 'You’ll Go The Extra Mile If You Have:', 'preferred'],
+    ['Requirements', 'Experience that sets you apart', 'preferred'],
+  ])('a list of asks under "%s", then a heading of its own making "%s", is %s', (before, heading, context) => {
+    const lines = classifyLines(`${before}\n- Pack boxes\n${heading}\n- 5+ years of welding\n- Ability to read a drawing\n- A steady hand`);
+    expect(lines.find((l) => l.text.includes('welding'))!.context).toBe(context);
+  });
+
+  it('a list of duties, perks or heavy lifting under an unknown heading is not one of asks', () => {
+    expect(listAsks('Kitchen work', ['- Wash the dishes', '- Cook with experience and care', '- Set the tables'])).toBeNull();
+    expect(listAsks('What you will learn', ['- Knowledge of trains', '- Ability to drive one'])).toBeNull();
+    expect(listAsks('The day', ['- Ability to stand for 8 hours', '- Able to lift 50 pounds'])).toBeNull();
+    expect(listAsks('You', ['- 5 years of sales'])).toBeNull();
+  });
+
+  it('a heading taken for asks by its list ends with that list', () => {
+    const lines = classifyLines('Duties\n- Weld pipe\nYou bring\u2026 the following to us\n- 5+ years of welding\n- Ability to read a drawing\nImprovement Activities\n- Collects data for the yearly review\nThe shop opens at six.');
+    expect(lines.map((l) => [l.text.slice(0, 12), l.context])).toEqual([['- Weld pipe', 'other'], ['- 5+ years o', 'required'], ['- Ability to', 'required'], ['Improvement ', 'other'], ['- Collects d', 'other'], ['The shop ope', 'other']]);
+  });
+
+  it('"must-haves, nice-to-haves" and "examples of desirable skills" are not only a plus', () => {
+    const list = ['- 5+ years of front desk work', '- Knowledge of hotels'];
+    expect(['Must-haves, nice-to-haves, and maybe some bonus points', 'Examples of desirable skills, knowledge and experience', 'Better yet (but not necessary) skills & experience'].map((h) => listAsks(h, list))).toEqual(['required', 'required', 'preferred']);
+  });
+
+  it('reads a plus in the sentence that brings in the list, and no asks in bonus tables', () => {
+    const list = ['- 2 years of hotel sales', '- Knowledge of the area'];
+    expect(['Hotel experience is always a plus! Applicants should have:', 'Bilingual strongly preferred, but not required', 'Good to know (but not required):', 'Sign-On Bonus (qualified external candidates only)'].map((h) => listAsks(h, list))).toEqual(['required', 'required', 'preferred', null]);
+  });
+
+  it('a sign-on bonus is a perk, and "strongly preferred" a heading', () => {
+    expect(['$2,500 sign-on bonus', 'Pay/Benefits Information:', 'Strongly Preferred:', 'Certifications Preferred', 'Valued Experience'].map(headingPart)).toEqual(['ignore', 'ignore', 'preferred', 'preferred', 'preferred']);
   });
 
   it('a visa rule under the perks is still a blocker', () => {

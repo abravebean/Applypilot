@@ -109,8 +109,8 @@ const STATES = Object.entries(STATE_NAMES).map(([code, name]) => ({
   town: code === 'NY' ? null : new RegExp(`\\b${name},\\s*([A-Z]{2})\\b`, 'i'),
 }));
 
-/** Accents off, so "Bogotá", "München" and "Wrocław" match their plain spellings. */
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/Ø/g, 'O');
+/** Accents off, so "Bogotá", "München" and "Wrocław" match their plain spellings, and "IN_Bangalore" is two words. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/Ø/g, 'O').replace(/_/g, ' ');
 
 /** "New York, London, United Kingdom" is two places, one of them here. */
 const namesBigPlace = (place: string): boolean => CITY_STATE.some(([, re]) => re.test(place)) || place.split(',').some((part) => STATES.some(({ name }) => name.exec(part)?.[0] === part.trim()));
