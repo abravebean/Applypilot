@@ -179,12 +179,21 @@ export function answeredByPerson(field: ScannedField, els = inputsOf(field)): bo
   return els.some((el) => (el instanceof HTMLButtonElement ? buttonChosen(el) : el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
 }
 
+/** The label of each file box Fill gave a file to, with the file: some pages swap the box and show the name elsewhere. */
+const attachedTo = new Map<string, string>();
+/** A file's name shown by this file box, not by another one (the resume's name says nothing of the cover letter's box). */
+function namedBeside(el: Element, name: string): boolean {
+  for (let box = el.parentElement; box && box.querySelectorAll('input[type="file"]').length <= 1; box = box.parentElement) {
+    if ((box as HTMLElement).innerText?.includes(name)) return true;
+  }
+  return false;
+}
 /** The page shows an answer, whoever gave it. */
 export function hasAnswer(field: ScannedField, files: FillInput['files']): boolean {
   const els = inputsOf(field);
   const el = els[0];
   if (!el) return false;
-  if (field.type === 'file') return Boolean(el.files?.length) || Object.values(files).some((f) => f && document.body.innerText.includes(f.name));
+  if (field.type === 'file') return Boolean(el.files?.length) || Object.values(files).some((f) => f && (namedBeside(el, f.name) || (attachedTo.get(field.label) === f.name && document.body.innerText.includes(f.name))));
   if (el.closest(PROMPT)) return promptChosen(el).length > 0;
   if (field.combobox) {
     const choice = comboChoice(el);
@@ -503,6 +512,21 @@ async function resumeRead(): Promise<void> {
 /** What goes into the box: a calendar day in the shape the box takes. */
 const valueFor = (field: ScannedField, el: HTMLInputElement, value: string) => (field.type === 'date' ? dateFor(el.type, el.getAttribute('placeholder'), value) : value);
 
+/** A box that takes the first digits for a country code makes another number of theirs: give it the code (+1) too. */
+async function keepNumber(el: HTMLInputElement, written: string): Promise<void> {
+  const ten = written.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  if (ten.length !== 10 || (written.trim().startsWith('+') && !/^\+\s*1/.test(written.trim()))) return;
+  const wrong = () => el.isConnected && /^\+/.test(el.value.trim()) && el.value.replace(/\D/g, '') !== `1${ten}`;
+  await sleep(50); // a page may rewrite it a moment later
+  if (!wrong()) return;
+  setValue(el, `+1${ten}`);
+  leave(el);
+  await sleep(50);
+  if (!wrong()) return;
+  setValue(el, '');
+  throw new Error('the box turned your number into another country’s; type it yourself');
+}
+
 export async function fill(field: ScannedField, answer: Answer, files: FillInput['files'], els = inputsOf(field)): Promise<void> {
   const el = els[0];
   if (!el) throw new Error('field is gone');
@@ -553,7 +577,9 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
   switch (answer.kind) {
     case 'text':
       setValue(el, valueFor(field, el, answer.value));
-      return leave(el);
+      leave(el);
+      if (answer.key === 'phone') await keepNumber(el, answer.value);
+      return;
     case 'option': {
       const select = el as unknown as HTMLSelectElement;
       const opt = [...select.options].find((o) => o.text.trim() === answer.value);
@@ -568,6 +594,7 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
       const dt = new DataTransfer();
       dt.items.add(file);
       attachedByFill.add(file.name);
+      attachedTo.set(field.label, file.name);
       el.files = dt.files;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));

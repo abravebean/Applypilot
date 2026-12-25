@@ -286,11 +286,23 @@ export function scanForm(): ScannedField[] {
     // Greenhouse, cards[…][field0] on Lever), or the boxes of an Ashby group, each named after its own option.
     const ashbyGroup = type === 'checkbox' ? el.closest('[data-field-path] fieldset') : null;
     const inGroup = (b: Element) => b.closest('fieldset, [role="group"]');
-    if (type === 'checkbox' && (ashbyGroup || /\]$/.test(el.getAttribute('name') ?? '') || (el.getAttribute('name') && inGroup(el)))) {
+    // One name under a heading of their own, with nothing else in there (Breezy).
+    const underHeading = (name: string): boolean => {
+      const boxes = all<HTMLInputElement>(`input[type="checkbox"][name="${CSS.escape(name)}"]`);
+      let box = el.parentElement;
+      while (box && !boxes.every((b) => box!.contains(b))) box = box.parentElement;
+      for (; boxes.length > 1 && box && !box.matches('form, body') && box.querySelectorAll('input:not([type="hidden"]), select, textarea').length === boxes.length; box = box.parentElement) {
+        const heads = [...box.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+        if (heads.length) return heads.length === 1 && (heads[0]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      }
+      return false;
+    };
+    const headed = type === 'checkbox' && !ashbyGroup && !!el.getAttribute('name') && underHeading(el.getAttribute('name')!);
+    if (type === 'checkbox' && (ashbyGroup || headed || /\]$/.test(el.getAttribute('name') ?? '') || (el.getAttribute('name') && inGroup(el)))) {
       const name = ashbyGroup?.closest('[data-field-path]')?.getAttribute('data-field-path') || el.getAttribute('name')!;
       const boxes = ashbyGroup ? [...ashbyGroup.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')] : all<HTMLInputElement>(`input[type="checkbox"][name="${CSS.escape(name)}"]`);
       // Without the brackets (Recruitee), boxes are one question only when a fieldset of their own says so.
-      const together = ashbyGroup || /\]$/.test(name) || (boxes.every((b) => inGroup(b) === inGroup(el)) && inGroup(el)!.querySelectorAll('input, select, textarea').length === boxes.length);
+      const together = ashbyGroup || headed || /\]$/.test(name) || (boxes.every((b) => inGroup(b) === inGroup(el)) && inGroup(el)!.querySelectorAll('input, select, textarea').length === boxes.length);
       if (together && boxes.length > 1) {
         if (seenGroups.has(name)) continue;
         seenGroups.add(name);
@@ -434,6 +446,8 @@ const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 /** Whether a box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…"). */
 export function sameText(type: string, now: string, written: string): boolean {
   const [a, b] = [letters(now), letters(written)];
+  // "303-555-0188" read as "+30 35550188" (Recruitee): the same digits, another country's number.
+  if (a === b && /^\d{10}$/.test(b) && now.trim().startsWith('+') && !written.trim().startsWith('+')) return false;
   return a === b || (type === 'tel' && a !== '' && (a.endsWith(b) || b.endsWith(a)));
 }
 

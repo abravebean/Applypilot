@@ -116,7 +116,7 @@ function look(): void {
     } else if (hasAnswer(f, input.files)) {
       mark({ label: f.label, field: f, els }, answeredByPerson(f, els) ? 'filled' : 'check', answeredByPerson(f, els) ? 'your answer' : 'filled by the page');
     } else if (f.required || refused(els, false)) mark({ label: f.label, field: f, els }, 'you', f.required ? 'not answered yet' : 'the form asks for this');
-    if (!f.required && !(f.type === 'checkbox' && !f.group) && !hasAnswer(f, input.files)) blank.push(f.label);
+    if (!f.required && !(f.type === 'checkbox' && !f.group) && f.label.trim() && !hasAnswer(f, input.files)) blank.push(f.label);
   }
   for (const m of [...allMarks()]) {
     if (m.els.some((e) => e.isConnected)) judge(m);
