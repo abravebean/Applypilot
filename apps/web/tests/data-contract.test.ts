@@ -40,7 +40,7 @@ describe('data other programs read', () => {
     const index = (await json('data/index.json')) as IndexFile;
     expect(index.v).toBe(1);
     const files = new Set(await readdir(join(out, 'd')));
-    const newest = new Set(decodeIndex((await json('data/list.json')) as PackedIndex).map((j) => j.id));
+    const newest = new Set(decodeIndex((await json('data/list.js')) as PackedIndex).map((j) => j.id));
     const without: string[] = [];
     for (const [id] of index.jobs) {
       const { ats } = (await fromPack<{ id: string; ats: string }>(new Response(await readFile(join(out, packOf(id)))), id))!;
@@ -55,7 +55,7 @@ describe('data other programs read', () => {
   });
 
   it('every job, abroad too, is in the zipped pack named after its last three characters, the same as its own file', async () => {
-    const rows = [...((await json('data/index.json')) as IndexFile).jobs, ...((await json('data/index-intl.json')) as IndexFile).jobs];
+    const rows = [...((await json('data/index.json')) as IndexFile).jobs, ...((await json('data/index-intl.js')) as IndexFile).jobs];
     expect(rows.length).toBeGreaterThan(5);
     const own = new Set(await readdir(join(out, 'd')));
     for (const [id] of rows) {
@@ -89,10 +89,10 @@ describe('data other programs read', () => {
     }
   });
 
-  it('list.json and list-older.json, which the site’s pages download, hold the same jobs as index.json, newest first', async () => {
+  it('list.js and list-older.js, which the site’s pages download, hold the same jobs as index.json, newest first', async () => {
     const index = (await json('data/index.json')) as IndexFile;
-    const list = (await json('data/list.json')) as PackedIndex;
-    const older = decodeIndex((await json('data/list-older.json')) as PackedIndex);
+    const list = (await json('data/list.js')) as PackedIndex;
+    const older = decodeIndex((await json('data/list-older.js')) as PackedIndex);
     const newest = decodeIndex(list);
     expect([newest.length > 0, older.length > 0]).toEqual([true, true]);
     expect([...newest, ...older]).toEqual(decodeIndex(index));
@@ -103,10 +103,20 @@ describe('data other programs read', () => {
     expect(decodeIndex(packIndex(encodeIndex([], '2026-12-20')))).toEqual([]);
   });
 
+  it('every page names the data’s version, and no page asks for a file Cloudflare keeps no copy of', async () => {
+    const v = /<html lang="en" data-v="([0-9a-f]{12})">/;
+    const pages = await Promise.all(['index.html', 'job/index.html', 'companies/index.html', 'saved/index.html'].map((f) => readFile(join(out, f), 'utf8')));
+    expect(new Set(pages.map((p) => v.exec(p)?.[1])).size).toBe(1);
+    expect(pages[0]).toContain(`data/list.js?v=${v.exec(pages[0]!)![1]}`);
+    for (const f of (await readdir(join(out, 'assets'))).filter((x) => x.endsWith('.js'))) {
+      expect([f, (await readFile(join(out, 'assets', f), 'utf8')).match(/data\/[\w-]+\.json/g)]).toEqual([f, null]);
+    }
+  });
+
   it('robots.txt lets the bot read the US index and single jobs, and keeps every other crawler out of the data', async () => {
     const robots = await readFile(join(out, 'robots.txt'), 'utf8');
     const may = (token: string, path: string) => isAllowed(parseRobots(robots, token), path);
-    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/index-intl.json', '/data/list.json', '/data/list-older.json'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, true, false, false, false]);
-    expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/list.json'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false, false, false]);
+    expect(['/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/index-intl.js', '/data/list.js', '/data/list-older.js'].map((p) => may('auto-apply-bot', p))).toEqual([true, true, true, true, false, false, false]);
+    expect(['/', '/jobs/texas/', '/data/index.json', '/d/abc1234defg567.json', '/d/567.gz', '/data/list.js'].map((p) => may('othercrawler', p))).toEqual([true, true, false, false, false, false]);
   });
 });

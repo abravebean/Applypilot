@@ -121,7 +121,7 @@ describe('jobs site in a browser', () => {
     await page.goto(new URL(href, base).href);
     await page.waitForSelector('.job-actions');
     expect(served.filter((p) => p.startsWith('/d/'))).toHaveLength(1);
-    await page.goto(`${base}/company/?name=${encodeURIComponent('Evil')}`);
+    await page.goto(`${base}/company/?name=${encodeURIComponent(`Evil ${EVIL} Co`)}`);
     await page.waitForLoadState('networkidle');
     expect(served.filter((p) => p.startsWith('/c/'))).toHaveLength(1);
     await page.close();
@@ -133,7 +133,7 @@ describe('jobs site in a browser', () => {
     await page.goto(`${base}/`);
     await page.waitForSelector('body[data-ready="1"]');
     await page.waitForLoadState('networkidle');
-    expect(served.filter((p) => p === '/data/list.json')).toHaveLength(1);
+    expect(served.filter((p) => p === '/data/list.js')).toHaveLength(1);
     // The page's one inline script, the one its security policy names, asks for it.
     const html = await (await fetch(`${base}/`)).text();
     const inline = [...html.matchAll(/<script>([^<]*)<\/script>/g)].map((m) => m[1]!);

@@ -84,7 +84,7 @@ browser like a visitor would; none of them check internals.
 | My jobs history | job page: same title at the company already applied to under another listing warns above Apply, other applications there mentioned, LinkedIn people link (new tab, never fetched); My jobs: saved jobs no longer listed are marked only when both index files loaded, never by asking for single jobs; interviews per application and per role from 10 applications; a note being typed survives the list redrawing | `ui/history`, `history.test.ts` |
 | Distance around a city | a typed city includes towns within 25 miles, a town with no jobs finds its neighbours, the link restores it, a failed download keeps the city itself; miles, spellings and counts | `jobs-list.test.ts`, `near.test.ts` |
 | Jobs abroad with no country named | text, employer's other jobs and BambooHR regions move them to "Everywhere"; any US sign keeps them | `abroad.test.ts` |
-| Data other programs read | index.json row order and version, list.json and list-older.json holding the same jobs, fields of `/d/<id>.json` and the zipped packs `/d/<last 3 of id>.gz` holding the same, robots.txt rules for the bot and everyone else | `data-contract.test.ts` |
+| Data other programs read | index.json row order and version, list.js and list-older.js holding the same jobs, fields of `/d/<id>.json` and the zipped packs `/d/<last 3 of id>.gz` holding the same, robots.txt rules for the bot and everyone else | `data-contract.test.ts` |
 | Every page | one h1, title, `lang`, no sideways scroll at desktop and phone size, screenshots | `ui/site` |
 | Accessibility | axe-core WCAG 2.1 AA, serious + critical, every page with and without a resume, and the dialog | `ui/site` |
 | Keyboard | search, reach a job, open, save, visible focus | `ui/site` |
@@ -98,6 +98,8 @@ browser like a visitor would; none of them check internals.
 | Feedback | header link opens /feedback/; sending thanks at once and goes in the background, or as a plain form post if that fails; the link is in the phone menu; the privacy page has a feedback section | `ui/site` |
 | Easier for visitors | new since the last visit: a box above the list, by first-listed day, its number is what one press shows, none on a first visit or when nothing is new; quick tour: four short cards, Skip on each, never opens by itself; report a wrong job on its page: nothing goes before Send, only the job and reason go, a failed send keeps what was typed | `ui/visitors` |
 | Best five and swiping | five good matches for the resume (or the search), the same all day, others the next day, no job file or logo asked for; asks what the person wants when it can't know, and goes on after the questions; yes saves, no hides, undo takes back each answer; by button, arrow keys, Ctrl+Z and finger; end of the list; Back from a job; a phone saving data | `ui/picks`, `five` |
+| Helpful pages | About, common questions, What's new and the Chrome extension: linked from the footer, short, every link works; an answer opens from its own address; no store button until there is a store address; shared links show a picture that exists, 1200 by 630 and small enough for chat apps | `ui/help-pages`, `help-pages.test.ts` |
+| Quick feedback | asked after a job is marked applied, never before; nothing goes before Send; a quote is allowed only by a tick; not asked again after an answer, "No thanks" or three times | `ui/help-pages` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 
 ## Running
