@@ -312,7 +312,7 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
     ['Team Member, Experienced Fabricator / Welder (MIG / TIG)', 'trades'],
     ['Team Member - Rio Rancho', 'hospitality'],
     ['Assistant Professor of Marketing', 'education'],
-    ['Clinical Assistant Professor of Nursing', 'healthcare'],
+    ['Clinical Assistant Professor of Nursing', 'education'],
     ['Grades 9-12 Counselor', 'education'],
     ['Litigation Support Specialist', 'legal'],
     ['311 Call Center Analyst', 'support'],
@@ -328,7 +328,7 @@ describe('read among random rows of the live list (DECISIONS 233)', () => {
     ['Survey Internship', 'engineering'],
     ['Eligibility Specialist', 'admin'],
     ['Victim Services Advocate', 'healthcare'],
-    ['Department Leader - Land Development', 'other'],
+    ['Department Leader - Land Development', 'engineering'],
     ['Cheese Department Leader', 'hospitality'],
     ['Assistant Professor of Anesthesiology', 'healthcare'],
     ['Assistant Professor of Psychology', 'education'],
@@ -510,5 +510,26 @@ describe('what a technician works on says the category', () => {
     // Still engineering: the word before is the discipline, or nothing is said.
     ['engineering', ['Technician', 'Engineering Technician II', 'Protection and Control Technician', 'Avionics Technician', 'Automation Technician', 'Electronics Technician', 'Manufacturing Engineering Technician', 'Survey Technician']],
     ['data', ['Machine Learning Technician']],
+  ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
+});
+
+describe('titles read from the 8,700 that had no category', () => {
+  it.each([
+    ['software', ['Tech Lead, Waymo Driver Metrics & Query Infrastructure', '2027 Summer Intern, PhD, Driver Understanding and Evaluation', 'Release Manager']],
+    ['trades', ['Delivery Driver', 'Street Sweeper', 'Wire Harness Builder', 'Refinery Supervisor', 'USCG 100 Ton Captain', 'Warranty Manager']],
+    ['education', ['Assistant Professor of Nursing', 'Medical Assistant Instructor - Part-Time', 'Adjunct Faculty, Radiologic Technology', 'Classroom Assistant (K-2)', 'High School College Counselor', 'Montessori Lead Guide', 'Basketball Referee', 'Pickleball Pro']],
+    // Doctors who also teach, and a hospital's or a day program's own teachers.
+    ['healthcare', ['Assistant Professor of Anesthesiology, Physician', 'Clinical Nurse Educator', 'Independent Living Instructor', 'Behavioral Health Paraprofessional', 'Paraprofessional/Certified Peer Specialist (CPS)', 'Ophthalmic Photographer', 'Assistant Case Manager', 'Shelter Resident Support', 'Imaging Manager', 'CT Scanner Tech', 'Coding Supervisor']],
+    ['operations', ['Real Estate Developer', 'Assistant Real Estate Manager', 'Subcontracts Manager', 'Captain, Aviation', 'Facility Director']],
+    ['marketing', ['Medical Translator', 'Media Intelligence Internship', 'Legacy Giving Officer', 'Regional Advertising Director']],
+    ['science', ['Laboratory Test Chemist', 'Consultant, Biologist']],
+    ['legal', ['Real Estate and Land Use Lateral Partner', 'AGC, Strategic Transactions', 'Legislative Specialist']],
+    ['hospitality', ['Style Advisor, Greenwich Ave', 'Pickleball Attendant', 'Lodge Attendant', 'Dairy Queen Assistant Manager']],
+    ['engineering', ['NDT Responsible Level III', 'Land Development, New Grad', 'Director, Aviation']],
+    ['support', ['Product Success Manager, Virtual Reality', 'Manager, CX']],
+    ['finance', ['Private Banking Officer', 'Relationship Specialist', 'Accounting Clerk - Early Learning Center']],
+    ['security', ['RMF Lead Specialist', 'Police Corporal']],
+    // Nothing in the title says what the work is.
+    ['other', ['Team Lead', 'Supervisor', 'Associate Manager', 'Summer Intern', 'Regional Director', 'Principal']],
   ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
 });
