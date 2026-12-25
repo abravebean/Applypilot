@@ -60,6 +60,10 @@ request to another host.
 
 ## Limits to know about
 
-- GitHub Pages: 1 GB site, about 100 GB of traffic a month, which covers tens of thousands of visitors.
+- GitHub Pages: 1 GB site, about 100 GB of traffic a month. A home visit is about 11 MB, so that is only some 9,000 visits
+  unless Cloudflare answers them. It keeps copies of `.js`, `.css`, `.gz` and `.bin` files, never `.json`: give any new big
+  file one of those endings (`apps/web/src/data-file.ts`). The live check warns when the job list isn't kept.
+- Cloudflare's cache rule "Keep ApplyPilot pages (10 minutes)" (kevinvtran.dev > Caching > Cache Rules) keeps the pages too,
+  so an update can take 10 minutes to show. In a hurry: Caching > Configuration > Purge Everything.
   Each job is one small file, so the site holds roughly 60,000–100,000 files; that's fine on Pages.
 - If Actions stops for 7 days, the cache expires; the next run simply starts fresh (first-seen dates reset).

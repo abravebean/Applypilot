@@ -36,6 +36,32 @@ describe('job page', () => {
     await clean();
   });
 
+  it('a kept copy older than the list doesn\'t call an open job closed', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    await listReady(page);
+    // Cloudflare or the browser still holds the pack from before this job was posted.
+    await page.route(/\/d\/\w+\.gz$/, (r) => r.fulfill({ body: '{}', contentType: 'application/gzip' }));
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('h1').textContent()).toBe('Staff Accountant');
+    await clean();
+  });
+
+  it('a site too busy to answer is asked once more', async () => {
+    const { page } = await open(browser, '');
+    const turnedAway = new Set<string>();
+    await page.route(/\/data\/list[^/]*\.js\?v=\w+$/, (r) => {
+      const file = new URL(r.request().url()).pathname;
+      if (turnedAway.has(file)) return r.continue();
+      turnedAway.add(file);
+      return r.fulfill({ status: 429, body: 'busy' });
+    });
+    await page.goto(`${base()}/?q=accountant`);
+    await listReady(page);
+    expect(turnedAway.size).toBe(2);
+    expect(await page.locator('.row-link').count()).toBeGreaterThan(0);
+  });
+
   it('Save and "I applied" toggle, show on the list and on the saved page, and survive a reload', async () => {
     const { page, clean } = await open(browser, '/?q=warehouse');
     await listReady(page);
@@ -239,7 +265,7 @@ describe('job page', () => {
     const offline = await open(browser, '');
     await offline.page.route('**/d/*.gz', (r) => r.abort());
     await offline.page.goto(`${base()}/job/?id=abcdef123`);
-    await expect.poll(() => offline.page.locator('h1').textContent()).toBe('Couldn’t load this job');
+    await expect.poll(() => offline.page.locator('h1').textContent(), { timeout: 10_000 }).toBe('Couldn’t load this job');
     const old = await open(browser, '');
     await old.page.addInitScript(() => delete (window as Partial<typeof window & { DecompressionStream: unknown }>).DecompressionStream);
     await old.page.goto(`${base()}/job/?id=abcdef123`);
@@ -255,7 +281,7 @@ describe('job page', () => {
     // No extension: a short note and a link to what it is; no button.
     expect(await page.locator('[data-ext=off]').isVisible()).toBe(true);
     expect(await page.locator('[data-applypilot-fill]').isVisible()).toBe(false);
-    expect(await page.locator('[data-ext=off] a').getAttribute('href')).toMatch(/\/about\/#extension$/);
+    expect(await page.locator('[data-ext=off] a').getAttribute('href')).toMatch(/\/extension\/$/);
     // The extension's page script arrives after the page drew (it runs when the page is idle).
     await page.evaluate(() => {
       document.documentElement.dataset['applypilotExtension'] = '1';

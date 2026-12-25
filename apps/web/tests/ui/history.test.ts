@@ -72,8 +72,8 @@ describe('My jobs', () => {
   it('marks nothing when the rest of the job list can’t be loaded', async () => {
     const { page } = await open(browser, '/saved/');
     await store(page, { closed0001: { state: 'saved', day: '2026-12-01', job: { id: 'closed0001', title: 'Line Cook', company: 'Diner Inc', location: '' } } });
-    await page.route('**/data/index-intl.json', (r) => r.fulfill({ status: 404, body: '' }));
-    await Promise.all([page.waitForResponse('**/data/index-intl.json'), page.reload()]);
+    await page.route('**/data/index-intl.js?*', (r) => r.fulfill({ status: 404, body: '' }));
+    await Promise.all([page.waitForResponse('**/data/index-intl.js?*'), page.reload()]);
     await page.waitForTimeout(100);
     expect(await page.locator('[data-li]').count()).toBe(1);
     expect(await page.locator('.gone').count()).toBe(0);
@@ -84,7 +84,7 @@ describe('My jobs', () => {
     await store(page, { closed0001: { state: 'saved', day: '2026-12-01', job: { id: 'closed0001', title: 'Line Cook', company: 'Diner Inc', location: '' } } });
     let go = () => {};
     const held = new Promise<void>((r) => (go = r));
-    await page.route('**/data/list.json', async (r) => (await held, r.continue()));
+    await page.route('**/data/list.js?*', async (r) => (await held, r.continue()));
     await page.reload();
     await page.click('.notes summary');
     await page.locator('[data-notes]').pressSequentially('Call Da');
