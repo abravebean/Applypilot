@@ -1,10 +1,10 @@
 /**
- * A phone that saves data (or has little memory, or a slow connection) opens the home page without downloading the
+ * A phone, or a computer that saves data (or has little memory, or a slow connection), opens the home page without downloading the
  * older jobs, about ten times the newest. They come at the first search or filter, or when asked for.
  */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { base, launch, listReady, open } from './browser.ts';
+import { a11y, base, engine, launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -15,6 +15,63 @@ afterAll(() => browser?.close());
 const older = (requests: string[]) => requests.filter((u) => u.includes('list-older.js')).length;
 const count = async (page: import('playwright').Page) => Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
 const smallPhone = () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
+
+describe('an iPhone, which says nothing about itself', () => {
+  // Playwright's Firefox can't be a touch screen.
+  it.skipIf(engine === 'firefox')('opens the home page without the older jobs, says how many there are, and gets them at the first filter', async () => {
+    const { page, requests, clean } = await open(browser, '/', 'phone');
+    const newest = await listReady(page);
+    expect(older(requests)).toBe(0);
+    const all = Number((await page.locator('#all-jobs').textContent())!.replace(/\D/g, ''));
+    expect(all).toBeGreaterThan(newest);
+    await page.click('#all-jobs');
+    await expect.poll(() => count(page)).toBe(all);
+    expect(older(requests)).toBe(1);
+    await clean();
+  });
+
+  it('with a saved search, gets everything: its count of new jobs must be right', async () => {
+    const { page, requests, clean } = await open(browser, '', 'phone');
+    await page.addInitScript(() => localStorage.setItem('ap.searches.v1', JSON.stringify([{ name: 'Nurse', query: '?q=nurse&sort=rel', day: '2026-01-01' }])));
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(older(requests)).toBe(1);
+    await clean();
+  });
+
+  it.skipIf(engine === 'firefox')('offers the home screen on a later visit, once, and the page shows an iPhone its own steps', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    expect(await page.locator('#app-tip').isVisible()).toBe(false);
+    await page.evaluate(() => {
+      const old = Date.now() - 2 * 86_400_000;
+      localStorage.setItem('ap.visit.v1', JSON.stringify({ prev: null, cur: old, seen: old }));
+      localStorage.setItem('ap.swipe.v1', 'true');
+    });
+    await page.reload();
+    await listReady(page);
+    await page.click('#app-tip a');
+    await page.waitForURL(/\/app\/$/);
+    expect(await page.locator('#app-ios').isVisible()).toBe(true);
+    expect(await page.locator('#app-android').isVisible()).toBe(false);
+    expect(await a11y(page)).toEqual([]);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    expect(await page.locator('#app-tip').isVisible()).toBe(false);
+    await clean();
+  });
+
+  it('where the browser can add it, one button does', async () => {
+    const { page, clean } = await open(browser, '/app/', 'desktop');
+    await page.evaluate(() => {
+      const e = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => {}, userChoice: Promise.resolve({ outcome: 'accepted' }) });
+      dispatchEvent(e);
+    });
+    await page.click('#app-add');
+    await expect.poll(() => page.locator('#app-said').textContent()).toContain('Added');
+    await clean();
+  });
+});
 
 describe('a phone that saves data', () => {
   it('gets the newest jobs only, then all of them at the first filter', async () => {

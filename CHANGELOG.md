@@ -4,7 +4,15 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **New pages for people starting out or starting over**: jobs for new graduates (`/new-grads/`), jobs that hire under 18 (`/teens/`, with the youngest age on each), and other kinds of work that count the experience you have (`/career-change/`). A job is listed only when its posting says so.
+- **Fill gets more questions right**: "Name and Surname" gets both names, "Notice period" gets your notice, and questions about one kind of work, a city you may not live in, or an older employer are left for you. A slider nobody moved and "No answer" now count as empty, and your resume is attached once.
+- **Much faster on a phone**: opening the site on an iPhone, iPad or Android phone downloads about 1 MB instead of 10. You see the newest jobs first; the older ones load when you search, filter or tap "Show all".
+- **Add ApplyPilot to your home screen**: short steps for iPhone and Android, and one button where the phone allows it. Find it at the bottom of any page.
+- **Pages for popular searches**: warehouse, retail, customer service, data entry, driving, cleaning, nursing, night shift, remote with no experience and about 50 more, many with their own cities. A page like "Warehouse jobs" also holds material handlers and forklift drivers.
+- **My 5 best jobs today**: one press above the list shows up to five good matches for your resume (or your search). They stay the same all day, and tomorrow brings others.
+- **Swipe yes or no**: go through jobs one at a time. Yes saves the job, No hides it, and Undo takes back any answer. Use a finger, the buttons or the arrow keys.
 - **Ready for more visitors at once**: the job list now comes from a copy close to you, and if the site is briefly too busy, it tries again by itself. A job posted minutes ago no longer shows as closed.
+- **The right resume, every time**: when you switch resumes on a job page, the apply kit is made again from the one you picked. Fill also attaches your resume on forms that list file types like ".pdf,.doc,.docx", where it used to skip it.
 - **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.
 - **Fill learns Oracle applications**: it picks from Oracle's lists and Yes/No buttons, and opens a job or school from your resume at a time. You press Save on each, and Fill adds the next. Tried on practice forms so far.

@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { countsPast, pastOf, wantsChangers, wantsGraduates, youngestAge } from '../src/discovery/starters.ts';
+
+describe('the youngest age a posting hires', () => {
+  it.each([
+    ['- Must be at least 16 years of age.', 16],
+    ['Minimum age 16.', 16],
+    ['- 16+ years old', 16],
+    ['Must be at least fifteen (15) years old', 15],
+    ['Must be 17 to apply.', 17],
+    ['Age 17 with work permit', 17],
+    ['Must be 16 years of age or older (18 years of age to operate certain equipment).', 16],
+    ['Must be 16 or older.\nMust be 21 years of age for any position that serves alcohol.', 16],
+  ])('%s', (text, age) => expect(youngestAge(text)?.age).toBe(age));
+  it.each([
+    'Must be at least 18 years of age.',
+    'Must be at least 16 years old.\nHigh school diploma; minimum age 18',
+    'You will teach children 14 years and older.',
+    'Serves clients at least 16 years old.',
+    '16+ years of experience in sales',
+    'We have been family owned for 15 years or more.',
+    'Pay: $16 and up',
+    'TB test dated/issued at the age of 16 or older.',
+  ])('says nothing: %s', (text) => expect(youngestAge(text)).toBeNull());
+  it('quotes the posting', () => expect(youngestAge('Be kind.\n• Must be 16 or older')?.said).toBe('Must be 16 or older'));
+});
+
+describe('new graduates', () => {
+  it.each([
+    ['Physical Therapist', 'New grads are welcome to apply!'],
+    ['Mechanical Engineer (New Grad)', ''],
+    ['Analyst', 'This is an early-career role for a curious person.'],
+  ])('%s: %s', (title, text) => expect(wantsGraduates(title, text)).not.toBeNull());
+  it.each([
+    ['Registered Nurse', 'New grads are not eligible for this position.'],
+    ['Early Career Recruiter', 'Hire new grads.'],
+    ['Nurse Educator', 'You will mentor new graduates and are encouraged to share ideas.'],
+    ['Police Officer', 'For RN positions are you willing to accept New RN graduates?: N/A'],
+  ])('not %s: %s', (title, text) => expect(wantsGraduates(title, text)).toBeNull());
+});
+
+describe('career changers', () => {
+  it('are welcomed in so many words', () => {
+    expect(wantsChangers('Recent graduates and career changers are welcome.')).not.toBeNull();
+    expect(wantsChangers('We help learners change careers and are open to all.')).toBeNull();
+  });
+  const past = (title: string, field: string, text: string) => [...countsPast({ title, field }, text).keys()];
+  it('past work counts when a line names several kinds of it', () => {
+    expect(past('Insurance Agent Trainee', 'finance', 'Experience in sales, banking, hospitality or retail is welcome.')).toEqual(['retail', 'food', 'sales']);
+    expect(past('Security Officer', 'security', 'Prior security, law enforcement, or military experience.')).toEqual(['military']);
+  });
+  it('not for the same work, a license, a market sold to or a background check', () => {
+    expect(past('Line Cook', 'hospitality', 'Restaurant or retail experience preferred.')).toEqual(['retail']);
+    expect(past('Registered Nurse', 'healthcare', 'Experience in retail or hospitality is a plus.')).toEqual([]);
+    expect(past('Account Executive', 'other', 'Experience selling to restaurants, retail and hotels.')).toEqual([]);
+    expect(past('Driver', 'operations', 'Background check, retail or warehouse sites.')).toEqual([]);
+    expect(past('Security Specialist', 'security', 'Offers are based on factors such as experience, education, training and teaching.')).toEqual([]);
+    expect(past('Gas Station Associate', 'support', 'You shape the shopping experience for a retail, hotel or food service guest.')).toEqual([]);
+    expect(past('Teller', 'finance', 'Two years of retail experience.')).toEqual([]);
+  });
+  it('reads past work from a title', () => {
+    expect(pastOf('Cashier')).toBe('retail');
+    expect(pastOf('Line Cook')).toBe('food');
+    expect(pastOf('Astronaut')).toBeNull();
+  });
+});

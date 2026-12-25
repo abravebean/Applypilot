@@ -60,7 +60,7 @@ describe('remembered answers', () => {
 
   it('knows a private number by its sign or short form, and other private facts', () => {
     const never = [
-      'Driver’s License #', 'Drivers License # *', 'License #:', 'DL #', 'Account #', 'Green card #', 'S.S.N.', 'Please enter your A-Number', 'What is your I-94 number?', 'Work permit number', 'Driver license state',
+      'Driver’s License #', 'Drivers License # *', 'License #:', 'Drivers Lic #', 'DL #', 'Account #', 'Green card #', 'S.S.N.', 'Please enter your A-Number', 'What is your I-94 number?', 'Work permit number', 'Driver license state',
       'National Insurance Number', 'Security question', 'Your security answer', 'What is your blood type?', 'Do you have HIV or AIDS?', 'Are you deaf or blind?', 'Do you identify as queer?', 'Are you gay?', 'Black or African American', 'Are you a protected vet?',
     ];
     for (const q of never) expect(tooPrivate(q, 'x'), q).toBe(true);
