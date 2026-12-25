@@ -11,7 +11,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 
 | # | Severity | Bug | Label | Status | Fix commit |
 |---|---|---|---|---|---|
-| BUG-1 | High | Runner records a refused application as sent | CONFIRMED | approved | |
+| BUG-1 | High | Runner records a refused application as sent | CONFIRMED | fixed | |
 | BUG-2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | approved | |
 | BUG-3 | High | The same job can count as two, and two jobs as one | CONFIRMED | approved | |
 | BUG-4 | High | Unrelated questions are answered with the phone number | CONFIRMED | fixed | |
@@ -46,7 +46,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 - **Breaks:** the application was never accepted, but it is recorded `submitted` and never tried again.
 - **Reproduce:** a mock form whose page already says "Thank you for your interest in Acme" and refuses with "Phone number is required." Submit it with a test token. Outcome: `submitted`.
 - **Root cause:** the confirmation words are looked for in the whole page. Only the refusal check compares with the text from before the click.
-- **Fix:** look for the confirmation only in lines that are new since the click, and check for a refusal first.
+- **Fix:** look for the confirmation only in lines that are new since the click. (Not the refusal first: a page that did take the application can also say "please complete…", and calling that refused would send it twice.)
 
 ### BUG-2. Runner can press the wrong button
 - **Where:** `apps/runner/src/engine.ts:444-448` (`submitAndConfirm`)

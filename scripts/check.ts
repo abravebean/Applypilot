@@ -21,7 +21,7 @@ const named = args.filter((a) => !a.startsWith('--'));
 const BROWSER_TESTS: Record<string, string[]> = {
   web: ['tests/e2e.test.ts', 'tests/ui/**'],
   extension: ['tests/e2e.test.ts'],
-  runner: ['tests/engine-dry.test.ts', 'tests/engine-real.test.ts', 'tests/batch.test.ts'],
+  runner: ['tests/engine-dry.test.ts', 'tests/engine-real.test.ts', 'tests/batch.test.ts', 'tests/bugs/**'],
 };
 // Heaviest last, so quick failures show first.
 const ORDER = ['core', 'crawler', 'web', 'extension', 'runner'];

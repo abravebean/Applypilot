@@ -484,7 +484,9 @@ async function watchAfterSubmit(
   while (Date.now() < deadline) {
     await page.waitForTimeout(500);
     const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
-    const confirmed = text.split('\n').find((l) => CONFIRMED.test(l));
+    // Only what the click brought: a page can thank people for their interest before anything is sent.
+    const newLines = text.split('\n').map((l) => l.trim()).filter((l) => l && !before.has(l));
+    const confirmed = newLines.find((l) => CONFIRMED.test(l));
     if (confirmed) {
       await shoot('confirmation');
       return { ...result, outcome: 'submitted', reason: `Confirmed: "${confirmed.trim().slice(0, 100)}"` };
@@ -494,7 +496,6 @@ async function watchAfterSubmit(
       await shoot('blocked-on-submit');
       return { ...result, outcome: 'blocked', reason: `${wall} appeared on submit; needs you` };
     }
-    const newLines = text.split('\n').map((l) => l.trim()).filter((l) => l && !before.has(l));
     const error = newLines.find((l) => REJECTED.test(l));
     if (error && page.url() === urlBefore) {
       await shoot('rejected');
