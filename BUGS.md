@@ -22,7 +22,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | fixed | |
 | BUG-10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | fixed | |
 | BUG-11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | approved | |
-| BUG-12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | approved | |
+| BUG-12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | fixed | |
 | BUG-13 | Medium | One bad character code fails a whole job board | CONFIRMED | approved | |
 | BUG-14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | approved | |
 | BUG-15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | approved | |

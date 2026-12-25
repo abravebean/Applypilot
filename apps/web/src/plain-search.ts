@@ -35,6 +35,17 @@ export function readNearMe(text: string, places: readonly string[]): Plain | nul
   return readPlain(rest, places) ?? { q: searchWords(rest) };
 }
 
+/** "No degree", "without a degree", "that don't need a degree", "a degree not required". */
+const NO_DEGREE = new RegExp(
+  [
+    " (?:(?:with|needing|requiring|needs?|requires?) )?no (?:college )?degree(?: (?:needed|required|necessary))?(?= )",
+    ' without (?:an? |any )?(?:college )?degree(?= )',
+    " (?:that |which |who )?(?:do(?:es)?(?: not|n['’]?t)|not) (?:need|require|needing|requiring)(?: an?| any)? (?:college )?degree(?= )",
+    ' (?:where )?(?:an? )?(?:college )?degree (?:is )?(?:not (?:needed|required|necessary)|optional)(?= )',
+  ].join('|'),
+  'i',
+);
+
 /** What a sentence asks for, or null when it holds nothing but search words. `places` are the site's cities, busiest first. */
 export function readPlain(text: string, places: readonly string[]): Plain | null {
   let t = ` ${(readSpanish(text) ?? text).replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()} `;
@@ -84,10 +95,9 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   else if (take(/ (?:posted )?(?:in )?(?:the )?(?:this|last|past) (?:month|30 days)(?= )/i)) out.posted = '30';
 
   if (take(/ (?:with |that |who )?(?:offer(?:s|ing)? )?(?:visa sponsorship|sponsor(?:s|ing)? (?:visas?|h-?1b))(?= )/i)) out.visa = 'yes';
-  if (take(/ (?:with(?:out)? |needing )?(?:no|a) (?:college )?degree(?: needed| required)?(?= )/i)) {
-    if (/ with a? ?(college )?degree/i.test(` ${text} `) && !/without/i.test(text)) return null; // "with a degree" is not "no degree"
-    out.noDegree = true;
-  }
+  if (take(NO_DEGREE)) out.noDegree = true;
+  // "Jobs that need a degree" asks for something no filter does: its words are searched as typed.
+  else if (/ (?:with|needs?|needing|requires?|requiring|wants?|asks? for) (?:an? )?(?:college )?degree(?= )/i.test(t)) return null;
 
   // Place: a city the site knows after "in" or "near" (or "City, ST" anywhere), then a state.
   const near = / (in|near|around|(?:within )?\d+ mi(?:les?)? (?:of|from|around)) ([a-z .'-]+?),?(?: ([a-z]{2}))?(?= (?:over|above|for|that|with|paying|posted|or)\b| $)/i.exec(t);
