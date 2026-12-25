@@ -971,6 +971,9 @@ details.report[open] { display: block; flex: 1 1 100%; }
   .search #toggle-filters { order: 3; flex: 1 0 auto; }
   .results-head .sort { font-size: 0; }
   .results-head .where { display: none; }
+  /* "26,862 jobs · newest only. Show all" gets a line of its own above Filters and Sort. */
+  .results-head { flex-wrap: wrap; row-gap: 6px; }
+  #count:has(.older-note) { flex: 1 0 100%; }
 }
 .asks.notext { color: var(--muted); }
 .sub .time { color: var(--muted); flex: none; }

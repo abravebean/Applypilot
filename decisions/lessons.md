@@ -1,0 +1,7 @@
+# Older lessons
+
+Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before working in an area:
+`grep -n -i "<area or word>" decisions/lessons.md`. One line each: what caused it, then the rule, then the pull request.
+
+- Two changes made at the same time both edited one long file and conflicted. New notes get a file of their own. (#312)
+- An older run published over a newer one. Only the newest run may publish. (#312)

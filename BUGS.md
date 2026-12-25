@@ -11,33 +11,33 @@ There is no lint step. Line numbers are as of the scanned commit.
 
 | # | Severity | Bug | Label | Status | Fix commit |
 |---|---|---|---|---|---|
-| 1 | High | Runner records a refused application as sent | CONFIRMED | open | |
-| 2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | open | |
-| 3 | High | The same job can count as two, and two jobs as one | CONFIRMED | open | |
-| 4 | High | Unrelated questions are answered with the phone number | CONFIRMED | open | |
-| 5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | open | |
-| 6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | open | |
-| 7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | open | |
-| 8 | Medium | A note being typed is lost on reload or close | CONFIRMED | open | |
-| 9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | open | |
-| 10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | open | |
-| 11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | open | |
-| 12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | open | |
-| 13 | Medium | One bad character code fails a whole job board | CONFIRMED | open | |
-| 14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | open | |
-| 15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | open | |
-| 16 | Low | Clearing a search throws when storage is blocked | CONFIRMED | open | |
-| 17 | Low | Letter lines like "I test cases written" | CONFIRMED | open | |
-| 18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | open | |
-| 19 | Low | Adding the same job by hand twice makes two entries | CONFIRMED | open | |
-| 20 | Low | Short job numbers count as the same application | CONFIRMED | open | |
+| 1 | High | Runner records a refused application as sent | CONFIRMED | approved | |
+| 2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | approved | |
+| 3 | High | The same job can count as two, and two jobs as one | CONFIRMED | approved | |
+| 4 | High | Unrelated questions are answered with the phone number | CONFIRMED | approved | |
+| 5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | approved | |
+| 6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | approved | |
+| 7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | approved | |
+| 8 | Medium | A note being typed is lost on reload or close | CONFIRMED | approved | |
+| 9 | Medium | Two tabs marking jobs applied keep only one | CONFIRMED | approved | |
+| 10 | Medium | Phone number read across lines swallows the ZIP code | CONFIRMED | approved | |
+| 11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | approved | |
+| 12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | approved | |
+| 13 | Medium | One bad character code fails a whole job board | CONFIRMED | approved | |
+| 14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | approved | |
+| 15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | approved | |
+| 16 | Low | Clearing a search throws when storage is blocked | CONFIRMED | approved | |
+| 17 | Low | Letter lines like "I test cases written" | CONFIRMED | approved | |
+| 18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | approved | |
+| 19 | Low | Adding the same job by hand twice makes two entries | CONFIRMED | approved | |
+| 20 | Low | Short job numbers count as the same application | CONFIRMED | approved | |
 | 21 | Medium | Extension storage fills up and is never cleaned | SUSPECTED | open | |
 | 22 | Medium | The longest crawl can hit GitHub's limit before it saves | SUSPECTED | open | |
 | 23 | Low | False "reposted" note on some job systems | SUSPECTED | open | |
 | 24 | Low | Hireology boards stop at 500 jobs without saying so | SUSPECTED | open | |
 | 25 | Low | The lab says a job is gone when the connection failed | SUSPECTED | open | |
 | 26 | Low | Two saved searches can get the same name | SUSPECTED | open | |
-| 27 | Low | Unused code | CONFIRMED | open | |
+| 27 | Low | Unused code | CONFIRMED | approved | |
 
 ## High
 

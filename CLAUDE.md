@@ -62,7 +62,7 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 6 hours ago, so about twice a day, up to 300 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
   `jobs-site.yml` (on every push and after a crawl: `test` and `build` side by side, then `publish`, one run at a time and never
   an older run over a newer one, then `check-live`; a run that says a newer one publishes its change is fine),
-  `extension.yml`, `runner.yml`. Each runs only when its paths change.
+  `extension.yml`, `runner.yml`. Each runs only when its paths change. A failed run on main opens an issue labeled `run-failed` (`run-failed.yml`).
 - After pushing, watch the run instead of guessing:
   `gh api "repos/abravebean/Applypilot/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[]|[.name,.status,.conclusion]|@tsv'`
   On failure: `gh api repos/abravebean/Applypilot/actions/runs/<id>/jobs --jq '.jobs[]|select(.conclusion=="failure")|.id'`
@@ -92,3 +92,13 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - Web UI tests (`apps/web/tests/ui`, see `tests/QA.md`): wait for the jobs list with `listReady()` (it waits for `body[data-ready="1"]`; the count and first rows are built ahead of time). New page or flow → add it to the QA.md matrix and a test.
 - Runner tests set `APPLYPILOT_WAIT_SCALE=0.2` (vitest.config.ts) so mock pages don't wait the real 20s timeouts.
 - The default `node` in a cloud container can be v22: `export PATH=/opt/node24/bin:$PATH`. Extension tests read the built files: run `node build.mjs` in `apps/extension` first.
+
+## Lessons (every fix adds one; `node scripts/lessons.ts` checks)
+
+One line each: what caused it, then the rule, then the pull request. Update a line rather than add a near copy. At most 12
+here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
+The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
+
+- Part of a page kept the first resume's answer after another was picked. Redraw everything made from a resume. (#316)
+- A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
+- A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
