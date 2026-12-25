@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'Fewer dead ends', text: 'About 290 posts that only collect resumes for later no longer show as open jobs.' },
       { title: 'What a job really asks', text: 'Job pages now show requirements that employers put under unusual headings, and background or drug checks.' },
       { title: 'More jobs near you', text: 'Jobs in townships, on bases and in misspelled towns now show up when you search near a city.' },
       { title: 'Names print right', text: 'Letters like Ł and Đ no longer turn into question marks on your resume PDF.' },

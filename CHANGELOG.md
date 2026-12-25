@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **About 290 more "jobs" nobody is being hired for are gone**: posts that say "this is a future opportunity", "we are not currently hiring for this position" or "this posting serves as a talent pool" no longer show as open jobs.
+- **32 more jobs say where they really are**: a job whose text says it is on-site in an office is no longer listed as remote.
 - **What a job asks for is no longer missing from its page**: thousands of postings list it under words of their own, such as "You might thrive in this role if" or "You'll go the extra mile if". Those lists are now read and shown as requirements or as a plus.
 - **Checks and physical work show before you apply**: "must pass a background check and drug screen" and "able to lift 50 pounds, with or without reasonable accommodation" stay on the job's page, and stock legal sentences leave it.
 - **Jobs under a bare town name are found by state**: "Emeryville", "Hanscom AFB" or a city's own water department now have their state, and about 50 jobs in Germany, India and elsewhere left the US list.
