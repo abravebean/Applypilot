@@ -97,6 +97,11 @@ const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 /** Serious and critical accessibility problems on the page (WCAG 2.1 A/AA rules), as short strings. */
 export async function a11y(page: Page): Promise<string[]> {
+  // Judge the page at rest: half way through a fade-in every color is pale. Two seconds at most, for a paused one.
+  await page.evaluate(() => {
+    const ending = document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime));
+    return Promise.race([Promise.allSettled(ending.map((a) => a.finished)), new Promise((r) => setTimeout(r, 2000))]).then(() => undefined);
+  });
   await page.evaluate(`(()=>{${AXE}})()`);
   const result = await page.evaluate(async () => {
     const axe = (window as unknown as { axe: { run: (ctx: unknown, opts: unknown) => Promise<{ violations: Array<{ id: string; impact: string; help: string; nodes: Array<{ target: string[] }> }> }> } }).axe;
