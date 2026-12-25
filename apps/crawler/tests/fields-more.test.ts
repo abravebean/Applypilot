@@ -652,6 +652,8 @@ describe('titles whose words belong to another category', () => {
     ['Lawn Care Specialist', 'trades'], ['Blow Molding Shift Supervisor, 3rd Shift', 'trades'], ['Distribution Technician - 2nd Shift', 'trades'], ['Body Shop Manager - Top Pay for Top Talent', 'trades'],
     ['GSOC Operators & Patrol Officers', 'security'], ['Senior Appsec Sales Engineer', 'sales'], ['Early Childhood Center Director', 'education'], ['Human Resources Benefits and Compliance Analyst', 'people'],
     ['Water/Wastewater Project Technical Lead', 'engineering'], ['Creative Operations Manager', 'marketing'],
+    ['Low-Voltage Fiber & Data Technician - Retail Remodels', 'trades'], ['University Talent Acquisition Analyst', 'people'], ['Geotechnical Department Manager', 'engineering'], ['Senior Acoustics/Noise Consultant', 'engineering'],
+    ['Customer Service Engineer (CT/MRI/PET-CT/X-ray/ANGIO)', 'engineering'], ['Customer Service Engineer', 'support'], ['Anticipated Student Support Specialist', 'education'], ['2027 1L + 2028 2L Cleveland Summer Associate', 'legal'],
     ['Resident Programs Director', 'healthcare'], ['Residential Program Manager', 'healthcare'], ['Senior Program Manager', 'product'], ['Technical Program Manager', 'product'],
   ] as const)('%s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 });

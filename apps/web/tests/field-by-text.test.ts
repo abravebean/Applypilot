@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldByEmployer, fieldByText } from '../src/field-by-text.ts';
+import { fieldByEmployer, fieldBySkills, fieldByText } from '../src/field-by-text.ts';
 
 const long = (text: string) => `${text}\n${'You will join a friendly team and grow with us. '.repeat(12)}`;
 const APP = long('Build our SaaS codebase in TypeScript, React and Python on AWS. Review pull requests and design APIs.');
@@ -34,6 +34,8 @@ describe('titles that say too little are filed by their text', () => {
     ['General Manager', 'operations', DINER, 'hospitality'],
     ['General Manager', 'operations', PLANT, 'operations'],
     ['Registered Nurse', 'healthcare', LAWYERS, 'healthcare'],
+    ['2027 Summer Associate', 'other', LAWYERS, 'legal'],
+    ['Summer Associate', 'other', APP, 'other'],
     ['Staff Engineer', 'engineering', 'Python, React, AWS, APIs', 'engineering'],
   ] as const)('%s (%s)', (title, field, description, want) => expect(fieldByText({ title, description }, field)).toBe(want));
 });
@@ -46,4 +48,16 @@ it('a title that names no kind of work takes what its employer nearly always hir
   const [agency] = at('Acme Staffing', 'other', 1, 4);
   const jobs = [diner!, mixed!, small!, agency!, ...at('Acme Diner', 'hospitality', 9), ...at('Acme Diner', 'trades', 1), ...at('Acme Group', 'hospitality', 5), ...at('Acme Group', 'trades', 5), ...at('Tiny Cafe', 'hospitality', 4), ...at('Acme Staffing', 'trades', 9, 4)];
   expect([...fieldByEmployer(jobs, 4)]).toEqual([[diner, 'hospitality']]);
+});
+
+it('a title that names no kind of work takes the one whose jobs ask for the same skills', () => {
+  type Row = { field: 'other' | 'finance' | 'trades'; skills: string[] };
+  const many = (field: Row['field'], ...skills: string[]) => Array.from({ length: 50 }, (): Row => ({ field, skills }));
+  const taught = [...many('finance', 'accounting', 'excel', 'cpa', 'erp'), ...many('trades', 'cdl', 'forklift', 'osha', 'excel')];
+  const [money, mixed, few]: Row[] = [
+    { field: 'other', skills: ['accounting', 'excel', 'cpa', 'erp'] },
+    { field: 'other', skills: ['accounting', 'cpa', 'cdl', 'forklift'] },
+    { field: 'other', skills: ['accounting', 'cpa', 'erp'] },
+  ];
+  expect([...fieldBySkills([...taught, money!, mixed!, few!])]).toEqual([[money, 'finance']]);
 });

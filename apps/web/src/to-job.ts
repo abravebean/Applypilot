@@ -29,7 +29,7 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, townToldIn, withoutPlace, withState } from './place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townToldIn, withoutPlace, withState } from './place.ts';
 import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -140,10 +140,22 @@ function eachOnce(listed: string[], remote: boolean): string[] {
     if (p.remote) return !(/^\W*remote\W*$/i.test(p.text) && read.some((q) => q !== p && q.remote && q.text !== p.text));
     // A state or the country a town here is in.
     if (p.states.length) return !p.states.every((s) => states.has(s));
+    // "United States" and then "Dragos USA": the country, and the office's name for it.
+    const before = read.slice(0, read.indexOf(p));
+    if (p.country === 'us' && !p.remote && before.some((q) => (JUST_US.test(q.text) || (JUST_US.test(p.text) && q.country === 'us' && !q.remote && !q.cities.length && !q.states.length)))) return false;
     if (p.country === 'us') return remote ? !read.some((q) => q !== p && q.remote && q.country === 'us') : !towns.size && !read.some((q) => q !== p && q.states.length);
     if (p.country !== 'unknown') return true;
     // Neither a town, a state nor a country: the office's or the team's own name, unless it is a town in one of these states.
-    if (!states.size) return !remote || !read.some((q) => q.remote);
+    if (REGION.test(p.text) && before.some((q) => q.cities.length || q.states.length)) return false;
+    if (!states.size) {
+      if (remote && read.some((q) => q.remote)) return false;
+      // The first is the job's own place, even when we can't place it: "Tysons", then "United States".
+      if (!before.length || p.exact) return true;
+      // "All of New York State" and "Empire ABA", "United States" and "National Team".
+      const named = before.flatMap((q) => q.states);
+      if (named.length) return named.some((s) => known(p.text, s));
+      return !before.some((q) => q.country === 'us') || likelyStates(p.text).length > 0;
+    }
     const here = [...states].map((s) => `${p.text}, ${s}`);
     return !here.some((c) => towns.has(c)) && [...states].some((s) => known(p.text, s));
   });
@@ -156,8 +168,10 @@ function eachOnce(listed: string[], remote: boolean): string[] {
 export const placesShown = (posting: IndexedJob): string[] => eachOnce(placesRead(posting), posting.workplace === 'remote');
 
 /** "California City, California" on a remote job: the board's form asked for a city, and the recruiter meant the state. */
-const STATE_AS_CITY = /^(California|Colorado|Florida|Texas|Illinois|Arizona|Virginia) City, (?:\1|[A-Z]{2})(?=, United States$|$)/;
+const STATE_AS_CITY = /^(Ohio|California|Colorado|Florida|Texas|Illinois|Arizona|Virginia) City, (?:\1|[A-Z]{2})(?=, United States$|$)/;
 
+/** A part of a state or of the country, as an office list names it beside the job's own town. */
+const REGION = /^(?:(?:north|south|mid)?-?(?:north|south|east|west|central|midwest|northeast|northwest|southeast|southwest|atlantic)(?:ern)?)(?: region)?$/i;
 /** The country and nothing else. */
 const JUST_US = /^(?:the )?(?:united states(?: of america)?|usa?)$/i;
 
@@ -200,6 +214,10 @@ function placesRead(posting: IndexedJob): string[] {
     return listed.some((l) => JUST_US.test(l)) && listed.some((l) => JUST_REMOTE.test(l)) ? ['Remote (United States)', ...listed.filter((l) => !JUST_US.test(l) && !JUST_REMOTE.test(l))] : listed;
   }
   if (countryOf(listed) === 'intl') return listed;
+  // "Water/WW" and "City Hall" at The City of Fort Worth: its departments, all in that town.
+  const seat = countryOf(listed) === 'unknown' ? /^(?:the )?(?:city|town|village) of (\p{L}[\p{L} .'’-]*)$/iu.exec(posting.company)?.[1] : undefined;
+  const states = seat ? likelyStates(seat) : [];
+  if (states.length === 1) return [`${seat}, ${states[0]}`];
   if (listed.some((l) => citiesIn(l).length)) return asPosted(listed, posting.title, posting.description);
   const title = tidyTitle(posting.title);
   // "Join Our Team in Willingboro, NJ: Part Time Technician" under "All of New York State": the title names the town.

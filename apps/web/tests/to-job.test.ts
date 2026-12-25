@@ -164,6 +164,20 @@ describe('reading postings for the build', () => {
     expect(years('No Experience Needed - Car Sales', 'Requirements:\n- 1 year of sales experience')).toBeNull();
     expect(years('Senior Analyst', 'No experience? No problem, we train.\nRequirements:\n- 6 years of experience')).toBe(6);
   });
+  it("a department, a region or the office's own name is no second place", () => {
+    const at = (company: string, workplace: string, ...locations: string[]) => placesShown({ ...raw(1), title: 'Data Analyst', company, workplace, locations } as IndexedJob);
+    expect(at('The City of Fort Worth', 'onsite', 'Water/WW', 'City Hall')).toEqual(['Fort Worth, TX']);
+    expect(at('The City of Fort Worth', 'onsite', 'Weatherford, TX')).toEqual(['Weatherford, TX']);
+    expect(at('Acme ABA', 'onsite', 'All of New York State', 'Acme ABA')).toEqual(['All of New York State']);
+    expect(at('Acme', 'onsite', 'New Jersey', 'Metro Corporate')).toEqual(['New Jersey']);
+    expect(at('Acme', 'onsite', 'United States', 'Acme USA')).toEqual(['United States']);
+    expect(at('Acme', 'onsite', 'United States', 'National Team')).toEqual(['United States']);
+    expect(at('Acme', 'onsite', 'New Orleans, LA', 'Central')).toEqual(['New Orleans, LA']);
+    expect(at('Acme', 'remote', 'Ohio City, Ohio, United States')).toEqual(['Ohio, United States']);
+    // A town, or another country, stays.
+    expect(at('Acme', 'onsite', 'New Jersey', 'Hoboken')).toHaveLength(2);
+    expect(at('Acme', 'onsite', 'United States', 'Canada')).toHaveLength(2);
+  });
   it('an address and the name of the office there are one place, and the row says the town', () => {
     const at = (...locations: string[]) => ({ ...raw(1), title: 'Data Analyst', workplace: 'onsite', locations }) as IndexedJob;
     const label = (...l: string[]) => locationLabel(toJob(at(...l), '2026-12-20'));

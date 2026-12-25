@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Skills a job really asks for**: 28 kinds of false skills are gone from jobs, like "EPIC experience" in a shop read as the hospital software, conduit (EMT) as an ambulance license, and "partner with sales on calls" as being on call.
+- **Places, not departments**: "Water/WW +1" at The City of Fort Worth is Fort Worth, TX, and an office's own name no longer counts as a second place.
+- **Another 1,000 jobs under a kind of work**: a title that names none ("Associate, Client Advisory") takes the one whose jobs ask for the same skills.
 - **A job no longer asks for more school than it does**: about 650 jobs that take a bachelor's degree, or years of work instead, were shown as asking for a master's or a PhD.
 - **"3+ years" means years of the work**: years of holding a driver's license, "up to 3 years" and "less than 10 years" no longer count, and a job that says "No experience? We will train you" asks for none.
 - **More night jobs found**: "day, evening, overnight and weekend shifts" now counts as nights, and a "three-day weekend" no longer counts as weekend work.
