@@ -23,6 +23,8 @@ import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { postingText } from '@applypilot/crawler/src/readable.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
+import { PAST_NAMES, ROWS, starterFile, starterKeys, starterLists, starterRows, type StarterKey } from './starters.ts';
+import { PASTS } from '@applypilot/core/discovery/starters.ts';
 import { isPlainSearch, landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
@@ -168,6 +170,11 @@ for (const [i, file] of LIST_FILES.entries()) writeData(file, JSON.stringify(pac
 writeData('data/zips.js', readFileSync(join(here, '../data/us-zips.json'))); // read when someone types a ZIP code
 writeData('data/cities.js', readFileSync(join(here, '../data/us-cities.json'))); // read when someone asks for a distance around a city
 writeData('data/index-intl.js', JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
+const starters = starterLists(jobs, textOf);
+for (const [key, list] of starters) writeData(starterFile(key), JSON.stringify({ list: packIndex(encodeIndex(list.map((e) => e.job), today)), said: list.map((e) => e.said), ...(key === 'teens' ? { ages: list.map((e) => e.age) } : {}) }));
+console.log(`people starting out: ${[...starters].map(([key, list]) => `${key} ${list.length}`).join(', ')}`);
+/** Where these lists are linked from: under the job list and on /browse/. */
+const START_LINKS: Array<[key: StarterKey, label: string]> = [['new-grads', 'New graduates'], ['teens', 'Jobs for teens'], ['career-change', 'Change careers']];
 /** This data's version, on every page and in each data file's address (`dataUrl`). */
 const DATA_V = dataHash.digest('hex').slice(0, 12);
 writeFileSync(
@@ -297,7 +304,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
 }
 
 const scripts = await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), theme: join(here, 'client/theme.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), app: join(here, 'client/app.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), starters: join(here, 'client/starters.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), theme: join(here, 'client/theme.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), app: join(here, 'client/app.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
@@ -368,7 +375,7 @@ const shareTags = (name: keyof typeof SHARE_IMAGES) => {
 const shareCache = new Map<string, string>();
 const shareImage = (name: keyof typeof SHARE_IMAGES) => shareCache.get(name) ?? shareCache.set(name, shareTags(name)).get(name)!;
 
-function page(opts: { /** What a shared link says and shows, where the page's own title is only a stand-in. */ share?: { title: string; description: string }; image?: keyof typeof SHARE_IMAGES; title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es'; bodyClass?: string }): string {
+function page(opts: { /** What a shared link says and shows, where the page's own title is only a stand-in. */ share?: { title: string; description: string }; image?: keyof typeof SHARE_IMAGES; title: string; description: string; path: string; body: string; scripts?: string[]; noindex?: boolean; google?: boolean; lang?: 'es'; bodyClass?: string; start?: string }): string {
   // Google's sign-in origins are allowed only on the page that offers it, and only when it's configured.
   const g = opts.google && GOOGLE_CLIENT_ID;
   // The practice form lets a bookmark's script run, as most companies' forms do. It has no scripts and shows nothing typed elsewhere.
@@ -380,7 +387,7 @@ function page(opts: { /** What a shared link says and shows, where the page's ow
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 ${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="${NAME}"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.share?.title ?? opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.share?.description ?? opts.description)}">${opts.lang === 'es' ? '<meta property="og:locale" content="es_US">' : ''}${SITE_URL ? shareImage(opts.image ?? 'share') : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${['assets/theme.js', ...(opts.scripts ?? [])].flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
-</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>
+</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}${opts.start ? ` data-start="${opts.start}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
 <a class="brand" href="${BASE}"><span class="brand-mark" aria-hidden="true">▲</span> applypilot</a>
@@ -510,7 +517,7 @@ ${group('extra', 'Visa & degree', false, `<label class="opt"><input type="radio"
 <nav class="pager" id="pager" aria-label="Pages of jobs" hidden><button class="btn ghost" id="prev" type="button">← Previous</button><span id="page-no" class="mono"></span><button class="btn solid" id="next" type="button">Next 50 →</button></nav>
 </div></div>
 </section>
-${popular.length ? `<section class="wrap popular" aria-labelledby="popular-h"><h2 id="popular-h">Popular searches</h2><p>${popular.map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))}</a>`).join('')}<a class="all" href="${BASE}browse/">All fields, cities and states →</a></p></section>` : ''}
+${popular.length ? `<section class="wrap popular" aria-labelledby="popular-h"><h2 id="popular-h">Popular searches</h2><p>${popular.map((l) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))}</a>`).join('')}${START_LINKS.map(([key, label]) => `<a href="${BASE}${key}/">${label}</a>`).join('')}<a class="all" href="${BASE}browse/">All fields, cities and states →</a></p></section>` : ''}
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, build: BUILD_ID, usJobs }).replace(/</g, '\\u003c')}</script>`;
 
 const jobsPage = page({
@@ -633,6 +640,58 @@ ${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ...(parent ? [[l
   );
 }
 
+// Lists for people starting out or starting over (starters.ts). A list with nothing on it today keeps its page, so links stay good.
+{
+  const lc = (s: string) => s[0]!.toLowerCase() + s.slice(1);
+  const about = (key: StarterKey): { h1: string; what: string; tips: string } => {
+    if (key === 'new-grads') return { h1: 'Jobs for new graduates', what: 'open jobs that say they want new or recent graduates', tips: `<p>Still in school? See <a href="${BASE}?type=intern&amp;sort=new">internships</a>.</p>` };
+    if (key === 'teens') return { h1: 'Jobs for teens', what: 'open jobs that say they hire under 18', tips: `<p>Some states ask for a work permit, and hours are limited under 16. <a href="https://www.dol.gov/agencies/whd/state/age-certificates" rel="noopener">See your state’s rules</a>.</p><p>No jobs before this? <a href="${BASE}resume/">Make a first resume</a>.</p>` };
+    if (key === 'career-change') return { h1: 'Change careers', what: 'open jobs that say career changers are welcome', tips: '' };
+    const name = lc(PAST_NAMES[key.split('/')[1] as keyof typeof PAST_NAMES]);
+    return { h1: `New careers after ${name} work`, what: `open jobs in other kinds of work that count ${name} experience`, tips: `<p><a href="${BASE}resume/">Add my resume</a> to see which jobs fit best.</p>` };
+  };
+  for (const key of starterKeys) {
+    const list = starters.get(key)!;
+    const { h1, what, tips } = about(key);
+    const { html, rows } = starterRows(list, ROWS, today, BASE);
+    const tally = (of: (j: Job) => readonly string[]) => {
+      const n = new Map<string, number>();
+      for (const e of list) for (const x of of(e.job)) n.set(x, (n.get(x) ?? 0) + 1);
+      return n;
+    };
+    const states = tally((j) => j.states);
+    const remote = list.filter((e) => e.job.workplace === 'remote').length;
+    const fields = [...tally((j) => [j.field])].sort((a, b) => b[1] - a[1]);
+    const option = (value: string, label: string, n: number) => `<option value="${esc(value)}">${esc(label)} (${fmt(n)})</option>`;
+    const ages = [14, 15, 16, 17].map((a) => [a, list.filter((e) => (e.age ?? 99) <= a).length] as const).filter(([, n]) => n);
+    const hub = key === 'career-change';
+    const sub = key.startsWith('career-change/');
+    write(
+      key,
+      page({
+        title: `${h1} (${fmt(list.length)} open) · ${NAME}`,
+        description: `${fmt(list.length)} ${what}, in the posting’s own words. Read from company job boards. Free, no account.`,
+        path: `/${key}/`,
+        noindex: !list.length,
+        scripts: ['assets/starters.js'],
+        start: key,
+        body: `<section class="wrap start-page"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a>${sub ? ` › <a href="${BASE}career-change/">Change careers</a>` : ''}</nav>
+<h1>${esc(h1)}</h1>
+${hub ? `<p class="lede">What work have you done? See other jobs that count it.</p><p id="from-resume" hidden></p>
+<ul class="past-list">${PASTS.map((p) => [p, starters.get(`career-change/${p}`)!.length] as const).filter(([, n]) => n).map(([p, n]) => `<li><a href="${BASE}career-change/${p}/">${esc(PAST_NAMES[p])} <span class="n">${fmt(n)}</span></a></li>`).join('')}</ul><h2>Career changers welcome</h2>` : ''}
+<p class="lede"><strong>${fmt(list.length)}</strong> ${esc(what)}.</p>
+${list.length ? `<form id="start-form" class="start-form">${ages.length ? `<label>My age <select name="age"><option value="">Any</option>${ages.map(([a, n]) => option(String(a), String(a), n)).join('')}</select></label>` : ''}<label>Where <select name="state"><option value="">Anywhere</option>${remote ? option('remote', 'Remote', remote) : ''}${Object.entries(STATE_NAMES).filter(([c]) => states.get(c)).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => option(c, n, states.get(c)!)).join('')}</select></label><label>Kind of work <select name="field"><option value="">Any</option>${fields.map(([x, n]) => option(x, FIELD_LABELS[x as keyof typeof FIELD_LABELS] ?? x, n)).join('')}</select></label></form>` : ''}
+<p id="start-count" class="small" role="status">${list.length ? '' : 'None today. New jobs come in twice a day.'}</p>
+<ol class="rows" id="start-rows">${html}</ol>
+<p><button type="button" class="btn ghost" id="start-more"${rows <= ROWS ? ' hidden' : ''}>Show more jobs</button></p>
+${tips}
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>
+${SITE_URL ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], ...(sub ? [['Change careers', '/career-change/'] as const] : []), [h1, `/${key}/`]])) : ''}</section>`,
+      }),
+    );
+  }
+}
+
 // Every popular search on one page: the way in for search engines, and for people who would rather tap than type.
 {
   const link = (l: (typeof pages)[number]) => `<a href="${BASE}${l.path.slice(1)}">${esc(landingTitle(l))} <span class="n">${fmt(l.jobs.length)}</span></a>`;
@@ -718,6 +777,7 @@ write(
     body: `<div class="wrap browse-all"><nav class="muted small" aria-label="Breadcrumb"><a href="${BASE}">All jobs</a></nav>
 <h1>Browse jobs</h1>
 ${browseList('Popular', [...popular.map((l): [string, string, number] => [l.path.slice(1), landingTitle(l), l.jobs.length]), ['jobs/', 'All popular searches']])}
+${browseList('Starting out or starting over', START_LINKS.map(([key, label]) => [`${key}/`, label, starters.get(key)!.length]))}
 ${browseList('Fields', facetFields.map((x) => [`?field=${x}&amp;sort=rel`, FIELD_LABELS[x], counts.fields.get(x)]))}
 ${browseList('Roles', pages.filter((l) => l.role && !l.place).slice(0, 24).map((l) => [l.path.slice(1), l.role, l.jobs.length]))}
 ${browseList('Cities', topPlaces.map(([p, n]) => [`?place=${encodeURIComponent(p)}&amp;sort=rel`, p, n]))}
@@ -1114,7 +1174,7 @@ if (SITE_URL) {
   const files = sitemapFiles(
     SITE_URL,
     {
-      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/phone/', '/browse/', '/states/', '/es/', '/jobs/', '/app/', ...help.map((h) => h.path), ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
+      pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/phone/', '/browse/', '/states/', '/es/', '/jobs/', '/app/', ...[...starters].filter(([, list]) => list.length).map(([key]) => `/${key}/`), ...help.map((h) => h.path), ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
       companies: now([...companyPages.keys()].map(companyPath)),
       jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: j.postedAt!.slice(0, 10) > today ? today : j.postedAt!.slice(0, 10) })),
     },

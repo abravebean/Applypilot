@@ -133,7 +133,7 @@ describe('dark mode', () => {
     await clean();
   });
 
-  for (const path of ['/', '/?q=nurse', '/job/?id=JOB', '/resume/', '/saved/', '/answers/', '/companies/', '/company/?name=Hope%20Health', '/lab/', '/about/', '/privacy/', '/phone/', '/phone/try/', '/feedback/', '/states/', '/browse/', '/es/', '/questions/', '/whats-new/', '/why/', '/extension/', '/jobs/', '/app/'])
+  for (const path of ['/', '/?q=nurse', '/job/?id=JOB', '/resume/', '/saved/', '/answers/', '/companies/', '/company/?name=Hope%20Health', '/lab/', '/about/', '/privacy/', '/phone/', '/phone/try/', '/feedback/', '/states/', '/browse/', '/es/', '/questions/', '/whats-new/', '/why/', '/extension/', '/jobs/', '/app/', '/teens/', '/career-change/'])
     it(`can be read in the dark, with and without a resume: ${path}`, async () => {
       const { page, clean } = await open(browser, '', 'desktop', plain);
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
