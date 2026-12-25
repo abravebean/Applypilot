@@ -24,7 +24,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-11 | Medium | Adding a keyword leaves the old PDF and letter on screen | CONFIRMED | approved | |
 | BUG-12 | Medium | "Jobs that need a degree" shows no-degree jobs | CONFIRMED | fixed | |
 | BUG-13 | Medium | One bad character code fails a whole job board | CONFIRMED | fixed | |
-| BUG-14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | approved | |
+| BUG-14 | Medium | One malformed link drops a whole seed list or board | CONFIRMED | fixed | |
 | BUG-15 | Medium | An open job page keeps the old match after a resume change in another tab | CONFIRMED | approved | |
 | BUG-16 | Low | Clearing a search throws when storage is blocked | CONFIRMED | approved | |
 | BUG-17 | Low | Letter lines like "I test cases written" | CONFIRMED | fixed | |
