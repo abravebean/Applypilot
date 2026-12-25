@@ -332,7 +332,7 @@ describe('jobs list', () => {
     const { page, clean } = await open(browser, '/');
     expect(await listReady(page)).toBe(110);
     await page.selectOption('#region', 'any');
-    expect(await listReady(page)).toBe(111);
+    await expect.poll(() => listReady(page)).toBe(111); // their file is asked for only now; the page is "ready" all along
     expect(query(page).get('region')).toBe('any');
     await clean();
   });
