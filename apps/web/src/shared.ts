@@ -531,7 +531,7 @@ export function roleOf(title: string): string {
 }
 function readRole(title: string): string {
   const head = withoutHours(title.split(/\s[-–—|/]\s|[,(|;]|:(?!\d\d ?[ap]\.?m)/i)[0]!.replace(/\s+/g, ' ').trim()).replace(/\s+(?:level )?(?:[ivx]{1,4}|\d)(?: ?(?:or|and|to|&|\/|-) ?(?:[ivx]{1,4}|\d))*$/i, '');
-  const bare = head.replace(SENIORITY, '');
+  const bare = head.replace(SENIORITY, '').replace(/ entry[- ]level$/i, '');
   // "Staff Engineer" stays whole: one word left is the seniority's own role.
   let r = bare.includes(' ') ? bare : head;
   if (r.length < 3 || r.length > 48 || !/[a-z]/i.test(r)) r = '';
@@ -544,8 +544,10 @@ const HOURS = String.raw`(?:from )?\d{1,2}(?::\d\d)? ?[ap]\.?m?\.?(?: ?(?:-|–|
 const WHEN = String.raw`(?:${HOURS}|(?:full|part)[- ]time(?: ?[/&] ?(?:full|part)[- ]time)?|(?:day|night|evening|weekend|overnight|1st|2nd|3rd|first|second|third) shifts?|prn|per diem|(?:spring|summer|fall|winter) 20\d\d|20\d\d(?:-\d\d)?|1099)`;
 const WHEN_FIRST = new RegExp(String.raw`^(?:${WHEN}(?:\s*[-–/&,]\s*|\s+)|(?:ft|pt)\s+(?![&/]))+(?=\S)`, 'i');
 const WHEN_LAST = new RegExp(String.raw`(?:(?:\s*[-–/&,]\s*|\s+)(?:${WHEN}|ft|pt)(?: (?:to|or|and|at|from))?)+$`, 'i');
+/** An employer's code for one of its buildings: "Warehouse Janitorial Cleaner BNI1". */
+const BUILDING_CODE = / (?!(?:LVL|LEV|TOP|MOS|NAS|SAP|ERP|COL)\d)[A-Z]{3}\d$/;
 /** The hours a title names are no part of the role: "Medication Technician 2pm-10pm", "Part Time Caregiver", "RN-PRN". */
-const withoutHours = (head: string): string => (new RegExp(`^${WHEN}$`, 'i').test(head) ? '' : head.replace(WHEN_LAST, '').replace(WHEN_FIRST, ''));
+const withoutHours = (head: string): string => (new RegExp(`^${WHEN}$`, 'i').test(head) ? '' : head.replace(BUILDING_CODE, '').replace(WHEN_LAST, '').replace(WHEN_FIRST, ''));
 /**
  * A rank without the work: "Director, Cyber Defense" and "Director, Events" are both the role "Director", and have
  * nothing else in common.

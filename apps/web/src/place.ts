@@ -17,7 +17,7 @@ const ALIAS: Record<string, string> = { nyc: 'New York, NY', newyork: 'New York,
 const NOT_CITY = /\b(?:remote|hybrid|on-?site|in-?office|home|virtual|anywhere|nationwide|statewide|various|locations?|office|headquarters|hq|all|united|states|usa?|region|area|county|state|north|south|east|west|central|northern|southern|eastern|western)$|\bremote\b|^(?:all|any|greater)\b/i;
 
 /** One spelling: "AUSTIN" and "Austin", "Saint Louis" and "St. Louis", "New York City" and "New York". */
-const SHORT_NAMES = new Map([['la, CA', 'Los Angeles, CA'], ['okc, OK', 'Oklahoma City, OK'], ['philly, PA', 'Philadelphia, PA']]);
+const SHORT_NAMES = new Map([['la, CA', 'Los Angeles, CA'], ['okc, OK', 'Oklahoma City, OK'], ['philly, PA', 'Philadelphia, PA'], ['mount view, CA', 'Mountain View, CA'], ['mt view, CA', 'Mountain View, CA'], ['pt charlotte, FL', 'Port Charlotte, FL']]);
 function spelled(city: string, state: string): string {
   const alias = state === 'NY' ? ALIAS[cityKey(city)] : state === 'CA' && /^sf$/i.test(city) ? 'San Francisco, CA' : SHORT_NAMES.get(`${cityKey(city)}, ${state}`);
   if (alias) return alias;
@@ -26,8 +26,19 @@ function spelled(city: string, state: string): string {
   c = c.replace(/^(\p{Lu}\p{Ll}{2,})(\p{Lu}\p{Ll}+)$/u, (all, a: string, b: string) => (/^(?:Mac|Sea)$/.test(a) || !CITIES.has(`${cityKey(`${a} ${b}`)}, ${state}`) ? all : `${a} ${b}`)); // SanJose
   if (/^[A-Z]{3,5}$/.test(c) && MORE.has(`${c.toLowerCase()}, ${state}`)) return `${c}, ${state}`; // DFW
   if (c === c.toUpperCase() || c === c.toLowerCase()) c = c.toLowerCase().replace(/(^|[\s.'-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
-  c = c.replace(/^Mc([a-z])/, (_, l: string) => `Mc${l.toUpperCase()}`).replace(/^(?:Saint|St\.?) (?=[A-Z])/, 'St. ').replace(/^Ft\.? /, 'Fort ').replace(/^Mt\.? /, 'Mount ').replace(/ Afb$/, ' AFB');
+  // "New orleans", "Silver bay": the filter for New Orleans must find it.
+  c = c.replace(/(?<=^\p{Lu}[\p{L}.]* (?:\p{Lu}[\p{L}.]* )?)(?!(?:of|the|and|on|in|by|at|du|des|del|de|la|le|upon|aux)\b)\p{Ll}(?=\p{Ll}{2})/gu, (l) => l.toUpperCase());
+  c = c.replace(/^Mc(?!bh\b)([a-z])/, (_, l: string) => `Mc${l.toUpperCase()}`).replace(/^(?:Saint|St\.?) (?=[A-Z])/, 'St. ').replace(/^Ft\.? /, 'Fort ').replace(/^Mt\.? /, 'Mount ').replace(/ Afb$/, ' AFB');
   return `${c}, ${state}`;
+}
+
+/** The place as a job shows it, with the town written out the way its filter has it: "N Charleston, SC, United States", "St louis, MO". */
+export function writtenOut(location: string, place: string): string {
+  const [town, name] = [location.split(',')[0]!, place.split(',')[0]!];
+  if (!place || town === name || town.length === location.length) return location;
+  const rest = (s: string) => s.replace(/^\S+ /, '').toLowerCase();
+  const short = /^(?:N|S|E|W|No|So|St|Ft|Mt|Pt|Saint)\.? \S/i.test(town) && town[0]!.toLowerCase() === name[0]!.toLowerCase() && name.includes(' ') && rest(town) === rest(name);
+  return short || town.toLowerCase() === name.toLowerCase() ? `${name}${location.slice(town.length)}` : location;
 }
 
 /** "1616 Camden Rd Charlotte": the city at the end of a street address. */

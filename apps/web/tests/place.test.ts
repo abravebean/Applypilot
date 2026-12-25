@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cityKey, milesBetween, readCities, type CityFile } from '../src/near.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState } from '../src/place.ts';
+import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -251,6 +251,14 @@ describe('a posting that names another town than its board', () => {
     ['Merchandiser - Washington, DC Metro', '', ['Laurel, MD'], ['Laurel, MD']],
     ['Nurse', 'Location: Naperville, IL', ['Chicago, IL'], ['Chicago, IL']],
   ])('%s', (title, text, listed, want) => expect(asPosted(listed, title, text)).toEqual(want));
+});
+
+describe('a town written short', () => {
+  it.each([
+    ['N Charleston, SC, United States', 'North Charleston, SC, United States'], ['Pt Charlotte, FL', 'Port Charlotte, FL'], ['Mt. View, CA', 'Mountain View, CA'],
+    ['Silver bay, NY', 'Silver Bay, NY'], ['St louis, MO', 'St. Louis, MO'], ['Ft. Meade, MD', 'Fort Meade, MD'], ['Mclean, VA', 'McLean, VA'],
+    ['MCBH Kaneohe, HI', 'MCBH Kaneohe, HI'], ['N. Richland Hills, TX: Rufe Snow Dr', 'North Richland Hills, TX: Rufe Snow Dr'], ['Remote (United States)', 'Remote (United States)'],
+  ])('%s shows as %s', (said, shown) => { expect(writtenOut(said, citiesIn(said)[0] ?? '')).toBe(shown); });
 });
 
 describe('a town spelled wrong', () => {

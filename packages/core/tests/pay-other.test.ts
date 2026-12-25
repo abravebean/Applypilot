@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hourlyInTitle, otherPay } from '../src/discovery/pay-other.ts';
+import { hourlyInTitle, otherPay, yearlyInTitle } from '../src/discovery/pay-other.ts';
 
 const say = (text: string, title = 'Driver') => {
   const p = otherPay(title, `Join us.\n${text}\nJob type: full-time`);
@@ -62,4 +62,13 @@ describe('pay written in a title', () => {
     expect(hourlyInTitle('Team Member $14.00 average starting hourly rate')).toEqual({ min: 14, max: 14, period: 'hour' });
     for (const t of ['Road Driver - Mileage Rate: $0.7071 - $0.8057', 'LPN - $5.00/hr Shift Differential', 'Nurse ($10,000.00 bonus)', 'Trader $25 Entry', 'Tutor - $25.00 / session', 'Clerk - Stipend $50.00']) expect(hourlyInTitle(t)).toBeNull();
   });
+});
+
+it('a yearly amount said only in the title', () => {
+  const year = (min: number, max = min) => ({ min, max, period: 'year' });
+  expect(yearlyInTitle('Family Medicine Physician - Dayton, OH | $260K Base + Bonus')).toEqual(year(260_000));
+  expect(yearlyInTitle('Truck Equipment Design Engineer--$70,000-$85,000 Annual Salary')).toEqual(year(70_000, 85_000));
+  expect(yearlyInTitle('Supply Chain Lead - Remote - $160-$220k Base')).toEqual(year(160_000, 220_000));
+  expect(yearlyInTitle('Regional Driver – $97K Avg Pay')).toEqual(year(97_000));
+  for (const no of ['Driver – Up to $89K Annual', 'Sales Consultant | $75K+ Potential', 'Driver – $100K+ Annual Potential', 'RN - $10K Sign-On Bonus', 'Account Executive (Accounts $50 million)', 'Annual Target $105K']) expect(yearlyInTitle(no)).toBeNull();
 });

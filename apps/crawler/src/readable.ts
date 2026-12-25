@@ -112,6 +112,7 @@ export function readable(text: string): string {
   // "Schedule: [Insert hours]" was never filled in.
   if (/\[(?:insert|enter|add)\b/i.test(s)) s = s.replace(/^[^\n[\]]{0,40}\[(?:insert|enter|add)\b[^\]\n]{0,80}\]\W*$/gim, '');
   if (/#LI/i.test(s)) s = s.replace(/#LI[-_ ]?[A-Z0-9]+(?:[-_][A-Z0-9]+)*\b/gi, '');
+  if (s.includes('```')) s = s.replace(/`{3,}/g, '');
   if (s.includes('___')) s = s.replace(/_{3,}/g, ' ');
   if (s.includes('**')) s = s.replace(/\*{2,}/g, '');
   if (/^#{1,5} /m.test(s)) s = s.replace(/^#{1,5} +/gm, '');

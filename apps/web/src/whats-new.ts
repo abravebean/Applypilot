@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'Pay from the title', text: 'Jobs that name their pay only in the title now show it, and turn up in pay searches.' },
       { title: 'More first jobs', text: 'About 15,000 cashier, dishwasher, cleaner and caregiver jobs now show under Entry level.', link: '?level=entry' },
       { title: 'Preferred is not required', text: 'Years of experience an employer only prefers no longer show as asked, on about 2,500 jobs.' },
       { title: 'New means new', text: 'Some employers put a new date on old jobs. Those now keep the first day we saw them.' },
