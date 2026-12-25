@@ -9,6 +9,10 @@ const spots = readCities(JSON.parse(readFileSync(new URL('../data/us-cities.json
 const day = '2026-12-23';
 const job = (place: string, over: Partial<Job> = {}): Job => ({ id: place, title: 'Cook', company: 'Acme', location: place, moreLocations: 0, states: place ? [place.slice(-2)] : [], country: 'us', workplace: 'onsite', field: 'other', level: 'mid', pay: null, posted: day, skills: [], yearsMin: null, place, otherPlaces: [], ...over });
 const jobs = [job('Dallas, TX'), job('Plano, TX'), job('Fort Worth, TX'), job('Houston, TX'), job('Austin, TX', { otherPlaces: ['Irving, TX'] }), job('', { id: 'remote', workplace: 'remote' })];
+it('finds a town whose name is spaced another way', () => {
+  for (const [a, b] of [['LaVista, NE', 'La Vista, NE'], ['De Forest, WI', 'DeForest, WI'], ['SanJose, CA', 'San Jose, CA']] as const) expect(spotOf(spots, a)).toEqual(spotOf(spots, b));
+  expect(spotOf(spots, 'LaVista, NE')).toBeDefined();
+});
 const found = (over: Partial<Filters>) => { const f = { ...DEFAULT_FILTERS, ...over }; return jobs.filter((j) => matches(j, f, day)).map((j) => j.id); };
 
 describe('where cities are', () => {

@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Near me" finds 3,700 more jobs**: jobs in townships, on bases, in counties and neighborhoods, and in towns the employer misspelled ("Charlottee, NC", "Pheonix, AZ") now count as near the city they are in or beside.
+- **1,300 more jobs in the right category**: a pharmacy, lab, pool or auto technician is no longer listed under Engineering, and ranch hands, neurosurgeons and bank tellers are out of Other.
 - **Fewer "jobs" with no opening behind them**: about 70 posts that only collect resumes for later ("adjunct pool", "building a pipeline for roles that may become available"), pay nothing or recruit for a paid study are gone.
 - **Remote means remote, again**: home health nurses, school teachers, plant managers and roof inspectors whose employer ticked "remote" by mistake now show as on-site in their town.
 - **Pay read more carefully**: "an extra $10 an hour for nights" is no longer shown as the wage, and "$75 to $125 per visit" is no longer shown as per hour.

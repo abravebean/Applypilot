@@ -8,7 +8,7 @@ import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { cityOfZip, type CityFile } from './near.ts';
-import { cityAbroad, known, likelyIn, likelyStates, withState } from './place.ts';
+import { cityAbroad, known, likelyIn, likelyStates, respelled, withState } from './place.ts';
 
 /** Enough openings with a state to say where an employer hires, and that it hires nowhere else. */
 const SOME = 3;
@@ -46,6 +46,14 @@ export function mended(location: string): string {
   const at = zip && cityOfZip(ZIPS, zip[1] ?? zip[4]!);
   if (at && (zip[1] || zip[3] === at[1])) return `${at[0].replace(/(?<![\p{L}'\u2019])\p{L}/gu, (c) => c.toUpperCase())}, ${at[1]}`;
   for (const [wrong, right] of MISSPELLED) if (wrong.test(location)) return location.replace(wrong, right);
+  // "Ideal Dental Waxahachie, TX", "US Houston, TX"
+  const [, its, code] = /^(?:Ideal Dental|Samet|Strava|US|In Office in|South of) (\p{Lu}[^,]+), ([A-Z]{2})$/u.exec(location) ?? [];
+  if (its && known(its, code!)) return `${its}, ${code}`;
+  // "Charlottee, NC", "Pittsburg, Pennsylvania, United States"
+  const said = /^([\p{L}][\p{L}\p{M} .'\u2019-]{4,40}), ?([^,;|]+?)(?:, ?(?:USA?|United States))?$/u.exec(location);
+  const states = said ? statesIn(`${said[1]!}, ${said[2]!}`) : [];
+  const right = states.length === 1 && /^(?:[A-Z]{2}|\p{Lu}[\p{L} ]+)(?: \d{5})?$/u.test(said![2]!) ? respelled(`${said![1]!.trim()}, ${states[0]!}`) : undefined;
+  if (right) return location.replace(said![1]!, right.slice(0, -4));
   return location.replace(/, ([A-Z])([a-z])\.?$/, (all, a: string, b: string) => (known(location.split(',')[0]!, a + b.toUpperCase()) ? `, ${a}${b.toUpperCase()}` : all));
 }
 /** "The City of Fort Worth" and its "Water" department. City of Hope is a hospital. */

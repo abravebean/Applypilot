@@ -495,3 +495,20 @@ it('titles found by reading everyday searches', () => {
   ];
   for (const [title, field] of cases) expect(fieldOf(title), title).toBe(field);
 });
+
+describe('what a technician works on says the category', () => {
+  it.each([
+    ['healthcare', ['Hospital Services Technician', 'Central Sterile Technician I', 'Emergency Care Technician - Nights', 'Registered Alcohol and Drug Technician', 'Cardiac Device Technician', 'Pharmacy Inventory Technician', 'MedTech for Split Shift', 'Neurosurgeon', 'Crisis Worker']],
+    ['trades', ['Flat Rate Automotive Technician', 'ASE Certified Technician', 'Powder Coating Technician', 'Floor Care and Trash Utility Technician', 'Hydroblasting Technician (Must Have Valid DL)', 'Sow Farm Technician', 'Slot Technician', 'Trash Collector', 'Ranch Hand', 'Steel Erector', 'Electric Motor Coil Winder', 'EVS Supervisor']],
+    ['it', ['Deskside Technician', 'Data Center Support Services Technician', 'Telecommunications Technician']],
+    ['admin', ['Administrative Technician', 'Order Taker']],
+    ['people', ['Human Resource Technician']],
+    ['science', ['Wildlife Technician']],
+    ['education', ['Library Technician', 'Resident Advisor']],
+    ['operations', ['Park Manager', 'Occupancy Specialist']],
+    ['hospitality', ['Sandwich Maker', 'Bellstand Attendant', 'Boutique Manager']],
+    // Still engineering: the word before is the discipline, or nothing is said.
+    ['engineering', ['Technician', 'Engineering Technician II', 'Protection and Control Technician', 'Avionics Technician', 'Automation Technician', 'Electronics Technician', 'Manufacturing Engineering Technician', 'Survey Technician']],
+    ['data', ['Machine Learning Technician']],
+  ])('%s: %j', (field, titles) => expect(titles.map((t) => [t, fieldOf(t)])).toEqual(titles.map((t) => [t, field])));
+});

@@ -18,7 +18,7 @@ describe('one job under hundreds of ad titles', () => {
     const out = oneRole([...ads, bcba(1, 'BCBA Across New York, Supervise and Mentor a Caring Team'), bcba(2, 'BCBA in Rockland County, NY: Work From Home'), bcba(3, 'BCBA Across Texas'), bcba(4, 'BCBA Clinical Lead Across Oregon')]).slice(-4);
     expect(out.map((j) => [j.title, j.locations[0]])).toEqual([
       ['Board Certified Behavior Analyst (BCBA)', 'New York, United States'],
-      ['Board Certified Behavior Analyst (BCBA)', 'New York, United States'],
+      ['Board Certified Behavior Analyst (BCBA)', 'Rockland County, NY'], // only its state before counties had a place on the map
       ['Board Certified Behavior Analyst (BCBA)', 'Spring, TX'],
       ['BCBA Clinical Lead Across Oregon', 'Spring, TX'],
     ]);
