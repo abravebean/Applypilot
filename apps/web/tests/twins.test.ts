@@ -23,6 +23,7 @@ const CASES: Array<[string[], string[], string[], string[]]> = [
   [['Interior Designer'], ['sketchup'], ['Interior Designer', 'Junior Interior Designer', 'Senior Interior Designer - Hospitality'], ['Designer', 'Senior Designer, Wovens - On 34th', 'Designer V, AS Mechanical']],
   [['Store Manager', 'Sales Associate'], ['merchandising', 'cash handling'], ['Store Manager', 'Retail Sales Associate'], ['Enterprise Sales Manager', 'Sales Development Manager']],
   [['Postdoctoral Research Fellow'], ['cell culture', 'pcr'], ['Postdoctoral Fellow', 'Research Fellow - Oncology'], ['Policy Fellow', 'Legal Fellow, Advocacy']],
+  [['Truck Driver'], ['cdl'], ['Truck Driver', 'CDL Truck Driver Roll Off'], ['Work-From-Home Truck Driver Recruiter (1099 Partner)']],
   [['Dental Assistant'], [], ['Dental Assistant', 'Dental Assistant (RDA)', 'Pediatric Dental Assistant'], ['Dental Scheduler', 'Dental Coder (Onsite)', 'Dental Instructor (Part Time)']],
   [['Claims Adjuster'], [], ['Claims Adjuster', 'Auto Claims Adjuster Trainee', 'Field Property Claims Adjuster II'], ['Claims Associate', 'Controller', 'Board of Real Estate Appraisers']],
   [['Office Manager'], [], ['Office Manager'], ['Office Assistant', 'Office Associate III']],
@@ -33,7 +34,7 @@ const CASES: Array<[string[], string[], string[], string[]]> = [
   [['School Counselor'], ['counseling'], ['School Counselor', 'Elementary School Counselor', 'Professional School Counselor'], ['Counselor - School Age Child Care', 'After School Counselor', 'PreK Extended Day After School Counselor']],
   [['Medical Receptionist'], [], ['Medical Receptionist', 'Medical Receptionist - Orthopedics', 'Medical Assistant / Front Office'], ['Assistant Manager Front Office', 'Front Office Manager - Conrad New York Downtown', 'Hotel Front Desk Agent']],
   [['Personal Assistant'], [], ['Personal Assistant', 'Personal Assistant - Metro Atlanta'], ['Personal de Limpieza Comercial', 'Personal de Empaque Medio Tiempo']],
-  [['Hair Stylist'], [], ['Hair Stylist', 'Stylist', 'Barber'], ['Barber Instructor']],
+  [['Hair Stylist'], [], ['Hair Stylist', 'Stylist', 'Barber', 'Salon Stylist'], ['Barber Instructor', 'Stylist (Retail) (Part-time)', 'Bridal Stylist']],
   [['Nurse Practitioner'], ['epic'], ['Nurse Practitioner', 'Family Nurse Practitioner', 'Nurse Practitioner - Urgent Care'], ['Staff Nurse - Inpatient', 'Nurse Assistant - Cert', 'Lead Nurse', 'Registered Nurse']],
   [['Police Officer'], [], ['Police Officer', 'Lateral Police Officer', 'Patrol Officer'], ['Copywriter / Junior Copywriter', 'Host - Copper & Sage GSQ', 'Copier Service Technician']],
   [['iOS Developer'], ['swift'], ['iOS Developer', 'Senior iOS Engineer', 'Mobile Engineer'], ['Developer III - MES USA']],
@@ -91,6 +92,17 @@ it('a delivery driver without a commercial license is told a semi needs one', ()
   for (const t of ['Driver', 'Delivery Driver (No CDL)', 'Non-CDL Driver', 'Route Driver']) expect([t, lacksLicense(job(t), van)]).toEqual([t, false]);
   expect(lacksLicense(job('Driver, CDL'), person(['Delivery Driver'], ['cdl']))).toBe(false);
   expect(lacksLicense(job('Driver, CDL'), person(['Truck Driver']))).toBe(false);
+});
+
+it('a paralegal is told a litigation associate is a lawyer, and a lawyer is not', () => {
+  const para = person(['Litigation Paralegal']);
+  for (const t of ['Litigation Associate - Complex Casualty', 'Trademark Associate']) expect([t, lacksLicense(job(t), para), lacksLicense(job(t), person(['Associate Attorney']))]).toEqual([t, true, false]);
+  expect(lacksLicense(job('Senior Litigation Paralegal'), para)).toBe(false);
+});
+
+it('a recruiter still sees jobs that hire drivers', () => {
+  const p = person(['Recruiter']);
+  expect(jobFit(job('Truck Driver Recruiter'), p, fieldsOf(p))).toBeGreaterThan(0.5);
 });
 
 it('a search for one kind of work puts it above titles that only share the words', () => {

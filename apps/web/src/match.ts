@@ -173,7 +173,8 @@ const LICENSED: ReadonlyArray<readonly [named: RegExp, held: RegExp]> = [
   [/\bdental hygienist\b/i, /\bhygienist\b/i],
   [/\bveterinarian\b/i, /\bveterinarian\b/i],
   [/\b(dietitian|dietician)\b/i, /\b(dietitian|dietician|nutritionist)\b/i],
-  [/\b(attorney|lawyer)\b/i, /\b(attorney|lawyer|counsel)\b/i],
+  // "Litigation Associate" is a lawyer: a paralegal shares the word, not the bar card.
+  [/\b(attorney|lawyer|(litigation|trademark|patent|corporate law) associate)\b/i, /\b(attorney|lawyer|counsel|bar admission|(litigation|trademark|patent|corporate law) associate)\b/i],
   // A van needs no commercial license; a semi or a roll-off truck does.
   [/(?<!\b(?:non|no|without)[- ])\b(cdl(?! not)|class [ab] driver|class a|roll[- ]?off|tractor[- ]trailer|semi[- ]truck|over the road|otr)\b/i, /\b(cdl|class [ab]|truck driver|tractor[- ]trailer|otr|commercial driver)\b/i],
   [/\b(journeyman|master|licensed) electrician\b/i, /\b(electrician|journeyman)\b/i],
@@ -277,6 +278,9 @@ function alsoCalled(titles: string[]): string[] {
 }
 /** Who runs or teaches the work, not who does it: a hotel's front office manager isn't a receptionist. */
 const RUNS_IT = /\b(manager|director|supervisor|instructor)\b/i;
+/** Who finds people for the work, and whose own work that may be. */
+const HIRES = /\brecruiters?\b/i;
+const HIRING = /\b(recruit\w*|sourcer|talent|staffing|human resources|hr|people)\b/i;
 /** The same work under another name: "Custodian" and "Day Porter", "Help Desk Technician" and "Desktop Support". */
 const OTHER_NAME = 0.9;
 const WHOLE_WORD = 5;
@@ -307,6 +311,8 @@ export function titleFit(jobTitle: string, titles: string[], myFields: Set<Field
   // And a nurse practitioner isn't looking for a staff nurse's or a nursing assistant's job, nor a physician assistant for a physician's.
   const advanced = titles.filter((t) => ADVANCED.test(t)).length;
   if (ADVANCED.test(jobTitle) ? !advanced : advanced > 0 && advanced === titles.length && (NURSE.test(jobTitle) || /\bphysician\b/i.test(jobTitle))) best = Math.min(best, 0.4);
+  // Who hires drivers isn't one, unless hiring is their work.
+  else if (HIRES.test(jobTitle) && !titles.some((t) => HIRING.test(t))) best = Math.min(best, 0.25);
   else if (myFields.has(jobField) && jobField !== 'other') best = Math.max(best, BROAD.has(jobField) ? SAME_BROAD_FIELD : SAME_FIELD);
   return Math.min(1, best);
 }

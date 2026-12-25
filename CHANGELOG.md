@@ -6,6 +6,7 @@ What changed for people using ApplyPilot, newest first.
 
 - **Keep up to five resumes**: looking for two kinds of work? Press "Add another resume" on My resume, name each one, and pick which one the jobs list, a job page and your apply kit go by. Backups hold all of them.
 - **Many more resume layouts read right**: tried with 24 made-up people in 18 Word and PDF designs. Side columns, icons, dates set off to one side, "2021-03" dates and wrapped lines now give the right jobs, employers and dates. Two files that failed with "couldn't be read" now open.
+- **Fewer wrong matches**: truck drivers no longer see "Truck Driver Recruiter" first, a paralegal is told lawyer jobs need a law license, and driving, caregiving and repair jobs a company calls "remote" show in their own town.
 - **Store and lab workers get their own jobs**: a store manager no longer sees business sales jobs as a match, nor a lab postdoc policy fellowships.
 - **Workday's “My Experience” page**: Fill now presses Add and fills Education, Certifications and Websites, and picks your skills from Workday's list. It picks only what your resume or setup says, by the same name; the rest is listed for you. Languages stay yours to add. A resume already on the page is kept, not attached twice.
 - **Easier on a phone**: buttons, filter chips and skills are tall enough to press with a thumb, typing no longer makes an iPhone zoom in, and the header takes less room as you scroll.

@@ -68,6 +68,12 @@ const TWINS: readonly Twins[] = [
     b: { title: /\b(sales development|account (executive|manager|director)|enterprise|b2b|business development|inside sales|outside sales|territory|national|strategic|saas|sales engineer|sales operations|director|vice president|vp|mid[- ]market|solutions|sdr|bdr|pharmaceutical|medical device)\b/i, skills: new Set(['hubspot', 'salesforce', 'quota attainment', 'cold calling', 'crm', 'lead generation', 'saas']) },
   },
   {
+    // Hair, and dressing customers in a shop. "Stylist" alone may be either and is left as it is.
+    shared: /(?=.*\bstylists?\b).*\b(hair\w*|salon|cosmetolog\w+|barber\w*|colorist|beauty|retail|fashion|bridal|wardrobe|store|apparel|clothing|personal|(wo)?men['’]?s|seasonal)\b/i,
+    a: { title: /\b(hair\w*|salon|cosmetolog\w+|barber\w*|colorist|braid\w*|blow ?dry|beauty)\b/i, skills: new Set(['hair coloring', 'haircutting', 'cosmetology']) },
+    b: { title: /\b(retail|fashion|bridal|wardrobe|store|apparel|clothing|personal stylist|(wo)?men['’]?s|seasonal)\b/i, skills: new Set(['visual merchandising', 'merchandising', 'clienteling']) },
+  },
+  {
     shared: /\bfellow(ship)?\b/i, // a lab's, and a policy group's
     a: { title: /\b(post[- ]?doc\w*|research|laboratory|biolog\w+|chemistry|physics|genomics|neuroscience|immunology|oncology|biomedical)\b/i, skills: new Set(['cell culture', 'pcr', 'flow cytometry', 'crispr', 'assay development']) },
     b: { title: /\b(policy|legal|law|journalism|writing|teaching|leadership|community|advocacy|campaigns?|organizing|government|communications|fundraising)\b/i, skills: new Set(['public policy', 'advocacy', 'fundraising', 'grant writing']) },
