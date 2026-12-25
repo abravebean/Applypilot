@@ -28,7 +28,7 @@ browser like a visitor would; none of them check internals.
 | Area | What is checked | File |
 |---|---|---|
 | Home page for someone new | first line says it is a free job search; one-tap starts give the same list as their links, “Near me” asks for a place; “Start here” in three steps with a demo that plays once, pauses, downloads nothing and stays still for less motion; gone with a resume or on a later visit, before any script draws | `ui/home-look` |
-| Dark mode | follows the device, the header button is kept from page to page, 17 pages pass axe in the dark with and without a resume | `ui/home-look` |
+| Dark mode | follows the device, the header button is kept from page to page, 21 pages pass axe in the dark with and without a resume | `ui/home-look` |
 | Browse | /browse/ lists every field, role, city, state, level and pay with counts; home page keeps the popular searches; footer is one row | `e2e.test.ts`, `ui/city-pages`, `ui/site` |
 | Jobs list | loads all US + remote jobs, the newest first (up to two weeks, at most about 40,000; filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; jobs whose title names the search lead under every sort, also with a resume; "office" does not find officers; everyday and Spanish job names find the employers' titles (`search-words.test.ts`); title, company, city; empty state | `ui/jobs-list` |
@@ -100,6 +100,8 @@ browser like a visitor would; none of them check internals.
 | Newcomers, keyboard, screen reader | questions open with the job box focused; "Skip to the jobs" after a search; the search in the page title; each resume screen moves the focus to its title; name, contact and education folded unless one is missing; the form before the PDF until saved; two main buttons on a job page, pictures not read out, no "Not stated" rows | `ui/newcomer` |
 | Feedback | header link opens /feedback/; sending thanks at once and goes in the background, or as a plain form post if that fails; the link is in the phone menu; the privacy page has a feedback section | `ui/site` |
 | Easier for visitors | new since the last visit: a box above the list, by first-listed day, its number is what one press shows, none on a first visit or when nothing is new; quick tour: four short cards, Skip on each, never opens by itself; report a wrong job on its page: nothing goes before Send, only the job and reason go, a failed send keeps what was typed | `ui/visitors` |
+| Helpful pages | About, common questions, What's new and the Chrome extension: linked from the footer, short, every link works; an answer opens from its own address; no store button until there is a store address; shared links show a picture that exists, 1200 by 630 and small enough for chat apps | `ui/help-pages`, `help-pages.test.ts` |
+| Quick feedback | asked after a job is marked applied, never before; nothing goes before Send; a quote is allowed only by a tick; not asked again after an answer, "No thanks" or three times | `ui/help-pages` |
 | Privacy | nothing goes to other hosts; the list never fetches per-job files | every `clean()`, `ui/jobs-list` |
 
 ## Running

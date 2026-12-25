@@ -12,7 +12,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', theme: 'ap.theme.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', theme: 'ap.theme.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -240,6 +240,9 @@ export function setTheme(theme: Theme | null) {
   if (theme) write(KEYS.theme, theme);
   else forget(KEYS.theme);
 }
+/** How many times "Is ApplyPilot helping you?" was asked here (quick-feedback.ts). */
+export const askedFeedback = () => Number(read<number>(KEYS.askedFeedback)) || 0;
+export const setAskedFeedback = (n: number) => write(KEYS.askedFeedback, n);
 
 /** Jobs the visitor opened (newest last, capped), so the list can mark or hide them. */
 export const getSeen = (): string[] => read<string[]>(KEYS.seen) ?? [];
@@ -303,7 +306,7 @@ export const setBackupDay = (d: string) => write(KEYS.backup, d);
 /** Everything a backup file holds, read back with checks: unknown or broken parts are skipped. */
 export function backupData() {
   const out: Record<string, unknown> = { app: 'applypilot', v: 1 };
-  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words', 'tipsOff'].includes(k)) out[k] = read(key);
+  for (const [k, key] of Object.entries(KEYS)) if (!['backup', 'visit', 'page', 'swipe', 'words', 'tipsOff', 'askedFeedback'].includes(k)) out[k] = read(key);
   return out;
 }
 /**

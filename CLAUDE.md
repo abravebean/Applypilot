@@ -15,6 +15,7 @@ the symbol and read that range, never the whole file.
 - In development, only local mock forms (`apps/runner/tests/fixtures/forms/`). Never submit to a real employer.
 - Respect robots.txt and rate limits; never route around a block (Workday 429s and SmartRecruiters robots are skipped on purpose).
 - Legal pages must stay true: if behavior changes, update privacy/terms/about/bot text in `apps/web/src/build.ts` in the same commit.
+- A change a visitor would notice gets a line in `apps/web/src/whats-new.ts`, and `help-pages.ts` (questions, extension page) must stay true.
 
 ## Map (npm workspaces, Node 24 runs `.ts` directly, imports carry the `.ts` extension)
 

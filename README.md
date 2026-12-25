@@ -45,6 +45,7 @@ npm test -w @applypilot/crawler && npm test -w @applypilot/web
 | `/job/?id=` | Facts, a short summary, a link to apply on the company's own site, save / I applied, and the visitor's fit with matched and missing skills |
 | `/resume/` | Reads a PDF (or pasted text) in the browser; the person confirms titles, skills, years and states; only those are kept, in localStorage. "Delete my data" clears everything |
 | `/saved/` | Saved and applied jobs (localStorage) |
+| `/why/`, `/questions/`, `/whats-new/`, `/extension/` | About, common questions, what changed (add a line in `whats-new.ts`), getting the Chrome extension (`STORE_LINK` in `help-pages.ts`) |
 | `/companies/`, `/about/`, `/privacy/`, `/terms/`, `/bot/` | Company list; how it works; privacy policy; terms; crawler facts, opt-out and removal requests |
 
 Match score (0-100, in the browser): skills the posting asks for that the resume shows (40, requirements weigh more
