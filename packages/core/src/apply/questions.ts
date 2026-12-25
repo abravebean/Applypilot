@@ -1,3 +1,5 @@
+import { addressAnswer as addressInOtherWords } from './address.ts';
+import { noClearanceAnswer } from './clearance.ts';
 import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
@@ -917,8 +919,15 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const field = { ...asked, label };
   const status = usStatusAnswer(field, answersOf(ctx.config).work_authorization?.us_status);
   if (status) return status;
+  const clearance = noClearanceAnswer(field, answersOf(ctx.config).legal?.active_security_clearance);
+  if (clearance) return clearance;
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
+    const at = ctx.config.profile?.current_location;
+    const address = at ? addressInOtherWords(field, at) : null;
+    // The street alone when the form has a box for the city.
+    if (address?.key === 'full_address') return addressAnswer(field, ctx);
+    if (address) return address;
     return field.required
       ? { kind: 'unknown', reason: 'question not covered by answers.yaml' }
       : { kind: 'skip', reason: 'optional, not covered by answers.yaml' };
