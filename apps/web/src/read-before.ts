@@ -10,8 +10,8 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { join } from 'node:path';
 import { build } from 'esbuild';
 
-/** One posting's line: its id, a hash of the posting, and the job read from it (JSON). */
-export type Line = readonly [hash: string, job: string];
+/** One posting's line: a hash of the posting, and what was read from it (JSON). */
+export type Line = readonly [hash: string, read: string];
 
 /** A hash of all the code `toJob` runs, its imports included. Comments and layout don't count. */
 export async function readerHash(): Promise<string> {

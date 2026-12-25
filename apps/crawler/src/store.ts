@@ -3,6 +3,8 @@ import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StateStore } from './crawl.ts';
+import { postingText } from './readable.ts';
+import { inThreads } from './threads.ts';
 import type { RobotsCacheEntry } from './robots.ts';
 import type { BoardState, Exclusions, IndexedJob } from './types.ts';
 
@@ -16,7 +18,7 @@ async function writeAtomic(path: string, data: string) {
 
 /** One JSON file per board under <dir>/boards, so a run that stops halfway loses nothing it already read. */
 export class FileStore implements StateStore {
-  private readonly dir: string;
+  readonly dir: string;
   constructor(dir: string) {
     this.dir = dir;
   }
@@ -37,15 +39,17 @@ export class FileStore implements StateStore {
     await writeAtomic(join(this.dir, 'boards', `${safe(state.key)}.json`), JSON.stringify(state));
   }
 
-  async *boards(): AsyncGenerator<BoardState> {
-    let names: string[] = [];
+  /** The file of every saved board, in the order they are read. */
+  async boardFiles(): Promise<string[]> {
     try {
-      names = await readdir(join(this.dir, 'boards'));
+      return (await readdir(join(this.dir, 'boards'))).filter((n) => n.endsWith('.json')).sort();
     } catch {
-      return;
+      return [];
     }
-    for (const n of names.sort()) {
-      if (!n.endsWith('.json')) continue;
+  }
+
+  async *boards(files?: readonly string[]): AsyncGenerator<BoardState> {
+    for (const n of files ?? (await this.boardFiles())) {
       try {
         yield JSON.parse(await readFile(join(this.dir, 'boards', n), 'utf8')) as BoardState;
       } catch {
@@ -115,24 +119,41 @@ function isOld(job: IndexedJob, today: string): boolean {
   return posted !== undefined && daysSince(posted, today) > MAX_AGE_DAYS;
 }
 
-/** Puts a job with the ones the site shows (and says so), or with the old ones it leaves out, or nowhere. */
-export function sortJob(j: IndexedJob, today: string, to: { live: IndexedJob[]; old: OldJob[] }): boolean {
-  if (isLive(j, today)) {
-    to.live.push(j);
-    return true;
-  }
-  if (isOld(j, today)) to.old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
-  return false;
-}
+interface Sorted { live: IndexedJob[]; old: OldJob[] }
 
-/** The jobs the site shows, and the old ones it leaves out. */
-export async function readJobs(store: FileStore, today: string): Promise<{ live: IndexedJob[]; old: OldJob[] }> {
+function sorted(jobs: Iterable<IndexedJob>, today: string): Sorted {
   const live: IndexedJob[] = [];
   const old: OldJob[] = [];
-  const numbered: IndexedJob[] = [];
-  for await (const b of store.boards()) for (const j of b.jobs) if (j.numbered) numbered.push(j); else sortJob(j, today, { live, old });
-  for (const j of dateByNumber(numbered)) sortJob(j, today, { live, old });
+  for (const j of jobs) {
+    // Texts saved before a rule for them was written are cleaned here too.
+    if (isLive(j, today)) live.push({ ...j, description: postingText(j.description) });
+    else if (isOld(j, today)) old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
+  }
   return { live, old };
+}
+
+/** The jobs of these boards, and apart from them the ones whose day is known only once every board is read (`dateByNumber`). */
+export async function readBoards(store: FileStore, today: string, files: readonly string[]): Promise<Sorted & { numbered: IndexedJob[] }> {
+  const dated: IndexedJob[] = [];
+  const numbered: IndexedJob[] = [];
+  for await (const b of store.boards(files)) for (const j of b.jobs) (j.numbered ? numbered : dated).push(j);
+  return { ...sorted(dated, today), numbered };
+}
+
+/** Boards read by a thread at a time. */
+const BOARDS = 100;
+
+/** The jobs the site shows, and the old ones it leaves out. Reading every text takes minutes, so many boards are shared among threads. */
+export async function readJobs(store: FileStore, today: string, threads?: number): Promise<Sorted> {
+  const files = await store.boardFiles();
+  const pieces = Math.ceil(files.length / BOARDS);
+  const names = (n: number) => files.slice(n * BOARDS, (n + 1) * BOARDS);
+  const read =
+    threads === 0 || (threads === undefined && pieces < 10)
+      ? [await readBoards(store, today, files)]
+      : await inThreads<{ dir: string; today: string; names: string[] }, Awaited<ReturnType<typeof readBoards>>>(new URL('./read-jobs.worker.ts', import.meta.url), pieces, (n) => ({ dir: store.dir, today, names: names(n) }), threads);
+  const last = sorted(dateByNumber(read.flatMap((r) => r.numbered)), today);
+  return { live: [...read.flatMap((r) => r.live), ...last.live], old: [...read.flatMap((r) => r.old), ...last.old] };
 }
 
 export const liveJobs = async (store: FileStore, today: string): Promise<IndexedJob[]> => (await readJobs(store, today)).live;

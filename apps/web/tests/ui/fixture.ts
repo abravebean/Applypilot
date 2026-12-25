@@ -48,7 +48,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
         p('intern', 'Software Engineering Intern, Summer 2027', ['New York, NY'], 'Internship for students. Python or Java. $35 - $45 per hour', 1),
         // Its form is on a board the extension fills ("Fill with extension" shows on its page).
         p('qa', 'QA Analyst', ['Hybrid - Chicago, IL'], 'Requirements: Master\'s degree in computer science required.\n- 2+ years testing web apps, Playwright, SQL, JIRA. $70,000 - $90,000 per year', 5, { url: 'https://jobs.lever.co/acme/qa' }),
-        p('pt', 'Part-Time Customer Support Specialist', ['Remote'], 'Answer customer questions by chat and email. $20 per hour\nMust be at least 17 years old.\nExperience in retail, restaurants or customer service is a plus.\nCareer changers are welcome.', 2, { remote: true }),
+        p('pt', 'Part-Time Customer Support Specialist', ['Remote'], 'Answer customer questions by chat and email.\nSchedule: Saturday and Sunday\n$20 per hour\nMust be at least 17 years old.\nExperience in retail, restaurants or customer service is a plus.\nCareer changers are welcome.', 2, { remote: true }),
       ]),
     },
     {
@@ -57,7 +57,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
       postings: onBoard('https://apply.workable.com/ledger/j', [
         p('acct', 'Staff Accountant', ['Phoenix, AZ'], 'Requirements: Associate degree in accounting required.\n- CPA preferred, 2+ years GAAP, Excel, QuickBooks. $65,000 - $80,000 per year', 4),
         p('teach', 'Elementary School Teacher', ['Seattle, WA'], 'Requirements:\n- Bachelor\'s degree in Education required.\n- Must be a US citizen.\n- State teaching license required. Classroom management.', 9),
-        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No experience necessary. No degree required. Forklift a plus. $19 per hour\nMust be 16 years of age or older.', 0),
+        p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No experience necessary. No degree required. Forklift a plus. We will train you. We are hiring immediately. $19 per hour\nMust be 16 years of age or older.', 0),
         p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year', 20),
         // Up for months: left out of the list, counted on the company's page.
         ...Array.from({ length: 8 }, (_, i) => p(`old${i}`, `Bookkeeper ${'ABCDEFGH'[i]}`, ['Phoenix, AZ'], 'Keep the books.', 90 + i)),

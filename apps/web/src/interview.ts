@@ -68,6 +68,12 @@ export function linkedinPeopleUrl(company: string): string {
   return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: name, network: '["F","S"]' })}` : '';
 }
 
+/** The same search for the company's recruiters, known to the person or not. */
+export function linkedinRecruitersUrl(company: string): string {
+  const name = company.replace(/\s+/g, ' ').trim();
+  return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: `${name} recruiter` })}` : '';
+}
+
 /** Everyone gets these; they don't depend on the posting. */
 export function standardQuestions(company: string): string[] {
   return ['Tell me about yourself.', `Why do you want to work at ${company}?`, 'What is a strength you would bring, and something you are working to get better at?'];

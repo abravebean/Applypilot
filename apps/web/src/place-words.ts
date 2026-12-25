@@ -109,7 +109,7 @@ function meant(text: string): string {
   // "Statewide, WI", "Various, VA", "Multiple Locations, TX", "Remote - MD, MD", "Remote (New York), NY"
   const [, whole, code] = /^(.+), ([A-Z]{2})$/.exec(text) ?? [];
   if (code && code in STATE_NAMES && (/^(?:state-?wide|various|multiple|all|several)(?: (?:locations?|sites?|cities|areas?|offices?|counties))?$/i.test(whole!) || stateOf(/^remote\s*(?:[-–—:]\s*|\()([^()]+?)\)?$/i.exec(whole!)?.[1] ?? '') === code)) return code === 'NY' ? 'New York, United States' : STATE_NAMES[code]!;
-  text = text.replace(/^KCMO(?=,|$)/, 'Kansas City').replace(/^remote \(national\)(?=,|$)/i, 'Remote').replace(/^remote or anywhere in the continental (?:us|u\.s\.|united states)$/i, 'Remote (United States)');
+  text = text.replace(/^KCMO(?=,|$)/, 'Kansas City').replace(/^(Washington,? D\.? ?C\.?), (?:Maryland|MD|Virginia|VA)(?=,|$)/i, '$1').replace(/^remote \(national\)(?=,|$)/i, 'Remote').replace(/^remote or anywhere in the continental (?:us|u\.s\.|united states)$/i, 'Remote (United States)');
   text = text.replace(/^\(([^()]+)\)$/, '$1');
   const parts = text.split(/,\s*/);
   const wide = parts.length > 1 && COUNTRY.test(parts.at(-1)!) ? parts.slice(0, -1) : parts;
@@ -190,7 +190,7 @@ function onePlace(raw: string): string {
     text = other.join(', ');
   }
   text = text.replace(NOTE_FIRST, '').replace(NOTE_LAST, '').replace(/(?<=[A-Za-z]) (?:USA|United States)$/, (us, at: number, all: string) => (/,/.test(all.slice(0, at)) ? `,${us}` : us));
-  text = text.replace(/^Washington,? D\.? ?C\.?$/i, 'Washington, DC').replace(/^sf$/i, 'San Francisco');
+  text = text.replace(/^Washington,? D\.? ?C\.?$/i, 'Washington, DC').replace(/^(?:US-)?sf$/i, 'San Francisco');
   // "Irving Texas", then "Olathe KS"
   const [, town, spelledOut] = stateOf(text) ? [] : (/^(\p{Lu}[\p{L}.' -]+?) ([A-Z][a-z]+(?: [A-Z][a-z]+)?)$/u.exec(text) ?? []);
   if (town && CODE_OF.has(spelledOut!.toLowerCase()) && known(town, stateOf(spelledOut!)!)) text = `${town}, ${stateOf(spelledOut!)}`;
@@ -239,6 +239,11 @@ function onePlace(raw: string): string {
  * and its state, over and over, is that many places. Anything else is one.
  */
 function severalIn(text: string): string[] {
+  // "US-Chicago, US-Seattle, US-San Francisco"
+  if (/^US-[^,]+(?:,\s*US-[^,]+)+$/.test(text)) return text.split(/,\s*/);
+  // "New York, Chicago, San Francisco": cities that need no state said. "Brooklyn, New York" is one place.
+  const cities = text.split(/,\s*/).map((p) => citiesIn(p).find((c) => c.startsWith(`${p},`)) ?? '');
+  if (cities.length > 1 && cities.every((c, i) => c && (i === 0 || c !== 'New York, NY' || !cities[i - 1]!.endsWith(', NY')) && (c === 'New York, NY' || !stateOf(c.split(',')[0]!)))) return cities;
   const parts = text.split(/,|\s\/\s|\s(?:or|and|&)\s/).map((p) => p.trim()).filter((p) => p && !COUNTRY.test(p));
   // "Georgia, North Carolina" is two states, or it reads as a town called Georgia. Nevada, Missouri is a town.
   const [a, b] = parts.map((p) => (/^[A-Z]{2}$/.test(p) ? undefined : stateOf(p)));

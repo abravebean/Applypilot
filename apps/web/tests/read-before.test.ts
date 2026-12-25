@@ -2,12 +2,10 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FileStore, readJobs } from '@applypilot/crawler/src/store.ts';
-import { postingText } from '@applypilot/crawler/src/readable.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { loadLines, readerHash, saveLines, type Line } from '../src/read-before.ts';
-import { readCrawl } from '../src/read-crawl.ts';
-import { toJobs } from '../src/to-job.ts';
+import { ownWords } from '../src/own-words.ts';
+import { placesShown, toJobs } from '../src/to-job.ts';
 
 const DAY = '2026-12-20';
 const raw = (i: number, more: Partial<IndexedJob> = {}): IndexedJob =>
@@ -21,7 +19,8 @@ describe('what the last build read from each posting', () => {
   it('is used only for a posting that is the same, and gives the same jobs', async () => {
     const raws = Array.from({ length: 40 }, (_, i) => raw(i));
     const kept = new Map<string, Line>();
-    const first = await toJobs(raws, DAY, 0, kept);
+    const places = new Map<string, string[]>();
+    const first = await toJobs(raws, DAY, 0, { before: kept, places });
     expect(first).toEqual(await toJobs(raws, DAY, 0));
     const dir = mkdtempSync(join(tmpdir(), 'before-'));
     saveLines(dir, 'code1', kept);
@@ -29,9 +28,12 @@ describe('what the last build read from each posting', () => {
     expect(before).toEqual(kept);
 
     // A mark on every line shows which ones are taken from the file.
-    for (const [id, [hash, job]] of before) before.set(id, [hash, JSON.stringify({ ...JSON.parse(job), title: 'FROM THE FILE' })]);
+    for (const [id, [hash, job]] of before) before.set(id, [hash, job.replace(/"title":"[^"]*"/, '"title":"FROM THE FILE"')]);
     const next = [...raws.slice(2).map((r) => ({ ...r, lastSeen: '2026-12-21' })), raw(1, { title: 'Dental Hygienist' }), raw(99)];
-    const jobs = await toJobs(next, '2026-12-21', 0, before);
+    const again = new Map<string, string[]>();
+    const jobs = await toJobs(next, '2026-12-21', 0, { before, places: again });
+    for (const r of next) expect(again.get(r.id)).toEqual(placesShown(r));
+    expect(places.size).toBe(40);
     expect(jobs.filter((j) => j.title === 'FROM THE FILE')).toHaveLength(38); // seen again a day later is not a change
     expect(jobs.slice(38).map((j) => j.title)).toEqual(['Dental Hygienist', 'Registered Nurse 99']);
     expect([...before.keys()].sort()).toEqual(next.map((r) => r.id).sort()); // closed jobs are not kept for ever
@@ -41,17 +43,17 @@ describe('what the last build read from each posting', () => {
   it('counts a posting date only once its day has come, whichever build read it', async () => {
     const ahead = [raw(1, { postedAt: '2026-12-22', firstSeenIsNew: false })];
     const kept = new Map<string, Line>();
-    expect((await toJobs(ahead, DAY, 0, kept))[0]!.posted).toBe('');
-    expect((await toJobs(ahead, '2026-12-22', 0, kept))[0]!.posted).toBe('2026-12-22');
+    expect((await toJobs(ahead, DAY, 0, { before: kept }))[0]!.posted).toBe('');
+    expect((await toJobs(ahead, '2026-12-22', 0, { before: kept }))[0]!.posted).toBe('2026-12-22');
   });
 
   it('gives the same jobs shared between workers', async () => {
     const raws = Array.from({ length: 2_500 }, (_, i) => raw(i));
     const kept = new Map<string, Line>();
     const alone = await toJobs(raws, DAY, 0);
-    expect(await toJobs(raws, DAY, 2, kept)).toEqual(alone);
+    expect(await toJobs(raws, DAY, 2, { before: kept })).toEqual(alone);
     const lines = [...kept.values()];
-    expect(await toJobs(raws, DAY, 2, kept)).toEqual(alone);
+    expect(await toJobs(raws, DAY, 2, { before: kept })).toEqual(alone);
     expect([...kept.values()].every((l, i) => l === lines[i])).toBe(true);
   });
 
@@ -69,20 +71,10 @@ describe('what the last build read from each posting', () => {
   });
 });
 
-it('the boards shared between workers give the crawler’s own list, in its order, with every text tidied', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'boards-'));
-  const store = new FileStore(dir);
-  await store.init();
-  for (let b = 0; b < 850; b++) {
-    const jobs = [raw(b * 3), raw(b * 3 + 1, { postedAt: '2026-01-02' }), raw(b * 3 + 2, b % 50 ? {} : { postedAt: null, firstSeenIsNew: false, numbered: { n: 10_000 - b, written: '2026-12-10T00:00:00Z' } })];
-    await store.writeBoard({ key: `greenhouse:b${b}`, seed: { ats: 'greenhouse', slug: `b${b}`, name: 'Acme' }, company: 'Acme', lastRead: DAY, lastError: null, jobs } as never);
-  }
-  writeFileSync(join(dir, 'boards', 'broken.json'), '{"key":');
-  const plain = await readJobs(store, DAY);
-  expect(plain.live).toHaveLength(1700);
-  for (const threads of [1, 3]) {
-    const { live, old, tidy } = await readCrawl(dir, DAY, threads);
-    expect({ live, old }).toEqual(plain);
-    expect(live.map((j) => tidy(j.description))).toEqual(live.map((j) => postingText(j.description)));
-  }
+it('what companies say of themselves is the same shared between threads', async () => {
+  const says = (n: string, k: number) => `${n} is a family of home care agencies in ${k} towns.\nWe have over ${k},000 employees across the country.`;
+  const texts = new Map(Array.from({ length: 1_100 }, (_, i) => [`Acme${i} Care`, i % 3 ? [says(`Acme${i} Care`, 10 + (i % 80)), says(`Acme${i} Care`, 10 + (i % 80))] : []] as const));
+  const alone = await ownWords(texts);
+  expect(alone.get('Acme1 Care')).toEqual({ about: 'Acme1 Care is a family of home care agencies in 11 towns.', people: '11,000+' });
+  expect(await ownWords(texts, 1)).toEqual(alone);
 });

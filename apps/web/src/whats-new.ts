@@ -7,6 +7,12 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'New filters', text: 'No degree needed, will train, nights, weekends, hiring right away, 5 minutes to apply.', link: '?nodegree=1&train=1' },
+      { title: 'Remote from your state', text: 'Pick your state to see only remote jobs you can do from there.', link: '?workplace=remote' },
+      { title: 'Hide a company', text: 'Never see a company again: hide it under “More filters” or on its page.', link: 'companies/' },
+      { title: 'Is this pay fair?', text: 'A job’s page says if it pays less or more than similar jobs, when enough companies list theirs.' },
+      { title: 'Job words explained', text: 'Tap a dotted word on a job’s page, like PRN or non-exempt, to see what it means.' },
+      { title: 'Message a recruiter', text: 'A short note with a line from your resume, ready to copy. You send it.' },
       { title: 'New graduates', text: 'Jobs that say they want new grads.', link: 'new-grads/' },
       { title: 'Jobs for teens', text: 'Jobs that say they hire under 18, with the age.', link: 'teens/' },
       { title: 'Change careers', text: 'Pick the work you’ve done and see other jobs that count it.', link: 'career-change/' },

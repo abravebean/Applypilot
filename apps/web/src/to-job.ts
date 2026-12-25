@@ -4,6 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
+import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
@@ -17,6 +18,9 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
+import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
+import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
+import { willTrain } from '@applypilot/core/discovery/will-train.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { isTemporary, typeFromField, typeFromText, typeFromTitle } from '@applypilot/core/discovery/job-type.ts';
@@ -24,10 +28,9 @@ import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
-import { inWorkers } from './pool.ts';
 import type { Line } from './read-before.ts';
 import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, withoutPlace, withState } from './place.ts';
-import { FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
+import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -256,6 +259,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // A title that says "Part-Time" or "PRN" is about this one job; the field is often left at the board's default.
   const titled = typeFromTitle(raw.title);
   const type = titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+  const shifts = shiftsOf(raw.title, raw.description);
   const typeFlags =
     (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |
     (isTemporary(raw.title) || isOwnContractor(raw.title, raw.description) ? FLAG.contract : 0) |
@@ -263,7 +267,11 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (employerUnnamed(raw.title, raw.description) || MATCHMAKERS.has(raw.company) ? FLAG.unnamed : 0) |
     (paysOnlyCommission(raw.title, raw.description) ? FLAG.commission : j.pay && countsCommission(raw.description, j.pay, raw.title) ? FLAG.notAllBase : 0) |
     (only && states.length && states.every((s) => only.states.includes(s)) ? FLAG.livesThere : 0) |
-    (scamSign(raw.title, raw.description) ? FLAG.checkFirst : 0);
+    (scamSign(raw.title, raw.description) ? FLAG.checkFirst : 0) |
+    (willTrain(raw.title, raw.description, { yearsMin: j.yearsMin, degree: (degreeOf({ flags }) ?? 0) > 0 }) ? FLAG.willTrain : 0) |
+    (shifts.night ? FLAG.nights : 0) |
+    (shifts.weekend ? FLAG.weekends : 0) |
+    (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.
@@ -307,26 +315,32 @@ const asRead = ({ lastSeen: _, ...rest }: IndexedJob) => rest as IndexedJob;
 
 interface Batch {
   jobs: Job[];
+  /** Every place of each job, as its page shows them (`placesShown`). */
+  places: string[][];
   /** For the next build, where asked: each job's line, or null when `before` still holds. */
   lines: Array<Line | null>;
 }
 
 /** Runs in a worker. `before` holds what an earlier build read from these postings; without it nothing is kept for the next. */
 export function readBatch(raws: IndexedJob[], day: string, before?: Array<Line | undefined>): Batch {
-  const batch: Batch = { jobs: [], lines: [] };
+  const batch: Batch = { jobs: [], places: [], lines: [] };
   raws.forEach((posting, i) => {
     const raw = asRead(posting);
     const hash = before && createHash('sha1').update(JSON.stringify(raw)).digest('base64');
     const known = before?.[i];
     if (known && known[0] === hash) {
       // The one fact that depends on today: a posting's date counts once the day has come.
-      batch.jobs.push({ ...(JSON.parse(known[1]) as Job), posted: postedDay(raw, day) ?? '' });
+      const { job, places } = JSON.parse(known[1]) as { job: Job; places: string[] };
+      batch.jobs.push({ ...job, posted: postedDay(raw, day) ?? '' });
+      batch.places.push(places);
       batch.lines.push(null);
       return;
     }
     const job = toJob(raw, day);
+    const places = placesShown(raw);
     batch.jobs.push(job);
-    if (hash) batch.lines.push([hash, JSON.stringify(job)]);
+    batch.places.push(places);
+    if (hash) batch.lines.push([hash, JSON.stringify({ job, places })]);
   });
   return batch;
 }
@@ -334,14 +348,16 @@ export function readBatch(raws: IndexedJob[], day: string, before?: Array<Line |
 /**
  * `toJob` for every posting, in the same order. Short lists are read here: starting workers takes longer than that.
  * `before` holds the lines an earlier build kept (read-before.ts); it is brought up to date with this one's.
+ * `places` is filled with every place of each job, by its id.
  */
-export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism(), before?: Map<string, Line>): Promise<Job[]> {
+export async function toJobs(raws: IndexedJob[], day: string, workers = raws.length < 5 * BATCH ? 0 : availableParallelism(), { before, places }: { before?: Map<string, Line> | undefined; places?: Map<string, string[]> } = {}): Promise<Job[]> {
   const part = (n: number, size = BATCH): Parameters<typeof readBatch> => {
     const some = raws.slice(n * size, (n + 1) * size);
     return [some, day, before && some.map((r) => before.get(r.id))];
   };
-  const batches = workers < 2 ? [readBatch(...part(0, raws.length))] : await inWorkers<Parameters<typeof readBatch>, Batch>(new URL('./to-job.worker.ts', import.meta.url), Math.ceil(raws.length / BATCH), workers, (n) => part(n));
+  const batches = workers < 2 ? [readBatch(...part(0, raws.length))] : await inThreads<Parameters<typeof readBatch>, Batch>(new URL('./to-job.worker.ts', import.meta.url), Math.ceil(raws.length / BATCH), (n) => part(n), workers);
   const jobs = batches.flatMap((b) => b.jobs);
+  if (places) for (const [i, shown] of batches.flatMap((b) => b.places).entries()) places.set(raws[i]!.id, shown);
   if (before) {
     const lines = batches.flatMap((b) => b.lines);
     const now = raws.map((r, i) => [r.id, lines[i] ?? before.get(r.id)!] as const);

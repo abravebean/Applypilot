@@ -39,8 +39,21 @@ describe('when the filters are sure', () => {
   it.each(['part time jobs', 'no experience jobs chicago', '$20 an hour', 'nurse near Austin', 'remote accountant', 'jobs for teens', 'welder jobs in Ohio', 'nurse in TX part time', 'jobs Ohio'])('%s', (t) => expect(sure(t)).toBe(true));
   it.each(['contract administrator', 'temp agency recruiter', 'hybrid technician', 'remote sensing scientist', 'Texas Roadhouse server', 'tutor for high school students'])('not "%s"', (t) => expect(sure(t)).toBe(false));
 
-  it('“hiring immediately” is the newest postings; a hiring manager is a job', () => {
-    for (const t of ['jobs hiring immediately', 'now hiring', 'urgently hiring jobs', 'immediate start jobs']) expect([t, readPlain(t, [])]).toEqual([t, { q: '', posted: '7' }]);
+  it('reads shifts and training, and leaves job titles that hold the same words alone', () => {
+    const cases: Array<[string, unknown]> = [
+      ['night shift jobs', { q: '', shifts: ['night'] }],
+      ['overnight jobs', { q: '', shifts: ['night'] }],
+      ['weekend jobs', { q: '', shifts: ['weekend'] }],
+      ['nights and weekends', { q: '', shifts: ['night', 'weekend'] }],
+      ['night shift warehouse', { q: 'warehouse', shifts: ['night'] }],
+      ['warehouse will train', { q: 'warehouse', willTrain: true }],
+      ['jobs with paid training', { q: '', willTrain: true }],
+    ];
+    for (const [t, want] of cases) expect([t, readPlain(t, [])]).toEqual([t, want]);
+    for (const t of ['night auditor', 'overnight stocker', 'weekend anchor', 'training manager']) expect([t, readPlain(t, [])]).toEqual([t, null]);
+  });
+  it('“hiring immediately” shows postings that say so; a hiring manager is a job', () => {
+    for (const t of ['jobs hiring immediately', 'now hiring', 'urgently hiring jobs', 'immediate start jobs']) expect([t, readPlain(t, [])]).toEqual([t, { q: '', hiringNow: true }]);
     expect(readPlain('warehouse jobs hiring now', [])).toBeNull(); // the job is what they asked for: none hidden by date
     expect(readPlain('hiring manager', [])).toBeNull();
   });
