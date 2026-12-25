@@ -27,6 +27,8 @@ browser like a visitor would; none of them check internals.
 
 | Area | What is checked | File |
 |---|---|---|
+| Home page for someone new | first line says it is a free job search; one-tap starts give the same list as their links, “Near me” asks for a place; “Start here” in three steps with a demo that plays once, pauses, downloads nothing and stays still for less motion; gone with a resume or on a later visit, before any script draws | `ui/home-look` |
+| Dark mode | follows the device, the header button is kept from page to page, 15 pages pass axe in the dark with and without a resume | `ui/home-look` |
 | Jobs list | loads all US + remote jobs, the newest first (up to two weeks, at most about 40,000; filters work on those while older ones load), 50 per page, "Show more" ends hidden; filters in order Workplace, Posted, Level, Category, Role, City (smaller text than the job titles); Category and City show 5 until "Show all"; type any role (whole-word title match, in the URL as `role=`), top 3 roles as boxes; label and count line up in a "Roles" column | `ui/jobs-list` |
 | Search | narrows while typing; jobs whose title names the search lead under every sort, also with a resume; "office" does not find officers; everyday and Spanish job names find the employers' titles (`search-words.test.ts`); title, company, city; empty state | `ui/jobs-list` |
 | Company page | what it does and size quoted from its postings, usual pay, newest jobs, old jobs counted with a fair note, similar companies, missing company, hostile name, phone and accessibility | `ui/company`, `company.test.ts` |

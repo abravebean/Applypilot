@@ -1,4 +1,5 @@
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
+import { setupDemo } from './demo.ts';
 import { savesData, type DeviceHints } from '../saves-data.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
@@ -1560,6 +1561,22 @@ const guideMe = () => {
 };
 guideBtn.addEventListener('click', guideMe);
 quickStart.addEventListener('click', guideMe);
+
+// One tap under the search box starts a list: remote, entry level, or near a place asked for once.
+document.querySelector('.taps')!.addEventListener('click', (e) => {
+  const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]')?.dataset.tap;
+  const own = e as MouseEvent;
+  if (!tap || own.metaKey || own.ctrlKey || own.shiftKey) return; // a new tab opens the link itself
+  e.preventDefault();
+  showTools();
+  if (tap === 'near') return askState(true);
+  f = tap === 'remote' ? { ...f, workplaces: ['remote'] } : { ...f, levels: ['entry'] };
+  apply(true);
+  countEl.scrollIntoView({ block: 'nearest' });
+  countEl.focus({ preventScroll: true });
+});
+const demoBox = $<HTMLElement>('#show');
+if (demoBox.offsetParent) setupDemo(demoBox, [...document.querySelectorAll<HTMLElement>('.path li')]);
 
 // The quick tour, from its link or from "How it works" (/#tour).
 const tourMe = async () => {

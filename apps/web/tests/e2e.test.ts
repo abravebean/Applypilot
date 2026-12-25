@@ -134,11 +134,11 @@ describe('jobs site in a browser', () => {
     await page.waitForSelector('body[data-ready="1"]');
     await page.waitForLoadState('networkidle');
     expect(served.filter((p) => p === '/data/list.json')).toHaveLength(1);
-    // The page's one inline script, the one its security policy names, asks for it.
+    // Its two inline scripts (light or dark, then the list), both named by its security policy: any other would not run.
     const html = await (await fetch(`${base}/`)).text();
     const inline = [...html.matchAll(/<script>([^<]*)<\/script>/g)].map((m) => m[1]!);
-    expect(inline).toHaveLength(1);
-    expect(html).toContain(`'sha256-${createHash('sha256').update(inline[0]!).digest('base64')}'`);
+    expect(inline).toHaveLength(2);
+    for (const script of inline) expect(html).toContain(`'sha256-${createHash('sha256').update(script).digest('base64')}'`);
     await page.close();
   });
 
