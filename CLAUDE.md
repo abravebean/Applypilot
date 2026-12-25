@@ -30,6 +30,16 @@ the symbol and read that range, never the whole file.
 Past decisions: `DECISIONS.md` (numbered, closed) and `decisions/` (add a file `<PR number>-<topic>.md` for a new one, so
 changes made at the same time don't conflict). `DEPLOY.md` explains the Pages workflow.
 
+## Data flow
+
+1. `crawl.yml` → `apps/crawler/src/cli.ts crawl` reads public job boards (`sources/index.ts`) → per-board JSON in `.crawl-state` (Actions cache; no database).
+2. `jobs-site.yml` → `apps/web/src/build.ts` → static pages plus data files ending in `.js` (so Cloudflare keeps them) → GitHub Pages.
+3. Visitor's browser: resume, saved jobs and searches stay in localStorage (`ap.*.v1`, `client/local.ts`). The lab's models run in a web worker.
+4. Extension: `chrome.storage` (`src/store.ts`). It gets a job from the site (`site-fill.ts`), fills the form and never submits.
+5. Runner: `~/.applypilot` (profile, signed approvals, ledger, evidence).
+
+Outside services: the job systems' public APIs, Common Crawl, FormSubmit (feedback), optional Google sign-in. No paid API and no AI service.
+
 ## Commands
 
 ```sh
@@ -40,7 +50,7 @@ node scripts/check.ts web core          # name workspaces; --all for everything
 cd apps/X && npx vitest run tests/foo.test.ts -t "name"   # one test
 ```
 
-`check` prints one line per passing step and only the tail of a failure. Re-run just the failing file while fixing.
+`check` prints one line per passing step and only the tail of a failure. Re-run just the failing file while fixing. There is no lint step yet.
 Build the site locally without network: `node apps/web/scripts/demo-state.ts <listings.json> --out /tmp/state --today YYYY-MM-DD`
 then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 
@@ -58,6 +68,16 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
   On failure: `gh api repos/abravebean/Applypilot/actions/runs/<id>/jobs --jq '.jobs[]|select(.conclusion=="failure")|.id'`
   then `gh api repos/abravebean/Applypilot/actions/jobs/<job id>/logs | tail -80`.
 
+## Fragile areas
+
+- `core/apply/questions.ts` RULES run in order and the first match wins: test a new pattern against ordinary questions too, with whole words.
+- `apps/runner/src/engine.ts` after the submit click: anything unclear counts as sent, so a wrong reading loses an application for good.
+- `application-id.ts`: changing the key changes who "already applied"; old ledger records must still match.
+- Job page: whatever is made from a resume must go through `renderAnew` when the resume changes.
+- Storage writes can fail (full or blocked): use `write()`, check its result. Extension changes to a shared key go through a queue.
+- Text from boards and resumes is outside data: guard every decode and parse; one bad item must not fail the whole read.
+- Known bugs and patterns are in `BUGS.md`: read it before changing these files, and keep its statuses true.
+
 ## Gotchas
 
 - Site styles use only the color names at the top of `apps/web/static/style.css` (`--surface`, `--ink`, `--accent`…), never a color of their own, or dark mode breaks. New page: add it to the dark list in `apps/web/tests/ui/home-look.test.ts`.
@@ -71,3 +91,4 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - Jobs first seen on a board's first read get no invented date ("date not listed"). Year-only resume dates stay "YYYY".
 - Web UI tests (`apps/web/tests/ui`, see `tests/QA.md`): wait for the jobs list with `listReady()` (it waits for `body[data-ready="1"]`; the count and first rows are built ahead of time). New page or flow → add it to the QA.md matrix and a test.
 - Runner tests set `APPLYPILOT_WAIT_SCALE=0.2` (vitest.config.ts) so mock pages don't wait the real 20s timeouts.
+- The default `node` in a cloud container can be v22: `export PATH=/opt/node24/bin:$PATH`. Extension tests read the built files: run `node build.mjs` in `apps/extension` first.
