@@ -321,8 +321,10 @@ const attachedByFill = new Set<string>();
 export function fileThere(el: Element): string | null {
   for (let box = el.parentElement, i = 0; box && i < 4 && !box.matches('form, main, body'); box = box.parentElement, i++) {
     if (box.querySelectorAll('input[type="file"]').length > 1) break;
-    const name = /[\p{L}\p{N}][^\s/\\]*\.(pdf|docx?|rtf|odt)(?![\p{L}\p{N}])/iu.exec(box.textContent ?? '')?.[0];
-    if (name) return attachedByFill.has(name) ? null : name;
+    const text = box.textContent ?? '';
+    // "Accepted: .pdf,.doc,.docx" names kinds of files, not one.
+    const name = /(?<![.\p{L}\p{N}])(?!(?:pdf|docx?|rtf|odt|txt)\.)[\p{L}\p{N}](?:[^\s/\\,;:]*[\p{L}\p{N})\]_-])?\.(pdf|docx?|rtf|odt)(?![\p{L}\p{N}])/iu.exec(text)?.[0];
+    if (name) return [...attachedByFill].some((f) => text.includes(f)) ? null : name;
   }
   return null;
 }

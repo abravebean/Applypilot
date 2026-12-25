@@ -90,6 +90,15 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it.each(['Accepted: .pdf,.doc,.docx', 'File types:.pdf', 'Drop a file here (.doc,.docx,.pdf)'])('a file box that lists its file types has no file yet (%s)', async (hint) => {
+    const page = await open('greenhouse.html', ready);
+    await page.$eval('#resume', (i, h) => i.insertAdjacentHTML('afterend', `<small>${h}</small>`), hint);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 5000 }).toBe(1);
+    expect(await page.$eval('#resume', (i: HTMLInputElement) => i.files?.[0]?.name)).toBe('Maria_Lopez_Resume.pdf');
+    await page.close();
+  });
+
   it('a press made by the page’s own script fills nothing; the person’s press does', async () => {
     const page = await open('greenhouse.html', ready);
     await fillButton(page).waitFor();
