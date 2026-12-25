@@ -14,7 +14,7 @@ describe('city and theme pages', () => {
     it(`are linked from the home page, count what they list, and lead to the filters (${phone ? 'phone' : 'desktop'})`, async () => {
       const { page, clean } = await open(browser, '/', phone ? 'phone' : 'desktop');
       await listReady(page);
-      const popular = page.locator('.browse div', { has: page.locator('h3', { hasText: 'Popular' }) }).locator('a');
+      const popular = page.locator('.popular a');
       expect(await popular.allTextContents()).toContain('Remote jobs');
       await popular.filter({ hasText: 'Remote jobs' }).click();
       await page.waitForURL(/\/jobs\/remote\/$/);
