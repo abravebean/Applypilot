@@ -36,6 +36,21 @@ describe('data other programs read', () => {
     });
   });
 
+  it('gives every listed job the same fields in the same order, from either kind of file', () => {
+    const full: Job = {
+      id: 'a', title: 'QA Analyst', company: 'Acme', logo: 'acme.png', location: 'Dallas, TX', moreLocations: 1, states: ['TX', 'CO'], country: 'us', workplace: 'hybrid',
+      field: 'engineering', level: 'mid', pay: { min: 70_000, max: 90_000, period: 'year' }, posted: '2026-12-10', skills: ['sql', 'python'], yearsMin: 2, place: 'Dallas, TX', otherPlaces: ['Denver, CO'], firstSeen: '2026-12-11', flags: 16,
+    };
+    const bare: Job = { id: 'b', title: 'Cook', company: 'Diner', location: '', moreLocations: 0, states: [], country: 'unknown', workplace: 'onsite', field: 'other', level: 'entry', pay: null, posted: '', skills: [], yearsMin: null, place: '', otherPlaces: [] };
+    const rows = encodeIndex([full, bare, full], '2026-12-20');
+    for (const file of [rows, packIndex(rows)]) {
+      expect(decodeIndex(file)).toEqual([full, bare, full]);
+      expect(decodeIndex(file, 1, 9)).toEqual([bare, full]);
+      // Alike in shape, so that a browser reads 300,000 of them fast.
+      expect(new Set(decodeIndex(file).map((j) => Object.keys(j).join())).size).toBe(1);
+    }
+  });
+
   it('every new job, and every job the extension in the store can fill, has a file with its link, system, places, text, country and workplace', async () => {
     const index = (await json('data/index.json')) as IndexFile;
     expect(index.v).toBe(1);
