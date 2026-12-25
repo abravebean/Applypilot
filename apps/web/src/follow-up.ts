@@ -1,7 +1,7 @@
 /**
- * Short notes a job seeker sends at three moments: asking someone they know for a referral (job page), following
+ * Short notes a job seeker sends: to a recruiter or someone they know at the company (job page), following
  * up a week after applying, and thanking the interviewer (My jobs). Each is built only from the job's title,
- * company and link and the person's name. A line in [brackets] is theirs to fill in; nothing about them is made up.
+ * company and link, the person's name and, for a recruiter, one line of their resume. A line in [brackets] is theirs to fill in; nothing about them is made up.
  */
 export const FOLLOW_UP_DAYS = 7;
 
@@ -109,6 +109,22 @@ export function referralNote(job: { title: string; company: string; url?: string
     'I think my background is a good fit. Would you be comfortable referring me, or pointing me to the hiring manager? Happy to send my resume.',
     '',
     'Thanks either way!',
+    signed(name),
+  ].join('\n');
+}
+
+/** To a recruiter they don't know: the job, one true line from their resume (`proofFor`), one easy question. */
+export function recruiterNote(job: { title: string; company: string; url?: string }, name: string, proof: string | null, applied = false): string {
+  return [
+    'Hi [their name],',
+    '',
+    `${applied ? 'I applied' : "I'm applying"} for the ${job.title} job at ${job.company}${job.url && /^https:\/\//i.test(job.url) ? `:\n${job.url}` : '.'}`,
+    '',
+    proof ?? '[Add one thing you have done that fits this job.]',
+    '',
+    'Are you the right person to ask about it? If not, could you tell me who is?',
+    '',
+    'Thank you,',
     signed(name),
   ].join('\n');
 }

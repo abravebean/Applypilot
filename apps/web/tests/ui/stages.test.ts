@@ -202,14 +202,23 @@ describe('job page', () => {
     expect(await page.locator('#refer').getAttribute('open')).toBeNull();
     const title = (await page.textContent('h1'))!;
     const company = (await page.textContent('.job-head .lede'))!;
-    expect(await page.textContent('#refer summary')).toBe(`Know someone at ${company}? Ask for a referral`);
+    expect(await page.textContent('#refer summary')).toBe(`Message someone at ${company}`);
     await page.click('#refer summary');
+    // For a recruiter first: one line of the person's own resume. Edits stay when the other one is looked at.
+    const first = await page.locator('#refer-note').inputValue();
+    expect(first).toContain(`I'm applying for the ${title} job at ${company}:`);
+    expect(first).toMatch(/\n\n(At Hope Hospital, I |My background: Registered Nurse)/);
+    expect(await page.locator('#refer a:visible').textContent()).toBe(`Find recruiters at ${company} on LinkedIn`);
+    await page.fill('#refer-note', `${first}!`);
+    await page.click('[data-reader="friend"]');
     const note = await page.locator('#refer-note').inputValue();
     expect(note).toContain(`I saw ${company} is hiring a ${title} and I'm applying:`);
     // The company's own posting, so the person referring can find the exact job.
     expect(note).toContain(await page.locator('.job-actions a.solid').getAttribute('href'));
     expect(note.startsWith('Hi [their name],')).toBe(true);
     expect(note).toMatch(/Thanks either way!\nMaria Lopez$/);
+    await page.click('[data-reader="recruiter"]');
+    expect(await page.locator('#refer-note').inputValue()).toBe(`${first}!`);
     await page.click('#refer-copy');
     await expect.poll(() => page.textContent('#refer-status')).toMatch(/Copied\.|Press Ctrl\+C/);
     expect(await a11y(page)).toEqual([]);

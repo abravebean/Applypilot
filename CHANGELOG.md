@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Is this pay fair?** Beside a job's pay, the job page says when it is less than, more than or about what similar jobs pay. It says nothing when too few companies list theirs.
+- **Tap a job word to see what it means**: words like "PRN", "non-exempt", "OTE" and "cross-functional" have a dotted line on job pages. Tap one for a plain explanation.
+- **A message for a recruiter**: "Message someone at..." on a job page writes a short note with the job and one true line from your resume. You read it, copy it and send it yourself. The note for someone you know is there too.
 - **New pages for people starting out or starting over**: jobs for new graduates (`/new-grads/`), jobs that hire under 18 (`/teens/`, with the youngest age on each), and other kinds of work that count the experience you have (`/career-change/`). A job is listed only when its posting says so.
 - **Fill gets more questions right**: "Name and Surname" gets both names, "Notice period" gets your notice, and questions about one kind of work, a city you may not live in, or an older employer are left for you. A slider nobody moved and "No answer" now count as empty, and your resume is attached once.
 - **Much faster on a phone**: opening the site on an iPhone, iPad or Android phone downloads about 1 MB instead of 10. You see the newest jobs first; the older ones load when you search, filter or tap "Show all".
