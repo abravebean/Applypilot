@@ -1,8 +1,8 @@
 /** A company's page: what it does in its own words, its open jobs, the pay it lists, how old its postings are, and others like it. */
-import { askedEarly } from './asked.ts';
+import { readPack } from './asked.ts';
 import type { CompanyFacts } from '../company.ts';
 import { companyHtml } from '../company-html.ts';
-import { canUnpack, companyPackOf, fromPack } from '../shared.ts';
+import { canUnpack, companyPackOf } from '../shared.ts';
 import { boot, getTracked } from './local.ts';
 
 const { base, day } = boot();
@@ -20,9 +20,7 @@ async function load() {
   if (!name) return missing('Company not found', 'Pick one from the list.');
   if (!canUnpack()) return missing('This browser is too old to show companies', 'Update it, or open this page in another browser.');
   try {
-    const res = await askedEarly(base + companyPackOf(name));
-    if (!res.ok && res.status !== 404) throw new Error(String(res.status));
-    const facts = res.ok ? await fromPack<CompanyFacts>(res, name) : null;
+    const facts = await readPack<CompanyFacts>(base, companyPackOf(name), name);
     if (facts) render(facts);
     else missing('No open jobs here now', 'This company has no jobs on ApplyPilot today, or the link is wrong.');
   } catch {

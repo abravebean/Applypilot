@@ -17,7 +17,7 @@ describe('the same job in many places', () => {
     it(`takes one row, opens out and closes, and can be saved from there (${phone ? 'phone' : 'desktop'})`, async () => {
       const { page, clean } = await open(browser, '/about/', phone ? 'phone' : 'desktop');
       // The fixture's jobs, plus one teacher job a company posts in four more cities.
-      await page.route('**/data/list.json', async (r) => {
+      await page.route('**/data/list.js?*', async (r) => {
         const file = await (await r.fetch()).json();
         const jobs = decodeIndex(file);
         const teacher = jobs.find((j) => /teacher/i.test(j.title))!;

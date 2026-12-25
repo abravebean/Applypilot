@@ -12,7 +12,7 @@ afterAll(() => browser?.close());
 describe('edge cases', () => {
   it('choices made while the job list is still loading are kept and applied once it arrives', async () => {
     const { page, clean } = await open(browser, '');
-    await page.route('**/data/list.json', async (r) => {
+    await page.route('**/data/list.js?*', async (r) => {
       await new Promise((res) => setTimeout(res, 1500));
       await r.continue();
     });
@@ -33,7 +33,7 @@ describe('edge cases', () => {
     const { page, clean } = await open(browser, '');
     let go = () => {};
     const held = new Promise<void>((r) => (go = r));
-    await page.route('**/data/list-older.json', async (r) => (await held, r.continue()));
+    await page.route('**/data/list-older.js?*', async (r) => (await held, r.continue()));
     await page.goto(`${base()}/`);
     await page.waitForSelector('body[data-newest="1"]', { state: 'attached' });
     // Nothing chosen: the page as built, with every job in its count.
@@ -68,7 +68,7 @@ describe('edge cases', () => {
     expect(await page.locator('#page-no').textContent()).toMatch(/^Page 2 /);
     await clean();
     const cut = await open(browser, '');
-    await cut.page.route('**/data/list-older.json', (r) => r.abort());
+    await cut.page.route('**/data/list-older.js?*', (r) => r.abort());
     await cut.page.goto(`${base()}/?q=nurse`);
     expect(await listReady(cut.page)).toBeGreaterThan(0);
     expect(await cut.page.locator('#count').textContent()).toContain('among the newest jobs. Refresh to load older ones.');
@@ -77,7 +77,7 @@ describe('edge cases', () => {
 
   it('if the job list can\'t load, the page says so and turns search and filters off instead of showing "no jobs"', async () => {
     const { page } = await open(browser, '');
-    await page.route('**/data/list.json', (r) => r.abort());
+    await page.route('**/data/list.js?*', (r) => r.abort());
     await page.goto(`${base()}/`);
     await page.waitForSelector('body[data-ready="error"]', { state: 'attached' });
     expect(await page.locator('#count').textContent()).toMatch(/Couldn.t load/);

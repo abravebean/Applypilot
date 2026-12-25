@@ -2,6 +2,7 @@
  * The jobs index the site ships to browsers, and everything the jobs page does with it: decode, filter,
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
+import { dataUrl, fetchAgain } from './data-file.ts';
 import { titlesFor, withNames } from './everyday.ts';
 import { englishFor, SPANISH_SMALL } from './spanish.ts';
 import { otherMeaning } from './twins.ts';
@@ -111,7 +112,7 @@ export interface IndexFile {
 }
 
 /**
- * The same index turned on its side for the site's own pages (data/list.json): all ids, then all titles, and so on.
+ * The same index turned on its side for the site's own pages (data/list.js): all ids, then all titles, and so on.
  * Alike values sit together, so it downloads about a fifth smaller. Other programs read index.json, which keeps its rows.
  */
 export interface PackedIndex extends Omit<IndexFile, 'v' | 'jobs'> {
@@ -816,7 +817,7 @@ const typeOf = (j: KindFacts) => {
 };
 type Spots = ReadonlyMap<string, Spot>;
 let citySpots: Spots | null = null;
-/** Where US cities are (data/cities.json). Until a page gives it, a distance filter finds only the picked cities themselves. */
+/** Where US cities are (data/cities.js). Until a page gives it, a distance filter finds only the picked cities themselves. */
 export const useCities = (spots: Spots): void => void (citySpots = spots);
 /** The last picked cities, with each place's distance: 120,000 jobs share a few thousand places. */
 interface Around { spots: Spots; places: string[]; miles: (place: string) => number }
@@ -1184,7 +1185,7 @@ export function locationLabel(j: Job, here = ''): string {
  * The site's list is two files: the newest jobs, small enough that a phone can filter those at once, and every other
  * job, read right after. Together they are the whole list, in its order.
  */
-export const LIST_FILES = ['data/list.json', 'data/list-older.json'] as const;
+export const LIST_FILES = ['data/list.js', 'data/list-older.js'] as const;
 /** The first file goes back two weeks, or fewer whole days when that is more jobs than a phone reads quickly. */
 export const NEWEST_DAYS = 14;
 export const NEWEST_MOST = 40_000;
@@ -1196,9 +1197,11 @@ export function newestDays(jobs: readonly Job[], today: string, most = NEWEST_MO
 }
 export const isNewest = (j: Job, today: string, days = NEWEST_DAYS): boolean => daysAgo(j.posted, today) <= days;
 
+export { dataUrl, fetchAgain };
+
 /** One of the list's files; throws when it can't be read. */
-export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}, ask: (url: string) => Promise<Response> = (url) => fetch(url, init)): Promise<PackedIndex> {
-  const res = await ask(base + file);
+export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}, ask?: (url: string) => Promise<Response>): Promise<PackedIndex> {
+  const res = await fetchAgain(dataUrl(base, file), init, ask);
   if (!res.ok) throw new Error(`${file} ${res.status}`);
   return (await res.json()) as PackedIndex;
 }
