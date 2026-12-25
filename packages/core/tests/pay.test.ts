@@ -101,3 +101,7 @@ describe('the most or the least a posting offers', () => {
   });
   it('reads past a bonus of the same size', () => expect(payEdge('Bonus up to $50,000. Salary: $50,000 per year', { min: 50_000, max: 50_000 })).toBeNull());
 });
+
+describe('a range with "Min" and "Max" after its ends', () => {
+  it('is a range', () => expect(parsePay('The estimated pay range for this role is $53,395 Min to $80,093 Max per year.')).toMatchObject({ min: 53395, max: 80093, period: 'year' }));
+});

@@ -59,6 +59,55 @@ export function sameRows(jobs: Job[], textOf: (id: string) => string, boardOf: (
   return out;
 }
 
+/** Two texts with this share of their words in common are one text, but for the line that names the job's number or date. */
+const ONE_TEXT = 0.95;
+const wordsOf = (text: string): Set<string> => new Set(text.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
+const inCommon = (a: Set<string>, b: Set<string>): number => {
+  let both = 0;
+  for (const w of a) if (b.has(w)) both++;
+  return both / Math.max(1, a.size, b.size);
+};
+/** Where a text first names an employer, as a word of its own; -1 when it never does. */
+function namedAt(text: string, company: string): number {
+  const name = company.toLowerCase();
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) if (!/[\p{L}\d]/u.test((text[at - 1] ?? ' ') + (text[at + name.length] ?? ' '))) return at;
+  return -1;
+}
+
+/**
+ * A group that posts its brands' openings on its own board too ("Guild Garage Group" and "Gator Garage Doors", "Mammoth
+ * Brands" and "Flamingo") put one job on the site twice. It is one when the title, places, pay and text are the same and both
+ * texts name the same employer first: that one stays. Two car dealers or nursing homes that share a text each name themselves, or
+ * nobody, and keep a job each.
+ */
+export function brandCopies(jobs: readonly Job[], textOf: (id: string) => string, boardOf: (id: string) => string): Set<string> {
+  const groups = new Map<string, Job[]>();
+  for (const j of jobs) {
+    const k = [normalizeTitle(j.title), j.location.toLowerCase(), j.moreLocations ?? 0, j.workplace, j.pay ? `${j.pay.period}${j.pay.min}-${j.pay.max}` : ''].join('|');
+    const l = groups.get(k);
+    if (l) l.push(j);
+    else groups.set(k, [j]);
+  }
+  const out = new Set<string>();
+  for (const l of groups.values()) {
+    if (l.length < 2 || l.length > 12 || new Set(l.map((j) => j.company)).size < 2) continue;
+    const texts = new Map(l.map((j) => [j.id, textOf(j.id).toLowerCase()]));
+    const words = new Map(l.map((j) => [j.id, wordsOf(textOf(j.id))]));
+    for (const [i, a] of l.entries())
+      for (const b of l.slice(i + 1)) {
+        if (a.company === b.company || boardOf(a.id) === boardOf(b.id) || out.has(a.id) || out.has(b.id) || texts.get(a.id)!.length < ENOUGH || inCommon(words.get(a.id)!, words.get(b.id)!) < ONE_TEXT) continue;
+        const first = [a, b].map((j) => {
+          const [x, y] = [namedAt(texts.get(j.id)!, a.company), namedAt(texts.get(j.id)!, b.company)];
+          // "Norm" and "Norm Law" start at one spot: the longer name is the one written there.
+          if (x === y) return x < 0 ? null : a.company.length > b.company.length ? a : b;
+          return y < 0 || (x >= 0 && x < y) ? a : b;
+        });
+        if (first[0] && first[0] === first[1]) out.add(first[0] === a ? b.id : a.id);
+      }
+  }
+  return out;
+}
+
 /**
  * Job sites repost an employer's opening without its name ("listed on behalf of a partner company"). When the employer's
  * own posting is here too, with the same title and the same pay range, the copy goes: applying directly is better.

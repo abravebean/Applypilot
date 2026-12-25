@@ -96,7 +96,7 @@ const US_FROM_HOME = new RegExp(
   String.raw`^(?:(?:work )?(?:fully |100% )?(?:remote(?: location)?|(?:from )?anywhere|virtual)(?:\s*[-–—:,(]\s*|\s+(?:in|within|across)\s+|\s+)(?:the )?${US}\)?(?:\s*[-:]\s*all locations)?|${US}[ -]+(?:based )?remote|${US}\s*\((?:any ?time ?zone|remote|anywhere)\))$`,
   'i',
 );
-const THE_CAPITAL = /^(?:remote, )?(?:washington,? d\.?\s?c\.?|district of columbia|dc)(?:,? (?:washington,? )?\(?d\.?\s?c\.?\)?|, district of columbia)*(?:, (?:united states|usa?))?$/i;
+const THE_CAPITAL = /^(?:remote, )?(?:washington,? d\.?\s?c\.?|d\.?c\.?, washington|district of columbia|dc)(?:,? (?:washington,? )?\(?d\.?\s?c\.?\)?|, district of columbia)*(?:, (?:united states|usa?))?$/i;
 /** A part that is only an office: "HQ, California", "Nevada Office, Nevada". */
 const ONLY_OFFICE = /^(?:hq|headquarters|(?:main|corporate|head) office)$/i;
 
@@ -221,6 +221,10 @@ function onePlace(raw: string): string {
   const at = named.findIndex((p, i) => (i > 0 || named.length === 1) && stateOf(p));
   const state = at < 0 ? undefined : stateOf(named[at]!);
   const out = named.filter((p, i) => i <= at || !state || stateOf(p) !== state);
+  // "Los Angeles CA, California", "San jose, CA"
+  const bare = state && at > 0 ? out[0]!.replace(new RegExp(`(?<=\\p{Ll})[ -]+${state}$`, 'u'), '') : '';
+  if (bare && bare !== out[0] && stateOf(bare) === state && state !== 'NY') return STATE_NAMES[state!]!;
+  if (state && at > 0) out[0] = (known(bare, state) ? bare : out[0]!).replace(/^(San|Los|Las|New|Santa|Fort|El|La) (?=[a-z]{3})(\p{Ll}+)$/u, (_, first: string, rest: string) => `${first} ${capital(rest)}`);
   // "cedar rapids, Iowa", "LIncoln, NE"
   if (state && at > 0) out[0] = /^[a-z][a-z .'’-]+$/.test(out[0]!) ? capital(out[0]!) : out[0]!.replace(/\b(\p{Lu})(\p{Lu})(?=\p{Ll}{4})/u, (_, a: string, b: string) => a + b.toLowerCase());
   return [...out, ...(country && !(street && state) ? ['United States'] : [])].join(', ');
@@ -232,6 +236,9 @@ function onePlace(raw: string): string {
  */
 function severalIn(text: string): string[] {
   const parts = text.split(/,|\s\/\s|\s(?:or|and|&)\s/).map((p) => p.trim()).filter((p) => p && !COUNTRY.test(p));
+  // "Georgia, North Carolina" is two states, or it reads as a town called Georgia. Nevada, Missouri is a town.
+  const [a, b] = parts.map((p) => (/^[A-Z]{2}$/.test(p) ? undefined : stateOf(p)));
+  if (parts.length === 2 && a && b && a !== b && a !== 'DC' && b !== 'DC' && !known(parts[0]!, b)) return [STATE_NAMES[a]!, STATE_NAMES[b]!];
   if (parts.length < 4 || parts.length % 2) return [text];
   const towns: string[] = [];
   for (let i = 0; i < parts.length; i += 2) {

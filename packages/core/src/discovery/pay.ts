@@ -145,7 +145,8 @@ export function parsePay(text: string): Pay | null {
     })
     .replace(ENDS_IN_BRACKETS, '$1 - $2')
     // "$604,136.00 Minimum- $944,258.00".
-    .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\s*(?=[-–—]\s*\$)/gi, '$1 ')
+    // "$53,395 Min to $80,093 Max per year"
+    .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\.?\s*(?=(?:[-–—]|to\b)\s*\$)/gi, '$1 ')
     .replace(/\bmin(?:imum)?\s*:\s*(\$\s?\d[\d,.]*\d)\s*[-–—,;|]?\s*max(?:imum)?\s*:\s*(?=\$)/gi, 'Salary: $1 - ')
     .replace(BARE_RANGE, '$1$$$2 - $$$3');
   const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {
@@ -209,7 +210,7 @@ export function payWithoutSign(text: string): Pay | null {
 }
 
 /** "Earn up to $100 per hour", "as much as $80k": the most it can be. */
-const CEILING = /\b(?:up\s+to|as\s+(?:much|high)\s+as|max(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?)\s*:?\s*$/i;
+const CEILING = /\b(?:up\s+to(?:\s+(?:about|around|approximately))?|as\s+(?:much|high)\s+as|max(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?)\s*:?\s*$/i;
 /** "Starting at $22", "minimum salary: $28,480", "$20+ per hour", "$60,000 and up": the least. */
 const FLOOR = /\b(?:start(?:s|ing)?(?:\s+(?:base|hourly|annual|pay|wage|salary|rate))*(?:\s+for\s+this\s+(?:role|position|job))?(?:\s+(?:is|at|from|of))*|(?:pay|salary|wages?|compensation|rates?)\s+from|min(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?|at\s+least|no\s+less\s+than)\s*:?\s*$/i;
 /** A plus right on the amount. "$16/hour + weekly bonuses" adds something else. */

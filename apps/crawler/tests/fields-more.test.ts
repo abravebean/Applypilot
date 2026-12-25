@@ -435,3 +435,16 @@ describe('one line of work named in the title, another one filed', () => {
     ['VP, Engineering - Data Center Design', 'engineering'],
   ] as const)('%s → %s', (title, want) => expect(fieldOf(title)).toBe(want));
 });
+
+describe('one job, one category, whatever word follows', () => {
+  it.each([
+    ['IT Help Desk Specialist', 'it'], ['Help Desk Technician', 'it'], ['Desktop Support Analyst', 'it'], ['Senior Service Desk Analyst', 'it'],
+    ['Customer Service / Help Desk', 'support'], ['Service Desk Associate', 'support'], ['Cyber Security Help Desk Specialist', 'security'],
+    ['Cybersecurity Analyst', 'security'], ['Senior Cybersecurity Analyst - Hybrid', 'security'],
+    ['Structural Steel Fitter', 'trades'], ['Mechanical Fitter (Maintenance)', 'trades'], ['Fitter Tailor', 'hospitality'],
+    ['Electrical Maintenance Technician', 'trades'], ['Aviation Maintenance Technician Instructor', 'education'], ['Critical Facilities Engineering Manager', 'engineering'],
+    ['Front Desk Receptionist', 'admin'], ['Front Desk Receptionist - Hotel', 'hospitality'], ['Dental Front Desk Receptionist', 'healthcare'], ['Switchboard Operator/Receptionist', 'admin'],
+    ['Assistant Parts Manager', 'trades'], ['Parts & Accessories Associate', 'trades'], ['Parts Sales Representative', 'sales'],
+    ['MRI Travel Technologist', 'healthcare'], ['Management Trainee', 'operations'], ['Management Trainee - Sales', 'sales'], ['Assistant Conductor Trainee', 'trades'],
+  ])('%s is %s', (title, field) => expect(fieldOf(title)).toBe(field));
+});

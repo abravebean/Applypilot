@@ -67,7 +67,7 @@ import {
 import { postingHtml } from './posting-text.ts';
 import { companyHtml } from './company-html.ts';
 import { breadcrumbs, companySlugs, ldScript, sitemapFiles, steadyPick } from './search-pages.ts';
-import { repostedElsewhere, sameRows } from './same-row.ts';
+import { brandCopies, repostedElsewhere, sameRows } from './same-row.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -112,7 +112,10 @@ for (const j of named) j.description = postingText(j.description);
 const postings = dedupeJobs(oneRole(homeStates(named)));
 const asShown = await toJobs(postings, today);
 const postingOf = new Map(postings.map((j) => [j.id, j]));
-const twice = new Set([...sameRows(asShown, (id) => postingOf.get(id)!.description, (id) => postingOf.get(id)!.board), ...repostedElsewhere(asShown)]);
+const textOf = (id: string) => postingOf.get(id)!.description;
+const boardOf = (id: string) => postingOf.get(id)!.board;
+const twice = new Set([...sameRows(asShown, textOf, boardOf), ...repostedElsewhere(asShown)]);
+for (const id of brandCopies(asShown.filter((j) => !twice.has(j.id)), textOf, boardOf)) twice.add(id);
 const indexed = postings.filter((j) => !twice.has(j.id));
 const read = asShown.filter((j) => !twice.has(j.id));
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
