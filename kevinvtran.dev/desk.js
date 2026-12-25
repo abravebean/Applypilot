@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),room=$('room'),win=$('win'),flat=$('flat')
 const keys=['projects','bugs','work','contact'],part=k=>flat.querySelector(`[data-k=${k}]`);
 const BUGS=[...part('bugs').querySelectorAll('li')].map(l=>[l.textContent,l.dataset.want]);
 const name=k=>part(k).querySelector('h2').textContent;
-const facts=k=>k==='bugs'?`<h2>${BUGS[bug][0]}</h2><div class="item"><p>${BUGS[bug][1]}</p></div><p class="note">Bug ${bug+1} of ${BUGS.length} planted in my practice bank. Caught.</p><button type="button" class="key" id="next">Next bug</button>`:part(k).querySelector('.facts').innerHTML;
+const facts=k=>k==='bugs'?`<h2>${BUGS[bug][0]}</h2><div class="item"><p>${BUGS[bug][1]}</p></div><p class="note">Bug ${bug+1} of ${BUGS.length} planted in my practice bank. Caught by an AI-written test.</p><button type="button" class="key" id="next">Next bug</button>`:part(k).querySelector('.facts').innerHTML;
 let open=null,bug=0,view={go(){},wake(){},sleep(){}};
 
 // ---------- windows, buttons and the simple version ----------
@@ -90,7 +90,7 @@ for(const y of [.47,.25]){put(round(1.02,.13,.04,.02,.01),beige2,.72,y,1.15,pc);
 put(new T.SphereGeometry(.035,14,10),new T.MeshBasicMaterial({color:'#8dff9a'}),-.2,.36,1.16,pc,false);
 put(new T.CylinderGeometry(.065,.065,.05,24),beige2,1.02,.98,.95,pc).rotation.x=PI/2;
 let crt;const screen=paper(1024,768,()=>{});crt=screen.image.getContext('2d');
-const LOG=['> run tests','','PRACTICE BANK','  20 bugs planted','  20 caught','','APPLYPILOT','  manual tests: me','  automated: AI','','> '];
+const LOG=['> run tests','','PRACTICE BANK','  20 of 20 bugs caught','','APPLYPILOT','  5,030 cases passed','','manual tests: me','automated: AI','> '];
 const ALL=LOG.join('\n').length;let shown=-1;
 const type=(n,blink)=>{const key=n*2+blink;if(key===shown)return;shown=key;const g=crt,b=g.createRadialGradient(512,384,80,512,384,680);b.addColorStop(0,'#3a2206');b.addColorStop(1,'#140a03');g.fillStyle=b;g.fillRect(0,0,1024,768);
  g.font='600 54px "IBM Plex Mono",monospace';g.textBaseline='top';g.shadowColor='#ff9a1f';g.shadowBlur=20;let left=n,x=90,y=78;
