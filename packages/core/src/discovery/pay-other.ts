@@ -30,9 +30,9 @@ const PAY_BEFORE =
   /\b(?:compensation|pay|pays|paid|salary|wages?|rate|earn(?:s|ing|ings)?|make|living allowance|visit rate|day rate|position is)\b[^.$|]{0,45}$/i;
 /** Money for something else, before or after the amount. */
 const NOT_PAY =
-  /\b(?:stipend|allowance|reimburs\w*|hsa|fsa|401|insurance|medical|dental|vision|disability|premium|bonus|budget|credit|contribut\w*|match|lunch|meals?|housing|internet|phone|parking|commut\w*|transit|wellness|gym|childcare|per diem of|travel|donat\w*|rent|fee|deductible|differential|plus|referral|tuition|on-?call|spend|revenue|sales of)\b/i;
+  /\b(?:stipend|allowance|reimburs\w*|hsa|fsa|401|insurance|medical|dental|vision|disability|premium|bonus|budget|credit|contribut\w*|match|lunch|meals?|housing|internet|phone|parking|commut\w*|transit|wellness|gym|childcare|per diem of|travel|donat\w*|rent|fee|deductible|differential|plus|referral|tuition|on-?call|spend|revenue|sales of|additional|extra|top (?:performers?|earners?|producers?)|incentives?|variable|determined|typically target)\b/i;
 const LIVING = /\bliving allowance\b/i;
-const NOT_AFTER = /^\W{0,3}(?:\w+\s+){0,2}(?:stipend|allowance|reimburs\w*|bonus|budget|credit|contribution|toward|towards|for (?:meals?|housing|travel|lunch|parking|gas)|insurance|hsa|benefit|differential|max)\b/i;
+const NOT_AFTER = /^\W{0,3}(?:\w+\s+){0,2}(?:stipend|allowance|reimburs\w*|bonus|budget|credit|contribution|toward|towards|for (?:meals?|housing|travel|lunch|parking|gas)|insurance|hsa|benefit|differential|max|(?:in |of )?(?:incentives?|variable|commissions?)|through (?:performance )?(?:bonus\w*|commissions?)|in addition|on top of)\b/i;
 
 const num = (s: string) => Number(s.replaceAll(',', ''));
 
@@ -47,6 +47,8 @@ export function otherPay(title: string, text: string): OtherPay | null {
       if (!isTitle && !starts && !PAY_BEFORE.test(before)) continue;
       // "Travel - Registered Nurse - $3,226 /wk": the travel is another part of the title.
       if ((NOT_PAY.test(before.split(isTitle ? /[,;|(–—]|\s-\s/ : /[,;|(]/).at(-1)!) && !LIVING.test(before)) || NOT_AFTER.test(after)) continue;
+      // "With earning potential of $9,000 per month": the most anyone made, not what the job pays.
+      if (!m[2] && /\bpotential\b/i.test(before)) continue;
       const period = PERIODS[(m[3] ?? m[4])!.toLowerCase()]!;
       const [min, max] = [num(m[1]!), num(m[2] ?? m[1]!)];
       const [lo, hi] = BOUNDS[period];

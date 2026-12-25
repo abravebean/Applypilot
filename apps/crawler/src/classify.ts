@@ -656,6 +656,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', /\(hse\)/i],
   ],
   people: [
+    ['sales', /\bbenefits producer\b/i],
     ['healthcare', /\brecruiting\b.*\bcaregivers\b/i],
     ['trades', /\bbody shop manager\b/i],
     ['legal', /\bworkers['’]? compensation\b.*\blitigation\b/i],
@@ -798,6 +799,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /^research technician\b/i],
     ['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
+    ['security', /\binformation assurance\b/i],
     ['trades', /\blow[- ]voltage\b|\bfiber\b.*\btech/i],
     ['people', /\btalent acquisition\b/i],
     ['it', /\bdata systems administrator\b|\bnetwork systems analyst\b/i],
@@ -821,6 +823,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', /\bsous[- ]chef\b/i],
   ],
   qa: [
+    ['admin', /\btest(?:ing)? (?:center )?administrator\b/i],
+    ['healthcare', /\b(?:HIV|STI)\b.*\bcounselor\b|\baddiction\b/i],
+    ['engineering', /^(?!.*\bquality\b).*\b(?:welding|batch) (?:& |and )?automation engineer\b/i],
     ['sales', /\bbusiness development manager\b/i],
     ['healthcare', /\binfection preventionist\b/i],
   ],
@@ -832,7 +837,11 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['healthcare', /\bcath?\.? lab\b/i],
     ['trades', /\benvironmental services? (?:associate|aide|attendant|worker|tech(?:nician)?)\b/i]],
   design: [
-    ['trades', /\bhandler \/ driver\b/i],
+    ['trades', /\bhandler \/ driver\b|^cleaner\b|\bcarpenter\b/i],
+    // Those who sell rooms and floors, and those who draw buildings, wires and pipes, not the look of a thing.
+    ['sales', /\bhome stylist\b|\bin-home design consultant\b|\bdesign studio (?:spc|specialist|consultant)\b|\bflooring\b|\bdesign sales\b|\bsales (?:design|and design)\b|\bdesign district - client advisor\b|\bdesigner sales\b|\bautomotive design consultant\b/i],
+    ['product', /\bproduct management - design\b|\bdirector of product, .*\bdesign\b/i],
+    ['engineering', /^(?!.*\b(?:lighting|furniture|upholster\w*|costume|apparel|sportswear|email|web|graphic|brand|creative|exhibits?|jewelry|interior\w*|fashion|textiles?|visual|ux|ui|learning|instruction\w*|signage|energy market)\b).*(?:\barchitect(?:s|ure|ural)?\b(?! ?(?:&|and) design - utk)|\bmake[- ]?ready\b|\b(?:civil|structural|electrical|mechanical|mep|hvac|piping|pipeline|plumbing|bridge|roadway|rail(?:way|road)?|signals?|sewer|(?:storm|waste|drinking )water|earthworks?|site investigation|substation|transmission|distribution (?:system )?design|electrical distribution|power|energy|bess|data centers?|semiconductor|cabling|controls?|automation|i&c|i\/e|ei&c|process|plant 3d|ship|fire protection|life safety|building envelope|cladding|silicon|analog|ic|mask|airflow|reactor|sodium pump|powertrain|machine|bim|revit|autocad|utilities|transportation)\b.*\bdesign\w*\b|\bdesign\w*\b.*\b(?:civil|structural|electrical|mechanical|mep|hvac|piping|gas pipeline|bridge|roadway|rail|sewer|stormwater|wastewater|substation|transmission line|power|energy|bess|data centers?|semiconductor|utilities|nw design|land development|preconstruction|harness|drafter|draftsman|detailer|eit|cad modeling|healthcare design professional)\b|\bNW design\b|\bdesign (?:release|certification|criteria|industrialization|studies|phase|transfer|technicians?|integration|integrator|drafter|and analysis|and construction|& construction|and prototyping|engineer\w*)\b|\bdesign[- ]build\b|\b(?:virtual|physical|structural new|new) design (?:manager|and construction)\b|\bdirector of (?:physical|structural new|virtual) design\b|\bCAD specialist\b|\bcomputer aided design\b|\belectronic design\b|\bconstruction design\b|\burban design\b|\bdesigner\/ ?engineer\b)/i],
     ['engineering', /\bengineer\b.*\belectrical (?:&|and) electronics design\b/i],
     ['engineering', /\b(?:controls|structural|mep|electrical|mechanical|plumbing|piping) (?:revit|cad) (?:designer|drafter)\b|\bcad technicians?\b|\bcad design\/drafter\b/i],
     ['hospitality', HAIR], ['product', /\b(?:construction|landscap\w+) project manager\b/i]],

@@ -47,6 +47,7 @@ describe('an independent contractor', () => {
     'We will use this to evaluate your application for employment or an independent contractor role, as applicable.',
     'Prepare 1099 forms for contractors and process payroll.',
     'Manage 1099 contractors in the field.',
+    'We offer both W-2 employee and 1099 independent contractor opportunities.',
     'Onboard 1099 contractors.',
   ])('no: %s', (line) => expect(isOwnContractor('Therapist', `Join us.\n${line}`)).toBe(false));
 });

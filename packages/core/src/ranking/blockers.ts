@@ -17,7 +17,7 @@ export interface Blocker {
 const DEGREE =
   /\bbachelor|\bmaster(['’]s|s degree| of (science|arts|engineering))\b|\b(bs|ms|ba|b\.\s?s\.|b\.\s?a\.|m\.\s?s\.)(?=\s+(in|or|degree)\b)|\b(college|university) degree\b|\bdegree\b/i;
 const DEGREE_EQUIVALENT =
-  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bor (a )?combination of education and experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
+  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bexperience equivalency\b|\bor (a )?combination of education and experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
 /** "No experience or degree required", "degree not required". */
 const DEGREE_NEGATED =
   /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b/i;
@@ -34,9 +34,10 @@ const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i
 
 const CLEARANCE =
   /\bts\/sci\b|\b(top secret|ts\/sci|secret|security|public trust)\s+(security\s+)?clearance\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/i;
-const NO_CLEARANCE = /\bno (security )?clearance\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
+const NO_CLEARANCE = /\bno (active |current |security |government )*clearance\b|\bclearance\b[^.;?]{0,30}[?:]+ ?(?:no|none|n\/a|not (?:required|applicable|needed))\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
 const CITIZENSHIP =
   /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
+const ANSWERED_NO = /^\W*(?:no|none|n\/?a|not (?:required|applicable|needed))\b(?!,)/i;
 /** "Employer-sponsored health insurance" is a benefit, so only sponsor, sponsoring and sponsorship count. */
 const VISA_SPONSOR = String.raw`(?<!\b(?:the|trial|study|clinical|event|executive|project|title|corporate|bank) )\bsponsor(?:ing|ships?)?\b(?! (?:banks?|deals?|sales|revenue|partner\w*|packages?|activations?|brands?|events?|stud(?:y|ies))\b)`;
 export const NO_SPONSORSHIP = new RegExp(
@@ -64,7 +65,7 @@ export const NO_SPONSORSHIP = new RegExp(
 const SPONSORS = new RegExp(
   [
     String.raw`\b(?:visas?|h-?1b|tn|green card|immigration) sponsorship(?: and relocation(?: \w+)?)? (?:is |are )?(?:available|provided|offered|where (?:applicable|needed|required))\b`,
-    String.raw`\bsponsorship available\b`,
+    String.raw`(?<!\b(?:cdl|cdl-?[ab]|class [ab]|licen[sc](?:e|ing)|permit|training|certification|apprenticeship|tuition|cdl [ab]) )\bsponsorship available\b`,
     String.raw`\bsponsorships?\b(?: \w+){0,3}\s*[:?]\s*(?:yes|available)\b`,
     String.raw`\b(?:will|we|can|do|does|to) sponsor (?:an? |your |the |work |employment |new )*(?:visas?|h-?1b|green cards?|immigration|(?:qualified |right |eligible |exceptional )?(?:candidates?|applicants?|person))\b`,
     String.raw`\bsponsors (?:(?:qualified|eligible|exceptional) )?(?:(?:candidates?|applicants?|employees) for )?(?:an? |the |work )*(?:visas?|h-?1b|o-?1|green cards?)\b`,
@@ -132,7 +133,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
   const add = (kind: BlockerKind, evidence: string) => {
     if (!found.has(kind)) found.set(kind, { kind, evidence });
   };
-  for (const { text: line, context } of lines) {
+  for (const [at, { text: line, context }] of lines.entries()) {
     // Who may be hired is often said under the pay or the benefits, so those rules are read everywhere.
     const aside = context === 'ignore';
     const parts = sentences(line);
@@ -151,7 +152,9 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
       ) {
         add('degree', quote(text));
       }
-      if (CLEARANCE.test(text) && !NO_CLEARANCE.test(text) && context !== 'preferred' && !PREFERRED.test(text)) add('clearance', quote(text));
+      // "Security clearance:" with "None" after it, or on the next line, asks for nothing.
+      const none = /\bclearance(?: (?:level|required|requirements?|needed))?\W*$/i.test(text) && ANSWERED_NO.test(line.slice(line.lastIndexOf(text) + text.length).trim() || (lines[at + 1]?.text ?? ''));
+      if (CLEARANCE.test(text) && !none && !NO_CLEARANCE.test(text) && context !== 'preferred' && !PREFERRED.test(text)) add('clearance', quote(text));
       if (CITIZENSHIP.test(text)) add('citizenship', quote(text));
       if (opts.requiresSponsorship && NO_SPONSORSHIP.test(text)) add('sponsorship', quote(text));
       if (!aside && SUSPICIOUS.test(text)) add('suspicious', quote(text));

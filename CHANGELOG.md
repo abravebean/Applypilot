@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"No experience required" is no warning**: about 2,300 jobs at hospitals, shops and schools said "Wording often seen in spam job posts" on their page only for that sentence. Real signs of a scam keep their own check.
+- **Clearance and degree, read right**: "Security clearance: No" and "Bachelor's or experience equivalency" no longer count as asking for one.
+- **Monthly pay is what the job pays**: what top sellers made, a bonus or "potential" no longer shows as the pay.
+- **Lists for teens and career changers**: a job that serves teenagers is no job for teens, and "past work counts" no longer shows on directors' jobs or for words that only sound like the trade.
+- **400 more jobs under the right kind of work**: people who design buildings, wiring, roads and pipes are under engineering, and home stylists under sales.
 - **Skills a job really asks for**: 28 kinds of false skills are gone from jobs, like "EPIC experience" in a shop read as the hospital software, conduit (EMT) as an ambulance license, and "partner with sales on calls" as being on call.
 - **Places, not departments**: "Water/WW +1" at The City of Fort Worth is Fort Worth, TX, and an office's own name no longer counts as a second place.
 - **Another 1,000 jobs under a kind of work**: a title that names none ("Associate, Client Advisory") takes the one whose jobs ask for the same skills.

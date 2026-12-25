@@ -30,6 +30,13 @@ describe('blockers, however they are written', () => {
     ['Handle customs clearance required for imports', ''],
     ['TS/SCI required', 'clearance'],
     ['Requires an active Secret clearance', 'clearance'],
+    ['Does this position require a security clearance?: No', ''],
+    ['U.S. Citizenship Required / No Active Clearance Required', 'citizenship'],
+    ['Security Clearance: None', ''],
+    ['Security Clearance:\n- Not required', ''],
+    ['Security Clearance:\n- Secret', 'clearance'],
+    ['Security Clearance: Secret', 'clearance'],
+    ['Requirements\n- Bachelor’s or experience equivalency', ''],
     ['U.S. Persons only (ITAR)', 'citizenship'],
     ['Must be a U.S. person', 'citizenship'],
     ['Visa sponsorship is not available', 'sponsorship'],
@@ -41,6 +48,6 @@ describe('blockers, however they are written', () => {
     ['We do not charge for company-sponsored lunches', ''],
     ['We will sponsor visas', ''],
   ])('%s → %s', (text, want) => {
-    expect(findBlockers(lines(text), { requiresSponsorship: true }).map((b) => b.kind).join()).toBe(want);
+    expect(findBlockers(text.split('\n').flatMap(lines), { requiresSponsorship: true }).map((b) => b.kind).join()).toBe(want);
   });
 });

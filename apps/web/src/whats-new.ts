@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'No false warnings', text: 'A job that needs no experience no longer carries a spam warning just for saying so.' },
       { title: 'Fewer dead ends', text: 'About 600 posts that only collect resumes, or only take a college’s own students, no longer show.' },
       { title: 'Fewer copies', text: 'When a job site copies an employer’s post, you now see only the employer’s own.' },
       { title: 'What a job really asks', text: 'Job pages now show requirements that employers put under unusual headings, and background or drug checks.' },
