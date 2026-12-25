@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Is this pay fair?** Beside a job's pay, the job page says when it is less than, more than or about what similar jobs pay. It says nothing when too few companies list theirs.
+- **Tap a job word to see what it means**: words like "PRN", "non-exempt", "OTE" and "cross-functional" have a dotted line on job pages. Tap one for a plain explanation.
+- **A message for a recruiter**: "Message someone at..." on a job page writes a short note with the job and one true line from your resume. You read it, copy it and send it yourself. The note for someone you know is there too.
 - **Many more jobs in hair, pet care, fitness, child care, school buses and solar**: Sport Clips, Supercuts, SmartStyle, Cost Cutters, Petco, Life Time, Equinox, First Student, Bright Horizons, CoreCivic and Sunrun are listed now, read from their own careers sites. Salon manager jobs are filed with the stylists.
 - **Fill does far more on Paylocity**: it copies every job and school from your resume with the right dates, and no longer puts your own city in your employer's address. Lists you haven't answered are now marked as yours to answer.
 - **Fill learns Oracle applications**: it picks from Oracle's lists and Yes/No buttons, and opens a job or school from your resume at a time. You press Save on each, and Fill adds the next. Tried on practice forms so far.

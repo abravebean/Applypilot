@@ -354,7 +354,7 @@ function messageBox(d: Detail): string {
   return `<details class="prep refer" id="refer"><summary><h2 class="prep-h">Message someone at ${esc(d.company)}</h2></summary>
 <div class="lengths" role="group" aria-label="Who it is for"><button type="button" class="chip" data-reader="recruiter" aria-pressed="true">A recruiter</button><button type="button" class="chip" data-reader="friend" aria-pressed="false">Someone I know</button></div>
 ${find('recruiter', recruiters, `Find recruiters at ${d.company} on LinkedIn`)}${find('friend', friends, `See who you know at ${d.company} on LinkedIn`)}
-<label class="sr" for="refer-note">Your message</label><textarea id="refer-note" rows="12"></textarea>
+<label class="sr" for="refer-note">Your message</label><textarea id="refer-note" rows="14"></textarea>
 <p class="small muted" id="refer-tip"></p>
 <button class="btn ghost sm" type="button" id="refer-copy">Copy text</button> <span class="muted small" role="status" id="refer-status"></span></details>`;
 }
