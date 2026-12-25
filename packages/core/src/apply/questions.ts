@@ -115,9 +115,12 @@ function yesNo(field: FormField, yes: boolean | undefined, key: string): Answer 
   return { kind: 'text', value: yes ? 'Yes' : 'No', key };
 }
 
-/** "2-3", "2 - 3 years", "6+", "Less than 1", "1 to 3", "$80,000 - $100,000", "80k-100k" → [lo, hi]. */
+/** "2-3", "2 - 3 years", "6+", "Less than 1", "1 to 3", "$80,000 - $100,000", "80k-100k", "$80-100K" → [lo, hi]. */
 export function parseRange(option: string): [number, number] | null {
-  const nums = [...option.replace(/,/g, '').matchAll(/(\d+(?:\.\d+)?)\s*(k)?/gi)].map((m) => Number(m[1]) * (m[2] ? 1000 : 1));
+  const found = [...option.replace(/,/g, '').matchAll(/(\d+(?:\.\d+)?)\s*(k)?/gi)];
+  // In "$80-100K" the K is both numbers'.
+  const shared = found.length === 2 && !found[0]![2] && !!found[1]![2] && Number(found[0]![1]) < 1000;
+  const nums = found.map((m) => Number(m[1]) * (m[2] || shared ? 1000 : 1));
   if (nums.length === 0) return null;
   if (/less than|under|<|fewer than/i.test(option)) return [0, nums[0]!];
   if (/\+|or more|and above|over|more than/i.test(option) && nums.length === 1) return [nums[0]!, Infinity];

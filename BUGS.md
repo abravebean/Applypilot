@@ -15,7 +15,7 @@ There is no lint step. Line numbers are as of the scanned commit.
 | BUG-2 | High | Runner can press the wrong button (footer "Subscribe") | CONFIRMED | approved | |
 | BUG-3 | High | The same job can count as two, and two jobs as one | CONFIRMED | approved | |
 | BUG-4 | High | Unrelated questions are answered with the phone number | CONFIRMED | fixed | |
-| BUG-5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | approved | |
+| BUG-5 | High | Wrong salary range picked for "$80-100K" | CONFIRMED | fixed | |
 | BUG-6 | High | Names are garbled on the resume and letter PDF | CONFIRMED | approved | |
 | BUG-7 | Medium | Restoring a backup says it worked when nothing was saved | CONFIRMED | approved | |
 | BUG-8 | Medium | A note being typed is lost on reload or close | CONFIRMED | approved | |
