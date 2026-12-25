@@ -4,7 +4,7 @@
  * few companies nothing is shown. It is about other postings, never a guess of this job's own pay.
  */
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { FLAG, isRankOnly, roleOf, type Job } from './shared.ts';
+import { FLAG, isRankOnly, jobType, roleOf, type Job } from './shared.ts';
 
 export interface TypicalPay {
   /** The middle half of the companies' pay. */
@@ -30,17 +30,26 @@ const at = (sorted: number[], q: number) => {
 };
 const add = <K, V>(m: Map<K, V[]>, k: K, v: V) => void (m.get(k)?.push(v) ?? m.set(k, [v]));
 
+/** "Case Manager, RN" and "Program Coordinator (RN)" are nurses' jobs, and paid as such. */
+const NURSE = /\b(?:RN|LPN|LVN|[Rr]egistered [Nn]urse)\b/;
+/** The same title in another kind of work is another job: a clinic's practice manager and a software firm's. */
 const keyOf = (j: Job, state: string) => {
   const role = roleOf(j.title);
-  return role && !isRankOnly(role) ? `${role.toLowerCase()}|${j.level}|${state}` : '';
+  if (!role || isRankOnly(role)) return '';
+  return `${role.toLowerCase()}${NURSE.test(j.title) && !/nurse/i.test(role) ? ' rn' : ''}|${j.level}|${j.field}|${state}`;
 };
+
+/** A year's pay for part-time work says nothing about the rate, and a contractor's rate has taxes and benefits still to come out of it. */
+const notComparable = (j: Job): boolean => (j.pay?.period === 'year' && jobType(j).startsWith('Part-time')) || /\b1099\b/.test(j.title);
+/** Paid twice as much, or half: most likely another job with the same title, so nothing is said beside it. */
+const FAR = 2;
 
 /** Reads every posting once; the function it returns gives a job's figure, or null. */
 export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null {
   const byKey = new Map<string, Job[]>();
   for (const j of jobs) {
     // "Up to $100 an hour" and "$150,000 with commission" are what someone might earn, not what the job pays.
-    if (!j.pay || (j.pay.period !== 'hour' && j.pay.period !== 'year') || (j.flags ?? 0) & (FLAG.payMost | FLAG.notAllBase) || j.country === 'intl') continue;
+    if (!j.pay || (j.pay.period !== 'hour' && j.pay.period !== 'year') || (j.flags ?? 0) & (FLAG.payMost | FLAG.notAllBase) || j.country === 'intl' || notComparable(j)) continue;
     for (const state of ['', ...j.states]) {
       const key = keyOf(j, state);
       if (key) add(byKey, key, j);
@@ -61,11 +70,17 @@ export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null 
     figures.set(key, { min: round(lo), max: round(hi), period: hourly ? 'hour' : 'year', companies: byCompany.size });
   }
   return (j) => {
-    if (j.country === 'intl') return null;
+    if (j.country === 'intl' || notComparable(j)) return null;
     // The job's own state when it has one and enough companies there say; remote jobs and the rest, the whole country.
     const state = j.workplace !== 'remote' && j.states.length === 1 ? j.states[0]! : '';
     const here = state ? figures.get(keyOf(j, state)) : undefined;
     const found = here ?? figures.get(keyOf(j, ''));
-    return found ? { ...found, where: here ? (STATE_NAMES[state] ?? state) : 'the US' } : null;
+    if (!found) return null;
+    if (j.pay && (j.pay.period === 'hour' || j.pay.period === 'year')) {
+      const mine = ((j.pay.min + j.pay.max) / 2) * (j.pay.period === 'hour' ? HOURS : 1);
+      const [lo, hi] = [found.min, found.max].map((n) => n * (found.period === 'hour' ? HOURS : 1)) as [number, number];
+      if (mine * FAR < lo || mine > hi * FAR) return null;
+    }
+    return { ...found, where: here ? (STATE_NAMES[state] ?? state) : 'the US' };
   };
 }

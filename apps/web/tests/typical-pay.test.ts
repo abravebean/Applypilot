@@ -27,6 +27,18 @@ describe('what similar jobs pay', () => {
     expect(typicalPay(five)(ask({ title: 'Dental Hygienist' }))).toBeNull();
     expect(typicalPay([job('A', 15, 15), job('B', 18, 18), job('C', 60, 60), job('D', 90, 90), job('E', 95, 95)])(ask())).toBeNull();
   });
+  it('keeps apart jobs that only share a title: a nurse’s, another kind of work, part-time by the year, a contractor’s, or paid twice as much', () => {
+    const managers = five.map((j) => ({ ...j, title: 'Case Manager' }));
+    const typical = typicalPay(managers);
+    expect(typical(ask({ title: 'Case Manager' }))?.companies).toBe(5);
+    expect(typical(ask({ title: 'Case Manager, RN' }))).toBeNull();
+    expect(typical(ask({ title: 'Case Manager', field: 'legal' }))).toBeNull();
+    expect(typical(ask({ title: 'Case Manager (1099)' }))).toBeNull();
+    expect(typical(ask({ title: 'Case Manager - Part Time', pay: { min: 40_000, max: 40_000, period: 'year' } }))).toBeNull();
+    expect(typical(ask({ title: 'Case Manager - Part Time', pay: { min: 33, max: 35, period: 'hour' } }))?.companies).toBe(5);
+    expect(typical(ask({ title: 'Case Manager', pay: { min: 95, max: 95, period: 'hour' } }))).toBeNull();
+    expect(typical(ask({ title: 'Case Manager', pay: { min: 60, max: 60, period: 'hour' } }))?.companies).toBe(5);
+  });
   it('says nothing for a rank with no kind of work in it', () => {
     for (const title of ['Director, Cyber Defense Center', 'Senior Vice President, People', 'Manager - Marketing', 'Associate Director, Statistics', 'Branch Manager', 'Staff Engineer, Fluid Systems', 'Intern']) {
       expect(typicalPay(five.map((j) => ({ ...j, title })))(ask({ title })), title).toBeNull();

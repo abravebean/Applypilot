@@ -429,4 +429,8 @@ export const NAMED_BY_TEXT: Record<string, string> = {
   'f2be48ca-749f-4cb5-a048-fa405ef6502c': 'Core 3',
   'b181f77f-0432-453f-b229-869d786bb46c': 'Diocese of Kansas City-St. Joseph',
   'e03f1d2e-1508-4cf5-bcfb-c9c733f95645': 'Jamestown Regional Medical Center',
+  '4eea2d71-4ff9-4661-9109-3a55473ca9f0': 'Freeman Boatworks',
+  'dc4fe4b1-5c5a-48f0-b774-70eebb1d3faf': 'Punch Bowl Social',
+  'afe3c0c2-72d6-4e1a-aac8-b509b1ae8d08': 'City Fitness',
+  manhattanspecialtycare: 'Manhattan Specialty Care',
 };

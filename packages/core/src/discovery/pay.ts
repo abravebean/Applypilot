@@ -38,6 +38,8 @@ const YEARLY_WORDS = /^\s*\+?\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|ann
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
 /** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". */
 const OTHER_UNIT = /^\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
+/** "($400 weekly)", but not "$70,000 + monthly bonus". */
+const BY_WEEK = /^\s*(?:bi-?)?(?:weekly|monthly)\b(?!\s+(?:pay|bonus|commission|variable|incentive))/i;
 /** Words right before an amount that say it isn't pay. */
 const NOT_PAY = /(?:(?:raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|allowance|reimburse|repayment|forgiveness|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}|bonus(?:es)?\.\s*\(\s*)$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
@@ -95,15 +97,22 @@ function hourlyWithoutUnit(before: string, said: string, after: string, a: numbe
   return b <= (exact || SAYS_HOURLY.test(text) ? NO_UNIT.exact : NO_UNIT.whole);
 }
 
+/** "Night shift differential – $10.00/hr", "$4/hour weekend differential": paid on top of a wage the posting doesn't say. "Pay with differential: $32/hr" is the wage. */
+const DIFFERENTIAL_BEFORE = /(?<!\b(?:with|including|includes|incl\.?|plus|\+) (?:\w+ ){0,3})\bdifferentials?(?: pay| rate)?(?: \([^)]*\))?\s*(?:[:–—-]|of|is|are)?\s*(?:(?:up to|from|an?|additional|extra) )*$/i;
+const DIFFERENTIAL_AFTER = /^\s*(?:\/\s?|per\s+|an\s+)?(?:hour(?:ly)?|hr)\s+(?:(?:night|evening|weekend|overnight|shift|2nd|3rd|second|third)\s+){0,3}differentials?\b(?!\s*(?:pay\s*)?(?:[-:–—=(]|of\b|\$))/i;
+/** The small part of a travel nurse's pay that isn't a stipend. */
+const TAXABLE_PART = /^\s*(?:\/\s?|per\s+|an\s+)?(?:hour(?:ly)?|hr)\s+taxable\b/i;
+
 function period(before: string, after: string, values: number[]): 'year' | 'hour' | null {
   if (HOURLY_WORDS.test(after)) {
     // "earn up to an additional $10 per hour": a shift's extra, on top of a wage the posting doesn't say.
     if (/\b(?:additional|extra)\s*$/i.test(before)) return null;
+    if (DIFFERENTIAL_BEFORE.test(before) || TAXABLE_PART.test(after) || (DIFFERENTIAL_AFTER.test(after) && !RANGE_LABEL.test(before))) return null;
     // Under $10 an hour is a wage only where the posting calls it one: "an extra $8 per hour" is on top of it.
     const lo = RANGE_LABEL.test(before) && !NOT_WAGES.test(before) ? LEGAL_MINIMUM : HOURLY.lo;
     return values.every((v) => v >= lo && v <= HOURLY.hi) ? 'hour' : null;
   }
-  if (OTHER_UNIT.test(after)) return null;
+  if (OTHER_UNIT.test(after) || BY_WEEK.test(after)) return null;
   if (HOURLY_BEFORE.test(before) && values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi)) return 'hour';
   if (YEARLY_WORDS.test(after) || values.every((v) => v >= ANNUAL.lo && v <= ANNUAL.hi)) {
     return values.every((v) => v >= ANNUAL.lo && v <= ANNUAL.hi) ? 'year' : null;
@@ -117,7 +126,7 @@ const endsHigher = (before: string, a: number) => (amount(/(\$[\d,.]+\s?k?)\s*\D
 export function parsePay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   // "Pay Range: $65,000 - $120,000" with "HR Division: Sales" on the next line: human resources, not hours.
-  const t = text.replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+  const t = text.replace(/\u2011/g, '-').replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
     // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
     // "$24.67. - $30.83".
