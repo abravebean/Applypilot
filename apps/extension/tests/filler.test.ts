@@ -90,6 +90,24 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('a press made by the page’s own script fills nothing; the person’s press does', async () => {
+    const page = await open('greenhouse.html', ready);
+    await fillButton(page).waitFor();
+    const asked = () => page.sent.some((m) => (m as { type: string }).type === 'ap-fill');
+    await page.evaluate(() => {
+      const b = document.querySelector('applypilot-filler')!.shadowRoot!.querySelector('button')!;
+      b.click();
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    });
+    await page.waitForTimeout(300);
+    expect(asked()).toBe(false);
+    expect(await page.inputValue('#first_name')).toBe('');
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText('Ready for your review').count(), { timeout: 5000 }).toBe(1);
+    expect(await page.inputValue('#first_name')).toBe('Maria');
+    await page.close();
+  });
+
   /** The questions the filler sees: label, type, required. */
   const seen = (page: Page) => page.evaluate(scanForm).then((l) => l.map((f) => `${f.label} | ${f.type}${f.required ? ' | required' : ''}`));
 
@@ -822,7 +840,8 @@ describe('form filler on mock forms', () => {
     const page = await open(POSTED, unlisted(), { name: 'Maria_Lopez_Resume.pdf', base64: ready.resume!.base64 });
     await fillButton(page).click();
     await page.getByText('Resume made for this job').waitFor();
-    await page.locator('applypilot-filler input[type=file]').setInputFiles({ name: 'mine.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK her file') });
+    const [box] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Use my own instead' }).click()]);
+    await box.setFiles({ name: 'mine.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK her file') });
     await page.getByText('Your own resume: mine.docx').waitFor();
     expect(await page.$eval('#resume', (i: HTMLInputElement) => [i.files?.[0]?.name, i.files?.[0]?.type])).toEqual(['mine.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
     expect(page.sent.find((m) => (m as { type: string }).type === 'ap-own-resume')).toMatchObject({ file: { name: 'mine.docx' } });

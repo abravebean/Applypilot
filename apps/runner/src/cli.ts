@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { ownerOnly } from './owner-only.ts';
 import { approverDir } from './approvals.ts';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
@@ -51,6 +52,7 @@ export function readJobs(file: string): BatchJob[] {
 }
 
 async function main(): Promise<void> {
+  ownerOnly();
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
