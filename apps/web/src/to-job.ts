@@ -7,12 +7,12 @@ import { availableParallelism } from 'node:os';
 import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { mustLiveAbroad, mustLiveIn, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
-import { calmCaps, tidyTitle } from '@applypilot/crawler/src/title.ts';
+import { calmCaps, tidyTitle, withoutPastYear } from '@applypilot/crawler/src/title.ts';
 import { tellsNothing } from '@applypilot/crawler/src/readable.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay } from '@applypilot/core/discovery/pay-other.ts';
@@ -228,11 +228,11 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // "Work From Home", "Virtual" and "Distributed" as the place, on a board that has no field for remote work.
   // Greenhouse sends the job's own place first: "Distributed", with the sales territory's office behind it.
   const fromHome = (l: string) => FROM_HOME.test(l.trim());
-  const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && (crawled.locations.every(fromHome) || (crawled.ats === 'greenhouse' && fromHome(crawled.locations[0]!))) ? { ...crawled, workplace: 'remote' as const } : crawled;
+  const posting = crawled.workplace === 'onsite' && crawled.locations.length > 0 && (crawled.locations.every(fromHome) || (crawled.ats === 'greenhouse' && fromHome(crawled.locations[0]!)) || remoteByText(crawled.title, crawled.description, crawled.locations)) ? { ...crawled, workplace: 'remote' as const } : crawled;
   const raw: IndexedJob = { ...posting, yearsMin: yearsOf(posting), ...(posting.workplace === 'remote' && handsOnAt(posting) ? { workplace: 'onsite' as const } : {}) };
   // Classification and skills are re-read at build time, so rule fixes and new skills reach every job tonight,
   // not when its board is next read.
-  const title = tidyTitle(raw.title);
+  const title = withoutPastYear(tidyTitle(raw.title), day);
   const locations = placesShown(posting);
   const only = livesIn(raw);
   const named = only && !namesState(locations) ? 'us' : countryOf(locations);

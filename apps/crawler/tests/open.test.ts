@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handsOnPlaces, settleWorkplace } from '../src/classify.ts';
+import { handsOnPlaces, remoteByText, settleWorkplace } from '../src/classify.ts';
 import { deadlineOf, deadlinePassed, eventOver, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
@@ -326,4 +326,31 @@ describe('leftovers', () => {
     expect(staffOnly('Referral Specialist', '**Eligible for Internal Applicants only** We are looking for people.')).toBe(true);
     expect(staffOnly('Recruiter', 'You help internal candidates only when asked.')).toBe(false);
   });
+});
+
+describe('a remote job its board calls on-site', () => {
+  it.each([
+    ['Fatigue Management Consultant', 'Location: Remote\nReports To: Manager', ['San Jose, CA']],
+    ['Data Engineer', 'Position Title: Data Engineer\nLocation: Remote from the U.S.', ['United States']],
+    ['Corporate Event Planner', 'Location: Remote but must live in Charlotte, NC or within 90 min of an airport', ['Charlotte, NC']],
+    ['Solution Consultant', 'You Will Enjoy\n- Freedom: we are remote-first', ['United States']],
+  ])('%s: %s', (title, text, places) => expect(remoteByText(title, text, places)).toBe(true));
+  it.each([
+    ['Producer', 'Location: Remote or hybrid, depending on your area', ['Irvine, CA']],
+    ['Writer', 'Location: Remote/hybrid from within commuting distance', ['Panama City, FL']],
+    ['Camp Cook', 'Location: Remote sites across Alaska', ['Anchorage, AK']],
+    ['POS Installation Technician', 'Location: Remote', ['Illinois']],
+    ['Fulfillment Associate (On-site)', '- Remote-First: we value autonomy', ['Pennsylvania']],
+    ['Campaign Manager', 'Location: Remote (within BC, Canada)', ['San Diego, CA']],
+    // A company's own words about itself don't move a job that names its town.
+    ['Product Manager', 'We are a remote-first company', ['New York, NY']],
+    ['Analyst', 'We are a remote-first company. This role is on-site in Austin.', ['United States']],
+  ])('not %s: %s', (title, text, places) => expect(remoteByText(title, text, places)).toBe(false));
+  it('a text that says it is no remote job beats the board', () =>
+    expect(settleWorkplace('Service Lead', 'WORK ARRANGEMENT: ON-SITE, FIELD-BASED. THIS IS NOT A REMOTE OR WORK-FROM-HOME JOB.', 'remote')).toBe('onsite'));
+});
+
+it('a summer camp job of this year is over in December', () => {
+  expect(seasonOver('Summer Camp Assistant Director - 2026', TODAY)).toBe(true);
+  expect(seasonOver('Summer Camp Assistant Director - 2027', TODAY)).toBe(false);
 });

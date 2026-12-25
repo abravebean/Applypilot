@@ -139,3 +139,14 @@ export function tidyTitle(raw: string): string {
   // Nothing left but signs or numbers: the employer's own words are better than none.
   return /\p{L}{2}/u.test(t) ? t : raw.trim();
 }
+
+/** What a year belongs to when it says when the job starts, ends or whom it is for, or is part of a product's name. */
+const YEAR_MATTERS = /\b(?:spring|summer|fall|autumn|winter|seasons?|seasonal|holidays?|christmas|grads?|graduat\w*|graduation|class|cohort|intern\w*|co-?ops?|fellow\w*|program\w*|start\w*|rotation\w*|academic|school|sy|fy|tax|camps?|elections?|olympics|world cup|conference|expo|events?|fair|jan\w*|feb\w*|mar|march|apr\w*|may|june?|july?|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|q[1-4]|dynamics|windows|server|office|exchange|sharepoint|sql|act|iso|area|suite|room|route|highway|hwy|unit|store|ave\w*|street|st|rd|road|blvd|drive)\b/i;
+
+/** "Bus Driver 2026", "Automotive Detailer - 2024", "2026 AI Enablement Trainer": the year someone wrote the posting makes an open job look old. Its date is shown beside it. */
+export function withoutPastYear(title: string, today: string): string {
+  if (!/\b20[12]\d\b/.test(title) || YEAR_MATTERS.test(title) || (title.match(/\b20\d\d\b/g) ?? []).length > 1) return title;
+  const past = (all: string, y: string) => (Number(y) <= Number(today.slice(0, 4)) ? '' : all);
+  const bare = title.replace(/\s*(?:[-–—,|]\s*|\()?(?<![\d/.#-])\b(20[12]\d)\)?$/, past).replace(/^(20[12]\d)(?![-/.\d])\s*[-–—:|]?\s+(?=\p{Lu}[\p{L}/]+\s)/u, past);
+  return /\p{L}{3}/u.test(bare) ? bare : title;
+}
