@@ -6,7 +6,8 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
-import { gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gzip, gzipSync } from 'node:zlib';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
 import { reminderFile } from './alerts.ts';
@@ -20,7 +21,6 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { nameCompanies, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { postingText } from '@applypilot/crawler/src/readable.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { PAST_NAMES, ROWS, starterFile, starterKeys, starterLists, starterRows, type StarterKey } from './starters.ts';
@@ -110,8 +110,6 @@ const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hidde
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
 const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
-// Texts saved before a rule for them was written are cleaned here too.
-for (const j of named) j.description = postingText(j.description);
 const postings = dedupeJobs(oneRole(homeStates(named)));
 const asShown = await toJobs(postings, today);
 const postingOf = new Map(postings.map((j) => [j.id, j]));
@@ -197,10 +195,20 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   return JSON.stringify({ ...job, logo: undefined, locations: placesShown(j), description: j.description, url: j.url, ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
-for (const [file, pack] of packs) {
-  const gz = gzipSync(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`);
-  packBytes += gz.length;
-  writeFileSync(join(out, file), gz);
+{
+  // Zipped on the other cores while the next texts are put together here.
+  const zip = promisify(gzip);
+  const zipping = new Set<Promise<void>>();
+  for (const [file, pack] of packs) {
+    const one = zip(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`).then((gz) => {
+      packBytes += gz.length;
+      writeFileSync(join(out, file), gz);
+      zipping.delete(one);
+    });
+    zipping.add(one);
+    if (zipping.size >= 16) await Promise.race(zipping);
+  }
+  await Promise.all(zipping);
 }
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest

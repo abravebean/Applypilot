@@ -4,10 +4,18 @@ import { cleanLocation } from './crawl.ts';
 import { tidyTitle } from './title.ts';
 import type { IndexedJob } from './types.ts';
 
+/** A title as it is compared, kept because every job is asked for it several times. */
+const titleKeys = new Map<string, string>();
+function titleKey(title: string): string {
+  let key = titleKeys.get(title);
+  if (key === undefined) titleKeys.set(title, (key = normalizeTitle(tidyTitle(title))));
+  return key;
+}
+
 /** Same company, same title (job numbers aside), same places: one job, whichever board (or boards) listed it. */
 export function sameJobKey(j: Pick<IndexedJob, 'company' | 'title' | 'locations'>): string {
   const places = [...new Set(j.locations.map((l) => cleanLocation(l).toLowerCase()).filter(Boolean))].sort().join(';');
-  return `${normalizeCompany(j.company)}|${normalizeTitle(tidyTitle(j.title))}|${places}`;
+  return `${normalizeCompany(j.company)}|${titleKey(j.title)}|${places}`;
 }
 
 /** The copy worth keeping: the one with the fuller description (a better match), then the one seen first. */
@@ -98,7 +106,7 @@ const groupsOf = (jobs: readonly IndexedJob[], key: (j: IndexedJob) => string): 
 
 /** One Greenhouse opening posted on two boards under one title, with an office or town in common. */
 const oneOpening = (jobs: readonly IndexedJob[]): IndexedJob[][] =>
-  groupsOf(jobs, (j) => (j.opening ? `${j.opening}|${normalizeTitle(tidyTitle(j.title))}` : '')).flatMap((l) => {
+  groupsOf(jobs, (j) => (j.opening ? `${j.opening}|${titleKey(j.title)}` : '')).flatMap((l) => {
     const [first, ...rest] = l;
     const at = new Set(placeKeys(first!));
     const same = [first!, ...rest.filter((j) => (!at.size && !j.locations.length) || placeKeys(j).some((p) => at.has(p)))];
@@ -113,7 +121,7 @@ const townKey = (j: IndexedJob) => cleanLocation(j.locations[0] ?? '').split(','
  */
 const postedForAnother = (jobs: readonly IndexedJob[]): IndexedJob[][] =>
   groupsOf(jobs, (j) => (j.ats !== 'greenhouse' && j.description.length >= OWN_WORDS ? j.description : '')).flatMap((l) =>
-    groupsOf(l, (j) => `${normalizeTitle(tidyTitle(j.title))}|${townKey(j)}`).filter((same) => {
+    groupsOf(l, (j) => `${titleKey(j.title)}|${townKey(j)}`).filter((same) => {
       const text = same[0]!.description.toLowerCase();
       const names = [...new Set(same.map((j) => j.company.toLowerCase()))];
       return names.length > 1 && names.filter((n) => text.includes(n)).length === 1;
