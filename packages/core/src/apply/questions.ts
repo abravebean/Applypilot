@@ -163,7 +163,8 @@ function hearOption(wanted: string, options: string[]): string | undefined {
   return (
     options.find((o) => o.trim().toLowerCase() === w) ??
     options.find((o) => /^other\b/i.test(wanted) && /^other\b/i.test(o)) ??
-    (kind ? options.find((o) => hearKind(o) === kind) : undefined)
+    // "Ad on website" and "Shopping our website" are not how they found the job.
+    (kind ? options.find((o) => hearKind(o) === kind && !/\b(ads?|advert\w*|shopping)\b/i.test(o)) : undefined)
   );
 }
 
@@ -409,7 +410,7 @@ const RULES: Rule[] = [
       const bucket = c.source === 'google_jobs' ? 'google_jobs' : c.source === 'gmail_alert' ? 'linkedin_alert' : c.source === 'manual' ? 'default' : 'ats_board';
       const wanted = h?.by_source?.[bucket] ?? h?.default;
       if (!wanted) return { kind: 'unknown', reason: 'no how_did_you_hear in answers.yaml', key: 'how_did_you_hear' };
-      if (f.type !== 'select' && f.type !== 'radio') return { kind: 'text', value: wanted, key: 'how_did_you_hear' };
+      if (!pickable(f)) return { kind: 'text', value: wanted, key: 'how_did_you_hear' };
       const match = hearOption(wanted, f.options ?? []);
       return match ? { kind: 'option', value: match, key: 'how_did_you_hear' } : { kind: 'unknown', reason: `no option like "${wanted}"`, key: 'how_did_you_hear' };
     },
@@ -718,7 +719,7 @@ const RULES: Rule[] = [
       const qa = c.config.targets.role_family === 'qa';
       if (what && !(qa && QA_TOPIC.test(what))) return { kind: 'unknown', reason: `asks years of ${what}, not total experience`, key: 'years_experience' };
       const years = e?.years_qa_for_ranges;
-      if (f.type === 'number') {
+      if (f.type === 'number' || (!pickable(f) && /\b(number|numeric|digits?)\b.{0,12}\bonly\b|\bonly (a |the )?(number|digits)/i.test(f.label))) {
         return years === undefined ? { kind: 'unknown', reason: 'no years in answers.yaml', key: 'years_experience' } : { kind: 'text', value: String(Math.floor(years)), key: 'years_experience' };
       }
       if (pickable(f) && years !== undefined) return pickRange(f, years, 'years_experience');
@@ -791,9 +792,12 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   marketing_opt_in: /\b(phone|device|number)\b.{0,20}\b(able|capable|can)\b.{0,10}\breceive/i,
   text_messages: /\b(experience|device|capable|able to receive|campaigns?)\b/i,
   first_name: new RegExp(`${NOT_THEIR_NAME.source}|\\b(alternat\\w*|other than|different)\\b`, 'i'),
-  last_name: NOT_THEIR_NAME,
-  full_name: NOT_THEIR_NAME,
-  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bwork e-?mail|\\bwhat was\\b`, 'i'),
+  last_name: new RegExp(`${NOT_THEIR_NAME.source}|\\balternat\\w*|\\bother than\\b`, 'i'),
+  full_name: new RegExp(`${NOT_THEIR_NAME.source}|\\bif\\b.*\\bdiffer(s|ent)?\\b|\\bdesignee\\b`, 'i'),
+  // "How did you find the cause of the bug?", "If Employee Referral was selected, type their name".
+  how_did_you_hear: /\bfind (the|this|our) (?!(\w+ ){0,3}(jobs?|roles?|positions?|openings?|opportunit(y|ies)|postings?|listings?|vacanc(y|ies)|ads?|company|(web)?site|page)\b)|\breferring employee|\bname of the (employee|person)\b.*\brefer/i,
+  location: /\b(able|willing|open) to\b|\brelocat|\bcommut/i,
+  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bwork e-?mail|\\bwhat was\\b`, 'i'),
   phone: NOT_THEIR_NUMBER,
   linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter)\\b`, 'i'),
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
@@ -807,22 +811,23 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   work_without_sponsorship: OTHER_COUNTRY,
   sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
-  relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated/i,
+  relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated|(^|, )where( specifically)?\b|\b(what|which) (location|cit(y|ies)|states?|places?|areas?)\b|\bpreferences\b|\btimeline\b/i,
   onsite: /\bexperience\b|\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
   over_18: /\b18 (years|yrs)['’]? (of )?(\w+ )?experience|\b18 months|\b(19|21)\b/i,
   background_check: /\bconcerns?\b|\bobject(ion)?s?\b|convict|felon|misdemeanor|\bpl(ed|ead)\b|\bfail|\brefus|\b(come|show) up\b|\bappear\b|\breveal|\banything\b|\bhave you (ever )?(been|had)\b/i,
   drug_screen: /\bconcerns?\b|\bobject(ion)?s?\b|\bfail|\brefus|\bpositive\b|\bever\b/i,
-  non_compete: /\b(willing|comfortable|agree to|sign|free (of|from)|not (bound|subject|under))\b/i,
+  // Nearly everyone has signed a confidentiality agreement, so a No to "any" says too much, unless it asks about one that gets in the way.
+  non_compete: /^(?!.*\b(prevent|restrict|limit|prohibit|interfere|conflict|affect|impact|preclude)).*(\bnon-?disclosure|\bnda\b|\bconfidentiality|\bany other\b.*\bagreement)|\b(willing|comfortable|agree to|sign|free (of|from)|not (bound|subject|under))\b/i,
   drivers_license: /\b(commercial|cdl|class [a-c]|suspend\w*|revok\w*|expired|ever|clean|good standing|record|insur\w*|transportation|vehicle|car|endorsements?)\b/i,
   security_clearance: /\b(inactive|expired|lapsed|require|ever|previous\w*|past)\b/i,
-  travel: /^are there\b|^(what|which|how)\b|\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
+  travel: /\bhow (many|much|often)\b|^are there\b|^(what|which|how)\b|\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
   relative_at_company: /^(are|have|were) you,? or\b|^have you or\b|\bwork(s|ing)? in (?!(our|this|the) )/i,
   essential_duties: /(?<!with (or|and) |with, or |with\/)\bwithout (any |a )?(reasonable )?accommodat|\b(lift|pounds|lbs|climb|describe|if not?)\b/i,
   preferred_name: /\b(maiden|alias(es)?|other names?)\b/i,
   address: /\((state|province|country|zip|postal)\b|\be-?mail\b/i,
   transportation: /\b(residency|air|vehicle|insur\w*|commut\w*|remote|comfortable)\b/i,
   // About this company, not an employer of some kind, and not about someone they know there.
-  previously_employed: /\b(for|at|by|with) (a|an|another)\b|\brefer\w*|\brelat(ed to|ives?|ionship)\b|\b(family member|friends?|spouse|known?|applied|experience|fortune \d+|incumbent|agency|agencies)\b|\bbig (4|four)\b|\bmay we\b|\bcontact\b|\bdid you\b|\b(competitors?|government|federal|start-?up)\b/i,
+  previously_employed: /^if\b.*\bwhich\b|\b(for|at|by|with) (a|an|another)\b|\brefer\w*|\brelat(ed to|ives?|ionship)\b|\b(family member|friends?|spouse|known?|applied|experience|fortune \d+|incumbent|agency|agencies)\b|\bbig (4|four)\b|\bmay we\b|\bcontact\b|\bdid you\b|\b(competitors?|government|federal|start-?up)\b/i,
   previously_applied: /\bapplied\b(?!\s*\??$)(?! (to|at|with|here|before|in the past|previously|(or|and) (interviewed|worked)|for (\w+ ){0,3}(jobs?|positions?|roles?|employment|openings?|opportunit\w*|internships?|work))\b)/i,
   salary: /\bworkers'? comp|\b(comfortable|align|agree|acceptable)\b|\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
   start_date: /\blicens\w*|\b(18|eighteen)\b|\bend date\b|\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\b(shifts?|weekends?|evenings?|nights?|overtime|holidays?|hours|schedule|travel)\b|\bschool\b|\bdegree\b/i,

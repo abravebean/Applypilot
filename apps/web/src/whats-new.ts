@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-25',
     things: [
+      { title: 'Fill answers more forms right', text: 'Fill now ticks how you heard about a job, and leaves trick questions about agreements or moving to you.' },
       { title: 'Paid jobs that went missing', text: 'About 700 paid jobs were left out for words like “unpaid lunch” or “unpaid invoices”. They now show.' },
       { title: 'No false warnings', text: 'A job that needs no experience no longer carries a spam warning just for saying so.' },
       { title: 'Fewer dead ends', text: 'About 600 posts that only collect resumes, or only take a college’s own students, no longer show.' },

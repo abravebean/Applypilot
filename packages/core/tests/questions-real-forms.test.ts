@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
+import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
+
+/** Wordings read on 462 public application forms (names changed), each once answered with something untrue or left out. */
+const setup = {
+  id: 'pat',
+  managedBy: 'Sam Example',
+  contact: { firstName: 'Pat', lastName: 'Example', email: 'pat@example.com', phone: '555-010-0199' },
+  location: { city: 'Houston', state: 'TX' },
+  experienceYears: 3.5,
+  master: {
+    contact: { name: 'Pat Example', location: 'Houston, TX', phone: '555-010-0199', email: 'pat@example.com' },
+    summaries: [{ id: 's1', approved: true, text: 'QA analyst.' }],
+    skills: [{ category: 'Testing', items: ['SQL'] }],
+    experience: [{ id: 'e1', title: 'QA Analyst', company: 'Acme Health', location: 'Houston, TX', start: '2022-06', end: 'present', bullets: [{ id: 'b1', text: 'Tested claims APIs.' }] }],
+    projects: [],
+    certifications: [],
+    education: [],
+  },
+  targets: { titles: ['QA Analyst'], nearbyCities: [], remoteUs: true, industries: [] },
+  answers: { authorizedToWorkInUs: true, requiresSponsorship: false, salaryUsd: 70000, noticeWeeks: 2, willingToRelocate: true, arrangements: ['remote', 'hybrid'], over18: true, backgroundCheckOk: true, consentDataProcessing: true },
+  authorization: null,
+} as unknown as PersonSetup;
+const config = configFromSetup(setup);
+Object.assign(config.answers as object, { legal: { bound_by_non_compete_or_non_solicit: false, previously_employed_by_company: false }, travel: { willing: true }, how_did_you_hear: { default: 'Company website' } });
+const ctx: AnswerContext = { config, resumePath: '/tmp/r.pdf', source: 'greenhouse' };
+const box = (label: string): FormField => ({ label, type: 'text', required: true });
+const pick = (label: string, options = ['Yes', 'No'], over: Partial<FormField> = {}): FormField => ({ label, type: 'select', required: true, options, ...over });
+
+describe('questions on real forms that only share words with a saved answer', () => {
+  it.each([
+    'Tell us about a bug or flaky test you tracked down. How did you find the cause, and what did you change?',
+    'If "Employee Referral" was selected for "How did you hear about this job?" please type the full name of the referring employee.',
+    'Where are you currently located? This role is on-site. Are you able to meet this requirement?',
+    'If your legal name differs from the name used on your application, please list it here:',
+    'Do you use an alternative last name (other than your official last name)? Please add here',
+    'Confidentiality Agreement Designee full legal name:',
+    'Confidentiality Agreement Designee notice email:',
+    'Are you open to relocation and if so, to what location(s)?',
+    'If you are open to relocate, where specifically?',
+    'If you are able to travel, how many days per week or month would be ideal?',
+    'If current or former employee of Globex please indicate which office(s) you were employed with.',
+  ])('left for the person: %s', (label) => {
+    expect(answerField(box(label), ctx).kind).toBe('unknown');
+  });
+
+  it('says No to a non-compete, never to every confidentiality agreement', () => {
+    expect(answerField(pick('Do you have a non-compete agreement?'), ctx)).toMatchObject({ value: 'No' });
+    expect(answerField(pick('Do you have a non-compete or confidentiality agreement that would limit your work here?'), ctx)).toMatchObject({ value: 'No' });
+    expect(answerField(pick('Have you entered into a non-disclosure or non-compete agreement of any kind?'), ctx).kind).toBe('unknown');
+  });
+
+  it('still answers the plain questions', () => {
+    expect(answerField(box('Full legal name'), ctx)).toMatchObject({ value: 'Pat Example' });
+    expect(answerField(box('How did you find this job opportunity? How did you hear about us?'), ctx)).toMatchObject({ value: 'Company website' });
+    expect(answerField(box('Where are you currently located?'), ctx)).toMatchObject({ value: 'Houston, TX' });
+    expect(answerField(pick('Are you willing to relocate?'), ctx)).toMatchObject({ value: 'Yes' });
+    expect(answerField(pick('Are you willing to travel?'), ctx)).toMatchObject({ value: 'Yes' });
+  });
+
+  it('gives a number where only a number is taken', () => {
+    expect(answerField(box('How many relevant years of experience do you have? (Write a solid number only)'), ctx)).toMatchObject({ value: '3' });
+  });
+});
+
+describe('how they heard of the job, from a list', () => {
+  const heard = (options: string[], over: Partial<FormField> = {}) => answerField(pick('How did you hear about us?', options, over), ctx);
+  it('ticks one box of a list', () => {
+    expect(heard(['Employee referral', 'Globex Website', 'Other'], { type: 'checkbox', group: true })).toMatchObject({ kind: 'option', value: 'Globex Website' });
+  });
+  it('an ad or shopping there is not how they found the job', () => {
+    expect(heard(['Ad on Website', "Shopping Globex's Website", 'LinkedIn']).kind).toBe('unknown');
+  });
+});
