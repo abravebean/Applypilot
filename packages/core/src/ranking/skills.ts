@@ -180,7 +180,17 @@ const AMBIGUOUS: Record<string, { spellings: string[]; when: RegExp; then: strin
  * Words right before or right after a spelling that show it means something else there. Kept apart from the
  * vocabulary so a line there stays a plain list of spellings.
  */
-const NOT_WHEN: Record<string, { before?: RegExp; after?: RegExp }> = {
+interface NotWhen {
+  /** Only for these spellings of the skill. With nothing else, they never name it. */
+  words?: RegExp;
+  before?: RegExp;
+  after?: RegExp;
+  /** Asked of a posting as a whole, never of a resume or a line alone: words it must use, or must not. */
+  needs?: RegExp;
+  unless?: RegExp;
+}
+
+const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   // "Entry-level design", "high-level design" and "downstream effects" are plain words.
   'game design': { before: /\b(?:high|low|entry|senior|mid|executive|system|top|next|detailed?)[\s-]+$/i },
   // TikTok's ad format, and an investor.
@@ -198,7 +208,80 @@ const NOT_WHEN: Record<string, { before?: RegExp; after?: RegExp }> = {
   // Company paperwork.
   housekeeping: { before: /\b(?:corporate|legal|entity|data|code|general)\s+$/i },
   'people management': { before: /\b(?:no|without|zero)\s+$/i },
+  // "Trade publications" and an aircraft's "maintenance publications" are for reading.
+  'scientific writing': {
+    words: /^publications?$/i,
+    before: /\b(?:trade|maintenance|technical|press|media|digital|print|broadcast|vertical|industry|military|engineering|company|news|safety|government)\s+$/i,
+    needs: /\b(?:scientific|scientists?|peer[- ]review\w*|journals?|manuscripts?|ph\.?d|principal investigator)\b/i,
+  },
+  // A shop floor's "zoning" keeps the shelves tidy.
+  permitting: { words: /^zoning$/i, needs: /\b(?:permits?|permitting|land use|municipal\w*|building codes?|planning (?:commission|board|department)|construction|site plans?|real estate|ordinances?|entitlements?)\b/i },
+  'loss prevention': { before: /\bdata\s+$/i },
+  // "Assist clients with parcels or special needs" on a driver's job.
+  'special education': { words: /^special needs$/i, needs: /\b(?:students?|classrooms?|schools?|pupils?|teach\w*|developmental)\b/i },
+  // Home health's "Start of Care (SOC)".
+  'security operations': { words: /^socs?$/i, unless: /\b(?:start of care|home health|hospice)\b/i },
+  customs: { before: /\b(?:local|religious|cultural|social|traditions?|culture|beliefs|values)(?:\s*,|\s+and|\s*&)?\s+$/i, after: /^,?\s*(?:and|&)?\s*(?:practices|traditions?|cultures?|beliefs|courtes\w+)\b/i },
+  // The hospital's tubes that carry samples, and tires.
+  pneumatics: { after: /^\s+(?:tubes?|tires?)\b/i },
+  // "Food safety program and polices", "a police background check".
+  'law enforcement': [{ words: /^polices$/i }, { words: /^police$/i, after: /^\s+(?:clearance|checks?|background|records?|reports?)\b/i }],
+  // "Partner with sales on calls".
+  'on-call': { words: /^on[ -]calls$/i },
+  // The employer's own drug tests and rules.
+  'substance abuse': { after: /^\s+(?:test|screen|polic)/i },
+  // Pipe for wires, and electromagnetic transients.
+  emt: { before: /\b(?:install(?:ing)?|bend(?:ing)?|transients?\s*\()\s*$/i, after: /^(?:\)?\s+(?:conduit|pipe|bend\w*|models?|simulat\w*)|,?\s*(?:and\s+)?(?:rigid|pvc|imc|flex\w*)\b)/i },
+  // Addiction treatment services, automatic transfer switches.
+  ats: { words: /^ats$/i, needs: /\b(?:applicant tracking|recruiting|recruitment|talent acquisition|sourcing|staffing|hris|hrms|lever ats)\b/i },
+  // "Corrective action up to and including termination" is about staff; on a machine or a product it is quality work.
+  capa: {
+    words: /^corrective actions?$/i,
+    before: /\b(?:disciplin\w+|coaching|counseling)(?:\s*,|\s+(?:and|or)|\s*\/)*\s+$/i,
+    after: /^,?\s+(?:up to|including (?:term|disc)|with (?:staff|team|employees))/i,
+    needs: /\b(?:root[- ]causes?|non-?conform\w*|capa|iso[ -]?\d+|as9100|quality (?:systems?|management|control|assurance|engineer\w*)|gmp|deviations?)\b/i,
+  },
+  'consultative selling': { words: /^consultative approach$/i, before: /\bcollaborative and\s+$/i, needs: /\b(?:sales|selling|sell|quota|prospect\w*)\b/i },
+  // The petroleum institute's standards, and a medicine's active ingredient.
+  apis: { words: /^apis?$/i, before: /\b(?:petroleum institute|pharmaceutical ingredients?)\s*\(?$/i, after: /^\)?\s+(?:5\d\d|65\d|6[AD]|1104|Q[12]|certif|standards)\b/i },
+  // "Within 24 hours of service delivery" and a shop's opening hours.
+  'dot regulations': { words: /^hours of service$/i, before: /\b(?:\d+|few|flexible|posted|extended|store|regular)\s+$/i, after: /^\s+(?:delivery|initiation)\b/i },
+  // The front end of a store, a hospital or a car.
+  frontend: { words: /^front[- ]?ends?$/i, needs: /\b(?:software|javascript|typescript|react|css|html|web ?(?:sites?|apps?|applications?|develop\w*)|ui|developers?|back-?end|component librar\w+)\b/i, after: /^\s+(?:administrative|staff|desk|office|clerks?|cashiers?|loaders?|revenue|registration|alignment)\b/i },
+  // "Clean room and sanitize equipment between patients", and a pharmacy's clean room.
+  semiconductor: { words: /^clean ?rooms?$/i, needs: /\b(?:semiconductors?|wafers?|fabs?|lithograph\w*|chips?|photonics?|etch\w*|microelectronics?|microfabrication|nanofab\w*|mems)\b/i },
+  // A shop's "client engagement".
+  consulting: [{ words: /^client engagements?$/i, needs: /\b(?:consulting|consultanc\w+|advisory|deliverables)\b/i }, { words: /^consulting$/i, after: /^\s+(?:with (?:the|our|nurs\w+|admin\w+|interdisciplinary|physicians?|providers?)|internal|the|our|your|their|manuals?|procedures?|physicians?)\b/i }],
+  // "We provide an EPIC experience" in a shop.
+  epic: [
+    // Applied Epic runs insurance agencies.
+    { words: /^epic$/i, before: /\bapplied\s+$/i },
+    { words: /^epic$/i, before: /\b(?:provid\w*|deliver\w*|creat\w*|have|having|offer\w*)\s+(?:an?\s+)?(?:truly\s+)?$/i },
+    { words: /^EPIC$/, needs: /\b(?:patients?|medical|nurs\w+|clinical|clinics?|hospitals?|EHR|EMR|electronic health|physicians?|healthcare|health system)\b/i },
+  ],
+  // Software that keeps a machine safe.
+  'workplace safety': { before: /\bfunctional\s+$/i },
+  'food service': { before: /\b(?:free (?:of|from)|no|without|outside)\s+$/i },
+  optics: { words: /^lasers?$/i, unless: /\b(?:dermatolog\w+|aesthetics?|med ?spa|laser hair|urolog\w+)\b/i },
+  barista: { before: /\blike an?\s+$/i },
+  // The three below have patterns of their own above.
+  agile: { words: /^agile$/i, needs: /\b(?:scrum|sprints?|software|kanban|jira|backlogs?|product owners?|developers?|methodolog\w+|sdlc|waterfall|devops|agile (?:teams?(?! player)|delivery|frameworks?|practices|ceremon\w+)|iterative|user stories|engineering|(?:project|product) manage\w*)\b/i },
+  // The phone an app for drivers runs on.
+  android: { needs: /\b(?:kotlin|sdks?|java|swift|react native|flutter|react|software|developers?|qa|apps? development|release cycles|mobile (?:apps? )?(?:develop\w*|engineer\w*|test\w*))\b/i },
+  'performance testing': { words: /^stress/i, unless: /\b(?:cardiolog\w+|cardiac|cardiovascular|echocardio\w+|treadmill)\b/i },
 };
+
+/** Whether a spelling found in a text means something else there. `whole` is the posting it stands in, when that is known. */
+function meansElse(name: string, text: string, start: number, end: number, whole: string | null): boolean {
+  const rules = NOT_WHEN[name];
+  if (!rules) return false;
+  return (Array.isArray(rules) ? (rules as readonly NotWhen[]) : [rules as NotWhen]).some((r) => {
+    if (r.words && !r.words.test(text.slice(start, end))) return false;
+    if (!r.before && !r.after && !r.needs && !r.unless) return true;
+    if (r.before?.test(text.slice(Math.max(0, start - 40), start)) || r.after?.test(text.slice(end, end + 24))) return true;
+    return whole !== null && ((r.needs !== undefined && !r.needs.test(whole)) || r.unless?.test(whole) === true);
+  });
+}
 
 const PHRASES = new PhraseIndex([
   ...VOCAB,
@@ -392,6 +475,8 @@ export interface SkillMention {
 export function skillMentions(text: string, extra: readonly SkillDef[] = [], context: string = text, only?: ReadonlySet<string>): SkillMention[] {
   const out: SkillMention[] = [];
   const seen = new Set<string>();
+  // A resume, or a line asked about alone, is read as it stands.
+  const whole = context === text ? null : context;
   const add = (name: string, words: string) => {
     if (seen.has(name)) return;
     seen.add(name);
@@ -400,15 +485,14 @@ export function skillMentions(text: string, extra: readonly SkillDef[] = [], con
   for (const s of SKILLS) {
     if (only && !only.has(s.name)) continue;
     const m = s.pattern.exec(text);
-    if (m) add(s.name, m[0]);
+    if (m && !meansElse(s.name, text, m.index, m.index + m[0].length, whole)) add(s.name, m[0]);
   }
   for (const hit of PHRASES.find(text)) {
     const words = text.slice(hit.start, hit.end);
     const choice = AMBIGUOUS[hit.name];
     // "Work with our Customer Success team" names colleagues, not a skill the job asks for.
     if (!choice && VOCAB_KIND.get(hit.name) === 'practice' && A_TEAM.test(text.slice(hit.end, hit.end + 24))) continue;
-    const not = NOT_WHEN[hit.name];
-    if (not?.before?.test(text.slice(Math.max(0, hit.start - 40), hit.start)) || not?.after?.test(text.slice(hit.end, hit.end + 24))) continue;
+    if (meansElse(hit.name, text, hit.start, hit.end, whole)) continue;
     if (!choice) add(hit.name, words);
     else {
       const name = choice.when.test(context) ? choice.then : choice.otherwise;

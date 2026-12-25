@@ -317,6 +317,7 @@ const REST_RULES: Array<[Field, RegExp]> = [
 
 /** Read by eye from the 8,700 titles still under Other on Dec 25 2026. Asked last, so nothing filed before moves. */
 const LEFT_OVER: Array<[Field, RegExp]> = [
+  ['legal', /\b[12]L\b.*\bsummer associate\b|\bsummer associate\b.*\b[12]L\b/i],
   ['healthcare', /\bstretch (?:specialist|therapist)\b|\btechnican\b.*\bbehavior\b|\bbehavior(?:al)? techni?c[ai]n\b|\bdialysis tech\w*|^RMA$|^HCA$|\bmedication (?:tech|aide?)\b|\blive[- ]in\b.*\b(?:caregiver|weekend)\b/i],
   ['trades', /\btechician\b|\bcusodian\b|\bexterminator\b|\bwindow (?:washing|washer|cleaner)\b|\bramp scrubber\b|\bline service (?:professional|technician|specialist)\b|\bauto(?:motive)? detailing\b|\bgrounds maint\w*|\blot hand\b|^labor$|\bprocessing workers?\b|\blight industrial\b|\bdonation (?:processor|center)\b|\bretail receiv\w+/i],
   ['hospitality', /\bbeertender\b|\bback ?waiter\b|\bbar attendant\b|\bbeverage runner\b|\bbook ?seller\b|\b(?:subway|domino'?s|store|shop) manager\b|\bshop attendant\b|\bhospitalitiy\b|\brover\b(?=.*health inn)/i],
@@ -534,6 +535,11 @@ const MONEY_CRIME = /^(?!.*\b(?:project|program|sales|account executive|data|tec
 /** "Hair Stylist or Hair Designer", "Hair Color Bar Assistant, Licensed Cosmetologist". */
 const HAIR = /\bhair (?:stylist|designer|assistant|color)\b|\b(?:licensed|master) (?:cosmetologist|a?esthetician)\b|\bcosmetology apprentice\b/i;
 const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
+  support: [
+    // Someone who keeps scanners running at hospitals, not a help desk.
+    ['engineering', /\bservice engineer\b.*\b(?:CT|MRI|PET|x-?ray|ultrasound|imaging|conveyor)\b/i],
+    ['education', /\bstudent support (?:specialist|coordinator|advisor|counselor)\b/i],
+  ],
   engineering: [
     ['healthcare', /^(?:per diem )?technician echo\b|^rad(?:iology)? technologist\b|\bspec(?:ial)? proc(?:edures?)? tech/i],
     ['qa', /\binspector, incoming quality\b/i],
@@ -659,6 +665,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['education', /\bpreschool\b|\btutor\b/i],
   ],
   hospitality: [
+    ['engineering', /\bgeotechnical\b/i],
     ['healthcare', /\bcare manager\b/i],
     ['trades', /\bmolding\b/i],
     ['marketing', /\bgood housekeeping\b/i],
@@ -738,6 +745,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['education', /\badjunct faculty\b/i],
   ],
   operations: [
+    ['engineering', /\b(?:acoustics?|noise)\b(?=.*\b(?:consultant|acoustics?)\b)/i],
     ['healthcare', /\bdirect support professionals?\b/i],
     ['education', /\bearly childhood center director\b/i],
     ['marketing', /\bcreative operations\b/i],
@@ -770,6 +778,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', new RegExp(String.raw`\bpress brake\b|^engineering manager\W+.*${HOTEL}`, 'i')], ['sales', /\binside sales\b|\bbusiness developer\b/i],
     ['trades', /^(?!.*\bsoftware\b).*(?:\bcnc\b|\bcad\/cam programmer\b)/i], ['engineering', /\b(?:robot(?:ic)?s?(?: welding)?|plc|mechatronics) programmer\b|\b(?:mechanical|facilit(?:y|ies))(?: (?:&|and))? infrastructure engineer\b/i]],
   marketing: [
+    ['engineering', /\bcommunications engineering\b/i],
     ['sales', /\bused cars?\b|\bbeauty brand expert\b/i],
     ['people', /\btalent acquisition\b/i],
     ['operations', /\bcommunications cent(?:er|re) dispatcher\b/i],
@@ -789,6 +798,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /^research technician\b/i],
     ['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
+    ['trades', /\blow[- ]voltage\b|\bfiber\b.*\btech/i],
+    ['people', /\btalent acquisition\b/i],
     ['it', /\bdata systems administrator\b|\bnetwork systems analyst\b/i],
     ['security', /\bdata loss prevention\b|\battack operations\b/i],
     ['legal', MONEY_CRIME],

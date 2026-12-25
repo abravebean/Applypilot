@@ -16,6 +16,7 @@ const IT = words(
   'active directory|windows server|vmware|hyper-v|microsoft 365|office 365|m365|intune|entra|azure ad|okta|exchange|sharepoint|firewalls?|switches|vpn|endpoints?|help ?desk|ticketing|itil|patching|backups?|dns|dhcp|servers?|cisco|sccm|end[- ]users?',
 );
 const LAW = words('law firm|attorneys?|litigation|paralegals?|plaintiffs?|personal injury|settlements?|legal assistant|depositions?|demand letters?|insurance adjusters?');
+const LAW_SCHOOL = words('law students?|law school|law review|moot court|legal research|legal writing|juris doctor|2L|1L');
 const CARE = words('patients?|nursing|clinical|behavioral health|mental health|medicaid|homeless(?:ness)?|treatment plans?|social work(?:er)?|care plans?|discharge');
 /** Homes, shelters and treatment: a "Program Manager" there runs care, not projects. */
 const HOMES_OF_CARE = words('residents?|developmental disabilities|group homes?|residential|direct care|caregivers?|clinical|behavioral health|mental health|treatment|assisted living|shelters?|homeless(?:ness)?|case management|medicaid|substance use|recovery|foster care');
@@ -54,6 +55,8 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
   // "Engineering Manager" at a factory, "Substation Technical Lead", "Member of Technical Staff" at a chip maker.
   if (field === 'software' && !NAMES_SOFTWARE.test(title) && uses(text, SOFTWARE) <= 1 && uses(text, MACHINES) >= 4) return 'engineering';
   if (field === 'healthcare' && /\bcase manager\b/i.test(title)) return uses(text, LAW) >= 3 && uses(text, CARE) <= 2 ? 'legal' : field;
+  // A law firm's "2027 Summer Associate"; a bank and a consultancy have them too.
+  if (field === 'other' && /\bsummer associate\b/i.test(title)) return uses(text, LAW) + uses(text, LAW_SCHOOL) >= 2 ? 'legal' : field;
   if (field === 'product' && RUNS_PROGRAM.test(title)) return uses(text, HOMES_OF_CARE) >= 4 ? 'healthcare' : field;
   if (field === 'operations' && /\b(?:general manager|operations leader|(?:assistant|associate) general manager)\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
   return field;
@@ -80,6 +83,39 @@ export function fieldByEmployer<T extends { company: string; field: Field; flags
     const all = [...kinds.values()].reduce((sum, n) => sum + n, 0);
     const [field, most] = [...kinds].reduce((a, b) => (b[1] > a[1] ? b : a));
     if (all >= VAGUE_LEFT && most / all >= MOSTLY) found.set(j, field);
+  }
+  return found;
+}
+
+const ENOUGH_SKILLS = 4;
+const CLEARLY = 6;
+/**
+ * "Associate, Client Advisory" that asks for accounting, a CFA and a CRM: a title still without a kind of work takes the
+ * one whose jobs ask for the same skills. How often each kind asks for a skill is counted from all the other jobs of
+ * the same build, and the first kind must stand out from the second (by `CLEARLY`, in natural logarithms).
+ */
+export function fieldBySkills<T extends { field: Field; skills: readonly string[] }>(jobs: readonly T[]): Map<T, Field> {
+  const kinds = new Map<Field, number>();
+  const asked = new Map<string, Map<Field, number>>();
+  for (const j of jobs) {
+    if (j.field === 'other' || !j.skills.length) continue;
+    kinds.set(j.field, (kinds.get(j.field) ?? 0) + 1);
+    for (const skill of j.skills) {
+      const by = asked.get(skill) ?? new Map<Field, number>();
+      by.set(j.field, (by.get(j.field) ?? 0) + 1);
+      asked.set(skill, by);
+    }
+  }
+  const all = [...kinds.values()].reduce((sum, n) => sum + n, 0);
+  const found = new Map<T, Field>();
+  for (const j of jobs) {
+    if (j.field !== 'other' || j.skills.length < ENOUGH_SKILLS) continue;
+    const [first, second] = [...kinds].map(([field, n]) => {
+      let score = Math.log(n / all) / 2;
+      for (const skill of j.skills) if (asked.has(skill)) score += Math.log(((asked.get(skill)!.get(field) ?? 0) + 0.3) / (n + 3));
+      return { field, score };
+    }).sort((a, b) => b.score - a.score);
+    if (first && second && first.score - second.score >= CLEARLY) found.set(j, first.field);
   }
   return found;
 }

@@ -90,3 +90,51 @@ describe('keywords worth adding to a resume', () => {
     expect(terms.filter((t) => /^(?:f ?1|h 1b|h1b|tn|hi|since)/.test(t))).toEqual([]);
   });
 });
+
+describe('a posting is read as a whole', () => {
+  const inPosting = (line: string, rest: string) => [...findSkills(line, [], `${line}\n${rest}`)];
+  it.each([
+    ['trade magazines', 'Pitch national print, broadcast and vertical trade publications', 'scientific writing', ''],
+    ['a tidy shop floor', 'Ensure sales floor coverage and zoning during shifts', 'permitting', 'Keep shelves stocked.'],
+    ['a passenger with special needs', 'Assist clients with parcels or special needs', 'special education', 'Drive the afternoon route.'],
+    ['the start of care', 'Conduct in-home Start of Care (SOC) visits', 'security operations', 'Home health nurses wanted.'],
+    ['church customs', 'Familiar with our customs and practices', 'customs', ''],
+    ['a tube that carries samples', 'Send samples through the pneumatic tube system', 'pneumatics', ''],
+    ['calls with sales', 'Partner with sales on calls to evaluate needs', 'on-call', ''],
+    ['the employer\'s own drug test', 'Pass a substance abuse testing program', 'substance abuse', ''],
+    ['pipe for wires', 'Install EMT, rigid and flexible conduit', 'emt', ''],
+    ['staff discipline', 'Issue corrective action, up to and including termination', 'capa', 'Quality control is everyone\'s job.'],
+    ['a kind of care', 'Through a collaborative and consultative approach we help patients', 'consultative selling', ''],
+    ['an institute', 'American Petroleum Institute (API) certification', 'apis', ''],
+    ['a deadline', 'Finish notes within 24 hours of service delivery', 'dot regulations', ''],
+    ['a hospital\'s front end', 'Oversee front-end administrative functions', 'frontend', 'Patients check in here.'],
+    ['a room to clean', 'Clean room and sanitize equipment between patients', 'semiconductor', ''],
+    ['a shop\'s clients', 'Brand experience and client engagement', 'consulting', 'Sell our spring line.'],
+    ['a big day out', 'We connect to provide an EPIC experience', 'epic', 'Vision benefits for full-time staff.'],
+    ['a way to be', 'Flexible, agile adapter who works well with little guidance', 'agile', 'Pick orders in our warehouse.'],
+    ['the driver\'s phone', 'Review routes in an Android-based application', 'android', 'Drive the afternoon route.'],
+    ['a test of the heart', 'Run a stress test on the treadmill', 'performance testing', 'Echo technologist.'],
+    ['a leak of data', 'Set up data loss prevention', 'loss prevention', ''],
+  ])('%s', (_what, line, skill, rest) => {
+    expect(inPosting(line, rest)).not.toContain(skill);
+  });
+
+  it.each([
+    ['Agile', 'agile', 'Run sprints with the team.'],
+    ['Epic experience preferred', 'epic', 'Care for patients.'],
+    ['Publications in peer-reviewed journals', 'scientific writing', ''],
+    ['Lead corrective actions', 'capa', 'Find the root cause of defects.'],
+    ['Know zoning rules', 'permitting', 'Pull permits for each site.'],
+    ['Take on-call shifts', 'on-call', ''],
+    ['Track hours of service', 'dot regulations', 'Drive a truck.'],
+    ['Android', 'android', 'Write Kotlin every day.'],
+    ['Front-end development', 'frontend', 'Work with React.'],
+    ['Valid EMT license', 'emt', ''],
+  ])('keeps the real thing: %s', (line, skill, rest) => {
+    expect(inPosting(line, rest)).toContain(skill);
+  });
+
+  it('leaves a skill a person lists alone', () => {
+    expect(found('Agile, Android, Epic')).toEqual(['agile', 'android', 'epic']);
+  });
+});
