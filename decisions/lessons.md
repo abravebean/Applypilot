@@ -7,4 +7,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - An older run published over a newer one. Only the newest run may publish. (#312)
 - 1,000 jobs hid the years they ask for: the reader wanted the word "experience". Let the heading above a line say what it means, and compare old and new on every job of the crawl. (#323)
 - One job system was down for a night, and 569 employers were each put off as if their own board were broken. Trouble at a shared server says nothing about one employer. (#326)
-- A careers site answered "too fast" with empty pages and status 200, and 1,500 jobs were taken for closed. An empty answer is a failure, never an answer. (#331)
+- A careers site answered "too fast" with empty pages and status 200, and 1,500 jobs were taken for closed. An empty answer is a failure, never an answer. (#332)
