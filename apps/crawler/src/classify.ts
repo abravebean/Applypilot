@@ -1231,6 +1231,18 @@ const lineSaysHybrid = (text: string): boolean =>
 /** "Chicago, IL (Hybrid)", "On-site, five days per week, in San Antonio, Texas" on a job its board calls remote. */
 const LINE_FROM_HOME = /\b(?:remote\w*|home|anywhere|nationwide|virtual|telework|distributed|interview\w*|initial\w*|training|clients?|customers?|if|travel\w*)\b/i;
 const LINE_ONSITE = /^\W*(?:fully |100% |strictly |full[- ]time )?(?:on-?site|in[- ](?:person|office))\b|[(,|–—-]\s*(?:fully |100% )?(?:on-?site|in[- ](?:person|office))\)?\s*$/i;
+/** "Temple, TX, 100% onsite", "Austin, Texas, 5 days in-office required": no day is left for home, whatever else the text or the board says. */
+const LINE_ALL_ONSITE = /\b(?:100 ?%|fully) (?:on-?site|in[- ](?:person|office))\b|\b(?:5|five) days?(?: (?:a|per) week|\/week)?,? (?:on-?site|in[- ](?:the )?(?:person|office))\b/i;
+/** "Salt Lake City, Utah (on-site)", as the posting's one location. */
+const TOWN_ONSITE = /^\W*\p{Lu}[^()\n]{2,60}\((?:fully |100% )?(?:on-?site|in[- ](?:person|office))[^()]{0,30}\)\W*$/iu;
+const TOWN_SOME_DAYS = /^\W*\p{Lu}[^()\n]{2,60}\((?:on-?site|in[- ](?:the )?(?:office|person)),? (?:[1-4]|one|two|three|four) days?\b/iu;
+const SOME_DAYS = /\b(?:[1-4]|one|two|three|four)\+? ?(?:days?|x)\b/i;
+/** Whether the posting's own location line leaves nothing open. `every`: only a line that rules out days at home does. */
+function lineSettles(text: string, every: boolean): boolean {
+  const lines = whereLines(text).map((l) => l.replace(/\b(?:up to )?(?:\d+ ?% )?travel\b.*$|\btravel (?:up to|is)\b.*$/i, ''));
+  if (!lines.length || lines.some((l) => LINE_FROM_HOME.test(l) || /\bhybrid\b/i.test(l) || SOME_DAYS.test(l) || NOT_SETTLED.test(l.replace(LINE_ALL_ONSITE, ' ')))) return false;
+  return lines.some((l) => LINE_ALL_ONSITE.test(l) || (!every && TOWN_ONSITE.test(l)));
+}
 function lineSaysHere(text: string): Workplace | null {
   if (!/\b(?:hybrid|on-?site|in[- ](?:person|office))\b/i.test(text)) return null;
   const lines = whereLines(text);
@@ -1288,7 +1300,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   }
   // The board's field says hybrid, the title says remote, and the text never speaks of an office some days.
   if (workplace === 'hybrid' && titleRemote(title) && !/\bhybrid\b|\bon-?site\b|\bin[- ](?:the |our )?office\b/i.test(text)) return 'remote';
-  if (workplace === 'hybrid' && allWeekHere(text)) return 'onsite';
+  if (workplace === 'hybrid' && (allWeekHere(text) || lineSettles(text, true))) return 'onsite';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
   if (workplace === 'hybrid' && (isHandsOn(title, text) || (ON_THE_SPOT.test(title) && !NOT_HANDS_ON.test(title))) && !SOME_FROM_HOME.test(text)) return 'onsite';
   if (workplace === 'hybrid' && (NEITHER.test(text) || lineSaysOnsite(text))) return 'onsite';
@@ -1299,6 +1311,10 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
+    if (lineSettles(said, false)) return 'onsite';
+    // "San Francisco, CA (in office 3 days a week)", though the company calls itself remote-first further down.
+    const lines = whereLines(said);
+    if (!lines.some((l) => LINE_FROM_HOME.test(l)) && lines.some((l) => TOWN_SOME_DAYS.test(l) && !NOT_SETTLED.test(l))) return 'hybrid';
     if (NO_REMOTE.test(said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
     return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : OPEN_TO_REMOTE.test(said) || SAYS_REMOTE.test(said) ? workplace : (lineSaysHere(said) ?? workplace));
   }

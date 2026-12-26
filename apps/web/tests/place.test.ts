@@ -339,3 +339,11 @@ it('puts a town the board has in a wrong state in the one the title says', () =>
   expect(asPosted(['Charlotte, IA', 'Houston, TX'], 'Sales Representative | Charlotte, NC / Houston, TX Inventory', 'About us')).toEqual(['Charlotte, NC', 'Houston, TX']);
   expect(asPosted(['Springfield, IL'], 'Driver - Springfield, IL or Springfield, MO', 'About us')).toEqual(['Springfield, IL']);
 });
+
+it('reads "D.C." and a line that goes on after the town', () => {
+  expect(asPosted(['New York, NY'], 'Compliance Attorney', 'Location: On-site, Washington, D.C.\nAbout us')).toEqual(['New York, NY', 'Washington, DC']);
+  expect(asPosted(['DC, United States'], 'Barista', 'Location: 555 Pennsylvania Avenue Northwest, Washington, D.C.\nAbout us')).toEqual(['Washington, DC']);
+  expect(asPosted(['20002, Dist. of Columbia, United States'], 'House Manager', 'Location: Capitol Hill, Washington, DC 20002\nAbout us')).toEqual(['Washington, DC']);
+  expect(asPosted(['Reston, VA'], 'Developer', 'Location: Annapolis Junction, MD | Reston, VA | Washington, DC\nAbout us')).toEqual(['Reston, VA']);
+  expect(asPosted(['Seattle, WA'], 'Analyst', 'Location: Portland, OR | Practice Area: Technology & Engineering | Type: Permanent, Full-Time\nAbout us')).toEqual(['Seattle, WA', 'Portland, OR']);
+});

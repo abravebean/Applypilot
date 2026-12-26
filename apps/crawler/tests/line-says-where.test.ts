@@ -19,6 +19,11 @@ it.each([
   ['hybrid', 'Marketing Coordinator', 'Location: Marion, Iowa (In-Person)', 'onsite'],
   ['hybrid', 'Marketing Coordinator', 'Location: Marion, Iowa (In-Person)\nWe have a hybrid schedule.', 'hybrid'],
   ['hybrid', 'Account Executive', 'Location: Red Bank, NJ (in office four days per week)', 'hybrid'],
+  ['hybrid', 'Safety Associate', 'Location: This role will be 100% onsite in Temple, TX\nA hybrid team.', 'onsite'],
+  ['hybrid', 'Partnerships Manager', 'Location: Austin, Texas, 5 days in-office required; travel up to 30%\nWe are hybrid.', 'onsite'],
+  ['remote', 'Program Director', 'Location: Salt Lake City, Utah (on-site)\nThis is a remote role.', 'onsite'],
+  ['remote', 'Executive Assistant', 'Location: San Francisco, CA (in office 3 days a week)\nThis is a remote role.', 'hybrid'],
+  ['remote', 'Program Director', 'Location: Salt Lake City, Utah (on-site) or remote\nThis is a remote role.', 'remote'],
 ] as const)('%s, %s, %s: %s', (board, title, text, want) => expect(settleWorkplace(title, `Acme is hiring.\n${text}\nRequirements`, board)).toBe(want));
 
 describe('the title as the posting repeats it at its top', () => {
