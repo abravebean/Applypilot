@@ -32,17 +32,29 @@ interface Step {
   day: string;
   followed?: string;
   next?: string;
+  /** At Interview: the day of the last step they finished, which is mostly the interview itself. */
+  talked?: string;
 }
 
 const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** An interview with no word after it: one question, this long after it. */
+export const NEWS_DAYS = 10;
+
+/** The day to count from: when the job moved to Interview, or the interview's own day once that step is done. */
+const interviewDay = (t: Step): string => (t.talked && t.talked > t.day ? t.talked : t.day);
+
 /**
  * The next thing to do for a job, and when: the date the person set, or else one follow-up a week after applying.
- * Null when there is nothing to wait for (only saved, not selected, already followed up).
+ * After an interview it is one question about news. Null when there is nothing to wait for (only saved, not selected, already followed up).
  */
-export function nextStep(t: Step): { on: string; kind: 'next' | 'follow' } | null {
+export function nextStep(t: Step): { on: string; kind: 'next' | 'follow' | 'news' } | null {
   if (t.state === 'closed') return null;
   if (t.next) return { on: t.next, kind: 'next' };
+  if (t.state === 'interview') {
+    const from = interviewDay(t);
+    return Number.isNaN(Date.parse(from)) || (t.followed && t.followed > from) ? null : { on: plusDays(from, NEWS_DAYS), kind: 'news' };
+  }
   if (t.state !== 'applied' || t.followed || Number.isNaN(Date.parse(t.day))) return null;
   return { on: plusDays(t.day, FOLLOW_UP_DAYS), kind: 'follow' };
 }
@@ -51,11 +63,13 @@ export function nextStep(t: Step): { on: string; kind: 'next' | 'follow' } | nul
 export function dueStep(t: Step, today: string): ReturnType<typeof nextStep> {
   const step = nextStep(t);
   if (!step || step.on > today) return null;
-  return step.kind === 'follow' && daysSince(t.day, today) > FOLLOW_UP_UNTIL ? null : step;
+  const from = step.kind === 'news' ? interviewDay(t) : t.day;
+  return step.kind !== 'next' && daysSince(from, today) > FOLLOW_UP_UNTIL ? null : step;
 }
 
 /** The job once its due step is done. A date they set that comes a week or more after applying was the follow-up. */
 export function stepDone<T extends Step>(t: T, today: string): T {
+  if (t.state === 'interview') return t.next ? { ...t, next: undefined, talked: t.next } : { ...t, followed: today };
   return { ...t, next: undefined, ...(needsFollowUp(t, today) ? { followed: today } : {}) };
 }
 
@@ -113,6 +127,22 @@ export function thankYouNote(job: { title: string; company: string }, name: stri
     '[Add one thing from the interview that you liked or learned.]',
     '',
     'Thank you again,',
+    signed(name),
+  ].join('\n');
+}
+
+/** Days after an interview with no word: thanks once more, and one question. */
+export function newsNote(job: { title: string; company: string }, name: string): string {
+  return [
+    `Subject: ${job.title} interview: next steps`,
+    '',
+    'Hello,',
+    '',
+    `Thank you again for talking with me about the ${job.title} position at ${job.company}. Is there any news about the next steps?`,
+    '',
+    'I would be glad to answer any more questions.',
+    '',
+    'Thank you,',
     signed(name),
   ].join('\n');
 }
