@@ -557,7 +557,13 @@ const RULES: Rule[] = [
   {
     key: 'sponsorship',
     test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship|\b(require|need)\b.{0,40}\b(visa|immigration) (support|assistance)\b|\b(?:will|do|would) you\b.{0,40}\b(?:require|need)\b.{0,60}\b(?:petition|application|participate in|support|file)\b.{0,60}\bvisa\b/i,
-    answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.requires_sponsorship_now_or_future, 'sponsorship'),
+    answer: (f, c) => {
+      const needs = answersOf(c.config).work_authorization.requires_sponsorship_now_or_future;
+      if (!NEED_DENIED.test(asking(f.label))) return yesNo(f, needs, 'sponsorship');
+      // "Please confirm that you do not need sponsorship": Yes says none is needed.
+      if (ASKS_TO_CONFIRM.test(asking(f.label))) return yesNo(f, typeof needs === 'boolean' ? !needs : undefined, 'sponsorship');
+      return { kind: 'unknown', reason: 'worded so that a Yes could mean either', key: 'sponsorship' };
+    },
   },
   {
     // "Are you over 18 and legally authorized to work?": Yes needs both.
@@ -823,11 +829,11 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bwork e-?mail|\\bemployee(['’]?s)? e-?mail|\\bemail (client|program|app|provider)\\b|\\bcheck your e-?mail|\\b(their|his|her) e-?mail|\\bwhat was\\b`, 'i'),
   phone: new RegExp(`${NOT_THEIR_NUMBER.source}|\\bemployee(['’]?s)? (tele|cell |mobile )?phone|\\b(their|his|her) (tele|cell |mobile )?phone`, 'i'),
   phone_and_email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bemployee(['’]?s)?\\b|\\b(their|his|her)\\b|\\bwork (e-?mail|phone)`, 'i'),
-  linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter)\\b`, 'i'),
+  linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter|connections?)\\b|^how\\b`, 'i'),
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
   website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
   // They were asked about their job, not for its name.
-  current_company: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how long|address|phone|location|city|leav\w*|left|reason|like|say|contact|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
+  current_company: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how long|address|phone|location|city|leav\w*|left|reason|like|say|contact(ing)?|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
   current_title: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how (long|many|much)|years?|months?|since|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
   // answers.yaml covers the US only.
   // "Are you based in Atlanta and authorized to work there?" asks where they live as well.
@@ -837,7 +843,7 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   sponsorship: new RegExp(`${OTHER_COUNTRY.source}|^[^?]*\\bare you an? (u\\.?s\\.?|united states) (person|citizen|national)\\b|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
   relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated|(^|, )where( specifically)?\b|\b(what|which) (location|cit(y|ies)|states?|places?|areas?)\b|\bpreferences\b|\btimeline\b/i,
-  onsite: /\bexperience\b|\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
+  onsite: /\bexperience\b|^have you\b|\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,
   over_18: /\b18 (years|yrs)['’]? (of )?(\w+ )?experience|\b18 months|\b(19|21)\b/i,
   background_check: /\bconcerns?\b|\bobject(ion)?s?\b|convict|felon|misdemeanor|\bpl(ed|ead)\b|\bfail|\brefus|\b(come|show) up\b|\bappear\b|\breveal|\banything\b|\bhave you (ever )?(been|had)\b/i,
   drug_screen: /\bconcerns?\b|\bobject(ion)?s?\b|\bfail|\brefus|\bpositive\b|\bever\b/i,
@@ -868,8 +874,19 @@ const NEGATED =
  */
 const TURNED_AROUND =
   /\b(ineligible|unauthori[sz]ed|unwilling|unable|illegal(ly)?|oppos(e|ed|ing)|refus(e|es|ing|al)|declin(e|es|ing)|revok(e|es|ing)|withdraw(ing)?|lack(s|ing)?|den(y|ied)|barred|prohibited|no longer|lost|dismissed|opt(ing)?[- ]out|prefer not|not wish|not want|not active|have no)\b|\bobject to\b|\b(an?|any) (problem|issue|obstacle|barrier)s?\b|\bbe difficult\b|\bdifficulty\b|\bdeal-?breaker|\bare you without\b|\blimited( in any way)?\s*\?/i;
+/**
+ * A Yes that would mean trouble: "Is there anything preventing you from working on site?", "Any concerns about a background
+ * check?", "Would you mind a hybrid schedule?", "Would you rather work remotely?". Not "authorized without any restrictions".
+ */
+const YES_IS_TROUBLE =
+  /\b(any|anything|something|reasons?)\b[^?]{0,60}\b(prevent\w*|preclud\w*|keep(s|ing)? you|stop(s|ping)? you|hinder\w*|prohibit\w*|interfer\w*|(could|would|can|may|might|will) ?not|can't|couldn't|wouldn't)\b|(?<!\bwithout )\b(any|have|has|subject to)\b (?!no\b)(\w+ ){0,3}(concerns?|objections?|reservations?|hesitations?|restrictions?|limitations?|limits)\b|\b(do|would|will) you (\w+ )?(mind|avoid|dislike|reject|rather|leave if)\b|\b(hesitant|reluctant|uncomfortable|unavailable|withhold)\b|\bis it (false|untrue)\b/i;
 /** The sentences that ask; the whole label when none ends in a question mark. */
 const asking = (label: string): string => (label.replace(/\b(?:[a-z]\.){2,}/gi, (m) => m.replaceAll('.', '')).match(/[^.?!]*\?/g) ?? [label]).join(' ');
+/** "Is your work authorization temporary / pending / tied to one employer?": not whether they may work. */
+const AUTHORIZATION_LIMITED = /\b(temporary|pending|time[- ]limited|conditional (up)?on|tied to|end date|end on|still applying|waiting (on|for)|anyone|household)\b/i;
+/** "You do not need sponsorship": the need itself is denied. Not "you will not be considered if you need it", nor "if you don't need it, say No". */
+const NEED_DENIED = /(?<!\bif )\byou (?:(?:will|do|would|are|now|currently) )*(?:not|never|won't|don't|wouldn't)\b(?:(?!\bif\b)[^.?!]){0,40}\b(?:require|requiring|need|needing)\b/i;
+const ASKS_TO_CONFIRM = /\b(confirm|verify|certify|attest|affirm|acknowledge|agree)\b|\bis (this|that|it) (correct|true|accurate|right)\b/i;
 /** "Would you accept the job without visa sponsorship?", "If we cannot sponsor a visa, would you still be interested?": a Yes means they need none. */
 const FINE_WITHOUT_SPONSOR = /^(?=.*\bsponsor)(?=.*\b(accept|take|comfortable|okay|ok|interested|withdraw|keep|proceed|continue|consider)\b)(?=.*\b(without|no|not|cannot|can['’]t|lack)\b)(?!.*\b(require|need)\b)/i;
 /** "Do you require us to sponsor a visa, or are you a US citizen?" can't be answered with one Yes. */
@@ -993,7 +1010,7 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
       ? { kind: 'unknown', reason: 'question not covered by answers.yaml' }
       : { kind: 'skip', reason: 'optional, not covered by answers.yaml' };
   }
-  const reversed = TURNABLE.has(rule.key) && (TURNED_AROUND.test(asking(label)) || (rule.key === 'sponsorship' && FINE_WITHOUT_SPONSOR.test(asking(label))));
+  const reversed = TURNABLE.has(rule.key) && (TURNED_AROUND.test(asking(label)) || YES_IS_TROUBLE.test(asking(label)) || (rule.key === 'work_authorization' && AUTHORIZATION_LIMITED.test(asking(label))) || (rule.key === 'sponsorship' && FINE_WITHOUT_SPONSOR.test(asking(label))));
   const yesOrNo = OWN_WORDS.has(rule.key) && ASKS_YES_OR_NO.test(label);
   if (ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label)) || reversed || yesOrNo) {
     const reason = 'uses familiar words but asks something else';
