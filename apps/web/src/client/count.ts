@@ -24,8 +24,16 @@ const BY_HAND = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown']
 
 /** Counts once the person moves, taps, scrolls or types, so a page that was only loaded is no visitor. */
 export function countVisit() {
+  let rests = '';
   const seen = (e: Event) => {
     if (!e.isTrusted) return; // made by a script
+    if (e.type === 'pointermove') {
+      // A browser also sends one for a mouse that only rests, when the page is drawn anew under it. So it takes a second place.
+      const at = `${(e as PointerEvent).clientX},${(e as PointerEvent).clientY}`;
+      const moved = rests !== '' && rests !== at;
+      rests = at;
+      if (!moved) return;
+    }
     for (const k of BY_HAND) removeEventListener(k, seen, true);
     count();
   };
