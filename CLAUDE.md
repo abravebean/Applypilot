@@ -104,7 +104,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#406)
+- Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
 - 85 school jobs showed the pay of people who already work there: it was the first range in the text. Read who a number is for, not only that it is one. (#402)
 - 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)

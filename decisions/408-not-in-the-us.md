@@ -1,4 +1,4 @@
-# 406: jobs abroad on the US list, and pay lines passed by
+# 408: jobs abroad on the US list, and pay lines passed by
 
 Found on Dec 26 2026 by reading every place on the live list whose country no reader knew (650 of them), and every "Compensation:" line that
 shows no pay.
