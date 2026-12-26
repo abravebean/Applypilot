@@ -47,6 +47,7 @@ export const questions = ({ base, maxAgeDays }: HelpContext): Array<{ group: str
     group: 'Saved jobs',
     items: [
       { id: 'saved', q: 'Where are my saved jobs kept?', a: `In this browser, on <a href="${base}saved/">My jobs</a>. If you clear this site’s data, they go too, so press “Back up” there now and then.` },
+      { id: 'unemployment', q: 'Can I use it for my unemployment job search log?', a: `Yes. Mark jobs as applied, then open “Job search log for unemployment” at the bottom of <a href="${base}saved/">My jobs</a> and copy the week. Check what your state asks for: some want a contact’s name or phone too.` },
       { id: 'move', q: 'Can I move them to another device?', a: `Yes. On <a href="${base}saved/">My jobs</a>, press “Back up”, then “Restore from backup” on the other device. From a phone, “Send to computer” is quicker.` },
       { id: 'extension', q: 'Is there a Chrome extension?', a: `Yes, for Chrome on a computer. <a href="${base}extension/">See what it does and how to get it</a>.` },
     ],

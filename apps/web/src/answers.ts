@@ -20,6 +20,7 @@ export const COMMON_QUESTIONS: ReadonlyArray<{ q: string; hint: string }> = [
   { q: 'When can you start?', hint: 'A date, or how much notice you give' },
   { q: 'Pay you want', hint: 'Per hour or per year' },
   { q: 'Days and shifts you can work', hint: 'Weekdays, nights, weekends…' },
+  { q: 'References', hint: 'Name, job, phone and email of people who said yes' },
   { q: 'Tell us about yourself', hint: 'Two or three sentences' },
 ];
 

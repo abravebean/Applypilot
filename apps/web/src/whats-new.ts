@@ -7,6 +7,9 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Log for unemployment', text: 'My jobs now lists what you applied to each week, ready to copy into your state’s form.', link: 'saved/' },
+      { title: 'A weekly goal', text: 'Pick how many jobs to apply to a week, and My jobs counts them.', link: 'saved/' },
+      { title: 'Got an offer?', text: 'My jobs has a short reply ready: ask for time, ask for more pay, accept, or say no.', link: 'saved/' },
       { title: 'Whole pay ranges', text: 'About 1,850 jobs that showed only the lowest number of their pay now show the highest too.' },
       { title: 'Remote means remote', text: 'About 270 jobs with "Remote", "Hybrid" or "On-site" in the title are now listed that way.', link: '?workplace=remote' },
       { title: 'A new icon', text: 'ApplyPilot is now a little blue rocket with a face. Look for it in your browser tabs.' },

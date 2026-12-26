@@ -1265,6 +1265,19 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 .asked:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--accent-soft); border-radius: 8px; }
 .top nav .n.due { display: inline; background: var(--accent); color: #fff; }
 @media (max-width: 560px) { .todo-what { flex-basis: 100%; } }
+/* My jobs: this week's count and goal, and the job search log */
+.week { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 12px; }
+.week p { margin: 0; }
+.week progress { width: 160px; height: 8px; accent-color: var(--accent); }
+.goal summary { cursor: pointer; padding: 8px 0; color: var(--accent-ink); font-size: 14px; }
+.goal input, .log select { min-height: 40px; padding: 0 10px; font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
+.goal input { width: 80px; }
+.log { margin-top: 28px; }
+.log summary { cursor: pointer; font-weight: 700; }
+.log select { max-width: 100%; }
+.log-rows { padding-left: 22px; }
+.log-rows li { margin: 8px 0; overflow-wrap: anywhere; }
+.log-rows .small { display: block; }
 .export { margin-top: 28px; }
 /* A company's page */
 #company { padding-bottom: 40px; }

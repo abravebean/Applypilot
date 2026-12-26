@@ -4,8 +4,10 @@ import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
 import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
-import { dueStep, followUpNote, needsFollowUp, nextStep, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
-import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
+import { dueStep, followUpNote, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
+import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
+import { copyFrom } from './copy.ts';
+import { backupData, boot, getBackupDay, getGoal, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setGoal, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
 
 const { base, day: built, down = [] } = boot();
 /** On a job system that is offline right now: not in the lists, but not closed. */
@@ -79,6 +81,7 @@ function item(id: string, t: Tracked): string {
 ${t.state === 'saved' && gone.has(id) && isDown(t) ? '<span class="gone small">Its application site is offline right now. Try again in a few days.</span>' : t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
 ${needsFollowUp(t, day) && !t.followed && !dueStep(t, day) ? followBtn(id, t) : ''}
 ${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Thank-you note for ${esc(t.job.title)}">Thank-you note</button>` : ''}
+${t.state === 'offer' ? `<button class="btn ghost sm" data-offer="${esc(id)}" type="button" aria-label="Reply to the offer for ${esc(t.job.title)}">Reply to the offer</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}
 ${next ? `<button class="btn ghost sm" data-move="${next[0]}" data-id="${esc(id)}" type="button">${next[1]}</button>` : ''}
 ${t.state === 'closed' ? `<button class="btn ghost sm" data-move="applied" data-id="${esc(id)}" type="button" aria-label="Back to Applied: ${esc(t.job.title)}">Back to Applied</button>` : ''}
@@ -140,6 +143,7 @@ function draw() {
     todoHtml(all) +
     (stale ? `<div class="callout backup-nudge"><b>Keep a copy.</b> This list is stored only in this browser: clearing browsing data deletes it. <button class="btn solid sm" data-backup type="button">Download a backup</button></div>` : '') +
     `<p class="stages muted small">${(['saved', 'applied', 'interview', ...(at('offer').length ? (['offer'] as const) : [])] as const).map(count).join(' → ')}${at('closed').length ? ` · ${count('closed')}` : ''}</p>` +
+    weekHtml() +
     resultsHtml() +
     gapsHtml() +
     group('offer') +
@@ -147,9 +151,40 @@ function draw() {
     group('applied') +
     group('saved') +
     group('closed') +
+    logHtml() +
     `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up (file)</button> ${restoreHtml()}</p>`;
   // Only while its button is still there: a follow-up belongs to an applied job, a thank-you to an interview.
   for (const { box, id, kind } of notes) root.querySelector(`[data-${kind}="${CSS.escape(id)}"]`)?.closest('li')!.append(box);
+}
+
+/** Which week the log shows; null until one is picked, which is this week. */
+let logWeek: string | null = null;
+const myName = () => getResume()?.master.contact.name || getGoogle()?.name || '';
+
+/** "Applied this week: 2 of 5", once they have applied to something. The goal is theirs to set; without one it's only the count. */
+function weekHtml(): string {
+  const all = getTracked();
+  if (!Object.values(all).some((t) => t.state !== 'saved')) return '';
+  const n = weekLog(all, weekOf(day)).length;
+  const goal = getGoal();
+  const met = goal > 0 && n >= goal;
+  return `<div class="week"><p>${goal ? `Applied this week: <strong>${n} of ${goal}</strong>${met ? ' ✓ Goal met' : ''}` : `Applied this week: <strong>${n}</strong>`}</p>
+${goal ? `<progress max="${goal}" value="${Math.min(n, goal)}" aria-label="Applied this week">${n} of ${goal}</progress>` : ''}
+<details class="goal"${root.querySelector<HTMLDetailsElement>('.goal')?.open ? ' open' : ''}><summary>${goal ? 'Change goal' : 'Set a weekly goal'}</summary><label>Jobs a week <input type="number" inputmode="numeric" min="0" max="${MAX_GOAL}" value="${goal || ''}" data-goal></label> <span class="muted small">Empty means no goal.</span></details></div>`;
+}
+
+/** The week's applications as a record to copy, for states that ask for one with an unemployment claim. */
+function logHtml(): string {
+  const all = getTracked();
+  if (!Object.values(all).some((t) => t.state !== 'saved')) return '';
+  const weeks = logWeeks(all, day);
+  const week = logWeek && weeks.includes(logWeek) ? logWeek : weeks[0]!;
+  const rows = weekLog(all, week);
+  return `<details class="card card-pad log"${root.querySelector<HTMLDetailsElement>('.log')?.open ? ' open' : ''}><summary>Job search log for unemployment</summary>
+<p class="small">What you marked as applied, one week at a time. Check it, then copy it into your state’s form. Some states also ask who you contacted, or count other steps like job fairs.</p>
+<label class="log-week">Week <select data-log-week>${weeks.map((w) => `<option value="${w}"${w === week ? ' selected' : ''}>${weekName(w)}</option>`).join('')}</select></label>
+${rows.length ? `<ol class="log-rows">${rows.map((r) => `<li><strong>${esc(r.company)}</strong> · ${esc(r.title)}<span class="muted small">${esc(shortDay(r.day, day))} · ${esc(r.result)}${r.link ? ` · ${esc(new URL(r.link).host)}` : ''}</span></li>`).join('')}</ol><button class="btn solid sm" type="button" data-copy-log><span data-copy-label>Copy this week</span></button>` : '<p>Nothing marked as applied this week.</p>'}
+</details>`;
 }
 
 const restoreHtml = () => `<label class="btn ghost sm restore">Restore from backup<input type="file" accept="application/json,.json" data-restore hidden></label>`;
@@ -258,18 +293,40 @@ root.addEventListener('click', (e) => {
     });
     return;
   }
-  const noteId = el.dataset.follow ?? el.dataset.thanks;
+  if (el.dataset.copyLog !== undefined) {
+    const week = root.querySelector<HTMLSelectElement>('[data-log-week]')!.value;
+    return void copyFrom(el, logText(weekLog(t, week), week, myName()));
+  }
+  const noteId = el.dataset.follow ?? el.dataset.thanks ?? el.dataset.offer;
   if (noteId && t[noteId]) {
     const li = el.closest('li')!;
     const open = li.querySelector<HTMLTextAreaElement>('.follow-box textarea');
     // Pressed again: keep their edits.
     if (open) return void open.focus();
     const job = t[noteId]!;
-    const name = getResume()?.master.contact.name || getGoogle()?.name || '';
-    const thanks = el.dataset.thanks !== undefined;
-    const note = thanks ? thankYouNote(job.job, name) : followUpNote(job.job, job.day, name);
-    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${thanks ? 'thanks' : 'follow'}"><p class="small">${thanks ? 'Send it within a day of the interview. Fill in the line in [brackets], then copy.' : 'A short note can move you up the pile. Edit, then copy.'}</p><label class="sr" for="f-${esc(noteId)}">${thanks ? 'Thank-you note' : 'Follow-up note'}</label><textarea id="f-${esc(noteId)}" rows="${thanks ? 11 : 9}">${esc(note)}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
+    const kind = el.dataset.thanks !== undefined ? 'thanks' : el.dataset.offer !== undefined ? 'offer' : 'follow';
+    const { text, tip, label } = {
+      thanks: { text: () => thankYouNote(job.job, myName()), tip: 'Send it within a day of the interview. Fill in the line in [brackets], then copy.', label: 'Thank-you note' },
+      follow: { text: () => followUpNote(job.job, job.day, myName()), tip: 'A short note can move you up the pile. Edit, then copy.', label: 'Follow-up note' },
+      offer: { text: () => offerNote('time', job.job, myName()), tip: 'Fill in the parts in [brackets], then copy.', label: 'Reply to the offer' },
+    }[kind];
+    const choose = kind === 'offer' ? `<div class="lengths" role="group" aria-label="What to say">${Object.entries(OFFER_REPLIES).map(([k, v], i) => `<button class="chip" type="button" data-offer-say="${k}" aria-pressed="${i === 0}">${v}</button>`).join('')}</div>` : '';
+    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${kind}"><p class="small">${tip}</p>${choose}<label class="sr" for="f-${esc(noteId)}">${label}</label><textarea id="f-${esc(noteId)}" rows="${kind === 'follow' ? 9 : 12}">${esc(text())}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
     li.querySelector<HTMLTextAreaElement>('.follow-box textarea')!.focus();
+  }
+  const saying = el.dataset.offerSay as OfferReply | undefined;
+  if (saying) {
+    const box = el.closest<HTMLElement>('.follow-box')!;
+    const job = t[box.dataset.job!];
+    const pressed = box.querySelector<HTMLElement>('[data-offer-say][aria-pressed="true"]')!;
+    if (!job || pressed === el) return;
+    const text = box.querySelector('textarea')!;
+    // What they typed for one answer is there again when they come back to it.
+    pressed.dataset.draft = text.value;
+    text.value = el.dataset.draft ?? offerNote(saying, job.job, myName());
+    pressed.setAttribute('aria-pressed', 'false');
+    el.setAttribute('aria-pressed', 'true');
+    return;
   }
   if (el.dataset.copyFollow !== undefined) {
     const box = el.closest('.follow-box')!;
@@ -365,6 +422,19 @@ root.addEventListener('input', (e) => {
 root.addEventListener('change', async (e) => {
   const el = e.target as HTMLInputElement | HTMLTextAreaElement;
   const t = getTracked();
+  if (el.dataset.logWeek !== undefined) {
+    logWeek = el.value;
+    render();
+    root.querySelector<HTMLElement>('[data-log-week]')?.focus({ preventScroll: true });
+    return;
+  }
+  if (el.dataset.goal !== undefined) {
+    const n = Math.min(MAX_GOAL, Math.max(0, Math.round(Number(el.value) || 0)));
+    if (!setGoal(n)) moved.textContent = 'This browser isn’t letting the site save that goal.';
+    render();
+    root.querySelector<HTMLElement>('.goal summary')?.focus({ preventScroll: true });
+    return;
+  }
   const notesId = el.dataset.notes;
   const nextId = el.dataset.next;
   // Undo would put back the job as it was before this edit, so it goes away once they change the job again.
