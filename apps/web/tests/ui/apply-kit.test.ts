@@ -96,7 +96,7 @@ describe('quick apply filter', () => {
   it('narrows the list, shows in the link and comes off again', async () => {
     const { page, clean } = await open(browser);
     await listReady(page);
-    await page.click('[data-quick=quick]');
+    await page.click('input[name=quick]');
     expect(page.url()).toContain('quick=1');
     expect(await page.locator('input[name=quick]').isChecked()).toBe(true);
     await page.locator('#chips .chip', { hasText: 'Quick apply' }).click();

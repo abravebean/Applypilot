@@ -173,7 +173,7 @@ describe('every page', () => {
   });
 
   it('on a phone, the main menu fits on screen at the top, the job fit report as a plain link', async () => {
-    const { page, clean } = await open(browser, '/', 'phone');
+    const { page, clean } = await open(browser, '/?q=nurse', 'phone', { openFilters: false });
     await listReady(page);
     const width = 360; // a small Android phone
     await page.setViewportSize({ width, height: 844 });
@@ -185,32 +185,14 @@ describe('every page', () => {
     }
     const lab = page.locator('header.top nav a.nav-lab');
     expect(await lab.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
-    // Search, then quick filters in one row to swipe, and the first job is still on the first screen.
-    const tops = await page.locator('.qchip').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(tops.length).toBeGreaterThan(3); // five on purpose: the others are in the filter panel
+    // Search, then filters in one row to swipe, and the first job is still on the first screen.
+    const tops = await page.locator('.fbtn > summary').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThan(3);
     expect(new Set(tops).size).toBe(1);
     expect(await overflowsX(page)).toBe(false);
     expect((await page.locator('.row-link').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
     await lab.click();
     await page.waitForURL(/\/lab\//);
-    await clean();
-  });
-
-  it('on a phone, filters fold behind a button that opens and closes them', async () => {
-    const { page, clean } = await open(browser, '/', 'phone');
-    await listReady(page);
-    const toggle = page.locator('#toggle-filters');
-    expect(await toggle.isVisible()).toBe(true);
-    expect(await page.locator('#filters').isVisible()).toBe(false);
-    await toggle.click();
-    expect(await toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(await page.locator('#filters').isVisible()).toBe(true);
-    await page.locator('input[name="workplace"][value="remote"]').check();
-    expect(await listReady(page)).toBeGreaterThan(0);
-    // The sheet covers the list; "Show jobs" closes it.
-    await page.click('#filters-done');
-    expect(await page.locator('#filters').isVisible()).toBe(false);
-    expect(await toggle.getAttribute('aria-expanded')).toBe('false');
     await clean();
   });
 

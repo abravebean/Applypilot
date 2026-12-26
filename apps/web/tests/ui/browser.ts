@@ -86,9 +86,23 @@ export async function open(browser: Browser, path = '/', size: keyof typeof VIEW
   });
   page.on('request', (r) => requests.push(r.url()));
   if (!opts.manualDialogs) page.on('dialog', (d) => void d.accept());
-  // The home page starts with the search box alone, and most filter groups folded: tests that use the filters bring them
-  // all out first, as a person would with the Filters button.
-  if (opts.openFilters !== false) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.body.classList.remove('simple'); for (const d of document.querySelectorAll('details.fgroup')) (d as HTMLDetailsElement).open = true; }));
+  // The home page starts with the search box alone, and each filter is a menu that opens one at a time. Tests that only need
+  // to reach a box get every menu open and laid out on the page; how the menus themselves work is in ui/filter-row.
+  if (opts.openFilters !== false)
+    await page.addInitScript(() =>
+      document.addEventListener('DOMContentLoaded', () => {
+        document.body.classList.remove('simple');
+        const all = document.querySelectorAll<HTMLDetailsElement>('details.fgroup');
+        const style = document.createElement('style');
+        style.textContent = '.filters { flex-wrap: wrap !important; overflow: visible !important; margin: 12px 0 0 !important; } .fbtn { flex: 0 1 auto !important; max-width: 100%; } .fmenu { position: static !important; max-height: none !important; } .fshade { display: none !important; }';
+        document.head.append(style);
+        for (const d of all) {
+          d.open = true;
+          // The page closes menus on a press elsewhere, which would move everything below them mid-click.
+          if (d.matches('.fbtn')) Object.defineProperty(d, 'open', { get: () => true, set: () => {} });
+        }
+      }),
+    );
   if (path) await page.goto(base() + path);
   return {
     page,

@@ -111,7 +111,7 @@ describe('a phone that saves data', () => {
     const full = await open(browser, '/');
     const all = await listReady(full.page);
     expect(older(full.requests)).toBe(1);
-    await full.page.click('[data-quick=remote]');
+    await full.page.click('input[name=workplace][value=remote]');
     const remote = await count(full.page);
     await full.clean();
 
@@ -122,7 +122,7 @@ describe('a phone that saves data', () => {
     expect(newest).toBeLessThan(all);
     expect(older(requests)).toBe(0);
     expect(await page.locator('#count').textContent()).toContain('newest only');
-    await page.click('[data-quick=remote]');
+    await page.click('input[name=workplace][value=remote]');
     // The same answer a full list gives, once the older jobs are in.
     await expect.poll(() => count(page)).toBe(remote);
     await expect.poll(() => page.locator('#count').textContent()).not.toMatch(/newest|loading/);
