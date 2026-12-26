@@ -42,6 +42,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |
 | BUG-30 | High | Runner records an application as sent when the site refused it as spam | CONFIRMED | fixed | #372 |
 | BUG-31 | High | Runner presses submit while the form is still saving an answer | CONFIRMED | fixed | #376 |
+| BUG-32 | High | A job whose place is "( )" stops the site's build | CONFIRMED | fixed | #379 |
 
 ## High
 
@@ -99,6 +100,13 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Reproduce:** submit the mock form `saves-as-you-type.html` with a server that takes 1.5 s to save. Outcome: `unconfirmed`.
 - **Root cause:** nothing waited for the page's own requests between filling and pressing, and leaving the last box starts one more save.
 - **Fix:** `saves.ts` leaves the last box, waits until nothing was being sent for a second (20 seconds at most), then presses once. Still saving then: not pressed, back to the person.
+
+### BUG-32. A job whose place is "( )" stops the site's build
+- **Where:** `apps/web/src/place-words.ts` (`onePlace`)
+- **Breaks:** one such job on any board, and no new site is published until it goes. Found on a "Location: ( )" line inside a posting, in the `said-and-shown` check; no board has listed one yet.
+- **Reproduce:** `placesIn('( )')`. TypeError: Cannot read properties of undefined.
+- **Root cause:** the place's parts were read without asking whether any were left.
+- **Fix:** nothing left names no place. 2.4 million made-up places run through every place reader: none stops.
 
 ### BUG-30. Runner records an application as sent when the site refused it as spam
 - **Where:** `apps/runner/src/engine.ts` (`watchAfterSubmit`)

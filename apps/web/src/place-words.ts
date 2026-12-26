@@ -228,6 +228,8 @@ function onePlace(raw: string): string {
   if (town && CODE_OF.has(spelledOut!.toLowerCase()) && known(town, stateOf(spelledOut!)!)) text = `${town}, ${stateOf(spelledOut!)}`;
   text = text.replace(/^(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,3}),? ([A-Z]{2})$/u, (all, name: string, code: string) => (code in STATE_NAMES && known(name, code) ? `${name}, ${code}` : all));
   let parts = text.split(/,(?![^(]*\))/).map((p) => p.trim()).filter(Boolean);
+  // "( )", ",": nothing is left of it.
+  if (!parts.length) return '';
   // A street address keeps its ZIP.
   const street = /\d/.test(parts[0]!.replace(/^0+$/, ''));
   const saysUs = parts.some((p) => COUNTRY.test(p));
@@ -350,7 +352,7 @@ const READ = new Map<string, string[]>();
 export function placesIn(raw: string): string[] {
   let found = READ.get(raw);
   if (!found) {
-    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(cleanLocation(p))).filter((p) => p && !A_SENTENCE.test(p));
+    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(cleanLocation(p))).filter((p) => /[\p{L}\p{N}]/u.test(p) && !A_SENTENCE.test(p));
     const towns = pieces.filter((p) => !NO_TOWN.test(p) && p !== 'United States');
     const kept = towns.length ? towns : pieces.length > 1 && pieces.includes('United States') ? ['United States'] : pieces;
     // "Chicago", "Los Angeles, United States": a city that needs no more said gets its state. In a list of states, New York is one.
