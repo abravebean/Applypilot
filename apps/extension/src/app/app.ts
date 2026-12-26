@@ -2,6 +2,8 @@ import { redated } from '@applypilot/core/onboard/dates.ts';
 import { cityList, LANGUAGE_LEVELS, type LanguageLevel } from '@applypilot/core/onboard/setup.ts';
 import { keepable, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { educationFrom } from '@applypilot/core/onboard/education.ts';
+import { stateCode } from '@applypilot/core/config/states.ts';
+import { namePartsOf } from '@applypilot/core/onboard/name-parts.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
@@ -232,10 +234,12 @@ async function readResume(form: HTMLFormElement) {
     draft = parseResume(await resumeFileLines(file));
   } else draft = parseResume(textLines(text));
   wiz.file = file ?? null;
-  const [firstName = '', ...rest] = draft.name.replace(/^Dr\.? (?=\S+ \S)/, '').split(/\s+/);
-  const [city = '', state = ''] = draft.location.split(/,\s*/);
+  const { first: firstName, middle, last } = namePartsOf(draft.name);
+  const lastName = [middle, last].filter(Boolean).join(' ');
+  const [city = '', region = ''] = draft.location.split(/,\s*/);
+  const state = stateCode(region) || (/^[A-Z]{2}$/.test(region) ? region : '');
   const titles = [...new Set(draft.master.experience.map((e) => e.title).filter(Boolean))].slice(0, 3);
-  wiz.draft = { ...draft, suggest: { firstName, lastName: rest.join(' '), city, state, titles } };
+  wiz.draft = { ...draft, suggest: { firstName, lastName, city, state, titles } };
   // A new resume keeps the answers they gave before.
   const had = await getSetup(kv);
   wiz.v = had ? answersFrom(had) : {};
