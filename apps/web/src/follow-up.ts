@@ -83,6 +83,24 @@ export function followUpNote(job: { title: string; company: string }, appliedDay
 
 const signed = (name: string) => name.trim() || '[Your name]';
 
+/** Answering "we would like to interview you": yes, times that work, and what helps them prepare. */
+export function inviteReply(job: { title: string; company: string }, name: string): string {
+  return [
+    `Subject: Re: ${job.title} interview`,
+    '',
+    'Hello,',
+    '',
+    `Thank you for the invitation. I would be glad to talk about the ${job.title} position at ${job.company}.`,
+    '',
+    'I am free at these times: [two or three days and times, with your time zone].',
+    '',
+    'Could you tell me who I will be meeting with, and how long to plan for?',
+    '',
+    'Thank you,',
+    signed(name),
+  ].join('\n');
+}
+
 /** After an interview: thanks, the job, and a prompt for the one detail only they know. */
 export function thankYouNote(job: { title: string; company: string }, name: string): string {
   return [
