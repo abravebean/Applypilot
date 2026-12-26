@@ -165,6 +165,7 @@ describe('kinds of testing in a list', () => {
     ['the opposite', 'Non-functional testing', 'functional testing'],
     ['a new hire’s drug test', 'Pass a security background and drug test. Security, drug testing', 'security testing'],
     ['muscles', 'Manual muscle testing and gait training', 'manual testing'],
+    ['rigor, not tests', 'Without compromising code quality, security, compliance, or testing rigor', 'security testing'],
   ])('not %s', (_what, text, skill) => {
     expect(found(text)).not.toContain(skill);
   });
