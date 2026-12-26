@@ -1208,6 +1208,9 @@ const SITE_FAILURES = 3;
 const SITE_EMPTY = 200;
 /** A sitemap can keep a job after it is filled, so a page is opened again this many days after it was last read. */
 const SITE_REREAD_DAYS = 14;
+const ENDS_IN_CODE = /, [A-Z]{2}$/;
+/** Pages read before this day may hold a country's code instead of its name. */
+const CODES_WRITTEN_OUT = '2026-12-27';
 
 /**
  * An employer's own careers site (employer-sites.ts). Its sitemap says which jobs there are, and nothing but their
@@ -1237,6 +1240,10 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
   const again: string[] = [];
   const oldest = new Date(now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const reread = new Date(now.getTime() - SITE_REREAD_DAYS * 86_400_000).toISOString().slice(0, 10);
+  // On a site that writes out "United States", a place that ends in a code is abroad, read before codes were written
+  // out: "Barcelona, CT, ES" stood in Connecticut and "Pune, IN" in Indiana. Those pages are read again now.
+  const saidBefore = [...jobs.keys()].flatMap((id) => saved?.(id)?.locations ?? []);
+  const writesCountry = saidBefore.filter((l) => l.endsWith(', United States')).length > saidBefore.filter((l) => ENDS_IN_CODE.test(l)).length;
   for (const [id, url] of jobs) {
     const old = saved?.(id);
     if (!old?.pageRead) {
@@ -1246,7 +1253,8 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
     postings.push({ sourceJobId: id, title: old.title, locations: old.locations, description: '', url, postedAt: old.postedAt, company: old.company, listOnly: true, ...(old.workType ? { workType: old.workType } : {}) });
     if ((old.postedAt ?? today) < oldest) continue;
     if (old.country !== 'intl') listed++;
-    if (old.pageRead < reread) again.push(id);
+    if (writesCountry && old.pageRead < CODES_WRITTEN_OUT && old.locations.some((l) => ENDS_IN_CODE.test(l))) again.unshift(id);
+    else if (old.pageRead < reread) again.push(id);
   }
   // Of a big employer's jobs only so many are listed: the same steady pick each day, spread over all its places.
   if (from.most !== undefined) {

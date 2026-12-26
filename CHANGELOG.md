@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Jobs abroad no longer stand in US towns**: about 400 jobs at GE Vernova, Citi, FedEx and Nike in places like Barcelona and Pune were listed under Connecticut and Indiana, because their pages were read before country codes were written out. They are read again now. Towns two letters off ("Cincinatti") are found, and an employer's name is no longer shown as its town.
 - **Employers under the name you know**: 22 employers stood under a buyer's name or a web address ("IPP Buyer Acquisition LLC", "Withclutch"); they now have the name their postings use.
 - **Federal government jobs by city**: pages such as "Federal government jobs in San Diego, CA" that search engines can find, and a tap explains words like GS, time-in-grade and Selective Service.
 - **Federal government jobs**: about 6,300 open jobs from USAJOBS, the ones anyone may apply for, with pay, grade, town and deadline. Search "federal jobs", "government jobs", "tsa" or "national park service". The button opens the official announcement.

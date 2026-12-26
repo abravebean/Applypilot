@@ -99,15 +99,27 @@ export function mended(location: string): string {
   if (right) return location.replace(said![1]!, right.slice(0, -4));
   return location.replace(/, ([A-Z])([a-z])\.?$/, (all, a: string, b: string) => (known(location.split(',')[0]!, a + b.toUpperCase()) ? `, ${a}${b.toUpperCase()}` : all));
 }
+/** "Redesign Health, NY" at Redesign Health and "Cosmic, CA" at Cosmic Robotics: the employer stands where the town belongs, so only the state is known. */
+function ownName(location: string, brand: string): boolean {
+  const letters = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const said = location.split(',')[0]!.replace(/,? (?:Inc|LLC|Corp|Co|HQ|Headquarters|Office)\.?$/i, '').trim();
+  const [place, name] = [letters(said), letters(brand.replace(/^(?:The|With) /, ''))];
+  if (place.length < 5 || !(place === name || (!/\s/.test(said) && name.startsWith(place) && /^\W/.test(brand.replace(/^(?:The|With) /, '').slice(said.length))))) return false;
+  const states = statesIn(location);
+  // "Newberry Health, SC" is in Newberry, which is read later on.
+  return states.length === 1 && location.includes(',') && !known(said, states[0]!) && !known(said.split(' ')[0]!, states[0]!) && !citiesIn(location).some((c) => known(c.slice(0, -4), states[0]!));
+}
+
 /** "Ideal Dental McDonough, Georgia, United States", "Campus Austin, TX", "Alloy New York": the employer's own name in front of the town. "Westfield Center, OH" is a town. */
 export function withoutEmployer(location: string, company: string): string {
   // "Samet Charlotte" at Samet Corporation, "Omen East - Cambridge, MA" at Omen AI
   const brand = company.replace(/,? (?:Inc|LLC|Corp|Corporation|Company|Co|Ltd|AI|Group)\.?$/i, '');
+  if (ownName(location, brand)) return inUs(statesIn(location)[0]!);
   if (brand.length < 3 || !location.startsWith(`${brand} `)) return location;
   const rest = location.slice(brand.length).replace(/^[\s:–—-]+/, '');
   if (/^(?:US )?remote\b/i.test(rest)) return rest;
   // "Strava SF, CA", "Campus NYC, NY"
-  const city = /^(SF|NYC)(?:, [A-Z]{2})?$/.exec(rest)?.[1];
+  const city = /^(SF|NYC)(?:, (?:[A-Z]{2}|California|New York))?(?:, (?:USA?|United States))?$/.exec(rest)?.[1];
   if (city) return city === 'SF' ? 'San Francisco, CA' : 'New York, NY';
   const states = statesIn(location);
   const town = rest.split(',')[0]!;

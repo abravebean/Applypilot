@@ -14,6 +14,9 @@ on:
       seed:
         description: Another number reads other jobs.
         default: '1'
+      find:
+        description: 'live-pages only: open jobs a visitor finds with this search, such as "federal jobs".'
+        default: ''
   pull_request:
     paths: ['apps/crawler/src/classify.ts', 'packages/core/src/discovery/pay.ts', 'packages/core/src/discovery/normalize.ts', 'packages/core/src/ranking/blockers.ts', 'apps/crawler/scripts/reading-report.ts', '.github/workflows/reading-report.yml']
 
@@ -55,8 +58,8 @@ jobs:
         run: node --max-old-space-size=6144 apps/web/scripts/text-room.ts --state .crawl-state
       - name: Live pages
         if: inputs.check == 'live-pages'
-        env: { SEED: '${{ inputs.seed }}' }
-        run: node apps/web/scripts/live-pages.ts --seed "$SEED"
+        env: { SEED: '${{ inputs.seed }}', FIND: '${{ inputs.find }}' }
+        run: node apps/web/scripts/live-pages.ts --seed "$SEED" --find "$FIND"
       - name: Title and shown
         if: inputs.check == 'title-and-shown'
         env: { SEED: '${{ inputs.seed }}' }

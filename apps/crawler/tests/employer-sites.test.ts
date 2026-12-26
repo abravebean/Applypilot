@@ -116,6 +116,19 @@ describe('employers’ own careers sites', () => {
     expect(jobs()).toEqual([]);
   });
 
+  it('a place abroad saved with its country as a code is read again at once', async () => {
+    const abroad = page({ jobLocation: [{ address: { addressLocality: 'Barcelona', addressRegion: 'CT', addressCountry: 'ES' } }] });
+    const pages = { 1: page(), 2: abroad, 3: page() };
+    const saved = new Map<string, BoardState>();
+    await run(careers(pages), saved);
+    const jobs = () => saved.get(`site:${HOST}`)!.jobs;
+    Object.assign(jobs().find((j) => j.locations[0]!.startsWith('Barcelona'))!, { locations: ['Barcelona, CT, ES'], country: 'us', states: ['CT'] });
+    const next = careers(pages);
+    await run(next, saved, new Date('2026-12-27T12:00:00Z'));
+    expect(next.asked.filter((u) => u.startsWith(address(1).slice(0, -1)))).toEqual([address(2)]);
+    expect(jobs().find((j) => j.locations[0]!.startsWith('Barcelona'))).toMatchObject({ locations: ['Barcelona, CT, Spain'], country: 'intl' });
+  });
+
   it('reads a large site in turns and keeps every turn', async () => {
     const saved = new Map<string, BoardState>();
     const s = careers(Object.fromEntries(Array.from({ length: 650 }, (_, i) => [i + 1, page()])));

@@ -94,6 +94,20 @@ function oneOff(a: string, b: string): 'spelled' | 'other' | null {
   if (a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))) return 'other';
   return null;
 }
+/** At most two letters off, as in "Cincinatti" and "Pheonxix". */
+function twoOff(a: string, b: string): boolean {
+  let [before, row] = [[] as number[], Array.from({ length: b.length + 1 }, (_, j) => j)];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1] ? 0 : 1;
+      next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + same);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j]!, before[j - 2]! + 1);
+    }
+    [before, row] = [row, next];
+  }
+  return row[b.length]! <= 2;
+}
 const TOWNS_OF = new Map<string, string[]>();
 const ALL_TOWNS = new Set<string>();
 for (const place of CITIES.keys()) {
@@ -101,7 +115,7 @@ for (const place of CITIES.keys()) {
   TOWNS_OF.set(state, [...(TOWNS_OF.get(state) ?? []), name]);
   ALL_TOWNS.add(name);
 }
-/** "Charlottee, NC" and "Pheonix, AZ": the one town of that state a letter away, unless the name is a town's somewhere else and only one letter differs. */
+/** "Charlottee, NC" and "Pheonix, AZ": the one town of that state a letter away, unless the name is a town's somewhere else and only one letter differs. A long name may be two off: "Cincinatti". */
 export const respelled = memoOf((place: string): string | undefined => {
   const [, town, state] = /^(.+), ([A-Z]{2})$/.exec(place) ?? [];
   const key = town && cityKey(town);
@@ -109,6 +123,11 @@ export const respelled = memoOf((place: string): string | undefined => {
   const near = (TOWNS_OF.get(state) ?? []).filter((t) => t[0] === key[0] && Math.abs(t.length - key.length) < 2 && !MORE.has(`${t}, ${state}`)).flatMap((t) => { const how = oneOff(key, t); return how ? [[t, how] as const] : []; });
   // "de witt" and "dewitt" are one town in two spacings: the spaced one comes first in the list.
   const names = near.filter((n, i) => near.findIndex((o) => o[0].replace(/ /g, '') === n[0].replace(/ /g, '')) === i);
+  // Two letters off only in a long name that is no town's anywhere and ends as the town does: Quintana, TX is not Quinlan.
+  if (!near.length && key.length > 7 && !/\s/.test(key) && !ALL_TOWNS.has(key)) {
+    const far = (TOWNS_OF.get(state) ?? []).filter((t) => t[0] === key[0] && t.length > 6 && t.slice(-2) === key.slice(-2) && Math.abs(t.length - key.length) < 3 && !MORE.has(`${t}, ${state}`) && twoOff(key, t));
+    return far.length === 1 ? spelled(far[0]!, state) : undefined;
+  }
   if (names.length !== 1 || (names[0]![1] === 'other' && ALL_TOWNS.has(key))) return undefined;
   return spelled(names[0]![0], state).replace(/ (Of|On|The|Du|Upon) /g, (w) => w.toLowerCase());
 });
