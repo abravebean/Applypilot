@@ -43,6 +43,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-30 | High | Runner records an application as sent when the site refused it as spam | CONFIRMED | fixed | #372 |
 | BUG-31 | High | Runner presses submit while the form is still saving an answer | CONFIRMED | fixed | #376 |
 | BUG-32 | High | A job whose place is "( )" stops the site's build | CONFIRMED | fixed | #379 |
+| BUG-33 | High | "Are you ineligible to work in the US?" gets the Yes of "eligible" | CONFIRMED | fixed | #380 |
 
 ## High
 
@@ -100,6 +101,13 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Reproduce:** submit the mock form `saves-as-you-type.html` with a server that takes 1.5 s to save. Outcome: `unconfirmed`.
 - **Root cause:** nothing waited for the page's own requests between filling and pressing, and leaving the last box starts one more save.
 - **Fix:** `saves.ts` leaves the last box, waits until nothing was being sent for a second (20 seconds at most), then presses once. Still saving then: not pressed, back to the person.
+
+### BUG-33. "Are you ineligible to work in the US?" gets the Yes of "eligible"
+- **Where:** `packages/core/src/apply/questions.ts` (`answerField`)
+- **Breaks:** a question turned around got the answer to the plain one, which can end an application. "Would you accept the job without visa sponsorship?" got No, "Would you refuse to relocate?" got Yes, "opt out of texts" was ticked, and "Name a book you like" got the person's own name.
+- **Reproduce:** any of them, with authorized to work and no sponsorship needed.
+- **Root cause:** the rules look for a question's usual words and only knew "not" and "never" as words that turn it around.
+- **Fix:** `TURNED_AROUND` is read in the question's own sentence and leaves it for the person; a yes-or-no question about an email, phone, name or salary no longer gets the detail itself. 180 oddly worded questions were tried.
 
 ### BUG-32. A job whose place is "( )" stops the site's build
 - **Where:** `apps/web/src/place-words.ts` (`onePlace`)

@@ -816,11 +816,11 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   text_messages: /\b(experience|device|capable|able to receive|campaigns?)\b/i,
   first_name: new RegExp(`${NOT_THEIR_NAME.source}|\\b(alternat\\w*|other than|different)\\b`, 'i'),
   last_name: new RegExp(`${NOT_THEIR_NAME.source}|\\balternat\\w*|\\bother than\\b`, 'i'),
-  full_name: new RegExp(`${NOT_THEIR_NAME.source}|\\bif\\b.*\\bdiffer(s|ent)?\\b|\\bdesignee\\b`, 'i'),
+  full_name: new RegExp(`${NOT_THEIR_NAME.source}|\\bif\\b.*\\bdiffer(s|ent)?\\b|\\bdesignee\\b|^\\W*(please |can you |could you )*name (an?|one|two|three|four|five|\\d+|some|any|each|all|the|your (favou?rite|top|last|best|biggest))\\b|\\bname mean\\b`, 'i'),
   // "How did you find the cause of the bug?", "If Employee Referral was selected, type their name".
   how_did_you_hear: /\bfind (the|this|our) (?!(\w+ ){0,3}(jobs?|roles?|positions?|openings?|opportunit(y|ies)|postings?|listings?|vacanc(y|ies)|ads?|company|(web)?site|page)\b)|\breferring employee|\bname of the (employee|person)\b.*\brefer/i,
-  location: /\b(able|willing|open) to\b|\brelocat|\bcommut/i,
-  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bwork e-?mail|\\bemployee(['’]?s)? e-?mail|\\b(their|his|her) e-?mail|\\bwhat was\\b`, 'i'),
+  location: /\blike (most|best)\b|\b(able|willing|open) to\b|\brelocat|\bcommut/i,
+  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bwork e-?mail|\\bemployee(['’]?s)? e-?mail|\\bemail (client|program|app|provider)\\b|\\bcheck your e-?mail|\\b(their|his|her) e-?mail|\\bwhat was\\b`, 'i'),
   phone: new RegExp(`${NOT_THEIR_NUMBER.source}|\\bemployee(['’]?s)? (tele|cell |mobile )?phone|\\b(their|his|her) (tele|cell |mobile )?phone`, 'i'),
   phone_and_email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bemployee(['’]?s)?\\b|\\b(their|his|her)\\b|\\bwork (e-?mail|phone)`, 'i'),
   linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter)\\b`, 'i'),
@@ -842,12 +842,12 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   background_check: /\bconcerns?\b|\bobject(ion)?s?\b|convict|felon|misdemeanor|\bpl(ed|ead)\b|\bfail|\brefus|\b(come|show) up\b|\bappear\b|\breveal|\banything\b|\bhave you (ever )?(been|had)\b/i,
   drug_screen: /\bconcerns?\b|\bobject(ion)?s?\b|\bfail|\brefus|\bpositive\b|\bever\b/i,
   // Nearly everyone has signed a confidentiality agreement, so a No to "any" says too much, unless it asks about one that gets in the way.
-  non_compete: /^(?!.*\b(prevent|restrict|limit|prohibit|interfere|conflict|affect|impact|preclude)).*(\bnon-?disclosure|\bnda\b|\bconfidentiality|\bany other\b.*\bagreement)|\b(willing|comfortable|agree to|sign|free (of|from)|not (bound|subject|under))\b/i,
+  non_compete: /\b(have no|lack)\b|^(?!.*\b(prevent|restrict|limit|prohibit|interfere|conflict|affect|impact|preclude)).*(\bnon-?disclosure|\bnda\b|\bconfidentiality|\bany other\b.*\bagreement)|\b(willing|comfortable|agree to|sign|free (of|from)|not (bound|subject|under))\b/i,
   drivers_license: /\b(commercial|cdl|class [a-c]|suspend\w*|revok\w*|expired|ever|clean|good standing|record|insur\w*|transportation|vehicle|car|endorsements?)\b/i,
   security_clearance: /\b(inactive|expired|lapsed|require|ever|previous\w*|past)\b/i,
   travel: /\bhow (many|much|often)\b|^are there\b|^(what|which|how)\b|\b([5-9]\d|100) ?(%|percent)|\binternational|\boverseas|\babroad/i,
   // Setup asks about relatives at the company: not friends, people they know, or family in government.
-  relative_at_company: /\bfriends?\b|\bacquaintances?\b|\bknow (of )?(any|some)(one|body)?\b|\bclose(st)? (personal |business )*relationships?\b|\bgovernment (employee|official|agency)|^(are|have|were) you,? or\b|^have you or\b|\bwork(s|ing)? in (?!(our|this|the) )/i,
+  relative_at_company: /\bfriends?\b|\bacquaintances?\b|\bknow (of )?(any|some)(one|body)?\b|\bclose(st)? (personal |business )*relationships?\b|\bcompetitors?\b|\bgovernment (employee|official|agency)|^(are|have|were) you,? or\b|^have you or\b|\bwork(s|ing)? in (?!(our|this|the) )/i,
   essential_duties: /(?<!with (or|and) |with, or |with\/)\bwithout (any |a )?(reasonable )?accommodat|\b(lift|pounds|lbs|climb|describe|if not?)\b/i,
   preferred_name: /\b(maiden|alias(es)?|other names?)\b/i,
   address: /\((state|province|country|zip|postal)\b|\be-?mail\b/i,
@@ -855,17 +855,34 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   // About this company, not an employer of some kind, and not about someone they know there.
   previously_employed: /^if\b.*\bwhich\b|\b(for|at|by|with) (a|an|another)\b|\brefer\w*|\brelat(ed to|ives?|ionship)\b|\b(family member|friends?|spouse|known?|applied|experience|fortune \d+|incumbent|agency|agencies)\b|\bbig (4|four)\b|\bmay we\b|\bcontact\b|\bdid you\b|\b(competitors?|government|federal|start-?up)\b/i,
   previously_applied: /\bapplied\b(?!\s*\??$)(?! (to|at|with|here|before|in the past|previously|(or|and) (interviewed|worked)|for (\w+ ){0,3}(jobs?|positions?|roles?|employment|openings?|opportunit\w*|internships?|work))\b)/i,
-  salary: /\bworkers'? comp|\b(comfortable|align|agree|acceptable)\b|\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
+  salary: /\b(last year|lowest|refuse|did you (make|earn))\b|\bworkers'? comp|\b(comfortable|align|agree|acceptable)\b|\bexperience (with|in)\b|\btools?\b|\banalysis\b|\badministration\b|\b(gbp|eur|cad|aud|inr)\b|[£€₹]/i,
   start_date: /\blicens\w*|\b(18|eighteen)\b|\bend date\b|\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\b(shifts?|weekends?|evenings?|nights?|overtime|holidays?|hours|schedule|travel)\b|\bschool\b|\bdegree\b/i,
 };
 
 /** "I have never been employed by…", "I do not require…": the usual answer would say the opposite. Only about the person ("we do not sponsor" is fine). */
 const NEGATED =
   /\bnever\b|\bi (am|do|have|will|would|can) ?not\b|\b(are|do|have|will|would|can) you not\b|\bi (don|won|can|haven|wouldn)['’]t\b|\b(aren|don|won|haven|can|couldn|wouldn)['’]t you\b/i;
+/**
+ * Words that turn a question around: "Are you ineligible to work…?", "Would you refuse to relocate?", "Is travel a problem?",
+ * "opt out of texts". Read in the question alone, not in the employer's notes around it.
+ */
+const TURNED_AROUND =
+  /\b(ineligible|unauthori[sz]ed|unwilling|unable|illegal(ly)?|oppos(e|ed|ing)|refus(e|es|ing|al)|declin(e|es|ing)|revok(e|es|ing)|withdraw(ing)?|lack(s|ing)?|den(y|ied)|barred|prohibited|no longer|lost|dismissed|opt(ing)?[- ]out|prefer not|not wish|not want|not active|have no)\b|\bobject to\b|\b(an?|any) (problem|issue|obstacle|barrier)s?\b|\bbe difficult\b|\bdifficulty\b|\bdeal-?breaker|\bare you without\b|\blimited( in any way)?\s*\?/i;
+/** The sentences that ask; the whole label when none ends in a question mark. */
+const asking = (label: string): string => (label.replace(/\b(?:[a-z]\.){2,}/gi, (m) => m.replaceAll('.', '')).match(/[^.?!]*\?/g) ?? [label]).join(' ');
+/** "Would you accept the job without visa sponsorship?", "If we cannot sponsor a visa, would you still be interested?": a Yes means they need none. */
+const FINE_WITHOUT_SPONSOR = /^(?=.*\bsponsor)(?=.*\b(accept|take|comfortable|okay|ok|interested|withdraw|keep|proceed|continue|consider)\b)(?=.*\b(without|no|not|cannot|can['’]t|lack)\b)(?!.*\b(require|need)\b)/i;
+/** "Do you require us to sponsor a visa, or are you a US citizen?" can't be answered with one Yes. */
+const TWO_AT_ONCE = /\bsponsor\w*\b[^?]*\bor (are|do|can|have) you\b[^?]{0,40}\b(citizen|green card|permanent resident|authori[sz]ed|eligible)/i;
+/** "Do you have an email address?", "Can we text your phone?": a yes or no, not the address or the number itself. */
+const ASKS_YES_OR_NO = /^\W*(is|are|was|were|do|does|did|has|have|can|could|may|will|would|should) (you|your|we|i|this|it|there)\b(?!.*\b(provide|share|list|enter|tell|give|state|specify|include|confirm|add|have your|what|which|if (so|yes))\b)/i;
+const OWN_WORDS = new Set(['email', 'phone', 'phone_and_email', 'full_name', 'first_name', 'last_name', 'salary']);
 const YES_NO_RULES = new Set([
   'plan_remote', 'work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'over_18', 'background_check', 'drug_screen', 'non_compete',
   'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied', 'over_18_and_authorized', 'referred', 'has_degree', 'essential_duties', 'transportation',
 ]);
+// "Are you prohibited from working here by an agreement?" is what the non-compete answer is about.
+const TURNABLE = new Set([...[...YES_NO_RULES].filter((k) => k !== 'non_compete'), 'consent', 'text_messages', 'marketing_opt_in', 'start_date']);
 
 /**
  * Setup asks these about the US ("authorized to work in the US", a salary in dollars). On a job in Toronto,
@@ -955,6 +972,10 @@ function saysTheyLiveThere(label: string, answer: Answer, ctx: AnswerContext): b
 export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const label = plainLabel(asked.label);
   const field = { ...asked, label };
+  if (TWO_AT_ONCE.test(label)) {
+    const reason = 'asks two things at once';
+    return field.required ? { kind: 'unknown', reason, key: 'sponsorship' } : { kind: 'skip', reason, key: 'sponsorship' };
+  }
   const status = usStatusAnswer(field, answersOf(ctx.config).work_authorization?.us_status);
   if (status) return status;
   const clearance = noClearanceAnswer(field, answersOf(ctx.config).legal?.active_security_clearance);
@@ -972,7 +993,9 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
       ? { kind: 'unknown', reason: 'question not covered by answers.yaml' }
       : { kind: 'skip', reason: 'optional, not covered by answers.yaml' };
   }
-  if (ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label))) {
+  const reversed = TURNABLE.has(rule.key) && (TURNED_AROUND.test(asking(label)) || (rule.key === 'sponsorship' && FINE_WITHOUT_SPONSOR.test(asking(label))));
+  const yesOrNo = OWN_WORDS.has(rule.key) && ASKS_YES_OR_NO.test(label);
+  if (ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label)) || reversed || yesOrNo) {
     const reason = 'uses familiar words but asks something else';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
