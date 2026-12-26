@@ -54,6 +54,7 @@ export const tooPrivate = (label: string, value: string): boolean => NEVER.test(
 
 export function canRemember(field: FormField): boolean {
   return (
+    !field.splitPart &&
     ['text', 'textarea', 'number', 'tel', 'url', 'select', 'radio'].includes(field.type) &&
     field.label.length <= MAX_QUESTION &&
     questionKey(field.label).split(' ').length >= 2 &&

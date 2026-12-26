@@ -1,5 +1,6 @@
 import { addressAnswer as addressInOtherWords, namedParts } from './address.ts';
 import { noClearanceAnswer } from './clearance.ts';
+import { partAnswer, type SplitPart } from './split-boxes.ts';
 import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
 import type { SourceName } from '../discovery/types.ts';
@@ -23,6 +24,11 @@ export interface FormField {
   combobox?: boolean;
   /** Several checkboxes answering one question ("select all that apply"): answered with one of `options`. */
   group?: boolean;
+  /** The heading of the few boxes this one belongs with, and how much fits in it: only for a small box (form-scan.ts). */
+  section?: string;
+  maxLength?: number;
+  /** One of three boxes for one start date or phone number (split-boxes.ts). */
+  splitPart?: SplitPart;
 }
 
 /** Fields answered by picking one of their options: selects, radios, and checkbox groups. */
@@ -987,6 +993,10 @@ function saysTheyLiveThere(label: string, answer: Answer, ctx: AnswerContext): b
 }
 
 export function answerField(asked: FormField, ctx: AnswerContext): Answer {
+  if (asked.splitPart) {
+    const weeks = answersOf(ctx.config).availability?.notice_period_weeks;
+    return partAnswer({ ...asked, splitPart: asked.splitPart }, ctx.config.profile.contact.phone, weeks === undefined ? null : firstDay(weeks, ctx.now ?? new Date()));
+  }
   const label = plainLabel(asked.label);
   const field = { ...asked, label };
   if (TWO_AT_ONCE.test(label)) {

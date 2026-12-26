@@ -2,7 +2,8 @@ import { canRemember, correctedAnswer, learnsCorrection, questionKey, remembered
 import { storyChoices, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
-import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm as readForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { markSplit } from '@applypilot/core/apply/split-boxes.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
 import { aboutSomeoneElse, ENTRY, fillSections, planSections } from './sections.ts';
 import { allMarks, clearMarks, mark, type State } from './marks.ts';
@@ -82,6 +83,9 @@ export interface FillReport {
   /** The page as it was filled, to notice when the next one comes. */
   step: Step;
 }
+
+/** The page's questions, with one answer asked for in several boxes told as such. */
+const scanForm = () => markSplit(readForm());
 
 /** The fields of the page's application: the form with the most of them. Fields outside any form count as one form. */
 export function applicationFields(laterPage = false): ScannedField[] {
