@@ -259,6 +259,7 @@ describe('postings that say a job is not remote', () => {
     ['Please note: this is not a hybrid or remote role.', 'onsite'],
     ['Remote work is not available for this job.', 'onsite'],
     ['This is a non-remote role.', 'onsite'],
+    ['Virtual: This is not a virtual/remote position.', 'onsite'],
     ['This is a remote role. Travel is not required.', 'remote'],
     ['This is not a remote role; it is a hybrid position.', 'hybrid'],
     ['No experience needed. This is a remote role.', 'remote'],

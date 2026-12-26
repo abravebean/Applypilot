@@ -113,6 +113,8 @@ describe('a posting is read as a whole', () => {
     ['a big day out', 'We connect to provide an EPIC experience', 'epic', 'Vision benefits for full-time staff.'],
     ['a way to be', 'Flexible, agile adapter who works well with little guidance', 'agile', 'Pick orders in our warehouse.'],
     ['the driver\'s phone', 'Review routes in an Android-based application', 'android', 'Drive the afternoon route.'],
+    ['Canada’s psychologists', 'An internship accredited by APA or CPA', 'cpa', 'Staff psychologist.'],
+    ['work that counts for an airport screener', 'One year in aviation screening or as an X-ray technician', 'radiologic technologist', 'Transportation Security Officer.'],
     ['a test of the heart', 'Run a stress test on the treadmill', 'performance testing', 'Echo technologist.'],
     ['a leak of data', 'Set up data loss prevention', 'loss prevention', ''],
   ])('%s', (_what, line, skill, rest) => {

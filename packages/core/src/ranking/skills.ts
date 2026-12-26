@@ -268,6 +268,10 @@ const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   agile: { words: /^agile$/i, needs: /\b(?:scrum|sprints?|software|kanban|jira|backlogs?|product owners?|developers?|methodolog\w+|sdlc|waterfall|devops|agile (?:teams?(?! player)|delivery|frameworks?|practices|ceremon\w+)|iterative|user stories|engineering|(?:project|product) manage\w*)\b/i },
   // The phone an app for drivers runs on.
   android: { needs: /\b(?:kotlin|sdks?|java|swift|react native|flutter|react|software|developers?|qa|apps? development|release cycles|mobile (?:apps? )?(?:develop\w*|engineer\w*|test\w*))\b/i },
+  // Canada's psychologists, and a pharmacist's agreement with doctors.
+  '?cpa': { unless: /\bcanadian psychological\b|\bAPA (?:or|and|\/) ?CPA\b|\bpractice agreements?\b/i },
+  // One of three kinds of work that count for an airport screener.
+  'radiologic technologist': { words: /^x-?ray tech/i, needs: /\b(?:arrt|radiolog\w+|radiograph\w*|imaging|patients?|clinic)\b/i },
   'performance testing': { words: /^stress/i, unless: /\b(?:cardiolog\w+|cardiac|cardiovascular|echocardio\w+|treadmill)\b/i },
 };
 

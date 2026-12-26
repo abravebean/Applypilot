@@ -22,7 +22,7 @@ describe('level from the title', () => {
     // A capital I drawn as a line is no grade, and "Jr/Sr" at the end is a school.
     ['Plastic/Cosmetic Surgeon I Jacksonville, FL I Flexible Schedule', 'mid'], ['Unit Secretary I Part Time I 8am-6:30pm', 'mid'], ['Unit Secretary I - Part Time', 'entry'],
     ['School Based Counselor - Pulaski Jr/Sr', 'mid'], ['CSAS Jr./Sr. High Science Teacher', 'mid'],
-    ['Lead Product Manager', 'senior'], ['Group Product Manager', 'senior'], ['Product Manager', 'mid'], ['Medical Group Program Manager, Radiology', 'mid'],
+    ['Staff Psychologist - Interdisciplinary Program', 'mid'], ['Lead Product Manager', 'senior'], ['Group Product Manager', 'senior'], ['Product Manager', 'mid'], ['Medical Group Program Manager, Radiology', 'mid'],
     ['Patient Care Representative - Family Care Plaza 4', 'mid'], ['Guest Environment Expert - Turndown', 'mid'], ['Internship Coordinator', 'mid'],
     // People who run a program for interns or co-ops are not the interns.
     ['BSW Internship & Online Coordinator', 'mid'], ['Assistant Director, Employer Partnerships Co-op', 'lead'], ['Agriculture & Co-Op Education Director', 'lead'], ['Software Engineer Co-op', 'intern'], ['Marketing Intern', 'intern'], ['Recruiting Intern', 'intern'], ['Technical Recruiter - Interns', 'mid'],
