@@ -635,6 +635,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   ],
   admin: [
     ['it', /\bsys admin\b/i],
+    // Shipments, stock and forklifts, not office work.
+    ['operations', /\bmaterials? coordinator\b(?!.*\bmarketing\b)/i],
     ['healthcare', /\b(?:habilitation|reproductive health|shelter|shelter resident) assistant\b|^(?:per diem )?technical assistant - MRI\b|^(?:substitute )?health assistants?\b|\bathletics? trainer\b/i],
     ['trades', /^paint assistant\b/i],
     ['hospitality', /\b(?:life ?)?cafe assistant\b|\bassistant (?:dietary|culinary|beverage) manager\b|\bbeverage receiver\b|\breceiver\b.*\b(?:lounge|nightclub|new york)\b|\bdeli assistant\b/i],
@@ -843,6 +845,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', /\baccounting clerk\b|\baccounts receivable\b/i],
   ],
   education: [
+    // A gym's or a studio's classes, beside its personal trainers.
+    ['hospitality', /\b(?:yoga|pilates|zumba|barre|group (?:fitness|exercise)|(?:water|aqua|aqua ?tic) fitness|spin|cycling|kickboxing)\b.*\b(?:instructor|teacher|coach|trainer)s?\b|^(?:lead )?fitness (?:instructor|coach)s?\b|\bpersonal trainer\b/i],
     ['healthcare', /\b(?:ER|ED|tumor|trauma|oncology|outpatient|OPD|cancer) registrar\b|^registrar(?: ?- ?| \()?(?:PRN|rehab|evenings|FT days)\b|\bhealth coach (?:I|II|III|care)\b|^health coach\b|\bspecialist registrar\b/i],
     ['product', /\bagile coach\b/i],
     ['security', /\bschool sentry\b/i],

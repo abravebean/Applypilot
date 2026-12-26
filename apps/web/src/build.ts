@@ -33,7 +33,7 @@ import { oneRole } from './one-role.ts';
 import { homeStates } from './home-state.ts';
 import { withWorkingLink } from '@applypilot/crawler/src/links.ts';
 import { workingUrl } from '@applypilot/core/discovery/working-url.ts';
-import { packText } from './pack-text.ts';
+import { packText, saidUnderAll } from './pack-text.ts';
 import { oneSpelling } from './one-spelling.ts';
 import { ownWords } from './own-words.ts';
 import { loadLines, readerHash, saveLines } from './read-before.ts';
@@ -243,12 +243,14 @@ for (const j of indexed) {
   else packs.set(file, [j]);
 }
 lap('the lists');
+const underAll = saidUnderAll(indexed);
+lap(`what ${underAll.size} employers say under all their jobs`);
 const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const job = known(jobOf.get(j.id)!);
   const typical = typicalOf(job);
   // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
-  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl'), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
 let packBytes = 0;
 {

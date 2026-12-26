@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Preferred is not asked, again**: under "Preferred qualifications", a line like "Experience: at least 1 year" still showed as "1+ years asked", on about 100 Marriott jobs and 190 others. Those years are no longer shown as asked.
+- **Fitness classes in one place**: yoga, pilates and group fitness instructors were under Education while personal trainers were under Retail, food & hospitality. They are now together. Material coordinators moved from office work to Operations.
+- **Room for more jobs**: the benefits and notices an employer repeats under all its jobs, which no page showed, are left out of the job files.
 - **"Not open to 1099" is not a contract job**: a line like "Full-time, Direct W2 [Not open to C2C or 1099]" made a job show as "Full-time contract". It now shows as full-time.
 - **Not hybrid means on-site**: a job whose employer's board says hybrid, and whose text says "All work is on-site. This is not a hybrid or remote position", now shows as on-site.
 - **Front desks at clinics**: a front desk job at a doctor's, dentist's or surgery center was listed under hotels and restaurants. It is now under Healthcare.

@@ -343,7 +343,13 @@ const degreeIn = (text: string) => DEGREES.filter(([, re]) => re.test(text)).at(
  */
 const WISHED_LATER =
   /^(?![^.\n;,]*\b(?:required|must|minimum|at least)\b)(?![^.\n;,]*\bexperience\b[^.\n;,]*\bexperience\b)(?![^.\n;,]*\b(?:and|or|with|plus) (?:an? |the )?(?:[\w'’-]+ ){0,3}(?:degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|knowledge|bilingual|fluen\w+|MBA|CPA|diploma)\b)(?:[^.\n;,]*?\((?:strongly |highly )?(?:preferred|desired)\)|[^.\n;,(]*?\bexperience (?:is |are )?(?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b|[^.\n;,(]*?\b(?:strongly |highly |greatly )?(?:preferred|desired|a plus)\s*\.?\s*(?:\n|$))/i;
+/** "One year of experience in health care, spa or customer service is preferred": one wish, though it lists kinds of work. "…in sales, a degree is preferred" isn't. */
+const LISTED_WISH =
+  /^[^.\n;,]*?\bexperience (?:in|with|as|of|within)\b(?=[^.\n;]*,)(?=[^.\n;]*\b(?:or|and)\b[^.\n;,]* (?:is|are)\b)(?:(?!\b(?:an?|the|required|must|minimum|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|bilingual|knowledge|familiar\w*|experience|ability|is|are)\b)[^.\n;]){3,120}\b(?:is|are) (?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b/i;
 const ONLY_PREFERRED = /\b(preferred|preferable|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
+
+/** A line without its bullet, spaces and marks, to find it again. */
+const lettersOf = (line: string): string => line.toLowerCase().replace(/[^a-z\d]+/g, '');
 
 /**
  * Minimum years of experience the posting asks for. Takes the largest minimum
@@ -375,7 +381,7 @@ export function extractYearsRequired(text: string): number | null {
         const after = /^[^.\n;,]*/.exec(rest)![0];
         // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
         if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before)) continue;
-        if (WISHED_LATER.test(part.slice(m.index, m.index + 230))) continue;
+        if (WISHED_LATER.test(part.slice(m.index, m.index + 230)) || LISTED_WISH.test(part.slice(m.index, m.index + 230))) continue;
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
@@ -399,8 +405,10 @@ export function extractYearsRequired(text: string): number | null {
       else plain.push(ask.n);
     });
   };
+  const wished = new Set<string>();
   // A line under "Preferred qualifications" isn't asked for either, even when it doesn't say so itself.
   for (const { text: line, context } of classifyLines(text)) {
+    if (context === 'preferred') wished.add(lettersOf(line));
     if (context === 'preferred' && !ONLY_PREFERRED.test(line)) continue;
     // Under the benefits, years are a vesting plan's or the company's, unless the line speaks of experience.
     if (context === 'ignore' && !/\bexperience\b/i.test(line)) continue;
@@ -409,7 +417,7 @@ export function extractYearsRequired(text: string): number | null {
   for (const m of text.matchAll(YEARS_LABELLED)) {
     const raw = m[1]!.toLowerCase();
     const n = NUMBER_WORDS[raw] ?? parseInt(raw, 10);
-    if (n <= 15 && !ONLY_PREFERRED.test(m[0])) plain.push(n);
+    if (n <= 15 && !ONLY_PREFERRED.test(m[0]) && (/\brequired\b/i.test(m[0]) || !wished.has(lettersOf(m[0].split('\n')[0]!)))) plain.push(n);
   }
   if (new Set(byDegree.map((d) => d.degree)).size > 1) {
     const bachelor = byDegree.filter((d) => d.degree === 'bachelor').map((d) => d.n);

@@ -698,6 +698,8 @@ describe('work that people start with', () => {
 describe('found on live job pages', () => {
   it.each([
     ['OB-GYN Hospitalist Site Director', 'healthcare'], ['Document Controller', 'admin'], ['Inventory Controller', 'trades'], ['Production Controller II', 'operations'], ['Quality Controller', 'qa'],
+    ['Pilates Instructor', 'hospitality'], ['Group Fitness/HIIT Instructor', 'hospitality'], ['Fitness Coach', 'hospitality'], ['Personal Trainer', 'hospitality'], ['Swim Instructor', 'education'], ['Physical Education Teacher', 'education'],
+    ['Material Coordinator', 'operations'], ['Project Material Coordinator (MLR Coordinator/Marketing Operations)', 'admin'], ['Surgical Materials Coordinator', 'healthcare'],
     ['Inventory and Cost Accounting Controller', 'finance'], ['Financial Controller', 'finance'], ['Plant Controller', 'finance'],
   ] as const)('%s: %s', (title, want) => expect(fieldOf(title)).toBe(want));
   it.each([

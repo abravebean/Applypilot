@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { packText, withoutNotices } from '../src/pack-text.ts';
+import { packText, saidUnderAll, withoutNotices } from '../src/pack-text.ts';
 
 const WORK = 'Stock shelves and help customers.\n- Must be able to lift 50 pounds with or without reasonable accommodation.';
 
@@ -29,4 +29,15 @@ it('keeps the first part of a long posting abroad, ended at a line', () => {
   expect(cut.length).toBeGreaterThan(1900);
   expect(long.startsWith(`${cut}\n`)).toBe(true);
   expect(packText(WORK, true)).toBe(WORK);
+});
+
+it('leaves out the benefits an employer puts under all its jobs, and nothing that is about one job', () => {
+  const perks = 'Acme offers a comprehensive benefits package including medical, dental and vision insurance, a retirement plan and paid time off.';
+  const pay = 'Acme offers a sign-on bonus of $2,000 with medical, dental and vision insurance and a retirement plan.';
+  const duty = 'Every person at Acme helps to keep the kitchen clean and safe for the next shift.';
+  const jobs = ['Cook', 'Baker', 'Server', 'Host', 'Manager'].map((title) => ({ board: 'acme', title, description: `${title} work.\n${perks}\n${pay}\n${duty}` }));
+  const said = saidUnderAll([...jobs, ...jobs.map((j) => ({ ...j, board: 'other', title: 'Cook' }))]);
+  expect([...said.keys()]).toEqual(['acme']);
+  expect(packText(jobs[0]!.description, false, said.get('acme'))).toBe(`Cook work.\n${pay}\n${duty}`);
+  expect(packText(perks, false, said.get('acme'))).toBe(perks);
 });
