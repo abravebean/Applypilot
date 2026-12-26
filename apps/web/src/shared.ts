@@ -55,6 +55,8 @@ export interface Job {
   firstSeen?: string;
   /** What the posting says (see postingFlags): 1 mentions sponsoring visas, 2 says no sponsorship, 4 no degree required; 32 means no posting text was read at all. */
   flags?: number;
+  /** Which jobs share a row of the list (`sameAs`), noted on the job while the list page is open. */
+  row?: number | undefined;
 }
 
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432, willTrain: 1 << 26, nights: 1 << 27, weekends: 1 << 28, hiringNow: 1 << 29 } as const;
@@ -259,6 +261,7 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
       otherPlaces: Array.isArray(more) ? (more as number[]).map((n) => places[n] ?? '').filter(Boolean) : NONE,
       firstSeen: since !== undefined && since >= 0 ? numDay(since) : undefined,
       flags: flags[i] || undefined,
+      row: undefined,
     } as Job);
   }
   return out;
@@ -498,17 +501,24 @@ export const readyToList = (j: Job): void => {
   const t = titleFacts(j.title);
   t.role ??= readRole(j.title);
   t.type ??= readTitleType(j.title);
+  sameAs(j);
 };
 
 /**
  * What is worked out from a title alone, once for every title: 330,000 jobs share 190,000 of them. A note kept for each
  * job instead (in WeakMaps) took 80 MB more and twice as long.
  */
-interface TitleFacts { no: number; role: string | null; type: { full: boolean; part: boolean; temporary: boolean } | null }
+interface TitleFacts {
+  /** The first company met with this title, its row's number, and the numbers of other companies' rows. */
+  company: number;
+  row: number;
+  others: Map<number, number> | null;
+  role: string | null; type: { full: boolean; part: boolean; temporary: boolean } | null;
+}
 const TITLES = new Map<string, TitleFacts>();
 function titleFacts(title: string): TitleFacts {
   let t = TITLES.get(title);
-  if (!t) TITLES.set(title, (t = { no: TITLES.size, role: null, type: null }));
+  if (!t) TITLES.set(title, (t = { company: -1, row: 0, others: null, role: null, type: null }));
   return t;
 }
 const readTitleType = (title: string) => {
@@ -516,7 +526,26 @@ const readTitleType = (title: string) => {
   return { full: said?.full ?? false, part: said?.part ?? false, temporary: isTemporary(title) };
 };
 /** One number for each company and title: comparing the words again on every filter is slow on a phone. */
-const sameAs = (j: Job): number => companyNo(j.company) * 2 ** 26 + titleFacts(j.title).no;
+function sameAs(j: Job): number {
+  if (j.row !== undefined) return j.row;
+  const n = rowOf(j);
+  if ('row' in j) j.row = n;
+  return n;
+}
+function rowOf(j: Job): number {
+  const t = titleFacts(j.title);
+  const company = companyNo(j.company);
+  if (t.company === company) return t.row;
+  if (t.company < 0) {
+    t.company = company;
+    return (t.row = kinds++);
+  }
+  t.others ??= new Map();
+  let n = t.others.get(company);
+  if (n === undefined) t.others.set(company, (n = kinds++));
+  return n;
+}
+let kinds = 0;
 
 type Facet = 'fields' | 'workplaces' | 'levels' | 'places' | 'states' | 'roles' | 'posted' | 'kinds' | 'terms';
 
@@ -1300,13 +1329,13 @@ export interface Folded { rows: Job[]; more: Map<string, Job[]> }
 export function* foldInSteps(sorted: readonly Job[]): Generator<undefined, Folded, undefined> {
   const rows: Job[] = [];
   const more = new Map<string, Job[]>();
-  const firsts = new Map<number, Job>();
+  const firsts: Array<Job | undefined> = []; // by `sameAs`: a map took five times as long
   for (const [i, j] of sorted.entries()) {
     if (i % STRETCH === STRETCH - 1) yield;
     const n = sameAs(j);
-    const first = firsts.get(n);
+    const first = firsts[n];
     if (!first) {
-      firsts.set(n, j);
+      firsts[n] = j;
       rows.push(j);
     } else {
       const rest = more.get(first.id);

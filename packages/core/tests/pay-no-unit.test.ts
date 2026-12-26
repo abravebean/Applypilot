@@ -56,6 +56,7 @@ describe('pay with a slip or an unusual unit', () => {
     ['Pay Scale: $33.50 - $49.50 per [hour]', '33.5-49.5/hour'],
     ['Pay: Starting at $22.76 + (Based on experience)', '22.76-22.76/hour'],
     ['Compensation: $13 per base + tips', '13-13/hour'],
+    ['We pay $17 - $19 per base + tips', '17-19/hour'],
     ['Compensation: $9.00 per hour', '9-9/hour'],
     ['Compensation: $85,000 - $95,000 DOQ/DOE', '85000-95000/year'],
     ['The salary range is $70,000 - $110,000 USD/CAD', '70000-110000/year'],

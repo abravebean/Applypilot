@@ -6,6 +6,7 @@ it.each([
   ['onsite', 'Director, Solution Engineering', 'Location: United States (Remote)', 'remote'],
   ['onsite', 'Strategy Director', 'Location: US - Remote', 'remote'],
   ['onsite', 'Customer Success Specialist', 'Location: Based in Phoenix, AZ (Remote)', 'remote'],
+  ['onsite', 'Account Executive', 'Location: Denver (Remote)', 'remote'],
   ['onsite', 'Analyst', 'Location: Houston, TX or Remote', 'onsite'],
   ['onsite', 'Analyst', 'Location: This is not a remote position.', 'onsite'],
   ['onsite', 'Analyst', 'Location: Remote\nWork type: Onsite', 'onsite'],
