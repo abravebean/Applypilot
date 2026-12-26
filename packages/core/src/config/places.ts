@@ -23,7 +23,7 @@ const COUNTRY_END = /,\s*(GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|
  */
 const REMOTE_IN = /\bremote \((GB|UK|IE|FR|ES|IT|NL|BE|CH|AT|PL|PT|SE|NO|DK|FI|CZ|SK|HU|RO|BG|GR|HR|RS|LT|LV|EE|UA|TR|AE|SA|QA|EG|ZA|KE|NG|GH|SG|MY|TH|VN|PH|JP|KR|CN|HK|TW|AU|NZ|BR|MX|CL|PE|UY|CR|CA|IN|DE|CO|AR|IL|MA|ID)\)/i;
 const abroad = (place: string) =>
-  SURELY_ABROAD.test(place) || INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || COUNTRY_IN_BRACKETS.test(place) || REMOTE_IN.test(place) || REMOTE_DASH.test(place) || OTHER_COUNTRY.test(place) || OTHER_SCRIPT.test(place) || COUNTRY3_END.test(place) || COUNTRY_FIRST.test(place) || Object.values(ABROAD).some((re) => re.test(place));
+  SURELY_ABROAD.test(place) || REGION_THEN_COUNTRY.test(place) || INTL_WORDS.test(place) || INTL_MORE.test(place) || INTL_CITIES.test(place) || PROVINCE.test(place) || COUNTRY_END.test(place) || COUNTRY_IN_BRACKETS.test(place) || REMOTE_IN.test(place) || REMOTE_DASH.test(place) || OTHER_COUNTRY.test(place) || OTHER_SCRIPT.test(place) || COUNTRY3_END.test(place) || COUNTRY_FIRST.test(place) || Object.values(ABROAD).some((re) => re.test(place));
 /** "BE, Roeselare - HQ": the country's code first. None is a state's. */
 const COUNTRY_FIRST = /^(?:BE|NL|UK|GB|FR|CH|AT|PL|ES|IT|CZ|SG|JP|IE|SE|NO|DK|FI|HU|RO|AU|NZ|BR|MX),\s*\p{Lu}/u;
 /** Written in another alphabet: "東京都中央区", "Київ". */
@@ -55,7 +55,7 @@ const ABROAD: Record<string, RegExp> = {
   MS: /\b(campo grande|dourados|tres lagoas)\b/i,
   MD: /\bchisinau\b/i,
   MT: /\b(valletta|sliema|cuiaba|rondonopolis|varzea grande|sinop)\b/i,
-  WA: /\b(perth|western australia|australia)\b/i,
+  WA: /\b(perth|bassendean|welshpool|western australia|australia)\b/i,
 };
 /** Another country written out last: the letters before it are its own ("Várzea Grande, MT, Brazil"), and so is "Baja California". */
 const OTHER_COUNTRY = /,\s*(?:brazil|brasil|australia|india|canada|mexico|argentina|colombia|germany|italy|spain|malaysia|philippines)\s*$|\bbaja california\b/i;
@@ -115,11 +115,13 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 /** "New York, London, United Kingdom" is two places, one of them here. */
 const namesBigPlace = (place: string): boolean => CITY_STATE.some(([, re]) => re.test(place)) || place.split(',').some((part) => STATES.some(({ name }) => name.exec(part)?.[0] === part.trim()));
 
+/** "Barcelona, CT, ES", "Mannheim, BW, DE", "KA, IN": a region's letters, then a country's. CT is Catalonia there, not Connecticut. */
+const REGION_THEN_COUNTRY = /(?:^|,\s*)(?:[A-Z]{2,3},\s*(?:ES|NL|AU|BR|MX|FR|IT|PL|CH|SE|BE|AT|PT|DK|NO|FI|JP|TH|TR|VN|CN)|(?:NDS|NRW|NW|BW|BY|HE|BB|RP|SN|NI|SH|TH|HH|HB|MV),\s*DE|(?:KA|GJ|MH|TG|TS|UP|DL|HR|KL|AP),\s*IN)\s*$/;
 /** Abroad whatever else is read there: Washington in Tyne and Wear, "Bogota D.C. / DC / Colombia", "CA - Canada", "Houston, Greater Georgetown, Demerara", "Vadodara, GJ, IN", "Neumunster, Schleswig-Holstein, DE", "Chennai, TN". */
 const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|,\s*(?:QC|ON|BC|AB|MB|SK|NS|NB),\s*CA$|,\s*(?:MH|KA|TS|TG|TN|GJ|HR|UP|DL|RJ|WB|KL|PB|AP|MP|OR|KRN|MAH),\s*IN$|,\s*(?:schleswig.holstein|baden.w[^,]*|bavaria|bayern|hesse|hessen|saxony[^,]*|sachsen[^,]*|lower saxony|niedersachsen|north rhine.westphalia|nordrhein.westfalen|brandenburg|berlin|hamburg|bremen|thuringia|th[^,]{1,2}ringen|saarland|rhineland.palatinate|rheinland.pfalz|mecklenburg[^,]*),\s*DE$|^(?:chennai|coimbatore|madurai|vellore|sriperumbudur|tiruchirappalli),|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
 
 function statesInPlace(place: string): string[] {
-  if (SURELY_ABROAD.test(place)) return [];
+  if (SURELY_ABROAD.test(place) || REGION_THEN_COUNTRY.test(place)) return [];
   if (REMOTE_IN.test(place) || (!US_WORDS.test(place) && !US_CODE.test(place) && (OTHER_COUNTRY.test(place) || (COUNTRY_LAST.test(place) && !namesBigPlace(place))))) return [];
   if (/\bwashington,?\s*(d\.?\s?c\b|dist(?:rict|\.) of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|dist(?:rict|\.) of columbia)/gi, ', DC');
   const saysUs = US_WORDS.test(place) || US_CODE.test(place);
@@ -163,7 +165,7 @@ export function countryOf(locations: string[]): 'us' | 'intl' | 'mixed' | 'unkno
   for (const raw of locations) {
     // "NOAM (Non USA)", "Non-US" say the opposite of US: drop them before looking for US words.
     const l = plain(raw).replace(NOT_US, ' ');
-    const isUs = !SURELY_ABROAD.test(l) && (statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l) || US_ISLAND.test(l) || ISLAND_CODE.test(l));
+    const isUs = !SURELY_ABROAD.test(l) && !REGION_THEN_COUNTRY.test(l) && (statesIn(l).length > 0 || US_WORDS.test(l) || US_CODE.test(l) || US_ISLAND.test(l) || ISLAND_CODE.test(l));
     // "Remote - Outside of US" says where the job is not, and that is what a visitor here needs to know.
     const isIntl = !isUs && (l !== plain(raw) || abroad(l));
     if (isUs) us++;

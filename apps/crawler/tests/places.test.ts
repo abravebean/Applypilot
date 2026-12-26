@@ -306,3 +306,11 @@ describe('countries and regions boards write in fewer words', () => {
     for (const l of ['Canada - United States', 'Puerto Rico', 'Lebanon, PA', 'Belmont, MA', 'New York, London, United Kingdom', 'Texas, United Kingdom', 'Wales, WI', 'Remote (US)', 'Boston, New England', 'Milan, MI', 'Greenville, SC', 'MI', 'SC']) expect([l, countryOf([l])]).toEqual([l, 'us']);
   });
 });
+
+describe("a region's letters, then a country's", () => {
+  it.each(['Barcelona, CT, ES', 'Salzbergen, NDS, DE', 'Mannheim, BW, DE', 'Rozenburg, NH, NL', 'Welshpool, WA, AU', 'WA, AU', 'KA, IN', 'Cabo de Santo Agostinho, SC, BR', 'Bassendean, WA'])('%s is abroad', (place) => {
+    expect(countryOf([place])).toBe('intl');
+    expect(statesIn(place)).toEqual([]);
+  });
+  it.each(['Hartford, CT', 'Wilmington, New Castle, DE', 'Newark, DE', 'Gary, IN', 'NY, US, CA, IL, US', 'Seattle, WA, US', 'Dover, DE, US'])('%s is in the US', (place) => expect(countryOf([place])).toBe('us'));
+});
