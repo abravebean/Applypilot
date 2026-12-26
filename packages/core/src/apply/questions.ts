@@ -320,6 +320,7 @@ const WORKED_HERE = [
   /\bhave you (ever |previously )?(worked|been employed) (for|at|by|with) (us|our|this|the) /,
   /^have you (ever |previously )?worked (here|(for|with|at) us)\b/,
   /\bdo you (currently|presently) work (for|at)\b/,
+  /^have you (ever |previously )?(worked|been employed) (for|at|by|with) [^?]{2,80}? or (any of |one of )?(its|their|our) (current |former )?(affiliate|subsidiar|parent|related|sister)/,
 ];
 
 /** An employer's name without "Inc." and the like, for finding it in a question. */
@@ -505,6 +506,15 @@ const RULES: Rule[] = [
     answer: (f, c) => yesNo(f, isUs(c.config.profile.current_location.country) ? true : undefined, 'lives_in_us'),
   },
   {
+    // Alaska and Hawaii are outside it.
+    key: 'lives_in_us',
+    test: /^(are you|do you) (currently |presently )?(physically )?(located|based|residing|living|reside|live) (in|within) the (continental|contiguous|lower 48) (united states( of america)?|u\.?s\.?(a\.?)?|states)\s*\??$/i,
+    answer: (f, c) => {
+      const { country, state } = c.config.profile.current_location;
+      return yesNo(f, isUs(country) && state && !/^(ak|hi|pr|gu|vi|as|mp|alaska|hawaii|puerto rico|guam)$/i.test(state.trim()) ? true : undefined, 'lives_in_us');
+    },
+  },
+  {
     key: 'address_2',
     test: /^((street )?address( line)? ?(2|two)|apt\b.*|apartment\b.*|(suite|unit)( number| #)?)$/i,
     answer: (f) => (f.required ? { kind: 'unknown', reason: 'no apartment or suite on file', key: 'address_2' } : { kind: 'skip', reason: 'no apartment or suite on file', key: 'address_2' }),
@@ -595,7 +605,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'work_authorization',
-    test: /^(?!.*\b18\b).*(authori[sz]ed to (lawfully |legally )?(work|be employed|accept employment)|authori[sz]ed (for employment|under .{0,30}immigration laws? to work)|work authori[sz]ation|(legal )?authori[sz]ation to work|eligible to (lawfully |legally )?work|legally eligible for (employment|work)|eligible for (employment|work) in the (us|u\.s|united states)\b|(legally|lawfully) (able|permitted|allowed|entitled|authori[sz]ed) to (lawfully |legally )?(work|be employed)|rights? to (live and )?work)/i,
+    test: /^(?!.*\b18\b).*((?:furnish|provide|show|submit|present) (?:proof|evidence|documentation) (?:of|that) (?:your |you (?:are |can )?)?(?:legal(?:ly)? )?(?:eligib\w+|right|work) (?:to work )?in the (?:us|u\.s\.?|united states)\s*\??$|authori[sz]ed to (lawfully |legally )?(work|be employed|accept employment)|authori[sz]ed (for employment|under .{0,30}immigration laws? to work)|work authori[sz]ation|(legal )?authori[sz]ation to work|eligible to (lawfully |legally )?work|legally eligible for (employment|work)|eligible for (employment|work) in the (us|u\.s|united states)\b|(legally|lawfully) (able|permitted|allowed|entitled|authori[sz]ed) to (lawfully |legally )?(work|be employed)|rights? to (live and )?work)/i,
     answer: (f, c) => {
       const w = answersOf(c.config).work_authorization;
       // Someone on a visa may work, but not for anyone or for good.
@@ -867,8 +877,8 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
   website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
   // They were asked about their job, not for its name.
-  current_company: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how long|address|phone|location|city|leav\w*|left|reason|like|say|contact(ing)?|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
-  current_title: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how (long|many|much)|years?|months?|since|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
+  current_company: /\b(non-?compete|non-?solicit\w*|agreements?|signed|dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how long|address|phone|location|city|leav\w*|left|reason|like|say|contact(ing)?|describe|tell us|does|do you|are you|start\w*|salary|manager|supervisor|related)\b/i,
+  current_title: /\b(non-?compete|non-?solicit\w*|agreements?|signed|dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how (long|many|much)|years?|months?|since|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
   // answers.yaml covers the US only.
   // "Are you based in Atlanta and authorized to work there?" asks where they live as well.
   work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(are|do) you (currently |presently |now )?(physically )?(based|located|live|living|reside|residing) (in|near|within|around)\\b(?! (the )?(us|usa|u\\.s\\.?(a\\.?)?|united states)\\b)|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?(work )?authori|\\b(do|will|would) you\\b.{0,40}\\b(require|need)\\b(?! to\\b)|^\\W*(in )?(which|what) (states?|countr(y|ies))\\b|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
