@@ -39,6 +39,8 @@ describe('one federal announcement', () => {
     ['only for people inside the government', item(1, {}, { HiringPath: ['fed-competitive', 'vet'] })],
     ['closed yesterday', item(1, { ApplicationCloseDate: '2026-12-25T23:59:59.9970' })],
     ['without pay', item(1, { PositionRemuneration: [{ MinimumRange: '0', MaximumRange: '0', RateIntervalCode: 'WC' }] })],
+    ['with no opening behind it', item(1, {}, { JobSummary: 'This is a public notice flyer. There may or may not be actual vacancies filled from this flyer.' })],
+    ['only for officers already serving', item(1, {}, { JobSummary: 'Reviews records. This position is only open to current USPHS officers.' })],
     ['nothing in it', { MatchedObjectId: 1 }],
   ])('leaves out a job %s', (_, it) => expect(parseUsajob(it, TODAY)).toBeNull());
 
@@ -82,6 +84,23 @@ describe('one federal announcement', () => {
     expect(p.description).toContain('Schedule: Intermittent: No guaranteed hours\nAppointment: Temporary: Not to exceed 2 years\nSecurity clearance: Top Secret\nTelework: some, if the agency allows it\n');
     expect(p.description).toContain('Summary\nLearn More. Care for people.\n');
     expect(p.workType).toBe('Temporary');
+  });
+
+  it('leaves out what every announcement says about applying, and keeps the rest', () => {
+    const text = parseUsajob(item(1, {}, {
+      JobSummary: 'You must meet specific eligibility requirements per VHA policy and submit your EDRP application within four months of appointment. Former EDRP participants ineligible to apply.',
+      Requirements: 'You must be a U.S. Citizen. Subject to a drug test. Applicants who refuse to be tested will be denied employment with VA. Acceptable form(s) of identification will be required to complete pre-employment requirements (https://www.uscis.gov/i-9). Effective May 7, 2025, driver\'s licenses or state-issued dentification cards that are not REAL ID compliant cannot be utilized as an acceptable form of identification for employment. Able to lift 50 pounds.',
+    }), TODAY)!.description;
+    expect(text).toContain('Requirements\nYou must be a U.S. Citizen. Subject to a drug test. Able to lift 50 pounds.');
+    expect(text).not.toMatch(/EDRP|REAL ID|Summary/);
+    const paid = parseUsajob(item(1, { QualificationSummary: 'One year of retail work. Experience refers to paid and unpaid experience, including volunteer work done through National Service programs (e.g., Peace Corps, AmeriCorps) and other organizations (e.g., professional; student; social). You will receive credit for all qualifying experience, including volunteer experience.' }), TODAY)!.description;
+    expect(paid).toMatch(/Qualifications\nOne year of retail work\.$/m);
+  });
+
+  it('an on-call job is not full-time, whatever its code says', () => {
+    const p = parseUsajob(item(1, { PositionSchedule: [{ Name: 'An intermittent job requires you to work from time to time', Code: '1' }] }), TODAY)!;
+    expect(p.workType).toBeUndefined();
+    expect(p.description).toContain('Schedule: Intermittent: An intermittent job');
   });
 
   it('gives a long text its lines again, and ends it at a sentence', () => {

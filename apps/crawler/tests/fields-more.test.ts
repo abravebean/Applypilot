@@ -26,6 +26,8 @@ describe('categories for titles that used to be misfiled', () => {
     ['Garage Door Technician - Residential', 'trades'],
     ['Nail Technician', 'hospitality'],
     ['IT Technician', 'it'],
+    ['PeopleSoft Administrator', 'it'],
+    ['Tableau Administrator', 'it'],
     ['Data Center Technician', 'it'],
     ['Quality Control Technician', 'qa'],
     ['Electronics Technician', 'engineering'],

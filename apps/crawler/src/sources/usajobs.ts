@@ -88,7 +88,7 @@ function employerOf(office: string, department: string): string {
 
 /** Codes of USAJOBS's own lists (positionscheduletypes, positionofferingtypes); the rest say nothing one job type would. */
 const SCHEDULES: Record<string, string> = { 1: 'Full-time', 2: 'Part-time', 3: 'Shift work', 4: 'Intermittent', 5: 'Job sharing', 6: 'Multiple schedules' };
-const HOURS = /^[12]$/;
+const HOURS = /^(?:Full|Part)-time$/;
 const OFFERS: Record<string, string> = { 15318: 'Temporary', 15319: 'Temporary', 15322: 'Seasonal', 15323: 'Seasonal', 15328: 'Internship' };
 
 /** Grades ("NF-04/RFT", "GS-2210-13 FPL GS-13"), hiring rules and bonuses written into a title; the text says each in its place. */
@@ -104,9 +104,30 @@ const titleOf = (written: string): string => {
 
 /** Rules about paying back student loans, whose "one to five years" is nothing the job asks for. */
 const LOAN_RULES = /\bProgram Approval, award amount\b[^.]*\.\s*/gi;
+/** The same rules in thousands of announcements, about the application and not the job. Without them its duties fit in. */
+const RULES_FOR_ALL = [
+  /Acceptable form\(s\) of identification will be required[^()]*(?:\([^()]*\))?\.?/gi,
+  /Effective May 7, 2025, driver['’]?s['’]? licenses? or state-issued i?dentification cards[^.]*\./gi,
+  /Selected applicants will be required to complete an online onboarding process\.?/gi,
+  /Applicants who refuse to be tested will be denied employment with VA\.?/gi,
+  /Experience refers to paid and unpaid experience, including volunteer work[^()]*\([^()]*\)[^()]*\([^()]*\)\.?/gi,
+  /Volunteer work helps build critical competencies[^.]*\./gi,
+  /You will receive credit for all qualifying experience, including volunteer experience\.?/gi,
+  /Your resume must clearly describe your relevant experience;[^.]*\./gi,
+  /Additional information about transcripts is in this document\.?/gi,
+  /Only education or degrees recognized by the U\.S\. Department of Education[^.]*\.(?: You can verify your education here: \S+)?/gi,
+  /You must meet specific (?:individual )?eligibility requirements (?:per|in accordance with) VHA policy and submit your EDRP application[^.]*\./gi,
+  /Former EDRP participants ineligible to apply(?: for incentive)?\.?/gi,
+  /This is a Direct Hire Authority \(DHA\) solicitation utilizing[^.]*\./gi,
+  /Reemployed annuitant: [^.]*\./gi,
+  /VA offers a comprehensive total rewards package\.?(?: VHA Physician Total Rewards\.?)?/gi,
+  /^\s*About the Position: /gi,
+];
+/** Announcements that anyone may open and next to nobody can get: a list for later, and posts for officers already serving. */
+const NOT_OPEN = /\bmay or may not be (?:any )?(?:actual )?vacanc(?:y|ies)\b|\bonly open to (?:current )?(?:USPHS|U\.S\. Public Health Service|commissioned corps)\b/i;
 /** The API sends each part as one line: its lists and headings get lines of their own again. */
 const lines = (text: string): string =>
-  text
+  RULES_FOR_ALL.reduce((t, rule) => t.replace(rule, ' '), text.replace(/\s+/g, ' '))
     .replace(LOAN_RULES, '')
     .replace(/\s+/g, ' ')
     .replace(/(?<=\p{L})¿/gu, '’')
@@ -165,7 +186,8 @@ export function parseUsajob(item: UsajobsItem, today: string): Posting | null {
   const where = [...new Set([d.SubAgency?.trim(), office])].filter((x) => x && x !== company).join(', ');
   const [grade, schedule, offer, series] = [d.JobGrade?.[0]?.Code, d.PositionSchedule?.[0], d.PositionOfferingType?.[0], d.JobCategory?.[0]];
   const grades = [...new Set([more.LowGrade, more.HighGrade].map((g) => g?.trim().replace(/^0(?=\d)/, '')).filter((g) => g && !/^0*$/.test(g)))].join(' to ');
-  const [hours, term] = [SCHEDULES[schedule?.Code ?? ''], OFFERS[offer?.Code ?? '']];
+  // "Full-time: An intermittent job requires you to work from time to time"
+  const [hours, term] = [/\bintermittent\b/i.test(`${schedule?.Name} ${title}`) ? 'Intermittent' : SCHEDULES[schedule?.Code ?? ''], OFFERS[offer?.Code ?? '']];
   const said = (kind: string | undefined, note: string | undefined) => [kind, note?.trim().slice(0, 300)].filter(Boolean).join(': ');
   const facts = [
     ['Office', where],
@@ -177,6 +199,7 @@ export function parseUsajob(item: UsajobsItem, today: string): Posting | null {
     ['Telework', more.TeleworkEligible && !more.RemoteIndicator ? 'some, if the agency allows it' : ''],
     ['Application deadline', closes ? LONG_DAY.format(new Date(closes)) : ''],
   ].flatMap(([name, value]) => (value ? [`${name}: ${value}`] : []));
+  if (NOT_OPEN.test([more.JobSummary, d.QualificationSummary, more.Requirements, ...listed(more.MajorDuties), ...listed(more.KeyRequirements)].join(' '))) return null;
   const requirements = [more.Requirements?.trim() ?? '', listed(more.KeyRequirements).join(' ')].find((x) => x && !/^\w+:$/.test(x)) ?? '';
   const parts: Array<[heading: string, body: string, most: number]> = [
     ['Summary', more.JobSummary ?? '', 1000],
@@ -186,7 +209,7 @@ export function parseUsajob(item: UsajobsItem, today: string): Posting | null {
     ['Education', more.Education ?? '', 500],
   ];
   const description = [facts.join('\n'), ...parts.map(([heading, body, most]) => [heading, shortened(lines(body), most)]).filter(([, body]) => body).map((x) => x.join('\n'))].join('\n\n');
-  const workType = [HOURS.test(schedule?.Code ?? '') ? hours : '', term].filter(Boolean).join(', ');
+  const workType = [HOURS.test(hours ?? '') ? hours : '', term].filter(Boolean).join(', ');
   const locations = [...new Set((d.PositionLocation ?? []).map(placeOf))].slice(0, MAX_PLACES);
   return {
     sourceJobId: id,

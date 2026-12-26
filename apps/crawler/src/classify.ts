@@ -64,7 +64,7 @@ const FIELD_RULES: Array<[Field, RegExp]> = [
   ['hospitality', /\b((deli|bakery|grocery|seafood|produce|courtesy|meat|floral|dairy|clothing|store|night stock|liquor|dietary|cafeteria|rooms? control)( night| service)?[ /]+clerks?|(bell|front desk) captain|(dairy|grocery|produce|deli|bakery|meat|jewelry) (asst\.? |assistant )?manager|house ?keeping|laundry assistant|aquatics coordinator|front office manager)\b/i],
   ['healthcare', /\b((health )?unit (clerk|secretary|coordinator)|emergency services tech(nician)?|echocardiograph\w*|(blood|specimen|tissue) processing|histotech\w*|cytolog\w*|ophthalmolog\w*|gastroenterolog\w*|pulmonolog\w*|personal support (specialist|worker)|day hab\w*|memory (care|support)|practice administrator)\b/i],
   ['trades', /\b((automotive|auto|gm|ford|toyota|honda|subaru)( certified| skilled| journeyman| master)* technician|(shipping|receiving|warehouse|parts|tool crib)( (and|&) \w+)? clerk|service writer|building engineer|(powder coat|main|production) line technician|pest\b.*\btechnician|machinist|tradesperson|boat captain|garden center loader|floor tech|water utility (specialist|worker|operator)|builder helper)\b/i],
-  ['it', /\b((service|help) ?desk|it support|desktop) (analyst|engineer)\b|\bit automation engineer\b|\b(exchange|office 365|m365|sharepoint)( online)? administrator\b/i],
+  ['it', /\b((service|help) ?desk|it support|desktop) (analyst|engineer)\b|\bit automation engineer\b|\b(exchange|office 365|m365|sharepoint|peoplesoft|kronos|ukg|tableau|power bi|hubspot|weblogic|citrix|vmware)( online| hcm)? administrator\b/i],
   ['software', /\b(ai|agentic|marketing|network|rpa|software)( (&|and))? automation engineer\b/i],
   ['engineering', /\b(design verification|asic|rtl|fpga|soc (design|verification|architect|micro))\b(?!.*\bsales\b)|\b(electrical|mechanical|civil|structural|piping|plumbing|hvac|mep|substation|roadway|transmission|bim|rtl) designer\b/i],
   ['finance', /\b(accounts? (payable|receivable)|collections) analyst|\banalyst,? accounts? (payable|receivable)\b|\basset management\b(?!.*\b(it|software|digital)\b)/i],
@@ -1017,7 +1017,7 @@ const RUNS_INTERNS = /\b(interns?(hips?)?|apprentice(ship)?s?|co-?ops?)( (and|&)
 /** "Early Career & University Recruiter", "Senior Program Manager, Intern Experience": the people they look after, not their own level. */
 const RECRUITS_EARLY = /\b(?:early (?:career|talent)|new grad(?:uate)?s?|interns?(?:hips?)?)\b[ &,/\w]{0,30}\brecruit(?:er|ing|ment)\b|\brecruit(?:er|ing|ment)\b[ ,–—|(-]+(?:early (?:career|talent)|new grad(?:uate)?s?|interns\b|internships?|intern (?:programs?|experience)|campus)\b|(?<=\b(?:manager|director|lead|coordinator)\s?[,–—|-]\s?)intern(?:ship)?s? (?:experience|programs?)\b/i;
 /** "Staff Engineer" is a rank. "Kitchen Staff", "Staff Member" and "Tax Staff" are not. */
-const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|professional|attorney|counsel|pharmacist|physician|therapist|auditor))(?=.*\b(engineer(ing)?|scientist|developer|designer|researcher|architect|product|program|tpm|software|data|recruiter|technologist|tester|planner|partner|maker)\b)|\btechnical staff\b|\b(engineer|scientist|developer|designer|manager|analyst)[\s,(–-]+staff\b/i;
+const STAFF_RANK = /\bstaff\b(?! (member|nurse|accountant|assistant|writer|professional|attorney|counsel|pharmacist|physician|therapist|auditor|psychologist|psychiatrist|social worker|dietitian|dentist|veterinarian|chaplain|toxicologist))(?=.*\b(engineer(ing)?|scientist|developer|designer|researcher|architect|product|program|tpm|software|data|recruiter|technologist|tester|planner|partner|maker)\b)|\btechnical staff\b|\b(engineer|scientist|developer|designer|manager|analyst)[\s,(–-]+staff\b/i;
 /** A grade after the role ("Engineer 3"). Not a shop, a shift or ages ("Store 5", "Shift 3", "K-5", "1:1"). */
 const graded = (title: string, digits: string) =>
   !/\b(mid|entry)[- ]level\b|\bbeginner\b|^student\b/i.test(title) &&
@@ -1101,7 +1101,7 @@ export function levelOf(full: string): Level {
 }
 
 /** "This is not a remote role", "non-remote", "remote work is not available" say the opposite of the words they use. */
-const NOT_THAT = /\bif (?:this|the) (?:position |role |job )?is (?:an? )?(?:remote|hybrid)\b(?: (?:role|position|job))?|\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:desk-based or )?(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid|work[- ]from[- ]home)\b)?(?: (?:job|troubleshooting role|role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
+const NOT_THAT = /\bif (?:this|the) (?:position |role |job )?is (?:an? )?(?:remote|hybrid)\b(?: (?:role|position|job))?|\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:desk-based or |virtual(?: or |\/))?(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid|work[- ]from[- ]home)\b)?(?: (?:job|troubleshooting role|role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
 
 export function workplaceFrom(locations: string[], text: string, boardSaysRemote: boolean | undefined): Workplace {
   const loc = locations.join(' | ');
