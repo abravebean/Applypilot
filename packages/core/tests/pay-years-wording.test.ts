@@ -317,6 +317,9 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ['Requirements:\n- 5+ years of accounting experience, CPA, preferred', 5],
     ['Requirements:\n- 12+ years in device manufacturing, including significant time at a device maker, preferred', 12],
     ['Requirements:\n- Six months to one year related experience and/or training', null],
+    ['New nurses will obtain their unit certification at 1 year of experience.', null],
+    ['Certified in the specialty at 2 years of experience.', null],
+    ['Certified nurse with 2 years of experience.', 2],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
 

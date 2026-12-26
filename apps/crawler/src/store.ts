@@ -1,4 +1,5 @@
-import { deadlinePassed, eventOver, ownStudentsOnly, staffOnly, saysNotOpen, startedLongAgo, seasonOver } from './open.ts';
+import { deadlinePassed } from '@applypilot/core/discovery/deadline.ts';
+import { eventOver, ownStudentsOnly, staffOnly, saysNotOpen, startedLongAgo, seasonOver } from './open.ts';
 import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

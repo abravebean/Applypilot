@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alsoAsks } from '../src/also-asks.ts';
+import { alsoAsks, askLabel } from '../src/also-asks.ts';
 
 describe('what a posting asks for besides work and school', () => {
   it.each([
@@ -10,7 +10,7 @@ describe('what a posting asks for besides work and school', () => {
     ['Tools are provided. You will use hand tools daily.', ''],
     ['- Must provide personal tools appropriate for the position, if required by the employer.', ''],
     ['- Reliable personal vehicle required', 'car'],
-    ["- Must have a valid driver's license and a reliable vehicle to use for in-person sales", 'car'],
+    ["- Must have a valid driver's license and a reliable vehicle to use for in-person sales", 'license,car'],
     ['- Must have a reliable Truck, Van or SUV with the ability to carry a ladder', 'car'],
     ['Travel: Personal vehicle required.', 'car'],
     ['- Must have own tools and a reliable vehicle.', 'car,tools'],
@@ -41,5 +41,124 @@ describe('what a posting asks for besides work and school', () => {
     ['This offer is contingent on a drug screening after an offer (nicotine testing is not included).', ''],
     ['Acme Christian School is a private school in Ohio.', ''],
     ['We do not discriminate on the basis of race, religion or belief.', ''],
+    // A license, only where everyone hired needs it.
+    ["- Valid driver's license", 'license'],
+    ['• Valid driver’s license required', 'license'],
+    ['- Must possess a current valid driver’s license and have a satisfactory motor vehicle report (MVR)', 'license'],
+    ['- Reliable transportation and a valid driver’s license', 'license'],
+    ['- Valid Montana driver’s license.', 'license'],
+    ["- Driver's License (Required)", 'license'],
+    ['- Valid driver’s license with a clean driving record (no DUIs and no more than two moving violations in the last 3 years).', 'license'],
+    ['- Valid driver’s license with no suspensions within the past year.', 'license'],
+    ['- Must possess a valid Class A Commercial Driver’s License', 'cdl'],
+    ['- Hold a valid commercial driver’s license (CDL)', 'cdl'],
+    ['Valid Class A CDL required. Home every night.', 'cdl'],
+    ['- Must have a Class B CDL with air brakes', 'cdl'],
+    ['- CDL drivers needed in Ohio', ''],
+    ['- Non-CDL box truck driver', ''],
+    ['- CDL not required', ''],
+    ['- Paid CDL training', ''],
+    ['- Valid driver’s license or CDL with a clean driving record', 'license'],
+    ['- Commercial driving experience and a valid driver’s license', 'license'],
+    ['- Commercial Driver’s License (CDL), forklift certification, or first aid certification.', ''],
+    ['- Track CDL licenses, medical certificates, and expiration dates.', ''],
+    ['- Those eligible to drive company vehicles must have a valid driver’s license', ''],
+    ['- Valid driver’s license and/or access to reliable transportation', ''],
+    ['- Valid commercial driver’s license (CDL) must be obtained within 6 months of employment.', ''],
+    ['- A valid driver’s license will be required for driving positions only.', ''],
+    ["- Commercial learner's permit (CLP) and commercial driver's license (CDL) training provided!", ''],
+    ['- Pro-Driver, a commercial driver’s license (CDL) protection subscription service.', ''],
+    ["Plus, no commercial driver's license (CDL) is required, and you’ll use company-provided vehicles!", ''],
+    ["- Valid driver's license preferred", ''],
+    ["- Must have reliable transportation, valid driver's license, and clean driving record, if applicable.", ''],
+    ['Some positions may require a valid driver’s license and a good driving record.', ''],
+    ['You must bring a copy of your driver’s license and social security card.', ''],
+    ['- Helps clients get a driver’s license', ''],
+    ['- Hold a full UK driving licence', ''],
+    // An age over 18.
+    ['- Must be at least 21 years of age.', 'age 21'],
+    ['- Must be 21 or older', 'age 21'],
+    ['- Must be 21+ years old', 'age 21'],
+    ['- Must be at least twenty-one (21) years of age', 'age 21'],
+    ['- Minimum age requirement: must be at least 21 years of age.', 'age 21'],
+    ['- Are at least 21 years old', 'age 21'],
+    ['Minimum age requirement is 21. Effective communication skills.', 'age 21'],
+    ['- Must be 20 years of age or older', 'age 20'],
+    ['- Applicants must be at least 21 years of age and must not have been convicted of a felony', 'age 21'],
+    ['Must be at least 21 years of age and possess a valid driver’s license.', 'license,age 21'],
+    ['- Must be at least 18 years of age.', ''],
+    ['- 21 years of age', 'age 21'],
+    ['- 21 years of age required per FMCSA regulations', 'age 21'],
+    ['Must be a minimum 21 years of age.', 'age 21'],
+    ['- Be not less than 21 years of age.', 'age 21'],
+    ['With over 25 years of industry experience, Acme helps hotels.', ''],
+    ['- 401(k) for employees 21 years of age and older', ''],
+    ['Preferred qualifications: must be 21 years old and have a driver’s license', ''],
+    ['- Must be at least 21 years of age (for applicable positions).', ''],
+    ['- Be at least 21 years of age for armed roles.', ''],
+    ['Must be at least 21 years old to operate company vehicle.', ''],
+    ['Must be 21 years of age for any position that serves alcohol.', ''],
+    ['401k after 90 days; must be 21 years of age', ''],
+    ['- Must be 18 years of age or older (in some locations, the requirement may be 21 years of age or older)', ''],
+    ['- Ensure guests ordering alcoholic beverages are at least 21 years of age', ''],
+    ['In lieu of a degree, minimum of 19 years of prior related experience.', ''],
+    ['- Minimum 20 years of experience in major industrial projects.', ''],
+    ['- Minimum of 21 years old to work 3rd shift', ''],
+    // Heavy lifting: 50 pounds or more.
+    ['- Must be able to lift 50 pounds.', 'lift 50'],
+    ['- Ability to lift up to 75 pounds and remain on your feet', 'lift 75'],
+    ['- Lifting 50–75 lbs', 'lift 75'],
+    ['- Ability to lift, carry, push, and pull merchandise, up to 25-50 pounds with or without reasonable accommodation.', 'lift 50'],
+    ['The associate must be able to regularly lift and/or move up to 50lbs/23kg and occasionally lift and/or move up to 100lbs/45kg.', 'lift 50'],
+    ['- Must be able to lift, carry, and place objects weighing up to 50 pounds without assistance.', 'lift 50'],
+    ['- Frequent lifting of up to 40 pounds; occasional lifting of up to 55 pounds', 'lift 55'],
+    ['- Ability to lift up to 25 pounds.', ''],
+    ['- Lifting <50 lbs.', ''],
+    ['- Push/pull with 80 lbs of force', ''],
+    ['- Lift up to 75 lbs with a team lift', ''],
+    ['- Lifting approximately 50 to 100 pounds with assistance occasionally', ''],
+    ['- Must be able to lift on a regular basis up to 70 lbs without assistance, and 100 lbs with assistance.', 'lift 70'],
+    ['- Able to lift, carry, push, and pull up to 100 lbs.', 'lift 100'],
+    ['- Lift 25 lbs and push carts of 100 lbs', ''],
+    ['- Operates a forklift to lift loads of 5,000 lbs', ''],
+    // Another language.
+    ['- Bilingual (English/Spanish)', 'speak Spanish'],
+    ['- Must be fluent in Spanish.', 'speak Spanish'],
+    ['- Fluency in English and Korean', 'speak Korean'],
+    ['- Spanish (required)', 'speak Spanish'],
+    ['- Spanish language proficiency', 'speak Spanish'],
+    ['American Sign Language required', 'speak American Sign Language'],
+    ['- Fluent in Mandarin/Cantonese (verbal and written)', 'speak Mandarin or Cantonese'],
+    ['- Proficiency in spoken and written Mandarin Chinese', 'speak Mandarin'],
+    ['- Bilingual English/Spanish a plus.', ''],
+    ['- Bilingual in Spanish preferred', ''],
+    ['- Additional compensation offered to bilingual candidates (Spanish)!', ''],
+    ['- E-Verify participation poster (Bilingual English & Spanish)', ''],
+    ['- Fluency in Spanish, French or other languages', ''],
+    ['- Bilingual (one of the following: Burmese, Kunama, Swahili, Spanish)', ''],
+    ['We serve seniors and Spanish-speakers.', ''],
+    ['A proficiency of French is required for candidates residing in Quebec.', ''],
+    ['- Proficient in polishing floors', ''],
+    ['- Proficient in Italian cooking', ''],
   ])('%s → %s', (line, want) => expect(alsoAsks(`About us.\n${line}\nApply now.`).join()).toBe(want));
+
+  it('leaves out what stands under a heading of wishes', () => {
+    expect(alsoAsks('Preferred qualifications:\n- Forklift experience\n- Must be 21 or older\n- Lift 50 lbs\n- Valid driver’s license')).toEqual(['age 21', 'lift 50']);
+    expect(alsoAsks('Requirements:\n- Must be 21 or older\nPreferred qualifications:\n- Valid driver’s license\n- Bilingual (English/Spanish)')).toEqual(['age 21']);
+  });
+
+  it('says the commercial license once, and one weight', () => {
+    expect(alsoAsks('Requirements:\n- Valid driver’s license\n- Valid Class A CDL license\n- Lift 50 lbs\n- Occasionally lift 80 lbs')).toEqual(['cdl', 'lift 50']);
+  });
+
+  it('reads an age in the title', () => {
+    expect(alsoAsks('Open and close the store.', 'Assistant Store Manager, 21+')).toEqual(['age 21']);
+    expect(alsoAsks('Open and close the store.', 'Bartender (21 and over)')).toEqual(['age 21']);
+    expect(alsoAsks('Open and close the store.', 'Warehouse Associate $21+ an hour')).toEqual([]);
+    expect(alsoAsks('Open and close the store.', 'Now hiring 21+ drivers')).toEqual([]);
+  });
+
+  it('puts each ask in plain words', () => {
+    expect((['license', 'age 21', 'lift 50', 'speak Spanish', 'car'] as const).map(askLabel)).toEqual(['A driver’s license', 'Being 21 or older', 'Lifting 50 lbs', 'Speaking Spanish', 'Your own car']);
+  });
 });

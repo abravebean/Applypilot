@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Also asked" says more**: on 92,000 jobs, the page now also tells you when a posting asks for a driver's license (or a CDL), an age over 18, lifting 50 pounds or more, or speaking Spanish or another language. Only when it's a must, not when it's "a plus".
+- **"Apply by"**: when a posting gives its last day to apply, the job page now shows it, and puts it at the top when it is within two weeks.
+- **Nurses aren't asked for a year they don't need**: "you will obtain your certification at 1 year of experience" was read as a year of experience asked.
+- **Truck driver pay**: "Average Annualized= $73, 056, Top Annualized= $103,607" now shows as about $73k a year, the average and not the best year.
+- **Daily living, life skills and early intervention jobs** are listed under Healthcare instead of "Other" or "Admin".
 - **Know before you apply**: a job page now has an "Also asked" line when the posting says you need your own car, your own tools, no tobacco or nicotine, or to share the employer's faith.
 - **Pay for you, not for staff**: some postings give one range for people who already work there. It was shown as the job's pay; now the page shows what a new person is offered, or nothing.
 - **Jobs that aren't approved yet are left out**, and jobs a company only fills if it wins a contract say so in more cases.

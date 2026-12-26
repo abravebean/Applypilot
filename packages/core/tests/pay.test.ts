@@ -104,4 +104,8 @@ describe('the most or the least a posting offers', () => {
 
 describe('a range with "Min" and "Max" after its ends', () => {
   it('is a range', () => expect(parsePay('The estimated pay range for this role is $53,395 Min to $80,093 Max per year.')).toMatchObject({ min: 53395, max: 80093, period: 'year' }));
+
+  it('takes a driver’s average year, not the best one', () => {
+    for (const t of ['Average Annualized= $73, 056, Top Annualized= $103,607', 'Pay: Avg Annualized: $73,056. Home daily.']) expect(parsePay(t)).toMatchObject({ min: 73056, max: 73056, period: 'year' });
+  });
 });
