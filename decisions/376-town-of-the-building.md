@@ -1,4 +1,4 @@
-# 375. An Oracle job listed under "United States" takes the town of its building
+# 376. An Oracle job listed under "United States" takes the town of its building
 
 - About 1,460 on-site Oracle jobs were listed only as "United States" and 140 only under a state, so "near me" never found them.
 - Oracle's list can also give the building each job is filed under (`workLocation`), in the same request. It is used only when the list names no town, never for a remote job, and never for an office nobody goes to ("At Home, US").

@@ -41,7 +41,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #371 |
 | BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |
 | BUG-30 | High | Runner records an application as sent when the site refused it as spam | CONFIRMED | fixed | #372 |
-| BUG-31 | High | Runner presses submit while the form is still saving an answer | CONFIRMED | fixed | #375 |
+| BUG-31 | High | Runner presses submit while the form is still saving an answer | CONFIRMED | fixed | #376 |
 
 ## High
 
