@@ -146,6 +146,24 @@ export function sentences(text: string): string[] {
 }
 
 /**
+ * Experience in place of the degree, said on any line: "In lieu of degree: candidates with 9+ years will be considered",
+ * "4 years of additional experience may be substituted for a bachelor's degree", "Equivalent combinations of education
+ * and experience may be considered". The private bot has the same rule (its ranking/blockers.ts): change both.
+ */
+const STANDS_IN = new RegExp(
+  [
+    String.raw`\b(?:years?|yrs|experience)\b[^.;]{0,120}\b(?:(?:may|can|will|could) (?:also )?(?:be )?(?:substitut\w+|accepted|considered|used) (?:for|instead of)|in lieu of|in place of) (?:an? |the |any )?(?:(?:formal|required|college|university|four-year|4-year) )?(?:degree|education|bachelor|ba ?\/ ?bs|bs ?\/ ?ba|b\.?s\.?\b|b\.?a\.?\b)`,
+    String.raw`(?:^|;)\W*in lieu of (?:an? |the )?(?:(?:formal|required|college|university|bachelor['’]?s?) )?(?:degree|education)\b[^.;]*\b(?:years?|yrs|experience)\b`,
+    String.raw`\b(?:equivalent|suitable|acceptable) combinations? of (?:(?:relevant|related|formal) )?(?:education|training|experience)\b[^.;]*\bexperience\b`,
+  ].join('|'),
+  'i',
+);
+/** Not a way in: what the pay goes by, or experience in place of a further degree only. */
+const NOT_A_WAY_IN = /\b(?:salary|pay|compensation|wages?|offer(?:ed)?|bonus)\b|\b(?:for|in lieu of|in place of|instead of) (?:an? |the )?(?:master|m\.?s\b|ph\.?\s?d|doctora|advanced|graduate)|\bnot\b/i;
+const experienceStandsIn = (lines: DescriptionLine[]): boolean =>
+  lines.some(({ text }) => STANDS_IN.test(text) && sentences(text).some((s) => STANDS_IN.test(s) && !NOT_A_WAY_IN.test(s)));
+
+/**
  * Hard blockers send a job to the review queue regardless of score. Errs toward
  * flagging: a false positive costs one manual review, a false negative could
  * submit an application the candidate does not qualify for.
@@ -185,6 +203,8 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
       if (!aside && SUSPICIOUS.test(text)) add('suspicious', quote(text));
     }
   }
+  // Asked last, and only of a posting that names a degree.
+  if (found.has('degree') && experienceStandsIn(lines)) found.delete('degree');
   return [...found.values()];
 }
 
@@ -208,7 +228,8 @@ const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
  * "degree" with no level, a preferred or "or equivalent experience" wording, or a posting that names none.
  * Sentences are judged one at a time like `findBlockers`; "Bachelor's or Master's" asks for the bachelor's, and
  * across sentences the lowest level wins, so a job is never counted as asking for more than it says. "Bachelor's or
- * equivalent experience" on one line and a master's on another: the master's can't be a must, so nothing is said.
+ * equivalent experience" on one line and a master's on another: the master's can't be a must, so nothing is said. Nor is
+ * it when any line says that experience may stand in for the degree.
  */
 export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
   let best: DegreeLevel | null = null;
@@ -242,5 +263,5 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
     }
     if (asks !== null && (best === null || asks < best)) best = asks;
   }
-  return best !== null && least < best ? null : best;
+  return best !== null && (least < best || experienceStandsIn(lines)) ? null : best;
 }
