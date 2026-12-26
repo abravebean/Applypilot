@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
-import { educationFrom, schoolsFrom } from '../src/onboard/education.ts';
+import { diplomaOption, educationFrom, schoolsFrom } from '../src/onboard/education.ts';
 import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
 
 const now = new Date('2026-12-23');
@@ -52,6 +52,39 @@ describe('school, degree and field of study from the resume', () => {
     expect(pick('Degree', ["Associate's Degree", "Bachelor's Degree", "Master's Degree"])).toBe("Bachelor's Degree");
     expect(pick('Discipline', ['Biology', 'Business'])).toBe('Biology');
     expect(pick('School', ['State College', 'Other'])).toBe('unknown');
+    const grad = structuredClone(setup);
+    grad.master.education = [{ line: 'Reno High School, Diploma, 2015' }];
+    const its = { ...ctx, config: configFromSetup(grad) };
+    const highest = (options: string[]) => answerField({ label: 'What is your highest level of education?', type: 'select', required: true, options } as FormField, its);
+    expect(highest(['Some high school', 'High school diploma/GED', "Bachelor's Degree"])).toMatchObject({ kind: 'option', value: 'High school diploma/GED' });
+    expect(highest(['Associate', "Bachelor's Degree"]).kind).toBe('unknown');
+  });
+
+  it('a high school diploma or a GED is an answer when nothing after it is listed', () => {
+    expect(read('Reno High School, Reno, NV — Diploma, 2015')).toEqual({ school: 'Reno High School', degree: 'High School' });
+    expect(read('High School Diploma', 'Reno High', '2011 – 2015')).toEqual({ school: 'Reno High', degree: 'High School' });
+    expect(read('2015 Diploma, Reno High School')).toEqual({ school: 'Reno High School', degree: 'High School' });
+    expect(read('GED, State of Nevada, 2012')).toEqual({ degree: 'GED' });
+    // Did they finish? Did they study on?
+    expect(read('Reno High School, 2015')).toEqual({});
+    expect(read('Reno High School, Diploma, 2015', 'Certificate in Medical Assisting, Carrington College, 2019')).toEqual({});
+    expect(read('Reno High School, Diploma, expected 2027')).toEqual({});
+    expect(read('State University, B.S. Biology, 2019', 'Reno High School, Diploma, 2015')).toMatchObject({ school: 'State University', degree: "Bachelor's" });
+  });
+
+  it('the one choice that says high school is done, however it is worded', () => {
+    const list = ['Some High School', 'High School Diploma', 'GED', 'Some College', 'Associate Degree'];
+    expect([diplomaOption(list, 'High School'), diplomaOption(list, 'GED')]).toEqual(['High School Diploma', 'GED']);
+    const joined = ['Less than high school', 'High school diploma or equivalent (GED)', "Bachelor's"];
+    expect([diplomaOption(joined, 'High School'), diplomaOption(joined, 'GED')]).toEqual([joined[1], joined[1]]);
+    expect(diplomaOption(['High School Diploma', 'Associate'], 'GED')).toBeNull();
+    expect(diplomaOption(['No High School', 'Some High School'], 'High School')).toBeNull();
+  });
+
+  it('reads past a minor, a label and "Some college"', () => {
+    expect(read('University of Nevada, Reno', 'Bachelor of Arts in Psychology, minor in Spanish', 'May 2018')).toEqual({ school: 'University of Nevada, Reno', degree: "Bachelor's", discipline: 'Psychology' });
+    expect(read("Bachelor's Degree: Nursing (BSN)", 'School: Orvis School of Nursing', 'Graduated: 05/2019')).toEqual({ school: 'Orvis School of Nursing', degree: "Bachelor's" });
+    expect(read('Some college coursework, Truckee Meadows Community College')).toEqual({});
   });
 
   it('leaves out what it cannot be sure of', () => {
@@ -66,8 +99,12 @@ describe('school, degree and field of study from the resume', () => {
     expect(read('Front Range College, Baltimore, MD, B.S. Biology, 2015')).toMatchObject({ degree: "Bachelor's" });
     expect(read('State University, MS, 2019', 'Front Range College, B.S. Biology, 2015')).toEqual({});
     expect(read('State University, MS Statistics, 2019')).toEqual({ school: 'State University', degree: "Master's", discipline: 'Statistics' });
-    // The campus is part of the name; "University of California" alone would be another answer.
-    expect(read('University of California, Berkeley, B.A. History, 2015')).toEqual({ degree: "Bachelor's", discipline: 'History' });
+    // The campus is part of the name; "University of California" alone would be another answer. An unknown one is left.
+    expect(read('University of California, Berkeley, B.A. History, 2015')).toEqual({ school: 'University of California, Berkeley', degree: "Bachelor's", discipline: 'History' });
+    expect(read('University of Nevada, Reno, NV | B.A. History, 2015').school).toBe('University of Nevada, Reno');
+    expect(read('University of Houston, Houston, TX | B.A. History, 2015').school).toBe('University of Houston');
+    expect(read('University of the Pacific, Stockton, CA | B.A. History, 2015').school).toBe('University of the Pacific');
+    expect(read('University of the Pacific, Stockton | B.A. History, 2015').school).toBeUndefined();
     expect(read('University of California, B.A. History, 2015').school).toBe('University of California');
     expect(read('State University, B.S. with honors in Biology and a GPA of 3.9, 2017').discipline).toBeUndefined();
   });
@@ -88,7 +125,7 @@ describe('every school of the resume, for forms with a box for each', () => {
     expect(schools('B.S. in Biology, Example College, May 2027')).toEqual([{ school: 'Example College', discipline: 'Biology' }]);
   });
   it('leaves it to the person when a line is unclear', () => {
-    expect(schools('BSN, University of Colorado, Denver, 2018')).toBeNull();
+    expect(schools('BSN, University of the Pacific, Stockton, 2018')).toBeNull();
     expect(schools('M.S. Statistics', 'B.S. Math', 'Example College')).toBeNull();
     expect(schools()).toBeNull();
   });

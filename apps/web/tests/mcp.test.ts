@@ -8,9 +8,11 @@ import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { JobSource, LOOK_AGAIN } from '../src/mcp/jobs.ts';
+import { type FullJob, JobSource, LOOK_AGAIN } from '../src/mcp/jobs.ts';
 import { packAddOn } from '../src/mcp/pack.ts';
 import { idIn, readJob, search } from '../src/mcp/server.ts';
+import { FLAG } from '../src/shared.ts';
+import type { TypicalPay } from '../src/typical-pay.ts';
 import { buildFixtureSite, serve } from './ui/fixture.ts';
 
 const run = promisify(execFile);
@@ -139,6 +141,14 @@ describe('what the add-on reads', () => {
     } finally {
       globalThis.fetch = real;
     }
+  });
+
+  it('says what similar jobs pay as the site’s files write it, and whose pay that is', async () => {
+    const typical: TypicalPay = { min: 38, max: 52, period: 'hour', companies: 12, where: 'Texas' };
+    const job = { ...(await new JobSource(site).jobs()).jobs[0]!, flags: 0, url: 'https://jobs.example.com/1', description: 'Nurse', typical };
+    const read = async (j: FullJob) => (await readJob(j.id, { base: site, job: async () => j } as unknown as JobSource)).content[0]!.text;
+    expect(await read(job)).toContain("Similar jobs in Texas list $38 - $52/hr (from 12 companies' postings; not this employer's offer)");
+    expect(await read({ ...job, flags: FLAG.commission })).not.toContain('Similar jobs');
   });
 
   it('text from a job board can’t pass for the tool’s own', async () => {

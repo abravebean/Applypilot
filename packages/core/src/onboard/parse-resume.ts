@@ -2,7 +2,7 @@ import type { MasterResume, SectionKind } from '../config/schema.ts';
 import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
 import { carriesOn, DID, isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, employerThenTitle, plainlyBusiness, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts, splitRunOn } from './entries.ts';
-import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
+import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP, withoutMarks } from './headings.ts';
 import { contactLink, withAddress } from './links.ts';
 import { firstNameFirst, PRONOUNS } from './name-parts.ts';
 import { yearsOfExperience } from './years.ts';
@@ -631,7 +631,7 @@ const SKILL_LEVEL = /^(?:\d+\+?\s*(?:years?|yrs?|months?)\b[^,]*|(?:native|fluen
 const IN_SENTENCE = '\u0001';
 /** "Proficient in Excel, Word, and PowerPoint; SQL": the sentence is one skill, or its halves would be printed in another order. */
 const sentencesWhole = (text: string) =>
-  text.replace(/(?<=^|[.;]\s+)(?:highly )?(?:proficien|experience|skilled|knowledge|familiar|able|ability|strong|excellent|solid|working|hands-on)[^.;:|]*(?=$|[.;](?:\s|$))/gi, (one) => (one.length <= 100 && /, (?:and|or|&) /.test(one) ? one.replaceAll(',', IN_SENTENCE) : one));
+  text.replace(/, (?=both \w+ and \w)/gi, `${IN_SENTENCE} `).replace(/(?<=^|[.;]\s+)(?:highly )?(?:proficien|experience|skilled|knowledge|familiar|able|ability|strong|excellent|solid|working|hands-on|fluent|comfortable|good (?:at|with)|great (?:at|with)|I(?: am|['’]m| have| know| can)?\b)[^.;:|]*(?=$|[.;](?:\s|$))/gi, (one) => (one.length <= 100 && /, (?:and|or|&) |, with (?:a|an|the|customers|clients|patients|guests|people)\b|^I\b/.test(one) ? one.replaceAll(',', IN_SENTENCE) : one));
 
 export function splitOutsideParens(s: string): string[] {
   const out: string[] = [];
@@ -904,9 +904,10 @@ function setApart(lines: ResumeLine[]): ResumeLine[] {
   });
 }
 
-const JOB_LABELS: Array<[part: 'title' | 'company' | 'place' | 'dates' | 'start' | 'end' | 'duties', words: string]> = [
-  ['title', '(?:job )?title|position(?: held)?|role'],
+const JOB_LABELS: Array<[part: 'title' | 'company' | 'client' | 'place' | 'dates' | 'start' | 'end' | 'duties', words: string]> = [
+  ['title', '(?:job )?title|position(?: held)?|role|designation'],
   ['company', 'company(?: name)?|employer(?: name)?|organi[sz]ation'],
+  ['client', '(?:end )?client(?: name)?'],
   ['place', '(?:company |job )?location|city(?:,? ?(?:and )?state)?'],
   ['start', 'start(?: date)?|from'],
   ['end', 'end(?: date)?|to'],
@@ -918,9 +919,13 @@ const JOB_LABEL = new RegExp(`(?:^|[\\s|;,•·]+)(?:${JOB_LABELS.map(([part, wo
 /**
  * Jobs written like a form ("Company: Acme Co", "Position: Cook", "Dates: ..."), a line each or several on one: put on
  * one line the usual way, "Cook | Acme Co | 2019 - 2021". Only where a title and an employer are both labelled.
+ * "Client: Northwind Bank" is the employer when the section opens with one and it has dates of its own; under an employer
+ * it is one of that job's clients.
  */
 function labelledJobs(lines: ResumeLine[]): ResumeLine[] {
   const out: ResumeLine[] = [];
+  const opens = lines.findIndex((l) => headingOf(l) === 'experience');
+  const byClient = opens >= 0 && /^(?:end )?client(?: name)?\s*:/i.test(lines[opens + 1]?.text ?? '');
   for (let i = 0; i < lines.length; i++) {
     const job: Record<string, string> = {};
     let at = i;
@@ -937,6 +942,15 @@ function labelledJobs(lines: ResumeLine[]): ResumeLine[] {
         break;
       }
     }
+    // "Company: Acme Co, Reno, NV    Mar 2021 – Present": the dates at the end of the employer's own line.
+    for (const part of ['company', 'client'] as const) {
+      const found = job[part] && !job['dates'] && !job['start'] ? findDates(job[part]) : null;
+      if (found && found.start !== found.end && found.rest) {
+        job[part] = found.rest;
+        job['dates'] = `${formatMonth(found.start)} - ${formatMonth(found.end)}`;
+      }
+    }
+    if (!job['company'] && byClient && job['client'] && (job['dates'] || job['start'])) job['company'] = job['client'];
     if (!job['title'] || !job['company']) {
       out.push(lines[i]!);
       continue;
@@ -950,7 +964,7 @@ function labelledJobs(lines: ResumeLine[]): ResumeLine[] {
 }
 
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = oneRoleALine(setApart(datesClosed(labelledJobs(linkedInFirst(given))))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
+  const input = oneRoleALine(setApart(datesClosed(labelledJobs(linkedInFirst(withoutMarks(given)))))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -1053,14 +1067,14 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         else {
           // A line wraps when the file says so, or when the list above it was cut off mid-way on a full line.
           const above = run[i - 1]!;
-          const wraps = !BULLET.test(line.text) && !line.cells && ((line.continues && (/,/.test(above.text) || /^[a-z]/.test(text))) || (!above.style && !over.has(i - 1) && /,/.test(above.text) && above.text.length >= 50 && /[,;]|^[a-z]/.test(text)));
+          const wraps = !BULLET.test(line.text) && !line.cells && ((line.continues && (/,/.test(above.text) || /^[a-z]/.test(text))) || (!above.style && !over.has(i - 1) && !(/\.$/.test(above.text) && /^\p{Lu}/u.test(text)) && /,/.test(above.text) && above.text.length >= 50 && /[,;]|^[a-z]/.test(text)));
           last.text += last.text ? `${wraps || /[,;|•·]\s*$/.test(last.text) ? ' ' : ', '}${own}` : own;
         }
       }
     }
     const categories: string[] = [];
     for (const { category, text } of rawSkills) {
-      const items = splitOutsideParens(text.replace(/\s*[★☆⭐●○◉◯]{3,}/g, ' ')).map((x, n) => (n ? x.replace(/^(?:and|&) (?=\S)/, '') : x).replaceAll(IN_SENTENCE, ',').trim()).filter((x) => x).filter((x) => x.length <= 100 && !/^\d{1,3} ?%$/.test(x));
+      const items = splitOutsideParens(text.replace(/\s*[★☆⭐●○◉◯]{3,}/g, ' ')).map((x, n) => (n ? x.replace(/^(?:and|&) (?=\S)/, '') : x).replaceAll(IN_SENTENCE, ',').trim()).filter((x) => x).filter((x) => x.length <= 100 && !/^(?:\d{1,3} ?%|etc\.?|more|others?)$/i.test(x));
       if (!items.length) continue;
       const existing = skills.find((x) => x.category === category);
       if (existing) existing.items.push(...items);
