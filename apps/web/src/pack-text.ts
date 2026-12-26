@@ -6,7 +6,7 @@ import { isBoilerplateLine, sentences } from '@applypilot/core/ranking/sections.
  * (`postingExcerpt` never shows them), and of a job abroad all but the first part. Everything a job says about itself was read
  * from the full text before this.
  */
-const ABROAD = 2000;
+const ABROAD = 1200;
 
 /** The law's words, said alike in hundreds of thousands of postings. */
 const LEGAL = new RegExp(

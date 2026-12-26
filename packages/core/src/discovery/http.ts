@@ -59,6 +59,8 @@ export const DEFAULT_RATE_LIMIT_GROUPS: RateLimitGroup[] = [
   // iSolved: the same, on the two addresses its careers sites have.
   { hostSuffix: 'isolvedhire.com', minIntervalMs: 1000 },
   { hostSuffix: 'applicantpro.com', minIntervalMs: 1000 },
+  // AppliTrack: every school district's list comes from one service.
+  { hostSuffix: 'www.applitrack.com', minIntervalMs: 1000 },
 ];
 
 export interface PoliteHttpOptions {

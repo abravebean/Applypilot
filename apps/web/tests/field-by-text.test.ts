@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import { fieldByEmployer, fieldBySkills, fieldByText } from '../src/field-by-text.ts';
 
 const long = (text: string) => `${text}\n${'You will join a friendly team and grow with us. '.repeat(12)}`;
@@ -93,4 +94,16 @@ it('a residential technician works in a treatment home or on garage doors', () =
   const doors = long('Install and repair residential garage doors and openers at customers\' homes.');
   expect(fieldByText({ title: 'Residential Technician', description: home }, 'trades')).toBe('healthcare');
   expect(fieldByText({ title: 'Residential Technician', description: doors }, 'trades')).toBe('trades');
+});
+
+describe('jobs a school district files by kind', () => {
+  const at = (title: string, kind: string) => fieldByText({ title, description: `Kind of job: ${kind}\n\nSee attachment.` }, fieldOf(title));
+  it.each([
+    ['Secondary English', 'Teacher - Regular Ed., Secondary English', 'education'],
+    ['SLC Aide', 'Paraprofessional, Instructional, Instructional Aide - Special Education', 'education'],
+    ['Counselor - Secondary', 'Guidance Counselor', 'education'],
+    ['School Nurse', 'Student Support Services, School Nurse', 'healthcare'],
+    ['Health Aide', 'Classified Student Support, Instructional Aide', 'healthcare'],
+    ['Bus Driver', 'Transportation', fieldOf('Bus Driver')],
+  ])('%s', (title, kind, field) => expect(at(title, kind)).toBe(field));
 });

@@ -6,12 +6,12 @@
 import type { FormSize } from '@applypilot/core/apply/form-time.ts';
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday' | 'site' | 'usajobs';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'applitrack' | 'workday' | 'site' | 'usajobs';
 
 /** One company job board to read. */
 export interface Seed {
   ats: Ats;
-  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, the first part of an iSolved careers host, or a Personio subdomain), Workday "tenant/site", or for an employer's own careers site (employer-sites.ts) its host. */
+  /** Board slug (greenhouse, lever, ashby, smartrecruiters, workable, recruitee, bamboohr, breezy, teamtailor or jazzhr (applytojob.com) subdomain, a Gem or Hireology board name, the id in a Paylocity careers address, the part of an Oracle careers host before .oraclecloud.com, the first part of an iSolved careers host, a school district's name in an AppliTrack address, or a Personio subdomain), Workday "tenant/site", or for an employer's own careers site (employer-sites.ts) its host. */
   slug: string;
   /** Workday, Personio and iSolved: the career site's host, e.g. acme.wd5.myworkdayjobs.com, acme.jobs.personio.de or acme.isolvedhire.com. */
   host?: string;
@@ -68,7 +68,7 @@ export interface BoardRead {
   /** Name the board reports for the company, when it reports one. */
   company?: string;
   postings: Posting[];
-  /** iSolved: the number its job list is asked for by, so the careers page is read only once. */
+  /** What only the careers page tells, so it is read only once. iSolved: the number its job list is asked for by. AppliTrack: the district's town. */
   siteId?: string;
   /** True when the board has more jobs than one night's page cap reads. */
   truncated?: boolean;
