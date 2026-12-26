@@ -120,5 +120,53 @@ export function typeFromText(text: string): WorkType | null {
   if (HIRING_PART.test(text) && !FULL.test(text)) return { full: false, part: true, contract: false };
   const passing = new Set([...text.matchAll(IN_PASSING)].map((m) => (m[1] ?? m[2])!.slice(0, 4).toLowerCase()));
   if (passing.size === 1) return { full: passing.has('full'), part: passing.has('part'), contract: false };
-  return null;
+  return typeInLines(text) ?? typeInSentences(text);
+}
+
+const TIME = String.raw`(?:full|part)[-‐-–\s]?time|per[- ]diem|PRN`;
+const TIMES = String.raw`(?:${TIME})(?:[\s,;/|&]*(?:\b(?:and|or)\b)?[\s,;/|&]*(?:${TIME}))*`;
+const KIND = String.raw`(?:regular|permanent|hourly|salar(?:y|ied)|(?:non-?)?exempt|flexible|w-?2|direct hire|on-?site|in-person|remote|day|night|evening|weekend)`;
+const POSITION = String.raw`(?:positions?|roles?|jobs?|opportunit(?:y|ies)|openings?|schedules?|shifts?|hours|employment|salary)`;
+/** "Full time", "Hourly Full-Time/1st Shift", "- Flexible part-time or full-time schedule": a line about nothing else. Not "Full-time employees:" or "Full-time benefits". */
+const OWN_LINE = new RegExp(String.raw`^\W{0,8}(?:${KIND}[\s,/|-]+){0,3}(${TIMES})(?=\s*(?:$|[,.;|/()–—-](?!\s*(?:only|benefits?|employees)\b)|(?:${KIND}[\s,/|-]+){0,3}${POSITION}\b(?!\s+(?:only|include|benefits?|also|are eligible|equivalent))))[^:]{0,80}$`, 'gim');
+/** "Schedule Type: Full-Time", "Classification: Full Time", "Immediate Opportunities: Full-time Home Daily CDL Drivers". */
+const LABELED = new RegExp(String.raw`^\W{0,8}(?:(?:work |job )?schedule(?: type)?|(?:job |position )?(?:type|category|classification)(?:\/FTE)?|time type|position(?: details)?|employment information|full[- ]time or part[- ]time|(?:immediate )?(?:opportunities|openings)|(?:your )?shift)\s*:\s*([^\n]{2,70})`, 'gim');
+/** "FTE: 0.9", "FTE%: 100.00", "90% FTE". Between 0.6 and 1 employers differ on what to call it. */
+const SHARE = /^\W{0,8}(?:FTE\s?%?\s*(?:\([^)\n]*\))?\s*[:=]\s*(\d{1,3}(?:\.\d+)?)\b(?! hours)|(\d{1,3})% FTE\b)/im;
+
+const BENEFITS_BY_HOURS = /^\W{0,8}full[- ]?time\b[^\n]{0,40}\bbenefits\b/im;
+/** Money for a day on the road, or what those who work so many hours get. */
+const NOT_THE_JOB = /^\W*per[- ]diem\b|\b(?:also|accrue|eligible)\b/i;
+
+function typeInLines(text: string): WorkType | null {
+  if (!/time\b|\bprn\b|\bdiem\b|\bfte\b/i.test(text)) return null;
+  // Under "Full-Time – All prior benefits PLUS", a line "Part-Time" opens a list of benefits too.
+  const own = BENEFITS_BY_HOURS.test(text) ? [] : [...text.matchAll(OWN_LINE)].map((m) => m[0]).filter((l) => !NOT_THE_JOB.test(l));
+  const said = [...own, ...[...text.matchAll(LABELED)].map((m) => m[1]!)].map((l) => wordsIn(l.replace(/[‐-–]/g, '-'))).filter((t) => t !== null && (t.full || t.part));
+  if (said.length) return { full: said.some((t) => t!.full), part: said.some((t) => t!.part), contract: false };
+  const m = SHARE.exec(text);
+  if (!m) return null;
+  const share = m[2] ? Number(m[2]) / 100 : Number(m[1]) > 2 ? Number(m[1]) / 100 : Number(m[1]);
+  return share === 1 ? { full: true, part: false, contract: false } : share <= 0.6 ? { full: false, part: true, contract: false } : null;
+}
+
+/** "The General Service Technician role is full time or part-time", "Position is full time". */
+const ROLE_IS = new RegExp(String.raw`\b(?:this|the|position|role)(?: [\w-]+){0,5}? (?:is|will be) (?:an? |either )?(?:${KIND},? ){0,2}(${TIMES})\b(?! (?:employees?|equivalent|benefits?))`, 'i');
+/** "We're offering full-time, part-time and PRN roles". */
+const BOTH = new RegExp(String.raw`\b(${TIME})[\s,;/&]*(?:(?:and|or)\s+)?(?:${TIME})(?:[\s,;/&]*(?:(?:and|or)\s+)?(?:${TIME}))?\s+(?:${KIND}\s+){0,2}(?:positions?|roles?|opportunit(?:y|ies)|openings?)\b(?![^.\n]{0,30}\b(?:benefit|eligible))`, 'i');
+const OF_THE_COMPANY = /\b(?:benefits?|applicable|eligib\w*|variety of|lead to|includ\w+|insurance|PTO|offered to|available to|paid|supervis\w+|manag\w+|all|into|fill)\b/i;
+const HIRING_FULL = /\b(?:hiring|seeking|looking for|search(?:ing)? for|to fill|filling)(?: (?:an?|our|this|multiple|several))?(?: [\w-]+,?){0,2} full[- ]time\b/i;
+
+function typeInSentences(text: string): WorkType | null {
+  const role = ROLE_IS.exec(text);
+  const maybe = role && /\b(?:if|whether|when)\b[^.\n]*$/i.test(text.slice(Math.max(0, role.index - 40), role.index));
+  const said = role && !maybe && wordsIn(role[1]!.replace(/[‐-–]/g, '-'));
+  if (said) return { ...said, contract: false };
+  const both = BOTH.exec(text);
+  // "Benefits for full time and part time positions" and "a wide variety of full-time and part-time roles" are about the company.
+  if (both && !OF_THE_COMPANY.test(/[^.\n]*$/.exec(text.slice(Math.max(0, both.index - 60), both.index))![0])) {
+    const t = wordsIn(both[0].replace(/[‐-–]/g, '-'));
+    if (t) return { ...t, contract: false };
+  }
+  return HIRING_FULL.test(text) && !PART.test(text) ? { full: true, part: false, contract: false } : null;
 }

@@ -95,3 +95,56 @@ describe('what a posting says of itself inside a sentence', () => {
     expect(type('This is a seasonal position.', 'Clerk, Part-Time')).toBe('part+contract');
   });
 });
+
+/** 161,599 of 395,263 jobs said nothing about hours on 2026-12-26; about one in ten of them does say it, in wordings nobody had read. */
+describe('hours in a line or a sentence of its own', () => {
+  it.each([
+    ['About us\nFull time\nApply now', 'full'],
+    ['Part-Time\n\nSell our spring line', 'part'],
+    ['- Flexible part-time or full-time schedule', 'full+part'],
+    ['Hourly Full-Time/1st Shift', 'full'],
+    ['- Full-time hourly position with a competitive salary.', 'full'],
+    ['- Full-time, set daytime route.', 'full'],
+    ['Full time | Night shift- 6pm to 6am', 'full'],
+    ['Schedule Type: Full-Time', 'full'],
+    ['Full Time or Part Time: Full-Time/Part-Time', 'full+part'],
+    ['Job Type/FTE: Full-Time (0.9 FTE)', 'full'],
+    ['Immediate Opportunities: Full-time Home Daily Class A CDL Truck Drivers', 'full'],
+    ['Classification: Full Time, Non-Exempt', 'full'],
+    ['- Full time/Part time shifts available', 'full+part'],
+    ['FTE: 1.0', 'full'],
+    ['FTE%: 100.00', 'full'],
+    ['50% FTE, 20 hours per week.', 'part'],
+    ['The General Service Technician role is full time or part-time and is an hourly position', 'full+part'],
+    ['Join the team! This role will be Full-Time Day Shift', 'full'],
+    ['We\'re offering Full-time, Part-time, and PRN roles', 'full+part'],
+    ['Full-time; Part-time and PRN positions available.', 'full+part'],
+    ['WSP is currently initiating a search for a Full-Time Construction Inspector', 'full'],
+    ['We are looking for a full-time Service Technician', 'full'],
+  ])('%s → %s', (text, want) => expect(short(typeFromText(text))).toBe(want));
+
+  it.each([
+    'Full-time employees:\n- Health insurance',
+    'Full-Time Benefits',
+    '- Full-time only: dental insurance',
+    'Pay is based on full-time employment.',
+    'Authorized to work in the United States on a full-time basis',
+    'Some roles require full-time in-office presence.',
+    'FTE: 0.9',
+    '- Per diem',
+    '- Part Time/Per Diem also accrue Paid Time Off',
+    'Part-Time\n- Discount\nFull-Time – All Prior Benefits PLUS\n- Medical',
+    'Arcadis offers benefits for full time and part time positions.',
+    'Join a team of energetic people in a wide variety of full-time and part-time roles',
+    'This can lead to a part time or full time position',
+    'FTE: 8 hours per day',
+    'Two years of full-time experience',
+    'We will tell you whether the role is full-time later',
+    'Interns may move into full-time positions',
+    'Seeking a full-time or part-time student',
+  ])('still says nothing: %s', (text) => expect(typeFromText(text)).toBeNull());
+
+  it('a board that says it is still believed first', () => {
+    expect(short(workTypeOf('Nurse', 'Part-time', 'Full time\nCare for patients'))).toBe('part');
+  });
+});
