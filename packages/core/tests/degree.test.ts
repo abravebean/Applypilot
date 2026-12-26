@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requiredDegree } from '../src/ranking/blockers.ts';
+import { findBlockers, requiredDegree } from '../src/ranking/blockers.ts';
 import { classifyLines } from '../src/ranking/sections.ts';
 
 const level = (t: string) => requiredDegree(classifyLines(t));
@@ -26,5 +26,26 @@ describe('requiredDegree', () => {
     expect(level("Requirements:\n- Master's degree preferred.")).toBeNull();
     expect(level('Requirements:\n- 3 years of SQL')).toBeNull();
     expect(level('Requirements:\n- Master new tools quickly.')).toBeNull();
+  });
+  it.each([
+    'In lieu of degree: Candidates with 9+ years of related work experience will be considered.',
+    '5 years relevant experience may be substituted for the BA/BS degree requirement',
+    'Four (4) years of additional experience may be substituted for a Bachelor’s degree.',
+    'Relevant work experience may be considered in lieu of formal education',
+    '3+ years in test engineering; in lieu of a degree, 7+ years of hands-on experience required',
+    'Employer will accept any suitable combination of education, training, or experience.',
+  ])('asks for no degree when another line says experience will do: %s', (line) => {
+    const text = `Requirements:\n- Bachelor's degree in Engineering.\n- Writes clear reports.\n- ${line}`;
+    expect(level(text)).toBeNull();
+    expect(findBlockers(classifyLines(text), { requiresSponsorship: false }).map((b) => b.kind)).not.toContain('degree');
+  });
+  it.each([
+    'Pay depends on location and on an equivalent combination of education and experience.',
+    '6 years of experience may be substituted for a Master’s degree.',
+    'Experience may not be substituted for a degree.',
+    'A Master’s degree may be substituted for two years of experience.',
+    'Experience shown by professional work, student projects, or a combination of both.',
+  ])('still asks for one: %s', (line) => {
+    expect(level(`Requirements:\n- Bachelor's degree in Engineering.\n- Writes clear reports.\n- ${line}`)).toBe(2);
   });
 });

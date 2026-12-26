@@ -3,6 +3,7 @@
 Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before working in an area:
 `grep -n -i "<area or word>" decisions/lessons.md`. One line each: what caused it, then the rule, then the pull request.
 
+- 270 jobs open to the whole US stood in the head office's town: a job board demands a town, so employers type one. A field a form forces proves little: let the posting's own sentence win. (#424)
 - Two changes made at the same time both edited one long file and conflicted. New notes get a file of their own. (#312)
 - An older run published over a newer one. Only the newest run may publish. (#312)
 - 1,000 jobs hid the years they ask for: the reader wanted the word "experience". Let the heading above a line say what it means, and compare old and new on every job of the crawl. (#323)
