@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Questions asked backwards are left to you**: "Are you ineligible to work in the United States?" got Yes, "Would you accept the job without visa sponsorship?" got No, and "Name a book you like" got your name. Fill now leaves these, and about 60 more like them, for you.
 - **One odd place can't stop the site**: a job whose place is only "( )" would have stopped new versions of the site from going up. It now counts as no place, and any other posting our rules can't read is listed with less instead.
 - **Preferred is not asked, again**: under "Preferred qualifications", a line like "Experience: at least 1 year" still showed as "1+ years asked", on about 100 Marriott jobs and 190 others. Those years are no longer shown as asked.
 - **Fitness classes in one place**: yoga, pilates and group fitness instructors were under Education while personal trainers were under Retail, food & hospitality. They are now together. Material coordinators moved from office work to Operations.
