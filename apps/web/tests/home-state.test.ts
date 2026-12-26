@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { homeStates, mended, withoutEmployer } from '../src/home-state.ts';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
+import { homeStates, mended, schoolTown, withoutEmployer } from '../src/home-state.ts';
 
 const job = (location: string | null, over: Record<string, unknown> = {}) =>
   ({ ats: 'greenhouse' as const, company: 'Elm Cabinets', title: 'Material Handler', description: 'Lift and load.', workplace: 'onsite' as const, locations: location === null ? [] : [location], ...over });
@@ -11,6 +12,9 @@ it('mends a town spelled wrong, and nothing else', () => {
   expect(mended('Charlottee, NC')).toBe('Charlotte, NC');
   expect(mended('200 W Main St, 2nd Floor, Phoenix, Arizona 85003, AZ')).toBe('200 W Main St, 2nd Floor, Phoenix, AZ');
   expect(mended('Tyler 75701, TX')).toBe('Tyler, TX');
+  // Minneota is a town in Minnesota, one letter away: no state's name is a slip.
+  for (const [code, name] of Object.entries(STATE_NAMES)) for (const said of [`${name}, United States`, `${name}, ${code}`, `${name}, ${name}`]) expect(mended(said)).toBe(said);
+  expect(mended('Way, WA')).toBe('Federal Way, WA');
   expect(mended("O\\'Fallon, IL")).toBe("O'Fallon, IL");
   expect(mended('Pheonix, Arizona, United States')).toBe('Phoenix, Arizona, United States');
   expect(mended('Ideal Dental Waxahachie, TX')).toBe('Waxahachie, TX');
@@ -168,4 +172,24 @@ it('does not learn a town from the name of a division', () => {
   const guard = (title: string, description = 'Guard the courthouse.') => job('Federal Services Division', { company: 'Acme Guards', title, description });
   const told = guard('Court Security Officer', 'You will work in Washington, DC.');
   expect(last(told, told, told, ...['Nashville, TN', 'Dallas, TX', 'Reno, NV'].map((l) => job(l, { company: 'Acme Guards' })), guard('Court Security Officer, Syracuse, NY'))).toEqual(['Federal Services Division']);
+});
+
+it('finds the town of a school job in its district’s name when the board gives only the state', () => {
+  const read: Array<[string, string, string | undefined]> = [
+    ['Novi Community School District', 'MI', 'Novi, MI'],
+    ['Kettering City Schools', 'OH', 'Kettering, OH'],
+    ['Garden City Public Schools', 'MI', 'Garden City, MI'],
+    ['School District of the City of Pontiac', 'MI', 'Pontiac, MI'],
+    ['Graham ISD', 'TX', 'Graham, TX'],
+    ['Pequot Lakes Ind Sch Dist 186', 'MN', 'Pequot Lakes, MN'],
+    // A township, a founder or a county says nothing sure.
+    ['Highland Local School District', 'OH', undefined],
+    ['Franklin Township Community School Corporation', 'IN', undefined],
+    ['Clermont County Educational Service Center', 'OH', undefined],
+    ['Dearborn Tool Company', 'MI', undefined],
+  ];
+  for (const [company, state, town] of read) expect(schoolTown(company, state), company).toBe(town);
+  expect(last(job('Michigan, United States', { company: 'Novi Community School District' }))).toEqual(['Novi, MI']);
+  expect(last(job('Ann Arbor, MI', { company: 'Novi Community School District' }))).toEqual(['Ann Arbor, MI']);
+  expect(last(job('United States', { company: 'Prairie Lake School Division' }))).toEqual(['Canada']);
 });

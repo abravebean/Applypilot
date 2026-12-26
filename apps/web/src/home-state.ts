@@ -34,6 +34,8 @@ const MISSPELLED: Array<[RegExp, string]> = [
   [/^Forth Worth\b/, 'Fort Worth'],
   [/^Hunstville\b/, 'Huntsville'],
   [/\bFl(?:ordia|orda|oirda)\b/, 'Florida'],
+  // Its school district's own page leaves out half of the town's name.
+  [/^Way(?=, (?:WA|Washington)\b)/, 'Federal Way'],
   // Short names people type for a city, beside its own state.
   [/^SF(?= Bay Area\b|, (?:CA|California)\b|$)/, 'San Francisco'],
   [/^LA(?=, (?:CA|California)\b)/, 'Los Angeles'],
@@ -95,7 +97,8 @@ export function mended(location: string): string {
   // "Charlottee, NC", "Pittsburg, Pennsylvania, United States"
   const said = /^([\p{L}][\p{L}\p{M} .'\u2019-]{4,40}), ?([^,;|]+?)(?:, ?(?:USA?|United States))?$/u.exec(location);
   const states = said ? statesIn(`${said[1]!}, ${said[2]!}`) : [];
-  const right = states.length === 1 && /^(?:[A-Z]{2}|\p{Lu}[\p{L} ]+)(?: \d{5})?$/u.test(said![2]!) ? respelled(`${said![1]!.trim()}, ${states[0]!}`) : undefined;
+  // "Minnesota" is a letter away from the town of Minneota.
+  const right = states.length === 1 && said![1]!.trim() !== STATE_NAMES[states[0]!] && /^(?:[A-Z]{2}|\p{Lu}[\p{L} ]+)(?: \d{5})?$/u.test(said![2]!) ? respelled(`${said![1]!.trim()}, ${states[0]!}`) : undefined;
   if (right) return location.replace(said![1]!, right.slice(0, -4));
   return location.replace(/, ([A-Z])([a-z])\.?$/, (all, a: string, b: string) => (known(location.split(',')[0]!, a + b.toUpperCase()) ? `, ${a}${b.toUpperCase()}` : all));
 }
@@ -133,6 +136,46 @@ const US_SYSTEMS: ReadonlySet<string> = new Set(['paylocity', 'isolved', 'hireol
 
 interface Home { states: Map<string, number>; towns: Map<string, Set<string>>; placed: number; abroad: boolean; learned: boolean }
 
+/** What follows the town in a school district's name: "Novi Community School District", "Hazel Park Schools", "Graham ISD", "Rockford Public Schools". */
+const DISTRICT_AFTER =
+  /^(?:(?:public|community|city|ind(?:ependent|\.)?|unified|area|central|consolidated|local|elementary|union|exempted|special|municipal|regional|joint|separate|charter|comm(?:unity|\.)?|cons\.?|unit|village|high|board of education|no\.?|#?\d[\w-]*)\s+)*(?:schools?|sch(?:ool)? (?:district|dist|corporation|system)|[CUI]*SD|CCSD)\b(?! of)/i;
+const DISTRICT_OF = /^(?:the )?(?:(?:community |charter |public )?schools?|(?:(?:independent|unified|public) )?school (?:district|city)) of (?:the )?(?:(?:city|town|village|borough) of )?(\p{Lu}[\p{L} .'\u2019-]+?)(?: (?:area|schools?)\b.*)?$/iu;
+/** Names of towns that districts elsewhere in the state carry too, after a township, a founder or a tree. "Hamilton City Schools" is in Hamilton. */
+const NOT_THE_TOWN = /^(?:bethel|clay|franklin|green|hamilton|highland|jackson|jefferson|lake|liberty|lincoln|madison|monroe|northwest|perry|plain|pleasant valley|riverside|springfield|sycamore|union|washington|wayne|westwood)$/i;
+const SCHOOLS = /\b(?:schools?|sch|[CUI]*SD|CCSD)\b/i;
+
+/** The town a school district is named after, for a board that gives only its state: "Novi, MI". Undefined when its name says none. */
+export function schoolTown(company: string, state: string): string | undefined {
+  if (!SCHOOLS.test(company)) return undefined;
+  const of = DISTRICT_OF.exec(company)?.[1];
+  if (of) return known(of, state) && !/\bcounty$/i.test(of) ? `${of}, ${state}` : undefined;
+  const words = company.replace(/^the /i, '').split(/\s+/);
+  for (let n = Math.min(4, words.length - 1); n > 0; n--) {
+    const rest = words.slice(n).join(' ');
+    if (!DISTRICT_AFTER.test(rest)) continue;
+    // "Kettering City Schools" are in Kettering, "Garden City Public Schools" in Garden City.
+    const short = n > 1 && /^city$/i.test(words[n - 1]!) && /^(?:schools?|exempted)\b/i.test(rest) ? words.slice(0, n - 1).join(' ') : '';
+    const town = short && known(short, state) ? short : words.slice(0, n).join(' ');
+    if (known(town, state) && (short || /^city\b/i.test(rest) || !NOT_THE_TOWN.test(town))) return `${town}, ${state}`;
+  }
+  return undefined;
+}
+/** The one state a location gives and nothing more: "Michigan, United States", "Indiana, IN". */
+function stateOnly(location: string): string | undefined {
+  const [state, ...more] = statesIn(location);
+  if (!state || more.length) return undefined;
+  const name = STATE_NAMES[state]!;
+  return location.split(',').every((p) => [name, state, 'United States', 'USA', 'US'].includes(p.trim())) ? state : undefined;
+}
+/** School divisions are Canadian; their boards leave the country out. */
+const CANADIAN_SCHOOLS = /\bschool division\b|^(?:saskatoon|regina) (?:public|catholic)\b/i;
+/** Where a school's job is when its board gives no town. */
+function atSchool(location: string, company: string): string {
+  if (location === 'United States' && CANADIAN_SCHOOLS.test(company)) return 'Canada';
+  const state = stateOnly(location);
+  return (state && schoolTown(company, state)) ?? location;
+}
+
 /** "Federal Services Division", "Fire Department": a part of the employer, with people in many towns. */
 const A_TEAM = /\b(?:division|department|dept|business unit)$/i;
 
@@ -141,7 +184,10 @@ const inUs = (code: string): string => `${STATE_NAMES[code]!}, United States`;
 
 export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title' | 'locations' | 'workplace' | 'description'>>(raw: readonly T[]): T[] {
   const read = (l: string, company: string) => mended(withoutEmployer(l, company));
-  const jobs = raw.map((j) => (j.locations.some((l) => read(l, j.company) !== l) ? { ...j, locations: j.locations.map((l) => read(l, j.company)) } : j));
+  const jobs = raw.map((j) => {
+    const locations = j.locations.map((l) => (j.locations.length === 1 && j.workplace !== 'remote' ? atSchool(read(l, j.company), j.company) : read(l, j.company)));
+    return locations.some((l, i) => l !== j.locations[i]) ? { ...j, locations } : j;
+  });
   const homes = new Map<string, Home>();
   const unplaced: number[] = [];
   jobs.forEach((j, i) => {
