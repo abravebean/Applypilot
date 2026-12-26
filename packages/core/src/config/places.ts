@@ -29,7 +29,7 @@ const COUNTRY_FIRST = /^(?:BE|NL|UK|GB|FR|CH|AT|PL|ES|IT|CZ|SG|JP|IE|SE|NO|DK|FI
 /** Written in another alphabet: "東京都中央区", "Київ". */
 const OTHER_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Greek}]{2}/u;
 /** Three-letter countries at the end: "Yokohama-shi, JPN", "San Salvador, SLV". */
-const COUNTRY3_END = /(?:,\s*|^)(?:ARE|ARG|AUS|AUT|BEL|BHR|BHS|BRA|BRB|CAN|CUB|CYM|CHE|CHL|CHN|CRI|CZE|DEU|DNK|DOM|EGY|ESP|FIN|FRA|GBR|GRC|GTM|HKG|HND|HUN|IDN|IND|IRL|ISR|ITA|JAM|JOR|JPN|KEN|KOR|KWT|LBN|MAR|MEX|MYS|NGA|NLD|NOR|NZL|PAK|PER|PHL|POL|PRT|QAT|ROU|SAU|SGP|SLV|SWE|TCA|THA|TTO|TUR|TWN|UKR|VNM|ZAF)\s*$/;
+const COUNTRY3_END = /(?:,\s*|^)(?:ARE|ARG|AUS|AUT|BEL|BHR|BHS|BRA|BRB|CAN|CUB|CYM|CHE|CHL|CHN|CRI|CZE|DEU|DNK|DOM|EGY|ESP|FIN|FRA|GBR|GRC|GTM|HKG|HND|HUN|IDN|IND|IRL|ISR|ITA|JAM|JOR|JPN|KEN|KOR|KWT|LBN|MAR|MEX|MYS|NGA|NIC|NLD|NOR|NZL|PAK|PER|PHL|POL|PRT|QAT|ROU|SAU|SGP|SLV|SWE|TCA|THA|TTO|TUR|TWN|UKR|VNM|ZAF)\s*$/;
 /** Canadian provinces after a comma: none is a US state code. */
 const PROVINCE = /,\s*(?:ON|BC|AB|QC|Qc|MB|SK|NS|NB|YT|NT|NU|PEI)\b|\bPrince Edward Island\b/;
 
