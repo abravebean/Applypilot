@@ -145,7 +145,7 @@ export function parseRange(option: string): [number, number] | null {
 }
 
 /** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
-const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)|\b(?:salary|pay|compensation|wage) history\b|\b(?:ending|final)\b|^\W*(?:beginning|starting) (?:salary|pay|compensation)\W*$/i;
+const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current(?! (?:salary|compensation|pay) (?:requirements?|expectations?)\b)|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)|\b(?:salary|pay|compensation|wage) history\b|\b(?:ending|final)\b|^\W*(?:beginning|starting) (?:salary|pay|compensation)\W*$/i;
 /** What they earn or earned. */
 const PAST_PAY = /current|present|previous|last (salary|job|position)|\bprior\b|\b(starting|ending)\b/i;
 /** A text box asking for a range or a minimum/maximum: one number would not answer it. */
@@ -156,7 +156,9 @@ function pickRange(field: FormField, value: number, key: string): Answer {
   // A range that holds the value, else one whose whole-number top covers it ("1-3" for 3.5 when the next is "4-6").
   const option =
     ranges.find(([, r]) => r !== null && value >= r[0] && value <= r[1])?.[0] ??
-    ranges.find(([, r]) => r !== null && r[1] !== r[0] && value >= r[0] && value < r[1] + 1)?.[0];
+    ranges.find(([, r]) => r !== null && r[1] !== r[0] && value >= r[0] && value < r[1] + 1)?.[0] ??
+    // "0, 1, 2, 3, 4, 5+" for 3.5: the three full years they have.
+    (ranges.some(([, r]) => r !== null && r[0] === Math.floor(value) + 1) ? ranges.find(([, r]) => r !== null && r[0] === Math.floor(value) && r[1] === r[0])?.[0] : undefined);
   return option ? { kind: 'option', value: option, key } : { kind: 'unknown', reason: `no option contains ${value}`, key };
 }
 
@@ -259,7 +261,7 @@ function stateAnswer(field: FormField, c: BotConfig): Answer {
   const same = (o: string) => {
     const t = o.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
     const [n, k] = [name.toLowerCase(), code.toLowerCase()];
-    return t === n || t === k || t === `${k} ${n}` || t === `${n} ${k}`;
+    return t === n || t === k || t === `${k} ${n}` || t === `${n} ${k}` || t === `us ${k}`;
   };
   const option = field.options?.find(same);
   if (option) return { kind: 'option', value: option, key: 'state' };
@@ -430,7 +432,7 @@ const RULES: Rule[] = [
   {
     key: 'how_did_you_hear',
     // Before the contact rules: "How did you hear about us? (LinkedIn, our website, a friend…)" is not asking for their LinkedIn.
-    test: /how did you (first )?(hear|find out|find (us|this|the|our)|learn (about|of))|where did you (first )?(hear|find|learn|see) |referral source|^source$/i,
+    test: /how (?:did )?you (?:(?:first|initially) )?(hear|find out|find (us|this|the|our)|learn (about|of))|where did you (first )?(hear|find|learn|see) |referral source|^source$/i,
     answer: (f, c) => {
       const h = answersOf(c.config).how_did_you_hear;
       const bucket = c.source === 'google_jobs' ? 'google_jobs' : c.source === 'gmail_alert' ? 'linkedin_alert' : c.source === 'manual' ? 'default' : 'ats_board';
@@ -476,6 +478,7 @@ const RULES: Rule[] = [
   },
   { key: 'email', test: /e-?mail/i, answer: (f, c) => text(c.config.profile.contact.email, 'email', f) },
   { key: 'phone', test: PHONE_ASKED, answer: (f, c) => text(c.config.profile.contact.phone, 'phone', f) },
+  { key: 'linkedin', test: /^do you have (?:a|an active) linkedin (?:profile|account|page)\W*$/i, answer: (f, c) => (pickable(f) ? yesNo(f, c.config.profile.contact.linkedin_url ? true : undefined, 'linkedin') : text(c.config.profile.contact.linkedin_url, 'linkedin', f)) },
   { key: 'linkedin', test: /linkedin/i, answer: (f, c) => text(c.config.profile.contact.linkedin_url, 'linkedin', f) },
   { key: 'github', test: /github/i, answer: (f, c) => text(c.config.profile.contact.github_url, 'github', f) },
   { key: 'website', test: /portfolio|personal (web)?site|website/i, answer: (f, c) => text(c.config.profile.contact.portfolio_url ?? c.config.profile.contact.github_url, 'website', f) },
@@ -486,7 +489,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'country',
-    test: /^country$|^country of residence$|(which|what|select the) country (where |in which |do )?you (currently )?(reside|live)|country (where|in which) you (currently )?(reside|live)/i,
+    test: /^country$|^country of residence$|(which|what|select the) country (where |in which |do )?you (currently )?(reside|live)|country (where|in which) you (currently )?(reside|live)|^(?:what|which) country are you (?:currently )?a resident of\s*\??$/i,
     answer: (f, c) => countryOption(f, c.config.profile.current_location.country),
   },
   {
@@ -508,7 +511,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'zip',
-    test: /^(your |current |home |mailing )?(zip|postal|post)([ -]?code)?( ?\/ ?(zip|postal)([ -]?code)?)?$|^(what is|please (enter|provide|list)) your (current |home )?(zip|postal)([ -]?code)?\s*\??$/i,
+    test: /^(your |current |home |mailing )?(zip|postal|post)([ -]?code)?( ?\/ ?(zip|postal)([ -]?code)?)?$|^(what is|please (enter|provide|list)) your (current |home )?(zip|postal)([ -]?code)?\s*\??$|^zip(?: ?code)? \((?:current|home)(?: location| address)?\)\W*$/i,
     answer: (f, c) => text(c.config.profile.current_location.postal_code, 'zip', f),
   },
   {
@@ -526,7 +529,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'state',
-    test: /^(current |home )?state( ?\/ ?(province|region))?( of residence)?$|^(in )?(what|which) (u\.?s\.? )?state (do|are) you (currently |presently )?(reside|live|located|based|residing|living)( in)?\s*\??$/i,
+    test: /^(current |home )?state( ?\/ ?(province|region))?( of residence)?$|^(in )?(what|which) (u\.?s\.? )?state (do|are) you (currently |presently )?(reside|live|located|based|residing|living)( in)?(?: ?\((?:if living|if you live)[^)]*\)|\W{0,3}usa?\)?)?\s*\??$|^please select your (?:current |home )?state(?: ?\/ ?province)?(?: of residence)?\W*$|^what (?:(?:u\.?s\.? )?state is your (?:permanent |primary |current )?residence in|is your (?:current )?(?:legal )?state of residen(?:ce|cy))\s*\??$|^(?:what|which) (?:u\.?s\.? )?state do you permanently (?:reside|live)(?: in)?\s*\??$/i,
     answer: (f, c) => stateAnswer(f, c.config),
   },
   {
@@ -548,7 +551,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'current_company',
-    test: /^(?!.*\bwhy\b)(.*((current|present|most recent)( or (most recent|previous|last|former))? (company|employer)|present employer))/i,
+    test: /^(?!.*\bwhy\b)(.*((current|present|most recent)( \(?or (most recent|previous|last|former)\)?)? (company|employer)|present employer))/i,
     answer: (f, c) => {
       const role = latestRole(c, f.label);
       return text(role && /\btitle\b/i.test(f.label) ? `${role.company}, ${role.title}` : role?.company, 'current_company', f);
@@ -556,7 +559,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'current_title',
-    test: /^(?!.*\b(why|notice)\b)(.*((current|most recent)( or (most recent|previous|last|former))? (job )?title|current (role|position)))/i,
+    test: /^(?!.*\b(why|notice)\b)(.*((current|most recent)( \(?or (most recent|previous|last|former)\)?)? (job )?title|current (role|position)))/i,
     answer: (f, c) => text(latestRole(c, f.label)?.title, 'current_title', f),
   },
   // screening: sponsorship before authorization ("authorized ... without sponsorship")
@@ -599,12 +602,15 @@ const RULES: Rule[] = [
       if (w.requires_sponsorship_now_or_future && /\bunrestricted\b|\bwithout\b.{0,30}\brestriction|\bindefinite|\bpermanent(ly)?\b|\b(any|all) (u\.?s\.? )?employers?\b|\b(remain|stay|be|still) valid\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks about working without limits, and you need sponsorship', key: 'work_authorization' };
       // Greenhouse's own list: "I am authorized to work in this country for any employer" / "for my present employer only" / …
       if (w.authorized_to_work_in_us && !w.requires_sponsorship_now_or_future && pickable(f) && !f.options?.some((o) => YES.test(o))) {
-        const any = f.options?.filter((o) => /^I am (legally )?authori[sz]ed to work\b.*\bany employer/i.test(o)) ?? [];
+        const any = f.options?.filter((o) => /^(?:I am|Candidate is|Applicant is) (legally )?authori[sz]ed to work\b.*\bany employer/i.test(o)) ?? [];
         if (any.length === 1) return { kind: 'option', value: any[0]!, key: 'work_authorization' };
       }
       // "Yes", "Yes, with sponsorship", "No": the one that asks for nothing.
       const free = (f.options ?? []).filter((o) => YES.test(o) && !/sponsor/i.test(o));
       if (w.authorized_to_work_in_us && !w.requires_sponsorship_now_or_future && pickable(f) && free.length === 1 && f.options!.filter((o) => YES.test(o)).length > 1) return { kind: 'option', value: free[0]!, key: 'work_authorization' };
+      // "Yes, and I will not require sponsorship" beside "Yes, but I will": both of their answers name the first.
+      const without = (f.options ?? []).filter((o) => YES.test(o) && /\b(?:not|never|without)\b.{0,25}\bsponsor/i.test(o));
+      if (w.authorized_to_work_in_us && w.requires_sponsorship_now_or_future === false && pickable(f) && free.length === 0 && without.length === 1) return { kind: 'option', value: without[0]!, key: 'work_authorization' };
       return yesNo(f, w.authorized_to_work_in_us, 'work_authorization');
     },
   },
@@ -676,7 +682,7 @@ const RULES: Rule[] = [
   {
     key: 'relative_at_company',
     // About a person ("a relative employed by", "related to anyone who works"), never "experience related to test work".
-    test: /\b(relatives?|family members?)\b.{0,80}\b(employ|work)|\brelated to (anyone|someone|any(one)? (current )?employees?|an? (current )?employee)\b/i,
+    test: /\b(relatives?|family members?)\b.{0,80}\b(employ|work)|\brelated to (anyone|someone|any(one)? (current )?employees?|an? (current )?employee)\b|^are you related to (?:any (?:current )?|an? )(?:[\w&.'’-]+ ){1,3}employees?\s*\??$|^do you have (?:any )?immediate family(?: members?)? (?:that|who) works? (?:at|for|here)\b/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.relative_employed_by_company, 'relative_at_company'),
   },
   {
@@ -686,7 +692,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'previously_applied',
-    test: /(previously|ever) applied|\bhave you applied (?:here|(to|at|with) .{1,40}) (before|previously|in the past)\s*\??$/i,
+    test: /(previously|ever) applied|\bhave you applied (?:here|(?:for a (?:job|position|role) )?(to|at|with) .{1,40}) (before|previously|in the past)\s*\??$/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.previously_applied_to_company, 'previously_applied'),
   },
   {
@@ -705,7 +711,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'salary',
-    test: /salary|compensation|pay (expectation|range|requirement)|desired( annual| hourly)? (pay|wage|rate)|expected (hourly )?(pay|wage)|desired hourly|^hourly rate$|^(?:(?:pay|wages?|hourly (?:rate|pay|wage)|rate of pay)(?: rate)? (?:desired|expected|requested|wanted)|(?:what (?:is the )?)?(?:hourly )?(?:rate|pay|wage)s? (?:are you|you are) (?:looking for|seeking|expecting))\s*\??$/i,
+    test: /salary|compensation|pay (expectation|range|requirement)|desired( annual| hourly)? (pay|wage|rate)|expected (hourly )?(pay|wage)|desired hourly|^hourly rate$|^(?:(?:pay|wages?|hourly (?:rate|pay|wage)|rate of pay)(?: rate)? (?:desired|expected|requested|wanted)|what is your target (?:hourly rate|pay)|(?:what (?:is the )?)?(?:hourly )?(?:rate|pay|wage)s? (?:are you|you are) (?:looking for|seeking|expecting))\s*\??$/i,
     answer: (f, c) => {
       const comp = answersOf(c.config).compensation;
       const value = comp?.expected_annual_salary_usd;
@@ -728,7 +734,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'start_date',
-    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for (work|employment))?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks'?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can|are) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)|a new (role|job|position)))?\s*\??$|(soonest|earliest) (joining |possible )?date|date you (can|could|are (available|able) to) start|how soon .{0,30}\b(start|begin|join)\b|(?:on )?(?:what|which) (?:date|day) (?:can|could|will|would) you (?:be (?:able|available) to )?(?:start|begin)(?: work(?:ing)?)?\s*\??$|when (?:can|could|will|would) you (?:be (?:able|available) to )?begin(?: work(?:ing)?)?\s*\??$|(?:what is |what's )?the (?:earliest|soonest) (?:that )?you (?:can|could) (?:start|begin)(?: work(?:ing)?)?\s*\??$|time ?frame to start|earliest joining))/i,
+    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for (work|employment))?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks'?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can|are) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)|a new (role|job|position)))?\s*\??$|(soonest|earliest) (joining |possible )?date|date you (can|could|are (available|able) to) start|how soon .{0,30}\b(start|begin|join)\b|(?:on )?(?:what|which) (?:date|day) (?:can|could|will|would) you (?:be (?:able|available) to )?(?:start|begin)(?: work(?:ing)?)?\s*\??$|(?:what date|when) are you available to (?:begin|start) (?:work(?:ing)?|employment)(?: with [\w&.'’ -]{1,30})?\s*\??$|when (?:can|could|will|would) you (?:be (?:able|available) to )?begin(?: work(?:ing)?)?\s*\??$|(?:what is |what's )?the (?:earliest|soonest) (?:that )?you (?:can|could) (?:start|begin)(?: work(?:ing)?)?\s*\??$|time ?frame to start|earliest joining))/i,
     answer: (f, c) => {
       const a = answersOf(c.config).availability;
       const weeks = a?.notice_period_weeks;
@@ -770,7 +776,7 @@ const RULES: Rule[] = [
   },
   // education: only what answers.yaml says, which is copied from the resume
   { key: 'school', test: /^(school|university|college|school name|(college|school) ?\/ ?university|name of (school|university|college))$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.school, 'school') },
-  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(completed )?(degree|education)( level)?( ((that )?you have |(that )?you['’]ve )?(earned|completed|obtained|achieved|attained))?)\s*\??$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
+  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(completed )?(degree|education)( level)?( ((that )?you have |(that )?you['’]ve )?(earned|completed|obtained|achieved|attained))?|please (?:indicate|select|choose) your highest (?:completed )?(?:level of education|education level)(?: completed)?|what is your most recently completed (?:form|level) of education)\s*[?.]?$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
   {
     // Only a Yes the resume shows; a No is theirs to say.
     key: 'has_degree',
