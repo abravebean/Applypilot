@@ -105,6 +105,31 @@ describe('the most or the least a posting offers', () => {
 describe('a range with "Min" and "Max" after its ends', () => {
   it('is a range', () => expect(parsePay('The estimated pay range for this role is $53,395 Min to $80,093 Max per year.')).toMatchObject({ min: 53395, max: 80093, period: 'year' }));
 
+  it('reads the dash that starts a list line as a list, not as "to"', () => {
+    for (const t of ['Compensation: $25 per hour\n- $500 New-Hire Bonus: paid on the second pay', '- Hourly Pay: $25 per hour\n- $50 per night for overnight shifts', 'Pay: $25/hr\n- $30 weekend shifts'])
+      expect(parsePay(t)).toMatchObject({ min: 25, max: 25, period: 'hour' });
+    expect(parsePay('Pay range: $25 per hour\n- $30 per hour')).toMatchObject({ min: 25, max: 30, period: 'hour' });
+    expect(parsePay('Salary: $170,000\n- $210,000 per year, depending on experience')).toMatchObject({ min: 170000, max: 210000, period: 'year' });
+  });
+  it('reads "$16.00 hour", and never the bonus beside it', () => {
+    for (const t of ['- $16.00 hour\n- $500 bonus after 6 months of employment', 'Pay: $16.00 hour, $500 bonus']) expect(parsePay(t)).toMatchObject({ min: 16, max: 16, period: 'hour' });
+    expect(parsePay('$39.18 hour - $50.48 hour. Applicants please')).toMatchObject({ min: 39.18, max: 50.48, period: 'hour' });
+    expect(parsePay('Compensation Detail: $30.54 /$45.87 hour.')).toMatchObject({ min: 30.54, max: 45.87, period: 'hour' });
+    expect(parsePay('- Pay Range - $19-$22\n- Retention Bonus')).toMatchObject({ min: 19, max: 22, period: 'hour' });
+    expect(parsePay('Salary: $80,000 bonus eligible')).toMatchObject({ min: 80000, period: 'year' });
+  });
+  it('"per other" is no hour where the posting pays by the visit, the mile or half a day', () => {
+    expect(parsePay('Compensation: $18 - $20 per other')).toMatchObject({ min: 18, max: 20, period: 'hour' });
+    for (const t of ['Compensation: $27 - $32 per other\n- The per visit rate is $27', 'Compensation: $24.38 - $31.69 per other\nEarn up to $0.57 CPM', 'Compensation: $85 - $170 per other\nCompensation Range: $85.00 Half Day Rate/ $170.00 Full Day Rate']) expect(parsePay(t), t).toBeNull();
+  });
+  it('reads a range with its higher end first, and a hotel’s "/USD/Salaried"', () => {
+    expect(parsePay('Compensation: $29-$25 Hourly')).toMatchObject({ min: 25, max: 29, period: 'hour' });
+    expect(parsePay('Salary: $130,000 - $160,000/USD/Salaried')).toMatchObject({ min: 130000, max: 160000, period: 'year' });
+    expect(parsePay('Pay: $90 - $20 per hour')).toBeNull();
+    // Only where nothing else is said the right way round, and "12-hour shifts" is no second end.
+    expect(parsePay('Compensation: $23.48 - $23.33 per hour\nPays $21.40 - $23.33 per hour DOE')).toMatchObject({ min: 21.4, max: 23.33 });
+    expect(parsePay('- $14.50 per hour\n- 12-hour shifts')).toMatchObject({ min: 14.5, max: 14.5 });
+  });
   it('takes a driver’s average year, not the best one', () => {
     for (const t of ['Average Annualized= $73, 056, Top Annualized= $103,607', 'Pay: Avg Annualized: $73,056. Home daily.']) expect(parsePay(t)).toMatchObject({ min: 73056, max: 73056, period: 'year' });
   });

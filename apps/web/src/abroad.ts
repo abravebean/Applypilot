@@ -94,6 +94,25 @@ export function abroadByText(locations: readonly string[], description: string):
   return namesPlace(locations) && ELSEWHERE.test(description);
 }
 
+/** Spelling, money, terms of work and countries a job here has no reason to name again and again. "New England" is six of our states. */
+const THEIR_WORDS =
+  /£\s?\d|\borganis(?:e|ed|es|ing|ation|ations|ational)\b|\bprogrammes?\b|\bannual leave\b|\bbank holidays?\b|\bper annum\b|\bright to work\b|\bsuperannuation\b|\bNHS\b|\bUK\b|\bUnited Kingdom\b|(?<!\bNew )\bEngland\b|\bScotland\b|(?<!\bNew South )\bWales\b|\bIreland\b|\bAustralian?\b|\bNew Zealand\b|\bCanad(?:a|ian)\b|\bBermudan?\b|\bBarbados\b/g;
+const OUR_WORDS = new RegExp(`${STATE.source}|\\bUnited States\\b|\\bU\\.?S\\.?A?\\b(?!\\$)|\\bAmerican?\\b`, 'g');
+const TERMS_THERE = /\bannual leave\b|\bbank holidays?\b|\bper annum\b/;
+/**
+ * "Manchester", "Westport" or "Wellington" over a text in British spelling that never or hardly speaks of the US. A job
+ * that says only "Remote" needs more: terms of work nobody has here, and not one word of ours.
+ */
+export function soundsAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'description' | 'workplace'>): boolean {
+  const text = raw.description;
+  if (US_WORK.test(text) || namesUs(raw.title) || STATE.test(raw.title)) return false;
+  const theirs = text.match(THEIR_WORDS)?.length ?? 0;
+  if (!theirs) return false;
+  const ours = text.match(OUR_WORDS)?.length ?? 0;
+  if (raw.workplace === 'remote' || !namesPlace(raw.locations) || raw.locations.some((l) => /\btour\b|\bAMER\b/i.test(l))) return !ours && TERMS_THERE.test(text) && !saysUs(text);
+  return !ours || (theirs >= 3 && theirs >= ours * 3);
+}
+
 /** A title that says where its people are: "Software Engineer (LatAm Only)", "Provider Specialist (Mexico)", "Principal Data Engineer - Canada". */
 const TITLE_ENDS = /(?:[-–—|,:(]\s*)([\p{L}][\p{L}.'’& ]{2,40}?)\s*\)?\s*$/u;
 const PART_OF_WORLD = /^(?:latam|latin america|south america|apac|emea|europe|asia|africa|middle east)$/i;
@@ -183,6 +202,11 @@ export const inHolland = (locations: readonly string[]): boolean => locations.le
 /** Counties, regions and towns with no namesake in the US, on boards that leave the country out. */
 const REGIONS_ABROAD =
   /\b(?:(?:oxford|cambridge|buckingham|hertford|bedford|northampton|leicester|nottingham|derby|stafford|shrop|warwick|worcester|gloucester|wilt|lanca|york)shire|(?:west|east) sussex|greater manchester|merseyside|tyne and wear|viet nam|selangor|castries|gros islet|ciudad ju[aá]rez|glasgow city|inverness, highland|george town, grand(?: cayman)?)\b|,\s*(?:cornwall|surrey|west lothian|new south wales|queensland|south australia|western australia|tasmania|baden-w[uü]rttemberg|jalisco|incheon|kanagawa|shizuoka|pichincha)$/i;
+/** The same, found by reading every place on the live list that no reader knew (December 2026). */
+const FAR_PLACES =
+  /\b(?:british virgin islands|australian capital territory|newcastle upon tyne|via vittorio emanuele|calle xxii marzo|colonia centro|yucat[aá]n|petach tikva|st\.? helier|lake tekapo|narre warren|richeterre|labuan|lysaker|paradera|coyol|barra bonita|abuta-gun|sangju|marshall islands|rishon lezion|bolzano|chihuahua|steele?s ave(?:nue)? w|kelburn|sheppard ave(?:nue)? w)\b|,\s*(?:victoria|hokkaido|guanajuato|alajuela|cluj|im\d|jersey|ox|16, bh)$|^(?:anz\b.*|eu|gb|tr|pk|be|fr|it|es|pl|jp|cn|kr|za|sa|ae|sg|remote \((?:jm|filipinas|ph)\)|remote, (?:lebanon|jordan))$/i;
+/** "Associate Dentist – Barrie, ON", "Dental Hygienist – Regina, Saskatchewan", over a place that says only the town. */
+const TITLE_CANADA = /\p{L}{3,}, (?:ON|Ontario|Saskatchewan|Alberta|Manitoba|British Columbia|Nova Scotia|New Brunswick|Qu[eé]bec)\b/u;
 const FAR_AWAY = /^(?:nz|apj|asia|northeast asia|europe)$/i;
 /** "Mapping Driver in Lasalle, France", "Product Quality Manager, Thailand": the title names the country the place leaves out. */
 const TITLE_COUNTRY = /(?:\bin [^,(]+,|,| - | – )\s*([A-Z][\p{L} ]+?)(?:\s*\([^)]*\))?\s*$/u;
@@ -191,7 +215,8 @@ const isCountry = (name: string): boolean => name.length > 3 && /\p{Script=Latin
 export function placesAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'description'>): boolean {
   const bare = raw.locations.map((l) => l.replace(/\s*\((?:hybrid|remote)\)$/i, ''));
   // An American employer's posting speaks of the US wherever the job is; "Banbury, Oxfordshire" is in England all the same.
-  if (bare.some((l) => REGIONS_ABROAD.test(l))) return true;
+  if (bare.some((l) => REGIONS_ABROAD.test(l)) || (bare.length > 0 && raw.locations.every((l) => FAR_PLACES.test(l.trim())))) return true;
+  if (namesPlace(raw.locations) && TITLE_CANADA.test(raw.title) && !statesIn(raw.title).length) return true;
   if (saysUs(raw.description)) return false;
   if (bare.some((l) => FAR_AWAY.test(l))) return true;
   const country = TITLE_COUNTRY.exec(raw.title.replace(/\s*\([^)]*\)\s*$/, ''))?.[1];

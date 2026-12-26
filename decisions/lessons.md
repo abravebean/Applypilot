@@ -21,3 +21,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
 - A company stood as the job title, because every test resume wrapped its points and a real one didn't. Vary what a layout leaves out (wraps, marks, indents), not only what it has. (#348)
 - 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)
+- Two thousand old jobs came up as new, because employers put a new date on them. Check what a board says about a job against what we saw ourselves. (#363)

@@ -363,6 +363,16 @@ describe('hands-on work a board calls remote', () => {
     expect(handsOnPlaces('Millwork Installer', '', ['Remote (United States)'])).toBeNull();
     expect(handsOnPlaces('Warehouse Associate', 'If this is a remote position, the pay may be adjusted.', at)).toEqual([at[0]]);
   });
+  it('puts a job that asks for ladders, attics or 50 pounds at its town, when its text never says remote', () => {
+    const moves = (title: string, text: string) => handsOnPlaces(title, text, at);
+    expect(moves('Commercial Roof Inspector', 'You climb tall ladders and take photos.')).toEqual([at[0]]);
+    expect(moves('Grounds Crew Trainee', 'Must be able to carry 75 lbs.')).toEqual([at[0]]);
+    expect(moves('Site Manager - Tampa', 'Visit our job sites. Climb stairs and ladders.')).toEqual([at[0]]);
+    expect(moves('Site Manager - Tampa', 'Visit our job sites. Climb stairs and ladders. This role is remote.')).toBeNull();
+    expect(moves('Account Executive', 'Ambitious people are climbing the ladder here.')).toBeNull();
+    expect(moves('Regional Sales Manager', 'Lift up to 50 lbs. A company vehicle is given.')).toBeNull();
+    expect(moves('Event Lead', 'Lift up to 50 lbs.')).toBeNull();
+  });
   it('reads "not remote" and the health plan for what they are', () => {
     expect(handsOnPlaces('Field Service Technician II', 'WORK ARRANGEMENT: ON-SITE, FIELD-BASED. THIS IS NOT A REMOTE OR WORK-FROM-HOME JOB.', at)).toEqual([at[0]]);
     expect(handsOnPlaces('Diesel Mechanic', 'Benefits: free virtual doctor visits and a telehealth helpline.', at)).toEqual([at[0]]);
