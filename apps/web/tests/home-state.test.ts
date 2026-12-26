@@ -163,3 +163,9 @@ it('reads an employer’s own code for a place, and letters read in the wrong al
   ];
   for (const [said, is] of read) expect(mended(said), said).toBe(is);
 });
+
+it('does not learn a town from the name of a division', () => {
+  const guard = (title: string, description = 'Guard the courthouse.') => job('Federal Services Division', { company: 'Acme Guards', title, description });
+  const told = guard('Court Security Officer', 'You will work in Washington, DC.');
+  expect(last(told, told, told, ...['Nashville, TN', 'Dallas, TX', 'Reno, NV'].map((l) => job(l, { company: 'Acme Guards' })), guard('Court Security Officer, Syracuse, NY'))).toEqual(['Federal Services Division']);
+});

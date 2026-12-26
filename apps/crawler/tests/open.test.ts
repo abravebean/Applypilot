@@ -562,3 +562,8 @@ describe('five days a week in the office is not hybrid', () => {
     'In-office catered lunches 5 days per week', 'Hybrid workweek, typically 4 days onsite (initially 5 days onsite)', 'You can work in our office. Five days of paid leave to volunteer',
   ])('not: %s', (line) => expect(settleWorkplace('Accountant', `About us\n\n${line}\nWhat you will do`, 'hybrid')).toBe('hybrid'));
 });
+
+it('reads "100% onsite" and "US Hybrid" in a title', () => {
+  expect(settleWorkplace('Site Quality Specialist (Hydroelectric power - 100% onsite/Part-time)', 'About us', 'remote')).toBe('onsite');
+  expect(settleWorkplace('Account Director - US Hybrid (MUST BE IN NYC)', 'About us', 'remote')).toBe('hybrid');
+});

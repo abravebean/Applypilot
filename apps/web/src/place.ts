@@ -492,7 +492,14 @@ const nameOf = (town: string): string => letters(town.split(',')[0]!);
  * Birmingham office is in Jackson, so Jackson leads and the board's place stays behind it. "Bowling Green, TX" with
  * "Location: Bowling Green, KY" in the text is a wrong state picked from a list, and is put right.
  */
-export function asPosted(listed: string[], title: string, text: string): string[] {
+export function asPosted(from: string[], title: string, text: string): string[] {
+  // "Charlotte, IA" on "Sales Representative | Charlotte, NC / Houston, TX": the same town, in the state the title says.
+  const said = townsInTitle(title);
+  const listed = said.length < 2 ? from : from.map((l) => {
+    const [town, ...more] = citiesIn(l);
+    const right = town && !more.length && !said.includes(town) ? said.filter((t) => nameOf(t) === nameOf(town)) : [];
+    return right.length === 1 ? right[0]! : l;
+  });
   const towns = new Set(listed.flatMap(citiesIn));
   const named = AROUND.test(title) || title.split(/\s-\s|[|(–—]/).some((part) => ONE_OF_SEVERAL.test(part)) ? [] : townsNamed(title);
   const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(inCodes(m[1]!))));
