@@ -36,13 +36,39 @@ const NOT_AFTER = /^[^.!?;•\n]{0,30}\b(?:claims?|billing|verification|industr\
 const KEEPS_OUT = /\b(?:must (?:not )?|no |clean|free of|free from|without|disqualif\w*|unable to|cannot|won['’]t|(?:do|does|will|may|can|are|is) not|never|bar(?:s|red)?|prohibit\w*|ineligible|unless|except)\b[^.;\n]{0,80}$/i;
 
 const beforeOf = (text: string, at: number): string => /[^.!?;•\n]*$/.exec(text.slice(Math.max(0, at - 90), at))![0];
-const offers = (text: string, re: RegExp): boolean =>
+const FULL_TIME = /\bfull[\s-]?time\b|\bFT\b/i;
+/** "Full-time and part-time", "all employees": those who work part-time are in it too. */
+const PART_TOO = /\bpart[\s-]?time\b|\bfull[\s-]*(?:and|or|&|\/)[\s-]*part\b|\bpart[\s-]*(?:and|or|&|\/)[\s-]*full\b|\bPT\b|\ball (?:of our )?(?:employees|associates|staff|team ?m(?:embers|ates)|crew)\b/i;
+/** "Benefits for all team members include a discount, with additional benefits for full time employees like medical". */
+const MORE_FOR_FULL_TIME = /\badditional (?:benefits|perks)\b[^.\n]{0,30}\bfull[\s-]?time\b(?![^.\n]{0,12}\bpart\b)/i;
+const forFullTime = (line: string): boolean => (FULL_TIME.test(line) && !PART_TOO.test(line)) || MORE_FOR_FULL_TIME.test(line);
+const LISTED = /^\s*[-–•·*●▪◦]/;
+
+/** What stands at `at` is only for those who work full-time: its own sentence says so, or the line that opens its list. */
+function onlyFullTime(text: string, at: number): boolean {
+  const from = text.lastIndexOf('\n', at - 1) + 1;
+  const to = text.indexOf('\n', at);
+  const line = text.slice(from, to < 0 ? undefined : to);
+  const start = Math.max(0, ...['. ', '! ', '? '].map((end) => line.lastIndexOf(end, at - from) + 1));
+  const stop = /[.!?]\s/.exec(line.slice(at - from));
+  if (forFullTime(line.slice(start, stop ? at - from + stop.index : undefined))) return true;
+  const above = text.slice(Math.max(0, from - 1500), from).split('\n').filter((l) => l.trim());
+  for (const l of above.reverse()) {
+    const opens = /:\s*\**\s*$/.test(l);
+    if (opens || !LISTED.test(l)) return (opens || l.length < 80) && forFullTime(l);
+  }
+  return false;
+}
+
+const offers = (text: string, re: RegExp, partTime: boolean): boolean =>
   [...text.matchAll(re)].some((m) => {
     const before = beforeOf(text, m.index);
-    return !DENIED.test(before) && !IS_THE_WORK.test(before) && !NOT_AFTER.test(text.slice(m.index + m[0].length, m.index + m[0].length + 45));
+    if (DENIED.test(before) || IS_THE_WORK.test(before) || NOT_AFTER.test(text.slice(m.index + m[0].length, m.index + m[0].length + 45))) return false;
+    return !partTime || !onlyFullTime(text, m.index);
   });
 
-export const offersHealth = (text: string): boolean => offers(text, HEALTH);
-export const offersRetirement = (text: string): boolean => offers(text, RETIREMENT);
+/** `partTime`: the job is part-time only, so what the posting keeps for full-time staff is not offered. */
+export const offersHealth = (text: string, partTime = false): boolean => offers(text, HEALTH, partTime);
+export const offersRetirement = (text: string, partTime = false): boolean => offers(text, RETIREMENT, partTime);
 export const considersRecord = (text: string): boolean =>
   [...text.matchAll(RECORD)].some((m) => !KEEPS_OUT.test(beforeOf(text, m.index)) && !/\b(?:not|never|disqualif\w*)\b/i.test(m[0].replace(/\bnot (?:automatically|necessarily) (?:disqualif\w*|bar)\b/gi, '')));

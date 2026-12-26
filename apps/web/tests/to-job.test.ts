@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { decodeIndex, encodeIndex, FLAG, levelSaid, locationLabel, plainPay, whose, yearlyPay } from '../src/shared.ts';
+import { decodeIndex, encodeIndex, FLAG, offersIn, levelSaid, locationLabel, plainPay, whose, yearlyPay } from '../src/shared.ts';
 import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
@@ -297,4 +297,10 @@ describe('first jobs', () => {
   it('whose site it is reads right', () => {
     expect(['Acme', 'Road & Rail Services', "Chili's & Maggiano's", 'Macy’s', 'The Kroger Co.'].map(whose)).toEqual(['Acme’s', 'Road & Rail Services’', "Chili's & Maggiano's", 'Macy’s', 'The Kroger Co.’s']);
   });
+});
+
+it('a part-time job does not show the insurance its full-time colleagues get', () => {
+  const offers = (workType: string) => offersIn(toJob({ ...raw(1), title: 'Store Associate', workType, description: 'Stock shelves.\nBenefits:\n- 401(k)\nFull-time employees are also offered:\n- Medical, dental and vision insurance' } as IndexedJob, '2026-12-20'));
+  expect(offers('Part-time')).toEqual(['retirement']);
+  expect(offers('Full-time')).toEqual(['health', 'retirement']);
 });

@@ -55,3 +55,36 @@ describe('what a posting offers', () => {
     ]);
   });
 });
+
+/** From part-time jobs on 2026-12-26: about 2,000 showed insurance that only their full-time colleagues get. */
+describe('benefits of a part-time job', () => {
+  it.each([
+    ['its own line', '- Access to medical, dental, and vision benefits for full-time employees.'],
+    ['brackets', '- Health, Dental, Vision and Life Insurance (Full Time Only after 60 days)'],
+    ['one sentence of many', 'We hire now. Full-time positions also offer medical, dental and vision insurance. Apply today.'],
+    ['the line above the list', 'In addition, full-time employees are offered:\n- Paid time off\n- Medical, Prescription, Dental & Vision Insurance'],
+    ['a heading', 'Perks\n- Free lunch\nFull-Time Benefits Package\n- Medical and dental plans'],
+    ['more for some', 'Benefits for all team members include a discount, with additional benefits available for full time employees like medical/vision/dental plans.'],
+    ['a heading that is a dot itself', '- Discounts\n- Full-time staff also get:\n- Health insurance'],
+  ])('kept for full-time staff: %s', (_what, text) => {
+    expect(offersHealth(text, true)).toBe(false);
+    expect(offersHealth(text)).toBe(true);
+  });
+
+  it.each([
+    ['both named', '- Medical, dental and vision for full-time and part-time employees'],
+    ['both above the list', 'All AutoZoners (Full-Time and Part-Time):\n- Competitive pay\n- Medical, dental and vision plans'],
+    ['both in short', 'Health benefits options are available for all part- and full-time employees at Ensemble.'],
+    ['nothing said', 'Benefits:\n- Health insurance'],
+    ['another perk is for full-time staff', 'Benefits:\n- Company paid life insurance for full time employees\n- Health insurance'],
+    ['another sentence is about full-time work', 'Grow into a full-time career. We offer medical, dental and vision insurance.'],
+    ['said twice', 'Full-time staff:\n- Medical, dental and vision insurance\nPart-time staff:\n- Medical and dental insurance'],
+  ])('offered: %s', (_what, text) => {
+    expect(offersHealth(text, true)).toBe(true);
+  });
+
+  it('a retirement plan is read the same way', () => {
+    expect(offersRetirement('Full-time only:\n- 401(k) with match', true)).toBe(false);
+    expect(offersRetirement('- 401(k) for everyone\nFull-time only:\n- Pension', true)).toBe(true);
+  });
+});

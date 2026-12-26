@@ -371,7 +371,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (shifts.night ? FLAG.nights : 0) |
     (shifts.weekend ? FLAG.weekends : 0) |
     (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
-  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (!shifts.weekend && weekendsOff(raw.title, raw.description) ? OFFER.weekendsoff : 0) | (/\bexperience\b/i.test(raw.description) && /\b(?:degree|bachelor|associate|BS|BA)/i.test(raw.description) && takesExperience(classifyLines(raw.description)) ? OFFER.experience : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
+  const partTime = type !== null && type.part && !type.full;
+  const offers = (offersHealth(raw.description, partTime) ? OFFER.health : 0) | (offersRetirement(raw.description, partTime) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (!shifts.weekend && weekendsOff(raw.title, raw.description) ? OFFER.weekendsoff : 0) | (/\bexperience\b/i.test(raw.description) && /\b(?:degree|bachelor|associate|BS|BA)/i.test(raw.description) && takesExperience(classifyLines(raw.description)) ? OFFER.experience : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.
