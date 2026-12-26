@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { formatMonth } from '../onboard/dates.ts';
 import type { PageStyle } from './fit.ts';
 import { pageLayout } from './layout.ts';
@@ -36,6 +36,20 @@ function safe(font: PDFFont, s: string): string {
   return out;
 }
 
+/** An address as the resume writes it ("linkedin.com/in/jordan", "jordan@example.com") as a link opens it; null when it isn't one. */
+export function hrefOf(text: string | undefined): string | null {
+  const t = text?.trim() ?? '';
+  if (/^[^\s@:/]+@[^\s@]+\.[a-z]{2,}$/i.test(t)) return `mailto:${t}`;
+  if (!/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i.test(t)) return null;
+  const url = /^https?:/i.test(t) ? t : `https://${t}`;
+  try {
+    // Brackets and backslashes end a string inside a PDF.
+    return new URL(url).href.replace(/[()\\]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+  } catch {
+    return null;
+  }
+}
+
 class Writer {
   page!: PDFPage;
   y = 0;
@@ -58,7 +72,7 @@ class Writer {
     if (this.y - h < MARGIN.y) this.newPage();
   }
   /** Wrapped lines of text; returns nothing, moves the cursor down. */
-  text(s: string, opts: { font?: PDFFont; size?: number; indent?: number; center?: boolean; bulletGlyph?: boolean; boldLead?: string; after?: number; /** Room kept free on the right as well as the left. */ right?: number } = {}) {
+  text(s: string, opts: { font?: PDFFont; size?: number; indent?: number; center?: boolean; bulletGlyph?: boolean; boldLead?: string; after?: number; /** Room kept free on the right as well as the left. */ right?: number; /** Addresses in the text that can be clicked. */ links?: ReadonlyArray<string | undefined> } = {}) {
     const font = opts.font ?? this.f.regular;
     const size = opts.size ?? this.set.body;
     const indent = opts.indent ?? 0;
@@ -88,8 +102,21 @@ class Writer {
         this.page.drawText(lead, { x, y: this.y + 2, size, font: this.f.bold });
         this.page.drawText(l.slice(lead.length), { x: x + this.f.bold.widthOfTextAtSize(lead, size), y: this.y + 2, size, font });
       } else this.page.drawText(l, { x, y: this.y + 2, size, font, color: rgb(0, 0, 0) });
+      for (const written of opts.links ?? []) {
+        const href = hrefOf(written);
+        const at = href ? l.indexOf(written!.trim()) : -1;
+        if (at < 0) continue;
+        const from = x + font.widthOfTextAtSize(l.slice(0, at), size);
+        this.link(href!, [from, this.y, from + font.widthOfTextAtSize(written!.trim(), size), this.y + size]);
+      }
     });
     this.y -= opts.after ?? 0;
+  }
+  private link(href: string, rect: number[]) {
+    const { context } = this.doc;
+    this.page.node.addAnnot(
+      context.register(context.obj({ Type: 'Annot', Subtype: 'Link', Rect: rect, Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: PDFString.of(href) } })),
+    );
   }
   heading(s: string) {
     this.room(SIZE.h2 * LEADING + 14);
@@ -114,7 +141,15 @@ export async function renderResumePdf(r: TailoredResume, opts: PageStyle = {}): 
   const c = r.contact;
   w.text(c.name, { font: w.f.bold, size: SIZE.name, center: true, after: 1 });
   if (c.headline) w.text(c.headline, { size: SIZE.contact + 1, center: true });
-  w.text([c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github, c.website].filter(Boolean).join(' | '), { size: SIZE.contact, center: true, after: 2 });
+  // Broken only between two details, so no line opens with a lone "|".
+  const reach: string[] = [];
+  for (const part of [c.location, c.availability_note, c.phone, c.email, c.linkedin, c.github, c.website]) {
+    if (!part) continue;
+    const longer = `${reach.at(-1)} | ${part}`;
+    if (reach.length && w.f.regular.widthOfTextAtSize(safe(w.f.regular, longer), SIZE.contact) <= PAGE.w - 2 * MARGIN.x) reach[reach.length - 1] = longer;
+    else reach.push(part);
+  }
+  reach.forEach((l, i) => w.text(l, { size: SIZE.contact, center: true, after: i === reach.length - 1 ? 2 : 0, links: [c.email, c.linkedin, c.github, c.website] }));
 
   // Each section under the resume's own heading, in its own order (tailoring/layout.ts). A part the resume doesn't
   // have gets no heading. (A tailored resume always has a summary, skills and dates; the person's whole resume,
@@ -164,7 +199,7 @@ export async function renderResumePdf(r: TailoredResume, opts: PageStyle = {}): 
       if (!projects.length) continue;
       heading(s.heading);
       for (const p of projects) {
-        w.text([p.name, p.url, p.detail].filter(Boolean).join(' | '), { font: w.f.bold });
+        w.text([p.name, p.url, p.detail].filter(Boolean).join(' | '), { font: w.f.bold, links: [p.url] });
         points(p.bullets);
       }
     } else {

@@ -4,7 +4,8 @@
  * points get their mark back, tabs and table cells stay columns, and each line knows its style, so a heading is known
  * by its look.
  */
-import { headingOf, SKILL_GROUP } from '@applypilot/core/onboard/headings.ts';
+import { headingOf, isContactHeading, SKILL_GROUP } from '@applypilot/core/onboard/headings.ts';
+import { contactLink, withAddress } from '@applypilot/core/onboard/links.ts';
 import { leadOf, textLines, type ResumeLine } from '@applypilot/core/onboard/parse-resume.ts';
 
 const u16 = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
@@ -184,6 +185,34 @@ export function docxXmlLines(xml: string, stylesXml = ''): ResumeLine[] {
   return blockLines(body, stylesOf(stylesXml));
 }
 
+const encode = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** A contact link's words with its address in their place ("LinkedIn" at the top of the page), in the document's own text. */
+function addressesIn(xml: string, rels: string, sites = true): string {
+  const targets = new Map([...rels.matchAll(/<Relationship\s[^>]*>/g)].map(([r]) => [attr(r, 'Id') ?? '', decode(attr(r, 'Target') ?? '')]));
+  const put = (part: string, url: string | undefined) => {
+    const words = decode([...part.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]!).join(''));
+    const now = url && (sites || contactLink(url)?.kind !== 'site') ? withAddress(words, url) : null;
+    if (!now) return part;
+    let first = true;
+    return part.replace(/(<w:t(?:\s[^>]*)?>)[^<]*(<\/w:t>)/g, (_, a: string, b: string) => {
+      const text = first ? encode(now) : '';
+      first = false;
+      return a + text + b;
+    });
+  };
+  return xml
+    .replace(/<w:hyperlink\s[^>]*[^/]>[\s\S]*?<\/w:hyperlink>/g, (m) => put(m, targets.get(attr(m.slice(0, m.indexOf('>') + 1), 'r:id') ?? '')))
+    // The older way: a field that says HYPERLINK "address", then its words.
+    .replace(/<w:instrText(?:\s[^>]*)?>\s*HYPERLINK\s+(?:"|&quot;)([^"&<]*)(?:"|&quot;)[^<]*<\/w:instrText>(?:(?!<w:fldChar\s[^>]*"end")[\s\S])*/g, (m, url: string) => put(m, url));
+}
+/** "Website" in a job's line is that job's: such a word counts only above the first section, or under "Contact". */
+function topAddresses(xml: string, rels: string): string {
+  const texts = (p: string) => decode([...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]!).join('')).trim();
+  const first = [...xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)].find(([p]) => headingOf({ text: texts(p) }) !== null && !isContactHeading(texts(p)));
+  const end = first?.index ?? xml.length;
+  return addressesIn(xml.slice(0, end), rels) + addressesIn(xml.slice(end), rels, false);
+}
+
 export async function docxLines(bytes: Uint8Array): Promise<ResumeLine[]> {
   if (u32(bytes, 0) !== 0x04034b50) throw new Error('not a .docx file');
   const text = async (name: string) => {
@@ -193,12 +222,12 @@ export async function docxLines(bytes: Uint8Array): Promise<ResumeLine[]> {
   const xml = await text('word/document.xml');
   if (!xml) throw new Error('no document text in this file');
   const styles = await text('word/styles.xml');
-  const lines = docxXmlLines(xml, styles);
+  const lines = docxXmlLines(topAddresses(xml, await text('word/_rels/document.xml.rels')), styles);
   // Many templates put the name and contact details in the page header.
   const have = new Set(lines.map((l) => l.text));
   const top: ResumeLine[] = [];
   for (const n of [1, 2, 3]) {
-    for (const l of docxXmlLines(await text(`word/header${n}.xml`), styles)) {
+    for (const l of docxXmlLines(addressesIn(await text(`word/header${n}.xml`), await text(`word/_rels/header${n}.xml.rels`)), styles)) {
       if (!have.has(l.text)) top.push(l);
       have.add(l.text);
     }
@@ -206,7 +235,7 @@ export async function docxLines(bytes: Uint8Array): Promise<ResumeLine[]> {
   // Some put the contact details at the foot of the page instead.
   if (![...top, ...lines].some((l) => /\S@\S/.test(l.text))) {
     for (const n of [1, 2, 3]) {
-      const foot = docxXmlLines(await text(`word/footer${n}.xml`), styles);
+      const foot = docxXmlLines(addressesIn(await text(`word/footer${n}.xml`), await text(`word/_rels/footer${n}.xml.rels`)), styles);
       if (!foot.some((l) => /\S@\S/.test(l.text))) continue;
       // Right after the name, above the first section.
       const all = [...top, ...lines];

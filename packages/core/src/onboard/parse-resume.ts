@@ -3,6 +3,7 @@ import { findSkills, SKILL_KIND } from '../ranking/skills.ts';
 import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './dates.ts';
 import { carriesOn, DID, isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, employerThenTitle, plainlyBusiness, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts, splitRunOn } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
+import { contactLink, withAddress } from './links.ts';
 import { yearsOfExperience } from './years.ts';
 
 export { toYearMonth, yearsOfExperience };
@@ -104,6 +105,7 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
       row.push({ x: item.transform[4]!, str: item.str, size: item.height ?? 0, width: item.width ?? 0, font: item.fontName ?? '' });
       byY.set(y, row);
     }
+    if (p === 1) addressesFor(byY, await page.getAnnotations().catch(() => []));
     const ys = [...byY.keys()].sort((a, b) => b - a);
     lettersOnly(byY, ys);
     const rows = notesBeside(datesLevel(datesWhole(ys.map((y) => byY.get(y)!.sort((a, b) => a.x - b.x)), ys), ys), ys);
@@ -151,6 +153,33 @@ export async function pdfLines(pdf: Uint8Array): Promise<ResumeLine[]> {
   }
   flush();
   return lines;
+}
+
+/**
+ * Puts the address in place of a word that links to it at the top of the page ("LinkedIn", "Portfolio", "Email"). An
+ * icon that links to a LinkedIn or GitHub profile or an email has no words at all, so its address is added to its row.
+ */
+function addressesFor(byY: Map<number, PdfItem[]>, annotations: unknown[]): void {
+  // "Website" in a job's line is that job's. The person's own stands above the first section, or under "Contact".
+  const top = [...byY.entries()].sort(([a], [b]) => b - a).find(([, row]) => isHeading([...row].sort((a, b) => a.x - b.x)) && !isContactHeading(lineOf(row).text))?.[0] ?? 0;
+  const written = () => [...byY.values()].flatMap((row) => row.map((r) => r.str)).join(' ').toLowerCase();
+  for (const a of annotations as Array<{ subtype?: string; url?: string; unsafeUrl?: string; rect?: number[] }>) {
+    const url = a.url ?? a.unsafeUrl;
+    if (a.subtype !== 'Link' || !url || a.rect?.length !== 4) continue;
+    const [x1, y1, x2, y2] = a.rect as [number, number, number, number];
+    const link = contactLink(url);
+    if (!link || (link.kind === 'site' && y2 < top) || written().includes(link.address.toLowerCase())) continue;
+    const beside = [...byY.entries()].filter(([y]) => y >= y1 - 3 && y <= y2);
+    const under = beside.flatMap(([, row]) => row.filter((r) => r.x < x2 - 1 && r.x + r.width > x1 + 1));
+    const named = under.map((r) => ({ r, str: withAddress(r.str, url) })).find((n) => n.str);
+    if (named) named.r.str = named.str!;
+    else if (!under.some((r) => /[\p{L}\d]/u.test(r.str)) && link.kind !== 'site' && beside.length) {
+      const row = beside.sort(([p], [q]) => Math.abs(p - (y1 + y2) / 2) - Math.abs(q - (y1 + y2) / 2))[0]![1];
+      // The biggest type is the name's: an icon beside it goes under it, not into it.
+      const size = Math.min(...row.map((r) => r.size));
+      row.push({ x: x1, str: ` | ${link.address} | `, size, width: x2 - x1, font: row[0]!.font });
+    }
+  }
 }
 
 /** Little pictures beside contact details and dates (an envelope, a pin, a calendar). Icon fonts use the private range; Word's own bullets there stay. */
