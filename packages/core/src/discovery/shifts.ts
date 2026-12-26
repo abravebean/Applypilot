@@ -23,10 +23,11 @@ const WEEKEND_TITLE = new RegExp(String.raw`\b${WEEKEND_WORD}\b|\b(?:${WEEKEND_D
 const ONE_WEEKEND_DAY = /\b(?:saturdays?|sundays?)\b/i;
 const OTHER_DAY = /\b(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri)(?:days?)?\b|\b(?:every|e\/o) other\b|\bweekdays?\b|\bafter[- ]school\b/i;
 /** "Home Weekend Reset", "weekend rotation", "every other weekend": a week's work with some weekends in it. */
-const NOT_WEEKEND_TITLE = /\bhome (?:on |every |most )?weekends?\b|\bweekends? (?:home(?! health| care)|off|reset|rotat\w+)|\brotating weekends?|\b(?:every|e\/o) (?:other|\d\w\w|third|fourth) weekends?|\beoweo?\b|\bdays? off\b|\bweekends? (?:getaway|sale|warriors? camp)/i;
+const NOT_WEEKEND_TITLE = /\bhome (?:on |every |most )?weekends?\b|\bweekends? (?:home(?! health| care| hospice)|off|reset|rotat\w+)|\brotating weekends?|\b(?:every|e\/o) (?:other|\d\w\w|third|fourth) weekends?|\beoweo?\b|\bdays? off\b|\bweekends? (?:getaway|sale|warriors? camp)/i;
 /** "No nights, weekends or holidays", "nights and weekends off", "closed Sundays". Up to the end of its own clause. */
 const NONE = /\b(?:no|not|never|without|zero|free of|n['’]t|don['’]t|isn['’]t)\b[^.!?;:•|\n(]{0,60}$|\bclosed\b[^.!?;•|\n]{0,20}$/i;
-const OFF = /^[^.!?;:•|\n]{0,30}\b(?:off|closed|free|optional)\b|^(?: \w+)?\s*:\s*(?:no|none|n\/a)\b/i;
+/** "Nights 7 on/7 off" is a week of nights and a week free. */
+const OFF = /^(?![^.!?;:•|\n]{0,20}\bon\b[^.!?;:•|\n]{0,20}\boff\b)[^.!?;:•|\n]{0,30}\b(?:off|closed|free|optional)\b|^(?: \w+)?\s*:\s*(?:no|none|n\/a)\b/i;
 
 /** Being available, now and then, or what is paid on top: not the job's own hours. */
 const MAYBE = /\b(?:(?:many|some|most) of our|abl(?:e|ility)|ability|willing\w*|flexib\w*|availab(?:le|ility) (?:to|for|on|during)|open availability|may|might|could|occasional\w*|sometimes|if (?:needed|necessary|required)|as (?:needed|required|necessary)|when (?:needed|necessary|required)|on[- ]call|rotat\w+|periodic\w*|including|to include|inclusive|cover(?:age|ing)?|differentials?|premiums?|bonus(?:es)?|incentives?|extra pay|additional (?:pay|compensation)|travel\w*|stays?|guests?|quiet|varied|varying|variable|supervis\w+ of|some|includes|at least|minimum|per month|a month|increase|than|1 in \d|every third|days? off|step\w* away|tired of|optional|per night|each night|a night|overnight camps?|camp|support campers|every other|alternat\w+|e\/o|(?:one|a|1|single|(?:one|two|2) out of) weekend|(?:three|four|[34])[- ]day weekends?|\d\w\w weekend|third weekend|fourth weekend)\b/i;

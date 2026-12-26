@@ -60,6 +60,7 @@ const THEMES: Record<string, Theme> = {
   'night-shift': { ...titled('Night shift'), query: 'shift=night' },
   weekend: { ...titled('Weekend'), query: 'shift=weekend' },
   'paid-training': { query: 'train=1', title: (place) => `Jobs${inPlace(place)} that train you`, cities: SOME_CITIES },
+  'federal-government': { query: 'q=federal+government+jobs', title: (place) => `Federal government jobs${inPlace(place)}`, cities: CITIES },
   'hiring-now': { query: 'now=1', title: (place) => `Jobs${inPlace(place)} hiring right away`, cities: SOME_CITIES },
   apprenticeships: { ...titled('Apprentice', 'Apprentice', 'Apprenticeship'), title: (place) => `Apprenticeships${inPlace(place)}`, remote: false },
   warehouse: titled('Warehouse', 'Warehouse', 'Material Handler', 'Forklift', 'Order Picker', 'Order Selector', 'Package Handler'),

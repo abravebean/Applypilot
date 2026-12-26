@@ -99,6 +99,18 @@ export const JOB_WORDS: readonly JobWord[] = [
   w('SOX', 'Sarbanes-Oxley: a US law on how public companies check their finances.'),
   w('KYC', 'Know your customer: checks a bank makes on who its customers are.'),
   w('AML(?!/AVL)', 'Anti-money laundering: checks that stop banks from moving criminals’ money.'),
+  // Government
+  w('GS(?=[ -]\\d)', 'General Schedule: the federal government’s pay grades, from 1 at the start to 15 at the top.'),
+  w('WG(?=[ -]\\d)', 'The federal government’s pay grades for trade and labor jobs, paid by the hour.'),
+  any('non-?appropriated funds?(?: \\(NAF\\))?', 'Paid from what the shops, gyms and clubs on a military base earn, not from taxes. Pay and benefits follow their own rules.'),
+  any('specialized experience(?=[^.]{0,90}\\b(?:GS|grade|federal))', 'Past work close to this job’s duties, usually at the level just below it. Your resume has to show it in detail.'),
+  any('time[- ]in[- ]grade', 'A rule for people who already work for the government. It doesn’t apply if you are new to it.'),
+  w('EDRP|Education Debt Reduction Program', 'Help with paying back student loans, for some jobs at the VA. You apply for it, and it is not promised.'),
+  any('direct[- ]hire authority', 'The agency may hire without ranking the applicants first, so it can go faster.'),
+  w('[Ee]xcepted [Ss]ervice', 'Federal jobs an agency fills by its own hiring rules.'),
+  w('Selective Service', 'The list for a possible military draft. Men born after 1959 have to be on it to get a federal job.'),
+  w('(?<=Schedule: )Intermittent', 'You work when they need you, with no set hours promised.'),
+  w('Title 32|T32', 'A National Guard job. Most ask you to be a member of the Guard.'),
 ];
 
 /** A piece of posting text: plain, or a word to explain. */

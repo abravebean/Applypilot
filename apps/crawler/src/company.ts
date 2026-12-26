@@ -51,7 +51,7 @@ const NOT_PUBLIC = new RegExp(
   'i',
 );
 /** Some boards say it only in their address: "acme-demo", "coupanginternal". */
-const NOT_PUBLIC_SLUG = /-(?:demo|test)(?:-|$)|^blanksite$|(?:^|[a-z-])internal(?:jobs?|careers?|openings?|board|mobility|postings?|employees)?$/i;
+const NOT_PUBLIC_SLUG = /-(?:demo|test)(?:-|$)|^blanksite$|^privatejobs$|referrals?(?:use)?only$|(?:^|[a-z-])internal(?:jobs?|careers?|openings?|board|mobility|postings?|employees)?$/i;
 export const notPublic = (company: string, slug = ''): boolean => NOT_PUBLIC.test(company) || NOT_PUBLIC_SLUG.test(slug);
 
 /** The employer in a board's address ("cloudbedsthirdpartyboard", "internaljobsatlush"), or '' when it is only an id. */

@@ -50,6 +50,11 @@ describe('employer names', () => {
     for (const slug of ['', '0a1b2c3d-ed23-4bd5-81cf-357dd783b559', 'abcd.fa.us2']) expect(tidyCompany('Career Page', slug)).toBe('Employer not named');
   });
 
+  it('a buyer’s or holding company’s name gives way to the one in the postings', () => {
+    expect(tidyCompany('IPP Buyer Acquisition LLC', '319ad4a2-e472-4787-97ec-d496885b4010')).toBe('Independent Pet Partners');
+    expect(tidyCompany('Withclutch', 'withclutch')).toBe('Clutch');
+  });
+
   it('one glued word is written the way the postings write it', () => {
     expect(nameInText('Mainspringenergy', ['At Mainspring Energy we build. See www.mainspringenergy.com', 'Mainspring Energy is hiring. MAINSPRING ENERGY'])).toBe('Mainspring Energy');
     expect(nameInText('Lifestance', ['LifeStance Health is growing'])).toBe('LifeStance');
@@ -137,6 +142,9 @@ describe('boards that are not for the public', () => {
   it('reads the address too', () => {
     expect(notPublic('Jealsa', 'jealsa-demo')).toBe(true);
     expect(notPublic('Coupang', 'coupanginternal')).toBe(true);
+    expect(notPublic('Careers', 'referralsuseonly')).toBe(true);
+    expect(notPublic('Private', 'privatejobs')).toBe(true);
+    expect(notPublic('Referral Solutions Group', 'referralsolutions')).toBe(false);
     expect(notPublic('Democracy Works', 'democracyworks')).toBe(false);
   });
 });

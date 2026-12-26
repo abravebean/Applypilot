@@ -107,7 +107,7 @@ async function main() {
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 
   const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
-  const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 3000 }] });
+  const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 10_000 }] });
   // The same robots.txt rules as the crawler, from the same saved answers.
   const robots = new Robots(await store.readRobots(), today, async (url) => {
     try {

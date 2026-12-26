@@ -59,6 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360 # the most GitHub allows
     steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
@@ -119,6 +120,9 @@ jobs:
         run: |
           budget="${BUDGET:-300}"
           case "$budget" in ''|*[!0-9]*) echo "budget must be a whole number of minutes"; exit 1;; esac
+          # GitHub stops a job at 360 minutes, unsaved: slow steps before this one come off the reading time.
+          left=$(( 345 - ($(date +%s) - STARTED) / 60 ))
+          if [ "$budget" -gt "$left" ]; then budget=$left; echo "the steps before took long: reading for $budget minutes"; fi
           only=()
           case "$ONLY" in '') ;; greenhouse|lever|ashby|workable|workday|site|usajobs) only=(--only "$ONLY");; *) echo "unknown board system: $ONLY"; exit 1;; esac
           node --max-old-space-size=6144 apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget" "${only[@]}"
