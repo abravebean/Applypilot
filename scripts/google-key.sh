@@ -6,15 +6,16 @@ set -euo pipefail
 main() {
   account=$(gcloud config get-value account 2>/dev/null)
   [ -n "$account" ] || { echo "Sign in first: gcloud auth login"; exit 1; }
-  project=$(gcloud projects list --filter='name=ApplyPilot-Google AND lifecycleState=ACTIVE' --format='value(projectId)' --limit=1)
+  project=$(gcloud projects list --filter='name=ApplyPilot-Jobs AND lifecycleState=ACTIVE' --format='value(projectId)' --limit=1)
   if [ -z "$project" ]; then
-    project="applypilot-google-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
-    gcloud projects create "$project" --name=ApplyPilot-Google
+    # Google refuses an id with "google" in it.
+    project="applypilot-jobs-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
+    gcloud projects create "$project" --name=ApplyPilot-Jobs
   fi
   gcloud services enable indexing.googleapis.com iam.googleapis.com --project "$project"
-  email="tell-google@$project.iam.gserviceaccount.com"
+  email="job-pages@$project.iam.gserviceaccount.com"
   gcloud iam service-accounts describe "$email" --project "$project" >/dev/null 2>&1 ||
-    gcloud iam service-accounts create tell-google --display-name='ApplyPilot tells Google' --project "$project"
+    gcloud iam service-accounts create job-pages --display-name='ApplyPilot job pages' --project "$project"
   dir=$(mktemp -d)
   trap 'rm -rf "$dir"' EXIT
   # A new account can take a few seconds to be found.
