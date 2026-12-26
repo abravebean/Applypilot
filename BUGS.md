@@ -41,6 +41,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #371 |
 | BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |
 | BUG-30 | High | Runner records an application as sent when the site refused it as spam | CONFIRMED | fixed | #372 |
+| BUG-31 | High | Runner presses submit while the form is still saving an answer | CONFIRMED | fixed | #375 |
 
 ## High
 
@@ -91,6 +92,13 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Breaks:** someone who needs no visa is entered as needing one, which can end the application. "Are you a U.S. Person …? Candidates who require sponsorship …" got the sponsorship "No".
 - **Reproduce:** "Will you require us to file a petition for an employment-based visa?" with sponsorship set to no. Answer: `Yes`.
 - **Root cause:** the sponsorship rule asked for the word "sponsor", so the next rule took the question for its words "work authorization".
+
+### BUG-31. Runner presses submit while the form is still saving an answer
+- **Where:** `apps/runner/src/engine.ts` (`applyToForm`)
+- **Breaks:** Ashby saves each answer as it is typed and ignores Submit, without a word, while a save is on its way. The run said "sent, check your email", so the person never applied.
+- **Reproduce:** submit the mock form `saves-as-you-type.html` with a server that takes 1.5 s to save. Outcome: `unconfirmed`.
+- **Root cause:** nothing waited for the page's own requests between filling and pressing, and leaving the last box starts one more save.
+- **Fix:** `saves.ts` leaves the last box, waits until nothing was being sent for a second (20 seconds at most), then presses once. Still saving then: not pressed, back to the person.
 
 ### BUG-30. Runner records an application as sent when the site refused it as spam
 - **Where:** `apps/runner/src/engine.ts` (`watchAfterSubmit`)

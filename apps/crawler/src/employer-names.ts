@@ -433,4 +433,8 @@ export const NAMED_BY_TEXT: Record<string, string> = {
   'dc4fe4b1-5c5a-48f0-b774-70eebb1d3faf': 'Punch Bowl Social',
   'afe3c0c2-72d6-4e1a-aac8-b509b1ae8d08': 'City Fitness',
   manhattanspecialtycare: 'Manhattan Specialty Care',
+  'egnx.fa.us2': "Children's Nebraska",
+  // Both boards are called "Parishes", which made one employer of two dioceses
+  '828d7dbc-b928-4e1c-85c9-856f7cc250d0': 'San Diego Catholic Parishes',
+  'fd92ee03-6077-4276-b2b0-552511ae0b8b': 'Diocese of Orlando Parishes',
 };

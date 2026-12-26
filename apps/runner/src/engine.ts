@@ -6,6 +6,7 @@ import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, looksLikeApplica
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
+import { watchSaves } from './saves.ts';
 
 /**
  * Long waits for slow real pages. Tests set APPLYPILOT_WAIT_SCALE (vitest.config.ts) so a mock page that never
@@ -640,6 +641,7 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
       return { ...result, outcome: 'no_form', reason: 'No application form found on the page' };
     }
 
+    const saves = watchSaves(page);
     filling = true; // from here on, nothing the page tries to send leaves the machine (dry run)
     const filled = await fillFields(page, fields, { ...opts.ctx, places, page: `${opts.ctx.page ?? ''} ${await page.title()} ${page.url()}`, cityBox: fields.some((f) => CITY_BOX.test(f.label)) });
     result.answers.push(...filled.answers);
@@ -680,6 +682,11 @@ export async function applyToForm(startPage: Page, opts: ApplyOptions): Promise<
       now: opts.approval.now,
     });
     if (!check.ok) return { ...result, outcome: 'awaiting_approval', reason: `Not submitted: ${check.reason}` };
+    // Leaving the last box is what saves its answer on many forms; without this, the press itself would start that save.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
+    if (!(await saves.settled(wait(1000), wait(20_000)))) {
+      return { ...result, outcome: 'needs_review', reason: 'Not submitted: the site was still saving your answers. Try again later, or apply yourself' };
+    }
     const changed = await lostAnswers(page, filled.written);
     if (changed.length) {
       return { ...result, outcome: 'needs_review', reason: `Not submitted: the page changed "${changed[0]!.field.label}" after it was filled` };

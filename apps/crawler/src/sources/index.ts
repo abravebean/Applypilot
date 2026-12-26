@@ -838,7 +838,7 @@ const ORACLE_MAX_PAGES = 10;
 const oracleApi = (slug: string) => `https://${slug}.oraclecloud.com/hcmRestApi/resources/latest`;
 /** One page of an Oracle careers site's jobs, newest first: the same public list the site itself loads. */
 export const oracleList = (slug: string, site: string, page = 0): string =>
-  `${oracleApi(slug)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=${encodeURIComponent(site)},limit=${ORACLE_PAGE},offset=${page * ORACLE_PAGE},sortBy=POSTING_DATES_DESC`;
+  `${oracleApi(slug)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,requisitionList.workLocation,requisitionList.otherWorkLocations&finder=findReqs;siteNumber=${encodeURIComponent(site)},limit=${ORACLE_PAGE},offset=${page * ORACLE_PAGE},sortBy=POSTING_DATES_DESC`;
 
 interface OracleList {
   items?: Array<{
@@ -852,8 +852,46 @@ interface OracleList {
       /** "Remote", "Hybrid", "On-site" or "". */
       WorkplaceType?: string | null;
       secondaryLocations?: Array<{ Name?: string | null; CountryCode?: string | null }> | null;
+      /** The building the job is done in, for employers who file it: often the only place that names the town. */
+      workLocation?: OracleAddress[] | null;
+      otherWorkLocations?: OracleAddress[] | null;
     }>;
   }>;
+}
+
+interface OracleAddress {
+  LocationName?: string | null;
+  TownOrCity?: string | null;
+  /** The state: "OH", "Ohio" or nothing. */
+  Region2?: string | null;
+  PostalCode?: string | null;
+  Country?: string | null;
+}
+
+/** "At Home, US", "US-Acme Remote": the address of an office nobody goes to. */
+const NO_BUILDING = /\b(?:remote|home|virtual|telework|telecommut\w*|anywhere)\b/i;
+const STATE_CODES = new Map(Object.entries(STATE_NAMES).flatMap(([code, name]) => [[code.toLowerCase(), code], [name.toLowerCase(), code]] as const));
+
+/** "Texas, United States" → "TX", "United States" → '', and null for a place that names more than a state. */
+const stateOnly = (place: string): string | null => {
+  const [, state] = /^(?:(.+), )?united states(?: of america)?$/i.exec(place) ?? [];
+  if (state) return STATE_CODES.get(state.toLowerCase()) ?? null;
+  return /^united states/i.test(place) ? '' : null;
+};
+
+/**
+ * The towns of a job's buildings, "Reno, NV, United States", for a job listed only under its state or the country.
+ * None when an address gives neither a state nor a ZIP code, or is in another state than the job.
+ */
+function oracleTowns(places: readonly string[], buildings: readonly OracleAddress[]): string[] {
+  const wide = places.map(stateOnly);
+  if (wide.includes(null)) return [];
+  const towns = buildings.flatMap((b) => {
+    const town = b.TownOrCity?.replace(/\s+/g, ' ').trim();
+    const state = STATE_CODES.get(b.Region2?.trim().toLowerCase() ?? '') ?? zipState(b.PostalCode?.trim() ?? '');
+    return town && state && b.Country === 'US' && (wide.includes('') || wide.includes(state)) && !NO_BUILDING.test(b.LocationName ?? '') ? [`${town}, ${state}, United States`] : [];
+  });
+  return [...new Set(towns)];
 }
 
 /** The US jobs on one page of an Oracle list. Most of these employers hire worldwide; jobs abroad are left out. */
@@ -868,7 +906,8 @@ export function parseOracle(data: OracleList, slug: string, site: string): { pos
     ].flatMap((p) => (p.country === 'US' && p.name?.trim() ? [p.name.trim()] : []));
     if (!places.length) continue;
     const remote = j.WorkplaceType === 'Remote';
-    const locations = [...new Set(places)];
+    const towns = remote ? [] : oracleTowns(places, [...(j.workLocation ?? []), ...(j.otherWorkLocations ?? [])]);
+    const locations = towns.length ? towns : [...new Set(places)];
     postings.push({
       sourceJobId: j.Id,
       title: j.Title.trim(),

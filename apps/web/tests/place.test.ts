@@ -200,6 +200,10 @@ describe('a place in a title', () => {
     expect(townsInTitle('Store Manager - Deridder, LA Store')).toEqual(['Deridder, LA']);
     expect(townsInTitle('Rep (Asheville, NC/Greenville, SC/Spartanburg, SC)')).toEqual(['Asheville, NC', 'Greenville, SC', 'Spartanburg, SC']);
     expect(townsInTitle('RBT in Great Neck, East Meadow and Baldwin, NY: Paid Training')).toEqual(['Great Neck, NY', 'East Meadow, NY', 'Baldwin, NY']);
+    expect(townsInTitle('Principal Engineer, Field Service - Denton, Texas')).toEqual(['Denton, TX']);
+    expect(townsInTitle('Associate – New York, New York - Asset Servicing')).toEqual(['New York, NY']);
+    expect(townsInTitle('Assistant Store Manager, Full Time, Washington DC')).toEqual(['Washington, DC']);
+    for (const t of ['Sales Manager - Arizona, Nevada, Missouri', 'Director, Michigan', 'Account Executive, Minnesota East', 'Program Manager, Washington & Western States']) expect(townsInTitle(t)).toEqual([]);
     expect(townsInTitle('Sales Executive (Dublin, CA or USA Remote)')).toEqual([]);
     expect(townsInTitle('Service - Cincinnati/Dayton, OH')).toEqual(['Cincinnati, OH', 'Dayton, OH']);
     for (const t of ['Physician, MD', 'Quality, PA Expert', 'Full Time, IT', 'Specialist (Nashville, TN preferred)', 'Manager, MN Oncology']) expect(townsInTitle(t)).toEqual([]);

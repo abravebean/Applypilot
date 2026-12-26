@@ -96,6 +96,18 @@ jobs:
         if: steps.restore.outputs.cache-matched-key == ''
         run: echo "::warning::No saved crawl state; starting fresh (first run, or the cache expired). Posting dates fill in over the next nights."
 
+      - name: Save company logos
+        # Once per company, from its own Greenhouse/Lever/Ashby board page; kept in the crawl state and shrunk to
+        # 64 px thumbnails. A failure here never blocks the site: companies without a logo show their initials.
+        # Before the crawl: after it, Greenhouse has answered thousands of requests and turns the first of these away.
+        if: steps.restore.outputs.cache-matched-key != ''
+        continue-on-error: true
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick >/dev/null)
+          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 10
+
       - name: Read job boards
         id: crawl
         env:
@@ -108,17 +120,6 @@ jobs:
           only=()
           case "$ONLY" in '') ;; greenhouse|lever|ashby|workable|workday|site) only=(--only "$ONLY");; *) echo "unknown board system: $ONLY"; exit 1;; esac
           node --max-old-space-size=6144 apps/crawler/src/cli.ts crawl --state "$STATE" --seeds "$STATE/seeds.json" --budget-min "$budget" "${only[@]}"
-
-      - name: Save company logos
-        # Once per company, from its own Greenhouse/Lever/Ashby board page; kept in the crawl state and shrunk to
-        # 64 px thumbnails. A failure here never blocks the site: companies without a logo show their initials.
-        if: steps.crawl.outcome == 'success'
-        continue-on-error: true
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
-        run: |
-          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick >/dev/null)
-          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 10
 
       - name: Save crawl state
         # Saved even if a later step fails.

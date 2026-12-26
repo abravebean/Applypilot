@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Company logos again**: the step that looks for new companies' logos ran out of memory, and before that Greenhouse turned it away after each crawl. It now runs first, with little memory.
+- **On-site jobs near you**: more than 600 hospital, school, plant and hotel jobs showed only "United States", so nobody found them near home. They now show the town of the building the employer filed them under. A title like "Field Service - Denton, Texas" counts too.
+- **No press while a form is saving**: some application forms save each answer as it is typed and ignore Submit until that is done, so the form runner noted jobs as sent that weren't. It now waits, then presses once.
 - **Remote, but not for you**: about 270 remote jobs say far down that they don't hire in California, New York, Alaska or other states. The list now says "Remote, not in California", and "Open to my state" and your match leave them out.
 - **Remote means remote**: 39 jobs marked remote have a line like "Location: Chicago, IL (Hybrid)" or "On-site, five days a week", and 52 marked on-site offer hybrid or remote. The posting's own line now counts.
 - **Refused is not sent**: when a site turns an application away as possible spam, the form runner said it was sent. It now says it wasn't, stops sending, never tries that one again and asks you to apply yourself.

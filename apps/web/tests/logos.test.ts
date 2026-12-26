@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { FileStore } from '@applypilot/crawler/src/store.ts';
 import { describe, expect, it } from 'vitest';
-import { boardPage, logoUrl, sniff } from '../scripts/fetch-logos.ts';
+import { boardOfCompany, boardPage, logoUrl, sniff } from '../scripts/fetch-logos.ts';
 import { logoBadge } from '../src/render.ts';
 
 describe('company logos', () => {
@@ -8,6 +12,18 @@ describe('company logos', () => {
     expect(boardPage('lever:palantir')).toBe('https://jobs.lever.co/palantir');
     expect(boardPage('ashby:ramp')).toBe('https://jobs.ashbyhq.com/ramp');
     expect(boardPage('workday:acme')).toBeNull();
+  });
+
+  it('looks for a logo on one board per company with a job on the site', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'logos-'));
+    mkdirSync(join(dir, 'boards'));
+    const job = (board: string, company: string, more: object = {}) => ({ id: `${board}:1`, board, company, title: 'Cook', locations: ['Reno, NV'], description: '', firstSeen: '2026-12-20', lastSeen: '2026-12-26', postedAt: '2026-12-20', firstSeenIsNew: true, ...more });
+    const save = (key: string, jobs: object[]) => writeFileSync(join(dir, 'boards', `${key.replace(':', '_')}.json`), JSON.stringify({ key, jobs }));
+    save('ashby:oakline', [job('ashby:oakline', 'Oakline')]);
+    save('greenhouse:oakline2', [job('greenhouse:oakline2', 'Oakline')]);
+    save('lever:gone', [job('lever:gone', 'Gone Inc', { lastSeen: '2026-11-01' })]);
+    save('workday:birch', [job('workday:birch', 'Birch')]);
+    expect([...(await boardOfCompany(new FileStore(dir), '2026-12-26'))]).toEqual([['Oakline', 'ashby:oakline']]);
   });
 
   it("finds the company's logo, never the job board's own", () => {
