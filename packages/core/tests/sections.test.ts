@@ -215,6 +215,10 @@ describe('headings as real postings write them', () => {
     ['Position Overview', 'summary'], ['Why this role matters', 'summary'], ['What will set you apart', 'preferred'], ["It'd be great if you had:", 'preferred'],
     ["What's in it for you?", 'ignore'], ['We offer', 'ignore'], ["Why you'll love working here", 'ignore'], ['Pay & Benefits', 'ignore'], ['What sets us apart', 'ignore'],
     ['Physical Requirements', 'aside'], ['Work Schedule', 'aside'], ['How to Apply', 'aside'], ['About the team', 'aside'],
+    ["SKILLS YOU'LL BRING", 'required'], ['You might be a fit if you', 'required'], ['Minimum Skills, Knowledge & Capabilities', 'required'], ['Clearance Requirement:', 'required'],
+    ['An ideal candidate has', 'required'], ['To Excel, You Will Bring:', 'required'], ['Your Skills and Abilities Include', 'required'], ['Who tends to thrive here', 'required'],
+    ['Desired Experience / Nice to Have', 'preferred'], ['Special knowledge (nice to have, but not required)', 'preferred'], ['A strong plus:', 'preferred'],
+    ['Great to have Qualifications and Skills', 'preferred'], ['Our technology stack includes:', 'duties'], ['Physical Requirement:', 'aside'],
   ])('%s → %s', (line, part) => expect(headingPart(line)).toBe(part));
 
   // Kinds of work, and lines of a list: not headings.

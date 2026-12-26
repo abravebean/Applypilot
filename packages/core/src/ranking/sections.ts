@@ -13,7 +13,7 @@ export interface DescriptionLine {
 }
 
 const HEADER_PREFERRED =
-  /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better|(would|(’|')d) be (great|nice|awesome|a plus|useful|helpful|advantageous)|ideally|extra (credit|awesome|mile)|(helpful|advantageous),? (but )?not required|not required,? but)\b|^valued experience$|^((a |strong |big |huge )?plus|preferences|helpful(,? but not required| experience)?|(what (will |would |could |can )?|how to |how you )(make |makes |set |sets )?you (stand out|apart|even better)|(strong )?candidates may also have|strong candidates may.*|.*\bwe prefer\b.*|you (might|may) also.*)$/i;
+  /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better|(would|(’|')d) be (great|nice|awesome|a plus|useful|helpful|advantageous)|ideally|extra (credit|awesome|mile)|great to have|(helpful|advantageous),? (but )?not required|not required,? but)\b|^valued experience$|^((a )?(strong |big |huge )?plus|preferences|helpful(,? but not required| experience)?|(what (will |would |could |can )?|how to |how you )(make |makes |set |sets )?you (stand out|apart|even better)|(strong )?candidates may also have|strong candidates may.*|.*\bwe prefer\b.*|you (might|may) also.*)$/i;
 /** "Requirements and Preferred Background", "Required/Preferred Skills": what is asked and what is wished in one list, so a line is asked unless it says otherwise. */
 const HEADER_BOTH =
   /(?<!\bnot )\b(?:required|requirements?|minimum|basic|mandatory)\b[^.:]{0,25}(?:\band\b|[&/,+])\s*(?:strongly |highly )?(?:preferred|desired|desirable|preferences|nice[- ]to[- ]haves?)\b|\b(?:preferred|desired|desirable)\b(?: \w+)?\s*(?:\band\b|[&/])\s*(?:required|minimum|mandatory)\b/i;
@@ -47,6 +47,8 @@ const HEADER_REQUIRED = new RegExp(
     String.raw`^(who|what) (we(’|')re|we are|are we|we) (looking for|seeking|need|want)|^who (thrives|will thrive|should apply|you(’|')ll be|succeeds)|^(we(’|')re|we are) (looking for|seeking)`,
     String.raw`^(about you|a bit about you|more about you|your (profile|background|experience|skills|qualifications|expertise|toolkit)|mindset)$|^(the |our |your )?(ideal|successful|right|perfect|strong) (candidate|applicant|person|fit)|^candidate (profile|requirements|qualifications)`,
     String.raw`^you (are|have|bring|possess|need|must|should|might be|may be|could be|will need|will have|will bring)\b(?!.*\b(responsible|opportunity)\b)|^you(’|')(re|ve) |^you(’|')ll (thrive|bring|need|be a (great|good)|succeed|fit)|^what makes you\b|^(this|the) (role|job) (is|might be|may be) (for you|a (good|great) fit)|^(to (be successful|succeed)|what (it|does it) takes?|what should you|are you (a|the) (good|right|great)|is this you|how you(’|')ll succeed)`,
+    String.raw`^((the|your) )?(skills|experience|qualifications)( and \w+)? (you(’|')ll|you will|you) (bring|need|have)$|^you (might|may|could) be a (good |great )?fit\b|^you will thrive\b|^(an |the )?ideal candidate (has|is|will)\b|^to (excel|thrive|be considered),? ?(in|you)\b|^who (tends to|will|would) thrive`,
+    String.raw`^(?:${WHICH}\s+)*(?:minimum|required?|key|core|basic) (?:${QUALITY}|capabilities)(?:[\s,/&+-]+(?:and\s+)?(?:${QUALITY}|capabilities|behaviors))+$|^(?:your |soft |technical |required |key )skills and (?:abilities|capabilities)( include)?$|^(?!physical|travel|mental|environmental|background)[\w. -]{0,30}\b(?:clearance|citizenship|person|eligibility|degree|license|experience|skill)s? requirements?$`,
     String.raw`^((dein|ihr|unser) (profil|anforderungsprofil)|das bringst du mit|was du mitbringst|das bringen sie mit|qualifikation(en)?|anforderungen|requisitos|perfil|tu perfil|profil recherch[ée]|votre profil|vos comp[ée]tences|compétences)\b`,
   ].join('|'),
   'i',
@@ -62,7 +64,7 @@ const HEADER_DUTIES = new RegExp(
     String.raw`^(here(’|')s |here is )?(what )?(a|your|the) (typical )?(day|week)\b.{0,30}(look|like|as an?|include)|^(a )?typical (day|week)|^how will you\b|^your life as\b|^(you(’|')ll|you will)( be)?( doing| responsible for)?$|^you(’|')ll (be|have the opportunity|get to|own|lead|build|work)\b|^you will be\b`,
     String.raw`^your (role|impact|mission|work|focus|job|contribution|responsibilities|tasks|(first )?.{0,12}days)\b|^the (work|impact|mission)( you.*)?$|^scope( of (work|the role|responsibilities))?$|^(your |in your |in the |the )?first .{0,12}(days|months|year)`,
     String.raw`^what (does )?success (look|means)|^(how )?success (in this role|looks like|is measured|will be measured|metrics|measures)|^how (we(’|')ll measure success|success is measured|you(’|')ll be measured)|^(key )?performance (indicators|expectations|metrics|measures)|^(key )?(kpis|outcomes|deliverables|expectations|measures of success)$`,
-    String.raw`^(our |the |your )?(tech(nology|nical)?|current|core)? ?(stack|toolset|tools|technologies)( (we|you).*)?$|^(tools|technologies) `,
+    String.raw`^(our |the |your )?(tech(nology|nical)?|current|core)? ?(stack|toolset|tools|technologies)( (we|you).*| includes?)?$|^(tools|technologies) `,
     String.raw`^((deine|ihre|meine) (aufgaben|rolle|verantwortung)|aufgaben|das (erwartet dich|machst du)|responsabilidades|funciones|tus (funciones|responsabilidades)|(vos|tes) missions|missions)\b`,
   ].join('|'),
   'i',
@@ -309,7 +311,7 @@ function listUnder(line: string, lines: readonly string[], from: number): string
 }
 
 /** A longer line that can only be a heading: "What success looks like in your first year". */
-const HEADING_OPENING = /^(what|who|why|how|where|about|in your|your first|here(’|')s what)\b/i;
+const HEADING_OPENING = /^(what|who|why|how|where|about|in your|your first|here(’|')s what|you (might|may|could) be a|great to have)\b/i;
 
 const NAMES_DUTIES = new RegExp(String.raw`\b${DUTY}\b|\bjob (summary|description)\b|\bin this role,? you\b`, 'i');
 const NAMES_ASKS = /\b(qualifications|requirements|required skills)\b/i;
@@ -335,6 +337,9 @@ const headingShaped = (line: string, next: string | undefined) =>
 /** "$2,500 sign-on bonus", "Pay/Benefits Information". */
 const A_BONUS = /\b(?:sign(?:ing)?[- ]?on|signing|referral|retention|annual|quarterly|performance) bonus(?:es)?\b|^pay ?(?:\/|&|and) ?benefits?\b/i;
 
+/** A longer heading of wishes: "Desired Experience / Nice to Have", "Special knowledge (nice to have, but not required)". */
+const WISHES_HEADING = /^[^.;]{0,40}[\s(/–-]nice[- ]to[- ]haves?(?:,? but not required)?\)?(?: \/ [\w ]{1,25})?$|^nice[- ]to[- ]haves? \/ [\w ]{1,25}$|\(preferred\)$/i;
+
 /** What part of a posting a heading line starts; null when it is no heading we know. */
 export function headingPart(line: string): PostingPart | null {
   if (/^[-•*·]/.test(line)) return null; // bullets are never headers
@@ -343,7 +348,7 @@ export function headingPart(line: string): PostingPart | null {
   const bare = line.replace(ending, '').replace(/^(?:[^\p{L}\p{N}("“¿¡]+|\d{1,2}[.)]\s+)/u, '').trim();
   const words = bare.split(/\s+/).length;
   if (!bare || bare.length > 60) return null;
-  const looksLikeHeader = ending.test(line) || (words <= 5 && !/[.!]$/.test(bare)) || (words <= 9 && HEADING_OPENING.test(bare) && !/[.!,;]/.test(bare));
+  const looksLikeHeader = ending.test(line) || (words <= 5 && !/[.!]$/.test(bare)) || (words <= 9 && (HEADING_OPENING.test(bare) || WISHES_HEADING.test(bare)) && !/[.!;]/.test(bare.replace(/, but/i, '')) && (WISHES_HEADING.test(bare) || !bare.includes(',')));
   if (!looksLikeHeader) return null;
   const said = bare.replace(/[\s?!]+$/, '');
   if (A_BONUS.test(said)) return 'ignore';

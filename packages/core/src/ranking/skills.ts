@@ -30,7 +30,7 @@ const practice = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, 
  * list is only looked at, so the words marked in a posting are the kind itself.
  */
 const inTestList = (kinds: string) =>
-  String.raw`(?<![\w-]|\bnon )(?:${kinds})(?=(?:(?:\s*[,/&]\s*|\s+(?:and|or)\s+)(?:(?:and|or|&)\s+)?(?!(?:drug|blood|muscle|background|alcohol|physical|medical|skin|tb)\b)[\w-]+(?:[ -](?!and\b|or\b)[\w-]+)?){1,6}?\s+test(?:s|ing)\b)`;
+  String.raw`(?<![\w-]|\bnon )(?:${kinds})(?=(?:(?:\s*[,/&]\s*|\s+(?:and|or)\s+)(?:(?:and|or|&)\s+)?(?!(?:drug|blood|muscle|background|alcohol|physical|medical|skin|tb)\b)[\w-]+(?:[ -](?!and\b|or\b)[\w-]+)?){1,6}?\s+test(?:s|ing)\b(?! rigou?r))`;
 const either = (known: RegExp, ...more: string[]) => new RegExp([known.source, ...more].join('|'), 'i');
 
 export const SKILLS: readonly SkillDef[] = [

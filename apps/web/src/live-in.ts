@@ -10,7 +10,7 @@ import { closedStates, inWords } from './shared.ts';
 
 /** "must currently reside in", "required to be based in", "candidates need to live within". */
 const MUST =
-  /\b(?:must|required to|needs? to|ha(?:s|ve) to|requires\s+you\s+to)\b(?:\s+(?:currently|physically|also|already|permanently|legally|be able to|be willing to))*\s+(?:live|reside|be\s+(?:(?:currently|physically|permanently|a|an|legal)\s+)*(?:based|located|living|residing|residents?))\s+(?:with)?(?:in|of)\b/gi;
+  /\b(?:must|required to|needs? to|ha(?:s|ve) to|requires\s+you\s+to)\b(?:\s+(?:currently|physically|also|already|permanently|legally|be able to|be willing to))*\s+(?:live|reside|be\s+(?:(?:current(?:ly)?|physically|permanently|a|an|legal)\s+)*(?:based|located|living|residing|residents?))\s+(?:with)?(?:in|of)\b/gi;
 /** "We are only hiring candidates located in the following states", "able to hire in these states:", "open to residents of the following states". */
 const HIRES_IN =
   /\b(?:hir(?:e|ing)|candidates?|applicants?|residents?|employees?|individuals|open|eligible|available|considering|work(?:ing)?|remote(?:ly)?)\b[^.\n]{0,60}\b(?:in|from|within|of)\s+(?:(?:one|any)\s+of\s+)?(?:the\s+following|these)(?:\s+(?:eligible|approved|u\.?s\.?|united))?\s+(?:states|locations)\b(?:\s+only)?|\b(?:only\s+(?:hiring|hire|accepting|considering|open\s+to)|(?:open|limited|restricted)\s+(?:only\s+)?to)\s+(?:candidates|applicants|residents|people|individuals)\s+(?:(?:who\s+)?(?:currently\s+)?(?:living|residing|located|based|live|reside)\s+)?(?:in|of|from)\b/gi;
