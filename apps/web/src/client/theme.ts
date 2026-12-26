@@ -25,4 +25,4 @@ button?.addEventListener('click', () => {
 device.addEventListener('change', now);
 addEventListener('storage', now); // picked in another tab
 now();
-countVisit(); // here because every page loads this file
+countVisit(); // stands here because every page loads this file

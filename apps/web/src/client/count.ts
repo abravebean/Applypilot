@@ -19,8 +19,15 @@ function count() {
   ask('day');
 }
 
-/** Counted once the page is on screen: one the browser only loaded ahead of time was not a visit. */
+/** What only somebody at the page does. A search engine's robot runs scripts too, but it doesn't touch anything. */
+const BY_HAND = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+
+/** Counts once the person moves, taps, scrolls or types, so a page that was only loaded is no visitor. */
 export function countVisit() {
-  if (document.visibilityState === 'visible') return count();
-  document.addEventListener('visibilitychange', countVisit, { once: true });
+  const seen = (e: Event) => {
+    if (!e.isTrusted) return; // made by a script
+    for (const k of BY_HAND) removeEventListener(k, seen, true);
+    count();
+  };
+  for (const k of BY_HAND) addEventListener(k, seen, { capture: true, passive: true });
 }
