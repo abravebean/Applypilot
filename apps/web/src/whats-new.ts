@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Security clearance, read better', text: 'Job pages catch more jobs that need a clearance or US citizenship, and warn less when one is only mentioned.' },
       { title: 'Answer an interview invite', text: 'My jobs now has a ready answer to an interview invitation. You add the times you are free.', link: 'saved/' },
       { title: 'Follow-ups have an address', text: 'The follow-up note in My jobs now links to recruiters at that company on LinkedIn.', link: 'saved/' },
       { title: 'Where a remote job is tied to', text: 'Many remote jobs belong to a city or a state. The top of the job page now names it.', link: '?workplace=remote' },

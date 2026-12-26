@@ -104,6 +104,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- "Clearance: Secret or higher" under a list of wishes said no deal-breakers, and "a clearance may bring extra work" was one. Read each rule beside the other product's on the same postings. (#414)
 - Guards in Syracuse stood in DC: the site learns towns from an employer's other jobs, and learned "Federal Services Division" as one. Check what may be learned. (#413)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
 - 85 school jobs showed the pay of people who already work there: it was the first range in the text. Read who a number is for, not only that it is one. (#402)
@@ -114,5 +115,4 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - The runner called two kinds of failed sends sent: refused as spam, and pressed while the form was still saving. Know what a site does around the click. (#376)
 - "Are you ineligible to work here?" and "Is anything preventing you from working on site?" got a Yes. Try each rule on its question turned around or asked as a problem. (#385)
 - About 700 paid jobs were hidden as unpaid over an "unpaid lunch" or "unpaid invoices". Ask what a word is said of before it hides a job, and read what a rule hides. (#344)
-- A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#324)
 - 1,850 jobs showed half their pay and 270 a workplace their own title denied; reading pages found neither. Compare what is shown with the title and the text, on every job. (#388)

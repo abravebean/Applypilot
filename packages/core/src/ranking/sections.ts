@@ -469,7 +469,8 @@ function readParts(description: string): PartLine[] {
       unsure = false;
       current = header !== 'aside' ? PART_CONTEXT[header] : current === 'ignore' ? 'other' : current;
       // A short "Nice to have: AWS" is a heading and its first line in one: what follows the colon is kept.
-      if (said) read(said);
+      // "Required Clearance: Top Secret" says nothing without its label.
+      if (said) read(/\bclearance\b[^:：]*[:：]/i.test(text) ? text : said);
       continue;
     }
     wishes &&= /^[^:\n]{3,50}:\s*\S/.test(text);

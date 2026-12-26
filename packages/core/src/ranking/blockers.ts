@@ -30,13 +30,35 @@ const STILL_STUDYING = /\b(?:currently|actively|presently) (?:enrolled|pursuing|
 const EXTRA_PREFERRED = /[,;(–—]\s*(?:and |but |with |an? )*(?:mba|cpa|cfa|pmp|pe|ph\.?\s?d|jd|ms|msn|bsn|advanced|graduate|post-?graduate|master|doctora|licen[sc]|certif|higher)[^,;()–—]*?\b(?:preferred|a plus|desired|desirable)\b(?! but| or)\)?/gi;
 /** "a high degree of value", "degrees of freedom": not about education. */
 const DEGREE_IDIOM = /\bdegrees? of\b/i;
+/** "…or a related field is ideal", "years of experience may be substituted for a degree", "so they can get their degree". */
+const DEGREE_ONLY_WISHED = /\b(?:is|are|would be) (?:ideal|a (?:huge|big|strong|definite) plus)\b|^\W*prefer an?\b|\bsubstituted? for (?:an? |the )?degree\b|\b(?:get|earn|finish) their degree\b|\bassumed you needed\b/i;
 const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i;
 
-const CLEARANCE =
-  /\bts\/sci\b|\b(top secret|ts\/sci|secret|security|public trust)\s+(security\s+)?clearance\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/i;
+const CLEARANCE = new RegExp(
+  [
+    /\bts\/sci\b|\b(top secret|ts\/sci|secret|security|public trust|dod|doe|government)([\s-]level)?\s+(security\s+)?clearances?\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/,
+    // Named without the word: "Active Secret or higher", "ability to obtain and maintain a Public Trust", "Interim Secret".
+    /\b(active|current) (top )?secret\b|\binterim (dod )?(top )?secret\b|\b(active|current) public trust\b|\bpublic trust (is )?required\b/,
+    /\b(obtain|hold|maintain|pass)(,? (and\/or|and|or) (obtain|hold|maintain))? an? (\w+ )?public trust\b/,
+    // "Required Clearance: Top Secret", "Clearance: DoD Secret or higher"
+    /\bclearance( level| type| requirements?| required| needed)?\s*[:–-]\s*(an? )?(active |current |interim |minimum )*(dod )?(top secret|secret|ts|public trust)\b/,
+  ]
+    .map((r) => r.source)
+    .join('|'),
+  'i',
+);
+/** Its own heading, or a firm word, under a list of nice-to-haves: still asked for. */
+const CLEARANCE_HEADING = /^\W*(?:required )?(?:security )?clearance(?: level| requirements?| required)?(?: ?\(required\))?\W*$/i;
+const FIRMLY = /\b(?:must|required|requires?|mandatory)\b(?! but\b)|^\W*eligib(?:le|ility) (?:to|for)\b/i;
+/** What a clearance would bring (more pay, other work), what may not be lied about, or the company's other jobs: this job doesn't ask for one. */
+const CLEARANCE_MENTIONED =
+  /\bclearance may (?:provide|give|open|offer)\b|\b(?:those|candidates|applicants|employees|anyone) with an? (?:active )?(?:security )?clearances? (?:will|may|can) (?:receive|earn|get|be paid)\b|\brepresentations?\b[^.]*\bclearance status\b|\b(?:some|certain) (?:of our )?(?:other )?(?:roles|positions|jobs|project assignments)\b(?!.*\bthis (?:role|position|job)\b)|^\W*for (?:any |all |those )?(?:positions|roles|jobs) (?:requiring|that require|with)\b|^\W*for (?:u\.?k\.?|canad\w+|australia\w*) (?:roles|positions|applicants|candidates)\b|\bany current or prior\b/i;
 const NO_CLEARANCE = /\bno (active |current |security |government )*clearance\b|\bclearance\b[^.;?]{0,30}[?:]+ ?(?:no|none|n\/a|not (?:required|applicable|needed))\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
 const CITIZENSHIP =
-  /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
+  /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|(?:only open|open only|limited|restricted) to u\.?\s?s\.? (?:citizens|persons)|must be u\.?\s?s\.? persons|u\.?\s?s\.? citizenship is (?:needed|mandatory|a must)|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
+/** Anyone who may work here can apply: "a US citizen, green card holder, or otherwise authorized to work in the US". */
+const CITIZEN_OR_AUTHORIZED = /\bor (?:be )?(?:otherwise |legally |currently )*(?:authori[sz]ed|eligible|permitted) to work\b|\bor (?:otherwise )?(?:have|hold|possess) (?:an? )?(?:valid |current |legal |existing )*(?:work (?:authori[sz]ation|permit)|authori[sz]ation to work)\b/i;
+const CITIZEN_FOR_SOME_JOBS = /^(?!.*\bthis (?:role|position|job)\b).*\b(?:some|certain) (?:of our )?(?:other )?(?:roles|positions|jobs|project assignments)\b/i;
 const ANSWERED_NO = /^\W*(?:no|none|n\/?a|not (?:required|applicable|needed))\b(?!,)/i;
 /** "Employer-sponsored health insurance" is a benefit, so only sponsor, sponsoring and sponsorship count. */
 const VISA_SPONSOR = String.raw`(?<!\b(?:the|trial|study|clinical|event|executive|project|title|corporate|bank) )\bsponsor(?:ing|ships?)?\b(?! (?:banks?|deals?|sales|revenue|partner\w*|packages?|activations?|brands?|events?|stud(?:y|ies))\b)`;
@@ -148,14 +170,16 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
         !PREFERRED.test(text) &&
         !DEGREE_EQUIVALENT.test(text) &&
         !DEGREE_NEGATED.test(text) &&
+        !DEGREE_ONLY_WISHED.test(text) &&
         !(DEGREE_IDIOM.test(text) && !/\b(bachelor|master|b\.?s\.?|b\.?a\.?)\b/i.test(text))
       ) {
         add('degree', quote(text));
       }
       // "Security clearance:" with "None" after it, or on the next line, asks for nothing.
       const none = /\bclearance(?: (?:level|required|requirements?|needed))?\W*$/i.test(text) && ANSWERED_NO.test(line.slice(line.lastIndexOf(text) + text.length).trim() || (lines[at + 1]?.text ?? ''));
-      if (CLEARANCE.test(text) && !none && !NO_CLEARANCE.test(text) && context !== 'preferred' && !PREFERRED.test(text)) add('clearance', quote(text));
-      if (CITIZENSHIP.test(text)) add('citizenship', quote(text));
+      const firm = context !== 'preferred' || FIRMLY.test(text) || CLEARANCE_HEADING.test(lines[at - 1]?.text ?? '');
+      if (CLEARANCE.test(text) && !none && !NO_CLEARANCE.test(text) && !CLEARANCE_MENTIONED.test(text) && firm && !PREFERRED.test(text)) add('clearance', quote(text));
+      if (CITIZENSHIP.test(text) && !CITIZEN_OR_AUTHORIZED.test(text) && !CITIZEN_FOR_SOME_JOBS.test(text)) add('citizenship', quote(text));
       if (opts.requiresSponsorship && NO_SPONSORSHIP.test(text)) add('sponsorship', quote(text));
       if (!aside && SUSPICIOUS.test(text)) add('suspicious', quote(text));
     }
