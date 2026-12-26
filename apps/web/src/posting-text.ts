@@ -23,6 +23,8 @@ const STOCK = new RegExp(
     String.raw`^to perform (this|the) (job|position|role)s? successfully,? an individual must\b`,
     String.raw`^the (requirements|qualifications|physical demands|work environment)( characteristics)? (listed|described|outlined) (above|below|here)( are|,)`,
     String.raw`^(the )?(above|preceding|foregoing|following) (statements?|information|(job |position )?(description|duties|list))\b.*\b(intended|designed|describe|general nature|not (all|an? ))`,
+    String.raw`^th(?:e|ese) (statements|declarations|duties|responsibilities|tasks)\b.*\b(not (intended|designed|meant|to be construed)|intended (only|solely|merely|to describe))\b`,
+    String.raw`^(they|these) (are|is) (only |solely |merely )?intended (only |solely |merely )?(to|as) (an? )?(describe|general|representative|guide)`,
     String.raw`^this (job |position |role )?(description|posting|list|document)\b.*\b(not (intended|designed|meant|an? |all|necessarily|to be)|general (nature|summary|overview)|does not|may change|subject to change)`,
     String.raw`^(please note )?(the )?(duties|responsibilities|activities|job duties)( and [a-z]+){0,3} (may|are subject to) change\b`,
     String.raw`\b(nothing in this (job )?(description|posting)|reserves? the right to (change|modify|revise|assign|amend))\b`,

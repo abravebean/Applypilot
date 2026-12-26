@@ -14,6 +14,9 @@ describe('full-time, part-time or contract, only as the company says it', () => 
   it.each([
     ['Job Type: Part-Time | Daytime & Evening Hours Available', 'part'],
     ['About us\n- Employment Type: Part-time, Contract\nMore', 'part+contract'],
+    ['Position Type: Full-time, Direct W2 - [Not open to C2C or 1099]', 'full'],
+    ['Employment Type: Permanent full-time, non-contract', 'full'],
+    ['Employment Type: Full-time, not eligible for overtime, contract', 'full+contract'],
     ['Employment Status - PRN', 'part'],
     ['Position Status: Temporary Full Time Term Ends: March 31', 'full+contract'],
     ['Schedule: Part-time (Weekends)', 'part'],

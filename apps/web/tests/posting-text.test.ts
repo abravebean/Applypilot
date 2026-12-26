@@ -51,6 +51,7 @@ describe('what a job page shows of a posting', () => {
       'The physical demands described here are representative of those that must be met by an employee. You will lift 50 pounds.',
       'This job description is not intended to be all-inclusive.',
       '- The above statements are intended to describe the general nature of the work.',
+      '- These declarations are not intended to be an “all-inclusive” list of the duties. They are intended only to describe the general nature of the job.',
       '- This job needs a steady hand',
       ...more.map((l) => `- ${l}`),
     ].join('\n');

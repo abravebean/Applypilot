@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Not open to 1099" is not a contract job**: a line like "Full-time, Direct W2 [Not open to C2C or 1099]" made a job show as "Full-time contract". It now shows as full-time.
 - **Not hybrid means on-site**: a job whose employer's board says hybrid, and whose text says "All work is on-site. This is not a hybrid or remote position", now shows as on-site.
 - **Front desks at clinics**: a front desk job at a doctor's, dentist's or surgery center was listed under hotels and restaurants. It is now under Healthcare.
 - **Years of driving are not years of work**: "driver's license, at least 5 years of driving experience" in a posting that needs no experience no longer shows "5+ years asked".

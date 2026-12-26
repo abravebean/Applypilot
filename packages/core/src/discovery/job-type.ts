@@ -12,8 +12,11 @@ const FULL = /\bfull[-_ ]?time|\bfull-or-part|\bfull-?,? (?:and|or|&|to) part[- 
 const PART = /\bpart[-_ ]?time|\bfull-or-part|\bper[-_ ]?diem\b|\bprn\b|\bminijob\b/i;
 const CONTRACT = /\b(contract(or|ed)?|temporary|temp|freelancer?|1099|seasonal)\b|\bfixed[-_ ]?term/i;
 
+/** "Full-time, Direct W2 - [Not open to C2C or 1099]", "Permanent, not temporary": what the job isn't. */
+const NO_CONTRACT = /\b(?:no|not|non)\b[ -]*(?:(?:open|available|accepting|eligible|an?|to|for|any|c2c|corp[- ]to[- ]corp|or|and)\b[ ,/]*){0,6}(?:contract(?:ors?|ing)?|temporary|temp|1099|freelance|seasonal)\b/gi;
+
 const wordsIn = (value: string): WorkType | null => {
-  const t = { full: FULL.test(value), part: PART.test(value), contract: CONTRACT.test(value.replace(/_/g, ' ')) };
+  const t = { full: FULL.test(value), part: PART.test(value), contract: CONTRACT.test(value.replace(/_/g, ' ').replace(NO_CONTRACT, ' ')) };
   return t.full || t.part || t.contract ? t : null;
 };
 
