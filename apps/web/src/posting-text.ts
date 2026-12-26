@@ -142,6 +142,23 @@ export function postingParts(text: string, company = ''): Section[] {
   return kept.sort((a, b) => at(a) - at(b));
 }
 
+/** On a phone, 400 letters fill half the screen. */
+const WALL = 400;
+const EASY = 260;
+/** A long paragraph as a few short ones, broken only between its sentences. The words stay as they are. */
+export function shortParagraphs(text: string): string[] {
+  if (text.length <= WALL) return [text];
+  const out: string[] = [];
+  for (const s of sentences(text)) {
+    const last = out.at(-1);
+    if (last !== undefined && last.length + s.length < EASY) out[out.length - 1] = `${last} ${s}`;
+    else out.push(s);
+  }
+  // One short sentence left over stays with the one before it.
+  const end = out.at(-1)!;
+  return out.length > 1 && end.length < 80 ? [...out.slice(0, -2), `${out.at(-2)} ${end}`] : out;
+}
+
 export function postingHtml(text: string, company = ''): string {
   return postingParts(text, company)
     .map((s, at) => {
@@ -150,8 +167,8 @@ export function postingHtml(text: string, company = ''): string {
       let list = false;
       s.lines.forEach((l, i) => {
         if (l.bullet !== list) html += (list = l.bullet) ? '<ul>' : '</ul>';
-        const words = esc(l.text) + (s.cut && i === s.lines.length - 1 ? ' …' : '');
-        html += l.bullet ? `<li>${words}</li>` : `<p>${words}</p>`;
+        const words = l.text + (s.cut && i === s.lines.length - 1 ? ' …' : '');
+        html += l.bullet ? `<li>${esc(words)}</li>` : shortParagraphs(words).map((x) => `<p>${esc(x)}</p>`).join('');
       });
       return html + (list ? '</ul>' : '');
     })
