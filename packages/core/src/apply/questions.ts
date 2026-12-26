@@ -1,3 +1,4 @@
+import { diplomaOption } from '../onboard/education.ts';
 import { addressAnswer as addressInOtherWords, namedParts } from './address.ts';
 import { noClearanceAnswer } from './clearance.ts';
 import { COMES_IN, livesNear } from './lives-near.ts';
@@ -268,6 +269,9 @@ function stateAnswer(field: FormField, c: BotConfig): Answer {
 /** An education answer: the option that names it (e.g. "Bachelor's Degree" for "Bachelor's"), or the text. */
 function educationAnswer(field: FormField, value: string | undefined, key: string): Answer {
   if (!value) return field.required ? { kind: 'unknown', reason: `no education.${key} in answers.yaml`, key } : { kind: 'skip', reason: `no education.${key}`, key };
+  const diploma = key === 'degree' && /^(?:High School|GED)$/.test(value) && diplomaOption(field.options ?? [], value);
+  if (diploma) return { kind: 'option', value: diploma, key };
+  if (diploma === null && pickable(field) && !field.combobox) return field.required ? { kind: 'unknown', reason: `no option like "${value}"`, key } : { kind: 'skip', reason: `no option like "${value}"`, key };
   if (field.combobox) {
     // Type-to-search: the list shown may be only the first page, so a value not in it is searched for.
     const v = value.toLowerCase();
