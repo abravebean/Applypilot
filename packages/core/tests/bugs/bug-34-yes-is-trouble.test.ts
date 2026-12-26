@@ -74,6 +74,12 @@ describe('BUG-34: a question whose Yes means trouble gets the Yes of the plain o
     expect(said(label, true)).toBe('Yes');
   });
 
+  it('leaves how long a permit lasts to someone who needs sponsorship', () => {
+    const label = 'Will your work authorization remain valid for the next 3 years?';
+    expect(said(label, true)).toBe('unknown');
+    expect(said(label, false)).toBe('Yes');
+  });
+
   it.each([
     'Are you legally authorized to work in the U.S. without any restrictions?',
     'Are you authorized to work in the United States for any employer?',

@@ -580,7 +580,7 @@ const RULES: Rule[] = [
     answer: (f, c) => {
       const w = answersOf(c.config).work_authorization;
       // Someone on a visa may work, but not for anyone or for good.
-      if (w.requires_sponsorship_now_or_future && /\bunrestricted\b|\bwithout\b.{0,30}\brestriction|\bindefinite|\bpermanent(ly)?\b|\b(any|all) (u\.?s\.? )?employers?\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks about working without limits, and you need sponsorship', key: 'work_authorization' };
+      if (w.requires_sponsorship_now_or_future && /\bunrestricted\b|\bwithout\b.{0,30}\brestriction|\bindefinite|\bpermanent(ly)?\b|\b(any|all) (u\.?s\.? )?employers?\b|\b(remain|stay|be|still) valid\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks about working without limits, and you need sponsorship', key: 'work_authorization' };
       // Greenhouse's own list: "I am authorized to work in this country for any employer" / "for my present employer only" / …
       if (w.authorized_to_work_in_us && !w.requires_sponsorship_now_or_future && pickable(f) && !f.options?.some((o) => YES.test(o))) {
         const any = f.options?.filter((o) => /^I am (legally )?authori[sz]ed to work\b.*\bany employer/i.test(o)) ?? [];
