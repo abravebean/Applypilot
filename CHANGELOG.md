@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Years asked, right on about 2,200 more jobs**: "At least 2 years, strongly preferred", "Prefer 1 year" and "6 months to 1 year" no longer show as asked, and "three-year food serving experience" and "a track record of 10+ years" now do.
+- **Night and weekend security jobs**: about 200 night and 170 weekend jobs list their days as "Mon10:00 PM - 06:00 AM" and had no note about it. They now turn up under Nights and Weekends.
+- **"No experience required" only when it is true**: a dispatcher posting that also says "You cannot do this job with no logistics knowledge" no longer gets that label.
 - **Remote, hybrid or on-site, as the title says**: about 270 jobs whose title says "Remote", "Hybrid in Leon County", "4 days in clinic, 1 day remote" or "Onsite" were shown as something else.
 - **Small mistakes in what a job says about itself**: John Deere's part-time student jobs were shown as full-time, an internship "asked" for 15 years, places read "PA_Philadelphia_Depot" or "Samet Charlotte", and years under "Requirements and preferred experience" were missing (107 jobs).
 - **Fewer jobs under Other**: welding, pilot, school principal, nursing assistant and racquet sports jobs sit with their own kind of work.

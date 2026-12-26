@@ -78,4 +78,12 @@ describe('night and weekend jobs', () => {
     // A board's own field is often left at "Day": the text knows better.
     expect(read('Nurse', 'Shift: Day\n- 12-Hour Night Shift')).toBe('night');
   });
+
+  it('reads a list of days with the hours run together', () => {
+    expect(read('Security Officer', 'Job Schedule:\nDayTime\nMon10:00 PM - 06:00 AM\nThur10:00 PM - 06:00 AM')).toBe('night');
+    expect(read('Security Officer', 'Job Schedule:\nDayTime\nSat07:00 AM - 03:00 PM\nSun07:00 AM - 03:00 PM')).toBe('weekend');
+    expect(read('Security Officer', 'Job Schedule:\nDayTime\nMon07:00 AM - 03:00 PM\nSat07:00 AM - 03:00 PM')).toBe('');
+    // A shop's opening hours.
+    expect(read('Parts Clerk', 'Hours:\nMonday – Friday: 8:00 am – 5:00 pm\nSaturday: 8:00 am – 3:00 pm')).toBe('');
+  });
 });

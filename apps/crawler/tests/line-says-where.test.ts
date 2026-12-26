@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { settleWorkplace } from '../src/classify.ts';
 
 // A posting's own "Location:" line against what its board says. Found by scripts/said-and-shown.ts.
@@ -20,3 +20,14 @@ it.each([
   ['hybrid', 'Marketing Coordinator', 'Location: Marion, Iowa (In-Person)\nWe have a hybrid schedule.', 'hybrid'],
   ['hybrid', 'Account Executive', 'Location: Red Bank, NJ (in office four days per week)', 'hybrid'],
 ] as const)('%s, %s, %s: %s', (board, title, text, want) => expect(settleWorkplace(title, `Acme is hiring.\n${text}\nRequirements`, board)).toBe(want));
+
+describe('the title as the posting repeats it at its top', () => {
+  it.each([
+    ['onsite', 'Licensed Clinician LCSW · LMFT (Ontario Area)', 'Licensed Clinician – Hybrid, Mostly Telehealth (Ontario Area)\nPay that respects your license', 'hybrid'],
+    ['onsite', 'Financial Analyst', 'Shift: Standard 8\nFinancial Analyst - Remote (United States)\nBuild your future here.', 'remote'],
+    ['remote', 'Account Executive', 'A new day.\nAccount Executive, SMB Team | Downtown Austin, TX (Hybrid)', 'hybrid'],
+    ['onsite', 'Physical Therapist', 'Physical Therapist (Ortho + Pelvic Hybrid) – Santa Monica, CA\n100% Onsite', 'onsite'],
+    ['onsite', 'Sales & Finance Manager', 'Sales & Finance Manager (Hybrid)\nFull-time · On-site', 'onsite'],
+    ['onsite', 'Financial Analyst', 'We hire for a remote analyst too.\nFinancial Analyst', 'onsite'],
+  ] as const)('%s, %s: %s', (board, title, text, want) => expect(settleWorkplace(title, text, board)).toBe(want));
+});
