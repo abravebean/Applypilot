@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Filters answer sooner on a phone**: picking something broad, like On-site or Full-time, puts jobs an employer posts many times in one row three times as fast.
+- **Pay before tips or bonus**: "$17 - $19 per base + tips" now shows as $17 - $19 an hour, and "Location: Denver (Remote)" as a remote job.
 - **Searching on a slower phone**: the page no longer freezes for a second or two while the whole job list loads. Its longest pause went from 1.4 to 0.7 seconds on a phone four times slower than a computer.
 - **Addresses without commas**: a job at "12 Oak Ave Suite 5 Salt Lake City UT 84101" now shows as Salt Lake City, UT and turns up near it.
 - **Remote jobs that showed as on-site**: 157 jobs whose own text says "Location: Remote" now show as remote, and 16 whose text says on-site no longer show as hybrid.

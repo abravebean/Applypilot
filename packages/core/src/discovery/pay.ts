@@ -173,6 +173,8 @@ function readPay(text: string): Pay | null {
     .replace(/\bDO[EQ]\s?\/\s?DO[EQ]\b/g, 'DOE')
     .replace(/\bUSD\s?\/\s?CAD\b/g, 'USD')
     // JazzHR's own unit list: "$13 per base + tips", "$50,000 - $60,000 per other".
+    // Two digits are an hour's base; a year's has five or more.
+    .replace(/((?:\$(?:[7-9]|\d\d)(?:\.\d+)?\s*-\s*)?\$\d\d(?:\.\d+)?) per base \+ (?=commission|tips|bonus)/gi, '$1 per hour plus ')
     .replace(/ per base \+ (?=commission|tips|bonus)/gi, ' plus ')
     .replace(/(\$\d{2,3},\d{3}(?:\.\d\d)?) per other\b/gi, '$1')
     // "$60,000 - 401K, PTO": the retirement plan, not the top of a range.

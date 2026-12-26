@@ -1206,7 +1206,7 @@ function lineSaysHere(text: string): Workplace | null {
 
 /** "Location: United States (Remote)", "Remote - US", "Phoenix, AZ (Remote)" on a job its board says nothing of: the whole line, with no other way beside it. */
 const COUNTRY = String.raw`(?:the )?(?:United States(?: of America)?|USA?|U\.S\.(?:A\.)?)`;
-const LINE_REMOTE = new RegExp(String.raw`^\W*(?:(?:fully |100% )?remote(?:\W+(?:(?:in|within|from|across|anywhere in) )?${COUNTRY})?|${COUNTRY}\W+(?:fully |100% )?remote|(?:based in )?\p{Lu}[^\n,()|/]{2,30}, [A-Z]{2} ?\((?:fully |100% )?remote\))\W*$`, 'iu');
+const LINE_REMOTE = new RegExp(String.raw`^\W*(?:(?:fully |100% )?remote(?:\W+(?:(?:in|within|from|across|anywhere in) )?${COUNTRY})?|${COUNTRY}\W+(?:fully |100% )?remote|(?:based in )?\p{Lu}[^\n,()|/]{2,30}(?:, [A-Z]{2})? ?\((?:fully |100% )?remote\))\W*$`, 'iu');
 const lineSaysRemote = (text: string): boolean => {
   if (!/\bremote\b/i.test(text)) return false;
   const lines = whereLines(text);
