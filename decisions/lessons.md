@@ -36,6 +36,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- A tax job in Cleveland showed California's $85,000 when its Ohio range was $71,000: the first range in the text was taken. When a posting gives a fact per place, look for the job's own place first. (#461)
 - "Pay Starts At: $15.60" showed no pay on 370 jobs: each new wording was only found by chance. List the jobs with no pay whose text has a "$" after a pay word, counted by employer. (#460)
 - A search froze a slow phone for 0.9 seconds though every loop ran in steps: only two searches were remembered, so its own suggestions pushed it out and it was worked out again. Read a profile by the longest freeze, not by the total. (#456)
 - Filled jobs at Kroger and Macy's stayed ten days: a list cut off at 2,000 can't say what closed, so nothing was dropped. When a read is partial, ask about what is missing. (#452)
