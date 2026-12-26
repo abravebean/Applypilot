@@ -92,7 +92,7 @@ describe('live site', () => {
     await addResume(page);
     await page.goto(`${base()}/?q=registered%20nurse&sort=rel`);
     await listReady(page);
-    await expect.poll(() => page.locator('#count').textContent()).toContain('ranked for your resume');
+    await page.locator('.row-link .match').first().waitFor(); // how well each job fits the resume
     await page.locator('.row-link').first().click();
     await page.click('#tailor');
     // Real postings: the result is a PDF, or a plain reason why not (never a silent wait).
