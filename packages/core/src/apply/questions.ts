@@ -100,6 +100,10 @@ const YES = /^\s*yes\b/i;
 const NO = /^\s*no\b(?! (answer|response|preference)\b)/i;
 const DECLINE = /decline|prefer not|don['’]?t wish|(do not|don['’]?t) want to (answer|disclose|say|share|self)|do not wish|not wish to|not to (answer|disclose|self)|choose not|rather not/i;
 
+const PHONE_AND_EMAIL = new RegExp(
+  String.raw`\b${PHONE_WORD}(?: numbers?)?(?: ?[&/,+] ?|,? and )(?:your )?e-?mail\b|\be-?mail(?: address)?(?: ?[&/,+] ?|,? and )(?:your )?${PHONE_WORD}\b`,
+  'i',
+);
 /** Of "Yes", "Yes, with sponsorship" and "No", the plain one is right for someone who needs no sponsorship. */
 const PLAIN_IS_ENOUGH = new Set(['work_without_sponsorship']);
 
@@ -422,6 +426,16 @@ const RULES: Rule[] = [
     },
   },
   {
+    // "What is the best phone number and email to reach you?": one of the two is half an answer. "Email or phone" takes either.
+    key: 'phone_and_email',
+    test: PHONE_AND_EMAIL,
+    answer: (f, c) => {
+      const { phone, email } = c.config.profile.contact;
+      if (pickable(f) || /\bnames?\b|\bzip\b|(?<!e-?mail )\baddress\b/i.test(f.label)) return { kind: 'unknown', reason: 'asks for several details at once', key: 'phone_and_email' };
+      return text(phone && email ? `${phone}, ${email}` : undefined, 'phone_and_email', f);
+    },
+  },
+  {
     // "First and last name" in one box, before the rules for either name alone.
     key: 'full_name',
     test: /\bfirst (name )?(and|&|\+|\/) (legal )?last\b|^\W*((first|given) )?names? ?(and|&|\+|\/|,) ?(your )?(last name|surname|family name)\b|^\W*(last|family)( name)? ?(and|&|\/|,) ?(first|given)\b|^\W*surname ?(and|&|\/|,) ?((first|given) )?name\b/i,
@@ -542,7 +556,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'sponsorship',
-    test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship|\b(require|need)\b.{0,40}\b(visa|immigration) (support|assistance)\b/i,
+    test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship|\b(require|need)\b.{0,40}\b(visa|immigration) (support|assistance)\b|\b(?:will|do|would) you\b.{0,40}\b(?:require|need)\b.{0,60}\b(?:petition|application|participate in|support|file)\b.{0,60}\bvisa\b/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).work_authorization.requires_sponsorship_now_or_future, 'sponsorship'),
   },
   {
@@ -806,8 +820,9 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   // "How did you find the cause of the bug?", "If Employee Referral was selected, type their name".
   how_did_you_hear: /\bfind (the|this|our) (?!(\w+ ){0,3}(jobs?|roles?|positions?|openings?|opportunit(y|ies)|postings?|listings?|vacanc(y|ies)|ads?|company|(web)?site|page)\b)|\breferring employee|\bname of the (employee|person)\b.*\brefer/i,
   location: /\b(able|willing|open) to\b|\brelocat|\bcommut/i,
-  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bwork e-?mail|\\bwhat was\\b`, 'i'),
-  phone: NOT_THEIR_NUMBER,
+  email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bwork e-?mail|\\bemployee(['’]?s)? e-?mail|\\b(their|his|her) e-?mail|\\bwhat was\\b`, 'i'),
+  phone: new RegExp(`${NOT_THEIR_NUMBER.source}|\\bemployee(['’]?s)? (tele|cell |mobile )?phone|\\b(their|his|her) (tele|cell |mobile )?phone`, 'i'),
+  phone_and_email: new RegExp(`${NOT_THEIR_CONTACT.source}|\\bdesignee\\b|\\bemployee(['’]?s)?\\b|\\b(their|his|her)\\b|\\bwork (e-?mail|phone)`, 'i'),
   linkedin: new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(learning|recruiter)\\b`, 'i'),
   github: /\b(experience|describe|tell us|projects?|actions)\b/i,
   website: /\b(which|where|hear|see|saw|found|built|build|previous|employer|company|experience|describe|tell us)\b/i,
@@ -816,9 +831,10 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   current_title: /\b(dates?|end(ed|ing)?|second|third|fourth|fifth|2nd|3rd|[4-9]th|how (long|many|much)|years?|months?|since|leav\w*|left|reason|like|describe|tell us|does|do you|are you|start\w*|salary|responsibilit\w*|duties|related)\b/i,
   // answers.yaml covers the US only.
   // "Are you based in Atlanta and authorized to work there?" asks where they live as well.
-  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(are|do) you (currently |presently |now )?(physically )?(based|located|live|living|reside|residing) (in|near|within|around)\\b(?! (the )?(us|usa|u\\.s\\.?(a\\.?)?|united states)\\b)|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?(work )?authori|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
+  work_authorization: new RegExp(`${OTHER_COUNTRY.source}|\\b(are|do) you (currently |presently |now )?(physically )?(based|located|live|living|reside|residing) (in|near|within|around)\\b(?! (the )?(us|usa|u\\.s\\.?(a\\.?)?|united states)\\b)|\\b(not|un)[- ]?authori[sz]ed\\b|\\b(require|need) (a )?(work )?authori|\\b(do|will|would) you\\b.{0,40}\\b(require|need)\\b(?! to\\b)|^\\W*(in )?(which|what) (states?|countr(y|ies))\\b|\\b(f-?1|j-?1)\\b.{0,20}\\bstatus|\\btemporary (or|work)|\\bexpir\\w*|\\b(what|which) (type|kind)`, 'i'),
   work_without_sponsorship: OTHER_COUNTRY,
-  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
+  // "Are you a U.S. person …? Candidates who require sponsorship are not eligible" asks the first, and the usual No would deny it.
+  sponsorship: new RegExp(`${OTHER_COUNTRY.source}|^[^?]*\\bare you an? (u\\.?s\\.?|united states) (person|citizen|national)\\b|\\b(do|are) you (understand|acknowledge|aware|open|willing|comfortable)\\b|\\bever (required?|needed?|been)\\b|\\brelocat|\\b(authori[sz]ed|eligible)\\b.{0,80}(\\?|\\band\\b).{0,60}\\b(require|need)\\b`, 'i'),
   plan_remote: /\b(outside|abroad|overseas|international\w*|another (country|state))\b/i,
   relocate: /\b(require|need|want|expect|request|seeking)\b.{0,30}\brelocat|\bown (expense|cost)|\bhave you (ever |previously )*relocated|(^|, )where( specifically)?\b|\b(what|which) (location|cit(y|ies)|states?|places?|areas?)\b|\bpreferences\b|\btimeline\b/i,
   onsite: /\bexperience\b|\b(unable|not able|cannot|can['’]?t)\b|\b(require|need|prefer)\b.{0,30}\b(hybrid|remote|on-?site)/i,

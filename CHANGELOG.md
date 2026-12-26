@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Refused is not sent**: when a site turns an application away as possible spam, the form runner said it was sent. It now says it wasn't, stops sending, never tries that one again and asks you to apply yourself.
+- **Visa questions answered right**: "Will you require us to file a petition for a visa?" got the Yes of "authorized to work". It now follows what you said about sponsorship, and "Are you a U.S. Person?" is left for you when it mentions sponsorship.
+- **Email and phone boxes**: a box for "phone number and email" gets both, and "employee email address" no longer gets your own.
+- **Hybrid jobs say so**: about 380 jobs whose text says "Location: Chicago, IL (Hybrid)" were shown as on-site.
+- **More pay and more towns**: about 350 jobs with a plain "Pay: $24-28" line showed no pay because of a bonus or "per week" next to it, and about 370 that name their town only in the text had none, so they were missing near that town.
 - **Pay in a title shows**: jobs that name their pay only in the title ("$260K Base + Bonus", "$97K Avg Pay") now show it and count in pay searches. "Up to" amounts and yearly potential don't.
 - **Towns written out**: "N Charleston" is North Charleston, "St louis" is St. Louis and "Ft Worth" is Fort Worth on every job, and "SF, NY, Seattle" is three cities.
 - **Deans, medical directors and controllers in the right place**: deans are leaders, 80 hospitalist and OB-GYN director jobs moved from Operations to Healthcare, and document, inventory and quality controllers left Finance.

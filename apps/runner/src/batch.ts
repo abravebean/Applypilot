@@ -165,8 +165,8 @@ export async function runBatch(o: BatchOptions): Promise<JobResult[]> {
         const sent = result.outcome === 'submitted' || result.outcome === 'unconfirmed';
         // A refusal shown on the form itself means nothing was sent. Anything else after the click (a CAPTCHA,
         // a crash) stays "submitting", which is never retried.
-        if (sent || result.outcome === 'needs_review') {
-          await finishSubmit(ledger, appId, sent ? (result.outcome as 'submitted' | 'unconfirmed') : 'not_sent', result.reason ?? undefined, now());
+        if (sent || result.outcome === 'needs_review' || result.outcome === 'refused') {
+          await finishSubmit(ledger, appId, result.outcome === 'needs_review' ? 'not_sent' : (result.outcome as 'submitted' | 'unconfirmed' | 'refused'), result.reason ?? undefined, now());
         }
       } else if (result.outcome === 'awaiting_approval' && result.valuesHash) {
         // Filled differently from what was approved (answers or resume changed): the next dry run refills it.
@@ -205,6 +205,11 @@ export async function runBatch(o: BatchOptions): Promise<JobResult[]> {
       const summary: JobResult = { ...result, jobId: job.id, company: job.company, title: job.title, applicationId: appId, logDir };
       o.onJob?.(summary);
       out.push(summary);
+      // Called spam once, the next ones likely would be too, and each hurts the person's name there.
+      if (result.outcome === 'refused') {
+        o.onStop?.('the site flagged an application as possible spam, so nothing more is sent in this run');
+        break;
+      }
     }
   } finally {
     writeFileSync(join(logDir, 'log.csv'), runLogCsv(rows));

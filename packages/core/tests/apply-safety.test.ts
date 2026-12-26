@@ -180,6 +180,15 @@ describe('ledger: never apply twice, resume after a crash', () => {
     await expect(beginSubmit(store, 'app_b', 'n1', [...store.all.values()])).rejects.toThrow(/already used/);
   });
 
+  it('an application the site refused as spam is never tried again, and is not called sent', async () => {
+    const store = memoryStore();
+    await recordFill(store, { applicationId: 'app_a', jobKey: 'k', outcome: 'ready', valuesHash: 'v', evidence });
+    await beginSubmit(store, 'app_a', 'n1');
+    await finishSubmit(store, 'app_a', 'refused', 'flagged as possible spam');
+    for (const mode of ['dry', 'real'] as const) expect(planFor(await store.get('app_a'), mode, { refill: true })).toEqual({ action: 'skip', reason: expect.stringMatching(/^Not sent: .*yourself/) });
+    await expect(beginSubmit(store, 'app_a', 'n2')).rejects.toThrow(/already refused/);
+  });
+
   it('a fill after a submit never downgrades the record', async () => {
     const store = memoryStore();
     await recordFill(store, { applicationId: 'app_a', jobKey: 'k', outcome: 'ready', valuesHash: 'v', evidence });

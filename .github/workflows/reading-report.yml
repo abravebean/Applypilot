@@ -1,9 +1,19 @@
 # How well the place, title, pay, degree and visa rules read real postings, measured on the saved crawl (public postings).
-# Reads only: restores the crawl state the nightly run saved and prints a report. Nothing is written or published.
+# Reads only: restores the crawl state the nightly run saved and prints a report, or opens live pages. Nothing is written or
+# published. How to use the last two checks: .claude/skills/read-as-visitor.
 name: Reading report
 
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole.'
+        type: choice
+        options: [reading-report, said-and-shown, live-pages]
+        default: reading-report
+      seed:
+        description: Another number reads other jobs.
+        default: '1'
   pull_request:
     paths: ['apps/crawler/src/classify.ts', 'packages/core/src/discovery/pay.ts', 'packages/core/src/discovery/normalize.ts', 'packages/core/src/ranking/blockers.ts', 'apps/crawler/scripts/reading-report.ts', '.github/workflows/reading-report.yml']
 
@@ -34,8 +44,16 @@ jobs:
           key: crawl-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: crawl-state-
       - name: Report
-        if: steps.restore.outputs.cache-matched-key != ''
+        if: steps.restore.outputs.cache-matched-key != '' && (inputs.check || 'reading-report') == 'reading-report'
         run: node --max-old-space-size=6144 apps/crawler/scripts/reading-report.ts --state .crawl-state
+      - name: Said and shown
+        if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'said-and-shown'
+        env: { SEED: '${{ inputs.seed }}' }
+        run: node --max-old-space-size=6144 apps/web/scripts/said-and-shown.ts --state .crawl-state --seed "$SEED"
+      - name: Live pages
+        if: inputs.check == 'live-pages'
+        env: { SEED: '${{ inputs.seed }}' }
+        run: node apps/web/scripts/live-pages.ts --seed "$SEED"
       - name: No saved crawl
         if: steps.restore.outputs.cache-matched-key == ''
         run: echo "::warning::No saved crawl state to measure on."

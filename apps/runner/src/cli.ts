@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   const jobs = readJobs(values.jobs);
   if (mode === 'real') console.log('APPLY: only forms with your approval are submitted. Others stop as APPROVE.\n');
 
-  const icon: Record<string, string> = { ready: 'READY  ', awaiting_approval: 'APPROVE', submitted: 'APPLIED', unconfirmed: 'SENT?  ', needs_review: 'REVIEW ', blocked: 'BLOCKED', closed: 'CLOSED ', no_form: 'NO FORM', error: 'ERROR  ', skipped: 'SKIPPED' };
+  const icon: Record<string, string> = { ready: 'READY  ', awaiting_approval: 'APPROVE', submitted: 'APPLIED', unconfirmed: 'SENT?  ', refused: 'REFUSED', needs_review: 'REVIEW ', blocked: 'BLOCKED', closed: 'CLOSED ', no_form: 'NO FORM', error: 'ERROR  ', skipped: 'SKIPPED' };
   const browser = await launchBrowser({ headless: !values.headed });
   try {
     const results = await runBatch({

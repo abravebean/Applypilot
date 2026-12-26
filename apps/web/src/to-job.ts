@@ -9,7 +9,7 @@ import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, placesToLive, type LivesIn } from './live-in.ts';
-import { FROM_HOME, placesIn } from './place-words.ts';
+import { FROM_HOME, placesIn, townsOnLine } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
 import { calmCaps, tidyTitle, withoutPastYear } from '@applypilot/crawler/src/title.ts';
@@ -29,7 +29,7 @@ import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
+import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
 import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
@@ -245,7 +245,9 @@ function placesRead(posting: IndexedJob): string[] {
   if (town) return [`${listed[0]}, ${town}`];
   // "South Carolina" or "United States", and the text says "join our Emergency Department team in Florence, SC".
   const told = listed.length === 1 && countryOf(listed) === 'us' && !ISLANDS.test(listed[0]!) ? townToldIn(posting.title, posting.description, statesIn(listed[0]!)) : '';
-  return told ? [told] : listed;
+  if (told) return [told];
+  const line = listed.every((l) => countryOf([l]) !== 'intl' && !citiesIn(l).length && !ISLANDS.test(l)) ? townsOnLine(posting.description) : [];
+  return line.length && line.every((t) => !theirs.length || theirs.includes(t.slice(-2))) ? line : listed;
 }
 
 /** "Entry-Level Auto Technician" listed with "Experienced Technician (min 5 years)": the second line is another job. */
@@ -318,7 +320,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const saidPlace = lead ?? (j.country === 'mixed' ? (j.locations.find((l) => statesIn(l).length > 0) ?? j.locations.find((l) => countryOf([l]) === 'us')) : undefined) ?? j.locations[0] ?? '';
   const place = citiesIn(saidPlace)[0] ?? '';
   const location = writtenOut(saidPlace, place);
-  const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place))];
+  const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place && !borrowsState(x)))];
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && (needsNoExperience(j.description, j.yearsMin) || (j.yearsMin === null && LEARNED_ON_THE_JOB.has(field) && !NEEDS_LICENSE.test(raw.title) && experienceIsAPlus(j.description)));
   const entry = noExperience || ((j.yearsMin ?? 0) <= 2 && saysEntryLevel(j.description));
