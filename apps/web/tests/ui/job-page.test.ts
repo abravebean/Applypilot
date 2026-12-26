@@ -166,6 +166,21 @@ describe('job page', () => {
     await clean();
   });
 
+  it('quotes what the posting asks for beyond its form, and says nothing otherwise', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    let description = 'Teach math.\nTo apply, please submit a cover letter with your application.';
+    await changeJobs(page, () => ({ description }));
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    expect(await page.textContent('#also-asks')).toBe('Before you apply, the posting asks: “To apply, please submit a cover letter with your application.”');
+    description = 'Teach math.\nA cover letter is optional when you apply.';
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#also-asks').count()).toBe(0);
+    await clean();
+  });
+
   it('says what to check first, in the posting’s own terms, and never calls a job a scam', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);
