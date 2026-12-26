@@ -20,6 +20,12 @@ const TEMPLATE_TITLE = /^\W*template\b(?!\s+(?:design|develop|maker|making|speci
 /** "Account Manager (Future Opportunities)", "Data Center Manager - Future Opportunities", "Account Manager (Talent Pool Advert)": a mark after the job's name. */
 const POOL_MARK = /[-–—(|:]\s*(?:future (?:opportunit\w+|openings?|needs?|hir\w+|roles?|positions?)|talent pool(?: advert\w*)?)\W*$/i;
 
+/** "Art Teacher - Posted to Create Pool", "Position Pool: 2027-2028 Principal", "Aide (Pool for 2027-2028 School Year)", and a form for whatever may come. */
+const LIST_TITLE = /\bposted to create (?:an? )?(?:\w+ )?pool\b|\b(?:position|eligibility|application) pool\b|\bpool\b[\s|(–-]*(?:for )?(?:the )?20\d\d|^\W*general (?:employment |job )?applications?\W*$/i;
+/** On a school district's board (AppliTrack) every pool is such a list: "Custodian (Pool)". A hospital's "Nurse (Pool)" is real work by the shift, and so is a school's swimming pool. */
+const SCHOOL_BOARD = /^\W*Kind of job: /;
+const SCHOOL_POOL = /^(?!.*\b(?:aquatics?|swim\w*|lifeguards?|per diem|pool (?:manager|supervisor|operator|attendant|aquatics|maintenance|technician|cashier|custodian)s?)\b).*\bpool\b/i;
+
 /** "Director, Talent Network" is a real job. */
 const RUNS_ONE = /^\W*(?:\w+ ){0,2}(?:director|manager|head|vp|lead|coordinator|specialist|recruiter)\b/i;
 
@@ -158,8 +164,9 @@ const NO_JOB_FIRST = /^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:descripti
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
-  if (TAKEN_TITLE.test(title) || TEMPLATE_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title)) return true;
+  if (TAKEN_TITLE.test(title) || TEMPLATE_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title) || LIST_TITLE.test(title)) return true;
   const text = plainOf(description);
+  if (SCHOOL_POOL.test(title) && SCHOOL_BOARD.test(text)) return true;
   if (ON_A_LIST.test(text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
   return text

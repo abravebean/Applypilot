@@ -94,6 +94,11 @@ const YEAR_DASH = /\s*(?:[-–—,]\s*)?(?:(?<=[-–—,]\s?)(\d\d)-(\d{3})\b|\(
 const FIRST_CODE = /^\s*(?:20\d{4}_|[A-Z]{1,4}-CPT-\d{3,6}\s+)(?=\p{L})/u;
 /** "Sales Consultant_2MA", "Hourly Technician_2 (West)". */
 const UNDER_CODE = /(?<=\p{L})_[A-Z]{0,2}\d{1,4}[A-Z]{0,2}(?=$|\s|,)/gu;
+/** School districts number every opening: "SPED Teacher (13-298)", "Bus Operator (001-065-C)", "Aide - 4.223.198.03", "Bus Driver 26-385", "Counselor (DKY) 27-246", "ELA Coordinator - PCN 543", "Paraprofessional (ID 254)", "Tennis Coach - JOB# 4667". */
+const SCHOOL_LAST =
+  /\s*\((?:[A-Z]{3}-\d{3}|(?!\d\d-\d\d\))\d{2,3}-\d{2,3}(?:-[A-Z])?|ID \d{2,5})\)\s*$|\s*[-–—]\s*\d\.\d{3}\.\d{3}\.\d{2}$|(?<=[\p{Ll})]\s?)\s(?:2[5-8])-\d{3}$|\s*[-–—]?\s*\bPCN\s?#?\d{2,5}$|\s*[-–—]?\s*\bjob (?:id|#|# ?id)\s*[:#]?\s*\d{3,}(?=$|\s*[-–—])|\s*[-–—]?\s+[SPX]\d\d-\d{3}-\d{2,3}$/iu;
+/** "26-167; Assistant Coach", "P27-302-67 Classroom Teacher", "P270419 Speech Language Pathologist", "027-283 Library Specialist", "38217 5th Grade Bilingual", "8389- Special Education Teacher", "(302-8) PT Cafeteria", "ID 6875 Food Services Assistant". */
+const SCHOOL_FIRST = /^\s*(?:2[5-8]-\d{3};|[SPX]\d\d-\d{3}-\d{2,3}\b|P\d{6}\b|0\d\d-\d{3}\b|3\d{4}(?= \d(?:st|nd|rd|th) )|(?!10(?:31|40|99)|(?:19|20)\d\d)\d{4}\s?[-:](?= \p{Lu})|\(\d{3}-\d{1,2}\)|ID \d{4})[\s:–—-]*(?=[\p{Lu}\d])/u;
 /** "(Job 1540)", "[Job - 33038] Creative Director", "(#11157737)", "– Job Code 83517074": the employer's own number for it. */
 const OWN_NUMBER = /\s*[([]\s*(?:(?:job|req)\b[\s.#:-]*|job(?=\d)|#)\s*(?:\d{4,}|(?<=#)\d{3,}[A-Z]?-[A-Z]{2})\s*[)\]]|\s*[-–—,]?\s*\bjob code\s*[:#]?\s*\d{4,}|\s*[-–—]\s*job\.? req\s*#\s?[A-Z]{2,4}\d{2,}$/gi;
 /** "CNA $1500 Sign On Bonus for FT 3rd shift", "Instructor - $5,000 Sign-On Bonus or Relocation Assistance Available", "$5000 Sign on-Nurse". */
@@ -127,6 +132,8 @@ const withoutCodes = (t: string) =>
     .replace(/\\(?=['"])/g, '')
     .replace(/\s*[│┃]\s*/g, ' | ')
     .replace(JOB_ID, '')
+    .replace(SCHOOL_FIRST, '')
+    .replace(SCHOOL_LAST, '')
     .replace(FIRST_CODE, '')
     .replace(OWN_NUMBER, '')
     // "Med Tech--Sun-Thurs", "Technician // 1st Shift", "Los Angeles,, CA", "Engineering- - Personalization"
