@@ -15,6 +15,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - The runner read words that were on the page before the click as its result. Compare with the page before. (#324)
 - A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)
 - One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#324)
+- Reading a job from Claude failed when it had a "Similar jobs pay" figure: its shape was written again by hand. Import the type of a file you read, and test on data with every field. (#436)
 - Fifty employers were called "All Jobs" or "default" for weeks. Read the plain list of every value a visitor sees (names, places, titles), most used first. (#331)
 - Gem went offline and 1,400 listed jobs kept an Apply button that opened an error page for a day. Look at what a button opens, not only at whether we could read the job. (#361)
 - Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#324)
