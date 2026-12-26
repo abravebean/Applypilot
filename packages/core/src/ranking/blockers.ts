@@ -20,7 +20,7 @@ const DEGREE_EQUIVALENT =
   /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bexperience equivalency\b|\bor (a )?combination of education and experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
 /** "No experience or degree required", "degree not required". */
 const DEGREE_NEGATED =
-  /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b/i;
+  /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b|\bdegree(?: in [\w ]{2,40})? (?:(?:may|can|will) (?:be )?substitut\w*|(?:may|can) be used|accounts? for|counts? (?:as|for|toward))\b|\bpoints for\b|\bif applicable\b/i;
 /** What the employer offers, or another kind of master: not something it asks for. */
 const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b|\bscholarships?\b|\bdegree levels?\b|\bfollowed by\b|\b(?:offers?|awards?|confers?)\b[^.]{0,80}\b(?:degrees|programs)\b/i;
 /** An intern still in school: "currently pursuing a BS, MS or PhD" asks for no finished degree. */
@@ -235,6 +235,13 @@ const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
   [4, /\bph\.?\s?d\b|(?<!\bjuris )\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
 ];
 
+/** By federal law a classroom aide needs an associate degree, or 48 to 60 college credits, or a passed test: often three lines of a list. */
+const COLLEGE_CREDITS = /\b(?:48|60|forty[- ]eight|sixty)\b[^.\n]{0,30}\b(?:credits?|semester|college)\b|\b(?:two|2) years of (?:study|college|higher education|post-?secondary)/i;
+const AIDES_TEST = /\bpass(?:ed|es|ing|age)?\b[^.\n]{0,60}\b(?:para[- ]?(?:pro\w*|educat\w*|pathways)|instructional|workkeys|praxis)\b|\b(?:para[- ]?(?:pro\w*|educat\w*|pathways)|praxis|workkeys)\b[^.\n]{0,20}\b(?:test|exam\w*|assessment)|\bacademic assessment\b|\bexam\w* for para-?(?:pro|educat)/i;
+const otherWaysIn = (lines: DescriptionLine[]) => lines.some(({ text }) => COLLEGE_CREDITS.test(text) || AIDES_TEST.test(text));
+/** "An associate degree or 60 credits", and no test that would do instead: years of college, though no degree. */
+export const asksCollegeCredits = (lines: DescriptionLine[]): boolean => lines.some(({ text }) => COLLEGE_CREDITS.test(text)) && !lines.some(({ text }) => AIDES_TEST.test(text)) && lines.some(({ text }) => DEGREE_LEVELS[0]![1].test(text));
+
 /**
  * The lowest degree a posting firmly requires, or null when it can't be read: no degree named, only a bare
  * "degree" with no level, a preferred or "or equivalent experience" wording, or a posting that names none.
@@ -275,6 +282,7 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
     }
     if (asks !== null && (best === null || asks < best)) best = asks;
   }
+  if (best === 1 && otherWaysIn(lines)) return null;
   return best !== null && (least < best || experienceStandsIn(lines)) ? null : best;
 }
 

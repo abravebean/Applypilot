@@ -48,5 +48,23 @@ describe('what a posting says about visas and degrees', () => {
     ['A degree is not required.', 0],
     ['Advanced degree preferred but not required', null],
     ['No engineering degree required', null],
+    ['High School degree or equivalent required.', 0],
+    ['- High School/ GED', 0],
+    ['Minimum education: High School (or equivalent) Diploma', 0],
+    ['Education: High School; able to read and write English', 0],
+    ['HS Diploma or GED', 0],
+    ['High-school diploma', 0],
+    ['High school graduation or equivalent.', 0],
+    ['Experience in high school education', null],
+    ['Education: High School English teacher', null],
+    ['Our county’s high school graduates earn college credits', null],
+    ["High school diploma or equivalent.\nA bachelor's degree may substitute for two years of experience.", 0],
+    ['EDUCATION: High school diploma.\nFive points for a bachelor’s degree (or higher).', 0],
+    ["High School Diploma required.\nBachelor's in Occupational Therapy required.", 2],
+    // A classroom aide: a passed test will do, or years of college.
+    ['High school diploma and one of these:\n- Associate degree or higher\n- 48 college credits\n- A passing score on the ParaPro assessment', 0],
+    ['High school diploma or GED\nHave met formal academic assessment, associate’s degree, or two years of study', 0],
+    ['High school diploma.\n- Associate degree or higher; or\n- 60 college credits', null],
+    ['Associate degree in nursing required.\nWorks 48 hours in two weeks, with a passion for instructional work', 1],
   ])('degree: %s → %s', (text, want) => expect(degreeOf({ flags: postingFlags(text) })).toBe(want));
 });
