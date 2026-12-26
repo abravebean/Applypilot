@@ -40,6 +40,9 @@ const TITLES: Record<CheckKind, string> = {
 const ORDER: CheckKind[] = ['clearance', 'citizenship', 'sponsorship', 'degree'];
 const DEGREE_LINE = /\b(bachelor|master|associate|doctor|ph\.?\s?d|mba|bsn|msn|b\.?\s?sc?|m\.?\s?sc?|b\.?\s?a|m\.?\s?a|degree|diploma)\b/i;
 const CLEARANCE_TEXT = /\b(clearance|ts\/sci|top secret|public trust)\b/i;
+/** Public Trust is a background check, usually begun after the offer. Only when nothing says it must be held already, and no secret level is named anywhere. */
+const PUBLIC_TRUST = /^(?!.*\b(?:active|current|currently|existing|already|in place|interim|transfer\w*|day one|to (?:start|begin)|prior to)\b).*\bpublic trust\b/is;
+const SECRET_LEVEL = /\b(?:secret|ts\/sci|sci|polygraph)\b/i;
 const MAX_QUOTE = 240;
 
 function shorten(s: string): string {
@@ -69,8 +72,9 @@ export function postingChecks(description: string, resume?: ResumeFacts): Postin
     .filter((b): b is typeof b & { kind: CheckKind } => b.kind !== 'suspicious')
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
     .map((b) => {
-      const you = compare(b.kind, resume);
-      return { kind: b.kind, title: TITLES[b.kind], evidence: shorten(b.evidence), ...(you ? { you } : {}) };
+      const trust = b.kind === 'clearance' && PUBLIC_TRUST.test(b.evidence) && !SECRET_LEVEL.test(description);
+      const you = trust ? 'You usually don’t need it to apply: the check starts after an offer.' : compare(b.kind, resume);
+      return { kind: b.kind, title: trust ? 'Asks for a government background check (Public Trust)' : TITLES[b.kind], evidence: shorten(b.evidence), ...(you ? { you } : {}) };
     });
 }
 

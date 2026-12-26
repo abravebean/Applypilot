@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Public Trust explained', text: 'Job pages now call Public Trust what it is: a background check, usually done after an offer.' },
       { title: 'Remote, but from which states?', text: 'About 400 more remote jobs now name the states you have to live in.', link: '?workplace=remote' },
       { title: 'What else they ask for', text: 'Job pages now point out when a posting also wants a cover letter, an email or a code word.' },
       { title: 'More of your testing skills count', text: 'Matching now reads lists such as “functional, API and performance testing”, and bugs you logged.', link: 'resume/' },
