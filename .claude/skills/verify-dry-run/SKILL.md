@@ -32,7 +32,8 @@ produces the evidence he reviews before signing.
 
 2. Open `/tmp/verify/report.md`. For each form check:
    - **Result**: `ready` (every required question answered), `needs_review` (questions left for the person),
-     `blocked` (CAPTCHA, sign-in or account wall: never bypassed).
+     `blocked` (CAPTCHA, sign-in or account wall: never bypassed), `refused` (real runs only: the site called it spam and sent
+     nothing; never tried again, the person applies in their usual browser).
    - **Fields table**: every value entered and its source (`profile: ...`, `answers: ...`, `resume: ...`).
      A value whose source doesn't make sense is a bug in `packages/core/src/apply/questions.ts`.
    - **Left for the person**: each must be a real gap (a question only they can answer), not a missed rule.

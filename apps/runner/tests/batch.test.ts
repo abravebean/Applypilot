@@ -174,6 +174,16 @@ describe('runBatch', () => {
     expect(stops).toEqual([expect.stringMatching(/daily limit of 1/)]);
   }, 120_000);
 
+  it('stops sending after a site calls one spam, and never tries that one again', async () => {
+    jobs[0]!.applyUrl = form('refused-as-spam.html', '1');
+    await run();
+    await approveReady();
+    const stops: string[] = [];
+    expect((await real({ onStop: (w) => stops.push(w) })).map((a) => a.outcome)).toEqual(['refused']);
+    expect(stops).toEqual([expect.stringMatching(/possible spam/)]);
+    expect((await run({ refill: true, jobs: [jobs[0]!] }))[0]).toMatchObject({ outcome: 'skipped', reason: expect.stringMatching(/^Not sent: .*yourself/) });
+  }, 120_000);
+
   it('a managed profile without the person’s recorded permission gets dry runs only', async () => {
     const managed: BotConfig = structuredClone(config);
     managed.profile.managed_by = 'Kevin Tran';
