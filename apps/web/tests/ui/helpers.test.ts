@@ -87,6 +87,7 @@ describe('follow-up note', () => {
     await page.reload();
     expect(await page.locator('[data-follow]').count()).toBe(1);
     await page.click('[data-follow="a1b2c3d4e5"]');
+    expect(await page.locator('.follow-box a').getAttribute('href')).toMatch(/^https:\/\/www\.linkedin\.com\/search\/results\/people\/\?keywords=.+recruiter$/);
     const note = await page.locator('.follow-box textarea').inputValue();
     expect(note).toContain('the Line Cook position at Diner Inc');
     expect(note).toMatch(/\[Your name\]$/);

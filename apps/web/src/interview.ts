@@ -59,27 +59,6 @@ export function glassdoorInterviewUrl(company: string): string {
   return slug ? `https://www.glassdoor.com/Interview/${slug}-interview-questions-SRCH_KE0,${slug.length}.htm` : '';
 }
 
-/**
- * LinkedIn's people search for a company, limited to the person's own connections and theirs. Like the Glassdoor
- * link, the person opens it themselves in a new tab, signed in as themselves: the site never reads LinkedIn.
- */
-export function linkedinPeopleUrl(company: string): string {
-  const name = company.replace(/\s+/g, ' ').trim();
-  return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: name, network: '["F","S"]' })}` : '';
-}
-
-/** The same search for the company's recruiters, known to the person or not. */
-export function linkedinRecruitersUrl(company: string): string {
-  const name = company.replace(/\s+/g, ' ').trim();
-  return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: `${name} recruiter` })}` : '';
-}
-
-/** The same search for one job title there, such as the manager the posting says the job reports to. */
-export function linkedinJobTitleUrl(company: string, title: string): string {
-  const name = company.replace(/\s+/g, ' ').trim();
-  return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: `${name} ${title}` })}` : '';
-}
-
 /** Everyone gets these; they don't depend on the posting. */
 export function standardQuestions(company: string): string[] {
   return ['Tell me about yourself.', `Why do you want to work at ${company}?`, 'What is a strength you would bring, and something you are working to get better at?'];

@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Follow-ups have an address', text: 'The follow-up note in My jobs now links to recruiters at that company on LinkedIn.', link: 'saved/' },
       { title: 'Know before you apply', text: 'Job pages now say when a posting asks for a driver’s license, lifting 50 pounds, Spanish, or your own car.', link: '?q=technician' },
       { title: 'Apply by', text: 'Job pages now show the last day to apply when the posting gives one.' },
       { title: 'Who to write to', text: 'When a posting says who the job reports to, its page links to a search for that person on LinkedIn.' },

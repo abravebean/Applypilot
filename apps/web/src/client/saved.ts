@@ -5,6 +5,7 @@ import { SEND_BUTTON, sendList } from './send-list.ts';
 import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
+import { linkedinRecruitersUrl } from '../linkedin.ts';
 import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
 import { OFFER_FIELDS, offerSum, offersCompared, readOffer, type OfferField } from '../offers.ts';
 import { copyFrom } from './copy.ts';
@@ -352,7 +353,10 @@ root.addEventListener('click', (e) => {
     }[kind];
     const says = Object.entries(SAY[kind]);
     const choose = `<div class="lengths" role="group" aria-label="What to say">${says.map(([k, v], i) => `<button class="chip" type="button" data-say="${k}" aria-pressed="${i === 0}">${v}</button>`).join('')}</div>`;
-    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${kind}"><p class="small">${tip}</p>${choose}<label class="sr" for="f-${esc(noteId)}">${label}</label><textarea id="f-${esc(noteId)}" rows="${kind === 'follow' ? 9 : 12}">${esc(noteFor(says[0]![0] as Say, job))}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
+    // A follow-up needs somebody to go to: most forms never name one.
+    const who = kind === 'follow' ? linkedinRecruitersUrl(job.job.company) : '';
+    const find = who ? ` <a href="${esc(who)}" target="_blank" rel="noopener noreferrer">Find a recruiter at ${esc(job.job.company)} on LinkedIn</a> <span class="muted">(new tab)</span>` : '';
+    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${kind}"><p class="small">${tip}${find}</p>${choose}<label class="sr" for="f-${esc(noteId)}">${label}</label><textarea id="f-${esc(noteId)}" rows="${kind === 'follow' ? 9 : 12}">${esc(noteFor(says[0]![0] as Say, job))}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
     li.querySelector<HTMLTextAreaElement>('.follow-box textarea')!.focus();
   }
   const saying = el.dataset.say as Say | undefined;
