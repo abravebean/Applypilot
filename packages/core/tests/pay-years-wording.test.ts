@@ -12,6 +12,8 @@ describe('pay, however the posting writes the range', () => {
     // The unit after both ends: only the low end used to be read.
     ['Pay: $25/hr - $30/hr', '25-30/hour'],
     ['$25.00/hour to $30.00/hour', '25-30/hour'],
+    ['An hourly rate which ranges between $18/hr. and $24/hr. depending on experience', '18-24/hour'],
+    ['Pay $18 per hr. to $24 per hr.', '18-24/hour'],
     ['$25 per hour to $30 per hour', '25-30/hour'],
     ['$120,000.00/yr - $150,000.00/yr', '120000-150000/year'],
     ['$120,000 USD - $150,000 USD', '120000-150000/year'],

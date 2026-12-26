@@ -6,6 +6,8 @@ import { trackedCsv } from '../src/export.ts';
 import { rowHtml } from '../src/render.ts';
 import {
   decodeIndex,
+  idsIn,
+  jobsIn,
   DEFAULT_FILTERS,
   encodeIndex,
   facetCounts,
@@ -56,6 +58,8 @@ describe('index file', () => {
     ];
     const file = JSON.parse(JSON.stringify(encodeIndex(jobs, today)));
     expect(decodeIndex(file)).toEqual(jobs);
+    expect(idsIn(file)).toEqual(jobs.map((j) => j.id));
+    expect(jobsIn(file, new Set([jobs.at(-1)!.id, 'gone']))).toEqual([jobs.at(-1)]);
     expect(file.companies).toEqual(['Hope Hospital', 'Acme']);
   });
 

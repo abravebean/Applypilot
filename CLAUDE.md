@@ -113,6 +113,6 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
 - A company stood as the job title, because every test resume wrapped its points and a real one didn't. Vary what a layout leaves out (wraps, marks, indents), not only what it has. (#348)
 - A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#324)
-- Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#324)
+- 1,850 jobs showed only the low end of their pay. What they showed was true, so reading pages never found it: compare what is shown with the words around it in the text, on every job. (#387)
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
 - 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)

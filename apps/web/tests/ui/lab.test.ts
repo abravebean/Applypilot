@@ -323,6 +323,16 @@ describe('mission control', () => {
     await clean();
   });
 
+  it('“Surprise me” opens a listed job and runs on it', async () => {
+    const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
+    await page.waitForSelector('body[data-ready="1"]');
+    await page.check('input[name="src"][value="live"]');
+    await page.click('#lab-go');
+    await done(page);
+    expect(await page.locator('#lab-rail .agent.done').count()).toBe(12);
+    await clean();
+  }, 60_000);
+
   it('runs on pasted hostile text without running any of it', async () => {
     const { page, clean } = await open(browser, '/lab/?pace=0&model=0');
     await page.check('input[name="src"][value="paste"]');

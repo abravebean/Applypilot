@@ -5,7 +5,7 @@
  * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
  * or sent anywhere.
  */
-import { decodeIndex, esc, fromPack, LIST_FILES, packOf, postedLabel, readList, safeUrl, type Job } from '../shared.ts';
+import { decodeIndex, esc, fromPack, idsIn, LIST_FILES, packOf, postedLabel, readList, safeUrl, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import { isNote, isSkillList } from '../fit.ts';
 import { sameThing } from '@applypilot/core/ranking/same-thing.ts';
@@ -156,11 +156,18 @@ async function jobFile(id: string): Promise<Detail | null> {
 
 const fromDetail = (d: Detail): LabJob => ({ id: d.id, title: d.title, company: d.company, description: d.description ?? '', location: d.location || (d.workplace === 'remote' ? 'Remote' : ''), workplace: d.workplace, posted: d.posted, listed: d, url: safeUrl(d.url ?? '') });
 
-let indexCache: Job[] | null = null;
-async function liveIndex(): Promise<Job[]> {
-  if (indexCache) return indexCache;
-  indexCache = (await Promise.all(LIST_FILES.map((file) => readList(base, file)))).flatMap((part) => decodeIndex(part));
-  return indexCache;
+let lists: Array<Awaited<ReturnType<typeof readList>>> | null = null;
+/** A job of the list picked at random, each as likely as the next. Only the ones tried are decoded: all of them held a phone for seconds. */
+async function randomJob(fits: (j: Job) => boolean): Promise<Job | undefined> {
+  lists ??= await Promise.all(LIST_FILES.map((file) => readList(base, file)));
+  const total = lists.reduce((n, part) => n + idsIn(part).length, 0);
+  for (let tries = 0; total && tries < 2000; tries++) {
+    let at = Math.floor(Math.random() * total);
+    const part = lists.find((l) => at < idsIn(l).length || void (at -= idsIn(l).length))!;
+    const job = decodeIndex(part, at, at + 1)[0]!;
+    if (fits(job)) return job;
+  }
+  return undefined;
 }
 
 /** Fields for the fictional people only: a random job for your own resume is drawn from every job, so the job file fetched says nothing about you. */
@@ -176,17 +183,14 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
     return { id: s.id, title: s.title, company: s.company, description: s.description, location: s.location, workplace: s.workplace, posted: day, url: '' };
   }
   if (mode === 'live') {
-    let jobs: Job[];
+    const field = PERSONA_FIELD[personaChoice];
+    let pick: Job | undefined;
     try {
-      jobs = await liveIndex();
+      const here = (j: Job) => j.country !== 'intl';
+      pick = (field && (await randomJob((j) => here(j) && j.field === field && j.skills.length >= 3))) || (await randomJob(here));
     } catch {
       return 'The live job list could not be loaded. Try a sample job, or paste a posting.';
     }
-    const field = PERSONA_FIELD[personaChoice];
-    const all = jobs.filter((j) => j.country !== 'intl');
-    const pool = field ? all.filter((j) => j.field === field && j.skills.length >= 3) : all;
-    const from = pool.length ? pool : all;
-    const pick = from[Math.floor(Math.random() * from.length)];
     const d = pick && (await jobFile(pick.id));
     return d ? fromDetail(d) : 'That job could not be opened. Press Check my match again for another.';
   }

@@ -543,7 +543,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /^(?!.*\b(?:assembly|DSP|manufacturing|plant|line)\b).*\b(?:production|application) support (?:engineer|specialist|analyst|technician)\b/i],
     ['education', /\bstudent support (?:specialist|coordinator|advisor|counselor)\b/i],
   ],
-  engineering: [['healthcare', /\belectrophysiology tech\w*/i], 
+  engineering: [
+    ['trades', /\btires? (?:&|and) battery\b|^(?:train|locomotive) engineer\b|\bproduce inspector\b/i],
+    ['design', /\bmanager\b.*,\s*product design$/i],['healthcare', /\belectrophysiology tech\w*/i], 
     ['admin', /^back office technician\b/i],
     // Nothing in the title says engineering: a dealership's "Entry Level Technician", a crane service's "Senior Technician".
     ['trades', /^(?!.*(?:engineer|\btest|design|materials|electr|survey|avionic|control|instrument|propulsion|\blab|research|hardware|\brf\b|harness|starship|falcon|starlink|dragon|robot|semiconductor|investigat|geotech|\bcmt\b|inspection|commissioning|science|optic|laser|process|network|data|software|\bIT\b|audio|video|\bAV\b|sound|stage|broadcast|x-?ray|monitor|cardio|steril|polysom|pharmac|urodyn|clinic|sample|chemi|structur|safety|quality))(?:(?:senior|sr\.?|lead|entry[- ]level|certified|experienced|general|site|field|bulk|crane|wastewater|water|distribution) )*technicians?(?: (?:I{1,3}|IV|[1-4]))?\s*(?:$|[-–,(|@\/])/i],
@@ -637,6 +639,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    ['hospitality', /\b(?:meat|produce|seafood|bakery|grocery|prepared foods)\b.*\bteam leader\b|\bpersonal training lead\b/i],
     ['it', /\bsys admin\b/i],
     // Shipments, stock and forklifts, not office work.
     ['operations', /\bmaterials? coordinator\b(?!.*\bmarketing\b)/i],
@@ -712,7 +715,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['software', /\bchief technology officer\b/i],
     ['operations', /\bchief (?:executive|operating) officer\b/i],
   ],
-  trades: [['hospitality', /\b(?:conference|banquet) services? (?:supervisor|manager)\b|\bbanquet porter\b/i], 
+  trades: [
+    ['it', /\bfunctional lead\b.*\bsystems?\b/i],['hospitality', /\b(?:conference|banquet) services? (?:supervisor|manager)\b|\bbanquet porter\b/i], 
     ['sales', /\bapartment locator\b|^full-service rental agent\b/i],
     ['support', /\btelephone operator\b|\brental & return agent\b/i],
     ['security', /^SOC operators?\b/],
@@ -748,6 +752,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /\bmanufacturing scien(?:ce|ces) (?:and|&) technolog/i],
   ],
   finance: [
+    ['marketing', /\bmedia (?:trader|buyer|planner)\b/i],
     // A controller of papers, stock or machines keeps no books.
     ['admin', /\bdocument controller\b/i],
     ['trades', /^(?!.*\bcost).*\b(?:inventory|materials?|warehouse) controller\b/i],
@@ -831,6 +836,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /^research technician\b/i],
     ['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
+    ['sales', /\binside sales\b/i],
     ['finance', /^(?!.*\b(?:data|analytics engineer|systems?|contract|user|paid|NIH|NAVSEA|specialist|intelligence|product|scientist)\b).*\b(?:M ?& ?A|mergers (?:and|&) acquisitions|corporate development|treasury|strategic finance|corporate finance|asset-backed finance|finance operations|accounting (?:operations|(?:& |and )?reporting)|technical accounting|project accounting)\b/i],
     ['security', /\bmalware analyst\b/i],
     ['engineering', /\bstructural (?:and stress )?analy(?:st|sis)\b|\bdata hall (?:design|build)\w*/i],
@@ -848,6 +854,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', /\baccounting clerk\b|\baccounts receivable\b/i],
   ],
   education: [
+    ['trades', /\bauto care center\b/i],
     // A gym's or a studio's classes, beside its personal trainers.
     ['hospitality', /\b(?:yoga|pilates|zumba|barre|group (?:fitness|exercise)|(?:water|aqua|aqua ?tic) fitness|spin|cycling|kickboxing)\b.*\b(?:instructor|teacher|coach|trainer)s?\b|^(?:lead )?fitness (?:instructor|coach)s?\b|\bpersonal trainer\b/i],
     ['healthcare', /\b(?:ER|ED|tumor|trauma|oncology|outpatient|OPD|cancer) registrar\b|^registrar(?: ?- ?| \()?(?:PRN|rehab|evenings|FT days)\b|\bhealth coach (?:I|II|III|care)\b|^health coach\b|\bspecialist registrar\b/i],
@@ -880,6 +887,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['people', /\bhuman resources\b/i],
     ['data', /\bdata scientist\b/i]],
   science: [
+    ['trades', /\benvironmental svcs\b/i],
     ['healthcare', /\bcath?\.? lab\b/i],
     ['trades', /\benvironmental services? (?:associate|aide|attendant|worker|tech(?:nician)?)\b/i]],
   design: [

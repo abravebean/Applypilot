@@ -28,7 +28,7 @@ function amount(raw: string): number | null {
 
 const MONEY = String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?\s?[kK]?`;
 /** A unit between the two ends: "$25/hr - $30/hr", "$120,000 USD - $150,000 USD". */
-const UNIT = String.raw`(\s*(?:USD|\/?\s?hr\b|\/\s?(?:hour|yr|year|h)\b|per\s+(?:hour|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
+const UNIT = String.raw`(\s*(?:USD|\/?\s?[hy]r\b\.?|\/\s?(?:hour|year|h)\b|per\s+(?:hour|hr\b\.?|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
 const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and|&)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
 const ONE_SIGN = /(?<![\d.,$€£]\s?)(?<!\b(?:CAD|AUD|NZD|EUR|GBP|CA|C|A)\s?)(\d{2,3},\d{3}|\d{2}\.\d{2})(\s*(?:-|–|—|to)\s*)\$\s?(\d[\d,]*(?:\.\d+)?)/g;
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
@@ -62,16 +62,20 @@ const PAY_WORDS = /\b(salary|pay|compensation|wage|base|rate|range|ote|earn)[^.$
 /** "$100,000 salary": the word comes after. */
 const SALARY_AFTER = /^\s*(?:(?:annual|base|yearly|starting)\s+)*salary\b(?!\s*(?:range\s*)?:)/i;
 /** What a label calls pay: "Base Salary", "hourly pay rate", "Earnings Potential". */
-const PAID = String.raw`(?:(?:hourly|annual|base|pay|starting)\s+)*(?:salary|pay|rate|wages?|earnings?(?:\s+potential)?)`;
+const PAID = String.raw`(?:(?:hourly|annual|base|pay|starting)\s+)*(?:salary(?:\/hourly\s+rate)?|compensation|pay(?:\s+range)?|rate|wages?|earnings?(?:\s+potential)?)`;
 const FIGURE = String.raw`\s*:?\s*\$?\s?(\d[\d,]*(?:\.\d+)?)`;
-const UNIT_SAID = String.raw`(?:\s*(?:per hour|\/\s?hr|annually|per year))?`;
+const UNIT_SAID = String.raw`(?:\s*(?:per hour|\/\s?(?:hr|hour|yr|year)|annually|per year))?`;
 /** Both ends, each with its own label: "Minimum Salary: $28,480 Maximum Salary: $52,093", "Base Salary Min: 83000 Base Salary Max: 175000". */
 const LABELLED_ENDS = new RegExp(
   String.raw`\b(?:(?:min(?:imum)?|starting)\s+${PAID}|${PAID}\s+min(?:imum)?)${FIGURE}${UNIT_SAID}[\s,;|–—-]*(?:mid(?:point)?\s+${PAID}\s*:?\s*\$?\s?\d[\d,.]*${UNIT_SAID}[\s,;|–—-]*)?(?:max(?:imum)?\s+${PAID}|${PAID}\s+max(?:imum)?)${FIGURE}(?![\d,])`,
   'gi',
 );
 /** "$82,477 (Minimum) - $115,974 (Midpoint) - $149,471 (Maximum)". */
-const ENDS_IN_BRACKETS = /(\$\s?\d[\d,.]*)\s*\(min(?:imum)?\)[\s,;–—-]*(?:\$\s?\d[\d,.]*\s*\(mid(?:-?point)?\)[\s,;–—-]*)?(\$\s?\d[\d,.]*)\s*\(max(?:imum)?\)/gi;
+const ENDS_IN_BRACKETS = /(\$\s?\d[\d,.]*)\s*\(min(?:imum)?\)(?:[\s,;–—-]|\band\b|\bto\b)*(?:\$\s?\d[\d,.]*\s*\(mid(?:-?point)?\)[\s,;–—-]*)?(\$\s?\d[\d,.]*)\s*\(max(?:imum)?\)/gi;
+/** What an employer says of one end of its range, right after it: "$34.89 (Step 1) per hour to $42.08 (Step 10)", "$140,000 in our lowest geographic market to". */
+const SAID_OF_END = /(\$\s?\d[\d,.]*\d(?:\s?\/\s?(?:hr|hour|yr|year))?|\b\d{5,6})\s*(?:\((?:step\s\d+|l\d\s(?:start|full)|(?:highly\s|non[\s_-]?)?experienced|entry[\s-]level)\)|in\s+(?:our|the)\s+(?:lowest|highest)\s+(?:geographic|cost)\s+(?:market|area|region)s?)/gi;
+/** "Min $105k - Max $120k", "Low: $17.50/hour and High: $22.50/hour". */
+const NAMED_ENDS = /\b(?:min(?:imum)?|low)\s*[:–-]?\s*(\$\s?\d[\d,.]*\d\s?k?(?:\s?\/\s?(?:hr|hour|yr|year))?)\s*(?:[-–—,;|]|\bto\b|\band\b)?\s*(?:max(?:imum)?|high)\s*[:–-]?\s*(?=\$)/gi;
 /** A salary field with no dollar sign: "Salary Description 65,000-75,000". Followed by a currency, it is that one. */
 const BARE_RANGE = /\b((?:salary|pay|compensation)(?:\s+(?:description|range))?\s*:?\s*)(\d{2,3},\d{3})\s*(?:-|–|—|to)\s*(\d{2,3},\d{3})\b(?!\s*(?:[€£¥₹]|kr\b|(?!USD)[A-Z]{3}\b))/gi;
 
@@ -162,8 +166,15 @@ function readPay(text: string): Pay | null {
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
     // "Pay Range: $32.93 $60.00".
     .replace(/(\brange:? ?\$\s?\d[\d,.]*\d) (?=\$\s?\d)/gi, '$1 - ')
-    // "$24.67. - $30.83".
-    .replace(/(\$\s?\d{2}\.\d\d)\.(?=\s*[-–—]\s*\$\s?\d)/g, '$1')
+    // "$23.79/hr. $43.99/hr.", after "the salary range is".
+    .replace(/(\brange\b[^$]{0,80}\$\d\d\.\d\d\s?\/\s?hr)\.? (?=\$\d\d\.\d\d\s?\/\s?hr)/gi, '$1 - ')
+    // "$24.67. - $30.83", "$150,000/- to $200,000/-", "$17.50/hourly".
+    .replace(/(\$\s?\d[\d,]*\d(?:\.\d\d)?)\.(?=\s*[-–—]\s*\$\s?\d)/g, '$1')
+    .replace(/(\$\s?\d[\d,]*\d)\/-(?!\s?\d)/g, '$1')
+    .replace(/(\d\s?\/\s?hour)ly\b/gi, '$1')
+    .replace(SAID_OF_END, '$1 ')
+    // "$80,000 ~ $98,000", "$115,000 through $136,000", "starting at $19.00 and pays up to $22.50".
+    .replace(/(\$\s?\d[\d,.]*\d\s?k?(?:\s+per\s+hour)?)\s*(?:~|\bthrough\b|and pays up to)\s*(?=\$\s?\d)/gi, '$1 - ')
     // "$71, 106–$78,488", "$121, 000 - $150, 000", "$98.000 – $140,000": one slip of the finger in a salary.
     .replace(/(\$\s?\d{2,3}), (\d{3})(?=\s*(?:-|–|—|to\b)\s*\$?\s?\d{2,3}, ?\d{3}\b)/g, '$1,$2')
     .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}), (\d{3})\b/g, '$1,$2')
@@ -188,13 +199,18 @@ function readPay(text: string): Pay | null {
     })
     .replace(LABELLED_ENDS, (all, first: string, second: string) => {
       const [a, b] = [amount(first), amount(second)];
-      return a !== null && b !== null && a <= b ? `${/hour/i.test(all) ? 'Hourly pay' : 'Salary'}: $${first} - $${second}` : all;
+      if (a === null || b === null || a > b) return all;
+      // "Minimum Salary: 18.29 Maximum Salary: 22.99" is an hour's, whatever it is called.
+      const cents = b < 250 && first.includes('.') && second.includes('.');
+      return `${cents || /hour/i.test(all) ? 'Hourly pay' : 'Salary'}: $${first} - $${second}${cents ? ' per hour' : ''}`;
     })
     .replace(ENDS_IN_BRACKETS, '$1 - $2')
     // "$604,136.00 Minimum- $944,258.00".
     // "$53,395 Min to $80,093 Max per year"
-    .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\.?\s*(?=(?:[-–—]|to\b)\s*\$)/gi, '$1 ')
-    .replace(/\bmin(?:imum)?\s*:\s*(\$\s?\d[\d,.]*\d)\s*[-–—,;|]?\s*max(?:imum)?\s*:\s*(?=\$)/gi, 'Salary: $1 - ')
+    .replace(/(\$\s?\d[\d,.]*\d(?:\s?\/\s?(?:hr|hour|yr|year))?)\s+min(?:imum)?\.?\s*(?=(?:[-–—]|to\b)\s*\$)/gi, '$1 ')
+    // "$62,500 Minimum pay rate, $75,000 Maximum pay rate".
+    .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\s+(?:pay|salary)(?:\s+rate)?\s*[,;–—-]?\s*(?=\$\s?\d[\d,.]*\d\s+max)/gi, 'Salary: $1 - ')
+    .replace(NAMED_ENDS, 'Salary: $1 - ')
     .replace(BARE_RANGE, '$1$$$2 - $$$3');
   const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {
     re.lastIndex = 0;
@@ -205,7 +221,7 @@ function readPay(text: string): Pay | null {
       if ((NOT_PAY.test(before.replace(PAY_LABEL, '')) && !HOURLY_WORDS.test(after) && !SALARY_AFTER.test(after)) || NOT_PAY_BEFORE.test(before.replace(PAY_LABEL, '')) || TIMES_SALARY.test(before) || NOT_PAY_AFTER.test(after)) continue;
       if (FOREIGN_BEFORE.test(before) || FOREIGN_AFTER.test(after) || (FOREIGN_NEAR.test(before) && !DOLLARS_AFTER.test(after))) continue;
       // "$90,000 and $110,000" are two amounts unless "between" (or "ranges from") comes first.
-      if (!single && /(?:\sand|&)\s*\$?\s?[\d,.]+\s?k?$/i.test(m[0]) && !/\b(?:between|ranges?\s+from)\s*$/i.test(before)) continue;
+      if (!single && /(?:\sand|&)\s*\$?\s?[\d,.]+\s?k?$/i.test(m[0]) && !/\b(?:between|ranges?\s+(?:from|is|for\s+this\s+(?:role|position|job)\s+is))\s*$/i.test(before)) continue;
       let a = amount(m[1]!);
       let b = single ? a : amount(m[3]!);
       if (a === null || b === null) continue;
@@ -249,7 +265,8 @@ const BARE_PAY = new RegExp(`(${PAY_NAME})(${BARE_K}|${BARE_FULL}|${BARE_HOUR})$
  */
 export function payWithoutSign(text: string): Pay | null {
   if (!/\b(?:compensation|salary|pay|wages?|rate)\b/i.test(text)) return null;
-  for (const m of text.matchAll(BARE_PAY)) {
+  // "86,800 USD - 165,200 USD": the currency or the unit stands between the two ends.
+  for (const m of text.replace(/(\d)\s?(?:USD|\/\s?hr\.?)(?=\s*(?:-|–|—|to|and)\s*\d)/g, '$1').matchAll(BARE_PAY)) {
     const said = m[2]!.replace(/(\d)\s+k\b/gi, '$1k').replace(/\d[\d,.]*/g, (n) => `$${n}`);
     const hourly = /^\$\d{2}(?:\.\d{2})?(?![\d,.k])/i.test(said) && !/k\b/i.test(said);
     const pay = parsePay(`${hourly ? 'Hourly pay' : 'Salary'}: ${said}${hourly ? ' per hour' : ''}`);

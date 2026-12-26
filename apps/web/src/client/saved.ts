@@ -2,7 +2,7 @@ import { trackedCsv } from '../export.ts';
 import { newApplyList } from '../apply-list.ts';
 import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
-import { dataUrl, decodeIndex, fetchAgain, indexRows, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
+import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
 import { backupData, boot, getBackupDay, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
@@ -171,6 +171,11 @@ function gapsHtml(): string {
   return `<section class="card card-pad gaps"><h2>Skills your saved jobs ask for</h2><p class="small">Asked for by more than one of your saved jobs, and not on your resume. Worth learning, or worth adding if you really have them.</p><ul class="chips">${gaps.map(([s, n]) => `<li class="chip">${esc(s)} <span class="n">${n} jobs</span></li>`).join('')}</ul></section>`;
 }
 
+const notIn = (files: ReadonlyArray<Parameters<typeof idsIn>[0]>, ids: readonly string[]): string[] => {
+  const left = new Set(ids);
+  for (const file of files) for (const id of idsIn(file)) left.delete(id);
+  return [...left];
+};
 /**
  * Compares the list with the job list (the same files the jobs page loads; no per-job requests, which would tell the
  * host what is saved here): the skills the jobs ask for, and which saved jobs are gone.
@@ -184,14 +189,12 @@ async function loadGaps() {
   if (!saved.length && !wantsGaps) return;
   try {
     const parts = await Promise.all(LIST_FILES.map((file) => readList(base, file)));
-    const listed = new Set(parts.flatMap((part) => indexRows(part).map((r) => r[0])));
     // An empty list is a broken download, not every job closing at once.
-    let missing = listed.size ? saved.filter((id) => !listed.has(id)) : [];
+    let missing = parts.some((part) => idsIn(part).length) ? notIn(parts, saved) : [];
     if (missing.length) {
       // Jobs only outside the US are in their own file; without it, nothing is called gone.
       const intl = await fetchAgain(dataUrl(base, 'data/index-intl.js')).catch(() => null);
-      const more = intl?.ok ? new Set(((await intl.json()) as IndexFile).jobs.map((r) => r[0])) : null;
-      missing = more ? missing.filter((id) => !more.has(id)) : [];
+      missing = intl?.ok ? notIn([(await intl.json()) as IndexFile], missing) : [];
     }
     gone = new Set(missing);
     if (!wantsGaps) {
@@ -200,7 +203,7 @@ async function loadGaps() {
     }
     const have = new Set([...profile.skills, ...profile.skillItems].map((s) => s.toLowerCase()));
     const n = new Map<string, number>();
-    for (const j of parts.flatMap((part) => indexRows(part).flatMap((r, i) => (ids.has(r[0]) ? decodeIndex(part, i, i + 1) : [])))) for (const s of new Set(j.skills)) n.set(s, (n.get(s) ?? 0) + 1);
+    for (const j of parts.flatMap((part) => jobsIn(part, ids))) for (const s of new Set(j.skills)) n.set(s, (n.get(s) ?? 0) + 1);
     const shared = [...n].filter(([, c]) => c >= 2);
     sharedSkills = shared.length > 0;
     gaps = shared.filter(([s]) => !have.has(s.toLowerCase())).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12);
@@ -424,7 +427,8 @@ async function receive() {
   try {
     // Titles come from the job list every visitor downloads, so the host never learns which jobs were sent.
     const found = new Map<string, Job>();
-    const look = (part: Parameters<typeof decodeIndex>[0]) => indexRows(part).forEach((r, i) => wanted.includes(r[0]) && found.set(r[0], decodeIndex(part, i, i + 1)[0]!));
+    const asked = new Set(wanted);
+    const look = (part: Parameters<typeof jobsIn>[0]) => { for (const j of jobsIn(part, asked)) found.set(j.id, j); };
     for (const part of await Promise.all(LIST_FILES.map((file) => readList(base, file)))) look(part);
     if (found.size < wanted.length) {
       const intl = await fetchAgain(dataUrl(base, 'data/index-intl.js')).catch(() => null);

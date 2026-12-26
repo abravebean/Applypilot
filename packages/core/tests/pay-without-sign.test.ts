@@ -14,6 +14,8 @@ describe('pay with no dollar sign', () => {
     ['Salary :150-170K DOE', '150000-170000/year'],
     ['For this role, the target salary range is 170,000 - 200,000 (actual range may vary)', '170000-200000/year'],
     ['We offer a base salary of 250,000 - 350,000 USD and equity.', '250000-350000/year'],
+    ['The salary range for this role is 86,800 USD - 165,200 USD.', '86800-165200/year'],
+    ['Pay range: 22.50 USD - 30.25 USD per hour', '22.5-30.25/hour'],
     ['Compensation: 65,000 to 75,000', '65000-75000/year'],
     ['Compensation: 78,000/yr', '78000-78000/year'],
     ['Compensation: 145000-175000', '145000-175000/year'],

@@ -39,8 +39,13 @@ describe('what similar jobs pay', () => {
     expect(typical(ask({ title: 'Case Manager', pay: { min: 95, max: 95, period: 'hour' } }))).toBeNull();
     expect(typical(ask({ title: 'Case Manager', pay: { min: 60, max: 60, period: 'hour' } }))?.companies).toBe(5);
   });
+  it('does not hold a parts store’s delivery driver against truck drivers’ pay', () => {
+    const typical = typicalPay(five.map((j) => ({ ...j, title: 'Commercial Driver - Class A CDL' })));
+    expect(typical(ask({ title: 'Commercial Driver - CDL' }))?.companies).toBe(5);
+    expect(typical(ask({ title: 'Commercial Driver – Part Time' }))).toBeNull();
+  });
   it('says nothing for a rank with no kind of work in it', () => {
-    for (const title of ['Director, Cyber Defense Center', 'Senior Vice President, People', 'Manager - Marketing', 'Associate Director, Statistics', 'Branch Manager', 'Staff Engineer, Fluid Systems', 'Intern']) {
+    for (const title of ['Director, Cyber Defense Center', 'Senior Vice President, People', 'Manager - Marketing', 'Associate Director, Statistics', 'Branch Manager', 'Sales - Part Time', 'Staff Engineer, Fluid Systems', 'Intern']) {
       expect(typicalPay(five.map((j) => ({ ...j, title })))(ask({ title })), title).toBeNull();
     }
     for (const title of ['Product Manager, Payments', 'Software Engineer', 'Director of Sales', 'Physical Therapist Assistant']) expect(typicalPay(five.map((j) => ({ ...j, title })))(ask({ title })), title).not.toBeNull();

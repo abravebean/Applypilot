@@ -32,10 +32,14 @@ const add = <K, V>(m: Map<K, V[]>, k: K, v: V) => void (m.get(k)?.push(v) ?? m.s
 
 /** "Case Manager, RN" and "Program Coordinator (RN)" are nurses' jobs, and paid as such. */
 const NURSE = /\b(?:RN|LPN|LVN|[Rr]egistered [Nn]urse)\b/;
+/** "Sales, Channel Partners" and "Sales - Part Time" share a department, not a job. */
+const DEPARTMENT = /^(?:sales|operations|marketing|engineering|finance|product|design|legal)$/i;
+/** A parts store's "Commercial Driver" takes a car to its business customers: beside truck drivers' pay it looks underpaid. */
+const TRUCK_LICENSE = /\b(?:CDL|class [ab])\b/i;
 /** The same title in another kind of work is another job: a clinic's practice manager and a software firm's. */
 const keyOf = (j: Job, state: string) => {
   const role = roleOf(j.title);
-  if (!role || isRankOnly(role)) return '';
+  if (!role || isRankOnly(role) || DEPARTMENT.test(role) || (/^commercial driver\b/i.test(role) && !TRUCK_LICENSE.test(j.title))) return '';
   return `${role.toLowerCase()}${NURSE.test(j.title) && !/nurse/i.test(role) ? ' rn' : ''}|${j.level}|${j.field}|${state}`;
 };
 
