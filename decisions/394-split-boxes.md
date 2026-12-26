@@ -1,4 +1,4 @@
-# A phone number or start date in three boxes (PR 396, Dec 26 2026)
+# A phone number or start date in three boxes (PR 394, Dec 26 2026)
 
 - Some forms ask for a phone number as area code, prefix and line number, or a start date as month, day and year. Fill put the whole number in the first box or left all three. The rule comes from the private bot, where it has a test of its own.
 - `core/apply/split-boxes.ts` marks three boxes only when they stand side by side under one heading: a phone heading with boxes that take 3, 3 and 4 characters, or a heading that asks when they can start. "Start date" alone may be an old job's, so it stays the person's.
