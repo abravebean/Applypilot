@@ -6,6 +6,7 @@ import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, 
 import { resultsOf } from '../history.ts';
 import { dueStep, followUpNote, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
 import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
+import { OFFER_FIELDS, offerSum, offersCompared, readOffer, type OfferField } from '../offers.ts';
 import { copyFrom } from './copy.ts';
 import { backupData, boot, getBackupDay, getGoal, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setGoal, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
 
@@ -134,6 +135,10 @@ function draw() {
   const all = Object.entries(getTracked()).sort((a, b) => b[1].day.localeCompare(a[1].day));
   // A note being written stays open, edits and all, when the list redraws around it.
   const notes = [...root.querySelectorAll<HTMLElement>('.follow-box')].map((box) => ({ box, id: box.dataset.job!, kind: box.dataset.kind! }));
+  // So do the numbers of an offer: "20." is half a number, and the box being typed in keeps its place.
+  const offers = root.querySelector<HTMLElement>('.offers');
+  const inOffers = offers?.contains(document.activeElement) ? (document.activeElement as HTMLInputElement) : null;
+  const caret = inOffers instanceof HTMLInputElement ? inOffers.selectionStart : null;
   if (!all.length) {
     root.innerHTML = `<p>Nothing saved yet. Open any job and press <strong>Save for later</strong> or <strong>Mark as applied</strong>. <a href="${base}">Browse jobs →</a></p>${restoreHtml()}`;
     return;
@@ -161,6 +166,7 @@ function draw() {
     resultsHtml() +
     gapsHtml() +
     group('offer') +
+    offersHtml(at('offer')) +
     group('interview') +
     group('applied') +
     group('saved') +
@@ -169,6 +175,13 @@ function draw() {
     `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up (file)</button> ${restoreHtml()}</p>`;
   // Only while its button is still there: a follow-up belongs to an applied job, a thank-you to an interview.
   for (const { box, id, kind } of notes) root.querySelector(`[data-${kind}="${CSS.escape(id)}"]`)?.closest('li')!.append(box);
+  const fresh = root.querySelector<HTMLElement>('.offers');
+  const whose = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-offer-of]')].map((x) => x.dataset.offerOf).join();
+  if (offers && fresh && whose(offers) === whose(fresh)) {
+    fresh.replaceWith(offers);
+    inOffers?.focus({ preventScroll: true });
+    if (caret !== null) inOffers!.setSelectionRange(caret, caret);
+  }
 }
 
 /** Which week the log shows; null until one is picked, which is this week. */
@@ -199,6 +212,19 @@ function logHtml(): string {
 <label class="log-week">Week <select data-log-week>${weeks.map((w) => `<option value="${w}"${w === week ? ' selected' : ''}>${weekName(w)}</option>`).join('')}</select></label>
 ${rows.length ? `<ol class="log-rows">${rows.map((r) => `<li><strong>${esc(r.company)}</strong> · ${esc(r.title)}<span class="muted small">${esc(shortDay(r.day, day))} · ${esc(r.result)}${r.link ? ` · ${esc(new URL(r.link).host)}` : ''}</span></li>`).join('')}</ol><button class="btn solid sm" type="button" data-copy-log><span data-copy-label>Copy this week</span></button>` : '<p>Nothing marked as applied this week.</p>'}
 </details>`;
+}
+
+const OFFER_LABELS: Record<OfferField, string> = { pay: 'Pay', hours: 'Hours a week', health: 'Health insurance, your cost a month', commute: 'Getting to work, cost a week' };
+const compared = (offers: Array<[string, Tracked]>) => offersCompared(offers.map(([, t]) => ({ company: t.job.company, offer: readOffer(t.offer) })));
+/** Two offers or more, side by side in money. Their own numbers, and no word on which to take. */
+function offersHtml(offers: Array<[string, Tracked]>): string {
+  if (offers.length < 2) return '';
+  const box = ([id, t]: [string, Tracked]) => {
+    const o = readOffer(t.offer);
+    const input = (k: OfferField) => `<label>${OFFER_LABELS[k]} <input type="text" inputmode="decimal" maxlength="12" autocomplete="off" data-offer-in="${k}" value="${o[k] ?? ''}"${k === 'hours' ? ' placeholder="40"' : ''}></label>`;
+    return `<fieldset data-offer-of="${esc(id)}"><legend>${esc(t.job.company)} · ${esc(t.job.title)}</legend>${input('pay')}<label>Per <select data-offer-in="per"><option value="hour"${o.per === 'hour' ? ' selected' : ''}>hour</option><option value="year"${o.per === 'year' ? ' selected' : ''}>year</option></select></label>${input('hours')}${input('health')}${input('commute')}<p class="small" data-offer-sum>${offerSum(o)}</p></fieldset>`;
+  };
+  return `<section class="card card-pad offers" aria-labelledby="offers-h"><h2 id="offers-h">Compare your offers</h2><div class="offer-grid">${offers.map(box).join('')}</div><p role="status" data-offers-say>${esc(compared(offers))}</p><p class="muted small">Hours, people, growth and time off count too. Your numbers stay in this browser.</p></section>`;
 }
 
 const restoreHtml = () => `<label class="btn ghost sm restore">Restore from backup<input type="file" accept="application/json,.json" data-restore hidden></label>`;
@@ -551,3 +577,18 @@ addEventListener('hashchange', () => void receive());
 render();
 void loadGaps();
 void receive();
+
+// The sums change as they type; the boxes are never redrawn under their fingers.
+root.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement | HTMLSelectElement;
+  const box = el.closest<HTMLElement>('[data-offer-of]');
+  if (!box || el.dataset.offerIn === undefined) return;
+  const id = box.dataset.offerOf!;
+  const t = getTracked()[id];
+  if (!t) return;
+  const typed = Object.fromEntries([...OFFER_FIELDS, 'per'].map((k) => [k, box.querySelector<HTMLInputElement>(`[data-offer-in="${k}"]`)!.value]));
+  const offer = readOffer(typed);
+  const kept = setTracked(id, { ...t, offer });
+  box.querySelector('[data-offer-sum]')!.textContent = kept ? offerSum(offer) : 'Could not be saved: this browser is out of room or blocks storage.';
+  root.querySelector('[data-offers-say]')!.textContent = compared(Object.entries(getTracked()).filter(([, x]) => x.state === 'offer'));
+});
