@@ -301,3 +301,36 @@ jobs:
           (cd apps/web && npx vitest run -c vitest.live.config.ts) && exit 0
           if newer_live; then echo "::notice::A newer version went live during this check: its own run checks it."; exit 0; fi
           exit 1
+
+  # Google hears of new and closed job pages right away instead of finding them in the sitemap days later (tell-google.ts).
+  # After check-live, so the pages it names are up. Without the secret it does nothing.
+  tell-google:
+    needs: [publish, check-live]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # One at a time: two would tell Google the same things and spend its daily limit twice.
+    concurrency:
+      group: tell-google
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/cache/restore@v4
+        with:
+          path: .told-google
+          key: told-google-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: told-google-
+      - name: Tell Google
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          GOOGLE_INDEXING_KEY: ${{ secrets.GOOGLE_INDEXING_KEY }}
+        run: node apps/web/src/tell-google.ts --state .told-google
+      - if: always() && hashFiles('.told-google/told.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .told-google
+          key: told-google-${{ github.run_id }}-${{ github.run_attempt }}

@@ -47,6 +47,20 @@ privacy page says; if you turn on Cloudflare features that add scripts or cookie
 Loader, bot challenges), update the privacy page in the same change, and the live check will fail on any
 request to another host.
 
+## Telling Google about new jobs
+
+After each publish, `apps/web/src/tell-google.ts` tells Google which job pages are new and which are gone, through its free
+Indexing API (200 pages a day). It needs one secret, `GOOGLE_INDEXING_KEY`; without it nothing is sent. To make it:
+
+1. Open [Google Cloud Shell](https://shell.cloud.google.com/?show=terminal) and paste
+   `curl -fsSL https://raw.githubusercontent.com/abravebean/Applypilot/main/scripts/google-key.sh | bash`.
+   It makes a project, turns the API on, and shows an email address and a key.
+2. [Search Console](https://search.google.com/search-console/users) > the site > Settings > Users and permissions > Add user:
+   that email address, permission **Owner**.
+3. [Add the secret](https://github.com/abravebean/Applypilot/settings/secrets/actions/new) `GOOGLE_INDEXING_KEY`: the whole key.
+
+The `tell-google` job of the next *Jobs site* run says how many pages it sent, or what is still missing.
+
 ## How many people use it
 
 Cloudflare > kevinvtran.dev > Analytics, filter **Path** equals `/count/new.js` (browsers somebody used for the first time) or
@@ -73,4 +87,7 @@ A person with a phone and a computer counts twice, and so does someone who clear
 - Cloudflare's cache rule "Keep ApplyPilot pages (10 minutes)" (kevinvtran.dev > Caching > Cache Rules) keeps the pages too,
   so an update can take 10 minutes to show. In a hurry: Caching > Configuration > Purge Everything.
   Each job is one small file, so the site holds roughly 60,000–100,000 files; that's fine on Pages.
+- A second rule, "Keep ApplyPilot versioned files (4 hours)", keeps `/assets/chunk-*` and `/data/*?v=…` for 4 hours, in browsers
+  too: their address changes when their content does. Errors (400 and up) are never kept. Smart Tiered Cache (Caching > Tiered
+  Cache) is on, so Cloudflare's locations share copies. After changing the shape of a data file, Purge Everything once it is live.
 - If Actions stops for 7 days, the cache expires; the next run simply starts fresh (first-seen dates reset).
