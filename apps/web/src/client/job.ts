@@ -546,10 +546,12 @@ function render(d: Detail) {
     ...(applyBy ? [['Apply by', byDay({ weekday: 'long', month: 'long', ...(last!.slice(0, 4) === day.slice(0, 4) ? {} : { year: 'numeric' }) }), 'The last day, as the posting gives it. Many close sooner when enough people apply.']] : []),
     // A row that only says "not stated" tells nothing.
   ].filter(([, v, note]) => v !== 'Not stated' || note);
+  // "Remote · Atlanta, GA": the board ties the work to a town or a state, for its customers, its trips or its payroll.
+  const tiedTo = d.locations[0] && !/\bremote\b|\banywhere\b|^(?:the )?(?:united states|usa?|u\.s\.a?\.?)\b/i.test(d.locations[0]) ? ` · ${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : '';
   // The few things people check first, in one line under the title.
   const summary = [
     pay ? ['💰', `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}`] : commission ? ['💰', 'Commission only'] : null,
-    ['📍', `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? (closedStates(d.states).length ? `Remote, not in ${inWords(closedStates(d.states))}` : `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}`) : 'Remote') : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`],
+    ['📍', `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? (closedStates(d.states).length ? `Remote, not in ${inWords(closedStates(d.states))}` : `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}`) : `Remote${tiedTo}`) : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`],
     (d.flags ?? 0) & FLAG.noExperience ? ['🎓', 'No experience required'] : d.yearsMin ? ['🎓', `${d.yearsMin}+ years asked`] : levelSaid(d) ? ['🎓', levelSaid(d)] : null,
     ['🗓️', `Posted ${postedLabel(d.posted, day).toLowerCase()}`],
     applyBy && applyBy.getTime() - Date.parse(day) < 15 * 86_400_000 ? ['⏰', `Apply by ${byDay({})}`] : null,

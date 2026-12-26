@@ -181,7 +181,7 @@ export function openElsewhere(text: string): LivesIn | null {
   return closed.length && closed.length <= MOST_STATES ? { states: Object.keys(STATE_NAMES).filter((s) => !closed.includes(s)).sort(), towns: [], byName: closed } : null;
 }
 
-const PART_OF_WORLD = /^(?:latin america|latam|south america|europe|the eu|eu|emea|apac|asia|africa)\b/i;
+const PART_OF_WORLD = /^(?:(?:(?:south|north|east|west)(?:ern|-?eastern|-?western)?|central) )?(?:latin america|latam|south america|europe|the eu|eu|emea|apac|asia|africa)\b/i;
 /** "Candidates must reside in the Philippines", on a job listed as remote in the United States. */
 export function mustLiveAbroad(text: string): boolean {
   for (const m of text.matchAll(MUST)) {
@@ -197,6 +197,8 @@ export function mustLiveAbroad(text: string): boolean {
 const PEOPLE = String.raw`\b(?:candidates?|applicants?|people|talent|individuals|residents|professionals|contractors|those) (?:who are |that are )?(?:currently |physically )?(?:based|located|living|residing|from)\b(?: in)?`;
 /** "This position is only available for candidates based in", "100% remote and open to candidates based in", "exclusively for". */
 const ONLY_FROM = new RegExp(String.raw`\b(?:only|exclusively|solely)\b[^.\n]{0,60}${PEOPLE} |\b(?:open|seeking|looking for|hiring) (?:(?:only|exclusively) )?(?:to |for )?${PEOPLE} |\bexclusively for (?=[^.\n]{2,30} (?:candidates|applicants|residents)\b)`, 'gi');
+/** "We are looking for an account manager based in South Africa to own …": of the person, not of the clients or the team. */
+const ONE_FROM = /\b(?:looking for|seeking|hiring|recruiting) (?:an? |our (?:next|first) )(?:(?!\b(?:clients?|customers?|compan(?:y|ies)|teams?|partners?|offices?|accounts|brands?|organi[sz]ations?|firms?|who|that|to|if|or)\b)[^.\n;:]){3,90}?,? (?:based|located) (?:in|within|out of) /gi;
 /** "Location: 100% Remote, South Africa", "Work Setup: Remote – Philippines", as a line of its own. */
 const PLACE_LINE = /^[^\p{L}\n]*(?:job |work )?(?:location|set-?up|arrangement)\s*:\s*([^\n]{4,120})$/gimu;
 const REMOTE_FIRST = /^(?:(?:100 ?%|fully)\s*)?(?:remote)?[\s,:|(–—-]*/i;
@@ -208,7 +210,9 @@ const OUTSIDE_US = /\b(?:only|exclusively|solely|location: open to|seeking|looki
 const NOT_OUTSIDE = /\b(?:not|cannot|can['’]t|unable|won['’]t|never|no|if|unless|whether|when|for (?:applicants|candidates|those)|also|and|or|even|including|both|clients?|customers?|sponsor\w*|visa|please|privacy|recruit\w* agenc\w+)\b/i;
 /** "Europe or the Eastern time zone" takes in part of the US. */
 const HERE_TOO = /\b(?:eastern|pacific|mountain) (?:time|standard)|\bnorth america\b|\bthe americas\b|\bworldwide\b|\banywhere (?:in the world|else)\b/i;
-const abroadOnly = (where: string): boolean => !namesUs(where) && !HERE_TOO.test(where) && !placesAhead(where) && !statesIn(where).length && (PART_OF_WORLD.test(where) || countryOf([where.split(/[,/&|()]|\bor\b|\band\b/)[0]!.replace(/\b(?:candidates?|applicants?|residents?|only)\b.*$/i, '').trim()]) === 'intl');
+/** The country, not the state. */
+const GEORGIA_ABROAD = /^Georgia\b[ ,(]*(?:Tbilisi|Batumi)\b|^(?:Tbilisi|Batumi)\b/i;
+const abroadOnly = (where: string): boolean => GEORGIA_ABROAD.test(where) || (!namesUs(where) && !HERE_TOO.test(where) && !placesAhead(where) && !statesIn(where).length && (PART_OF_WORLD.test(where) || countryOf([where.split(/[,/&|()]|\bor\b|\band\b/)[0]!.replace(/\b(?:candidates?|applicants?|residents?|only)\b.*$/i, '').trim()]) === 'intl'));
 /**
  * "This position is only available for candidates based in LATAM", on a board that says just "Remote". Staffing firms that
  * hire abroad for American clients speak of the US all through the posting, so only such a line gives them away.
@@ -216,9 +220,11 @@ const abroadOnly = (where: string): boolean => !namesUs(where) && !HERE_TOO.test
 export function hiresOnlyAbroad(text: string): boolean {
   if (OFFSHORE.test(text)) return true;
   if (/\boutside (?:of )?(?:the )?U/i.test(text)) for (const m of text.matchAll(OUTSIDE_US)) if (!NOT_OUTSIDE.test(before(text, m.index) + m[0])) return true;
-  for (const m of text.matchAll(ONLY_FROM)) {
+  for (const re of [ONLY_FROM, ONE_FROM]) for (const m of text.matchAll(re)) {
     if (NOT_THIS.test(before(text, m.index))) continue;
-    if (abroadOnly(/^[^.;\n•]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 90))![0].trim().replace(/^(?:the|either|one of)\s+/i, ''))) return true;
+    const where = /^[^.;\n•]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 90))![0].trim().replace(/^(?:the|either|one of)\s+/i, '');
+    // "based in Montreal, Toronto, Denver or Miami" takes people here too.
+    if (abroadOnly(where) && !where.split(/,|\/|\bor\b|\band\b/).some((part) => !GEORGIA_ABROAD.test(where) && statesIn(part.trim()).length > 0)) return true;
   }
   const lines = [...text.matchAll(PLACE_LINE)].map((m) => m[1]!.replace(REMOTE_FIRST, '').trim()).filter(Boolean);
   return lines.length > 0 && lines.every(abroadOnly);

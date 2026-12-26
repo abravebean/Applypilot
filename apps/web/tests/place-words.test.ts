@@ -254,3 +254,9 @@ it('shows no sentence about the job as its place', () => {
   expect(placesIn('OPEN AVAILABILITY REQUIRED')).toEqual([]);
   expect(placesIn('South Shore, MA')).toEqual(['South Shore, MA']);
 });
+
+it('reads a row of state codes, and a part of a state set off by a comma', () => {
+  expect(placesIn('NY, US, CA, IL, US')).toEqual(['New York, United States', 'California, United States', 'Illinois, United States']);
+  expect(placesIn('Southern, California, United States')).toEqual(['Southern California']);
+  expect(placesIn('Central, LA').map(shortPlace)).toEqual(['Central, LA']);
+});
