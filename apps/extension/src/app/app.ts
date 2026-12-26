@@ -8,6 +8,7 @@ import { resumeFileLines } from '../read-resume.ts';
 import { chromeKV, deleteAllData, getPrefs, KEYS, setAutoFill, setPrefs, type KV, type Setup } from '../store.ts';
 import { cannotKeep, getOwnResume, OWN_RESUME_ACCEPT, saveOwnResume } from '../own-resume.ts';
 import { toBase64 } from '../fill-context.ts';
+import { loadSetupFile, MOST_FILE_BYTES, setupFile } from '../setup-file.ts';
 import { listSent, MOST_FORMS, removeSent, type SentForm } from '../sent.ts';
 import { AUTO_SITES, askForJobSites, jobSitesOn, leaveJobSites } from '../sites.ts';
 import { DEV, watchForNewBuild } from '../dev-reload.ts';
@@ -159,6 +160,8 @@ function educationNote(m: ResumeDraft['master']): string {
   return `<div class="subtle" data-education>On forms: ${parts.length ? esc(parts.join(' · ')) : 'school and degree questions are left for you'}</div>`;
 }
 
+const loadButton = (label: string) => `<label class="btn btn-ghost">${label}<input type="file" accept="application/json,.json" data-load-setup hidden></label>`;
+
 function viewSetup(): string {
   title('Set up the Fill button', 'About a minute. ApplyPilot fills application forms with your own answers. Nothing is guessed.');
   const d = wiz.draft;
@@ -173,7 +176,8 @@ function viewSetup(): string {
       <details class="table-toggle"><summary>Or paste your resume as text</summary><textarea name="text" rows="8" placeholder="Paste the whole resume here"></textarea></details>
       <p class="subtle">Your resume is read inside this browser and stays on this computer.</p>
       <div class="wiz-actions"><span></span><button class="btn btn-primary" type="submit">Read resume</button></div>
-    </form>`;
+    </form>
+    <p class="subtle">Have a Fill setup file? ${loadButton('Load it')}</p>`;
   } else if (wiz.step === 2) {
     const m = d.master;
     const DATE = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
@@ -354,6 +358,9 @@ async function viewSettings(): Promise<string> {
       <div class="card-head"><h2>Your data</h2></div>
       <p class="subtle">Your resume and answers are kept only in this browser's storage on this computer. They go onto a form only when Fill fills it. Many sites upload a resume as soon as it is attached; you press Next and Submit yourself.</p>
       <p class="subtle">What you type on a form after Fill is kept two weeks, so a closed page can be put back. Never kept: health, race, gender or ID numbers.</p>
+      <p class="subtle">New computer? Save your setup, then load it there. The file has your resume and answers, so keep it private.</p>
+      <button class="btn btn-ghost" type="button" data-save-setup>Save my setup</button>
+      ${loadButton('Load a setup')}
       <button class="btn btn-ghost" type="button" data-redo-setup>Change my resume</button>
       <button class="btn btn-ghost" type="button" data-delete-all>Delete all my data</button>
     </div>
@@ -450,7 +457,7 @@ async function render() {
 }
 
 document.addEventListener('click', async (e) => {
-  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites],[data-more],[data-unsend],[data-unsend-all]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-wiz-back],[data-redo-setup],[data-save-setup],[data-delete-all],[data-forget],[data-forget-all],[data-sites],[data-more],[data-unsend],[data-unsend-all]');
   if (!t) return;
   const d = t.dataset;
   try {
@@ -483,6 +490,13 @@ document.addEventListener('click', async (e) => {
       await kv.remove(KEYS.sent);
       await render();
       toast('Deleted');
+    } else if (d['saveSetup'] !== undefined) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([await setupFile(kv)], { type: 'application/json' }));
+      a.download = 'applypilot-fill-setup.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('Saved to your downloads');
     } else if (d['redoSetup'] !== undefined) {
       location.hash = '#/setup';
     } else if (d['deleteAll'] !== undefined) {
@@ -532,6 +546,24 @@ document.addEventListener('change', async (e) => {
       await keepOwn(file);
       await render();
       toast('Saved');
+    } catch (err) {
+      toast((err as Error).message, true);
+    }
+  }
+  if (t.matches('[data-load-setup]')) {
+    const input = t as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // the same file can be picked again after a fix
+    if (!file) return;
+    try {
+      if (file.size > MOST_FILE_BYTES) throw new Error('That file is too big to be a Fill setup file.');
+      const text = await file.text();
+      if ((await getSetup(kv)) && !confirm('Replace the resume and answers saved here with the ones in this file?')) return;
+      const { name } = await loadSetupFile(kv, text);
+      Object.assign(wiz, { step: 1, draft: null, v: {}, file: null });
+      if (location.hash === '#/settings') await render();
+      else location.hash = '#/settings';
+      toast(`You're set up, ${name}.`);
     } catch (err) {
       toast((err as Error).message, true);
     }

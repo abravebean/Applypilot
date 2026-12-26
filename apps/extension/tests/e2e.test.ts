@@ -532,6 +532,26 @@ describe('extension, end to end', () => {
     if (process.env['SHOT']) await card.screenshot({ path: process.env['SHOT'] });
   });
 
+  it('saves her setup as a file, and loads it back after everything was deleted', async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-save-setup]')]);
+    const before = (await page.evaluate(() => chrome.storage.local.get(['setup', 'ownResume', 'remembered']))) as Record<string, unknown>;
+    const path = (await file.path())!;
+    page.once('dialog', (d) => void d.accept());
+    await page.click('[data-delete-all]');
+    await page.waitForSelector('form[data-wiz="1"]');
+    await page.setInputFiles('[data-load-setup]', { name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"else"}') });
+    await page.getByText('That file isn’t a Fill setup file').waitFor();
+    await page.setInputFiles('[data-load-setup]', { name: 'setup.json', mimeType: 'application/json', buffer: readFileSync(path) });
+    await page.waitForSelector('text=Ready to fill');
+    const after = (await page.evaluate(() => chrome.storage.local.get(['setup', 'ownResume', 'remembered']))) as Record<string, unknown>;
+    expect(after['setup']).toEqual(before['setup']);
+    expect(after['ownResume']).toEqual(before['ownResume']);
+    const said = (all: Record<string, unknown>) => Object.values(all['remembered'] as Record<string, { label: string; value: string }>).map((r) => [r.label, r.value]);
+    expect(said(after)).toEqual(said(before));
+    expect(said(after)).toHaveLength(1);
+    await shot('setup-loaded');
+  });
+
   it('says what is wrong with a file it cannot read', async () => {
     await page.click('[data-redo-setup]');
     await page.waitForSelector('form[data-wiz="1"]');
