@@ -19,6 +19,11 @@ describe('which kind?', () => {
     expect(labels(drivers, f({ q: 'driver' }))).toEqual(['Delivery Driver', 'CDL Truck Driver', 'Bus Driver']);
     expect(narrowers(drivers, f({ q: 'driver' }))[0]!.set).toEqual({ q: 'Delivery Driver' });
   });
+  it('offers a kind from exactly 3% of the jobs up, and not one job under', () => {
+    const kinds = (buses: number) => labels([...many(188, 'Driver'), ...many(6, 'Truck Driver'), ...many(buses, 'Bus Driver'), ...many(6 - buses, 'Driver')], f({ q: 'driver' }));
+    expect(kinds(6)).toEqual(['Truck Driver', 'Bus Driver']);
+    expect(kinds(5)).toEqual([]);
+  });
   it('asks nothing when the list is short, the search is one job, or a filter already says it', () => {
     expect(labels(drivers.slice(0, 50), f({ q: 'driver' }))).toEqual([]);
     expect(labels(many(200, 'Delivery Driver'), f({ q: 'delivery drivers' }))).toEqual([]);
