@@ -252,9 +252,9 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     else if (oldest && !hasDetail(j)) j.olderThan = oldest;
   }
   // A capped read (Workday and SmartRecruiters stop after a set number of pages) didn't reach every job:
-  // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them.
-  if (read.truncated) for (const old of prev?.jobs ?? []) if (!seen.has(old.id)) jobs.push(old);
-  return { company, jobs, newCount, filtered, closed: noteReposts(jobs, prev, today, Boolean(read.truncated)) };
+  // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them, unless their own page says so.
+  if (read.truncated) for (const old of prev?.jobs ?? []) if (!seen.has(old.id) && !read.gone?.has(old.id)) jobs.push(old);
+  return { company, jobs, newCount, filtered, closed: noteReposts(jobs, prev, today, read.truncated ? (read.gone ?? new Set()) : null) };
 }
 
 /** A job put up again within this many days of coming down is the same opening again. */
@@ -270,7 +270,7 @@ const repostKey = (j: Pick<IndexedJob, 'company' | 'title' | 'locations'>) => cr
  * Marks the jobs that are an earlier one put up again (same title and places, a new posting), and returns the jobs
  * that left the board lately, to compare the next reads with. A second opening next to one still listed is no repost.
  */
-function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string, truncated: boolean): ClosedJob[] {
+function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string, onlyGone: ReadonlySet<string> | null): ClosedJob[] {
   const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
   const now = new Set(jobs.map((j) => j.id));
   for (const j of jobs) {
@@ -278,8 +278,8 @@ function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string,
     if (times) j.reposted = times;
   }
   const recent = (prev?.closed ?? []).filter((c) => !now.has(c.id) && (Date.parse(today) - Date.parse(c.lastSeen)) / DAY <= REPOST_DAYS);
-  // A read that stopped early can't tell a closed job from one it didn't reach.
-  const left = truncated ? [] : [...before.values()].filter((j) => !now.has(j.id)).map((j): ClosedJob => ({ id: j.id, key: repostKey(j), lastSeen: j.lastSeen, ...(j.reposted ? { reposted: j.reposted } : {}) }));
+  // A read that stopped early can't tell a closed job from one it didn't reach: only those asked about count.
+  const left = [...before.values()].filter((j) => !now.has(j.id) && (!onlyGone || onlyGone.has(j.id))).map((j): ClosedJob => ({ id: j.id, key: repostKey(j), lastSeen: j.lastSeen, ...(j.reposted ? { reposted: j.reposted } : {}) }));
   const closed = [...left, ...recent];
   const byKey = new Map<string, ClosedJob[]>();
   for (const c of closed) byKey.set(c.key, [...(byKey.get(c.key) ?? []), c]);
@@ -501,23 +501,26 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
           const old = saved.get(jobId(key, sourceJobId));
           return old !== undefined && old.title === title.trim() && hasDetail(old);
         },
+        savedJobs: prev?.jobs ?? [],
         saved: (sourceJobId) => saved.get(jobId(key, sourceJobId)),
         allowed: async (url) => (await opts.robots.check(url)) === 'allowed',
-        later: (more) => {
-          byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more) });
+        later: (more, what) => {
+          byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more, what) });
         },
       });
       const save = async (indexed: ReturnType<typeof indexPostings>) =>
         opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
       /** More job pages of a board whose list is already read: the same postings, now with more of their text. */
-      const readMore = async (more: () => Promise<number>) => {
+      const readMore = async (more: () => Promise<number>, what?: 'closed') => {
         const got = await more();
         if (!got) return;
         await save(indexPostings(seed, read, await opts.store.readBoard(key), today));
         const c = count(seed.ats);
-        c.pagesRead = (c.pagesRead ?? 0) + got;
-        c.pagesWaiting = Math.max(0, (c.pagesWaiting ?? 0) - got);
-        byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more) });
+        if (what !== 'closed') {
+          c.pagesRead = (c.pagesRead ?? 0) + got;
+          c.pagesWaiting = Math.max(0, (c.pagesWaiting ?? 0) - got);
+        }
+        byHost.get(hostOf(seed))!.push({ seed, lastRead: today, more: () => readMore(more, what) });
       };
       const indexed = indexPostings(seed, read, prev, today);
       await save(indexed);

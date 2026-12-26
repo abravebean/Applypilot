@@ -35,6 +35,8 @@ export interface ReadContext {
   siteId?: string;
   /** True when this job's own page was read on an earlier night, so it isn't asked for again. */
   known?: (sourceJobId: string, title: string) => boolean;
+  /** The jobs an earlier read saved. */
+  savedJobs?: readonly IndexedJob[];
   /** The job as an earlier read saved it, on systems whose list says nothing but addresses. */
   saved?: (sourceJobId: string) => IndexedJob | undefined;
   /** Given by USAJOBS for reading its search API. */
@@ -43,9 +45,10 @@ export interface ReadContext {
   allowed?: (url: string) => Promise<boolean>;
   /**
    * Given a way to read more of this board's job pages when the first few didn't cover them all. It fills in the
-   * same postings, and answers how many it read: 0 when none are left or the site asked to stop.
+   * same postings, and answers how many it read: 0 when none are left or the site asked to stop. `closed` asks
+   * whether jobs that dropped off a capped list are closed, which adds no text.
    */
-  later?: (more: () => Promise<number>) => void;
+  later?: (more: () => Promise<number>, what?: 'closed') => void;
 }
 
 const employer = (seed: Seed) => ({ name: seed.name ?? seed.slug, ats: seed.ats as never, board: seed.slug });
@@ -839,10 +842,17 @@ async function paylocity(seed: Seed, context: ReadContext): Promise<BoardRead> {
 
 const ORACLE_PAGE = 200;
 const ORACLE_MAX_PAGES = 10;
+/** Saved jobs that a capped list no longer shows, asked about one by one: this many a visit, and a night. */
+const ASKED_A_VISIT = 40;
+const ASKED_A_NIGHT = 600;
 const oracleApi = (slug: string) => `https://${slug}.oraclecloud.com/hcmRestApi/resources/latest`;
 /** One page of an Oracle careers site's jobs, newest first: the same public list the site itself loads. */
 export const oracleList = (slug: string, site: string, page = 0): string =>
   `${oracleApi(slug)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,requisitionList.workLocation,requisitionList.otherWorkLocations&finder=findReqs;siteNumber=${encodeURIComponent(site)},limit=${ORACLE_PAGE},offset=${page * ORACLE_PAGE},sortBy=POSTING_DATES_DESC`;
+
+/** One job's own record. */
+const oracleDetail = (slug: string, site: string, id: string): string =>
+  `${oracleApi(slug)}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${encodeURIComponent(id)}%22,siteNumber=${encodeURIComponent(site)}`;
 
 interface OracleList {
   items?: Array<{
@@ -1038,9 +1048,36 @@ async function oracle(seed: Seed, context: ReadContext): Promise<BoardRead> {
     if (!best || (names.size > 2 && best[1] === 1)) return { postings: [] };
     company = best[0];
   }
-  const api = (p: Posting) => `${oracleApi(seed.slug)}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${encodeURIComponent(p.sourceJobId)}%22,siteNumber=${encodeURIComponent(site)}`;
+  const api = (p: Posting) => oracleDetail(seed.slug, site, p.sourceJobId);
   await readPages(seed, recent, context, api, async (url) => parseOracleJob(await http.json<OracleDetail>(url)));
-  return { company, postings: recent, ...(truncated ? { truncated } : {}) };
+  if (!truncated) return { company, postings: recent };
+
+  // Past the last page read, a job may still be open or be filled: in December 2026 over half of 143 asked about were
+  // filled, and would have stayed on the site for ten days.
+  const gone = new Set<string>();
+  const listed = new Set(postings.map((p) => p.sourceJobId));
+  const today = context.now.toISOString().slice(0, 10);
+  const idOf = (j: IndexedJob) => decodeURIComponent(j.url.split('/').at(-1)!);
+  const pageOf = (j: IndexedJob) => oracleDetail(seed.slug, decodeURIComponent(/\/sites\/([^/]+)\//.exec(j.url)?.[1] ?? site), idOf(j));
+  const missing = (context.savedJobs ?? [])
+    .filter((j) => j.lastSeen < today && !listed.has(idOf(j)) && (j.postedAt ?? j.firstSeen) >= cutoff)
+    .sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''))
+    .slice(0, ASKED_A_NIGHT);
+  const ask = async (): Promise<number> => {
+    const some = missing.splice(0, ASKED_A_VISIT);
+    for (const j of some) {
+      try {
+        if (!parseOracleJob(await http.json<OracleDetail>(pageOf(j)))) gone.add(j.id);
+      } catch {
+        // Asked to slow down, or an outage: what wasn't answered stays as it was, and the next night asks again.
+        missing.length = 0;
+        break;
+      }
+    }
+    return some.length;
+  };
+  if (missing.length && (await context.allowed?.(pageOf(missing[0]!))) !== false) context.later?.(ask, 'closed');
+  return { company, postings: recent, truncated, gone };
 }
 
 interface IsolvedList {

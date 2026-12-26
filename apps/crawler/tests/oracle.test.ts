@@ -3,7 +3,7 @@ import { typeFromField } from '@applypilot/core/discovery/job-type.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { describe, expect, it } from 'vitest';
 import { seedsFromCdx } from '../src/commoncrawl.ts';
-import { probeUrl } from '../src/crawl.ts';
+import { indexPostings, probeUrl } from '../src/crawl.ts';
 import { mergeSeeds, seedsFromText } from '../src/seeds.ts';
 import { hostOf, oracleEmployer, parseOracle, parseOracleJob, READERS } from '../src/sources/index.ts';
 import { trustedUrl } from '../src/trust.ts';
@@ -14,14 +14,17 @@ const item = (Id: string, more: object = {}) => ({ Id, Title: 'Registered Nurse'
 const list = (total: number, ...jobs: object[]) => ({ items: [{ TotalJobsCount: total, requisitionList: jobs }] });
 
 /** An Oracle host with these sites; `asked` records every request. */
-function host(sites: Record<string, { name: string; jobs: ReturnType<typeof item>[] }>, detail: object | null = { ExternalDescriptionStr: '<p>Care for patients.</p>' }) {
+function host(sites: Record<string, { name: string; jobs: ReturnType<typeof item>[] }>, about: object | null | ((id: string) => object | string | null) = { ExternalDescriptionStr: '<p>Care for patients.</p>' }) {
   const asked: string[] = [];
   const fetchImpl = (async (input: string | URL | Request) => {
     const url = decodeURIComponent(String(input));
     asked.push(url);
     const page = /\/sites\/([^/]+)$/.exec(url);
     if (page) return new Response(`<html><meta property="og:site_name" content="${sites[page[1]!]!.name}"/></html>`);
-    if (url.includes('RequisitionDetails')) return Response.json({ items: detail ? [detail] : [] });
+    if (url.includes('RequisitionDetails')) {
+      const detail = typeof about === 'function' ? about(/Id="([^"]+)"/.exec(url)![1]!) : about;
+      return typeof detail === 'string' ? new Response(detail, { status: 429 }) : Response.json({ items: detail ? [detail] : [] });
+    }
     const site = sites[/siteNumber=([^,]+)/.exec(url)![1]!];
     if (!site) return new Response('gone', { status: 404 });
     const offset = Number(/offset=(\d+)/.exec(url)![1]);
@@ -125,6 +128,35 @@ describe('oracle careers sites', () => {
     expect(h.asked.some((u) => u.includes('Id="0"'))).toBe(false);
     expect(read.postings.filter((p) => p.description).map((p) => p.sourceJobId)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
     expect(h.asked.filter((u) => u.endsWith('/sites/CX_1'))).toEqual([]);
+  });
+
+  it('asks about each job that dropped off a capped list, and lets go of the closed ones', async () => {
+    const jobs = Array.from({ length: 2100 }, (_, i) => item(String(i)));
+    const h = host({ CX_1: { name: 'Acme', jobs } }, (id) => (id === '9001' ? null : { ExternalDescriptionStr: 'Open' }));
+    const seed = { ats: 'oracle' as const, slug: SLUG, sites: ['CX_1'] };
+    const ids = ['5', '9001', '9002', '9003'];
+    const saved = parseOracle(list(4, ...ids.map((id) => item(id, id === '9003' ? { PostedDate: '2026-08-01' } : id === '9001' ? { Title: 'Pharmacist' } : {}))), SLUG, 'CX_1');
+    const prev = indexPostings(seed, { company: 'Acme', postings: saved.postings }, null, '2026-12-22');
+    const later: Array<[() => Promise<number>, string | undefined]> = [];
+    const read = await h.read({ savedJobs: prev.jobs, known: () => true, later: (more: () => Promise<number>, what?: string) => later.push([more, what]) });
+    expect([read.truncated, later.map(([, what]) => what)]).toEqual([true, ['closed']]);
+    const state = { key: `oracle:${SLUG}`, seed, company: 'Acme', lastRead: '2026-12-22', since: '2026-12-20', lastError: null, jobs: prev.jobs };
+    const left = () => { const r = indexPostings(seed, read, state, '2026-12-23'); return [r.jobs.map((j) => j.url.split('/').at(-1)!).filter((id) => Number(id) > 9000), r.closed.length]; };
+    expect(left()).toEqual([['9001', '9002', '9003'], 0]);
+    // The one still on the list and the one too old to show aren't asked about.
+    expect(await later[0]![0]()).toBe(2);
+    expect(await later[0]![0]()).toBe(0);
+    expect(left()).toEqual([['9002', '9003'], 1]);
+  });
+
+  it('a host that asks to slow down closes nothing', async () => {
+    const jobs = Array.from({ length: 2100 }, (_, i) => item(String(i)));
+    const h = host({ CX_1: { name: 'Acme', jobs } }, () => 'slow down');
+    const prev = indexPostings({ ats: 'oracle', slug: SLUG }, { company: 'Acme', postings: parseOracle(list(1, item('9001')), SLUG, 'CX_1').postings }, null, '2026-12-22');
+    let ask: () => Promise<number> = async () => -1;
+    const read = await h.read({ savedJobs: prev.jobs, known: () => true, later: (more: () => Promise<number>) => { ask = more; } });
+    await ask();
+    expect([read.gone!.size, await ask()]).toEqual([0, 0]);
   });
 
   it('a site that is gone doesn’t hide the others; a known employer isn’t looked up again; a closed job keeps its list facts', async () => {
