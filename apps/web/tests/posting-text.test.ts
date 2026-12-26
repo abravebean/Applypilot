@@ -78,3 +78,8 @@ describe('what a job page shows of a posting', () => {
     expect(postingHtml(long).length).toBeLessThan(1450);
   });
 });
+
+it('shows how an endless sentence starts when nothing else says what the job is', () => {
+  const endless = `Assists management with the supervision of associates ${'by assigning duties and communicating goals and feedback '.repeat(80)}`.trim();
+  expect(postingHtml(`Job type: full time\nWhat you'll do\n${endless}`)).toMatch(/<h3>What you&#39;ll do<\/h3><p>Assists management with the supervision of associates by .{400,} …<\/p>$/);
+});

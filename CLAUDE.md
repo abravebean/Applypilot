@@ -108,7 +108,7 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - 85 school jobs showed the pay of people who already work there: it was the first range in the text. Read who a number is for, not only that it is one. (#402)
 - 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
-- 3,800 jobs said "2+ years asked" where the posting only wished for them: "preferred" stood at the sentence's end or in the heading above. Read the whole sentence, and its heading. (#395)
+- 3,800 jobs said "2+ years asked" where the posting only wished for them: "preferred" stood at the sentence's end or in the heading above. Read the whole sentence and its heading, and know that some texts have no full stop at all. (#410)
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
 - The runner called two kinds of failed sends sent: refused as spam, and pressed while the form was still saving. Know what a site does around the click. (#376)
 - "Are you ineligible to work here?" and "Is anything preventing you from working on site?" got a Yes. Try each rule on its question turned around or asked as a problem. (#385)

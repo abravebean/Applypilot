@@ -372,6 +372,12 @@ const WISHED_AT_END = /^(?![^.\n;]*\b(?:required|must|including|additional|degre
 /** "One year of experience in health care, spa or customer service is preferred": one wish, though it lists kinds of work. "…in sales, a degree is preferred" isn't. */
 const LISTED_WISH =
   /^[^.\n;,]*?\bexperience (?:in|with|as|of|within)\b(?=[^.\n;]*,)(?=[^.\n;]*\b(?:or|and)\b[^.\n;,]* (?:is|are)\b)(?:(?!\b(?:an?|the|required|must|minimum|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|bilingual|knowledge|familiar\w*|experience|ability|is|are)\b)[^.\n;]){3,120}\b(?:is|are) (?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b/i;
+/**
+ * "One year of customer service, sales and/or apartment leasing is preferred but not required", "1–2 years of experience in home care,
+ * hospice, or healthcare (preferred)": the sentence closes with the wish, and names nothing else it could be about.
+ */
+const WISHED_IN_THE_END =
+  /^(?![^.\n;]*\b(?:degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|CPA|MBA|PMP|bilingual|additional|plus)\b)(?:(?!\b(?:required|must)\b|, (?!or )\w+ industry (?:exposure |experience )?preferred)[^.\n;(]){3,200}?(?:\bpreferred,? but (?:is )?not (?:required|necessary|mandatory)\b|\bor [^,.;\n(]{2,60}\((?:strongly |highly )?(?:preferred|desired)\)\s*\.?\s*(?:\n|$))/i;
 const ONLY_PREFERRED = /\b(preferred|preferable|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
 
 /** A line without its bullet, spaces and marks, to find it again. */
@@ -407,7 +413,7 @@ export function extractYearsRequired(text: string): number | null {
         const after = /^[^.\n;,]*/.exec(rest)![0];
         // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
         if (ONLY_PREFERRED.test(before) || /\bprefers?\b/i.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before) || MONTHS_TO.test(before)) continue;
-        if (WISHED_LATER.test(part.slice(m.index, m.index + 230)) || WISHED_AT_END.test(part.slice(m.index, m.index + 230)) || LISTED_WISH.test(part.slice(m.index, m.index + 230))) continue;
+        if (WISHED_LATER.test(part.slice(m.index, m.index + 230)) || WISHED_AT_END.test(part.slice(m.index, m.index + 230)) || LISTED_WISH.test(part.slice(m.index, m.index + 230)) || WISHED_IN_THE_END.test(part.slice(m.index, m.index + 280))) continue;
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;

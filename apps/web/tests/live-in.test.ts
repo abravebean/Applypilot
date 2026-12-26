@@ -128,7 +128,7 @@ describe('a job that takes people abroad only, though the board says just "Remot
     'Work Setup: Remote – Philippines',
     '20four7VA is seeking offshore independent contractors to deliver',
     '- Location: LATAM or South Africa',
-    '🚨 Location: Remote — South Africa'])('%s', (text) => expect(hiresOnlyAbroad(text)).toBe(true));
+    'Location: Open to freelancers based outside the U.S.', 'We are only hiring contractors located outside of the United States.', '🚨 Location: Remote — South Africa'])('%s', (text) => expect(hiresOnlyAbroad(text)).toBe(true));
   it.each(['For candidates based in Brazil/Argentina, the estimated total compensation',
     'We have a strong preference for candidates based in Africa',
     'We are open to candidates based in Europe or in the Eastern time zone.',
@@ -148,7 +148,7 @@ describe('a job that takes people abroad only, though the board says just "Remot
     'Location: Kansas City',
     'Location: 200 Peru Ave, Peru, IL',
     'Location: Peru, Indiana',
-    'Location: Melbourne, FL'])('not: %s', (text) => expect(hiresOnlyAbroad(text)).toBe(false));
+    'We cannot hire people based outside the U.S.', '- Remote: open to strong candidates based outside the United States. $72,000 to $96,000 a year', 'If you are located outside the US, a visa is needed.', 'The role is also open to candidates based outside the US.', 'Location: Melbourne, FL'])('not: %s', (text) => expect(hiresOnlyAbroad(text)).toBe(false));
 });
 
 describe('on the site', () => {

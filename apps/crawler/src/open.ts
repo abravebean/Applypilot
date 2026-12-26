@@ -15,6 +15,8 @@ const TAKEN_TITLE =
 /** "Principal Mechanical Engineer-PIPELINE", "Vice President, (Financial Services) PIPELINE", "Pipeline Future - Senior Manager": the employer's own mark on a posting it keeps for later. A "Pipeline Technician" works on one. */
 const PIPELINE_TITLE = /(?<=\p{Ll}[\p{Ll})]\s?[-–—]?\s?)PIPELINE\)?\s*$|^[Pp]ipeline [Ff]uture\b/u;
 
+/** "Security Officer - TEMPLATE", "TEMPLATE Full-Time Parts Driver": what an employer copies its postings from, put online by mistake. */
+const TEMPLATE_TITLE = /^\W*template\b(?!\s+(?:design|develop|maker|making|special|coordinat|engineer|manage|analy|technic|editor|writer))|[a-z)]\W+template\W*$/i;
 /** "Account Manager (Future Opportunities)", "Data Center Manager - Future Opportunities", "Account Manager (Talent Pool Advert)": a mark after the job's name. */
 const POOL_MARK = /[-–—(|:]\s*(?:future (?:opportunit\w+|openings?|needs?|hir\w+|roles?|positions?)|talent pool(?: advert\w*)?)\W*$/i;
 
@@ -152,7 +154,7 @@ const NO_JOB_FIRST = /^\W*(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
-  if (TAKEN_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title)) return true;
+  if (TAKEN_TITLE.test(title) || TEMPLATE_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title)) return true;
   const text = plainOf(description);
   if (ON_A_LIST.test(text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
   if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up

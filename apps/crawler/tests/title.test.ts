@@ -298,6 +298,14 @@ describe('tidy job titles', () => {
   ])('leaves no half of a bracket or a code: %s', (t, to) => expect(tidyTitle(t)).toBe(to));
 });
 
+describe('what a title says about the posting', () => {
+  it.each([
+    ['Dental Assistant I-Trainee: Open Until Filled', 'Dental Assistant I-Trainee'], ['Social Worker (Open Until Filled)', 'Social Worker'], ['Inter City Bus Driver - Open Until Filled', 'Inter City Bus Driver'],
+    ['Facilities Manager - Jefferson (Repost)', 'Facilities Manager - Jefferson'], ['Academic Advisor (TRIO) - Reposted', 'Academic Advisor (TRIO)'], ['Barista - CafÃ©', 'Barista - Café'],
+    ['Order Filled Specialist', 'Order Filled Specialist'],
+  ])('%s is %s', (raw, title) => expect(tidyTitle(raw)).toBe(title));
+});
+
 describe('the year a posting was written, left in its title', () => {
   it.each([
     ['Bus Driver 2026', 'Bus Driver'],

@@ -548,3 +548,8 @@ describe('the line that says where the work is done', () => {
   ] as const)('Location: %s is %s', (line, want) => expect(settleWorkplace('Analyst', `About us\n\nLocation: ${line}\nWhat you will do`, 'onsite')).toBe(want));
   it('a service technician stays on-site', () => expect(settleWorkplace('Field Service Technician', 'Location: Dover, DE (Hybrid)', 'onsite')).toBe('onsite'));
 });
+
+describe('an employer’s blank template, put online by mistake', () => {
+  it.each(['Security Officer - TEMPLATE', 'TEMPLATE Full-Time Parts Driver', 'Service Coordinator Template', 'Sales Supervisor, Full Time - Template'])('%s is no job', (title) => expect(saysNotOpen(title, 'We are hiring.')).toBe(true));
+  it.each(['Process & Template Specialist - Onsite', 'Template Designer', 'Temple Security Officer'])('%s is one', (title) => expect(saysNotOpen(title, 'We are hiring.')).toBe(false));
+});
