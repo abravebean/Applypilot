@@ -21,6 +21,13 @@ const HEADINGS: Array<[RegExp, SectionKind]> = [
   [/^(publications?|presentations?|patents?|awards?( (and|&) (honou?rs|achievements|recognition))?|honou?rs( (and|&) awards)?|achievements|languages?|references?|interests|hobbies( (and|&) interests)?|volunteer(ing)?( (experience|work))?|community( involvement| service)?|activities|leadership( (and|&) activities)?|extracurricular activities|affiliations|memberships?|professional (affiliations|memberships)|grants|fellowships?|conferences|teaching|additional (information|details)|other|highlights( of qualifications)?|(core |key )?qualifications|key achievements|training)$/, 'other'],
   // Clubs, activities and the like: each is a section of its own, never part of the one above it.
   [/^((student |campus |professional )?(clubs?|organizations?|involvement)( (and|&) (organizations|activities|clubs|leadership|involvement|societies))?|extra[- ]?curriculars?( activities)?|(relevant )?coursework|leadership( experience| roles)?( (and|&) (activities|involvement|service|volunteering))?|activities( (and|&) (honou?rs|interests|leadership|clubs|organizations|involvement|awards))?|honou?rs( (and|&) (activities|achievements))?|awards( (and|&) (activities|achievements))?|volunteer (experience (and|&) )?(leadership|activities|service)|(community|military|public) (engagement|outreach|service)|sports|athletics|interests( (and|&) activities)?|continuing education)$/, 'other'],
+  // Other words for the same, used more outside the US and on forms.
+  [/^((job|employment|professional) objective|(career |professional |job )?(objectives|goals?)|biography|professional snapshot)$/, 'summary'],
+  [/^((work(ing)?|professional|job|employment) experiences|experiences|(employment|work|job|career) (record|details|background)|places i('ve| have) worked|(recent|current) employment|professional career|career progression)$/, 'experience'],
+  [/^(academics|academic (details|qualification|record)|education(al)? (qualifications?|history|details|record)|schools attended|(school|college) education)$/, 'education'],
+  [/^((technical |key |core |it )?skill ?sets?|tech(nology)? stack|skills ?\/ ?abilities|abilities)$/, 'skills'],
+  [/^((professional )?trainings|professional training)$/, 'certifications'],
+  [/^declaration$/, 'other'],
   // In Spanish.
   [/^(resumen( profesional| laboral)?|perfil( profesional| laboral)?|objetivo( profesional| laboral)?|(sobre|acerca de) m[ií])$/, 'summary'],
   [/^((habilidades|destrezas|aptitudes|competencias|conocimientos)( (y|e) (habilidades|destrezas|aptitudes|competencias|conocimientos))?( t[eé]cnicas| laborales| personales)?)$/, 'skills'],
@@ -80,6 +87,35 @@ export function headingOf(line: Pick<ResumeLine, 'text'>): SectionKind | null {
   // "knife skills" in a list is one of the skills, not a section.
   if (/^[a-z]/.test(line.text)) return null;
   return LOOSE.find(([re]) => re.test(t))?.[1] ?? null;
+}
+
+const MARKS_BEFORE = /^[^\p{L}\p{N}\s]+\s*(?=\p{L})/u;
+const MARKS_AFTER = /(?<=[\p{L})])\s*[^\p{L}\p{N}\s).:]+$/u;
+/**
+ * "~ Experience ~", "[ Skills ]", "❖ Education": the words alone, so they start a section. With a mark on one side only,
+ * it could be a point of a list ("• Education"), so the resume must mark at least two of its headings that way, its work or
+ * school among them, and have no plain heading for its jobs.
+ */
+export function withoutMarks(lines: ResumeLine[]): ResumeLine[] {
+  const read = lines.map((l) => {
+    const before = l.text.match(MARKS_BEFORE)?.[0].trim();
+    if (!before || l.text.length > 60) return null;
+    const words = l.text.replace(MARKS_BEFORE, '').replace(MARKS_AFTER, '').trim();
+    const kind = headingOf({ text: words });
+    return kind && { words, kind, before, both: MARKS_AFTER.test(l.text) };
+  });
+  if (!read.some(Boolean)) return lines;
+  const named = lines.some((l, i) => !read[i] && headingOf(l) === 'experience' && !/^\p{Ll}/u.test(l.text));
+  const marked = (before: string) => {
+    const kinds = new Set(read.flatMap((r) => (r && !r.both && r.before === before ? [r.kind] : [])));
+    return !named && kinds.size > 1 && (kinds.has('experience') || kinds.has('education'));
+  };
+  return lines.map((l, i) => {
+    const r = read[i];
+    if (!r || !(r.both || marked(r.before))) return l;
+    const { cells: _, ...rest } = l;
+    return { ...rest, text: r.words };
+  });
 }
 
 export const isContactHeading = (text: string) => /^(?:contact(?: (?:me|info|information|details))?|personal (?:info|information|details)|get in touch)$/.test(wordsOf(text));

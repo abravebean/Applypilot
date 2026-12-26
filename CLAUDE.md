@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- "❖ Experience", "~ Skills ~" and "Client: Northwind Bank" lost a resume's jobs and school: tests used one tidy layout. Run one made-up resume through every way its headings and jobs can be written. (#440)
 - High school grads and "University of Nevada, Reno" got every school box left empty: the reader knew only college lines. Test with the people a job list is really for. (#438)
 - "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
 - A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#430)
@@ -116,4 +117,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - "Functional, API and performance testing" named only the last, and both products called a Public Trust check a clearance. Compare their readers, and read lines where they agree. (#422)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
 - 400 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)
-- 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)

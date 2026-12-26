@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'More resume styles read right', text: 'Headings with marks around them, dates like “15 March 2021 – Till date” and jobs listed by client now land in place.', link: 'resume/' },
       { title: 'High school and GED on forms', text: 'Fill now answers school and degree questions when a high school diploma or a GED is your highest education.', link: 'extension/' },
       { title: 'Your name, read right', text: 'Middle initials, pronouns and letters after your name no longer end up in the last name box.', link: 'resume/' },
       { title: 'Links on your resume work', text: '“LinkedIn” and “Portfolio” links on your resume are now read, and the resume you download has links to click.', link: 'resume/' },

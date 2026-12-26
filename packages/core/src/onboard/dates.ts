@@ -1,6 +1,6 @@
 /**
  * Dates as resumes write them: "Jun 2021 – Present", "06/2019 to 08/2021", "2018-05 – 2019-06", "05/14/2020 - 02/20/2021",
- * "Summer 2022", "Since 2019", or one date alone. Nothing is made up: a year with no month stays a year, and a date the
+ * "15 March 2019 – Till date", "Mar-2019", "Jan-19 – Mar-21", "Summer 2022", "Since 2019", or one date alone. Nothing is made up: a year with no month stays a year, and a date the
  * months can't hold (a season, one date for a whole job) keeps the resume's own words in `words`.
  */
 const MONTHS: Record<string, string> = {
@@ -8,18 +8,18 @@ const MONTHS: Record<string, string> = {
   // Spanish, where it differs.
   ene: '01', abr: '04', ago: '08', set: '09', dic: '12',
 };
-const MONTH_WORD = '(?:january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|setiembre|octubre|noviembre|diciembre|(?:ene|abr|ago|dic|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\\b\\.?)';
+const MONTH_WORD = '(?:january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|setiembre|octubre|noviembre|diciembre|(?:ene|abr|ago|dic|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)(?![a-z])\\.?)';
 const SEASON = '(?:spring|summer|fall|autumn|winter)';
 const YEAR = '(?:19|20)\\d{2}';
 const DATE_CORE =
-  `${SEASON}\\s+${YEAR}|${MONTH_WORD}(?:\\s+\\d{1,2},|\\s+del?)?[\\s,]+${YEAR}|\\d{1,2}/\\d{1,2}/${YEAR}|${YEAR}[-./](?:0[1-9]|1[0-2])(?![\\d/])|(?:0?[1-9]|1[0-2])[/.]${YEAR}|(?<!\\d-)(?:0?[1-9]|1[0-2])-${YEAR}|${YEAR}`;
+  `${SEASON}\\s+${YEAR}|(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?)?${MONTH_WORD}(?:\\s+\\d{1,2}(?:st|nd|rd|th)?,?(?=\\s)|\\s+del?)?(?:[\\s,]*|\\s?[-/]\\s?)${YEAR}|\\d{1,2}/\\d{1,2}/${YEAR}|${YEAR}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])(?!\\d)|${YEAR}[-./](?:0[1-9]|1[0-2])(?![\\d/])|(?:0?[1-9]|1[0-2])[/.]${YEAR}|(?<!\\d-)(?:0?[1-9]|1[0-2])-${YEAR}|${YEAR}`;
 /** One date, as a piece of a larger pattern. */
 export const DATE = `(?<![\\d/.\\w-])(?:${DATE_CORE})(?!\\d)`;
 // Short years ("06/19 - 08/21", "May '19") count only as part of a range, where they can't be a day of the month or a version.
-const SHORT_DATE = `(?:${MONTH_WORD}\\s*['’]\\d{2}|(?:0?[1-9]|1[0-2])/\\d{2}(?!\\d))`;
-const NOW = '(?:to date|date|present|currently|current|now|today|ongoing|presente|actualidad|la actualidad|la fecha|actualmente|actual|hoy)';
+const SHORT_DATE = `(?:${MONTH_WORD}(?:\\s*['’]|-)\\d{2}(?!\\d)|(?:0?[1-9]|1[0-2])/\\d{2}(?!\\d))`;
+const NOW = '(?:to date|date|present day|present time|present|pres(?!\\w)\\.?|currently|current|now|today|ongoing|presente|actualidad|la actualidad|la fecha|actualmente|actual|hoy)';
 // "2018-05-2019" never happens; "2018-2019" does, so the second date of a range may follow a dash directly.
-const RANGE = new RegExp(`(?<![\\d/])(${DATE_CORE}|${SHORT_DATE})\\s*(?:–|—|-|‐|−|to|until|through|thru|till|hasta|al?(?= ))\\s*(?:until |hasta )?((?:${DATE_CORE}|${SHORT_DATE})(?!\\d)|${NOW}\\b)`, 'i');
+const RANGE = new RegExp(`(?<![\\d/])(${DATE_CORE}|${SHORT_DATE})\\s*(?:–|—|-|‐|−|to|until|through|thru|till|hasta|al?(?= ))\\s*(?:until |till |hasta )?((?:${DATE_CORE}|${SHORT_DATE})(?!\\d)|${NOW}(?!\\w))`, 'i');
 // "Jan. - May 2020": both months are in the one year given.
 const ONE_YEAR = new RegExp(`(?<![\\w/])(${MONTH_WORD})\\s*(?:–|—|-|to|through)\\s*(${MONTH_WORD})[\\s,]+(${YEAR})\\b`, 'i');
 // "Summers 2017-2019": that season, each year.
@@ -50,10 +50,10 @@ export function toYearMonth(s: string): string {
   const t = s
     .trim()
     .toLowerCase()
-    .replace(/^([a-z]+\.?\s*|\d{1,2}\/)['’]?(\d{2})$/, (_, month: string, yy: string) => `${month.trim().replace(/([a-z.])$/, '$1 ')}${2000 + Number(yy) > new Date().getFullYear() + 5 ? 19 : 20}${yy}`);
-  if (/^(present|current|currently|now|today|ongoing|date|to date|presente|(?:la )?actualidad|la fecha|actualmente|actual|hoy)$/.test(t)) return 'present';
+    .replace(/^([a-z]+\.?\s*|\d{1,2}\/)['’-]?(\d{2})$/, (_, month: string, yy: string) => `${month.trim().replace(/([a-z.])$/, '$1 ')}${2000 + Number(yy) > new Date().getFullYear() + 5 ? 19 : 20}${yy}`);
+  if (/^(present(?: day| time)?|pres\.?|current|currently|now|today|ongoing|date|to date|presente|(?:la )?actualidad|la fecha|actualmente|actual|hoy)$/.test(t)) return 'present';
   const month = (n: string, year: string) => (Number(n) >= 1 && Number(n) <= 12 ? `${year}-${n.padStart(2, '0')}` : null);
-  let m = t.match(/^([a-z]+)\.?(?:\s+\d{1,2},|\s+del?)?[\s,]+(\d{4})$/);
+  let m = t.match(/^(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?)?([a-z]+)\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?,?(?=\s)|\s+del?)?[\s,/-]*(\d{4})$/);
   if (m) {
     const word = MONTHS[m[1]!.slice(0, 3)];
     return word ? `${m[2]}-${word}` : m[2]!;
@@ -62,7 +62,7 @@ export function toYearMonth(s: string): string {
   if (m) return month(m[1]!, m[2]!) ?? t;
   m = t.match(/^(\d{1,2})\/\d{1,2}\/(\d{4})$/);
   if (m) return month(m[1]!, m[2]!) ?? m[2]!;
-  m = t.match(/^(\d{4})[-./](\d{1,2})$/);
+  m = t.match(/^(\d{4})[-./](\d{1,2})(?:-\d{2})?$/);
   if (m) return month(m[2]!, m[1]!) ?? t;
   return t;
 }
