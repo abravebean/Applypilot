@@ -437,7 +437,7 @@ export const NAMED_BY_TEXT: Record<string, string> = {
   // Both boards are called "Parishes", which made one employer of two dioceses
   '828d7dbc-b928-4e1c-85c9-856f7cc250d0': 'San Diego Catholic Parishes',
   'fd92ee03-6077-4276-b2b0-552511ae0b8b': 'Diocese of Orlando Parishes',
-  // Named for the firm behind it, while its postings and its door say another name (PR 385)
+  // Named for the firm behind it, while its postings and its door say another name (PR 387)
   'fc1babff-2a99-48ea-9a5e-814f5dd0c069': 'Al Copeland Investments',
   'd5d1b631-c00a-4d93-ab49-3d1a28666c4b': 'Big Brand Tire & Service',
   '1fe1d017-a261-4adc-8c14-be6f6c983cce': 'YMCA of South Hampton Roads',

@@ -1,4 +1,4 @@
-# 385: both ends of a pay range, and names people know
+# 387: both ends of a pay range, and names people know
 
 - **A lone number was checked against the text beside it**, on all 380,000 jobs: 46,826 show one number, 8,525 of those have another amount within 60 letters. Most are right as they are (a raise after a year, a second shift, hours). The rest were ranges written in ways the reader did not know; `packages/core/tests/pay-both-ends.test.ts` holds one line of each.
 - **What stays one number**: a base and its on-target earnings, pay after a year, weekday and weekend rates, two licenses. Two amounts joined by "and" are a range only after "between", "ranges from" or "range is".
