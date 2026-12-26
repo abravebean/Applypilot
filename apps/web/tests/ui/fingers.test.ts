@@ -39,7 +39,7 @@ describe('with a finger', () => {
       expect(await overflowsX(page), path).toBe(false);
     };
     await check('matches');
-    for (const path of ['/?q=nurse', '/companies/', '/company/?name=Acme%20Software', '/resume/', '/saved/', '/answers/', '/phone/', '/app/', '/jobs/', '/feedback/', '/questions/', '/whats-new/', '/why/', '/extension/', '/lab/', '/jobs/remote/', '/es/']) {
+    for (const path of ['/?q=nurse', '/companies/', '/company/?name=Acme%20Software', '/resume/', '/saved/', '/answers/', '/phone/', '/app/', '/jobs/', '/feedback/', '/questions/', '/whats-new/', '/why/', '/extension/', '/claude/', '/lab/', '/jobs/remote/', '/es/']) {
       await page.goto(base() + path);
       if (path.startsWith('/?')) await listReady(page);
       if (path === '/resume/') await page.waitForSelector('#resume-root > *');

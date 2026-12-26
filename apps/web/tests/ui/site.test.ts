@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const PAGES = ['/', '/job/?id=JOB', '/companies/', '/company/?name=Acme%20Software', '/resume/', '/saved/', '/answers/', '/lab/', '/about/', '/questions/', '/whats-new/', '/why/', '/extension/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/browse/', '/es/', '/no-such-page/'];
+const PAGES = ['/', '/job/?id=JOB', '/companies/', '/company/?name=Acme%20Software', '/resume/', '/saved/', '/answers/', '/lab/', '/about/', '/questions/', '/whats-new/', '/why/', '/extension/', '/claude/', '/feedback/', '/privacy/', '/terms/', '/bot/', '/browse/', '/es/', '/no-such-page/'];
 const SCREENS = process.env.UI_SCREENS;
 
 async function firstJobId(): Promise<string> {

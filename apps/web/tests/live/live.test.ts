@@ -6,6 +6,8 @@ import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { a11y, addResume, base, launch, listReady, open } from '../ui/browser.ts';
 import { fromPack, packOf } from '../../src/shared.ts';
+import { JobSource } from '../../src/mcp/jobs.ts';
+import { readJob, search } from '../../src/mcp/server.ts';
 
 if (!process.env.LIVE_URL) throw new Error('Set LIVE_URL to the site to check, e.g. https://applypilot.kevinvtran.dev');
 
@@ -38,6 +40,18 @@ describe('live site', () => {
     expect(new URL(page.url()).searchParams.get('sort')).toBe('pay');
     await clean();
   });
+
+  it('the add-on for Claude can be downloaded, finds jobs in the real list and reads one', async () => {
+    const file = Buffer.from(await (await fetch(`${base()}/applypilot.mcpb`)).arrayBuffer());
+    expect(file.subarray(0, 4).toString('latin1')).toBe('PK\x03\x04');
+    const source = new JobSource(`${base()}/`);
+    const found = (await search({ query: 'registered nurse', location: 'Dallas, TX', limit: 5 }, source)).content[0]!.text;
+    console.log(found.slice(0, 900));
+    const ids = [...found.matchAll(/^ {3}id (\S+)/gm)].map((m) => m[1]!);
+    expect(ids).toHaveLength(5);
+    const read = await Promise.all(ids.map(async (id) => (await readJob(id, source)).content[0]!.text));
+    expect(read.some((t) => t.includes('Apply on the company\'s site: https://'))).toBe(true);
+  }, 120_000);
 
   it('a job page loads with its facts and an https link to the employer', async () => {
     const { page, clean } = await open(browser, '/?q=analyst');

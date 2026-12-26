@@ -12,9 +12,12 @@
   "dependencies": {
     "@applypilot/core": "*",
     "@applypilot/crawler": "*",
-    "pako": "^1.0.11"
+    "@modelcontextprotocol/server": "^2.6.0",
+    "pako": "^1.0.11",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/pako": "^1.0.7",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
