@@ -18,6 +18,7 @@ describe('a posting reads as text', () => {
     ['blanks nobody filled in', 'Type: Full-time\nSchedule: [Insert hours]\nPay: $24 an hour', 'Type: Full-time\n\nPay: $24 an hour'],
     ['markdown', '## The job\n**ACTIVE CLEARANCE REQUIRED** We build.\n***Bonus***', 'The job\nACTIVE CLEARANCE REQUIRED We build.\nBonus'],
     ['arrows around a banner', '>>>>> Best in town <<<<< Come see.', 'Best in town Come see.'],
+    ['a heading stuck to a sentence', 'Performs other duties as assigned.Responsibilities\n- Assesses the patient', 'Performs other duties as assigned.\nResponsibilities\n- Assesses the patient'],
     ['sentences run together', 'You earn monthly bonuses.Factors which may change it.', 'You earn monthly bonuses. Factors which may change it.'],
     ['bullets on lines of their own', 'Duties:\n-\nLead audits\n- \n\n$5 for gas\n-\n- Plan', 'Duties:\n- Lead audits\n- $5 for gas\n-\n- Plan'],
     ['an address said twice', 'See acme.com http://acme.com. Or acme.com https://www.acme.com/jobs today', 'See acme.com. Or acme.com https://www.acme.com/jobs today'],

@@ -26,6 +26,8 @@ function reread(s: string): string {
 
 /** "monthly bonuses.Factors which may": two sentences run together. Never an address or a name ("node.Js"). */
 const STUCK = /([.!?])(?=(?!(?:Js|Net|Io|Com|Org|Ai|Co)\b)[A-Z][a-z]*(?:[’'][a-z]+)?,? [A-Za-z])(?<=(?:^|[\s(])[a-z]{3,}\)?.)/gm;
+/** "Performs other duties as assigned.Responsibilities": the next heading, stuck to the end of a sentence. */
+const HEADING_STUCK = /(?<=[a-z]{3}[.!?])(?=(?:(?:Job|Key|Essential|Minimum|Preferred|Required|Basic|Additional) )?(?:Responsibilities|Qualifications|Requirements|Duties|Skills|Education|Experience|Benefits)[ \t]*:?[ \t]*$)/gm;
 /** "Preferred Qualifications:Certifications in", "The Drexel Way:We don't": a label run into what it says. Names stay ("Generate:Biomedicines"). */
 const LABEL_STUCK = /:(?=([A-Z][a-z]*)[a-z ,’'])/g;
 const LABELS = /^(?:qualifications?|requirements?|responsibilities|duties|skills|knowledge|education|experience|combination|benefits|supervisor|department|location|schedule|hours|salary|leadership|preferences|time|areas|include|includes|following)$/i;
@@ -117,7 +119,7 @@ export function readable(text: string): string {
   if (s.includes('**')) s = s.replace(/\*{2,}/g, '');
   if (/^#{1,5} /m.test(s)) s = s.replace(/^#{1,5} +/gm, '');
   if (/[<>=~]{3}/.test(s)) s = s.replace(/[<>=~]{3,}/g, ' ');
-  s = s.replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
+  s = s.replace(HEADING_STUCK, '\n').replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
   // "page turns.- Assist with"
   if (s.includes('.- ')) s = s.replace(/(?<=[a-z]{3}\.)- (?=[A-Z][a-z])/g, '\n- ');
   if (/: ?(?:null|undefined|NaN)[ \t]*$/m.test(s)) s = s.replace(/^[^\n]{0,80}: ?(?:null|undefined|NaN)[ \t]*$/gm, '');

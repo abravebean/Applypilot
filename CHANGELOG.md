@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Not hybrid means on-site**: a job whose employer's board says hybrid, and whose text says "All work is on-site. This is not a hybrid or remote position", now shows as on-site.
+- **Front desks at clinics**: a front desk job at a doctor's, dentist's or surgery center was listed under hotels and restaurants. It is now under Healthcare.
+- **Years of driving are not years of work**: "driver's license, at least 5 years of driving experience" in a posting that needs no experience no longer shows "5+ years asked".
 - **Company logos again**: the step that looks for new companies' logos ran out of memory, and before that Greenhouse turned it away after each crawl. It now runs first, with little memory.
 - **On-site jobs near you**: more than 600 hospital, school, plant and hotel jobs showed only "United States", so nobody found them near home. They now show the town of the building the employer filed them under. A title like "Field Service - Denton, Texas" counts too.
 - **No press while a form is saving**: some application forms save each answer as it is typed and ignore Submit until that is done, so the form runner noted jobs as sent that weren't. It now waits, then presses once.
