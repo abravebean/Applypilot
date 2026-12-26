@@ -74,6 +74,12 @@ export function linkedinRecruitersUrl(company: string): string {
   return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: `${name} recruiter` })}` : '';
 }
 
+/** The same search for one job title there, such as the manager the posting says the job reports to. */
+export function linkedinJobTitleUrl(company: string, title: string): string {
+  const name = company.replace(/\s+/g, ' ').trim();
+  return name ? `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords: `${name} ${title}` })}` : '';
+}
+
 /** Everyone gets these; they don't depend on the posting. */
 export function standardQuestions(company: string): string[] {
   return ['Tell me about yourself.', `Why do you want to work at ${company}?`, 'What is a strength you would bring, and something you are working to get better at?'];

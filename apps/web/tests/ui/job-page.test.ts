@@ -146,6 +146,20 @@ describe('job page', () => {
     expect(await page.locator('.facts').textContent()).toContain('The posting says they don’t hire in California or New York.');
     await clean();
   });
+  it('links to the person the posting says the job reports to, for the recruiter message only', async () => {
+    const { page, clean } = await open(browser, '/?q=teacher');
+    await listReady(page);
+    await changeJobs(page, () => ({ description: 'Teach math.\nThis position reports to the Director of Curriculum and works with families.' }));
+    await page.locator('.row-link').first().click();
+    await page.waitForSelector('.job-actions');
+    await page.click('#refer summary');
+    const boss = page.locator('#refer a', { hasText: 'Or the person this job reports to: Director of Curriculum' });
+    expect(await boss.getAttribute('href')).toMatch(/keywords=.+Director\+of\+Curriculum$/);
+    await page.click('[data-reader="friend"]');
+    expect(await boss.isVisible()).toBe(false);
+    await clean();
+  });
+
   it('says what to check first, in the posting’s own terms, and never calls a job a scam', async () => {
     const { page, clean } = await open(browser, '/?q=teacher');
     await listReady(page);
