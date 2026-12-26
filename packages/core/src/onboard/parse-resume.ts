@@ -964,7 +964,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   });
   const all = lines.map((l) => l.text).join('\n');
   const email = all.match(EMAIL)?.[0] ?? '';
-  const phone = (all.match(PHONE_ABROAD) ?? all.match(PHONE))?.[0]?.trim() ?? '';
+  const phone = (all.match(PHONE_ABROAD) ?? all.match(PHONE))?.[0]?.trim().replace(/(\d) ?[‐-–\/-] ?(?=\d)/g, '$1-') ?? ''; // a form's box takes a plain hyphen, not a dash or a slash
   const { head, runs, above } = sectionsOf(nameFirst(lines));
   const layout: NonNullable<MasterResume['sections']> = [];
 

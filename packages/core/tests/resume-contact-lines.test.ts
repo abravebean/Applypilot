@@ -26,8 +26,15 @@ describe('the lines at the top of a resume', () => {
     expect(contact('Maya Torres, Jr.\nOakland, CA | maya@example.com').name).toBe('Maya Torres, Jr.');
   });
 
-  it.each(['(510) 555 - 0142', '510/555-0142', '(510) 555–0142', '510.555.0142', '+1 (510) 555-0142', '1-510-555-0142'])('phone %s', (phone) => {
-    expect(contact(`Maya Torres\nOakland, CA | ${phone} | maya@example.com`).phone).toBe(phone);
+  it.each([
+    ['(510) 555 - 0142', '(510) 555-0142'],
+    ['510/555-0142', '510-555-0142'],
+    ['(510) 555–0142', '(510) 555-0142'],
+    ['510.555.0142', '510.555.0142'],
+    ['+1 (510) 555-0142', '+1 (510) 555-0142'],
+    ['1-510-555-0142', '1-510-555-0142'],
+  ])('phone %s is read, with a plain hyphen as a form takes it', (written, phone) => {
+    expect(contact(`Maya Torres\nOakland, CA | ${written} | maya@example.com`).phone).toBe(phone);
   });
 
   it('a profile given by its own name alone', () => {
