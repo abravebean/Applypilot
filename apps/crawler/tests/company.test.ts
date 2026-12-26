@@ -238,6 +238,8 @@ it.each([
   ['Neurons Lab.com', 'Neurons Lab'],
   ['Mythic Ai.com', 'Mythic AI'],
   ['Checkout.com', 'Checkout.com'],
+  ['The Vanilla Bean CafÃ©', 'The Vanilla Bean Café'],
+  ['Café Rio', 'Café Rio'],
   ['All Locations', 'Employer not named'],
   ['2303 Lakeside Station Boulevard', 'Employer not named'],
   ['ALL POSTINGS - please post to YR or Seasonal page', 'Employer not named'],

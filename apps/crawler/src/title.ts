@@ -2,6 +2,7 @@
  * Job titles as people read them: "** RN CASE MANAGER - FULL TIME - 10506 **" becomes "RN Case Manager - Full Time".
  * Ads and job numbers go (title-ads.ts); field, level and matching still use the title as the employer wrote it.
  */
+import { rightLetters } from './readable.ts';
 import { withoutAds } from './title-ads.ts';
 
 /** Written in capitals even in a title that isn't. */
@@ -117,6 +118,8 @@ export const drawnLines = (t: string): string =>
 const SAID_TWICE = /^((?:\p{L}[\p{L}'’.&]*[ -]){1,5}\p{L}[\p{L}'’.&]*)\s*[-–—,]?\s*(?=\1(?![\p{L}\d]))|^(\p{L}{6,}) [-–—] (?=\2$)/u;
 /** "(2 positions)", "| Multiple Positions Open", " 2 openings". */
 const HOW_MANY = /(?<!\/)\s*[-–—|:,(]*\s*(?:\b\d{1,2}|\bmultiple|\bseveral|\btwo|\bthree)\s+(?:open(?:ing)?\s+)?(?:positions?|openings?|vacanc(?:y|ies))(?:\s+(?:available|open))?\s*\)?\s*$/i;
+/** "Dental Assistant: Open Until Filled", "Facilities Manager - Jefferson (Repost)": about the posting, not the job. */
+const ABOUT_POSTING = /\s*[-–—|:,(]+\s*(?:(?:position )?open until (?:position (?:is )?)?filled|re-?post(?:ed|ing)?)\s*\)?\s*$/i;
 /** Typed without one capital: "cook", "school van driver". */
 const NO_CAPITALS = /^(?=.*[a-z]{4})[^\p{Lu}\d]+$/u;
 const withoutCodes = (t: string) =>
@@ -142,7 +145,7 @@ const AFTER = /[\s_~=|•·<>«»\-–—:,]+$/;
 export function tidyTitle(raw: string): string {
   const trim = (s: string) => s.replace(BEFORE, '').replace(AFTER, '');
   // One star between letters is German for both genders ("Projektleiter*in").
-  const signs = raw.replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
+  const signs = rightLetters(raw).replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').replace(EMOJI, ' ').replace(/\*{2,}/g, ' ').replace(/(?<!\p{L})\*|\*(?!\p{L})/gu, ' ').replace(/!{2,}/g, '!');
   // "Copy of": left by the job system when someone started from an older posting.
   // "Michigan: Forklift Operator MI-->3rd Shift", "Sales Manager_Austin, TX", "Swim Instructor - Palm Harbor^"
   let t = trim(signs.replace(/\s*(?<![<=-])[-=]+>+\s*/g, ' - ').replace(/^(\p{Lu}?\p{Ll}+)_(?=\p{Lu}\p{Ll})/u, '$1 ').replace(/(?<=\p{Ll}{2})_(?=\p{Lu}\p{Ll})/gu, ' - ').replace(/[\^\\]+(?=\s*$)/, '').replace(/\s+/g, ' ')).replace(/^(?:copy of|job (?:title|description):)\s+/i, '').replace(/(?:\s*\(copy(?: \d+)?\))+$/i, '');
@@ -160,7 +163,7 @@ export function tidyTitle(raw: string): string {
   t = t.replace(LEVEL_LEADING, '').replace(CLIENT_CODE, '').replace(CODE_LEADING, '').replace(CODE_TRAILING, '');
   t = trim(trim(t.replace(LEADING, '').replace(BARE_LEADING, '')).replace(TRAILING, '').replace(BARE_TRAILING, ''));
   t = trim(t.replace(OWN_LAST, '').replace(STORE_LAST, '').replace(HASH, '').replace(GLUED, '').replace(BARE_LAST, ''));
-  t = trim(trim(withoutBonus(trim(withoutAds(t)))).replace(OWN_LAST, '').replace(HOW_MANY, '')).replace(SAID_TWICE, '');
+  t = trim(trim(withoutBonus(trim(withoutAds(t)))).replace(OWN_LAST, '').replace(HOW_MANY, '').replace(ABOUT_POSTING, '')).replace(SAID_TWICE, '');
   t = calmCaps(t.replace(LOPSIDED, ' - ').replace(/\s+,\s*/g, ', ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '('));
   // "(01/19/2027 - 05/26/2027)" with its end date tidied away, "… Lakes Circle (", "High-Performance Team | Relocation or Sign-On Bonus"
   t = trim(t.replace(/\s*\((?:\s*\d{1,2}\/\d{1,2}\/\d{2,4})?\s*$/, '').replace(/\s*[|–—-]\s*relocation (?:or|and|&|\+)\s*$/i, '').replace(/[!\s]*\$\d[\d,.]*k?\s+sob\W*$/i, ''));

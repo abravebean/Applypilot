@@ -24,6 +24,9 @@ function reread(s: string): string {
   }
 }
 
+/** "The Vanilla Bean CafÃ©": the same slip in a name or a title. */
+export const rightLetters = (s: string): string => (/[\u00c2-\u00f4]/.test(s) ? s.replace(MISREAD, reread) : s);
+
 /** "monthly bonuses.Factors which may": two sentences run together. Never an address or a name ("node.Js"). */
 const STUCK = /([.!?])(?=(?!(?:Js|Net|Io|Com|Org|Ai|Co)\b)[A-Z][a-z]*(?:[’'][a-z]+)?,? [A-Za-z])(?<=(?:^|[\s(])[a-z]{3,}\)?.)/gm;
 /** "Performs other duties as assigned.Responsibilities": the next heading, stuck to the end of a sentence. */
@@ -36,6 +39,28 @@ const unstuck = (colon: string, next: string, at: number, all: string): string =
   return label && (LABELS.test(label) || OPENS.test(next)) ? ': ' : colon;
 };
 const OPENS = /^(?:This|These|We|The|You|Your|Our|Please|If|As|At|In|An?)$/;
+
+/**
+ * "experience requiredThree years of", "New Grads Welcome 3K Hire On BonusThe Staff Nurse is", "Carver CountyPay Rate: $19", "Job
+ * RequirementsRequired": lines that lost the break between them. Only before words that open a line and go on as one, so that
+ * "SentinelOne", "OpenShift" and "DailyPay" stay whole.
+ */
+const RUN_ON = new RegExp(
+  [
+    String.raw`(?<=[a-z]{3})(?<!\b(?:Thank|Healthiest|Answer))(?=(?:(?:The|This|Our) [A-Za-z(]|(?:We|You|Must|Minimum)(?:['’](?:re|ll|ve))? [a-z(]|(?:Bachelor|Master|Associate)['’]?s [Dd]egree|High [Ss]chool [Dd]iploma|(?:Experience (?:with|in|working|using)|Ability to|Knowledge of) |(?:One|Two|Three|Four|Five|Six|Seven|Eight|Ten)(?: ?\(\d+\))?(?: (?:to|or) \w+(?: ?\(\d+\))?)?\+? (?:years?|months?)\b))`,
+    String.raw`(?<=[a-z]{3})(?=(?:Location|Pay (?:Rate|Range)|Salary|Schedule|Hours|(?:Job|Position) (?:Type|Title|Summary|Overview|Description)|Compensation|Requirements|Qualifications|Responsibilities) ?:)`,
+    String.raw`(?<=(?:Requirements|Qualifications|Required|Preferred|Description|Responsibilities|Education|Overview|Summary))(?<!Minimum Required)(?=(?:Required|Preferred|Minimum|Responsibilities|Qualifications|Requirements|Valid|License)\b)`,
+  ].join('|'),
+  'g',
+);
+
+/** "…evaluating associatesMaintains safety of the facility…managementSupports the club": a whole list of duties in one line, not a full stop in it. */
+const DUTY = /(?<=[a-z]{3})(?=[A-Z][a-z]{3,} [A-Za-z])/;
+const asList = (line: string): string => {
+  if (/[.!?;•] /.test(line)) return line;
+  const duties = line.split(DUTY);
+  return duties.length < 3 ? line : duties.map((d) => `- ${d.trim()}`).join('\n');
+};
 
 /** Recruiters' tags alone on a line: "#nowhiring #OhioJobs", "[Hashtags]". */
 const TAG_LINE = /^[ \t]*(?:\[hashtags?\]|#\p{L}[\p{L}\d_&’'-]*(?:[ \t,.;|]*#[\p{L}\d][\p{L}\d_&’'-]*)*)[ \t,.;|]*$/gimu;
@@ -98,12 +123,15 @@ const SAYS_NOTHING = /^\W*(?:job type: [\w-]+|(?:enter |update )?(?:job )?descri
 export function readable(text: string): string {
   let s = text;
   if (s.includes('data:image')) s = s.replace(/!?\[?(?:\]\()?data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]{40,}[\])]?/g, '\n');
+  if (s.includes('Fragment--')) s = s.replace(/<?!--(?:Start|End)Fragment--[\]>]?/g, '');
   if (s.includes('<!--')) s = s.replace(/<!--[^\n]*?-->/g, '');
   if (s.includes('&')) s = decodeEntities(s);
   // Some boards write the code twice: "the job&amp;#39;s duties".
   if (/&(?:#\d{2,5}|[a-z]{2,8}\d{0,2});/i.test(s)) s = decodeEntities(s);
   if (s.includes('&')) s = s.replace(/&(?:nbsp|[lr][sd]quo|[mn]dash|bull|middot|hellip)(?![a-z;])/gi, (code) => decodeEntities(`${code};`));
-  if (/[\u00c2-\u00f4]/.test(s)) s = s.replace(MISREAD, reread);
+  s = rightLetters(s);
+  // A picture nobody sees, there to count who reads the posting.
+  if (s.includes('<img')) s = s.replace(/<img\b[^>\n]{0,2000}>/gi, '');
   // "Teamwork â€" Wholeness": the last of a dash's three characters was made a plain quote. "SOCÂ 2": a lost space.
   if (/â€|Â /.test(s)) s = s.replace(/ ?â€\\?" ?/g, ' – ').replace(/(?<=\S)Â (?=\S)/g, ' ');
   if (s.includes('\ufffd')) s = withoutLost(s);
@@ -111,6 +139,7 @@ export function readable(text: string): string {
   if (/[\ue000-\uf8ff]/.test(s)) s = s.replace(/^[ \t]*(?:[-•·*][ \t]*)?[\ue000-\uf8ff]+[ \t]*/gm, '- ').replace(/[\ue000-\uf8ff]+(?=[ \t]*\S)/g, '•').replace(/[\ue000-\uf8ff]+/g, '');
   // Letters that look like a plain one and are another to every rule: "not yet\u00a0approved", "Full\u2011Time", "\ufb01nd".
   if (LOOKS_PLAIN.test(s)) s = s.replace(/[\t\u00a0\u202f\u2002-\u2009]/g, ' ').replace(/[\u2010\u2011]/g, '-').replace(/[\u2028\u2029]/g, '\n').replace(/[\ufb00-\ufb04]/g, (two) => two.normalize('NFKC'));
+  if (s.includes('\\n ')) s = s.replace(/\\n(?= )/g, '');
   if (s.includes('\\u')) s = s.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
   if (s.includes('{')) s = s.replace(/(?:\b(?:a|p|t[rdh]|table|div|span|li|ul|ol|body|h[1-6]|\.[\w-]+)\b[a-z0-9, .:-]{0,40}\{\s*[a-z-]+\s*:[^{}\n;]*;[^{}\n]*\}\s*)+/g, ' ').replace(/\{\{\s*([^{}\n]{1,80}?)\s*\}\}/g, '$1');
   if (s.includes('[[')) s = s.replace(/\[\[\s*([^[\]\n]{1,80}?)\s*\]\]/g, '$1');
@@ -122,7 +151,7 @@ export function readable(text: string): string {
   if (s.includes('**')) s = s.replace(/\*{2,}/g, '');
   if (/^#{1,5} /m.test(s)) s = s.replace(/^#{1,5} +/gm, '');
   if (/[<>=~]{3}/.test(s)) s = s.replace(/[<>=~]{3,}/g, ' ');
-  s = s.replace(HEADING_STUCK, '\n').replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
+  s = s.replace(/^[^\n]{600,}$/gm, asList).replace(RUN_ON, '\n').replace(HEADING_STUCK, '\n').replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
   // "page turns.- Assist with"
   if (s.includes('.- ')) s = s.replace(/(?<=[a-z]{3}\.)- (?=[A-Z][a-z])/g, '\n- ');
   if (/: ?(?:null|undefined|NaN)[ \t]*$/m.test(s)) s = s.replace(/^[^\n]{0,80}: ?(?:null|undefined|NaN)[ \t]*$/gm, '');

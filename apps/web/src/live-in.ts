@@ -202,6 +202,10 @@ const PLACE_LINE = /^[^\p{L}\n]*(?:job |work )?(?:location|set-?up|arrangement)\
 const REMOTE_FIRST = /^(?:(?:100 ?%|fully)\s*)?(?:remote)?[\s,:|(–—-]*/i;
 /** "seeking offshore independent contractors" */
 const OFFSHORE = /\b(?:seeking|hiring|recruiting) (?:\w+ )?offshore (?:\w+ )?(?:contractors?|talent|candidates|professionals|assistants|staff)\b/i;
+/** "Location: Open to freelancers based outside the U.S."; not "In our office, or remote: open to people based outside the US". */
+const OUTSIDE_US = /\b(?:only|exclusively|solely|location: open to|seeking|looking for|hiring|must be|are|is)\b[^.;\n]{0,60}\b(?:based|located|living|residing|reside|live) (?:permanently )?outside (?:of )?(?:the )?(?:U\.?S\.?A?|United States)\b/gi;
+/** "We cannot hire people based outside the U.S.", "if you are located outside the US", "also open to …": no such thing. */
+const NOT_OUTSIDE = /\b(?:not|cannot|can['’]t|unable|won['’]t|never|no|if|unless|whether|when|for (?:applicants|candidates|those)|also|and|or|even|including|both|clients?|customers?|sponsor\w*|visa|please|privacy|recruit\w* agenc\w+)\b/i;
 /** "Europe or the Eastern time zone" takes in part of the US. */
 const HERE_TOO = /\b(?:eastern|pacific|mountain) (?:time|standard)|\bnorth america\b|\bthe americas\b|\bworldwide\b|\banywhere (?:in the world|else)\b/i;
 const abroadOnly = (where: string): boolean => !namesUs(where) && !HERE_TOO.test(where) && !placesAhead(where) && !statesIn(where).length && (PART_OF_WORLD.test(where) || countryOf([where.split(/[,/&|()]|\bor\b|\band\b/)[0]!.replace(/\b(?:candidates?|applicants?|residents?|only)\b.*$/i, '').trim()]) === 'intl');
@@ -211,6 +215,7 @@ const abroadOnly = (where: string): boolean => !namesUs(where) && !HERE_TOO.test
  */
 export function hiresOnlyAbroad(text: string): boolean {
   if (OFFSHORE.test(text)) return true;
+  if (/\boutside (?:of )?(?:the )?U/i.test(text)) for (const m of text.matchAll(OUTSIDE_US)) if (!NOT_OUTSIDE.test(before(text, m.index) + m[0])) return true;
   for (const m of text.matchAll(ONLY_FROM)) {
     if (NOT_THIS.test(before(text, m.index))) continue;
     if (abroadOnly(/^[^.;\n•]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 90))![0].trim().replace(/^(?:the|either|one of)\s+/i, ''))) return true;

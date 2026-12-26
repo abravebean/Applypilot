@@ -96,6 +96,9 @@ const size = (list: Section[]) => list.reduce((n, s) => n + s.heading.length + s
 const isAskContext = (c: LineContext): boolean => c === 'required' || c === 'preferred';
 const isAsk = (s: Section) => isAskContext(s.context);
 
+/** Letters that tell nobody what the job is. */
+const SO_LITTLE = 200;
+
 /** The first `room` characters of these sections, cut between lines (or between sentences of one long line). */
 function shorten(list: Section[], room: number): Section[] {
   const out: Section[] = [];
@@ -108,7 +111,8 @@ function shorten(list: Section[], room: number): Section[] {
       else {
         let part = '';
         for (const x of sentences(l.text)) if (part.length + x.length + 1 <= room) part = part ? `${part} ${x}` : x; else break;
-        if (!part && !kept.length && !out.length) part = l.text.slice(0, room).replace(/\s+\S*$/, '');
+        // One endless sentence is all there is, but for a line such as "Job type: full time": show how it starts.
+        if (!part && !kept.length && size(out) < SO_LITTLE) part = l.text.slice(0, room).replace(/\s+\S*$/, '');
         if (part) kept.push({ ...l, text: part });
         room = 0;
         break;

@@ -85,3 +85,28 @@ describe('a posting reads as text', () => {
     expect(staffOnly('Recruiter', 'You upload candidates to our system.')).toBe(false);
   });
 });
+
+it('leaves out a picture that counts readers, and a line break written as letters', () => {
+  expect(readable('Privacy Notice <img height="1" width="1" style="display:none;" alt="" src="https://ads.example/px"> applies.')).toBe('Privacy Notice applies.');
+  expect(readable('See 3-4 patients a\\n hour, saved in C:\\new')).toBe('See 3-4 patients a hour, saved in C:\\new');
+});
+
+it.each([
+  ['Five years of leadership experience requiredThree years of healthcare experience required', 'Five years of leadership experience required\nThree years of healthcare experience required'],
+  ['3K Hire On BonusThe Staff Nurse is a nurse', '3K Hire On Bonus\nThe Staff Nurse is a nurse'],
+  ['Inclusion at AcmeWe’re committed to fairness', 'Inclusion at Acme\nWe’re committed to fairness'],
+  ['in a related fieldBachelor’s Degree in business', 'in a related field\nBachelor’s Degree in business'],
+  ['Location: Carver CountyPay Rate: $19 - $23 per hour', 'Location: Carver County\nPay Rate: $19 - $23 per hour'],
+  ['!--StartFragment--]Please apply here.', 'Please apply here.'],
+  ['Job RequirementsRequired', 'Job Requirements\nRequired'],
+  ['Minimum QualificationsValid state-issued driver’s license.', 'Minimum Qualifications\nValid state-issued driver’s license.'],
+  ['Minimum RequiredPreferred/Desired\n2 years required. AnswerThis helps, HealthiestYou and Calm', 'Minimum RequiredPreferred/Desired\n2 years required. AnswerThis helps, HealthiestYou and Calm'], // the heads of two columns, and names
+  ['SentinelOne and OpenShift, DailyPay: get paid, CaptureOne in use, ScrumMaster (CSM), YouTube the way', 'SentinelOne and OpenShift, DailyPay: get paid, CaptureOne in use, ScrumMaster (CSM), YouTube the way'],
+])('lines that ran together: %s', (text, want) => expect(readable(text)).toBe(want));
+
+it('makes a list of duties that ran together into one line', () => {
+  const duties = ['Assists the club manager with the supervision of associates by assigning duties and training them on processes '.repeat(3).trim(), 'Maintains safety of the facility according to company policies by conducting safety sweeps '.repeat(3).trim(), 'Supports the pickup service in the club by helping members with their orders'];
+  expect(readable(`What you'll do\n${duties.join('')}`)).toBe(`What you'll do\n${duties.map((d) => `- ${d}`).join('\n')}`);
+  const names = `We use ServiceNow and SentinelOne every day. ${'Then we write down what we learned from it. '.repeat(16)}`.trim();
+  expect(readable(names)).toBe(names);
+});

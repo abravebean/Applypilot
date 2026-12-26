@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Years that were only a wish**: "1-2 years of experience preferred but not required" no longer shows as years asked, on about 190 jobs.
+- **Work only for people outside the US**: about 125 freelance listings that say so left the US list.
+- **Duties on Sam's Club and Walmart pages**: about 75 postings write all duties as one endless line, and their pages showed little or nothing of it. Now it is a list.
+- **Lines that ran together**: "experience requiredThree years of" is two lines again in postings that lost the break between them.
+- **Names and titles read right**: "CafÃ©" is "Café" again, "Open until filled" and "Repost" left the titles, and an employer's blank templates are no longer listed as jobs.
 - **Jobs abroad left the US list**: jobs in England, Australia, New Zealand, Bermuda and elsewhere stood among US jobs when their posting named only a town.
 - **Pay on more jobs**: "$25 per hour" with "$500 bonus" on the next line, "$29-$25 hourly" and pay with a typing slip now show the right pay. They showed none, or a wrong one.
 - **Not really remote**: jobs that ask you to climb ladders, work in attics or lift 50 pounds, and never say remote, are listed on-site in their town.

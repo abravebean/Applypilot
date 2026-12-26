@@ -49,6 +49,9 @@ const SAME_FAITH = new RegExp(
     String.raw`(?:^\W*|\b(?:must|have|has|having|maintains?|demonstrates?|possess(?:es)?|evidence of|essential that)\b[^.]{0,60})\b(?:an? )?(?:(?:personal|growing|vibrant|mature|thriving|active|strong|close|deep|genuine|authentic|vital|clear|and)[, ]+){1,4}relationship with ${CHRIST}\b`,
     // "Each employee must have a relationship with Jesus Christ", "applicants who profess a personal relationship with Jesus Christ"
     String.raw`\b(?:employees?|staff|applicants?|candidates?|you)\b[^.]{0,120}\b(?:must have|profess\w*) (?:an? )?(?:personal )?relationship with ${CHRIST}\b`,
+    // "To be a genuine believer in the Lord Jesus Christ", "a member in good standing of a recognized Protestant, evangelical church"
+    String.raw`^\W*(?:to |must |you (?:must |are ))?(?:be )?(?:an? )?(?:[\w-]+,? (?:and )?){0,3}believer in (?:the |our )?(?:lord )?(?:jesus|christ)\b|\b(?:must|required to|expected to)\b[^.]{0,60}\bbeliever in (?:the |our )?(?:lord )?(?:jesus|christ)\b`,
+    String.raw`(?:^\W*(?:to |must )?(?:be )?(?:an? )?|\bbe an? )(?:active )?member in good standing (?:of|in|at|with) (?:[\w-]+,? ){0,6}church\b`,
     // "- Mature Christian, currently attending a local church", "- Ability to express an active Christian commitment"
     String.raw`^\W*(?:an? )?(?:mature|devout|committed|practicing|born[- ]again|active|professing) (?:christian|catholic)\b(?=\s*(?:$|[,.;]|who\b|with\b|in\b|and\b))|\bexpress an active christian commitment\b`,
     // "Active member of the church of Christ", "must be members of a local church"
@@ -185,7 +188,7 @@ export function alsoAsks(text: string, title = ''): Ask[] {
       if (/\b(?:vehicle|car|truck|van|suv|automobile)s?\b/i.test(line) && !NO_MUST.test(line) && !THEIR_CAR.test(line) && OWN_CAR.test(line)) out.add('car');
       if (/\btools?\b/i.test(line) && !NO_MUST.test(line) && OWN_TOOLS.test(line)) out.add('tools');
       if (/\b(?:non-?)?(?:tobacco|nicotine|cotinine|smok)/i.test(line) && !/\bnot (?:included|required|part)\b/i.test(line) && NO_NICOTINE.test(line)) out.add('nicotine');
-      if (/\b(?:faith|beliefs?|temple|church|christ|christians?|jesus|catholics?|god|jews?|muslims?)\b/i.test(line) && !/\b(?:preferred|preference|not required|not be required|not necessary|need not|needn['’]t|embody|role model|character traits|intellectual tradition|(?:or|and) (?:one who|someone|be )|a plus|regardless)\b/i.test(line) && !FOR_OTHERS.test(line) && SAME_FAITH.test(line)) out.add('faith');
+      if (/\b(?:faith|beliefs?|temple|church|christ|christians?|jesus|catholics?|god|jews?|muslims?)\b/i.test(line) && !/\b(?:preferred|preference|not required|not be required|not necessary|need not|needn['’]t|embody|role model|character traits|intellectual tradition|(?:or|and) (?:one who|someone|be (?!an? (?:active )?member))|a plus|regardless)\b/i.test(line) && !FOR_OTHERS.test(line) && SAME_FAITH.test(line)) out.add('faith');
       if (/licen[sc]e|\bcdl\b/i.test(line) && !LICENSE_MAYBE.test(line) && LICENSE.test(line)) out.add(FOR_TRUCKS.test(line) ? 'cdl' : 'license');
       if (context !== 'ignore' && /\b(?:19|2\d|twenty)/i.test(line) && !AGE_MAYBE.test(line)) {
         const said = AGE.exec(line)?.slice(1).find(Boolean);
