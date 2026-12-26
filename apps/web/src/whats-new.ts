@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Jobs start higher up', text: 'When you come back, the top of the jobs page takes about half the room, so you see jobs sooner.' },
       { title: 'Your name, read right', text: 'Middle initials, pronouns and letters after your name no longer end up in the last name box.', link: 'resume/' },
       { title: 'Links on your resume work', text: '“LinkedIn” and “Portfolio” links on your resume are now read, and the resume you download has links to click.', link: 'resume/' },
       { title: 'The right kind of work', text: 'About 2,000 jobs moved to the right group: assistant café managers, case managers, hospital lab staff and more.', link: 'browse/' },

@@ -1517,3 +1517,21 @@ select { max-width: 100%; }
 .offers label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; font-size: 14px; }
 .offers input, .offers select { width: 110px; flex: none; min-height: 40px; box-sizing: border-box; padding: 0 10px; font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
 .prose pre { overflow-x: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+
+/* Someone back for more jobs, with a resume or a search: everything above the list closes up, so the jobs start on the first screen. The header already has the counts. */
+:is(.has-resume, body:not(.home)) .hero-band:has(+ .board) { padding: 14px 0 0; }
+:is(.has-resume, body:not(.home)) .hero-band + .board { margin-top: 0; padding-top: 10px; }
+:is(.has-resume, body:not(.home)) .hero-band:has(+ .board) .lede { display: none; }
+body:not(.home) .hero-band:has(+ .board) .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+body:not(.home) .hero-band:has(+ .board) h1 { font-size: 22px; }
+.has-resume .begin, body:not(.home) .begin { margin-top: 10px; }
+:is(#left-off, #pick-line, #new-jobs) { margin-top: 10px; }
+body:not(.home) #left-off:not([hidden], :has([open])) { display: inline-block; margin-right: 14px; vertical-align: middle; }
+body:not(.home) #left-off:not([hidden], :has([open])) + #pick-line { display: inline-flex; vertical-align: middle; }
+@media (min-width: 981px) {
+  #new-jobs:not([hidden]) { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font: 600 15px var(--sans); }
+  #new-jobs h2 { display: contents; white-space: nowrap; }
+  #new-jobs button { order: 2; flex: none; margin-left: auto; }
+  #new-jobs ul { order: 1; flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; margin: 0 8px; font-weight: 400; }
+}
+#quick .linkish { font-size: 14px; }
