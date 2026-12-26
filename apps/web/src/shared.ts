@@ -5,6 +5,7 @@
 import { dataUrl, fetchAgain } from './data-file.ts';
 import { titlesFor, withNames } from './everyday.ts';
 import { englishFor, SPANISH_SMALL } from './spanish.ts';
+import { rowTitle } from './row-title.ts';
 import { otherMeaning } from './twins.ts';
 import { MILES, milesBetween, NEARBY, spotOf, type Spot } from './near.ts';
 import { FIELD_LABELS } from '@applypilot/crawler/src/classify.ts';
@@ -547,7 +548,7 @@ function sameAs(j: Job): number {
   return n;
 }
 function rowOf(j: Job): number {
-  const t = titleFacts(j.title);
+  const t = titleFacts(rowTitle(j.title, j.location));
   const company = companyNo(j.company);
   if (t.company === company) return t.row;
   if (t.company < 0) {

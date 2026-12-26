@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One row for one job**: a restaurant that posts "Line Cook" once for each of its 300 towns took 300 rows of the list. Titles that differ only in the town or the store's number now share one row, with "Same job in 299 more places" under it. The list is about 4,500 rows shorter.
+- **Recreation assistants** stand with hospitality and fitness jobs, not with office work. "Housekeeper-Full time" and the like count as entry level.
 - **Remote means anywhere**: about 270 remote jobs showed the head office's town although the posting says "work from anywhere in the US". They now say so.
 - **More first jobs**: about 1,400 more caregiver, cashier, housekeeper, party host and kitchen jobs count as entry level.
 - **Factory shift supervisors** stand with trades jobs, not with restaurants.

@@ -387,6 +387,8 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   // People who teach a health subject at a school or college; a doctor or a hospital's own educator stays in healthcare.
   ['education', /^(?!.*\b(?:physician(?! assistant)|doctor|hospitalist|surgeon|chief|\w+ologist|attending|residency)\b)(?=.*\b(?:professor|faculty|lecturer|adjunct|instructor|tutor)\b).*\b(?:nursing|nurse aide|cna|medical (?:assist\w*|laborator\w*|billing|terminology|radiograph\w*)|(?:physical|occupational|respiratory) therapy|physician assistant studies|psychology|biology|health sciences?|dental (?:hygien\w*|assist\w*)|radiologic technology|sonography|surgical technology|phlebotomy|veterinary tech\w*|pharmacy tech\w*|paramedic|ems)\b/i],
   ['education', /\b(?:elementary|middle|high) school\b.*\b(?:instructor|college counselor)\b|\bcollege counselor\b|\bcounselor @ ingenius\b|\b(?:classroom|educational|instructional) assistants?\b|^(?!.*\b(?:behaviou?r\w*|security|legal|library|therap\w*|peer specialist)\b).*\bpara-?(?:professional|educator)s?\b|\bextended care staff\b/i],
+  ['hospitality', /^recreation (?:assistants?|aides?|attendants?|leaders?)\b/i],
+  ['healthcare', /\bresidential shift (?:supervisor|lead|manager)/i],
   // "Shift Lead" alone is a restaurant's; this one runs a factory's line.
   ['trades', /^(?!.*\b(?:food|kitchen|bakery|restaurant|cook|store|\w*shake)\b)(?=.*\bshift (?:lead(?:er)?|supervisor|manager)s?\b).*\b(?:manufacturing|production|factory|mill|fabrication|assembly|machining|mou?lding|packaging)\b/i],
   ['legal', /\bassociate\b.*\blitigation\b/i],
@@ -1435,7 +1437,7 @@ const STARTER_ROLE = String.raw`(?!(?:[\w/]+ )*(?:drill\w*|exploration|engineeri
 const ASKS_MORE = /\b(?:experienced|certified|certification|licensed?|skilled|senior|advanced|leads?|captain|trainer|supervis\w+|manage(?:r|ment)|ii+|iv|cook|chef|bartender|cdl|driver|technician|mechanic|machinist|operator|cnc|welder|carpenter|forklift|nurse|lpn|rn|cna|hha|hca|med passer|medication|coordinator|specialist|executive|head)\b/i;
 /** "Memory Care Caregiver", "Child Care Center Housekeeper", "Pharmacy Cashier": where it is done changes nothing about these. */
 const ANYWHERE_STARTER = String.raw`(?:(?!${ASKS_MORE.source}|\b(?:experience|legal|records?|evidence|cleared)\b)[\w'’&-]+ ){0,4}(?:caregivers?|cashiers?|dish ?washers?|housekeepers?|janitors?|custodians?|food service workers?|(?:locker|dressing|hotel|guest) room attendants?|lot (?:attendants?|porters?)|service porters?|groundskeepers?|groundspersons?|(?:party|event) hosts?|greeters?|kitchen (?:staff|assistants?|aides?|helpers?)|(?:bus/)?food runners?|housekeeping aids?|pickers?|packers?|car washers?)`;
-const STARTER = new RegExp(String.raw`^(?:(?:${AROUND_STARTER})[ ,/&+]+)*(?:${STARTER_ROLE}|${ANYWHERE_STARTER})(?:[ ,/&+]+(?:${AROUND_STARTER}|(?:front|back|heart) of (?:the )?house|${STARTER_ROLE}|${ANYWHERE_STARTER}))*\W*$`, 'i');
+const STARTER = new RegExp(String.raw`^(?:(?:${AROUND_STARTER})[ ,/&+]+)*(?:${STARTER_ROLE}|${ANYWHERE_STARTER})(?:[ ,/&+-]+(?:${AROUND_STARTER}|(?:front|back|heart) of (?:the )?house|${STARTER_ROLE}|${ANYWHERE_STARTER}))*\W*$`, 'i');
 /** "Dishwasher", "Overnight Stocker - Store 114", "Kitchen | Dishwasher (Part-Time)": one of the first pieces names such work and none names more. */
 export function isStarter(title: string): boolean {
   const pieces = title.replace(/ [A-Z]{3}\d(?=$| \()/, '').split(/\s[-–—|/:]\s|[()|;]|:\s|\s[-–—]|,\s|\/ |\s\//).map((x) => x.trim()).filter(Boolean);
