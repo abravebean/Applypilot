@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Jobs start higher up', text: 'When you come back, the top of the jobs page takes about half the room, so you see jobs sooner.' },
       { title: 'Fill knows more questions', text: 'Fill now answers “Do you have a high school diploma or equivalent?”, “What date can you start?” and more.', link: 'extension/' },
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },

@@ -70,6 +70,19 @@ describe('new since your last visit', () => {
       await clean();
     });
 
+  it('leaves little empty space above the jobs for someone who is back', async () => {
+    const { page, clean } = await open(browser, '/', 'desktop', plain);
+    await listReady(page);
+    await lastHere(page, 3);
+    await page.goto(`${base()}/?q=nurse`);
+    await listReady(page);
+    const box = async (s: string) => (await page.locator(s).boundingBox())!;
+    expect((await box('#search')).y).toBeLessThan(125); // under the header: one line of heading, then the search
+    expect((await box('#new-jobs')).height).toBeLessThan(65); // the count, a few jobs and the button share one row
+    expect((await box('.results-head')).y).toBeLessThan(400);
+    await clean();
+  });
+
   it('is quiet when nothing is new', async () => {
     const { page, clean } = await open(browser, '/', 'desktop', plain);
     await listReady(page);
