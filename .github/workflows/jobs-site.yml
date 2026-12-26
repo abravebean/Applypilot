@@ -303,9 +303,11 @@ jobs:
           exit 1
 
   # Google hears of new and closed job pages right away instead of finding them in the sitemap days later (tell-google.ts).
-  # After check-live, so the pages it names are up. Without the secret it does nothing.
+  # After check-live, so the pages it names are up; also when that found a fault elsewhere on the site, because it opens
+  # each page itself. Without the secret it does nothing.
   tell-google:
     needs: [publish, check-live]
+    if: ${{ !cancelled() && needs.publish.outputs.published == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
