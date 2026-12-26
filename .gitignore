@@ -11,3 +11,4 @@ apps/web/dist/
 apps/crawler/data/
 apps/web/.model/
 apps/web/.model-nli/
+.told-google/
