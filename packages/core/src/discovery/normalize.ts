@@ -320,8 +320,21 @@ const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|lea
 /** "Valid driver's license with at least 5 years of driving experience": how long they have driven, unless driving trucks is the work. */
 const LICENSE_HELD = /\blicen[sc]e\b(?:[^.;\n]{0,20}\b(?:with|and|for) |, (?:and )?)(?:at least |a minimum of |over )?$/i;
 /** "3 years of licensed driving experience": an insurer's rule for anyone who drives a company car, and no ask where driving is the work. */
-const LICENSED_DRIVING = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:years?|yrs?\.?)['’]? (?:of )?(?:licensed |verifiable |personal )?driving experience/i;
+const LICENSED_DRIVING = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:years?|yrs?\.?)['’]? (?:of )?(?:licensed |legal |clean |verifiable |personal )?driving (?:experience|history|record)\b/i;
 const DRIVES_FOR_WORK = /\b(?:cdl|commercial driv\w+|trucks?|tractor|trailer|delivery|deliver|chauffeur|courier|bus|shuttle|forklift|route|haul\w*|tow|equipment operator)\b/i;
+/** "4 Year BA/BS or prior sales experience": the length of a degree. */
+const DEGREE_LENGTH = /^\W*(?:2|4|two|four)[- ]years? (?:BA|BS|B\.[AS]|(?:bachelor|associate)['’]?s?|college|university|undergraduate)\b(?!\W+(?:\w+ )?experience\b)/i;
+/** "15-18 years old", and "Employees who have completed seven years of continuous full-time service" earn a sabbatical. */
+const AN_AGE = /^\w{1,8}(?:\W{1,3}\d{1,2})?\W{0,2}(?:years?|yrs?)\W{0,2}(?:old|of age)\b/i;
+const LONG_SERVICE = /^[^.\n;,]{0,20}\b(?:continuous|consecutive|uninterrupted) (?:[\w-]+ )?(?:service|employment)\b/i;
+/** "Dr. Funk, founder of Oath, who brings over 15 years of experience". */
+const FOUNDER_BRINGS = /\b(?:owner|founder|co-founder|Dr\.?|CEO|president|led by)\b[^.\n]*\bwho (?:brings|has)\b[^.\n]{0,20}$/i;
+/** "Higher starting pay available for candidates with 5+ years": more pay for it, not an ask. */
+const PAID_MORE = /\bhigher (?:starting )?(?:pay|rates?|wages?|salary)\b/i;
+/** A degree above a bachelor's. */
+const HIGHER_DEGREE = /\b(?:master\S*|MS|M\.S\.|MA|MSc|MBA|JD|J\.D\.|ph\.?\s?d|doctora\w+|(?:advanced|post-?\s?graduate|graduate|higher) degree)(?![a-z])/i;
+/** "3 years of retail experience or 5 years of any": either will do, so the least is asked. */
+const OR_ELSE = /\bor(?: (?:at least|a|an|minimum|min\.?|of|equivalent)){0,4}\s*\(?$/i;
 /** A most, not a least: "must have fewer than two years of full-time work". */
 const AT_MOST = /(?<!\bno )(?<!\bnot )\b(?:fewer|less) than\s*(?:\w+ \()?$|\bup to\s*(?:\w+ \()?$|\bno more than\s*$|\bmaximum(?: of)?\s*$|\bnot (?:to )?exceed(?:ing)?\s*$/i;
 /** An aside about something else that is nice to have: "2+ years with HVAC (commercial preferred)". Not "(preferred)" itself. */
@@ -385,6 +398,7 @@ export function extractYearsRequired(text: string): number | null {
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
+        if (DEGREE_LENGTH.test(part.slice(m.index, m.index + 40)) || AN_AGE.test(part.slice(m.index, m.index + 40)) || LONG_SERVICE.test(rest) || FOUNDER_BRINGS.test(lead) || PAID_MORE.test(before) || /^\W{0,4}higher (?:starting )?(?:pay|rate|wage)/i.test(rest)) continue;
         if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
         // "many having 10+ years of experience with us": the people who work there.
         if (/^(?: experience)? (?:with|at) (?:us|our (?:company|team|dealership|organization))\b/i.test(rest)) continue;
@@ -394,6 +408,17 @@ export function extractYearsRequired(text: string): number | null {
       }
     }
     const asks = [...found].sort((x, y) => x[0] - y[0]);
+    for (let i = asks.length - 1; i > 0; i--) {
+      const [[, a], [at, b]] = [asks[i - 1]!, asks[i]!];
+      if (!OR_ELSE.test(part.slice(a.end, at))) continue;
+      // With a degree on both sides it is one ask by degree, settled below. So is less for a higher degree:
+      // "12+ years, or 10+ years with an advanced degree" asks 12 of most people.
+      const between = part.slice(a.end, at);
+      if (degreeIn(between) && degreeIn(part.slice(0, asks[i - 1]![0]))) continue;
+      if (b.n < a.n && HIGHER_DEGREE.test(`${/\bor\b.*$/is.exec(between)?.[0] ?? ''} ${/^[^.;\n]{0,60}/.exec(part.slice(at, asks[i + 1]?.[0]))![0]}`)) continue;
+      if (b.n > a.n && HIGHER_DEGREE.test(between) && /^(?!.*\bwithout\b).*\bbachelor/i.test(part.slice(at, at + 90))) continue;
+      asks.splice(b.n < a.n ? i - 1 : i, 1);
+    }
     let from = 0; // where the words about the next amount start
     asks.forEach(([at, ask], i) => {
       // The degree named since the last amount ("Bachelor's and 7 years"), or else right after it ("7 years with a Bachelor's").

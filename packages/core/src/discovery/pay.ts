@@ -36,8 +36,8 @@ const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|h
 const YEARLY_WORDS = /^\s*\+?\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|annually|a\s+year)/i;
 /** "Hourly range: $30.00-$35.00": the unit comes first. */
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
-/** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". */
-const OTHER_UNIT = /^\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
+/** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". "$90,000 - $160,000 + Per Diem" adds one. */
+const OTHER_UNIT = /^(?!\s*\+\s+per diem)\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
 /** "($400 weekly)", but not "$70,000 + monthly bonus". */
 const BY_WEEK = /^\s*(?:bi-?)?(?:weekly|monthly)\b(?!\s+(?:pay|bonus|commission|variable|incentive))/i;
 /** Words right before an amount that say it isn't pay. */
@@ -114,6 +114,8 @@ function period(before: string, after: string, values: number[]): 'year' | 'hour
   }
   if (OTHER_UNIT.test(after) || BY_WEEK.test(after)) return null;
   if (HOURLY_BEFORE.test(before) && values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi)) return 'hour';
+  // "Compensation: $760,000 - $1,100,000 annually" for a surgeon.
+  if (YEARLY_WORDS.test(after) && RANGE_LABEL.test(before) && values.length > 1 && values[0]! >= 300_000 && values[1]! <= 2 * values[0]! && values[1]! <= 2_000_000) return 'year';
   if (YEARLY_WORDS.test(after) || values.every((v) => v >= ANNUAL.lo && v <= ANNUAL.hi)) {
     return values.every((v) => v >= ANNUAL.lo && v <= ANNUAL.hi) ? 'year' : null;
   }
@@ -209,6 +211,8 @@ function readPay(text: string): Pay | null {
       if (!single && /[kK]/.test(m[1]!) && !/[kK]/.test(m[3]!) && b < 1000) b *= 1000;
       // "$170 - $190k": the first shares the second's.
       if (!single && /[kK]/.test(m[3]!) && !/[kK]/.test(m[1]!) && a < 1000 && a * 1000 <= b) a *= 1000;
+      // "$42-$45,000/year": the first is in thousands too.
+      if (!single && !m[2] && Number.isInteger(a) && a >= 20 && a < 1000 && b >= 20_000 && b % 1000 === 0 && a * 1000 <= b && b <= a * 2000 && !/\bOTE\b/.test(before.slice(-20))) a *= 1000;
       // One end of a range that could not be read is not the pay.
       if (single && (/^(?:\/\s?(?:hour|hr|year|yr)(?=\s*to\s*\$))?\s*(?:USD\s*)?(?:-|–|—|\.?to\b|(?:and|&)(?=\s*\$\s?[\d,.]+\s?k?\s*\(?(?:CAD|AUD)\b))\s*(?:C|CA|CAD)?\s*\$?\s?\d/i.test(after) || (/\d\s*(?:-|–|—|to)\s*$/i.test(before) && !(SALARY_AFTER.test(after) && endsHigher(before, a))))) continue;
       // The unit may follow the first end only: "$25/hr - $30".

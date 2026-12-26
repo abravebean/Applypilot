@@ -4,6 +4,10 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote jobs that showed as on-site**: 157 jobs whose own text says "Location: Remote" now show as remote, and 16 whose text says on-site no longer show as hybrid.
+- **More pay read**: "$75-$85,000 a year", "$90,000 - $160,000 + per diem" and a surgeon's pay above a million now show.
+- **Years that weren't asked**: "3 years in retail or 5 years of any work" asks for 3, not 5, and ages ("15-18 years old"), driving histories, sabbaticals and a founder's own years no longer count as experience asked. About 1,150 jobs.
+- **Fewer jobs abroad in the US list**: remote jobs paid in Australian or Canadian dollars, or titled "UK - ..." or "AUS - ...", are not in the US.
 - **Questions asked backwards are left to you**: "Are you ineligible to work in the United States?" got Yes, "Would you accept the job without visa sponsorship?" got No, and "Name a book you like" got your name. Fill now leaves these, and about 60 more like them, for you.
 - **One odd place can't stop the site**: a job whose place is only "( )" would have stopped new versions of the site from going up. It now counts as no place, and any other posting our rules can't read is listed with less instead.
 - **Preferred is not asked, again**: under "Preferred qualifications", a line like "Experience: at least 1 year" still showed as "1+ years asked", on about 100 Marriott jobs and 190 others. Those years are no longer shown as asked.

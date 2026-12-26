@@ -271,6 +271,9 @@ describe('titles that used to be filed under Other', () => {
     expect(fieldOf('Limited X-ray Machine Operator - Urgent Care')).toBe('healthcare');
     expect(fieldOf('Mid-Level PDR Technician (2nd Shift)')).toBe('trades');
     expect(fieldOf('Instructional Assistant')).toBe('education');
+    expect(fieldOf('Production Support Engineer')).toBe('it');
+    expect(fieldOf('Assembly Production Support Specialist')).toBe('support');
+    expect(fieldOf('Trim & Upholstery Technician')).toBe('trades');
     expect(fieldOf('Senior Director - Client Development')).toBe('sales');
   });
 });

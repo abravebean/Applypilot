@@ -124,7 +124,7 @@ function shapeOf(label: string): string {
   return /\b(do|does|did|are|is|have|has|had|can|could|will|would|must) (you|there)\b|^(willing|able)\b/.test(t) ? 'yes-no' : 'open';
 }
 /** "Without sponsorship?" and "need sponsorship?" are opposites: the same answer would be a lie. */
-const negated = (label: string) => /\b(not|no|without|never|unable|free of)\b/.test(plain(label));
+const negated = (label: string) => /\b(not|no|without|never|unable|unwilling|ineligible|uncomfortable|unauthori[sz]ed|lack|refuse|decline|oppose|opposed|object|opt out|free of)\b/.test(plain(label));
 
 /** How alike two questions are, 0 to 1. The words that carry the meaning count most. */
 export function likeness(a: string, b: string): number {

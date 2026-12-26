@@ -258,3 +258,10 @@ it('"Amsterdam, NH" is Noord-Holland, and an Arabic title under "Alexandria, Uni
   expect(await countries(raw('3', ['Alexandria, United States'], arabic, { title: 'Personnel Specialist - أخصائي شؤون عاملين' }))).toEqual(['intl']);
   expect(await countries(raw('4', ['Dearborn, MI'], arabic, { title: 'Personnel Specialist - أخصائي شؤون عاملين' }))).toEqual(['us']);
 });
+
+it('a remote job paid in Australian dollars, or titled "UK - ...", is not in the US', async () => {
+  const pays = `${FILL} Salary: $115,000 - $130,000 AUD per year, depending on experience.`;
+  expect(await countries(raw('1', ['Remote'], pays, { title: 'Customer Success Manager', workplace: 'remote' }))).toEqual(['intl']);
+  expect(await countries(raw('2', ['Remote'], FILL, { title: 'UK - Account Manager', workplace: 'remote' }))).toEqual(['intl']);
+  expect(await countries(raw('3', ['Remote'], `${FILL} Salary: $115,000 - $130,000 per year in the US, $130,000 AUD in Australia.`, { title: 'Customer Success Manager', workplace: 'remote' }))).not.toEqual(['intl']);
+});
