@@ -11,4 +11,5 @@ seen in? The 4,000 that fit their own kind worst were read, and about 2,400 jobs
   engineers security, "Designer II" design (architects use it too), a school's or hospital's program directors product.
 - Every title that moved was read, old against new. That took back about 150: "Post Production" at a used-car dealer is not a
   film studio, "Fracture Mechanics" mends no cars, claims adjusters for "General Liability" are not lawyers.
-- The comparison stays as a check, `odd-titles` (Reading report). Its second page and on are still unread.
+- The comparison stays as a check, `odd-titles` (Reading report). Page 2 (1,900 more titles) was read in
+  PR 450: about 300 jobs move, and most of what is odd there is right as it stands, so page 3 was left.
