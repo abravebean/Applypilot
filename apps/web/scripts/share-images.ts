@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const out = join(import.meta.dirname, '../static');
+/** The site's own icon, so the pictures never show an old one. */
+const ICON = readFileSync(join(out, 'favicon.svg'), 'utf8');
 const row = (title: string, sub: string, end: string, cls = '') => `<div class="row ${cls}"><div><b>${title}</b><small>${sub}</small></div>${end}</div>`;
 const score = (n: number) => `<i class="score">${n}%</i>`;
 const pay = (p: string) => `<i class="pay">${p}</i>`;
@@ -35,7 +37,7 @@ label{font-size:19px;color:#4b5563;font-weight:600;display:grid;gap:8px}label sp
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 for (const [name, { lang, h, p, art }] of Object.entries(PICTURES)) {
-  await page.setContent(`<!doctype html><html lang="${lang ?? 'en'}"><meta charset="utf-8"><style>${CSS}</style><div class="l"><div class="brand"><svg viewBox="0 0 88 88"><rect width="88" height="88" rx="20" fill="#2563eb"/><path d="M44 26 63 60H25Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>applypilot</div><h1>${h}</h1><p>${p}</p></div><div class="r">${art}</div>`);
+  await page.setContent(`<!doctype html><html lang="${lang ?? 'en'}"><meta charset="utf-8"><style>${CSS}</style><div class="l"><div class="brand">${ICON}applypilot</div><h1>${h}</h1><p>${p}</p></div><div class="r">${art}</div>`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: join(out, `${name}.png`) });
 }
