@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cityKey, milesBetween, readCities, type CityFile } from '../src/near.ts';
-import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from '../src/place.ts';
+import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -333,6 +333,18 @@ describe('a town in the text that is far from the board’s own', () => {
     ['Orange, CA', 'Security Officer', 'Irvine, CA', ['Orange, CA']],
     ['Cleveland, OH', 'Behavior Technician - Cleveland, OH', 'Columbus, Ohio', ['Cleveland, OH']],
   ])('%s, "%s", text: %s', (board, title, line, want) => expect(at(board, title, line)).toEqual(want));
+});
+
+it.each([
+  ['Chattanooga, TN', 'Armed Security Officer: Stuart\'s Draft, Virginia', ["Stuart's Draft, VA", 'Chattanooga, TN']],
+  ['Rochester, MN', 'Laboratory Referral Specialist I or II - Columbia, Missouri', ['Columbia, MO', 'Rochester, MN']],
+  ['Philadelphia, PA', 'Pro Trainer, Pennsylvania', ['Philadelphia, PA']],
+  ['Los Angeles, CA', 'Butcher - Part Time - Fairfax, California', ['Los Angeles, CA']],
+  ['Bristol, RI', 'NP or PA - HouseCalls - Bristol, Newport, Washington - RI', ['Bristol, RI']],
+])('the title names the town with its state in full: %s, "%s"', (board, title, want) => expect(asPosted([board], title, '')).toEqual(want));
+
+it.each(['Peterson AFB, CO', 'Kelly AFB, TX', 'Hickam AFB, HI', 'Findlay Township, PA', 'Quicy, MA', 'Rio Grande Valley, TX', 'Camp H.M. Smith Marine Corp Base, HI'])('knows where %s is', (place) => {
+  expect(known(place.slice(0, -4), place.slice(-2))).toBe(true);
 });
 
 it('puts a town the board has in a wrong state in the one the title says', () => {
