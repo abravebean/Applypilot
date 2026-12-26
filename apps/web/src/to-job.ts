@@ -7,7 +7,7 @@ import { availableParallelism } from 'node:os';
 import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { bodyWork, boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { bodyWork, boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, outThere, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { openAcrossUS } from './anywhere.ts';
 import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, openElsewhere, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn, townsOnLine } from './place-words.ts';
@@ -203,7 +203,12 @@ function handsOnAt(p: IndexedJob): string[] | null {
   const title = tidyTitle(p.title).replace(/\bGreater (?=\p{Lu})/u, '');
   const town = cityInTitle(title) || cityInWords(title) || cityAlone(title);
   const towns = town ? [] : townsInTitle(title);
-  return town ? [town] : towns.length && towns.length <= 3 ? towns : null;
+  if (town) return [town];
+  if (towns.length && towns.length <= 3) return towns;
+  // A field technician sent all over the country: no town, and no work from home either.
+  if (!outThere(p.title) || countryOf(p.locations) !== 'us') return null;
+  const state = p.locations.flatMap((l) => (STATE_NAMES[l.trim()] ? [`${STATE_NAMES[l.trim()]}, United States`] : []));
+  return state.length ? state : ['United States'];
 }
 
 /** "Carolina, PR" is a place of its own, though it is in no state. */

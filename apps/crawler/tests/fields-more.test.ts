@@ -686,7 +686,7 @@ describe('work that people start with', () => {
     'Dishwasher', 'Dishwasher - Columbus Chili\'s', 'Overnight Stocker', 'Cashier (Part-Time)', 'Hotel Dishwasher | DoubleTree', 'Courtesy Clerk/Grocery Bagger', 'Produce/Clerk',
     'Direct Support Professional (DSP) On-Call', 'Burger King Crew Team Member', 'Guest Room Attendant - Hilton Garden Inn', 'Wallowa County - Direct Support Professional (DSP)', 'Seasonal Starbucks Barista, Northridge',
     'Warehouse Janitorial Cleaner Days', 'Warehouse Janitorial Cleaner BNI1', 'WAREHOUSE JANITORIAL CLEANER MLB1 (H)', 'HVAC Parts Runner', 'Sanitation - FLEX Part Time Scheduling', 'Host / Hostess', '1st Shift Picker/Packer', 'Personal Care Aide (PCA)', 'In-Home Caregiver', 'Pool Lifeguard',
-    'Clare Bridge Caregiver', 'Housekeeper-Full time', 'Dishwasher- days', 'Child Care Center Housekeeper', 'Party & Event Host', 'Pharmacy Cashier', 'Womens Locker Room Attendant', 'VCS Food Service Worker', 'Bus/Food Runner', 'Team Member Back of House', 'Pizza Crew Member', 'Kitchen Assistant / Dishwasher',
+    'Clare Bridge Caregiver', 'Barista + Tips', 'Cashier @ Store 1965, Rainier Beach', 'Cashier $16.00 average starting hourly rate', 'Housekeeper-Full time', 'Dishwasher- days', 'Child Care Center Housekeeper', 'Party & Event Host', 'Pharmacy Cashier', 'Womens Locker Room Attendant', 'VCS Food Service Worker', 'Bus/Food Runner', 'Team Member Back of House', 'Pizza Crew Member', 'Kitchen Assistant / Dishwasher',
   ])('%s is entry level when the posting asks for no years', (title) => {
     expect(levelFor(title, null, false)).toBe('entry');
     expect(levelFor(title, 2, false)).toBe('mid');
@@ -739,6 +739,9 @@ it('believes a title that says where the work is done', () => {
     ['Inpatient Coding Auditor-REMOTE(Days)FT', 'onsite', 'remote'],
     ['Compliance Reporting Analyst - Remote (PST Hours)', 'onsite', 'remote'],
     ['Remote LCSW', 'onsite', 'remote'],
+    ['Remote Weekend Dietitian', 'onsite', 'remote'],
+    ['Business Development Manager Remote Must be located in the Midwest', 'onsite', 'remote'],
+    ['Medical Coder IV Hospital Based Remote Must Reside in Oregon', 'onsite', 'remote'],
     ['Customer Service Associate - Work from Home', 'onsite', 'remote'],
     ['Electrical Designer - Remote', 'hybrid', 'remote'],
     ['Primary Care Physician - 4 days in clinic, 1 day remote', 'onsite', 'hybrid'],

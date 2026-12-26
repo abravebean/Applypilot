@@ -186,8 +186,10 @@ export function titleCityAbroad(raw: Pick<IndexedJob, 'title' | 'locations'>): b
 }
 /** "Location: Philippines Only". */
 const TEXT_ONLY_THERE = /\blocation\s*:\s*(?:remote\W+)?([A-Z][\p{L} ]{3,30}?) only\b/iu;
+/** "Must be a Filipino citizen currently residing in the Philippines". */
+const CITIZEN_THERE = /\b[Mm]ust be an? \p{Lu}\p{L}+ (?:citizen|national),? (?:and |who is )?(?:currently )?(?:resid|liv)ing in (?:the )?(\p{Lu}[\p{L} ]{3,30})/u;
 export const onlyAbroad = (text: string): boolean => {
-  const where = TEXT_ONLY_THERE.exec(text)?.[1];
+  const where = (TEXT_ONLY_THERE.exec(text) ?? CITIZEN_THERE.exec(text))?.[1];
   return where !== undefined && (PART_OF_WORLD.test(where) || countryOf([where]) === 'intl');
 };
 

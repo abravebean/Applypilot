@@ -1133,7 +1133,7 @@ const REMOTE_LAST = /[\p{L})] REMOTE\s*$/u;
 const PARTLY = /\b(?:hybrid|on-?site|in[- ](?:office|clinic|person)|partial\w*|partly|occasional\w*|some|days?|or remote|and remote|non[- ]remote|not remote|no remote|remote (?:eligible|option\w*|friendly|possible|sites?))\b|(?<!\b100 ?)% remote/i;
 /** "Remote LCSW", "Remote Claims Representative": the kind of work comes right after. "Remote Service Specialist" at a car dealer drives to the customer. */
 const REMOTE_FIRST =
-  /^(?:fully )?remote (?:(?:evening|licensed|part[- ]time|full[- ]time|temp|bilingual|senior|certified) )*(?:claims|collections|federal contract|LCSW|LMFT|LPC|LMHC|medical (?:director|coder|biller|billing|records)|pharmacist|physician|radiolog\w+|retention|SDR|BDR|sales|ABA|BCBA|board certified|behavior analyst|mental health|business analyst|customer (?:service|success|support)|therapist|psych\w+|coder|coding|nurse|RN|recruiter|accountant|bookkeeper|tutor|writer|editor|attorney|paralegal|account (?:manager|executive))\b|^(?:work[- ]from[- ]home|wfh)\b(?! (?:flex|option))|[-–—|,:(]\s*(?:work[- ]from[- ]home|wfh)\)?\s*$/i;
+  /^(?:fully )?remote (?:(?:evening|licensed|part[- ]time|full[- ]time|temp|bilingual|senior|certified) )*(?:claims|collections|federal contract|LCSW|LMFT|LPC|LMHC|medical (?:director|coder|biller|billing|records)|pharmacist|physician|radiolog\w+|retention|SDR|BDR|sales|ABA|BCBA|board certified|behavior analyst|mental health|(?:weekend )?dietitian|business analyst|customer (?:service|success|support)|therapist|psych\w+|coder|coding|nurse|RN|recruiter|accountant|bookkeeper|tutor|writer|editor|attorney|paralegal|account (?:manager|executive))\b|\bremote,? must (?:be (?:located|based)|reside|live)\b|^(?:work[- ]from[- ]home|wfh)\b(?! (?:flex|option))|[-–—|,:(]\s*(?:work[- ]from[- ]home|wfh)\)?\s*$/i;
 /** "- Remote (PST Hours)", "-REMOTE-Full time, Days", "– Remote with Travel", "- Remote in DFW Area", "Epic: Remote, CA". */
 const REMOTE_AFTER = /[-–—|:]\s*(?:(?:fully|1099|100 ?%|us) )?remote(?=\s*(?:[(),;:|–—]|-(?!\s?(?:eligible|option|friendly|flex|first|possible))|\.?\s*$|with travel\b|in [a-z]|must\b|role\b|work-|(?:contractor|contract)\s*$))/i;
 const titleRemote = (title: string) =>
@@ -1166,7 +1166,7 @@ const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|r
 const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
 /** "Fully on-site, no remote option available", "remote work is not an option for this position", "This is an onsite role based in our Boston office": plainer than a word about remote work elsewhere in the posting. */
-const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:(?:job|role|position|opportunity) )?(?:is not|isn['’]t) (?:an? )?(?:hybrid (?:or |\/))?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
+const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:(?:job|role|position|opportunity) )?(?:is not|isn['’]t) (?:an? )?(?:(?:hybrid|virtual) ?(?:or |\/))?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
 const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
@@ -1343,7 +1343,17 @@ const ON_THE_SPOT = /\b(?:cashier|cook|line server|medical assistant|dental assi
 /** "This hybrid role is 40% driving and 60% warehouse work", "a hybrid pay": of such jobs, hybrid mostly means two kinds of work. */
 const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\b)|(?<!\bnot a )\bremote(?:ly)?\b|\bfrom home\b|\btelework\w*|\bvirtual(?:ly)?\b/i;
 
+/**
+ * Work at the customer's machine, on a tower or behind a wheel. Their postings do say "a fully remote position": they mean no
+ * office to report to, and "Remote" is where people look for work they can do from home.
+ */
+const OUT_THERE =
+  /\b(?:field (?:services? |engineering |installation )?(?:technician|tech)|(?:wind(?: hub)?|wind turbine|tower|cabling|rail ?car|generator|diesel|deployment|installation|commissioning|construction materials?)(?: \w+)? (?:technician|installer)|radar installer|(?:route|relief|otr|cdl(?:[- ]a)?|truck|delivery|tanker)(?: \w+)? driver|cna|c\.n\.a\.|hha|chief cook|line cook)s?\b/i;
+const FROM_A_DESK = /\b(?:software|it|desktop|network|help|desk|cloud|data|support|auditor|certification|instructor|virtual|remote|tele\w*|triage|cod(?:er|ing)|review\w*)\b/i;
+export const outThere = (title: string): boolean => OUT_THERE.test(title) && !NOT_HANDS_ON.test(title) && !FROM_A_DESK.test(title);
+
 export function isHandsOn(title: string, text: string): boolean {
+  if (outThere(title)) return true;
   if (!HANDS_ON.test(title) || (NOT_HANDS_ON.test(title) && !/\bfield service engineer\b/i.test(title))) return false;
   const said = text.replace(/\u00a0/g, ' ').replace(NOT_THAT, ' ').replace(OUT_OF_A_TRUCK, ' ');
   return !TEXT_SAYS_REMOTE.test(said) && !(GIVES_CARE.test(title) && BY_VIDEO.test(said));
@@ -1440,7 +1450,7 @@ const ANYWHERE_STARTER = String.raw`(?:(?!${ASKS_MORE.source}|\b(?:experience|le
 const STARTER = new RegExp(String.raw`^(?:(?:${AROUND_STARTER})[ ,/&+]+)*(?:${STARTER_ROLE}|${ANYWHERE_STARTER})(?:[ ,/&+-]+(?:${AROUND_STARTER}|(?:front|back|heart) of (?:the )?house|${STARTER_ROLE}|${ANYWHERE_STARTER}))*\W*$`, 'i');
 /** "Dishwasher", "Overnight Stocker - Store 114", "Kitchen | Dishwasher (Part-Time)": one of the first pieces names such work and none names more. */
 export function isStarter(title: string): boolean {
-  const pieces = title.replace(/ [A-Z]{3}\d(?=$| \()/, '').split(/\s[-–—|/:]\s|[()|;]|:\s|\s[-–—]|,\s|\/ |\s\//).map((x) => x.trim()).filter(Boolean);
+  const pieces = title.replace(/ [A-Z]{3}\d(?=$| \()/, '').replace(/ ?\+ ?tips\b| @ .*$| \$\d.*$/i, '').split(/\s[-–—|/:]\s|[()|;]|:\s|\s[-–—]|,\s|\/ |\s\//).map((x) => x.trim()).filter(Boolean);
   const at = pieces.slice(0, 3).findIndex((x) => STARTER.test(x));
   if (at < 0 || pieces.some((x) => ASKS_MORE.test(x) && !STARTER.test(x))) return false;
   return at === 0 || fieldOf(pieces[0]!) === 'other';
