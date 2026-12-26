@@ -12,6 +12,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A new browser feature broke the whole site on older iPhones. Check it against Safari 15.4 first. (#318)
 - The first word that matched a rule decided a job's category, and 1,200 were wrong. Compare each title's words with the other categories' words to find them. (#330)
 - A line about what was done to the person was turned into "I promoted". Quote it unless the person is the one acting. (#316)
+- An empty form in a closed fold logged an error and said nothing: the browser can't point at a hidden box. A form in a fold checks itself (`novalidate`), opens and says what is missing. (#439)
 - The runner read words that were on the page before the click as its result. Compare with the page before. (#324)
 - A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)
 - One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#324)

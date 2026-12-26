@@ -45,6 +45,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-32 | High | A job whose place is "( )" stops the site's build | CONFIRMED | fixed | #379 |
 | BUG-33 | High | "Are you ineligible to work in the US?" gets the Yes of "eligible" | CONFIRMED | fixed | #380 |
 | BUG-34 | High | "Is there anything preventing you from working onsite?" gets the Yes of "can you work onsite" | CONFIRMED | fixed | #385 |
+| BUG-35 | Low | "Add a job from another site" sent empty while folded logs an error and says nothing | CONFIRMED | fixed | #439 |
 
 ## High
 
@@ -215,6 +216,10 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 ### BUG-20. Short job numbers count as the same application
 - **Where:** `apps/extension/src/filler/steps.ts:45`. **Reproduce:** `sameApplication` of bamboohr `/careers/45` and `/careers/46` is true.
 - **Root cause / fix:** only ids of 3 or more digits are compared; also compare the last path part. It matters only when moving between jobs in one tab.
+
+### BUG-35. "Add a job from another site" sent empty while folded
+- **Where:** `apps/web/src/client/saved.ts` (the `add-job` form). **Reproduce:** on My jobs, press the form's Add from a script without opening the fold: "An invalid form control with name='title' is not focusable", and no message.
+- **Root cause / fix:** the browser's own check can't point at a box in a closed fold. The form now checks itself, opens the fold, says what is missing and goes to that box.
 
 ## Suspected
 
