@@ -47,6 +47,26 @@ it.each([
   ['Master Control Operator', 'marketing'], ['Production Support Associate - 3rd Shift', 'trades'], ['Manager, Highway Design', 'engineering'], ['Pharmacy Compounding QA Coordinator', 'healthcare'],
 ] as const)('%s is %s, read by its other words', (title, field) => expect(fieldOf(title)).toBe(field));
 
+// Titles whose words are mostly seen in another kind of work, and beside each the ones that must stay where they were.
+it.each([
+  ['Health Technician (Audiology)', 'healthcare'], ['Machine Health Technician', 'trades'], ['Emergency Center Technician', 'healthcare'], ['PET/ NUC technologist', 'healthcare'],
+  ['Post Production Manager - Moody, AL', 'trades'], ['Bakery Order Writer (Buyer / Inventory Replenishment)', 'hospitality'], ['Flex Team Technician – Produce & Floral', 'hospitality'],
+  ['IT Analyst', 'it'], ['SOX IT Analyst', 'data'], ['Senior Analyst, Enterprise Service Desk', 'it'], ['Decision Support Analyst', 'data'], ['Sr Analyst, Accounting', 'finance'],
+  ['Information Technology Support Specialist', 'it'], ['Customer Service Representative', 'support'], ['Service Desk Associate', 'support'], ['Fleet Support Engineer - Thermal Systems', 'engineering'],
+  ['Senior Technical Consultant', 'software'], ['Regional Technical Consultant - Geotechnical', 'operations'], ['Network Operations Center (NOC) Engineer', 'it'], ['Credentialing and Network Operations Lead', 'operations'],
+  ['Senior R&D Engineer', 'engineering'], ['Scientist, Software Engineering', 'software'], ['Computer Scientist', 'software'], ['Decision Scientist', 'data'], ['Hydrotester', 'trades'],
+  ['Production Scheduler', 'operations'], ['Project Scheduler', 'product'], ['Okta Administrator', 'it'], ['Programmatic Coordinator', 'marketing'], ['Assistant Educator', 'education'], ['MDS Care Plan Coordinator', 'healthcare'],
+  ['Executive Assistant - Information Technology & Legal', 'admin'], ['Executive Assistant - Human Capital', 'admin'], ['Membership Recruitment Coordinator', 'admin'], ['Recruitment Coordinator', 'people'],
+  ['Compliance Engineer', 'engineering'], ['Quality & Compliance Manager', 'qa'], ['Senior Mortgage Compliance & Quality Control Lead', 'legal'], ['PCI Compliance Consultant', 'security'],
+  ['Growth Engineer', 'software'], ['AI Development Editor', 'marketing'], ['Social Media Marketing / Leasing Consultant', 'sales'], ['Meta Ads Account Manager', 'marketing'],
+  ['Artificial Intelligence Associate Director', 'data'], ['Artificial Intelligence Security Analyst', 'security'], ['Caregivers for Immediate Staffing', 'healthcare'], ['Caregiver Recruiter', 'people'],
+  ['Cemetery Caretaker', 'trades'], ['Assistant United States Attorney-Health Care Fraud', 'legal'], ['Front-End Loader Operator', 'trades'], ['Front-End Developer', 'software'],
+  ['Floral Designer', 'hospitality'], ['Designer II', 'design'], ['Product Designer II', 'design'], ['Model Maker II', 'trades'], ['Model Maker, Industrial Design', 'design'],
+  ['Revenue Enablement Manager', 'sales'], ['Director of Revenue Cycle', 'finance'], ['General Liability Claims Adjuster', 'finance'], ['General Liability Associate', 'legal'], ['Specimen Collector', 'healthcare'],
+  ['Director, Clinical Pharmacology', 'science'], ['Translational Radiation Oncologist', 'healthcare'], ['Building Automation (BAS) Programmer', 'engineering'], ['Laser Programmer', 'trades'],
+  ['EHS Teacher', 'education'], ['Diesel Fleet Mechanics', 'trades'], ['Fracture Mechanics Consultant', 'engineering'], ['Laboratory Assistant (Per Diem, Day Shift)', 'healthcare'], ['Program Controls Specialist', 'operations'], ['Quality Systems Manager', 'qa'],
+] as const)('%s is %s, not what one of its words says', (title, field) => expect(fieldOf(title)).toBe(field));
+
 it.each([
   ['Principal (27/28 School Year)', 'lead'], ['Principal 2027 - 2028', 'lead'], ['Principal, Valverde Elementary', 'lead'], ['Principal (2026-2027 SY), Smith-Barnes Elementary', 'lead'],
   ['NEO Lower - K-8th Grade Principal', 'lead'], ['2027-2028 Founding Principal', 'lead'], ['2027-28 Vice-Principal of STEM', 'lead'],
