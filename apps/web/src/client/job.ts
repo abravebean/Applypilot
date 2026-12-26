@@ -25,6 +25,7 @@ import { setupWords } from './words.ts';
 import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
 import { deadlineOf } from '@applypilot/core/discovery/deadline.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
+import { howToApply } from '@applypilot/core/discovery/how-to-apply.ts';
 import { reportsTo } from '@applypilot/core/discovery/reports-to.ts';
 import { scamSign, warnsOfFakes } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
@@ -428,6 +429,12 @@ function checkHtml(d: Detail): string {
   return `<p class="before small check-first" id="check-first"><strong>Check who contacts you.</strong> ${esc(d.company)} warns that scammers pretend to be its recruiters.${from ? ` It says its real emails come from ${esc(from)}.` : ''}</p>\n`;
 }
 
+/** An email, a cover letter or a code word the posting asks for near its end, where most people miss it. */
+function asksHtml(d: Detail): string {
+  const asks = howToApply(d.description);
+  return asks ? `<p class="before small" id="also-asks"><strong>Before you apply, the posting asks:</strong> “${esc(asks)}”</p>\n` : '';
+}
+
 function beforeHtml(d: Detail): string {
   const { same, others } = appliedBefore(getTracked(), d);
   const link = (t: Tracked) => `<a href="${base}${t.job.own ? 'saved/' : `job/?id=${encodeURIComponent(t.job.id)}`}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
@@ -568,7 +575,7 @@ function render(d: Detail) {
 </header>
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x], i) => `<span>${icon(mark)} ${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(whose(d.company))} own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${resumePicker('which-resume')}
-${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${checkHtml(d)}${beforeHtml(d)}
+${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${checkHtml(d)}${asksHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(siteOf(d))} ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
