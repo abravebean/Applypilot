@@ -1499,9 +1499,9 @@ body:not(.home) #left-off:not([hidden], :has([open])) + #pick-line { display: in
 /* The filters: one row of buttons that all look the same, under the search box once there is a search. Each opens a small menu. */
 .simple .filters { display: none; }
 .simple .layout { max-width: 900px; margin: 0 auto; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
 .fbtn { position: relative; border: 0; }
-.fbtn > summary { min-height: 40px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); white-space: nowrap; user-select: none; }
+.fbtn > summary { min-height: 40px; gap: 6px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); white-space: nowrap; user-select: none; }
 .fbtn > summary::after { width: 7px; height: 7px; margin: -4px 0 0 2px; border-color: currentColor; }
 .fbtn[open] > summary::after { margin-top: 4px; }
 .fbtn > summary:hover { border-color: var(--ink-2); color: var(--ink); }
