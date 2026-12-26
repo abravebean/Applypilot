@@ -3,6 +3,8 @@
  * their city and state, and whether they may work in the US. Typed on /phone/, kept in this browser. Everything
  * else is left unset, so those questions on a form go to the person instead of a default.
  */
+import { stateCode } from '@applypilot/core/config/states.ts';
+import { namePartsOf } from '@applypilot/core/onboard/name-parts.ts';
 import { remember } from '@applypilot/core/apply/remembered.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { configFromSetup } from '@applypilot/core/onboard/setup.ts';
@@ -33,16 +35,17 @@ export function readPhoneSetup(raw: unknown): PhoneSetup {
 /** A first guess from the resume's contact lines, for the person to correct. Never saved until they press the button. */
 export function fromResume(contact: MasterResume['contact'] | undefined, saved: PhoneSetup): PhoneSetup {
   if (!contact) return saved;
-  const names = contact.name.trim().split(/\s+/);
-  const place = /^\s*([^,]+),\s*([A-Za-z]{2})\b/.exec(contact.location);
+  const named = namePartsOf(contact.name);
+  const [city = '', region = ''] = contact.location.split(/,\s*/);
+  const state = stateCode(region);
   return {
     ...saved,
-    first: saved.first || (names.length > 1 ? names.slice(0, -1).join(' ') : (names[0] ?? '')),
-    last: saved.last || (names.length > 1 ? names.at(-1)! : ''),
+    first: saved.first || [named.first, named.middle].filter(Boolean).join(' '),
+    last: saved.last || named.last,
     email: saved.email || contact.email,
     phone: saved.phone || contact.phone,
-    city: saved.city || (place?.[1]?.trim() ?? ''),
-    state: saved.state || (place?.[2]?.toUpperCase() ?? ''),
+    city: saved.city || (state ? city.trim() : ''),
+    state: saved.state || state,
   };
 }
 

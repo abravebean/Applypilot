@@ -40,7 +40,7 @@ changes made at the same time don't conflict). `DEPLOY.md` explains the Pages wo
 4. Extension: `chrome.storage` (`src/store.ts`). It gets a job from the site (`site-fill.ts`), fills the form and never submits.
 5. Runner: `~/.applypilot` (profile, signed approvals, ledger, evidence).
 
-Outside services: the job systems' public APIs, USAJOBS (with a free key, `USAJOBS_KEY` and `USAJOBS_EMAIL` in the repo's secrets), Common Crawl, FormSubmit (feedback), optional Google sign-in. No paid API and no AI service.
+Outside services: the job systems' public APIs, USAJOBS (with a free key, `USAJOBS_KEY` and `USAJOBS_EMAIL` in the repo's secrets), Common Crawl, FormSubmit (feedback), optional Google sign-in, Google's Indexing API (`tell-google.ts`: addresses of new and closed job pages, after each publish; secret `GOOGLE_INDEXING_KEY`). No paid API and no AI service.
 
 ## Commands
 
@@ -65,7 +65,7 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
   main push, push the thread branch and open a PR for Kevin.
 - CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 6 hours ago, so about twice a day, up to 300 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
   `jobs-site.yml` (on every push and after a crawl: `test` and `build` side by side, then `publish`, one run at a time and never
-  an older run over a newer one, then `check-live`; a run that says a newer one publishes its change is fine),
+  an older run over a newer one, then `check-live` and `tell-google`; a run that says a newer one publishes its change is fine),
   `extension.yml`, `runner.yml`. Each runs only when its paths change. `check.yml` runs `npm run check` on every push and pull request, beside a
   scan of dependencies and one for secrets in the whole history (`.gitleaks.toml` lists what is public on purpose). A failed run on main opens an issue labeled `run-failed` (`run-failed.yml`).
 - After pushing, watch the run instead of guessing:
@@ -105,17 +105,14 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-<<<<<<< Updated upstream
-- A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#435)
-=======
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
->>>>>>> Stashed changes
+- "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
+- A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#430)
 - "Assistant Cafe Manager" stood under office work: one word decided for the whole title. Read random rows of every group, the leftovers first, then every row a fix moved. (#429)
 - "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)
 - Fill left "Are you local to Denver?" empty though setup knew the city and the ones they commute to. For each question left empty, ask whether setup already holds the answer. (#423)
 - One restaurant chain filled 300 rows of a search: rows were joined only when titles were letter for letter the same. Count what a list shows by employer, not only whether each row is right. (#425)
 - 270 jobs open to the whole US stood in the head office's town: a job board demands a town, so employers type one. A field a form forces proves little: let the posting's own sentence win. (#424)
-- "Functional, API and performance testing" named only the last, and both products called a Public Trust check a clearance. Compare their readers, and read lines where they agree. (#422)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
 - 400 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)
 - 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
