@@ -25,7 +25,7 @@ import { setupWords } from './words.ts';
 import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
 import { deadlineOf } from '@applypilot/core/discovery/deadline.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
-import { howToApply } from '@applypilot/core/discovery/how-to-apply.ts';
+import { applyByEmail, howToApply } from '@applypilot/core/discovery/how-to-apply.ts';
 import { reportsTo } from '@applypilot/core/discovery/reports-to.ts';
 import { scamSign, warnsOfFakes } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
@@ -432,7 +432,26 @@ function checkHtml(d: Detail): string {
 /** An email, a cover letter or a code word the posting asks for near its end, where most people miss it. */
 function asksHtml(d: Detail): string {
   const asks = howToApply(d.description);
-  return asks ? `<p class="before small" id="also-asks"><strong>Before you apply, the posting asks:</strong> “${esc(asks)}”</p>\n` : '';
+  const email = asks && !scamSign(d.title, d.description) ? emailLink(d) : null;
+  return asks ? `<p class="before small" id="also-asks"><strong>Before you apply, the posting asks:</strong> “${esc(asks)}”${email ? ` <a id="email-them" href="${esc(email)}">Write the email</a>` : ''}</p>\n` : '';
+}
+
+/** Some mail programs drop a longer address, and with it the whole message. */
+const MAX_MAILTO = 1900;
+
+/**
+ * The email a posting asks for ("send your resume to ..."), opened in the person's own mail program: the posting's
+ * address, its job code in the subject, and the letter made here when it fits. Nothing is sent, and the resume is theirs to attach.
+ */
+function emailLink(d: Detail): string | null {
+  const asked = applyByEmail(d.description);
+  if (!asked) return null;
+  const name = tailored?.out.resume.contact.name ?? '';
+  const subject = `${d.title} application${asked.code ? `, ${asked.code}` : ''}${name ? `: ${name}` : ''}`;
+  const short = `Hello,\n\nI am applying for the ${d.title} position. My resume is attached.\n\nThank you for your time.${name ? `\n\n${name}` : ''}`;
+  const to = (body: string) => `mailto:${encodeURIComponent(asked.to).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
+  const full = tailored?.letter ? to(tailored.letter.text) : null;
+  return full && full.length <= MAX_MAILTO ? full : to(short);
 }
 
 function beforeHtml(d: Detail): string {
@@ -625,6 +644,10 @@ ${extensionBox(d)}
       e.preventDefault();
       history.back();
     }
+  });
+  // Made again on the tap: the letter for this job may be ready by now.
+  root.querySelector<HTMLAnchorElement>('#email-them')?.addEventListener('click', (e) => {
+    (e.currentTarget as HTMLAnchorElement).href = emailLink(d) ?? '';
   });
   root.querySelector('#tailor, #kit-open')!.addEventListener('click', () => openKit(d, true));
   root.querySelector('#kit-answers')!.addEventListener('click', (e) => {
