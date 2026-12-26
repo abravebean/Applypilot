@@ -36,6 +36,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- "High school degree" and "HS Diploma/GED" said nothing, and classroom aides looked like they needed an associate degree though a test will do. Compare what we show with the posting's own labels ("Education: …"). (#475)
 - "Job Posting Date: October 20, 2026" stood under "posted December 23": a board dates a job anew each time it is renewed. Where a posting says the same fact as its board, compare the two. (#474)
 - "This job will remain posted until 11/30/2026" was still listed on December 26: our readers knew "deadline" and "apply by" only. Collect every sentence with a date near "apply", "close" or "posted", and read what is left out. (#473)
 - 1 job page in 11 showed a paragraph as tall as half a phone: we only ever checked its words. Measure how a page looks on the smallest screen, on random real postings. (#472)

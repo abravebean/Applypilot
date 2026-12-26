@@ -14,7 +14,7 @@ import { MAX_MINUTES } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { isTemporary, typeFromTitle } from '@applypilot/core/discovery/job-type.ts';
 import type { OtherPeriod } from '@applypilot/core/discovery/pay-other.ts';
-import { requiredDegree, visaSponsorship } from '@applypilot/core/ranking/blockers.ts';
+import { asksCollegeCredits, requiredDegree, visaSponsorship } from '@applypilot/core/ranking/blockers.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { currentSkillNames, IMPLIED_SKILLS, SKILL_KIND, skillMentions } from '@applypilot/core/ranking/skills.ts';
 
@@ -89,6 +89,9 @@ export const degreeOf = (j: { flags?: number }): number | null => {
 };
 /** True when the board's list gave no description (BambooHR, Breezy HR, Workday): matching can only use the title. */
 export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & FLAG.noText) !== 0;
+/** "High school diploma", "High School/GED", "High school degree", "Education: High School; able to read". A teacher's "high school education" is no such thing. */
+const HIGH_SCHOOL_WILL_DO =
+  /(?<!\bearn (?:a|an|their|your) )\bhigh[ -]?school (?:diploma|graduate|degree|\(?or (?:its |an? )?(?:ged|g\.e\.d|equivalent|equivalency)|education (?:or|(?:is )?(?:required|preferred))|graduation (?:or|required)|(?:& |and )?ged)\b|\bhigh school ?(?:\/|, ?|\() ?ged\b|\b(?:diploma or ged|ged required)\b|\bH\.?S\.? (?:diploma|graduate|or GED|\/ ?GED)\b|\beducation(?: level)?(?: required| requirements?)?: ?(?:minimum |a )?high school(?! \w+ (?:degree|teach\w*|instructor))\b/i;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
   let f = 0;
@@ -96,10 +99,11 @@ export function postingFlags(text: string): number {
   const visa = visaSponsorship(text);
   if (visa) f |= visa === 'no' ? FLAG.noSponsor : FLAG.sponsors;
   if (/\bno (college |university |four-year |4-year |bachelor['’]?s? |formal |specific )?degree (is )?(required|needed|necessary)|(?<!(?:law|engineering|advanced|graduate|master['’]?s|medical|nursing|technical|specific) )\bdegree\)?([ ,(]*\b(is|a plus|preferred|desired|desirable|welcome|helpful|but)\b)*[ ,(]*not (required|mandatory|necessary|needed)|\bdon['’]t need a (college )?degree|\bwithout a (college )?degree/i.test(t)) f |= FLAG.noDegree;
-  const lv = requiredDegree(classifyLines(text));
+  const lines = classifyLines(text);
+  const lv = requiredDegree(lines);
   if (lv) f |= lv << DEGREE_SHIFT;
   // Asking for high school and no more firmly than that is asking for no degree.
-  else if (/(?<!\bearn (a|an|their|your) )\bhigh school (diploma|graduate|education or|or (ged|equivalent))\b|\b(diploma or ged|ged required)\b/i.test(t) && !/\b(advanced|law|medical|professional) degree\b|\bJ\.?D\.?\b|\bM\.?D\.?\b/.test(t)) f |= FLAG.noDegree;
+  else if (HIGH_SCHOOL_WILL_DO.test(t) && !asksCollegeCredits(lines) && !/\b(advanced|law|medical|professional) degree\b|\bJ\.?D\.?\b|\bM\.?D\.?\b/.test(t)) f |= FLAG.noDegree;
   if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
   if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t)) f |= FLAG.onsite;
   return f;
