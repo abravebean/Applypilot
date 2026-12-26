@@ -81,6 +81,7 @@ const pagerEl = $<HTMLElement>('#pager');
 const prevBtn = $<HTMLButtonElement>('#prev');
 const nextBtn = $<HTMLButtonElement>('#next');
 const pageNoEl = $<HTMLElement>('#page-no');
+const doneBtns = filtersEl.querySelectorAll<HTMLButtonElement>('[data-done]');
 const chipsEl = $<HTMLElement>('#chips');
 const sortEl = $<HTMLSelectElement>('#sort');
 const regionEl = $<HTMLSelectElement>('#region');
@@ -144,21 +145,23 @@ if (profile) {
 }
 
 /**
- * The home page starts with one search box and one button. The quick filters, the filter panel and the rest come with
- * the first search or a press on Filters, and stay. A visit that starts from a search has them from the start.
+ * The home page starts with one search box and one button. The row of filters and the rest come with the first press on
+ * Search, not while typing, and stay; the headline above closes up then. A visit that starts from a search has them from the start.
  */
-const showTools = () => document.body.classList.remove('simple');
+const simple = () => document.body.classList.contains('simple');
+const showTools = () => document.body.classList.remove('home', 'simple');
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 const withinEl = () => filtersEl.querySelector<HTMLSelectElement>('select[name=within]')!;
 function syncControls() {
-  qEl.value = f.q;
+  if (!simple()) qEl.value = f.q; // words typed but not searched for yet stay as they are
   exactEl.checked = f.exact;
   sortEl.value = f.sort;
   regionEl.value = f.region;
   for (const input of filtersEl.querySelectorAll<HTMLInputElement>('input')) {
     const v = input.value;
+    if (input.name === 'seen') input.checked = hideSeen;
     if (input.name === 'field') input.checked = f.fields.includes(v as never);
     if (input.name === 'workplace') input.checked = f.workplaces.includes(v as never);
     if (input.name === 'level') input.checked = f.levels.includes(v as never);
@@ -193,7 +196,7 @@ function readControls(): Filters {
   const checked = (name: string) => [...filtersEl.querySelectorAll<HTMLInputElement>(`input[name=${name}]:checked`)].map((i) => i.value);
   return {
     ...f,
-    q: qEl.value.trim(),
+    q: simple() ? f.q : qEl.value.trim(),
     exact: exactEl.checked,
     sort: sortEl.value as Filters['sort'],
     region: regionEl.value === 'any' ? 'any' : 'us',
@@ -331,7 +334,20 @@ function countsNow() {
   showCounts(facetCounts(mayMatch(jobs, f), f, day));
 }
 
-/** How many options each folded group has picked, shown on its summary line. */
+/** What "Clear" in each menu of the row takes off. */
+const CLEAR: Record<string, () => Partial<Filters>> = {
+  workplace: () => ({ workplaces: [], liveIn: '' }),
+  posted: () => ({ posted: '', hiringNow: false }),
+  level: () => ({ levels: [], noExperience: false, noDegree: false, willTrain: false }),
+  kind: () => ({ kinds: [], terms: [], shifts: [], offers: (f.offers ?? []).filter((x) => x !== 'weekendsoff') }),
+  pay: () => ({ payMin: 0, payUnknown: false, offers: (f.offers ?? []).filter((x) => x === 'weekendsoff' || x === 'record') }),
+  place: () => ({ places: [], within: 0 }),
+  state: () => ({ states: [] }),
+  field: () => ({ fields: [] }),
+  more: () => ({ roles: [], degree: '', degreeUnknown: true, quickApply: false, shortForm: false, visa: '', exact: false, region: 'us', offers: (f.offers ?? []).filter((x) => x !== 'record') }),
+};
+
+/** How many options each filter has picked, shown on its button or line. */
 function renderGroups(openActive: boolean) {
   const picked: Record<string, number> = {
     field: f.fields.length,
@@ -349,12 +365,16 @@ function renderGroups(openActive: boolean) {
     hide: hiddenCos.size,
   };
   // What is picked in the groups folded away under "More filters". Hidden companies say so above the list.
-  picked.more = picked.role! + picked.degree! + picked.apply! + picked.visa!;
+  picked.more = picked.role! + picked.degree! + picked.apply! + picked.visa! + (f.exact ? 1 : 0) + (hideSeen ? 1 : 0) + (f.region === 'any' ? 1 : 0);
   for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
     const n = picked[d.dataset.group!] ?? 0;
     // The count is visible text with " picked" for screen readers, so the summary's name matches what it shows.
     d.querySelector('.picked')!.innerHTML = n ? `${n}<span class="sr"> picked</span>` : '';
-    if (openActive && n && d.dataset.group !== 'hide') d.open = true;
+    d.classList.toggle('on', n > 0);
+    const clear = d.querySelector<HTMLButtonElement>(`[data-clear="${d.dataset.group}"]`);
+    if (clear) clear.disabled = !n;
+    // Only those inside "More filters": a menu of the row would cover the jobs.
+    else if (openActive && n && d.dataset.group !== 'hide') d.open = true;
   }
 }
 
@@ -514,6 +534,7 @@ function apply(pushUrl: boolean) {
   }
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> ${current.length === 1 ? 'job' : 'jobs'}${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' <span class="ranked">· best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' <span class="ranked">· ranked for your resume</span>' : ''}`;
   document.title = f.q ? `${f.q} · Jobs · ApplyPilot` : pageTitle;
+  for (const b of doneBtns) b.textContent = `Show ${fmt(current.length)} ${current.length === 1 ? 'job' : 'jobs'}`;
   renderPayNote();
   renderChips();
   countsSoon();
@@ -642,19 +663,6 @@ function pageToUrl() {
   saveLastPage(day, pageNo);
 }
 
-// Quick filters under the search box: one tap for the most-used choices.
-// `more`: shown only while on, because the filter panel has it too and a long row is a wall of buttons.
-const QUICK: Array<{ id: string; label: string; more?: true; on: () => boolean; toggle: () => void }> = [
-  { id: 'remote', label: 'Remote', on: () => f.workplaces.includes('remote'), toggle: () => (f.workplaces = f.workplaces.includes('remote') ? f.workplaces.filter((x) => x !== 'remote') : [...f.workplaces, 'remote']) },
-  { id: 'quick', label: 'Quick apply', on: () => Boolean(f.quickApply), toggle: () => (f.quickApply = !f.quickApply) },
-  { id: 'entry', label: 'Entry level', on: () => f.levels.includes('entry'), toggle: () => (f.levels = f.levels.includes('entry') ? f.levels.filter((x) => x !== 'entry') : [...f.levels, 'entry']) },
-  { id: 'noexp', label: 'No experience', on: () => Boolean(f.noExperience), toggle: () => (f.noExperience = !f.noExperience) },
-  { id: 'intern', label: 'Internships', more: true, on: () => f.levels.includes('intern'), toggle: () => (f.levels = f.levels.includes('intern') ? f.levels.filter((x) => x !== 'intern') : [...f.levels, 'intern']) },
-  { id: 'contract', label: 'Contract / temp', more: true, on: () => f.kinds.includes('contract'), toggle: () => (f.kinds = f.kinds.includes('contract') ? f.kinds.filter((x) => x !== 'contract') : [...f.kinds, 'contract']) },
-  { id: 'fresh', label: 'Last 3 days', on: () => f.posted === '3', toggle: () => (f.posted = f.posted === '3' ? '' : '3') },
-  { id: 'week', label: 'Posted this week', more: true, on: () => f.posted === '7', toggle: () => (f.posted = f.posted === '7' ? '' : '7') },
-  { id: 'pay', label: '$80k+', more: true, on: () => f.payMin === 80_000, toggle: () => (f.payMin = f.payMin === 80_000 ? 0 : 80_000) },
-];
 /**
  * "New since your last visit", above everything else: how many of the jobs in the list are new, and the first few once
  * a resume or a search says what the person wants. One press shows only those.
@@ -682,31 +690,23 @@ let quickDrawn = '';
 function renderQuick() {
   drawHidden();
   renderNew();
-  // Drawn afresh on every change: keep the keyboard on the button just pressed, and a phone's swiped row where it was.
+  // Drawn afresh on every change: keep the keyboard on the button just pressed.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
-  const swiped = quickEl.querySelector('.qchips')?.scrollLeft ?? 0;
   const html =
-    '<span class="qchips">' +
-    QUICK.filter((q) => !q.more || q.on()).map((q) => `<button type="button" class="qchip" data-quick="${q.id}" aria-pressed="${q.on()}">${esc(q.label)}</button>`).join('') +
-    (seen.size ? `<button type="button" class="qchip" data-quick="seen" aria-pressed="${hideSeen}">Hide jobs I viewed</button>` : '') +
-    '</span>' +
     (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
     (hiddenJobs.size ? `<span class="muted small hidden-jobs">${fmt(hiddenJobs.size)} ${hiddenJobs.size === 1 ? 'job' : 'jobs'} hidden · <button type="button" class="linkish" data-quick="unhide-jobs">Show ${hiddenJobs.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (hiddenRoles.size ? `<span class="muted small">${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
     (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
-  // The same buttons again (older jobs just came in): Safari loses the swiped place when they are drawn twice at once.
   if (html === quickDrawn) return;
   quickEl.innerHTML = quickDrawn = html;
-  quickEl.querySelector('.qchips')!.scrollLeft = swiped;
   if (focused) quickEl.querySelector<HTMLElement>(`[data-quick="${focused}"]`)?.focus({ preventScroll: true });
 }
 quickEl.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-quick]');
   if (!b || !(loaded || newestIn)) return;
   const id = b.dataset.quick!;
-  if (id === 'seen') hideSeen = !hideSeen;
-  else if (id === 'unhide') {
+  if (id === 'unhide') {
     setHiddenCompanies([]);
     hiddenCos = new Set();
   } else if (id === 'unhide-jobs') {
@@ -725,7 +725,7 @@ quickEl.addEventListener('click', (e) => {
     f = { ...filtersFromQuery(''), sort: f.sort };
     onlyNew = false;
     (quickEl.querySelector('.resumed') as HTMLElement | null)?.remove();
-  } else QUICK.find((q) => q.id === id)!.toggle();
+  }
   apply(true);
 });
 
@@ -1527,6 +1527,7 @@ let typing: number | undefined;
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   clearTimeout(typing);
+  showTools();
   f = readSearch();
   if (isAnyJob(f.q)) f = { ...f, q: '' };
   apply(true);
@@ -1539,6 +1540,7 @@ form.addEventListener('submit', (e) => {
 });
 qEl.addEventListener('input', () => {
   clearTimeout(typing);
+  if (simple()) return; // the first search waits for the button or Enter
   typing = window.setTimeout(() => {
     f = readSearch();
     apply(true);
@@ -1547,6 +1549,7 @@ qEl.addEventListener('input', () => {
 filtersEl.addEventListener('change', (e) => {
   // "Also show remote jobs" sits under both State and City: one setting, so keep the two boxes alike.
   const t = e.target as HTMLInputElement;
+  if (t.name === 'seen') hideSeen = t.checked;
   if (t.name === 'orRemote' || t.name === 'orRemoteState') for (const b of filtersEl.querySelectorAll<HTMLInputElement>('input[name=orRemote], input[name=orRemoteState]')) b.checked = t.checked;
   f = readControls();
   // "Remote jobs I can do from Texas" is about remote jobs: the two go on and off together.
@@ -1559,11 +1562,12 @@ sortEl.addEventListener('change', () => {
   apply(true);
 });
 exactEl.addEventListener('change', (e) => {
-  e.stopPropagation(); // it sits in the filters panel; this handler is its only one
+  e.stopPropagation(); // it sits in the filters; this handler is its only one
   f = readControls();
   apply(true);
 });
-regionEl.addEventListener('change', async () => {
+regionEl.addEventListener('change', async (e) => {
+  e.stopPropagation(); // in the filters too: the jobs abroad have to be read first
   f = readControls();
   if (f.region === 'any') await loadIntl();
   apply(true);
@@ -1759,7 +1763,7 @@ document.querySelector('.taps')!.addEventListener('click', (e) => {
   e.preventDefault();
   showTools();
   if (tap === 'near') return askState(true);
-  f = tap === 'remote' ? { ...f, workplaces: ['remote'] } : { ...f, levels: ['entry'] };
+  f = { ...readControls(), ...(tap === 'remote' ? { workplaces: ['remote'] } : { levels: ['entry'] }) };
   apply(true);
   countEl.scrollIntoView({ block: 'nearest' });
   countEl.focus({ preventScroll: true });
@@ -1846,29 +1850,58 @@ if (location.hash === '#tour') {
   void tourMe();
 }
 
-// From the search box straight to the results, past the quick filters and the filter panel.
+// From the search box straight to the results, past the row of filters.
 $('#to-jobs').addEventListener('click', (e) => {
   e.preventDefault(); // the address keeps the search, not "#count"
   countEl.scrollIntoView({ block: 'start' });
   countEl.focus({ preventScroll: true });
 });
 
-const toggle = $<HTMLButtonElement>('#toggle-filters');
-toggle.addEventListener('click', () => {
-  const open = document.body.classList.toggle('filters-open');
-  toggle.setAttribute('aria-expanded', String(open));
+// The row of filters: one menu open at a time, closed by its button, "Show jobs", Escape, or a press or Tab anywhere else.
+const menus = [...filtersEl.querySelectorAll<HTMLDetailsElement>('.fbtn')];
+const closeMenus = (but?: Element | null) => {
+  for (const d of menus) if (d !== but && d.open) d.open = false;
+};
+const menuOf = (t: EventTarget | null) => (t as Element | null)?.closest?.('.fbtn') ?? null;
+document.addEventListener('click', (e) => {
+  // A chip or box drawn anew by its own press is no longer on the page: that press was not outside.
+  if ((e.target as Element).isConnected) closeMenus(menuOf(e.target));
 });
-// On the simple home page: brings out the quick filters and the panel (on a phone, opens its sheet).
-$('#show-filters').addEventListener('click', () => {
-  showTools();
-  if (toggle.offsetParent) toggle.click();
-  filtersEl.querySelector<HTMLElement>(toggle.offsetParent ? '#filters-done' : 'summary')?.focus({ preventScroll: true });
-});
-// On a phone the filters open as a sheet over the list; "Show jobs" closes it.
-$('#filters-done').addEventListener('click', () => {
-  document.body.classList.remove('filters-open');
-  toggle.setAttribute('aria-expanded', 'false');
-  countEl.scrollIntoView({ block: 'start' });
-});
+document.addEventListener('focusin', (e) => closeMenus(menuOf(e.target)));
+$('#fshade').addEventListener('click', () => closeMenus());
+for (const d of menus) {
+  const button = d.querySelector('summary')!;
+  const box = d.querySelector<HTMLElement>('.fmenu')!;
+  const shut = () => {
+    d.open = false;
+    button.focus({ preventScroll: true });
+  };
+  // Under its button, moved left as far as it takes to stay on the screen.
+  const place = () => {
+    box.style.left = '0';
+    const over = box.getBoundingClientRect().right - (document.documentElement.clientWidth - 12);
+    if (over > 0) box.style.left = `${-over}px`;
+  };
+  // Opened here rather than by the browser, so the menu is in its place before it is first drawn.
+  button.addEventListener('click', (e) => {
+    e.preventDefault();
+    d.open = !d.open;
+    if (d.open) place();
+  });
+  d.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !d.open) return;
+    e.preventDefault();
+    shut();
+  });
+  d.querySelector('[data-done]')!.addEventListener('click', shut);
+  d.querySelector('[data-clear]')!.addEventListener('click', () => {
+    const key = d.dataset.group!;
+    if (key === 'more') hideSeen = false;
+    f = { ...readControls(), ...CLEAR[key]!() };
+    // "Clear" turns itself off, which would drop the keyboard out of the menu.
+    d.querySelector<HTMLElement>('[data-done]')!.focus({ preventScroll: true });
+    apply(true);
+  });
+}
 
 void load();

@@ -85,20 +85,14 @@ describe('more filters', () => {
     await clean();
   });
 
-  it('folded: only Workplace and Posted open, the rest under More filters, which opens for a filter in the link', async () => {
-    const { page, clean } = await open(browser, '/', 'phone', { openFilters: false });
+  it('a rare filter in the link counts on “More filters” and is open inside it', async () => {
+    const { page, clean } = await open(browser, '/?short=1&visa=yes', 'phone', { openFilters: false });
     await listReady(page);
-    await page.click('#show-filters');
-    const seen = await page.locator('#filters > details.fgroup > summary').allTextContents();
-    expect(seen.length).toBe(9);
-    await page.locator('#filters').screenshot({ path: '/tmp/filters-phone.png' });
-    await page.goto(new URL('/?short=1&visa=yes', page.url()).href);
-    await listReady(page);
-    expect(await page.locator('details[data-group=more]').getAttribute('open')).not.toBeNull();
-    expect(await page.locator('details[data-group=more] > summary .picked').textContent()).toContain('2');
-    await page.click('#toggle-filters');
-    await page.evaluate(() => document.querySelectorAll('details.fgroup').forEach((d) => ((d as HTMLDetailsElement).open = true)));
-    await page.locator('#filters').screenshot({ path: '/tmp/filters-phone-open.png' });
+    const more = page.locator('details[data-group=more]');
+    expect(await more.getAttribute('open')).toBeNull();
+    expect(await more.locator('> summary .picked').textContent()).toContain('2');
+    await more.locator('> summary').click();
+    expect(await page.locator('input[name=short]').isVisible()).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await clean();
   });

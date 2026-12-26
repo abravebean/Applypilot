@@ -25,11 +25,11 @@ async function searchNurse(page: Page): Promise<number> {
 }
 
 describe('jobs list', () => {
-  it('filters: Workplace, Posted and Level first, in smaller text than the job titles', async () => {
+  it('filters: Workplace, Date posted and Experience first, in smaller text than the job titles', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     const legends = (await page.locator('#filters legend').allTextContents()).map((t) => t.trim().split(/\s/)[0]);
-    expect(legends.slice(0, 6)).toEqual(['Workplace', 'Posted', 'Level', 'Category', 'City', 'State']);
+    expect(legends.slice(0, 8)).toEqual(['Workplace', 'Date', 'Experience', 'Job', 'Pay', 'City', 'State', 'Category']);
     const px = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(await px('#filters .opt')).toBeLessThan(await px('.row-link .title'));
     await clean();
@@ -38,7 +38,7 @@ describe('jobs list', () => {
   it('"Last 3 days" shows only jobs posted today, yesterday or up to 3 days ago, and keeps it in the URL', async () => {
     const { page, clean } = await open(browser, '/');
     const all = await listReady(page);
-    await page.click('[data-quick=fresh]');
+    await page.check('input[name=posted][value="3"]');
     await page.waitForFunction((n) => !document.querySelector('#count')?.textContent?.includes(String(n)), all.toLocaleString('en-US'));
     expect(query(page).get('posted')).toBe('3');
     const ages = await page.locator('.row-link .c-posted').allTextContents();
@@ -47,7 +47,7 @@ describe('jobs list', () => {
     expect(await page.locator('.chips, #chips').first().textContent()).toContain('Past 3 days');
     await page.reload();
     await listReady(page);
-    expect(await page.locator('[data-quick=fresh]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.isChecked('input[name=posted][value="3"]')).toBe(true);
     await clean();
   });
 
@@ -142,17 +142,17 @@ describe('jobs list', () => {
     const total = await listReady(page);
     const numbers = () => page.locator('#filters label.opt:has(input[name="field"]) .n').allTextContents();
     const [first, counts] = [await titles(page), await numbers()];
-    await page.click('[data-quick=remote]');
+    await page.click('input[name=workplace][value=remote]');
     expect(await listReady(page)).toBeLessThan(total);
     await expect.poll(numbers).not.toEqual(counts);
-    await page.click('[data-quick=remote]');
+    await page.click('input[name=workplace][value=remote]');
     expect(await listReady(page)).toBe(total);
     expect(await titles(page)).toEqual(first);
     await expect.poll(numbers).toEqual(counts);
     await page.locator('#rows [data-hide]').first().click();
-    await page.click('[data-quick=remote]');
+    await page.click('input[name=workplace][value=remote]');
     await listReady(page);
-    await page.click('[data-quick=remote]');
+    await page.click('input[name=workplace][value=remote]');
     expect(await listReady(page)).toBe(total - 1);
     await clean();
   });
@@ -483,7 +483,6 @@ describe('jobs list', () => {
       await listReady(page);
       const visible = () => page.locator('#state-list label.opt:not([hidden])').evaluateAll((ls) => ls.map((l) => l.querySelector('input')!.value));
       expect(await visible()).toHaveLength(51);
-      if (size === 'phone') await page.click('#toggle-filters');
       await page.locator('#state-find').scrollIntoViewIfNeeded();
       await page.fill('#state-find', 'tex');
       expect(await visible()).toEqual(['TX']);
@@ -506,10 +505,10 @@ describe('jobs list', () => {
     }
   });
 
-  it('"No experience" shows only jobs that say so: quick button, Level box, chip, link and job page', async () => {
+  it('"No experience" shows only jobs that say so: Experience box, chip, link and job page', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
-    await page.click('[data-quick="noexp"]');
+    await page.check('input[name=noexp]');
     await expect.poll(async () => (await rows(page)).length).toBe(1);
     expect((await rows(page))[0]).toContain('Warehouse Associate');
     expect(page.url()).toContain('noexp=1');
@@ -520,29 +519,6 @@ describe('jobs list', () => {
     expect(await rows(page)).toHaveLength(1);
     await page.click('#rows a');
     await expect.poll(() => page.locator('main').textContent()).toContain('🎓 No experience required');
-    await clean();
-  });
-
-  it('phone: a quick filter far along the row works, and the row stays where it was swiped', async () => {
-    const { page, clean } = await open(browser, '/', 'phone');
-    await listReady(page);
-    const row = page.locator('.qchips');
-    await page.locator('[data-quick="fresh"]').scrollIntoViewIfNeeded();
-    const at = await row.evaluate((e) => e.scrollLeft);
-    expect(at).toBeGreaterThan(50);
-    await page.locator('[data-quick="fresh"]').click();
-    await expect.poll(() => page.locator('[data-quick="fresh"]').getAttribute('aria-pressed')).toBe('true');
-    expect(Math.abs((await row.evaluate((e) => e.scrollLeft)) - at)).toBeLessThan(5);
-    await clean();
-  });
-
-  it('keyboard: focus stays on the quick filter just pressed', async () => {
-    const { page, clean } = await open(browser, '/');
-    await listReady(page);
-    await page.focus('[data-quick="remote"]');
-    await page.keyboard.press('Enter');
-    await expect.poll(() => page.locator('[data-quick="remote"]').getAttribute('aria-pressed')).toBe('true');
-    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.quick)).toBe('remote');
     await clean();
   });
 

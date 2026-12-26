@@ -20,16 +20,23 @@ describe('simple home page', () => {
       await listReady(page);
       expect(await page.locator('main input:visible').count()).toBe(1);
       expect(await page.getByRole('link', { name: 'Add my resume' }).filter({ visible: true }).count()).toBe(1);
-      for (const sel of ['.filters', '[data-quick=remote]', '#region', '#state-pick', '#left-off']) expect(await shown(page, sel), sel).toBe(false);
+      for (const sel of ['.filters', '#state-pick', '#left-off']) expect(await shown(page, sel), sel).toBe(false);
       expect(await shown(page, '.row-link')).toBe(true);
       expect(await overflowsX(page)).toBe(false);
       expect(await a11y(page)).toEqual([]);
+      // Typing changes nothing: the box stays put and the filters wait for Search.
       const y = (await page.locator('#q').boundingBox())!.y;
+      const all = await count(page);
       await page.fill('#q', 'nurse');
-      await expect.poll(() => shown(page, '[data-quick=remote]')).toBe(true);
-      expect((await page.locator('#q').boundingBox())!.y).toBeCloseTo(y, 0); // the box being typed in stays put
+      await page.waitForTimeout(500);
+      expect((await page.locator('#q').boundingBox())!.y).toBeCloseTo(y, 0);
+      expect(await shown(page, '.filters')).toBe(false);
+      expect(await count(page)).toBe(all);
+      await page.click('.search button[type=submit]');
+      await expect.poll(() => shown(page, '.filters')).toBe(true);
+      await expect.poll(() => count(page)).not.toBe(all); // on a phone the older jobs come with the search
+      expect(await page.inputValue('#q')).toBe('nurse');
       expect(await shown(page, '#quick-start')).toBe(false);
-      expect(await shown(page, size === 'phone' ? '#toggle-filters' : '.filters')).toBe(true);
       expect(await overflowsX(page)).toBe(false);
       await clean();
     });
@@ -45,16 +52,15 @@ describe('simple home page', () => {
     await clean();
   });
 
-  it('Filters brings the panel out (a sheet on a phone), and the questions open from the link', async () => {
+  it('Search with nothing typed brings the filters out too, and the questions open from the link', async () => {
     for (const size of ['desktop', 'phone'] as const) {
       const { page, clean } = await open(browser, '/', size, plain);
       await listReady(page);
       await page.click('#quick-start');
       await expect.poll(() => page.locator('dialog#guide').evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
       await page.keyboard.press('Escape');
-      await page.click('#show-filters');
+      await page.click('.search button[type=submit]');
       expect(await shown(page, '.filters')).toBe(true);
-      expect(await page.evaluate(() => Boolean(document.activeElement?.closest('#filters')))).toBe(true);
       await clean();
     }
   });
@@ -176,6 +182,7 @@ describe('pick up where you left off', () => {
     const { page, clean } = await open(browser, '/', 'desktop', plain);
     await listReady(page);
     await page.fill('#q', 'nurse');
+    await page.press('#q', 'Enter');
     await expect.poll(() => count(page)).toBeLessThan(100);
     await page.click('#next');
     await page.goto(`${base()}/`);

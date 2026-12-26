@@ -13,26 +13,24 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 describe('easier to use', () => {
-  it('quick filters, folded groups, and the last search comes back with a way to start over', async () => {
+  it('a filter, and the last search comes back with a way to start over', async () => {
     const { page, clean } = await open(browser, '/', 'desktop', { openFilters: false });
     const total = await listReady(page);
-    await page.click('#show-filters');
-    // Only Workplace and Posted start open; the rest are one click away.
-    const open_ = await page.locator('details.fgroup[open]').evaluateAll((ds) => ds.map((d) => (d as HTMLElement).dataset.group));
-    expect(open_).toEqual(['workplace', 'posted']);
-    const remote = page.locator('[data-quick=remote]');
-    await remote.click();
-    await expect.poll(() => remote.getAttribute('aria-pressed')).toBe('true');
+    await page.click('.search button[type=submit]');
+    await page.click('[data-group=workplace] > summary');
+    const remote = page.locator('input[name=workplace][value=remote]');
+    await remote.check();
+    await expect.poll(() => page.locator('#chips .chip').count()).toBe(1);
     expect(new URL(page.url()).searchParams.get('workplace')).toBe('remote');
     const remoteCount = Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
     expect(remoteCount).toBeLessThan(total);
     // A plain visit to the home page later starts from that search.
     await page.goto(`${base()}/`);
     await listReady(page);
-    expect(await page.locator('[data-quick=remote]').getAttribute('aria-pressed')).toBe('true');
+    expect(await remote.isChecked()).toBe(true);
     expect(await page.locator('.resumed').textContent()).toContain('Showing your last search');
     await page.click('[data-quick=reset]');
-    await expect.poll(() => page.locator('[data-quick=remote]').getAttribute('aria-pressed')).toBe('false');
+    await expect.poll(() => remote.isChecked()).toBe(false);
     expect(await page.locator('#count strong').textContent()).toBe(String(total));
     await page.goto(`${base()}/`);
     await listReady(page);
