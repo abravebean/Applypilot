@@ -177,8 +177,9 @@ export function parseUsajob(item: UsajobsItem, today: string): Posting | null {
   if (closes && closes < today) return null;
   const wage = d.PositionRemuneration?.[0];
   if (wage?.RateIntervalCode === 'WC') return null; // "Without Compensation"
-  const period = wage?.RateIntervalCode === 'PA' ? 'year' : wage?.RateIntervalCode === 'PH' ? 'hour' : null;
   const [min, max] = [Number(wage?.MinimumRange), Number(wage?.MaximumRange)];
+  // "$34.71 to $42.63 per year" for an electrician: the office ticked the wrong box.
+  const period = wage?.RateIntervalCode === 'PH' || (wage?.RateIntervalCode === 'PA' && max < 200) ? 'hour' : wage?.RateIntervalCode === 'PA' ? 'year' : null;
   const pay = period && min > 0 && max >= min ? ({ min, max, period, currency: 'USD' } as const) : null;
 
   const office = d.OrganizationName?.trim() ?? '';

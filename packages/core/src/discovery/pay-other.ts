@@ -21,7 +21,8 @@ const BOUNDS: Record<OtherPeriod, readonly [lo: number, hi: number]> = {
 };
 
 const AMOUNT = String.raw`\$\s?(\d[\d,]*(?:\.\d\d?)?)`;
-const UNIT = String.raw`(?:\s*(?:USD|gross|net|DOE))?\s*(?:(?:\/\s?|per\s+|an?\s+|each\s+)(week|wk|month|mo|day|diem|visit|session|class)\b|\/?(weekly|monthly|daily)\b)`;
+/** "$20.71/hour. A Class A license" is no pay by the class. */
+const UNIT = String.raw`(?:\s*(?:USD|gross|net|DOE))?\s*(?:(?:\/\s?|per\s+|an?\s+|each\s+)(week|wk|month|mo|day|diem|visit|session|class(?! ?[ABC]\b))\b|\/?(weekly|monthly|daily)\b)`;
 const SAID = new RegExp(String.raw`${AMOUNT}(?:\s*(?:\/\s?|per\s+)?(?:week|wk|day|month)?\s*(?:-|–|—|to)\s*\$?\s?(\d[\d,]*(?:\.\d\d?)?))?\+?${UNIT}`, 'gi');
 const PERIODS: Record<string, OtherPeriod> = { week: 'week', wk: 'week', weekly: 'week', month: 'month', mo: 'month', monthly: 'month', day: 'day', diem: 'day', daily: 'day', visit: 'visit', session: 'session', class: 'class' };
 

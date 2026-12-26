@@ -105,6 +105,7 @@ here: move the one least likely to bite again to `decisions/lessons.md`, and sea
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
 - Fill left "Are you local to Denver?" empty though setup knew the city and the ones they commute to. For each question left empty, ask whether setup already holds the answer. (#423)
+- 270 jobs open to the whole US stood in the head office's town: a job board demands a town, so employers type one. A field a form forces proves little: let the posting's own sentence win. (#424)
 - "Functional, API and performance testing" named only the last, and both products called a Public Trust check a clearance. Compare their readers, and read lines where they agree. (#422)
 - Guards in Syracuse stood in DC: the site learns towns from an employer's other jobs, and learned "Federal Services Division" as one. Check what may be learned. (#413)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
@@ -113,6 +114,5 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
 - 3,800 jobs said "2+ years asked" where they were only wished for, and one listing a junior, mid and senior level said 12. Read the heading, the whole sentence, and the lowest level. (#416)
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
-- The runner called two kinds of failed sends sent: refused as spam, and pressed while the form was still saving. Know what a site does around the click. (#376)
 - "Are you ineligible to work here?" and "Is anything preventing you from working on site?" got a Yes. Try each rule on its question turned around or asked as a problem. (#385)
 - About 700 paid jobs were hidden as unpaid over an "unpaid lunch" or "unpaid invoices". Ask what a word is said of before it hides a job, and read what a rule hides. (#344)

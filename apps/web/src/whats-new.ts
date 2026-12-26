@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Remote means anywhere', text: 'Remote jobs you can do from any state no longer show the head office’s town.', link: '?workplace=remote' },
+      { title: 'More first jobs', text: 'About 1,400 more caregiver, cashier, housekeeper and party host jobs now show as entry level.', link: '?q=caregiver' },
       { title: 'Fill knows where you live', text: 'Fill now answers “Are you local to the Denver area?” from your city and the ones you can commute to.', link: 'extension/' },
       { title: 'Public Trust explained', text: 'Job pages now call Public Trust what it is: a background check, usually done after an offer.' },
       { title: 'Remote, but from which states?', text: 'About 400 more remote jobs now name the states you have to live in.', link: '?workplace=remote' },

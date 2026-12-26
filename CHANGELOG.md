@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote means anywhere**: about 270 remote jobs showed the head office's town although the posting says "work from anywhere in the US". They now say so.
+- **More first jobs**: about 1,400 more caregiver, cashier, housekeeper, party host and kitchen jobs count as entry level.
+- **Factory shift supervisors** stand with trades jobs, not with restaurants.
 - **Remote, but only from some states**: about 400 more remote jobs say so on the list and the job page, when the posting names the states it hires in ("Eligible hiring states: AL, AZ, CT…").
 - **Pay written as "75k-85k"**: about 115 jobs that leave out the dollar sign now show their pay.
 - **Talent pools aren't jobs**: about 65 ads that only collect resumes for "future openings" left the list.

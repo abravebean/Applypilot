@@ -8,6 +8,7 @@ import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { bodyWork, boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { openAcrossUS } from './anywhere.ts';
 import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, openElsewhere, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn, townsOnLine } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
@@ -227,6 +228,8 @@ function placesRead(posting: IndexedJob): string[] {
   if (posting.workplace === 'remote' && !towns) {
     const only = namesState(listed) || countryOf(listed) === 'intl' ? null : livesIn(posting);
     if (only) return placesToLive(only);
+    // The head office's town on "telecommute from anywhere within the U.S.".
+    if (listed.some((l) => statesIn(l).length) && countryOf(listed) === 'us' && !livesIn(posting) && openAcrossUS(posting.title, posting.description, listed)) return ['Remote (United States)'];
     // "Illinois" on "Sales Specialist - Chicago, IL".
     const home = listed.length < 3 && countryOf(listed) === 'us' && !listed.some((l) => citiesIn(l).length) ? homeInTitle(posting) : null;
     if (home && home.states.every((s) => listed.flatMap(statesIn).includes(s))) return home.towns;

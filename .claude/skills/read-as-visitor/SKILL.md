@@ -15,6 +15,8 @@ Actions, because the sandbox reaches neither the live site nor the saved crawl. 
      ("Location:", "Pay:", "Work type:"), and prints where the two differ (about 10 minutes).
    - `title-and-shown`: every live job beside its own title (remote, part-time, nights, pay, a season that is over), with 25
      examples of each kind (about 1 minute). Start here after a crawl. Some kinds are right as they are: see `decisions/388-titles.md`.
+   - `one-title`: every live job beside the others of its title; prints pay, kind of work and level that stand out (about
+     1 minute, no seed). The first run is explained in `decisions/424-anywhere-means-anywhere.md`.
    ```sh
    gh api -X POST repos/abravebean/Applypilot/actions/workflows/reading-report.yml/dispatches \
      -f ref=main -f 'inputs[check]=live-pages' -f 'inputs[seed]=7'
