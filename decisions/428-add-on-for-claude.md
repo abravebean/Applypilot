@@ -1,4 +1,4 @@
-# An add-on for Claude (MCP)
+# 428: an add-on for Claude (MCP)
 
 Kevin asked for an MCP for ApplyPilot (Dec 26 2026).
 
