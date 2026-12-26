@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'A new icon', text: 'ApplyPilot is now a little blue rocket with a face. Look for it in your browser tabs.' },
       { title: 'Questions asked backwards', text: 'Fill on a phone now leaves questions like “Are you ineligible to work in the US?” to you.', link: 'phone/' },
       { title: 'More jobs near you', text: 'About 600 hospital, school and hotel jobs that showed only “United States” now show their town.' },
       { title: 'Remote, not in California', text: 'About 270 remote jobs don’t hire in some states. The list now says which, before you open the job.', link: '?workplace=remote' },

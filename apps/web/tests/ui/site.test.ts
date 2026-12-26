@@ -250,22 +250,17 @@ describe('Spanish page', () => {
 });
 
 describe('site icon', () => {
-  it('every page links one icon set, and the tab icon uses the header logo\'s colours', async () => {
+  it('every page links one icon set, and the header shows the same one', async () => {
     const w = await open(browser, '');
     for (const p of PAGES.filter((x) => !x.includes('JOB'))) {
       await w.page.goto(base() + p);
       const hrefs = await w.page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((els) => els.map((e) => (e as HTMLLinkElement).href));
       expect(hrefs.map((h) => new URL(h).pathname.split('/').pop()), p).toEqual(['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']);
     }
-    // The header mark is a flat accent-blue square with a white triangle; the favicon must be the same.
-    const mark = await w.page.locator('header .brand-mark').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
-    expect(mark[0]).toBe('rgb(37, 99, 235)');
-    expect(mark[1]).toBe('rgb(255, 255, 255)');
-    const svg = await w.page.request.get(`${base()}/favicon.svg`);
-    expect(svg.status()).toBe(200);
-    const text = await svg.text();
-    expect(text).toContain('#2563eb');
-    expect(text).toMatch(/<path[^>]*fill="#fff"/);
+    // The header shows the tab icon's own file, so the two can never differ.
+    const mark = w.page.locator('header .brand-mark');
+    expect(await mark.evaluate((e) => (e as HTMLImageElement).src)).toBe(await w.page.locator('link[rel="icon"][type="image/svg+xml"]').evaluate((e) => (e as HTMLLinkElement).href));
+    await expect.poll(() => mark.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     // On a phone's home screen: a name, a start page and icons that exist.
     const manifest = await (await w.page.request.get(new URL((await w.page.locator('link[rel="manifest"]').getAttribute('href'))!, base()).href)).json();
     expect(manifest).toMatchObject({ short_name: 'ApplyPilot', display: 'standalone', start_url: './' });
