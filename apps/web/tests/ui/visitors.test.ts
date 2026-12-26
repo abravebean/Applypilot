@@ -12,7 +12,7 @@ afterAll(() => browser?.close());
 
 const plain = { openFilters: false };
 const count = async (page: Page) => Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
-const newCount = async (page: Page) => Number((await page.locator('#new-jobs h2 b').textContent())!.replace(/\D/g, ''));
+const newCount = async (page: Page) => Number((await page.locator('#new-jobs b').textContent())!.replace(/\D/g, ''));
 const lastHere = (page: Page, daysAgo: number) =>
   page.evaluate((d) => {
     const t = Date.now() - d * 86_400_000;
@@ -48,18 +48,22 @@ describe('new since your last visit', () => {
   });
 
   for (const size of ['desktop', 'phone'] as const)
-    it(`stands above the jobs, names a few once there is a search, and one press shows them all (${size})`, async () => {
+    it(`stands beside the count, and one press shows them all (${size})`, async () => {
       const { page, clean } = await open(browser, '/', size, plain);
       await listReady(page);
-      await lastHere(page, 3);
+      await lastHere(page, 1); // with every job new there would be nothing to pick out
+      await page.route('**/data/list*.js?*', async (r) => {
+        const res = await r.fetch();
+        const file = (await res.json()) as PackedIndex;
+        const jobs = decodeIndex(file).map((j, i) => ({ ...j, firstSeen: i % 2 ? file.day : '2020-01-01' }));
+        await r.fulfill({ response: res, json: packIndex(encodeIndex(jobs, file.day)) });
+      });
       await page.goto(`${base()}/?q=nurse`);
       await listReady(page);
       const box = page.locator('#new-jobs');
       expect(await page.locator('#tour-open').isVisible()).toBe(false); // not new here
-      expect(await box.textContent()).toMatch(/\d+ new since your last visit \([A-Z][a-z]{2} \d+\)/);
+      expect(await box.textContent()).toMatch(/\d+ new since your last visit/);
       expect((await box.boundingBox())!.y).toBeLessThan((await page.locator('#rows').boundingBox())!.y);
-      expect(await box.locator('li').count()).toBeGreaterThan(0);
-      expect(await box.locator('li').count()).toBeLessThanOrEqual(3);
       expect(await overflowsX(page)).toBe(false);
       expect(await a11y(page)).toEqual([]);
       const n = await newCount(page);
@@ -77,9 +81,12 @@ describe('new since your last visit', () => {
     await page.goto(`${base()}/?q=nurse`);
     await listReady(page);
     const box = async (s: string) => (await page.locator(s).boundingBox())!;
-    expect((await box('#search')).y).toBeLessThan(125); // under the header: one line of heading, then the search
-    expect((await box('#new-jobs')).height).toBeLessThan(65); // the count, a few jobs and the button share one row
-    expect((await box('.results-head')).y).toBeLessThan(400);
+    expect((await box('#search')).y).toBeLessThan(100); // right under the header
+    expect((await box('.results-head')).y).toBeLessThan(290); // the search, the filters, the "where?" question, the jobs
+    // Six buttons in all between the search box and the jobs, and one size of text.
+    expect(await page.locator('#filters > .fbtn:visible').count()).toBe(6);
+    const sizes = await page.locator('.fbtn > summary, #count, #count strong, #new-jobs, #new-jobs button, .sort, #sort, #clear-all').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontSize));
+    expect(new Set(sizes)).toEqual(new Set(['14px']));
     await clean();
   });
 

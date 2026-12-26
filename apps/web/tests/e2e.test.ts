@@ -167,7 +167,8 @@ describe('jobs site in a browser', () => {
     await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('jobs'));
     await page.getByLabel('Search jobs').fill('icu');
     await page.getByRole('button', { name: 'Search', exact: true }).click(); // the filters come with the search
-    await page.locator('details[data-group=field] summary').click();
+    await page.locator('details[data-group=more] > summary').click();
+    await page.locator('details[data-group=field] > summary').click();
     await page.locator('#filters input[name=field][value=healthcare]').check();
     await page.selectOption('#sort', 'new');
     await page.waitForFunction(() => location.search.includes('sort=new'));
@@ -190,7 +191,7 @@ describe('jobs site in a browser', () => {
     await page.waitForSelector('#review');
     await page.click('text=Save and see matches');
     await page.goto(`${base}/?sort=rel`);
-    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('ranked'));
+    await page.waitForFunction(() => document.querySelector('.row-link .match'));
     expect(await page.locator('.row-link .title').first().textContent()).toContain('Nurse');
     const stored = await page.evaluate(() => localStorage.getItem('ap.profile.v1') ?? '');
     expect(stored).not.toMatch(/maria|example\.com/i);
@@ -218,7 +219,7 @@ describe('jobs site in a browser', () => {
     await page.click('text=Save and see matches');
     await page.waitForURL(/\/\?sort=match#near$/);
     await page.goto(`${base}/?sort=rel`);
-    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.includes('ranked'));
+    await page.waitForFunction(() => document.querySelector('.row-link .match'));
     await page.locator('.row-link').first().click();
     await page.waitForSelector('#tailor');
     await page.click('#tailor');

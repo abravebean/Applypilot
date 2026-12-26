@@ -138,7 +138,7 @@ let startNear = Boolean(profile && location.hash === '#near' && (profile.near ||
 const matchCache = new Map<string, Match>();
 // With more than one resume here, the list says which one it goes by and lets them change it.
 if (profile) {
-  document.querySelector('#pay-note')!.insertAdjacentHTML('beforebegin', resumePicker('which-resume'));
+  document.querySelector('#mine')!.insertAdjacentHTML('afterend', resumePicker('which-resume'));
   document.querySelector<HTMLSelectElement>('#which-resume')?.addEventListener('change', (e) => {
     if (useResume((e.target as HTMLSelectElement).value)) location.reload();
   });
@@ -336,25 +336,20 @@ function countsNow() {
 
 /** What "Clear" in each menu of the row takes off. */
 const CLEAR: Record<string, () => Partial<Filters>> = {
-  workplace: () => ({ workplaces: [], liveIn: '' }),
+  where: () => ({ workplaces: [], liveIn: '', places: [], within: 0, states: [], orRemote: false }),
   posted: () => ({ posted: '', hiringNow: false }),
-  level: () => ({ levels: [], noExperience: false, noDegree: false, willTrain: false }),
   kind: () => ({ kinds: [], terms: [], shifts: [], offers: (f.offers ?? []).filter((x) => x !== 'weekendsoff') }),
   pay: () => ({ payMin: 0, payUnknown: false, offers: (f.offers ?? []).filter((x) => x !== 'health' && x !== 'retirement') }),
-  place: () => ({ places: [], within: 0 }),
-  state: () => ({ states: [] }),
-  field: () => ({ fields: [] }),
-  more: () => ({ roles: [], degree: '', degreeUnknown: true, quickApply: false, shortForm: false, visa: '', exact: false, region: 'us', offers: (f.offers ?? []).filter((x) => x !== 'record' && x !== 'experience') }),
+  more: () => ({ levels: [], noExperience: false, noDegree: false, willTrain: false, fields: [], roles: [], degree: '', degreeUnknown: true, quickApply: false, shortForm: false, visa: '', exact: false, region: 'us', offers: (f.offers ?? []).filter((x) => x !== 'record' && x !== 'experience') }),
 };
 
 /** How many options each filter has picked, shown on its button or line. */
 function renderGroups(openActive: boolean) {
   const picked: Record<string, number> = {
     field: f.fields.length,
-    place: f.places.length,
     state: f.states.length,
     role: f.roles.length,
-    workplace: f.workplaces.length + (f.liveIn ? 1 : 0),
+    where: f.workplaces.length + (f.liveIn ? 1 : 0) + f.places.length + f.states.length,
     kind: f.kinds.length + f.terms.length + (f.shifts?.length ?? 0) + (f.offers?.includes('weekendsoff') ? 1 : 0),
     level: f.levels.length + (f.noExperience ? 1 : 0) + (f.noDegree ? 1 : 0) + (f.willTrain ? 1 : 0),
     posted: (f.posted ? 1 : 0) + (f.hiringNow ? 1 : 0),
@@ -364,10 +359,11 @@ function renderGroups(openActive: boolean) {
     visa: f.visa ? 1 : 0,
     hide: hiddenCos.size,
   };
-  // What is picked in the groups folded away under "More filters". Hidden companies say so above the list.
-  picked.more = picked.role! + picked.degree! + picked.apply! + picked.visa! + (f.exact ? 1 : 0) + (hideSeen ? 1 : 0) + (f.region === 'any' ? 1 : 0);
+  // What is picked in the groups folded away under "More filters". Hidden companies say so under "For you".
+  picked.more = picked.level! + picked.field! + picked.role! + picked.degree! + picked.apply! + picked.visa! + (f.exact ? 1 : 0) + (hideSeen ? 1 : 0) + (f.region === 'any' ? 1 : 0);
   for (const d of filtersEl.querySelectorAll<HTMLDetailsElement>('details.fgroup')) {
     const n = picked[d.dataset.group!] ?? 0;
+    if (d.dataset.group === 'you') continue; // says how many jobs are new in the saved searches (renderSearches)
     // The count is visible text with " picked" for screen readers, so the summary's name matches what it shows.
     d.querySelector('.picked')!.innerHTML = n ? `${n}<span class="sr"> picked</span>` : '';
     d.classList.toggle('on', n > 0);
@@ -532,9 +528,10 @@ function apply(pushUrl: boolean) {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
     folded = foldRepeats(current);
   }
-  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> ${current.length === 1 ? 'job' : 'jobs'}${olderNote}${f.region === 'us' ? '<span class="where"> · United States + remote</span>' : '<span class="where"> · everywhere</span>'}${profile && f.sort === 'match' ? ' <span class="ranked">· best matches for your resume first</span>' : profile && f.sort === 'rel' ? ' <span class="ranked">· ranked for your resume</span>' : ''}`;
+  countEl.innerHTML = `<strong>${fmt(current.length)}</strong> ${current.length === 1 ? 'job' : 'jobs'}${olderNote}`;
   document.title = f.q ? `${f.q} · Jobs · ApplyPilot` : pageTitle;
   for (const b of doneBtns) b.textContent = `Show ${fmt(current.length)} ${current.length === 1 ? 'job' : 'jobs'}`;
+  clearAll.hidden = isDefault() && !onlyNew && !hideSeen;
   renderPayNote();
   renderChips();
   countsSoon();
@@ -581,6 +578,7 @@ payNoteEl.addEventListener('click', (e) => {
 });
 /** Saved searches, each with how many of its jobs this site first listed after it was last opened. */
 const searchesEl = $<HTMLElement>('#searches');
+const youNew = $<HTMLElement>('[data-group=you] .picked');
 const newIn = (s: SavedSearch) => jobsMatching(jobs, filtersFromQuery(s.query), day).filter(isNewIn(s)).length;
 /** Marks a search as opened now, so only later jobs count as new in it. */
 const asOpened = (s: Pick<SavedSearch, 'name' | 'query'>) => openedNow(s, jobsMatching(jobs, filtersFromQuery(s.query), day), newestDay(jobs, day));
@@ -613,20 +611,25 @@ function reminderHtml() {
 }
 function renderSearches() {
   const list = getSearches();
+  // Folded away with the rest of "For you", so its button says when one of them has new jobs.
+  const fresh = loaded ? list.reduce((n, s) => n + newIn(s), 0) : 0;
+  youNew.innerHTML = fresh ? `${fmt(fresh)}<span class="sr"> new in your searches</span>` : '';
   if (!list.length || !loaded) {
     searchesEl.hidden = true;
+    showYou();
     return;
   }
   searchesEl.hidden = false;
+  showYou();
   searchesEl.innerHTML =
-    `<span class="muted small">Your searches:</span>` +
+    `<h3>Your searches</h3>` +
     list
       .map((s, i) => {
         const n = newIn(s);
-        return `<span class="saved-search"><button type="button" class="qchip" data-search="${i}">${esc(s.name)}${n ? ` <b class="new-n">${fmt(n)} new</b>` : ''}</button><button type="button" class="linkish x" data-unsave="${i}" aria-label="Delete saved search ${esc(s.name)}">×</button></span>`;
+        return `<span class="saved-search"><button type="button" class="linkish" data-search="${i}">${esc(s.name)}${n ? ` <b class="new-n">${fmt(n)} new</b>` : ''}</button><button type="button" class="linkish x" data-unsave="${i}" aria-label="Delete saved search ${esc(s.name)}">×</button></span>`;
       })
       .join('') +
-    `<button type="button" class="linkish small" data-remind aria-expanded="${remindOpen}">🔔 Remind me daily</button>${remindOpen ? reminderHtml() : ''}`;
+    `<button type="button" class="linkish" data-remind aria-expanded="${remindOpen}">Remind me daily</button>${remindOpen ? reminderHtml() : ''}`;
 }
 searchesEl.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
@@ -664,20 +667,17 @@ function pageToUrl() {
 }
 
 /**
- * "New since your last visit", above everything else: how many of the jobs in the list are new, and the first few once
- * a resume or a search says what the person wants. One press shows only those.
+ * "New since your last visit", beside the count: how many of the jobs in the list are new. One press shows only those.
  */
 const newEl = $<HTMLElement>('#new-jobs');
 function renderNew() {
   const fresh = since === null && !newFor ? [] : current.filter((j) => isNew(j) && !hiddenJobs.has(j.id));
   const had = newEl.contains(document.activeElement);
-  newEl.hidden = !fresh.length && !onlyNew;
+  // When every job is new there is nothing to pick out.
+  newEl.hidden = !onlyNew && (!fresh.length || fresh.length === current.length);
   if (newEl.hidden) return newEl.replaceChildren();
-  const said = new Set<string>();
-  const first = onlyNew || !(profile || !isDefault()) ? [] : fresh.filter((j) => !seen.has(j.id) && !said.has(`${j.title}|${j.company}`) && said.add(`${j.title}|${j.company}`)).slice(0, 3);
   // A saved search opened on its new jobs counts from when it was last opened, not from the last visit.
-  const what = newFor ? 'new in this search' : `new since your last visit <span>(${new Date(`${since}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })})</span>`;
-  newEl.innerHTML = `<h2>✦ <b>${fmt(fresh.length)}</b> ${what} <button type="button" class="${onlyNew ? 'linkish' : 'btn solid sm'}" data-new>${onlyNew ? 'Show all jobs' : 'See new jobs'}</button></h2>${first.length ? `<ul>${first.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}"><b>${esc(j.title)}</b> <span>${esc(j.company)}</span></a></li>`).join('')}</ul>` : ''}`;
+  newEl.innerHTML = `<b>${fmt(fresh.length)}</b> ${newFor ? 'new in this search' : 'new since your last visit'} <button type="button" class="linkish" data-new>${onlyNew ? 'Show all jobs' : 'See them'}</button>`;
   if (had) newEl.querySelector<HTMLElement>('[data-new]')!.focus({ preventScroll: true });
 }
 newEl.addEventListener('click', (e) => {
@@ -685,7 +685,16 @@ newEl.addEventListener('click', (e) => {
   onlyNew = !onlyNew;
   apply(true);
 });
+const clearAll = $<HTMLButtonElement>('#clear-all');
+clearAll.addEventListener('click', () => {
+  onlyNew = hideSeen = false;
+  f = { ...f, region: 'us' };
+  startOver();
+  countEl.focus({ preventScroll: true }); // the button hides itself
+});
 const quickEl = $<HTMLElement>('#quick');
+/** On the home page "For you" shows only once it holds something of the person's: a resume, a search, or a job opened or hidden. */
+const showYou = () => document.body.classList.toggle('for-you', Boolean(profile || quickEl.firstChild || !searchesEl.hidden || !$('#left-off').hidden));
 let quickDrawn = '';
 function renderQuick() {
   drawHidden();
@@ -693,13 +702,13 @@ function renderQuick() {
   // Drawn afresh on every change: keep the keyboard on the button just pressed.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const html =
-    (hiddenCos.size ? `<span class="muted small">${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
-    (hiddenJobs.size ? `<span class="muted small hidden-jobs">${fmt(hiddenJobs.size)} ${hiddenJobs.size === 1 ? 'job' : 'jobs'} hidden · <button type="button" class="linkish" data-quick="unhide-jobs">Show ${hiddenJobs.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
-    (hiddenRoles.size ? `<span class="muted small">${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
-    (isDefault() ? '' : `<button type="button" class="linkish small" data-quick="save">☆ Save this search</button>`) +
-    (resumed ? `<span class="muted small resumed">Showing your last search · <button type="button" class="linkish" data-quick="reset">Start over</button></span>` : '');
+    (hiddenCos.size ? `<span>${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
+    (hiddenJobs.size ? `<span class="hidden-jobs">${fmt(hiddenJobs.size)} ${hiddenJobs.size === 1 ? 'job' : 'jobs'} hidden · <button type="button" class="linkish" data-quick="unhide-jobs">Show ${hiddenJobs.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
+    (hiddenRoles.size ? `<span>${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
+    (isDefault() ? '' : `<button type="button" class="linkish" data-quick="save">Save this search</button>`);
   if (html === quickDrawn) return;
   quickEl.innerHTML = quickDrawn = html;
+  showYou();
   if (focused) quickEl.querySelector<HTMLElement>(`[data-quick="${focused}"]`)?.focus({ preventScroll: true });
 }
 quickEl.addEventListener('click', (e) => {
@@ -720,11 +729,6 @@ quickEl.addEventListener('click', (e) => {
     setSearches([asOpened({ name: searchName(), query: filtersToQuery(f) }), ...all]);
     renderSearches();
     return;
-  }
-  else if (id === 'reset') {
-    f = { ...filtersFromQuery(''), sort: f.sort };
-    onlyNew = false;
-    (quickEl.querySelector('.resumed') as HTMLElement | null)?.remove();
   }
   apply(true);
 });
@@ -910,9 +914,7 @@ elsewhereEl.className = 'elsewhere small';
 elsewhereEl.setAttribute('role', 'status');
 plainEl.after(elsewhereEl);
 /** "Driver" is many jobs: the most common kinds, one press away. One question at a time: not while the page asks where. */
-const narrowEl = document.createElement('div');
-narrowEl.className = 'narrow';
-elsewhereEl.after(narrowEl);
+const narrowEl = $<HTMLElement>('#narrow');
 let kinds: ReturnType<typeof narrowers> = [];
 function renderNarrow() {
   const asking = plainEl.firstChild || document.querySelector('#state-pick:not([hidden])');
@@ -1129,27 +1131,25 @@ async function placeFilters(): Promise<Partial<Filters>> {
   return none;
 }
 
+const mineEl = $<HTMLElement>('#mine');
 function personalBanner() {
-  const hero = document.querySelector('.promo');
-  if (!hero) return;
-  if (profile) {
-    document.body.classList.add('has-resume');
-    const mine = [...new Set(profile.titles)].slice(0, 6);
-    if (mine.length < 2) {
-      hero.innerHTML = `<p><strong>Ranked for your resume</strong> · ${esc(mine[0] ?? 'your experience')} · <a href="${base}resume/">Edit</a></p>`;
-      return;
-    }
-    const wanted = titlesWanted(profile);
-    hero.innerHTML = `<div class="my-titles" role="group" aria-label="Jobs you want more of"><span><strong>Ranked for your resume</strong> · tap the jobs you want</span>${mine.map((t) => ` <button type="button" class="chip" data-title="${esc(t)}" aria-pressed="${wanted.includes(t)}">${esc(t)}</button>`).join('')} <a href="${base}resume/">Edit</a></div>`;
-  }
+  if (!profile) return;
+  document.body.classList.add('has-resume', 'for-you');
+  const mine = [...new Set(profile.titles)].slice(0, 6);
+  const wanted = titlesWanted(profile);
+  // One job title alone can't be turned off, so there is nothing to press.
+  const titles = mine.map((t) => (mine.length < 2 ? `<span>${esc(t)}</span>` : `<label class="opt"><input type="checkbox" data-title="${esc(t)}"${wanted.includes(t) ? ' checked' : ''}><span>${esc(t)}</span></label>`)).join('');
+  mineEl.innerHTML = `<div class="my-titles" role="group" aria-label="Jobs you want more of"><h3>Ranked for your resume <a href="${base}resume/">Edit</a></h3>${titles}</div>`;
 }
-/** A press on one of the resume's job titles turns it off or on for matching. The last one stays on. */
-document.querySelector('.promo')?.addEventListener('click', async (e) => {
+/** A box beside one of the resume's job titles turns it off or on for matching. The last one stays on. */
+mineEl.addEventListener('change', async (e) => {
+  e.stopPropagation(); // among the filters, but not one of them
   const title = (e.target as HTMLElement).closest<HTMLElement>('[data-title]')?.dataset.title;
-  if (!title || !profile || !loaded || newestIn || rescoring) return;
+  if (!title || !profile) return;
+  if (!loaded || newestIn || rescoring) return personalBanner(); // too early: the box goes back to how it was
   const on = titlesWanted(profile).includes(title);
   const skip = on ? [...(profile.skip ?? []), title] : (profile.skip ?? []).filter((t) => t !== title);
-  if (profile.titles.every((t) => skip.includes(t))) return;
+  if (profile.titles.every((t) => skip.includes(t))) return personalBanner();
   rescoring = true;
   profile.skip = skip;
   // Another tab may have changed the rest of the profile since.
@@ -1444,8 +1444,9 @@ function renderLeftOff() {
   const byId = new Map(jobs.filter((j) => last.includes(j.id)).map((j) => [j.id, j]));
   const back = last.flatMap((id) => byId.get(id) ?? []).filter((j) => !hiddenJobs.has(j.id) && !hiddenCos.has(j.company) && (tracked[j.id]?.state ?? 'saved') === 'saved').slice(0, 3);
   if (!back.length) return;
-  el.innerHTML = `<details><summary>Pick up where you left off <span>${back.length} ${back.length === 1 ? 'job' : 'jobs'}</span></summary><ul>${back.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}"><b>${esc(j.title)}</b> <span>${esc(j.company)}</span></a></li>`).join('')}</ul></details>`;
+  el.innerHTML = `<h3>Pick up where you left off</h3><ul>${back.map((j) => `<li><a href="${base}job/?id=${esc(j.id)}">${esc(j.title)} <span>${esc(j.company)}</span></a></li>`).join('')}</ul>`;
   el.hidden = false;
+  showYou();
 }
 
 /** After the first search, when it names no place: ask where, once. A state, or a city with the towns around it. A phone shows its own picker for the list. */
@@ -1790,6 +1791,8 @@ if (demoBox.offsetParent) setupDemo(demoBox, [...document.querySelectorAll<HTMLE
 // "My 5 best jobs today" and "Swipe yes or no" (picks.ts). Both go by the search on the list, or by the resume and its place.
 const pickLine = $<HTMLElement>('#pick-line');
 const picksEl = $<HTMLDialogElement>('#picks');
+// Its button sits in a menu that has closed since, so the keyboard goes back to the menu's own button.
+picksEl.addEventListener('close', () => setTimeout(() => (document.activeElement ?? document.body) === document.body && $<HTMLElement>('[data-group=you] > summary').focus({ preventScroll: true })));
 /** Opened from the questions: which of the two to go on to once they are answered. */
 let pickAfter: PickMode | null = null;
 let pickChanged = false;
@@ -1910,8 +1913,9 @@ for (const d of menus) {
     e.preventDefault();
     shut();
   });
-  d.querySelector('[data-done]')!.addEventListener('click', shut);
-  d.querySelector('[data-clear]')!.addEventListener('click', () => {
+  // "For you" holds links, not choices, so it has neither.
+  d.querySelector('[data-done]')?.addEventListener('click', shut);
+  d.querySelector('[data-clear]')?.addEventListener('click', () => {
     const key = d.dataset.group!;
     if (key === 'more') hideSeen = false;
     f = { ...readControls(), ...CLEAR[key]!() };

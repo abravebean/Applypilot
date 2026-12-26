@@ -83,8 +83,9 @@ describe('simple home page', () => {
   it('with a resume, says the list is ranked for it instead of asking for one', async () => {
     const { page, clean } = await open(browser, '/', 'desktop', plain);
     await addResume(page);
-    expect(await page.locator('.promo').textContent()).toContain('Ranked for your resume');
-    expect(await shown(page, '.promo')).toBe(true);
+    expect(await shown(page, '.promo')).toBe(false);
+    await page.click('[data-group=you] > summary');
+    expect(await page.locator('#mine').innerText()).toContain('Ranked for your resume');
     expect(await shown(page, '.filters')).toBe(true);
     await clean();
   });
@@ -170,9 +171,9 @@ describe('pick up where you left off', () => {
     expect(back).toEqual([ids[2], ids[1], ids[0]]);
     expect(await overflowsX(page)).toBe(false);
     expect(await a11y(page)).toEqual([]);
-    // One closed line until it is pressed.
+    // Under "For you" until it is pressed.
     expect(await shown(page, '#left-off a')).toBe(false);
-    await page.click('#left-off summary');
+    await page.click('[data-group=you] > summary');
     await page.locator('#left-off a').first().click();
     await page.waitForSelector('.job-actions');
     await clean();

@@ -10,7 +10,7 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 const plain = { openFilters: false };
-const KEYS = ['workplace', 'posted', 'level', 'kind', 'pay', 'place', 'state', 'field', 'more'];
+const KEYS = ['where', 'pay', 'kind', 'posted', 'more'];
 const button = (page: Page, key: string) => page.locator(`.fbtn[data-group=${key}] > summary`);
 const opened = (page: Page) => page.locator('.fbtn[open]').evaluateAll((ds) => ds.map((d) => (d as HTMLElement).dataset.group));
 const count = async (page: Page) => Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
@@ -27,7 +27,7 @@ describe('row of filters', () => {
           return [c.height, c.borderColor, c.borderRadius, c.backgroundColor, c.fontSize, Math.round(s.getBoundingClientRect().top)].join(' ');
         }),
       );
-      expect(looks).toHaveLength(KEYS.length);
+      expect(looks).toHaveLength(KEYS.length + 1); // and "For you"
       expect(new Set(looks).size).toBe(1);
       for (const key of KEYS) {
         await button(page, key).click();
@@ -60,7 +60,7 @@ describe('row of filters', () => {
     expect(await button(page, 'kind').locator('.picked').textContent()).toBe('');
     expect(await opened(page)).toEqual(['kind']);
     expect(await count(page)).toBe(remote);
-    expect(await button(page, 'workplace').locator('.picked').textContent()).toBe('1 picked');
+    expect(await button(page, 'where').locator('.picked').textContent()).toBe('1 picked');
     await clean();
   });
 
@@ -93,9 +93,9 @@ describe('row of filters', () => {
     await page.click('[data-group=role] > summary');
     await page.locator('#role-top input').first().check(); // drawn anew by its own press
     expect(await opened(page)).toEqual(['more']);
-    await button(page, 'state').click();
-    expect(await opened(page)).toEqual(['state']);
-    await page.click('#count');
+    await button(page, 'where').click();
+    expect(await opened(page)).toEqual(['where']);
+    await page.mouse.click(1272, 500); // the empty edge of the page
     expect(await opened(page)).toEqual([]);
     await clean();
   });
@@ -103,7 +103,7 @@ describe('row of filters', () => {
   it('on a phone the shade behind a menu closes it and opens no job', async () => {
     const { page, clean } = await open(browser, '/?q=nurse', 'phone', plain);
     await listReady(page);
-    await button(page, 'workplace').click();
+    await button(page, 'where').click();
     await page.mouse.click(180, 60);
     expect(await opened(page)).toEqual([]);
     expect(new URL(page.url()).pathname).toBe('/');

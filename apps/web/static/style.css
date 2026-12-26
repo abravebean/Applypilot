@@ -613,7 +613,7 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .filters .opt:has(select) { grid-template-columns: auto minmax(0, 1fr); }
 .filters .opt:has(input:checked) span:first-of-type { font-weight: 600; }
 .filters .opt:hover span:first-of-type { color: var(--accent-ink); }
-.filters fieldset:not(.all) .opt.extra:not(:has(input:checked)) { display: none; }
+.filters fieldset:not(.all) > .opt.extra:not(:has(input:checked)) { display: none; }
 .filters .more-btn { margin: 4px 0 2px 30px; font-size: 13px; }
 #role-top:empty { display: none; }
 .filters .more-btn { color: var(--accent-ink); }
@@ -754,8 +754,6 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .lab-report .kw-ex .chip { text-align: left; border-radius: 10px; }
 
 /* Filters sit quieter than the job titles (16px): smaller text, tighter rows. */
-.filters .opt { font-size: 13px; padding: 2px 0; }
-.filters input[type=text], .filters select { font-size: 13px; }
 
 /* Results at a glance: a heading, one line, the action; details fold away. */
 .lab-p .glance { font-size: 16px; margin: 4px 0 10px; }
@@ -781,7 +779,6 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 .trust-line a { color: var(--accent-ink); }
 .job-actions + .trust-line { margin: 10px 0 14px; }
 /* Quick filters under the search box */
-.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; min-height: 34px; }
 .qchip { font: 600 13px var(--sans); padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
 .first-jobs { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; }
 .first-jobs p { flex-basis: 100%; margin: 0; }
@@ -818,9 +815,6 @@ main h1 { font: 800 40px/1.1 "Inter Display",var(--sans); letter-spacing: -.025e
 /* Viewed jobs, saved searches, job page extras */
 .row-link.viewed .title { color: var(--ink-3); font-weight: 500; }
 .row-link.viewed .title::after { content: "Viewed"; margin-left: 8px; font: 600 11px var(--sans); color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 999px; padding: 1px 7px; vertical-align: middle; }
-.searches { margin-top: 8px; }
-.saved-search { display: inline-flex; align-items: center; gap: 2px; }
-.saved-search .x { text-decoration: none; font-size: 16px; padding: 0 4px; color: var(--ink-3); }
 .remind { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .new-n { color: var(--ok); margin-left: 4px; }
 .qchip[aria-pressed="true"] .new-n { color: #fff; }
@@ -927,7 +921,6 @@ details.report[open] { display: block; flex: 1 1 100%; }
   .top nav .n { display: none; }
   .hero-band { padding: 18px 0 0; }
   .hero h1 { font-size: 24px; }
-  .quick { margin: 8px 0 0; }
 }
 @media (max-width: 560px) {
   .hero h1 { font-size: 24px; }
@@ -936,7 +929,6 @@ details.report[open] { display: block; flex: 1 1 100%; }
   .search input[type=search] { font-size: 16px; padding-right: 0; }
   .search .btn { flex: 0 0 auto; justify-content: center; }
   .results-head .sort { font-size: 0; }
-  .results-head .where { display: none; }
   /* "26,862 jobs · newest only. Show all" gets a line of its own above Filters and Sort. */
   .results-head { flex-wrap: wrap; row-gap: 6px; }
   #count:has(.older-note) { flex: 1 0 100%; }
@@ -984,11 +976,6 @@ details.report[open] { display: block; flex: 1 1 100%; }
 .row-act:hover { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
 .row-act[aria-pressed="true"] { color: var(--accent-ink); }
 .row-act:disabled { opacity: .45; cursor: default; }
-.my-titles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.my-titles b { color: var(--ink); }
-.my-titles .chip { font: 600 13px var(--sans); min-height: 40px; padding: 7px 13px; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink-2); }
-.my-titles .chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
-.my-titles .chip[aria-pressed=true]::before { content: "✓"; }
 .why-not, .narrow:not(.wrap) > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; }
 .why-not b, .narrow:not(.wrap) b { color: var(--ink); }
 .why-not .qchip, .narrow:not(.wrap) .qchip { min-height: 40px; }
@@ -1100,7 +1087,6 @@ body:not(.home) .hero-band { border-bottom: 0; }
 body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simple)) :is(.begin h2, .path, .show, .tour-line) { display: none; }
 :is(.been, .has-resume, body:not(.simple)) .begin { display: block; max-width: none; margin: 14px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .home .promo { margin: 0; }
-.home:is(.been *, .has-resume) .promo { text-align: center; }
 .been .begin .promo p, .has-resume .promo p { display: block; }
 .home .promo p { margin: 6px 0 0; font-size: 13px; }
 .promo .btn.solid { color: var(--on); }
@@ -1121,21 +1107,7 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
   .taps { gap: 6px; } .taps > * { padding: 0 13px; }
 }
 
-.left-off { margin: 16px 0 0; }
-.left-off[hidden] { display: none; }
-.home .left-off { max-width: 900px; margin-left: auto; margin-right: auto; }
-.left-off h2 { font: 600 14px var(--sans); margin: 0 0 6px; }
-.left-off ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
-.left-off li { min-width: 0; max-width: 320px; }
-.left-off a { display: block; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); text-decoration: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.left-off a span { color: var(--ink-2); }
 
-#new-jobs h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; }
-#new-jobs h2 span { color: var(--ink-2); font-weight: 400; }
-#new-jobs { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
-#new-jobs h2:last-child { margin: 0; }
-#new-jobs button { margin-left: auto; min-height: 40px; }
-@media (max-width: 560px) { #new-jobs button { margin-left: 0; } }
 
 /* Swipe a job on a phone: right saves, left hides (client/swipe.ts). */
 /* /jobs/: one short block after another. */
@@ -1159,8 +1131,6 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
   .home .hero h1 { font-size: 31px; }
   .home .hero .lede { font-size: 16px; }
   .home.simple .search { flex-wrap: nowrap; }
-  .left-off ul { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .left-off li { flex: 0 0 auto; max-width: 78%; }
 }
 /* Apply kit, saved answers, and the bar for applying one by one */
 .kit { max-width: 760px; margin: 0 0 14px; scroll-margin-top: 80px; }
@@ -1326,7 +1296,6 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 }
 @media (max-width: 640px) {
   /* The sort box beside it says the same. */
-  #count .ranked { display: none; }
 }
 /* While reading down a page, only the menu row stays: the name and resume button scroll away and give the page their room. */
 @media (max-width: 560px) { .top { top: -56px; } }
@@ -1334,7 +1303,6 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 @media (pointer: coarse), (max-width: 640px) {
   .top-actions .btn { min-height: 40px; }
   .g-close, .linkish.x { min-width: 40px; min-height: 40px; text-align: center; }
-  #searches .qchip { min-height: 40px; }
 }
 
 /* Is this pay fair? Beside the pay, in words; the color only repeats them. */
@@ -1384,21 +1352,12 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 .browse .n { color: var(--ink-3); font-size: 12px; }
 @media (pointer: coarse), (max-width: 640px) { .browse a { padding: 10px 0; } }
 /* "Pick up where you left off": one line until pressed. */
-.left-off summary { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-2); list-style: none; }
-.left-off summary::-webkit-details-marker { display: none; }
-.left-off summary::after { content: "▾"; }
-.left-off [open] summary::after { content: "▴"; }
-.left-off summary span { font-weight: 400; }
-.home .left-off:has(details) { text-align: center; }
-.home .left-off:has(details) ul { justify-content: center; }
 #guide-open { background: none; text-decoration: none; padding: 6px 4px; }
 #guide-open:hover { background: none; color: var(--accent-ink); text-decoration: underline; }
 .board .chips { margin: 12px 0; } .board .chips:empty { margin: 0; }
 /* The name, the resume button and the light switch stay on one row on the narrowest phones, whatever the font. */
 @media (max-width: 560px) { .top-in { column-gap: 8px; } .top-actions { gap: 2px; } .top-actions .btn { padding: 0 12px; font-size: 13px; } }
 /* "My 5 best jobs today" and "Swipe yes or no" (client/picks.ts). */
-.pick-line { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
-.home .pick-line { max-width: 900px; margin-left: auto; margin-right: auto; }
 .picks p { margin: 0; color: var(--ink-2); }
 .picks .g-step { overflow-wrap: anywhere; }
 .p-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
@@ -1426,7 +1385,6 @@ body:not(.simple) :is(.taps, .tour-line), :is(.been, .has-resume, body:not(.simp
 .p-over { align-self: center; padding: 20px; text-align: center; }
 .p-choose { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; margin-top: 14px; }
 .p-choose .btn { min-height: 48px; justify-content: center; text-align: center; white-space: nowrap; }
-.home.simple .pick-line { justify-content: center; }
 .picks .p-end { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 13px; }
 @media (hover: none) { .p-keys { display: none; } }
 @media (max-width: 420px) { .guide.picks { padding: 18px 16px 16px; } .p-choose .btn { padding: 0 12px; } }
@@ -1478,58 +1436,72 @@ select { max-width: 100%; }
 .offers input, .offers select { width: 110px; flex: none; min-height: 40px; box-sizing: border-box; padding: 0 10px; font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
 .prose pre { overflow-x: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 
-/* Someone back for more jobs, with a resume or a search: everything above the list closes up, so the jobs start on the first screen. The header already has the counts. */
-:is(.has-resume, body:not(.home)) .hero-band:has(+ .board) { padding: 14px 0 0; }
-:is(.has-resume, body:not(.home)) .hero-band + .board { margin-top: 0; padding-top: 10px; }
-:is(.has-resume, body:not(.home)) .hero-band:has(+ .board) .lede { display: none; }
-body:not(.home) .hero-band:has(+ .board) .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
-body:not(.home) .hero-band:has(+ .board) h1 { font-size: 22px; }
-.has-resume .begin, body:not(.home) .begin { margin-top: 10px; }
-:is(#left-off, #pick-line, #new-jobs) { margin-top: 10px; }
-body:not(.home) #left-off:not([hidden], :has([open])) { display: inline-block; margin-right: 14px; vertical-align: middle; }
-body:not(.home) #left-off:not([hidden], :has([open])) + #pick-line { display: inline-flex; vertical-align: middle; }
-@media (min-width: 981px) {
-  #new-jobs:not([hidden]) { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font: 600 15px var(--sans); }
-  #new-jobs h2 { display: contents; white-space: nowrap; }
-  #new-jobs button { order: 2; flex: none; margin-left: auto; }
-  #new-jobs ul { order: 1; flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; margin: 0 8px; font-weight: 400; }
-}
-#quick .linkish { font-size: 14px; }
+/* Once there is a search, the page is the search, the filters and the jobs: the heading stays for screen readers only. */
+.has-resume .hero-band:has(+ .board) { padding: 14px 0 0; }
+.has-resume .hero-band:has(+ .board) :is(.lede, .trust-line), .has-resume .start { display: none; }
+body:not(.home) .hero-band:has(+ .board) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.has-resume .hero-band + .board, body:not(.home) .hero-band + .board { margin-top: 0; padding-top: 20px; }
 
 /* The filters: one row of buttons that all look the same, under the search box once there is a search. Each opens a small menu. */
-.simple .filters { display: none; }
+.simple:not(.for-you) .filters, .simple .fbtn:not([data-group=you]) { display: none; }
+.simple .filters { justify-content: center; }
 .simple .layout { max-width: 900px; margin: 0 auto; }
-.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .fbtn { position: relative; border: 0; }
-.fbtn > summary { min-height: 40px; gap: 6px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); white-space: nowrap; user-select: none; }
+.fbtn > summary { min-height: 40px; gap: 6px; padding: 0 14px; font-weight: 500; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); white-space: nowrap; user-select: none; }
 .fbtn > summary::after { width: 7px; height: 7px; margin: -4px 0 0 2px; border-color: currentColor; }
 .fbtn[open] > summary::after { margin-top: 4px; }
 .fbtn > summary:hover { border-color: var(--ink-2); color: var(--ink); }
 .fbtn:is(.on, [open]) > summary { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .fbtn > summary .picked:not(:empty) { background: var(--ink); color: var(--bg); }
-.fmenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 4; width: 330px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; max-height: min(480px, 70vh); border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px var(--shade); }
-.fmenu > fieldset { overflow-y: auto; overscroll-behavior: contain; padding: 10px 16px !important; }
+.fmenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 4; width: 330px; max-width: calc(100vw - 24px); overflow-y: auto; overscroll-behavior: contain; max-height: min(480px, 70vh); border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px var(--shade); }
+.fmenu > fieldset { padding: 10px 16px !important; }
 .fmenu .opt { font-size: 14px; padding: 6px 0; }
-.fm-end { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.fm-end { position: sticky; bottom: 0; z-index: 1; background: var(--surface); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .fm-end .btn { min-height: 40px; padding: 0 16px; }
 .fm-end .linkish { min-height: 40px; font-size: 14px; }
 .fm-end .linkish:disabled { visibility: hidden; }
 .fmenu .state-list { max-height: none; overflow: visible; }
 .fshade { display: none; }
-/* What the search is narrowed by, and what to do with it, on one line. */
-.now-on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0; }
-.now-on:not(:has(button)) { margin: 0; }
-.now-on > .chips, .now-on > .quick { margin: 0; min-height: 0; }
 /* On a phone the row is swiped, and a menu comes up from the bottom of the screen. */
 @media (max-width: 640px) {
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -20px; padding: 2px 20px 2px 2px; margin-left: -2px; }
   .filters::-webkit-scrollbar { display: none; }
   .fbtn { flex: none; }
   .fmenu { position: fixed; inset: auto 0 0 0 !important; z-index: 50; width: auto; max-width: none; max-height: 80vh; border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
-  .fmenu > fieldset > legend { position: static; width: auto; height: auto; clip: auto; float: left; width: 100%; font: 700 16px var(--sans); padding: 4px 0 6px; }
+  .fmenu > fieldset > legend { position: static; width: auto; height: auto; clip: auto; float: left; width: 100%; font: 700 14px var(--sans); padding: 4px 0 6px; }
   .fmenu > fieldset > legend + * { clear: both; }
-  .fmenu .opt { min-height: 44px; font-size: 15px; }
+  .fmenu .opt { min-height: 44px; }
   .fm-end { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .fm-end .btn { flex: 1; justify-content: center; }
   .fbtn[open] ~ .fshade { display: block; position: fixed; inset: 0; z-index: 40; background: var(--shade); }
 }
+/* Everything between the search box and the jobs is one size of text, plain or bold. */
+body :is(.filters, .results-head, .state-pick) :is(*, .opt .n), .results-head { font-size: 14px; }
+.fbtn > summary .picked:not(:empty) { font-size: 12px; }
+.fmenu fieldset fieldset { padding: 0 0 8px !important; }
+.fmenu legend:not(.sr), .fmenu h3 { margin: 0; padding: 8px 0 2px; font-weight: 700; }
+.fmenu .fgroup > summary { font-weight: 500; padding: 11px 0; }
+.fmenu .chips { margin: 0; } .fmenu .chips:not(:empty) { padding: 4px 0 8px; }
+.narrow:not(.wrap) > div { padding-bottom: 8px; } .narrow:not(.wrap) .qchip { margin: 6px 4px 0 0; }
+.fmenu .pay-note { margin: 6px 0; }
+[data-group=you] .fmenu > fieldset > :not(legend) ~ :not(:empty) { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+[data-group=you] h3 a { margin-left: 8px; font-weight: 400; }
+.pick-line, #quick { display: grid; justify-items: start; }
+:is(.pick-line, #quick, .searches, .also) .linkish { min-height: 36px; }
+#searches { display: grid; justify-items: start; }
+#searches[hidden] { display: none; }
+.saved-search { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
+.saved-search [data-search] { text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.saved-search .x { padding: 0 8px; text-decoration: none; color: var(--ink-2); }
+.left-off ul { list-style: none; margin: 0; padding: 0; }
+.left-off a { display: block; padding: 8px 0; text-decoration: none; overflow-wrap: anywhere; }
+.left-off a span { color: var(--ink-2); }
+.results-head { gap: 4px 16px; margin: 14px 0 8px; }
+.also { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-right: auto; color: var(--ink-2); }
+.also b { color: var(--ink); }
+@media (min-width: 641px) { .fbtn[data-group=you] { margin-left: auto; } .simple .fbtn[data-group=you] { margin: 0; } }
+@media (pointer: coarse), (max-width: 640px) { :is(.pick-line, #quick, .searches, .also) .linkish { min-height: 44px; min-width: 40px; } .left-off a { padding: 12px 0; } }
+@media (max-width: 640px) { .also { order: 3; flex-basis: 100%; } .also:not(:has(> :not([hidden]))) { display: none; } }
+/* A job in the list: its title, and everything else in one smaller size. */
+.row-link :is(.sub, .fit, .said, .c-company, .c-loc, .c-type, .c-posted, .c-pay), .row-link :is(.sub, .c-posted) * { font-size: 14px; }

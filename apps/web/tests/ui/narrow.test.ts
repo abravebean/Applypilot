@@ -82,6 +82,7 @@ describe('why not?', () => {
     await listReady(page);
     await page.locator('[data-hide]').first().click();
     await page.locator('[data-why=company]').click();
+    await page.click('[data-group=you] > summary');
     await expect.poll(() => page.locator('[data-quick=unhide]').isVisible()).toBe(true);
     await clean();
   });
@@ -125,15 +126,15 @@ describe('which of my job titles', () => {
     expect(await first.textContent()).toContain('Nurse');
     await page.click('[data-title="Registered Nurse"]');
     await expect.poll(() => first.textContent()).toContain('Software Engineer');
-    expect(await page.locator('[data-title="Registered Nurse"]').getAttribute('aria-pressed')).toBe('false');
+    expect(await page.locator('[data-title="Registered Nurse"]').isChecked()).toBe(false);
     // The last one can't be turned off.
     await page.click('[data-title="Software Engineer"]');
-    expect(await page.locator('[data-title="Software Engineer"]').getAttribute('aria-pressed')).toBe('true');
+    expect(await page.locator('[data-title="Software Engineer"]').isChecked()).toBe(true);
     expect(await a11y(page)).toEqual([]);
     expect(await overflowsX(page)).toBe(false);
     await page.reload();
     await listReady(page);
-    expect(await page.locator('[data-title="Registered Nurse"]').getAttribute('aria-pressed')).toBe('false');
+    expect(await page.locator('[data-title="Registered Nurse"]').isChecked()).toBe(false);
     expect(await first.textContent()).toContain('Software Engineer');
     await clean();
   });

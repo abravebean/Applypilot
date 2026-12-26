@@ -17,7 +17,7 @@ describe('easier to use', () => {
     const { page, clean } = await open(browser, '/', 'desktop', { openFilters: false });
     const total = await listReady(page);
     await page.click('.search button[type=submit]');
-    await page.click('[data-group=workplace] > summary');
+    await page.click('[data-group=where] > summary');
     const remote = page.locator('input[name=workplace][value=remote]');
     await remote.check();
     await expect.poll(() => page.locator('#chips .chip').count()).toBe(1);
@@ -28,13 +28,12 @@ describe('easier to use', () => {
     await page.goto(`${base()}/`);
     await listReady(page);
     expect(await remote.isChecked()).toBe(true);
-    expect(await page.locator('.resumed').textContent()).toContain('Showing your last search');
-    await page.click('[data-quick=reset]');
+    await page.click('#clear-all');
     await expect.poll(() => remote.isChecked()).toBe(false);
     expect(await page.locator('#count strong').textContent()).toBe(String(total));
     await page.goto(`${base()}/`);
     await listReady(page);
-    expect(await page.locator('.resumed').count()).toBe(0);
+    expect(await page.locator('#clear-all').isVisible()).toBe(false);
     await clean();
   });
 
