@@ -145,7 +145,7 @@ export function parseRange(option: string): [number, number] | null {
 }
 
 /** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
-const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)/i;
+const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)|\b(?:salary|pay|compensation|wage) history\b|\b(?:ending|final)\b|^\W*(?:beginning|starting) (?:salary|pay|compensation)\W*$/i;
 /** What they earn or earned. */
 const PAST_PAY = /current|present|previous|last (salary|job|position)|\bprior\b|\b(starting|ending)\b/i;
 /** A text box asking for a range or a minimum/maximum: one number would not answer it. */
@@ -471,7 +471,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'full_name',
-    test: /^\s*(full |legal )?name\b(?! of (?!(the )?(applicant|candidate)\b))|your name|full (legal )?name|legal name/i,
+    test: /^\s*(full |legal )?name\b(?! of (?!(the )?(applicant|candidate)\b))|your name|full (legal )?name|legal name|^\W*(?:applicant|candidate)(?:['’]?s)? name\W*$|^\W*print(?:ed)? (?:your )?name\W*$/i,
     answer: (f, c) => text(`${c.config.profile.contact.legal_first_name} ${c.config.profile.contact.legal_last_name}`, 'full_name', f),
   },
   { key: 'email', test: /e-?mail/i, answer: (f, c) => text(c.config.profile.contact.email, 'email', f) },
@@ -481,7 +481,7 @@ const RULES: Rule[] = [
   { key: 'website', test: /portfolio|personal (web)?site|website/i, answer: (f, c) => text(c.config.profile.contact.portfolio_url ?? c.config.profile.contact.github_url, 'website', f) },
   {
     key: 'position_applied',
-    test: /(what|which) (full[- ]time )?(job|position|role)\(?s?\)? (are you|you are) applying|position applied for|job title applying/i,
+    test: /(what|which) (full[- ]time )?(job|position|role)\(?s?\)? (are you|you are) applying|^(?!.*\b(?:previous|prior|past|last|other)).*\bposition(?:\(s\)|s)? applied for|job title applying|^\W*(?:the )?(?:(?:title of|name of) )?(?:the )?(?:job|position|role)(?: title)?(?:\(s\))? (?:(?:that )?(?:you are|you're|i am) )?(?:applying for|desired|sought|of interest)\W*$|^(?:what|which) (?:job|position|role) (?:are you|you are) interested in\W*$/i,
     answer: (f, c) => text(c.jobTitle, 'position_applied', f),
   },
   {
@@ -1057,7 +1057,7 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const reversed = TURNABLE.has(rule.key) && (TURNED_AROUND.test(asking(label)) || YES_IS_TROUBLE.test(asking(label)) || (rule.key === 'work_authorization' && AUTHORIZATION_LIMITED.test(asking(label))) || (rule.key === 'sponsorship' && FINE_WITHOUT_SPONSOR.test(asking(label))));
   const yesOrNo = OWN_WORDS.has(rule.key) && ASKS_YES_OR_NO.test(label);
   // "Driver's license number", "Name of relative employed here": a box to write in, for more than a Yes.
-  const detail = YES_NO_RULES.has(rule.key) && !pickable(field) && field.type !== 'checkbox' && ASKS_A_DETAIL.test(label) && !YES_NO_OPENING.test(label);
+  const detail = label.length <= 90 && YES_NO_RULES.has(rule.key) && !pickable(field) && field.type !== 'checkbox' && ASKS_A_DETAIL.test(label) && !YES_NO_OPENING.test(label);
   if (detail || ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label)) || reversed || yesOrNo) {
     const reason = 'uses familiar words but asks something else';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };

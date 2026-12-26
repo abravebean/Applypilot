@@ -32,3 +32,16 @@ it('the usual questions in the words of hourly job forms', () => {
   for (const [answer, asks] of same) for (const q of asks) expect([q, write(q)]).toEqual([q, answer]);
   for (const q of ['Emergency contact number', 'Contact number of your supervisor', 'Best number to call your references', 'Start date of your last job', 'Starting wage', 'Final rate of pay', 'Have you applied for this job elsewhere?']) expect([q, write(q)]).toEqual([q, null]);
 });
+
+it('plain box names of paper forms', () => {
+  const named = { ...ctx, jobTitle: 'Line Cook', config: { ...ctx.config, answers: { ...ctx.config.answers, compensation: { expected_annual_salary_usd: 70000, answer_only_if_required: false } }, profile: { contact: { legal_first_name: 'Pat', legal_last_name: 'Example' } } } } as unknown as AnswerContext;
+  const box = (label: string) => {
+    const a = answerField({ label, type: 'text', required: true } as FormField, named);
+    return a.kind === 'text' ? a.value : null;
+  };
+  for (const q of ['Position desired', 'Position applying for', 'Job applying for', 'Position(s) applied for', 'Title of position applying for', 'Which position are you interested in?']) expect([q, box(q)]).toEqual([q, 'Line Cook']);
+  for (const q of ['Applicant name', 'Print name']) expect([q, box(q)]).toEqual([q, 'Pat Example']);
+  expect(box('Desired starting salary')).toBe('70000');
+  // What a past job paid, or a box in the work history: never the pay they hope for.
+  for (const q of ['Starting salary', 'Ending salary', 'Salary history', 'Final salary', 'Position', 'Previous position applied for', 'Applicant signature']) expect([q, box(q)]).toEqual([q, null]);
+});
