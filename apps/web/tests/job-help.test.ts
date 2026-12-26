@@ -1,7 +1,7 @@
 /** The job page's helpers: is the pay usual, what a job word means, and a message for a recruiter. */
 import { describe, expect, it } from 'vitest';
 import { recruiterNote } from '../src/follow-up.ts';
-import { linkedinRecruitersUrl } from '../src/interview.ts';
+import { linkedinRecruitersUrl, linkedinJobTitleUrl } from '../src/interview.ts';
 import { explainWords, JOB_WORDS } from '../src/job-words.ts';
 import { CHECK_COMPANIES, payCheck, payNote } from '../src/pay-check.ts';
 import { FLAG, type Job } from '../src/shared.ts';
@@ -92,5 +92,6 @@ describe('a message to a recruiter', () => {
   it('the LinkedIn search is for the company’s recruiters', () => {
     expect(new URL(linkedinRecruitersUrl('Ledger & Co')).searchParams.get('keywords')).toBe('Ledger & Co recruiter');
     expect(linkedinRecruitersUrl(' ')).toBe('');
+    expect(new URL(linkedinJobTitleUrl('Ledger & Co', 'Store Manager')).searchParams.get('keywords')).toBe('Ledger & Co Store Manager');
   });
 });

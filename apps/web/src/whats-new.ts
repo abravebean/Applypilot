@@ -9,6 +9,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     things: [
       { title: 'Know before you apply', text: 'Job pages now say when a posting asks for a driver’s license, lifting 50 pounds, Spanish, or your own car.', link: '?q=technician' },
       { title: 'Apply by', text: 'Job pages now show the last day to apply when the posting gives one.' },
+      { title: 'Who to write to', text: 'When a posting says who the job reports to, its page links to a search for that person on LinkedIn.' },
+      { title: 'Know before you apply', text: 'Job pages now say when a posting asks for your own car, your own tools, or no tobacco.', link: '?q=technician' },
       { title: 'Federal government jobs', text: 'About 6,300 open jobs from USAJOBS, such as nurses, airport officers and park staff, with pay and deadline.', link: '?q=federal+jobs' },
       { title: 'Fill forgets less', text: 'The extension now also remembers answers on forms that change while you fill them in.', link: 'extension/' },
       { title: 'Night and weekend jobs', text: 'About 370 more security jobs now show that they are at night or on weekends.', link: '?q=security+officer' },

@@ -16,7 +16,7 @@ import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
 import { boot, resumePicker, useResume, getAnswers, getApplyList, getGoogle, getProfile, getResume, getTracked, saveProfile, saveResume, setApplyList, setTracked, type Tracked, type TrackState, markSeen, getHiddenCompanies, setHiddenCompanies } from './local.ts';
 import { appliedBefore } from '../history.ts';
-import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, linkedinRecruitersUrl, standardQuestions } from '../interview.ts';
+import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, linkedinRecruitersUrl, linkedinJobTitleUrl, standardQuestions } from '../interview.ts';
 import { personsDay, recruiterNote, referralNote } from '../follow-up.ts';
 import { alsoAsks, askLabel } from '../also-asks.ts';
 import { PAY_CHECK_LABELS, payAnswer, payCheck, payNote } from '../pay-check.ts';
@@ -24,6 +24,7 @@ import { setupWords } from './words.ts';
 import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
 import { deadlineOf } from '@applypilot/core/discovery/deadline.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
+import { reportsTo } from '@applypilot/core/discovery/reports-to.ts';
 import { scamSign, warnsOfFakes } from '@applypilot/core/discovery/scam-signs.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { scan as keywordScan } from '@applypilot/core/ranking/keyword-scan.ts';
@@ -373,11 +374,12 @@ type Reader = 'recruiter' | 'friend';
 function messageBox(d: Detail): string {
   const friends = linkedinPeopleUrl(d.company);
   const recruiters = linkedinRecruitersUrl(d.company);
+  const boss = reportsTo(d.description ?? '');
   const find = (who: Reader, url: string, label: string) =>
     url ? `<p class="small prep-real" data-for="${who}"${who === 'recruiter' ? '' : ' hidden'}><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a> <span class="muted">(opens LinkedIn in a new tab)</span></p>` : '';
   return `<details class="prep refer" id="refer"><summary><h2 class="prep-h">Message someone at ${esc(d.company)}</h2></summary>
 <div class="lengths" role="group" aria-label="Who it is for"><button type="button" class="chip" data-reader="recruiter" aria-pressed="true">A recruiter</button><button type="button" class="chip" data-reader="friend" aria-pressed="false">Someone I know</button></div>
-${find('recruiter', recruiters, `Find recruiters at ${d.company} on LinkedIn`)}${find('friend', friends, `See who you know at ${d.company} on LinkedIn`)}
+${find('recruiter', recruiters, `Find recruiters at ${d.company} on LinkedIn`)}${boss ? find('recruiter', linkedinJobTitleUrl(d.company, boss), `Or the person this job reports to: ${boss}`) : ''}${find('friend', friends, `See who you know at ${d.company} on LinkedIn`)}
 <label class="sr" for="refer-note">Your message</label><textarea id="refer-note" rows="14"></textarea>
 <p class="small muted" id="refer-tip"></p>
 <button class="btn ghost sm" type="button" id="refer-copy">Copy text</button> <span class="muted small" role="status" id="refer-status"></span></details>`;
