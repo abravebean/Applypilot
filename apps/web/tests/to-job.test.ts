@@ -229,6 +229,11 @@ describe('reading postings for the build', () => {
     expect(pay('We are a friendly team.', year(80_000))).toEqual(year(80_000));
     expect(pay('Earn $25 an hour.', year(80_000), 'lever')).toEqual(year(80_000));
     expect(pay('', year(80_000))).toEqual(year(80_000));
+    // Its own field was empty, or once unread: the text's own line counts.
+    expect(pay('Compensation: $9 - $13 per base + tips', null, 'isolved')).toEqual({ min: 9, max: 13, period: 'hour' });
+    // A slip of the finger in one line, and the range again below it.
+    expect(pay('Compensation: $26-429 per hour\nThe pay range for this position is $26–$29 per hour.', null)).toEqual({ min: 26, max: 29, period: 'hour' });
+    expect(pay('Compensation: $24,000 - $130,000 per year', null)).toEqual(year(24_000, 130_000));
   });
   it('a posting that can’t be read fails the build instead of losing jobs', async () => {
     const raws = [...Array.from({ length: 1_500 }, (_, i) => raw(i)), { ...raw(1), locations: null } as unknown as IndexedJob];

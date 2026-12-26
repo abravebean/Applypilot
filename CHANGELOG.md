@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Jobs abroad left the US list**: jobs in England, Australia, New Zealand, Bermuda and elsewhere stood among US jobs when their posting named only a town.
+- **Pay on more jobs**: "$25 per hour" with "$500 bonus" on the next line, "$29-$25 hourly" and pay with a typing slip now show the right pay. They showed none, or a wrong one.
+- **Not really remote**: jobs that ask you to climb ladders, work in attics or lift 50 pounds, and never say remote, are listed on-site in their town.
 - **"Also asked" says more**: on 92,000 jobs, the page now also tells you when a posting asks for a driver's license (or a CDL), an age over 18, lifting 50 pounds or more, or speaking Spanish or another language. Only when it's a must, not when it's "a plus".
 - **"Apply by"**: when a posting gives its last day to apply, the job page now shows it, and puts it at the top when it is within two weeks.
 - **Nurses aren't asked for a year they don't need**: "you will obtain your certification at 1 year of experience" was read as a year of experience asked.

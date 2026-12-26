@@ -28,11 +28,11 @@ function amount(raw: string): number | null {
 
 const MONEY = String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?\s?[kK]?`;
 /** A unit between the two ends: "$25/hr - $30/hr", "$120,000 USD - $150,000 USD". */
-const UNIT = String.raw`(\s*(?:USD|\/?\s?[hy]r\b\.?|\/\s?(?:hour|year|h)\b|per\s+(?:hour|hr\b\.?|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
+const UNIT = String.raw`(\s*(?:USD|\/?\s?[hy]r\b\.?|hour\b|\/\s?(?:hour|year|h)\b|per\s+(?:hour|hr\b\.?|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
 const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and|&)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
 const ONE_SIGN = /(?<![\d.,$€£]\s?)(?<!\b(?:CAD|AUD|NZD|EUR|GBP|CA|C|A)\s?)(\d{2,3},\d{3}|\d{2}\.\d{2})(\s*(?:-|–|—|to)\s*)\$\s?(\d[\d,]*(?:\.\d+)?)/g;
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
-const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|hour)|hr\b|(?:paid\s+)?per\s+(?:hour|hr\b)|an\s+hour|hourly|\/h\b)/i;
+const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|hour)|hr\b|hour\b|(?:paid\s+)?per\s+(?:hour|hr\b)|an\s+hour|hourly|\/h\b)/i;
 const YEARLY_WORDS = /^\s*\+?\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|annum)|annually|a\s+year)/i;
 /** "Hourly range: $30.00-$35.00": the unit comes first. */
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
@@ -47,7 +47,7 @@ const BY_WEEK = /^\s*(?:bi-?)?(?:weekly|monthly)\b(?!\s+(?:pay|bonus|commission|
 const NOT_PAY = /(?:(?:raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|allowance|reimburse|repayment|forgiveness|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}|bonus(?:es)?\.\s*\(\s*)$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
 const NOT_PAY_BEFORE = /\b(?:(?:sales|annual|revenue|production|monthly)\s+(?:goals?|quotas?|targets?)\s+(?:of|from|between)|quota(?:\s+(?:of|from|between))?|(?:doing|generat(?:es?|ing)|grossing)\s+(?:over|more\s+than|at\s+least)(?=[^.]*$)|totall?ing(?:\s+(?:over|up\s+to))?|(?:grew|grow|growing)\s+[^.$]{0,30}\s+from|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+(?:values?|renewals?)|book\s+of\s+business|sales\s+will\s+be|ACVs?|clients\s+commit|commitments\s+of|paying\s+out|earning\s+(?:under|less)|(?:estimated|total)\s+value|up\s+to\s+a\s+maximum)\b[^.$]{0,40}$|\bclos(?:ing|ed)\b[^.$:]{0,30}$|\bspend(?:s|ing)?\s+(?:over\s+|up\s+to\s+|more\s+than\s+)?$/i;
-const NOT_PAY_AFTER = /^\s*(?:in|of|towards?|for)\s+(?:your\s+)?(?:student\s+loans?|tuition)\b|^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing|(?:residential\s+|commercial\s+)?book\s+of)\b|^(?:\s*(?:\/|per\s+|an?\s+)\s?(?:year|yr)|\s*annually)?\s+in\s+(?:annual\s+|new\s+)?(?:revenue|sales|funding|assets)\b/i;
+const NOT_PAY_AFTER = /^\s*(?:in|of|towards?|for)\s+(?:your\s+)?(?:student\s+loans?|tuition)\b|^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*bonus\s+(?:after|upon|once|when|paid|at|every)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing|(?:residential\s+|commercial\s+)?book\s+of)\b|^(?:\s*(?:\/|per\s+|an?\s+)\s?(?:year|yr)|\s*annually)?\s+in\s+(?:annual\s+|new\s+)?(?:revenue|sales|funding|assets)\b/i;
 /** Life insurance: "1x annual salary up to $100k", "equal to one-time annual salary, up to $500,000". */
 const TIMES_SALARY = /\b(?:\d(?:\.\d)?\s?x|times|one[- ]time)\s+(?:your\s+)?(?:annual\s+|base\s+)*(?:salary|pay|earnings)\b[^.$]{0,25}$/i;
 /** Dollars of another country, before ("CAD $", "C$") or after the amount. */
@@ -93,7 +93,7 @@ const RANGE_LABEL = new RegExp(String.raw`${PAY_NAMED}[^.$]{0,45}$`, 'i');
 const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|description|starting|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-](?:\s*(?:starts|starting)(?:\s+(?:at|from))?)?)?\s*$`, 'i');
 const SAYS_HOURLY = /\b(?:hourly|per hour|an hour|non-?exempt)\b/i;
 const GREENHOUSE_FIELD = /^\$\d+(?:\.\d+)?—\$\d+(?:\.\d+)?$/;
-const NOT_AN_HOUR = /^\s?\d{3}\b|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket)|^[^.$\d]{0,25}(?:\b(?:per|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
+const NOT_AN_HOUR = /^\s?\d{3}\b|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket|(?:half|full)[- ]day)|^[^.$\d]{0,25}(?:\b(?:per|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
 const NOT_WAGES = /\b(?:(?:patients?|members?|customers?|clients?|you(?:['’]ll)?) pay|per|run rate|lunch|meal|diem|mileage|differential|premium|co-?pay|fee|discount|tips?|additional|extra|save)\b[^.$]{0,45}$/i;
 
 function hourlyWithoutUnit(before: string, said: string, after: string, a: number, b: number, single: boolean, text: string): boolean {
@@ -164,15 +164,33 @@ function payOnItsLine(text: string): Pay | null {
 /** "The salary range for internal candidates is $24.39 to $28.91 per hour": not what someone from outside is paid. */
 const FOR_STAFF = new RegExp(String.raw`(?<!\b(?:external|outside|new)\b[^.\n$]{0,40}|\b(?:placement|pay|data) (?:of|on|for) (?:our |current )?)\binternal (?:candidates?|applicants?|employees?|hires?|transfers?)\b(?![^.\n$]{0,40}\b(?:external|new|all)\b)[^.\n$]{0,50}${MONEY}(?:\s*(?:-|–|—|to|and)\s*\$?\s?\d[\d,]*(?:\.\d+)?)?(?:\s*(?:per hour|an hour|\/\s?(?:hr|hour|yr|year)|per year|annually|a year)(?!\w))?`, 'gi');
 
+/** "$27 - $32 per other" at a posting that pays by the visit, the half day or the mile is no hour's pay. */
+const BY_THE_PIECE = /\bper (?:visit|session|patient|mile|stop|unit|class|game)\b|\bhalf[- ]day\b|\bCPM\b/i;
+const PER_OTHER = /(\$\d{2,3}(?:\.\d+)?) per other\b/gi;
+
 export function parsePay(said: string): Pay | null {
-  const text = /\binternal\b/i.test(said) ? said.replace(FOR_STAFF, '') : said;
+  const whole = said.includes('per other') && BY_THE_PIECE.test(said) ? said.replace(PER_OTHER, '$1 per visit') : said;
+  const text = /\binternal\b/i.test(whole) ? whole.replace(FOR_STAFF, '') : whole;
   return readPay(text) ?? payOnItsLine(text);
 }
+
+/**
+ * "- $25 per hour" with "- $500 bonus" or "- $150 per night" on the next line: that dash starts a line of a list, it is
+ * no "to". A range broken over two lines keeps its dash.
+ */
+const NEXT_LINE = /(\$\s?[\d,.]*\d\s?k?)([^\n$]{0,30}\n\s*)[-–—](?=\s*(\$\s?[\d,.]*\d\s?k?)([^\n]*))/gi;
+const OTHER_THING = /^[^\n]{0,40}\b(?:nights?|days?|weeks?|months?|visits?|sessions?|shifts?|bonus\w*|referral|sign[- ]?on|retention|overtime|holidays?|weekends?|differential|stipend|allowance|reimburse\w*|mile|training|orientation)\b/i;
+const listDash = (text: string): string =>
+  text.replace(NEXT_LINE, (all, first: string, gap: string, second: string, after: string) => {
+    const [a, b] = [amount(first), amount(second)];
+    if (a === null || b === null) return all;
+    return b >= a * 4 || (b >= a && OTHER_THING.test(after)) ? `${first}${gap}•` : all;
+  });
 
 function readPay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   // "Pay Range: $65,000 - $120,000" with "HR Division: Sales" on the next line: human resources, not hours.
-  const t = text.replace(/\u2011/g, '-').replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+  const t = listDash(text).replace(/\u2011/g, '-').replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
     // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
     // "Pay Range: $32.93 $60.00".
@@ -183,6 +201,10 @@ function readPay(text: string): Pay | null {
     .replace(/(\$\s?\d[\d,]*\d(?:\.\d\d)?)\.(?=\s*[-–—]\s*\$\s?\d)/g, '$1')
     .replace(/(\$\s?\d[\d,]*\d)\/-(?!\s?\d)/g, '$1')
     .replace(/(\d\s?\/\s?hour)ly\b/gi, '$1')
+    // "$30.54 /$45.87 hour".
+    .replace(/(?<!\/ ?)(\$\d\d\.\d\d) ?\/ ?(?=\$\d\d\.\d\d(?! ?\/ ?\$))/g, '$1 - ')
+    // Hilton's "$140K/USD/Salary", "$160,000/USD/Salaried".
+    .replace(/(\d\s?k?)\s?\/\s?USD\s?\/\s?salar(?:y|ied)\b/gi, '$1 per year')
     .replace(SAID_OF_END, '$1 ')
     // "$80,000 ~ $98,000", "$115,000 through $136,000", "starting at $19.00 and pays up to $22.50".
     .replace(/(\$\s?\d[\d,.]*\d\s?k?(?:\s+per\s+hour)?)\s*(?:~|\bthrough\b|and pays up to)\s*(?=\$\s?\d)/gi, '$1 - ')
@@ -225,7 +247,7 @@ function readPay(text: string): Pay | null {
     .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\s+(?:pay|salary)(?:\s+rate)?\s*[,;–—-]?\s*(?=\$\s?\d[\d,.]*\d\s+max)/gi, 'Salary: $1 - ')
     .replace(NAMED_ENDS, 'Salary: $1 - ')
     .replace(BARE_RANGE, '$1$$$2 - $$$3');
-  const pick = (re: RegExp, single: boolean, noUnit = false): Pay | null => {
+  const pick = (re: RegExp, single: boolean, noUnit = false, backwards = false): Pay | null => {
     re.lastIndex = 0;
     for (let m = re.exec(t); m; m = re.exec(t)) {
       const before = t.slice(Math.max(0, m.index - 60), m.index);
@@ -238,6 +260,8 @@ function readPay(text: string): Pay | null {
       let a = amount(m[1]!);
       let b = single ? a : amount(m[3]!);
       if (a === null || b === null) continue;
+      // "$29-$25 Hourly": the higher end first.
+      if (backwards && m[3]!.startsWith('$') && b < a && a <= b * 1.6 && !/[kK]/.test(m[0]) && (HOURLY_WORDS.test(after) || YEARLY_WORDS.test(after))) [a, b] = [b, a];
       // "$120k-150" style: the second number shares the first's k.
       if (!single && /[kK]/.test(m[1]!) && !/[kK]/.test(m[3]!) && b < 1000) b *= 1000;
       // "$170 - $190k": the first shares the second's.
@@ -260,7 +284,7 @@ function readPay(text: string): Pay | null {
     }
     return null;
   };
-  return pick(RANGE, false) ?? pick(SINGLE, true) ?? pick(RANGE, false, true) ?? pick(SINGLE, true, true);
+  return pick(RANGE, false) ?? pick(SINGLE, true) ?? pick(RANGE, false, true) ?? pick(SINGLE, true, true) ?? pick(RANGE, false, false, true);
 }
 
 /** What a posting calls pay, right before a number that has no sign: "Compensation: 80k-100k", "The salary range is 170,000 - 200,000". */

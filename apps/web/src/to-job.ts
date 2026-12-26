@@ -7,7 +7,7 @@ import { availableParallelism } from 'node:os';
 import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { bodyWork, boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, openElsewhere, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn, townsOnLine } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
@@ -27,7 +27,7 @@ import { experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLe
 import { isTemporary, workTypeOf } from '@applypilot/core/discovery/job-type.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
-import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
+import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, soundsAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldBySeries } from './federal.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
@@ -89,11 +89,19 @@ function unsigned(raw: Pick<IndexedJob, 'description'>): IndexedJob['pay'] {
   return p && { min: p.min, max: p.max, period: p.period };
 }
 
+/** "Compensation: $26-429 per hour" from a slip of the finger, and "$26–$29 per hour" further down: the second one. */
+function notTheTypo(text: string, pay: ReturnType<typeof parsePay>): ReturnType<typeof parsePay> {
+  if (!pay || pay.max < pay.min * 5) return pay;
+  const same = (line: string) => { const read = line.includes('$') ? parsePay(line) : null; return read?.min === pay.min && read.max === pay.max; };
+  const again = parsePay(text.split('\n').filter((line) => !same(line)).join('\n'));
+  return again && again.max < again.min * 5 && again.period === pay.period && (again.min === pay.min || again.max === pay.max) ? again : pay;
+}
+
 /** The pay the rules read today. The crawler read the whole posting, so pay it found past the saved part of the text stands. */
 export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'pay'>): IndexedJob['pay'] {
-  if (OWN_PAY.has(raw.ats) || !raw.description) return raw.pay;
+  if (!raw.description || (OWN_PAY.has(raw.ats) && raw.pay)) return raw.pay;
   const text = `${raw.title}\n${raw.description}`;
-  const now = parsePay(text);
+  const now = notTheTypo(text, parsePay(text));
   // Cut inside its range ("is $137,500 -…"): the crawler read the other end.
   const half = now && raw.pay && now.min === now.max && raw.pay.min === now.min && raw.pay.max > now.max && /\$[\d,.]+k?\s*(?:-|–|—|to)?\s*…/i.test(text);
   if (now) return half ? raw.pay : { min: now.min, max: now.max, period: now.period };
@@ -190,7 +198,7 @@ const namesState = (locations: readonly string[]): boolean => locations.some((l)
 /** Where hands-on work a board calls remote is done: the towns it lists, or else the one its title ends with ("Certified Caregiver | Greater Orlando"). */
 function handsOnAt(p: IndexedJob): string[] | null {
   const listed = handsOnPlaces(p.title, p.description, p.locations);
-  if (listed || namesState(p.locations) || countryOf(p.locations) === 'intl' || (!isHandsOn(p.title, p.description) && !boundToPlace(p.title, p.description))) return listed;
+  if (listed || namesState(p.locations) || countryOf(p.locations) === 'intl' || (!isHandsOn(p.title, p.description) && !boundToPlace(p.title, p.description) && !bodyWork(p.title, p.description))) return listed;
   const title = tidyTitle(p.title).replace(/\bGreater (?=\p{Lu})/u, '');
   const town = cityInTitle(title) || cityInWords(title) || cityAlone(title);
   const towns = town ? [] : townsInTitle(title);
@@ -311,7 +319,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // "Remote (Texas)" that is closed to Californians is a job in Texas, not in 50 states.
   const only = stated?.byName && namesState(locations) ? null : stated;
   const named = only && !namesState(locations) ? 'us' : countryOf(locations);
-  const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description) || offshoreStaff(raw))) || ((raw.workplace === 'remote' || named === 'unknown') && named !== 'intl' && !only && hiresOnlyAbroad(raw.description)) || (named === 'mixed' && officeOnly(raw)) || (raw.workplace === 'remote' && named !== 'intl' && !namesState(locations) && !only && mustLiveAbroad(raw.description)) || (named !== 'intl' && (inHolland(raw.locations) || (!namesState(locations) && foreignLetters(raw)) || germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
+  const country = (named === 'unknown' && (placesAbroad(raw) || soundsAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description) || offshoreStaff(raw))) || ((raw.workplace === 'remote' || named === 'unknown') && named !== 'intl' && !only && hiresOnlyAbroad(raw.description)) || (named === 'mixed' && officeOnly(raw)) || (raw.workplace === 'remote' && named !== 'intl' && !namesState(locations) && !only && mustLiveAbroad(raw.description)) || (named !== 'intl' && (inHolland(raw.locations) || (!namesState(locations) && foreignLetters(raw)) || germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
   const listed = [...new Set(locations.flatMap(statesIn))].sort();
   // "Remote in 18 states only": the row counts them, and the filters need to know which.

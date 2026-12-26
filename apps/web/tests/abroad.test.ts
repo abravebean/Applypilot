@@ -265,3 +265,12 @@ it('a remote job paid in Australian dollars, or titled "UK - ...", is not in the
   expect(await countries(raw('2', ['Remote'], FILL, { title: 'UK - Account Manager', workplace: 'remote' }))).toEqual(['intl']);
   expect(await countries(raw('3', ['Remote'], `${FILL} Salary: $115,000 - $130,000 per year in the US, $130,000 AUD in Australia.`, { title: 'Customer Success Manager', workplace: 'remote' }))).not.toEqual(['intl']);
 });
+
+it('a region, code or town that is only abroad settles it, whatever the American employer says of itself', async () => {
+  const text = `${FILL} We are an equal opportunity employer in the United States.`;
+  const abroad = ['Frankston, Victoria', 'GB', 'Wallingford, OX', 'St Helier, Jersey', 'Seef, 16, BH', '2720 Steels Ave W', 'León, Guanajuato'];
+  expect(await countries(...abroad.map((l, i) => raw(String(i), [l], text)))).toEqual(abroad.map(() => 'intl'));
+  const here = ['Victoria, TX', 'Victoria', 'Lebanon', 'Lebanon, NJ', 'Jersey City', 'GA', 'IL'];
+  expect(await countries(...here.map((l, i) => raw(`1${i}`, [l], text)))).not.toContain('intl');
+  expect(await countries(raw('2', ['Barrie'], text, { title: 'Associate Dentist – Barrie, ON' }), raw('4', ['Ontario, CA'], text, { title: 'Clerk - Ontario, CA' }))).toEqual(['intl', 'us']);
+});

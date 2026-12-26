@@ -1327,12 +1327,23 @@ const FROM_AFAR = /\bremote|\bhybrid\b|\bfrom home\b|\bvirtual|\btele(?!vision|s
 /** A text long enough to have said that a school nurse's job is done from home, and it doesn't. */
 export const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && text.length >= 600 && !FROM_AFAR.test(text);
 
+/** Ladders, attics, 50 pounds or more to lift: nobody does that from home. "Climbing the ladder" is a career. */
+const BODY_WORK = /\bclimb\w*[^.\n]{0,40}\bladders\b|\bclimb (?:a|tall|extension) [^.\n]{0,20}\bladder\b|\b(?:attics?|crawl ?spaces?|rooftops)\b|\b(?:lift|carry)\w*[^.\n]{0,60}(?<![\d,.$])(?:[5-9]\d|1\d\d)\s?\+?\s?(?:lbs?|pounds)\b|\bjob ?sites?\b|\bcompany (?:vehicle|truck|van)\b/gi;
+const BODY_TITLE = /\b(?:technician|tech|driver|electrician|apprentice|arborist|operator|installer|caregiver|cleaner|foreman|superintendent|inspector|mechanic|journeyman|crew|nurse|laborer|warehouse|packer|repair\w*|cook|climber|welder|plumber|locator|construction|groundsman|lineman|transporter)s?\b/i;
+const DESK_TITLE = /\b(?:software|data|sales|account|product|marketing|recruit\w*|talent|attorney|counsel|vp|vice president|director|systems? engineer|analyst|scientist|writer|designer|payroll|finance|remote|virtual|support specialist|customer|training|instructor|estimator)\b/i;
+/** The text asks for the body, and has no word of working from anywhere else. One such line will do for a tradesperson, two for a site manager. */
+export function bodyWork(title: string, text: string): boolean {
+  if (DESK_TITLE.test(title) || FROM_AFAR.test(text)) return false;
+  const kinds = new Set<string>((text.match(BODY_WORK) ?? []).map((m) => (/ladder/i.test(m) ? 'climb' : /attic|crawl|roof/i.test(m) ? 'crawl' : /job ?site/i.test(m) ? 'site' : /company/i.test(m) ? 'truck' : 'lift')));
+  return kinds.size >= 2 || (BODY_TITLE.test(title) && ['climb', 'crawl', 'lift'].some((k) => kinds.has(k)));
+}
+
 /**
  * Painters, drivers and caregivers whose board ticked "remote" (or means "no fixed office"). Nobody paints from home, so
  * the job is on-site in the town it names. Null when the job names no town, says itself that it is remote, or isn't such work.
  */
 export function handsOnPlaces(title: string, text: string, locations: string[]): string[] | null {
-  if (!isHandsOn(title, text) && !boundToPlace(title, text)) return null;
+  if (!isHandsOn(title, text) && !boundToPlace(title, text) && !bodyWork(title, text)) return null;
   const towns = locations.filter((l) => !REMOTE_PLACE.test(l));
   return towns.some((l) => statesIn(l).length > 0) ? towns : null;
 }
