@@ -104,7 +104,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- "Functional, API and performance testing" named only the last, and "Clearance: Secret" under wishes was no deal-breaker; the private bot read both right. Compare both products' readers. (#417)
+- "Functional, API and performance testing" named only the last, and both products called a Public Trust check a clearance. Compare their readers, and read lines where they agree. (#422)
 - Guards in Syracuse stood in DC: the site learns towns from an employer's other jobs, and learned "Federal Services Division" as one. Check what may be learned. (#413)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
 - 400 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)

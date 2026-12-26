@@ -44,6 +44,7 @@ describe('posting checks (no resume needed)', () => {
   });
 
   it('a degree with an experience alternative, or a preferred clearance, is not flagged', () => {
+    expect(postingChecks("Requirements:\n- Bachelor's degree in Biology or related field — OR — 3+ years of lab experience")).toEqual([]);
     expect(postingChecks("Requirements:\n- Bachelor's degree or equivalent experience\nNice to have:\n- Secret clearance")).toEqual([]);
   });
 
@@ -58,6 +59,13 @@ describe('posting checks (no resume needed)', () => {
     const text = 'Requirements:\n- Active TS/SCI clearance required.';
     expect(postingChecks(text, { education: [], text: 'Held an active Secret clearance' })[0]!.you).toMatch(/mentions a clearance/);
     expect(postingChecks(text, { education: [], text: 'Nothing here' })[0]!.you).toMatch(/doesn.t mention/);
+  });
+
+  it('a Public Trust is a background check after the offer, not a clearance to have', () => {
+    const [c] = postingChecks('Clearance Required: Public Trust', { education: [], text: 'Nothing here' });
+    expect(c).toMatchObject({ kind: 'clearance', title: 'Asks for a government background check (Public Trust)', you: expect.stringMatching(/after an offer/) });
+    for (const text of ['Active Public Trust clearance required.', 'Clearance Required: Public Trust\nSecret clearance required after six months.', 'Active Secret clearance required.'])
+      expect(postingChecks(text)[0]!.title).toBe('Asks for a security clearance');
   });
 
   it('"no experience required" is good news for a beginner, not a warning; long paragraphs are quoted by sentence', () => {

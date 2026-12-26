@@ -158,7 +158,8 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
   for (const [at, { text: line, context }] of lines.entries()) {
     // Who may be hired is often said under the pay or the benefits, so those rules are read everywhere.
     const aside = context === 'ignore';
-    const parts = sentences(line);
+    // "Bachelor's degree in Biology — OR — 3+ years of experience" is a plain "or".
+    const parts = sentences(line.replace(/\s*[—–-]+\s*\bor\b\s*[—–-]+\s*/gi, ' or '));
     // A short line is its own evidence; a run-on paragraph is quoted by sentence.
     const quote = (s: string) => (parts.length === 1 ? line : s);
     for (const text of parts) {
