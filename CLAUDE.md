@@ -104,6 +104,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
 - 3,800 jobs said "2+ years asked" where the posting only wished for them: "preferred" stood at the sentence's end or in the heading above. Read the whole sentence, and its heading. (#395)
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
@@ -112,7 +113,6 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - "Are you ineligible to work here?" and "Is anything preventing you from working on site?" got a Yes. Try each rule on its question turned around or asked as a problem. (#385)
 - About 700 paid jobs were hidden as unpaid over an "unpaid lunch" or "unpaid invoices". Ask what a word is said of before it hides a job, and read what a rule hides. (#344)
 - Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
-- A company stood as the job title, because every test resume wrapped its points and a real one didn't. Vary what a layout leaves out (wraps, marks, indents), not only what it has. (#348)
 - A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#324)
 - 1,850 jobs showed half their pay and 270 a workplace their own title denied; reading pages found neither. Compare what is shown with the title and the text, on every job. (#388)
 - 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)

@@ -271,11 +271,11 @@ describe('a town written short', () => {
 });
 
 describe('a town spelled wrong', () => {
-  it.each([['Charlottee, NC', 'Charlotte, NC'], ['Pheonix, AZ', 'Phoenix, AZ'], ['Pittsburg, PA', 'Pittsburgh, PA'], ['San Deigo, CA', 'San Diego, CA'], ['Turner Falls, MA', 'Turners Falls, MA'], ['Croton on Husdon, NY', 'Croton on Hudson, NY']])('"%s" is %s', (said, town) => {
+  it.each([['Charlottee, NC', 'Charlotte, NC'], ['Pheonix, AZ', 'Phoenix, AZ'], ['Pittsburg, PA', 'Pittsburgh, PA'], ['San Deigo, CA', 'San Diego, CA'], ['Turner Falls, MA', 'Turners Falls, MA'], ['Croton on Husdon, NY', 'Croton on Hudson, NY'], ['Cincinatti, OH', 'Cincinnati, OH'], ['Pheonxix, AZ', 'Phoenix, AZ']])('"%s" is %s', (said, town) => {
     expect(respelled(said)).toBe(town);
   });
   it('keeps a real town, and a name that is a town somewhere else', () => {
-    for (const place of ['Pittsburg, CA', 'Pittsburg, KS', 'Boston, CT', 'Clifton, ME', 'Clinton, ID', 'Austin, TX', 'Bay Area, CA', 'Remote, TX', 'Various, CA']) expect(respelled(place), place).toBeUndefined();
+    for (const place of ['Pittsburg, CA', 'Pittsburg, KS', 'Boston, CT', 'Clifton, ME', 'Clinton, ID', 'Quintana, TX', 'Woodmark, MD', 'Austin, TX', 'Bay Area, CA', 'Remote, TX', 'Various, CA']) expect(respelled(place), place).toBeUndefined();
   });
   it('leaves two likely towns alone', () => {
     expect(respelled('Springfeld, XX')).toBeUndefined();

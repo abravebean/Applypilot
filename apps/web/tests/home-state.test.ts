@@ -141,6 +141,12 @@ it('takes the employer’s own name off the front of a town', () => {
     ['Strava SF', 'Strava', 'San Francisco, CA'],
     ['Campus NYC, NY', 'Campus', 'New York, NY'],
     ['Palm Bay', 'Palm Group', 'Palm Bay'],
+    ['Campus SF, California, United States', 'Campus', 'San Francisco, CA'],
+    ['Redwillow Health, NY', 'Redwillow Health', 'New York, United States'],
+    ['Zylotic, CA', 'Zylotic Robotics', 'California, United States'],
+    ['Bloomington, IL', 'Bloomington Clinic', 'Bloomington, IL'],
+    ['Newberry Health, SC', 'Newberry Health', 'Newberry Health, SC'],
+    ['Thacker Pass, NV', 'Harder Mechanical', 'Thacker Pass, NV'],
   ];
   for (const [said, company, is] of read) expect(withoutEmployer(said, company), said).toBe(is);
   expect(mended('West Hartford (WHF)')).toBe('West Hartford');
