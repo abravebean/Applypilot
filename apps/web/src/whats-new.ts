@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Fill forgets less', text: 'The extension now also remembers answers on forms that change while you fill them in.', link: 'extension/' },
       { title: 'Night and weekend jobs', text: 'About 370 more security jobs now show that they are at night or on weekends.', link: '?q=security+officer' },
       { title: 'Job forms explained in Spanish', text: 'The Spanish page now says what the questions on English application forms mean.', link: 'es/#solicitud' },
       { title: 'Phone numbers in three boxes', text: 'Fill on a phone now handles forms that split your phone number or start date into three boxes.', link: 'phone/' },

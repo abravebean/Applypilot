@@ -11,6 +11,7 @@ export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string;
 type Send = (msg: RememberMsg) => Promise<{ ok: boolean }>;
 
 let questions: ToKeep[] = [];
+let lookAgain: (known: ToKeep[]) => ToKeep[] = (known) => known;
 let company: string | undefined;
 let send: Send | null = null;
 /** What was kept from this page, by question. */
@@ -19,10 +20,13 @@ const kept = new Map<string, { label: string; value: string }>();
 const forgotten = new Set<string>();
 let part: HTMLElement | null = null;
 let anyLeft = false;
+/** Fill has run on the page shown now. */
+let asking = false;
 let failed = false;
 
 function save(): void {
   if (!send) return;
+  if (asking) questions = lookAgain(questions);
   const fresh = questions.flatMap((q) => {
     const f = q.field;
     const value = personAnswer(q);
@@ -98,11 +102,14 @@ function listen(): void {
 export function stopKeeping(): void {
   clearTimeout(timer);
   questions = [];
+  asking = false;
 }
 
 /** Call after each Fill, with the questions its report says can be kept. */
-export function keepAnswers(ask: ToKeep[], via: Send, employer?: string): void {
+export function keepAnswers(ask: ToKeep[], via: Send, employer?: string, again: (known: ToKeep[]) => ToKeep[] = (known) => known): void {
   questions = ask;
+  lookAgain = again;
+  asking = true;
   send = via;
   company = employer;
   listen();
@@ -119,7 +126,7 @@ function draw(): void {
   };
   if (failed) say('Couldn’t save your last answer for next time. Reload this page to fix that.');
   if (!kept.size) {
-    if (anyLeft && !failed) say('Answer the rest on the form. Fill remembers most answers for next time.');
+    if (anyLeft && !failed) say('Answer the rest on the form. Fill remembers most answers for next time, but not pay, dates, this job or private facts.');
     return;
   }
   say('Remembered for next time:');

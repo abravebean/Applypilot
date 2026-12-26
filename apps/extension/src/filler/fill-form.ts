@@ -78,6 +78,8 @@ export interface FillReport {
   asked: Asked[];
   /** Questions whose answer can be kept for the next form: ones setup doesn't cover, and corrections. */
   canRemember: ToKeep[];
+  /** The same, as the page is now: it may have drawn a box anew, or a question that wasn't there. */
+  stillToKeep: (known: ToKeep[]) => ToKeep[];
   /** Buttons that keep a job or school Fill wrote ("Save"): Fill goes on once the person presses one. */
   saves: HTMLElement[];
   /** The page as it was filled, to notice when the next one comes. */
@@ -778,7 +780,7 @@ function newQuestions(known: ScannedField[], input: FillInput): ScannedField[] {
 
 export async function fillForm(input: FillInput): Promise<FillReport> {
   clearMarks();
-  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], addInSetup: [], saves: [], step: stepNow([]) };
+  const report: FillReport = { filled: [], kept: [], forYou: [], marked: [], notes: [], resumeAttached: false, fromEarlier: [], suggested: [], putBack: [], asked: [], canRemember: [], stillToKeep: (known) => known, addInSetup: [], saves: [], step: stepNow([]) };
   // Jobs from the resume first: adding one draws new boxes on the page.
   const history = await fillWorkHistory(input.ctx.config.master);
   report.filled.push(...history.filled);
@@ -963,6 +965,25 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));
   report.asked = all.filter((f) => !['file', 'checkbox'].includes(f.type) && !f.group).map((field) => ({ field, els: inputsOf(field), key: names.get(field)! }));
   report.canRemember = toKeep.map((k) => ({ ...k, els: inputsOf(k.field) }));
+  const sameAs = (a: ScannedField, b: ScannedField) => a.type === b.type && questionKey(a.label) === questionKey(b.label);
+  report.stillToKeep = (known) => {
+    const now = questionsOn(input).map((field) => ({ field, els: inputsOf(field) })).filter(({ els }) => els[0] && !els[0].closest(PAST));
+    // None of the questions Fill saw: another page, which is Fill's only once they press it there.
+    if (!now.some(({ field, els }) => all.some((f) => sameAs(f, field)) || known.some((k) => k.els.some((e) => els.includes(e))))) return known;
+    const keys = now.map(({ field }) => questionKey(field.label));
+    const found = new Set<ToKeep>();
+    const more: ToKeep[] = [];
+    for (const { field, els } of now) {
+      const old = known.find((k) => k.els.some((e) => els.includes(e))) ?? known.find((k) => sameAs(k.field, field) && !k.els.some((e) => e.isConnected));
+      if (old) {
+        found.add(old);
+        more.push({ ...old, els });
+      } else if (!all.some((f) => sameAs(f, field)) && canRemember(field) && keys.indexOf(questionKey(field.label)) === keys.lastIndexOf(questionKey(field.label)) && !aboutSomeoneElse(els[0]!) && uncovered(answerField(field, ctx))) {
+        more.push({ field, els });
+      }
+    }
+    return [...known.filter((k) => !found.has(k)), ...more];
+  };
   report.suggested = suggested.map((s) => ({ ...s, els: inputsOf(s.field) })).filter((s) => s.els.length > 0);
   report.marked = allMarks().map((m) => m.label);
   // Added jobs and schools are part of this page, not the next one.

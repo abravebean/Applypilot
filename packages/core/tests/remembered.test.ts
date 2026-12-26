@@ -74,6 +74,11 @@ describe('remembered answers', () => {
     expect(Object.keys(remember({ ...saved, ...old }, []))).toEqual(Object.keys(saved));
   });
 
+  it('knows "the US" is a country and "County" a question, and still leaves "us" and "here" out', () => {
+    for (const q of ['Can you travel within the US?', 'Have you lived outside the US?', 'County *']) expect(keepable(q, 'x'), q).toBe(true);
+    for (const q of ['Why us?', 'What do you know about us?', 'CAN YOU TELL US MORE?', 'City', 'Name']) expect(keepable(q, 'x'), q).toBe(false);
+  });
+
   it('forgets one answer', () => {
     expect(Object.keys(forget(saved, 'do you own a car'))).toEqual(['typing speed words per minute']);
   });

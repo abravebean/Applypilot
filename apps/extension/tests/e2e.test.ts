@@ -504,6 +504,38 @@ describe('extension, end to end', () => {
     expect(setup.master.experience[0]!.start).toBe('2019');
   });
 
+  it('remembers every answer she types after Fill, also in a box the page drew anew or added later, and fills them on another form', async () => {
+    const html = `<!doctype html><title>Nurse</title><h1>Nurse</h1><form><label for="first_name">First Name *</label><input id="first_name" required><label for="last_name">Last Name *</label><input id="last_name" required>
+      <label for="ta">Describe your charge nurse experience *</label><textarea id="ta" required></textarea>
+      <label for="play">Do you play an instrument? *</label><select id="play" required><option value="">Select</option><option>Yes</option><option>No</option></select><div id="late"></div>
+      <div id="box"><label for="speed">What is your typing speed? *</label><input id="speed" required></div>
+      <label for="us">Can you travel within the US? *</label><input id="us" required><label for="county">County *</label><input id="county" required>
+      <label for="here">Why do you want to work here? *</label><textarea id="here" required></textarea><button>Submit application</button></form>
+      <script>document.getElementById('play').addEventListener('change', () => { document.getElementById('late').innerHTML = '<label for="which">Favorite instrument *</label><input id="which" required>'; const b = document.getElementById('box'); b.innerHTML = b.innerHTML; });</script>`;
+    await ctx.route(/job-boards\.greenhouse\.io\/denverhealth\/jobs\/(311|312)/, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    const first = await ctx.newPage();
+    first.on('pageerror', (e) => errors.push(e.message));
+    await first.goto('https://job-boards.greenhouse.io/denverhealth/jobs/311');
+    await first.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await first.getByText('Ready for your review').waitFor();
+    await first.locator('#play').press('y');
+    const typed = { ta: 'I led nights.', which: 'Cello', speed: '80', us: 'Sure', county: 'Denver County' };
+    for (const [id, text] of Object.entries(typed)) await first.locator(`#${id}`).pressSequentially(text);
+    await first.locator('#here').pressSequentially('Only for this one.');
+    await first.locator('#first_name').click();
+    await first.getByText('County: Denver County').waitFor();
+    await first.close();
+    const next = await ctx.newPage();
+    await next.goto('https://job-boards.greenhouse.io/denverhealth/jobs/312');
+    await next.getByRole('button', { name: 'Fill with ApplyPilot' }).click();
+    await next.getByText('Ready for your review').waitFor();
+    expect(await next.inputValue('#play')).toBe('Yes');
+    for (const [id, text] of Object.entries(typed)) expect(await next.inputValue(`#${id}`), id).toBe(text);
+    expect(await next.inputValue('#here')).not.toBe('Only for this one.');
+    await next.close();
+    await page.evaluate(() => chrome.storage.local.remove(['remembered', 'places']));
+  }, 40_000);
+
   it('lists the remembered answers, changes one, removes one, and can be turned off', async () => {
     const at = '2026-12-23T00:00:00.000Z';
     await page.evaluate((r) => chrome.storage.local.set({ remembered: r }), { 'do you own a car': { label: 'Do you own a car?', value: 'Yes', at }, 'typing speed': { label: 'Typing <b>speed</b>', value: '80', at } });
