@@ -91,4 +91,12 @@ describe('night and weekend jobs', () => {
     // A shop's opening hours.
     expect(read('Parts Clerk', 'Hours:\nMonday – Friday: 8:00 am – 5:00 pm\nSaturday: 8:00 am – 3:00 pm')).toBe('');
   });
+
+  it('believes a title that ends in "Day"', () => {
+    const text = 'Shift: Night\nWe also run a night shift.';
+    expect(read('Forklift Operator, Day', text)).toBe('');
+    expect(read('Clinical Pharmacist - Part-time - Day', text)).toBe('');
+    expect(read('Production Associate Day 1 Benefits', text)).toBe('night');
+    expect(read('Registered Nurse', text)).toBe('night');
+  });
 });

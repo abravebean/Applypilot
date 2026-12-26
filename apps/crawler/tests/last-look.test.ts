@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { fieldOf } from '../src/classify.ts';
+import { fieldOf, levelOf } from '../src/classify.ts';
 
 it.each([
   // Someone who helps run a café, a bank's branch or a clinic works there, not in an office.
@@ -23,3 +23,26 @@ it.each([
   ['Research Engineer, Post-Training', 'data'], ['Research Engineer, Fire Hazards', 'science'], ['Transition of Care Coach', 'healthcare'], ['Kids Care Facilitator', 'education'],
   ['Production Associate Day 1 Benefits', 'trades'], ['Benefits Specialist', 'people'],
 ] as const)('%s is %s', (title, field) => expect(fieldOf(title)).toBe(field));
+
+it.each([
+  ['Case Manager/Service Coordinator', 'healthcare'], ['Business Immigration Case Coordinator (Paralegal)', 'legal'], ['Case Management and Workplace Experience Coordinator', 'admin'],
+  ['Clinic Assistant', 'healthcare'], ['Manager, Residential Assistant Property', 'admin'], ['Specialty Associate Team Leader (Vitamins, Nutrition Assistant Department Manager)', 'hospitality'],
+  ['Kennel Assistant', 'hospitality'], ['Room Service Order Taker', 'hospitality'], ['Order Taker', 'admin'], ['Recreation Coordinator', 'hospitality'],
+  ['Press Assistant (day shift)', 'trades'], ['Assistant Greenhouse Grower', 'trades'], ['Federal Personnel Assistant', 'people'], ['Assistant Treasurer', 'finance'],
+  ['Student Success Coordinator', 'education'], ['SharePoint Admin.', 'it'], ['Quality Control Clerk', 'qa'], ['Rental Coordinator', 'admin'],
+  // Laboratories that test patients, and those that do research.
+  ['Med Lab Asst I CPT', 'healthcare'], ['Lab Assistant I - Histology', 'healthcare'], ['Scientist – Histology', 'science'], ['Laboratory Technician', 'science'],
+  // Who leads engineers of things you can touch, and who builds what runs on a computer.
+  ['Transmission Engineering Manager', 'engineering'], ['Engineering Manager, FPGA', 'engineering'], ['Engineering Manager, Payments', 'software'], ['Engineering Manager, Program Enablement', 'software'],
+  ['Engineering Manager, AI for Member Systems — Page Construction', 'software'], ['Senior DataOps Engineer', 'software'], ['Salesforce Integration Engineer 4', 'software'], ['Technology Architect', 'software'],
+  ['Hardware Reliability Engineer', 'engineering'], ['Systems Integrations Engineer', 'engineering'], ['Senior Licensed Architect - Public Works', 'engineering'],
+  ['Community Support Specialist', 'healthcare'], ['Customer Support Specialist', 'support'], ['Room Service Telephone Operator', 'hospitality'], ['Literacy Support Specialist', 'education'],
+  ['IT Field Tech', 'it'], ['2027 Video Board Camera Operator', 'marketing'], ['Conference Services Attendant', 'hospitality'], ['Preschool Aide (mornings)', 'education'],
+  ['VP, Senior Underwriter, Cyber', 'finance'], ['Senior Finite Element Analyst', 'engineering'], ['Strategic Communications Instructor', 'education'],
+] as const)('%s is %s, read by its other words', (title, field) => expect(fieldOf(title)).toBe(field));
+
+it.each([
+  ['Principal (27/28 School Year)', 'lead'], ['Principal 2027 - 2028', 'lead'], ['Principal, Valverde Elementary', 'lead'], ['Principal (2026-2027 SY), Smith-Barnes Elementary', 'lead'],
+  ['NEO Lower - K-8th Grade Principal', 'lead'], ['2027-2028 Founding Principal', 'lead'], ['2027-28 Vice-Principal of STEM', 'lead'],
+  ['Principal Engineer', 'senior'], ['Principal, Private Equity', 'senior'], ['Principal, Architect - Education', 'senior'], ['Principal, Customer Education GTM', 'senior'],
+] as const)('%s: who heads a school leads it (%s)', (title, level) => expect(levelOf(title)).toBe(level));

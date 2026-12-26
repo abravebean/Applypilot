@@ -6,13 +6,38 @@ import type { Field } from './types.ts';
 
 const any = (...words: string[]): RegExp => new RegExp(`(?<![\\p{L}\\d])(?:${words.join('|')})(?![\\p{L}\\d])`, 'iu');
 
+const BUILT = '(?:structures|structural|water resources|(?<!page )construction|preconstruction|substation|transmission|plant|weld|electrical|mechanical|manufacturing|flight sciences|certification|hydrogen|chemicals|machining|generator|mining|materials test|ti-cast|fpga|regional market|project|program(?! enablement)|geotechnical|civil)';
+
 export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
   admin: [
+    ['legal', any(String.raw`case coordinator \(paralegal\)`)],
+    ['it', any(String.raw`(?:sharepoint|storage|kubernetes|teamcenter|plm|cogito|client system|is district)\b.*?\badmin(?:istrator)?`, 'it assistant')],
+    ['people', any(String.raw`coordinator, (?:people|recruiting|labor relations)`, String.raw`(?:people|hris|personnel|employee development) coordinator`, 'human resource assistant', 'personnel assistant')],
+    ['marketing', any(String.raw`coordinator, (?:social media|influencer|integrated marketing)`, '(?:ugc|pr) coordinator', 'philanthropy assistant', 'gift and donor')],
+    ['finance', any('assistant treasurer', 'account assistant', 'trust assistant', 'stock plan administrator', 'invoice coordinator', 'reconciliation clerk', 'assistant, accounting', 'coordinator, finance')],
+    ['qa', any(String.raw`(?:quality(?: control)?|qc) (?:coordinator|clerk)`, 'metrology coordinator')],
+    ['education', any('assistant - early childhood', 'aftercare coordinator', 'course assistant', 'library clerk', 'media center assistant', String.raw`(?:academic (?:success|resource)|student (?:success|engagement|affairs)) coordinator`, 'varsity', 'coaches')],
+    ['healthcare', any(
+      String.raw`(?:nurses?|nursey|nutrition(?:al)?|sterile processing|pathology|clinic|imaging services|neurodiagnostic|ot|podiatry|ect|medication administration|residential|resident) assistant(?! property| department)`, 'assistant residential director',
+      'sterile processing (?:charge )?coordinator', 'medication (?:history|administration)', 'medication access', 'vaccine coordinator', 'pharm clerk', 'diet clerk', 'ward clerk', 'coordinator-health unit', 'ventricular assist',
+      String.raw`(?:intensive )?case (?:manage(?:r|ment)|coordinator)(?! and workplace)`, 'intensive support coordinator', 'care navigator', 'milieu', 'bereavement', 'palliative', 'peer support', 'recovery support specialist', 'sexual assault response', 'housing first', 'housing navigator', 'brain injury', 'supervisor residential', 'assistant counselors?', 'treatment coordinator', 'phlebotomist', 'house supervisor',
+    )],
+    ['trades', any('(?:press|packaging) assistant', 'extraction production assistant', 'wood shop', 'assistant (?:greenhouse )?grower', 'assistant service advisor', 'service advisor assistant', '(?:freight|inbound|distribution|stores) clerk', 'clerk, stockroom', 'linen services')],
+    ['operations', any('cycle count', 'material control coordinator')],
+    ['hospitality', any(
+      'room service order taker', 'ice cream', 'countroom', 'soft count', 'mutuel clerk', 'ecart clerk', 'brew clerk', 'kennel assistant', '(?:fitness|boxing|recreation|thrift store|selling and service|player) assistant', 'executive steward', 'hospitality coordinator',
+      String.raw`(?:fitness|pilates|aquatics?|group exercise|group fitness|personal trainer|birthday party/events|recreation|competitive tennis) coordinator`, 'coordinator of recreation',
+    )],
     ['trades', any(String.raw`(?:packaging|shipping|rigging|sub-?assembly|restoration) team coordinator`, String.raw`team coordinator\b.*\b(?:assembly|epoxy|p[1-4])`)],
     ['hospitality', any('cafeteria coordinator', 'cafe concierge', 'associate team leader')],
     ['education', any('child development center')],
   ],
+  data: [
+    ['engineering', any('finite element', 'vibration analyst', 'thermal (?:modeling )?analyst')],
+  ],
   design: [
+    ['security', any('cybersecurity')],
+    ['science', any('sgrna')],
     ['marketing', any(String.raw`directors? of development`)],
     // Robots' motion, not moving pictures.
     ['software', any(String.raw`motion plan\w*`, 'software engineering', String.raw`(?:ui|ux|ui[ /]ux|ux[ /]ui|front ?end)\b(?!.*\bdesign\b).{0,30}\b(?:engineer|developer|engineering lead)s?`)],
@@ -24,6 +49,10 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', any(String.raw`stocking \d coach`)],
     ['sales', any('sales acceleration')],
   ],
+  engineering: [
+    // A box with chips in it is engineering; what runs on it is software.
+    ['software', new RegExp(String.raw`^(?!.*\b(?:hardware|silicon|high-speed|systems integrations|electrical|mechanical|satellites?|asic|fpga|rack|wafer|avionics|power|starship|starlink|manufacturing|physical|pilot|autonomy|vehicle|plant)\b)(?=.*\b(?:engineer\w*|architect\w*|developer)\b).*\b(?:dataops|mainframe|cloud (?:systems?|infra\w*|validation|resilience|adoption)|platform engineering|integrations engineer|integrations? architect|cloverleaf|openlink|langfuse|onestream|salesforce|workday|servicenow|epic community|enterprise erp|enterprise architecture|llm|compiler|technology architect|it architect|ai systems?|ai architecture|agentic|digital banking|data platforms|dw architect|adtech|legal technology|core infrastructure engineering|customer reliability|data reliability)\b`, 'i')],
+  ],
   finance: [
     // A device or a post that controls something, not the head of the books.
     ['engineering', any('plc')],
@@ -34,7 +63,15 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['security', any('intelligence collection', 'humint')],
     ['it', any(String.raw`(?:it|hardware|a/v|audio visual) asset management`)],
   ],
+  healthcare: [
+    ['hospitality', any('conference services attendant', '(?:club|premium) services? attendant', 'rest area attendant')],
+    ['education', any('preschool aide')],
+  ],
+  it: [
+    ['marketing', any('demand generation')],
+  ],
   marketing: [
+    ['education', any('instructor')],
     ['hospitality', any('(?:keno|ticket|sports|sportsbook|specialty order) writer')],
     ['trades', any(String.raw`(?:service|service advisor|condition)[ /]+writer`)],
     ['operations', any('customs entry writer', 'equipment lifecycle')],
@@ -43,19 +80,39 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', any('accounting manager')],
   ],
   people: [
+    ['healthcare', any('medication aide')],
     ['education', any('basketball trainer')],
     ['hospitality', any('pilates trainer')],
     ['healthcare', any('residential trainer', 'athletic training residency')],
   ],
   qa: [
-    ['healthcare', any(String.raw`(?:qa|quality) coding`, 'coding (?:auditor|quality)', String.raw`(?:pre-?admissions?|pre-?admit) testing`, String.raw`(?:neuro)?psychologist`, String.raw`phlebotomist`)],
+    ['healthcare', any(String.raw`(?:qa|quality) coding`, 'coding (?:auditor|quality)', String.raw`(?:pre-?admissions?|pre-?admit) testing`, String.raw`(?:neuro)?psychologist`, String.raw`phlebotomist`, 'drug testing')],
     ['finance', any('stress testing')],
     ['education', any('school testing', 'testing center', 'retiree-access testing')],
   ],
   science: [
+    // Laboratories that test patients.
+    ['healthcare', any('med(?:ical)? lab', 'lab med tech', 'mls', 'mlt', String.raw`cardiac (?:lab|catheterization)`, String.raw`cath(?:eterization)? lab`, 'phlebotomist', 'outpatient lab', 'hospital lab', 'mohs lab', String.raw`clinical lab(?:oratory)?`, 'clia', 'blood bank', 'lab support services', 'pre-analytical', 'specimen technician', '(?<!scientist \\W )histology', 'anatomic pathology', 'mayo clinic laboratories', 'clinical trials rn', String.raw`psychology postdoctoral`)],
     ['finance', any('equity (?:research|alpha)')],
     // The engineers who train AI models stand with machine learning.
     ['data', new RegExp(String.raw`\bresearch engineer(?:ing)?\b.*\b(?:ai|ml|nlp|speech|asr|models?|(?:post|pre)-?training|reinforcement|rl|evals?|evaluations?|agents?|agentic|inference|fine-?tuning|human-ai|moe|synthetic data|world models)\b|\b(?:ai|ml|nlp) research engineer\b`, 'i')],
+  ],
+  security: [
+    ['finance', any('underwriter')],
+  ],
+  software: [
+    // Who leads engineers of buildings, machines and rockets.
+    ['engineering', any(String.raw`${BUILT}\b.*\bengineering manager`, String.raw`engineering manager\b.*\b${BUILT}`)],
+  ],
+  support: [
+    ['healthcare', any('resident support', 'behavioral support', String.raw`community (?:living|support)`, 'individualized home support', 'post-adopt support', 'day program support', 'veteran directed care', 'teen support', 'client support staff', 'supportive services', 'transplant services', 'crisis', 'dsp', 'flexible support staff')],
+    ['hospitality', any('taproom', 'room service')],
+    ['education', any('(?:instructional|literacy|camper|academic) support')],
+    ['trades', any('electrician', 'refractory')],
+  ],
+  trades: [
+    ['it', any('it hardware repair', 'it field tech', String.raw`i\.t\. services`, 'field services it', String.raw`it systems (?:&|and) end-user`)],
+    ['marketing', any('camera operator', 'creative services director')],
   ],
   other: [
     ['healthcare', any(

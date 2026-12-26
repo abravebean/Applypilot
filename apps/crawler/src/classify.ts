@@ -1080,6 +1080,12 @@ const HEAD_OF_BOOKS = /^\W*(?:(?:senior|sr\.?|interim|fractional|americas|u\.?s\
 const DEAN = /^(?!.*\b(?:assistant to|assistant dean['’]s|dean['’]s|advisor|professor|coordinator|big dean)\b).*\bdean\b/i;
 const HEAD_OF_HOUSE = /^\W*(?:(?:senior|sr\.?|interim|fractional|corporate|regional|group|resort|hotel|club|traveling|opening) )*(?:CFO|CEO|COO|CTO|CMO|CIO|CISO|(?:co-?)?founder|general counsel|president|treasurer|executive chef|head chef|chef de cuisine)\b(?!['’]s|\/?(?: (?:intern|assistant|analyst|associate|specialist|office|organization|services|advisory|practice|clinical|reliability|content|brand)\b))/i;
 
+/** "Principal (27/28 School Year)", "Principal, Valverde Elementary", "K-8th Grade Principal": the head of a school, not a senior engineer's rank. */
+const RUNS_A_SCHOOL = new RegExp([
+  String.raw`\b(?:founding|secondary|elementary|grade) principal\b(?! (?:fellow|engineer|scientist))|\bvice-principal\b`,
+  String.raw`^[\W\d]*(?:SY )?principal\W*(?:\(?(?:20)?\d\d\s*[-–/]\s*(?:20)?\d\d\b.*)?$`,
+  String.raw`(?:^|: )principal(?: \([^)]*\))?, (?:[\w.'&-]+ )*(?:elementary|academy|(?:middle|high) school)(?: school)?\W*$`,
+].join('|'), 'i');
 export function levelOf(full: string): Level {
   // A sales "lead" is a person to call, not a rank; a "Jr/Sr" at the end is a school.
   const lined = drawnLines(full).replace(/\bjr\.? ?\/ ?sr\.?(?=\s*(?:$|high\b|middle\b|school\b))/i, ' ');
@@ -1093,7 +1099,7 @@ export function levelOf(full: string): Level {
   if (/\b(?:manager|director|supervisor|administrator|leader)[ -]+(?:trainee|in[ -]training)\b|^(?:manager|management) (?:trainee|in training)\b/i.test(title)) return 'entry';
   // "Diesel Technician/Mechanic III - Entry Level", "Accounts Manager (Entry Level)": the title says so itself.
   if (/\bentry[- ]level\b/i.test(title) && !/\b(?:senior|sr|mid|supervisor|director|principal|(?:not|non|above|beyond)[- ](?:an? )?entry)\b/i.test(title)) return 'entry';
-  if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title)) return 'lead';
+  if (/\b(assistant|vice|school|deputy) principal\b|^\W*principal\W*$/i.test(title) || RUNS_A_SCHOOL.test(title)) return 'lead';
   // "Manager" in titles that manage an account, a product or a case, not people, is not a leadership role.
   // An "Associate Director" or "Associate Principal" is years in, whatever stands before it ("AI Product Manager, Associate Director").
   if (/\bassociate (?:director|vice president|vp)\b/i.test(title)) return 'lead';

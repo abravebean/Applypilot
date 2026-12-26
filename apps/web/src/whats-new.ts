@@ -7,7 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
-      { title: 'The right kind of work', text: 'About 1,000 jobs moved to the right group: assistant café managers, gas station attendants, bank branch staff and more.', link: 'browse/' },
+      { title: 'The right kind of work', text: 'About 2,000 jobs moved to the right group: assistant café managers, case managers, hospital lab staff and more.', link: 'browse/' },
       { title: 'Remote means from home', text: 'Field technicians, truck drivers and nursing aides no longer show as remote, even when the employer ticked it.', link: '?workplace=remote' },
       { title: 'One row for one job', text: 'A job one employer posts in 300 towns takes one row now, even when each title names its town.', link: '?q=line+cook' },
       { title: 'Remote means anywhere', text: 'Remote jobs you can do from any state no longer show the head office’s town.', link: '?workplace=remote' },
