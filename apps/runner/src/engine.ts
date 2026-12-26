@@ -39,6 +39,7 @@ export type ApplyOutcome =
   | 'awaiting_approval'
   | 'submitted'
   | 'unconfirmed'
+  | 'refused'
   | 'needs_review'
   | 'blocked'
   | 'closed'
@@ -421,7 +422,9 @@ async function fileValue(path: string, letterText: string | undefined): Promise<
 const SUBMIT = /^\s*(submit( (my |your )?application)?|send( application)?|apply( now)?|complete application|finish)\s*$/i;
 export const CONFIRMED =
   /thank you for (applying|your application|your interest|submitting)|application (has been |was )?(received|submitted|sent|complete)|we('ve| have) received your application|successfully (submitted|applied)|you('ve| have) (successfully )?applied/i;
-const REJECTED = /(is|are) required|please (enter|fill|complete|select|provide|correct)|invalid|correct the (errors|following)|there (was|were) (a |some )?(problem|errors?)|could not be submitted/i;
+const REJECTED = /(is|are) required|please (enter|fill|complete|select|provide|correct)|invalid|correct the (errors|following)|there (was|were) (a |some )?(problem|errors?)|could not be submitted|(?:could ?n[o'’]t|couldn['’]t|unable to|failed to) submit your application/i;
+/** Ashby's "Your application submission was flagged as possible spam": it kept the form and sent nothing. */
+const REFUSED_AS_SPAM = /\b(?:application|submission)\b[^.]{0,40}\b(?:was|is|has been) (?:flagged|marked|detected) as (?:possible |potential |likely )?spam\b/i;
 
 /**
  * The button that sends the form that was filled: one saying Submit or Apply, else its last submit button. With none in
@@ -449,7 +452,7 @@ async function submitButton(page: Page, filled: string[]): Promise<Locator | nul
 /**
  * Clicks the form's submit button once, then watches for 20s: a confirmation
  * (submitted), a CAPTCHA (blocked, never solved), or new error text (rejected,
- * sent to review). A click with none of these is "unconfirmed".
+ * sent to review) or a refusal as spam (refused, never tried again). A click with none of these is "unconfirmed".
  */
 async function submitAndConfirm(
   page: Page,
@@ -515,6 +518,10 @@ async function watchAfterSubmit(
     if (wall) {
       await shoot('blocked-on-submit');
       return { ...result, outcome: 'blocked', reason: `${wall} appeared on submit; needs you` };
+    }
+    if (newLines.some((l) => REFUSED_AS_SPAM.test(l)) && page.url() === urlBefore) {
+      await shoot('refused');
+      return { ...result, outcome: 'refused', reason: 'Not sent: the site flagged it as possible spam. Apply to this one yourself in your usual browser; it is not tried again here' };
     }
     const error = newLines.find((l) => REJECTED.test(l));
     if (error && page.url() === urlBefore) {

@@ -16,3 +16,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A save the browser turned down was reported as done. Check what `write()` returns before saying so. (#324)
 - One bad link or character code stopped a whole read. Guard every decode of outside text, and skip only the bad item. (#324)
 - Fifty employers were called "All Jobs" or "default" for weeks. Read the plain list of every value a visitor sees (names, places, titles), most used first. (#331)
+- Gem went offline and 1,400 listed jobs kept an Apply button that opened an error page for a day. Look at what a button opens, not only at whether we could read the job. (#361)

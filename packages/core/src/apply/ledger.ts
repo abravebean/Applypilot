@@ -5,9 +5,10 @@
  *  - submitted / unconfirmed are final: never filled or sent again (never apply twice).
  *  - "submitting" is written before the click. Finding it later means a run died after pressing submit, so the
  *    form may have been sent: it is never retried, and the person is asked to check their email.
+ *  - refused: the site called it spam and sent nothing. Not tried again either; the person applies themselves.
  *  - a finished dry run (ready) is not filled again on a rerun, so a crashed batch resumes where it stopped.
  */
-export type LedgerState = 'ready' | 'needs_review' | 'stopped' | 'submitting' | 'submitted' | 'unconfirmed';
+export type LedgerState = 'ready' | 'needs_review' | 'stopped' | 'submitting' | 'submitted' | 'unconfirmed' | 'refused';
 
 export interface LedgerEntry {
   applicationId: string;
@@ -27,8 +28,8 @@ export interface LedgerStore {
   put(entry: LedgerEntry): Promise<void>;
 }
 
-const FINAL: LedgerState[] = ['submitting', 'submitted', 'unconfirmed'];
-/** Sent, or maybe sent: never filled or sent again. */
+const FINAL: LedgerState[] = ['submitting', 'submitted', 'unconfirmed', 'refused'];
+/** Sent, maybe sent or turned away: never filled or sent again. */
 export const isFinal = (e: LedgerEntry): boolean => FINAL.includes(e.state);
 
 export type Plan = { action: 'fill' } | { action: 'skip'; reason: string };
@@ -36,6 +37,7 @@ export type Plan = { action: 'fill' } | { action: 'skip'; reason: string };
 export function planFor(entry: LedgerEntry | null, mode: 'dry' | 'real', opts: { refill?: boolean } = {}): Plan {
   if (!entry) return { action: 'fill' };
   if (entry.state === 'submitted' || entry.state === 'unconfirmed') return { action: 'skip', reason: 'Already applied: never sent twice' };
+  if (entry.state === 'refused') return { action: 'skip', reason: 'Not sent: the site flagged it as possible spam. Apply to this one yourself in your usual browser.' };
   if (entry.state === 'submitting') {
     return { action: 'skip', reason: 'A run stopped right after pressing submit, so it may have been sent. Check your email; it is never retried.' };
   }
@@ -99,7 +101,7 @@ export async function beginSubmit(store: LedgerStore, applicationId: string, tok
 export async function finishSubmit(
   store: LedgerStore,
   applicationId: string,
-  outcome: 'submitted' | 'unconfirmed' | 'not_sent',
+  outcome: 'submitted' | 'unconfirmed' | 'refused' | 'not_sent',
   note?: string,
   now = new Date(),
 ): Promise<LedgerEntry> {

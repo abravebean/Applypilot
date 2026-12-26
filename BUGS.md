@@ -40,6 +40,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-27 | Low | Unused code | CONFIRMED | fixed | `70ce045` |
 | BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #371 |
 | BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |
+| BUG-30 | High | Runner records an application as sent when the site refused it as spam | CONFIRMED | fixed | #372 |
 
 ## High
 
@@ -90,6 +91,13 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Breaks:** someone who needs no visa is entered as needing one, which can end the application. "Are you a U.S. Person …? Candidates who require sponsorship …" got the sponsorship "No".
 - **Reproduce:** "Will you require us to file a petition for an employment-based visa?" with sponsorship set to no. Answer: `Yes`.
 - **Root cause:** the sponsorship rule asked for the word "sponsor", so the next rule took the question for its words "work authorization".
+
+### BUG-30. Runner records an application as sent when the site refused it as spam
+- **Where:** `apps/runner/src/engine.ts` (`watchAfterSubmit`)
+- **Breaks:** Ashby keeps the form up and says "We couldn't submit your application. Your application submission was flagged as possible spam". The run said "sent, check your email", so the person never applied.
+- **Reproduce:** submit the mock form `refused-as-spam.html`. Outcome: `unconfirmed`.
+- **Root cause:** the message has none of the words of a form's own errors, and anything unclear counts as sent.
+- **Fix:** its own outcome, `refused`: not sent, never tried again, the rest of the run stops, and the person is asked to apply in their usual browser.
 
 ## Medium
 
