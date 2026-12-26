@@ -9,5 +9,4 @@
   jobs" now turn on. Read strictly from the posting (core `discovery/weekends-off.ts`): it says Monday to Friday, "no weekends" or
   "weekends off", and never speaks of working a Saturday, Sunday or weekend. A store's or a phone line's hours don't count.
 - Tried on 403,627 saved jobs: about 20,000 say it. 150 of those and 60 left out were read. A posting that says nothing is left out.
-
 - It sits in the `offers` column (16), because `flags` has one safe bit left.
