@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote, but only from some states**: about 400 more remote jobs say so on the list and the job page, when the posting names the states it hires in ("Eligible hiring states: AL, AZ, CT…").
+- **Pay written as "75k-85k"**: about 115 jobs that leave out the dollar sign now show their pay.
+- **Talent pools aren't jobs**: about 65 ads that only collect resumes for "future openings" left the list.
 - **On-site when the posting says so**: a posting that gives "Salt Lake City (on-site)" or "100% onsite in Temple, TX" as its location no longer shows as remote or hybrid.
 - **Remote jobs tied to a place say so at the top**: a job page now reads "Remote · Atlanta, GA" where the employer names a town or a state, about 12,000 jobs. Before, the top said only "Remote".
 - **Remote jobs for people abroad**: jobs that look for someone based in Argentina, Canada, India or the UK left the US list.

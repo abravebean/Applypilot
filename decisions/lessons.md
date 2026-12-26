@@ -24,3 +24,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - Two thousand old jobs came up as new, because employers put a new date on them. Check what a board says about a job against what we saw ourselves. (#363)
 - Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
 - A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#324)
+- 85 school jobs showed the pay of people who already work there: it was the first range in the text. Read who a number is for, not only that it is one. (#402)

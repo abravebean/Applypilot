@@ -56,6 +56,66 @@ describe('remote, but only for people in some places', () => {
   });
 });
 
+// 370 remote jobs said it only this way, and their pages said "Remote" and no more.
+describe('remote, and the states stand in a row', () => {
+  it.each([
+    ['We can only employ people living in California, Texas, Florida or Ohio, with an existing right to work in the US.', 'CA FL OH TX'],
+    ['Candidates residing in the following states will be considered for this role: AL, AZ, CT, DC, FL', 'AL AZ CT DC FL'],
+    ['The following states are approved as remote work locations for this position: AR, AZ, CO, IN, OK\n- All other states are not in consideration.', 'AR AZ CO IN OK'],
+    ['Eligible Hiring States: AL, AZ, CT, IL\nStep Off the Floor', 'AL AZ CT IL'],
+    ['Approved States for Remote Work:\nAL, AZ, CA, and WI.\nAbout us', 'AL AZ CA WI'],
+    ['We are currently hiring in these states:\n- Arizona\n- Colorado\n- Iowa\nBenefits\nTexas has none', 'AZ CO IA'],
+    ['Location: Remote - New York, Texas, Pennsylvania\nReports to: Sales', 'NY PA TX'],
+    ['We pay every one of us a yearly bonus, which grows with the company as long as you stay.\n- Must live full time in Florida, Georgia, Ohio, or Texas. You will answer calls.', 'FL GA OH TX'],
+    ['- Based in Arizona, Florida, Texas or Wyoming\nWhy join us', 'AZ FL TX WY'],
+    ['Candidates must reside in one of our five states to be considered: Texas, Oklahoma, Arkansas, Kansas, Missouri', 'AR KS MO OK TX'],
+    ['Acme is approved to hire in Canada and 36 U.S. states, including Alabama, Arizona, California (excluding San Francisco), Colorado, Washington D.C., Iowa', 'AL AZ CA CO DC IA'],
+    ['This remote position is open to people residing in Arizona, California, Colorado, the District of Colombia, Florida, and Georgia.', 'AZ CA CO DC FL GA'],
+    ['The role is open to candidates residing in Massachusetts, Rhode Island, Connecticut\nIN THIS ROLE YOU WILL', 'CT MA RI'],
+    ['United States: Alaska, Hawaii, Iowa\nCandidates must live in an eligible location.', 'AK HI IA'],
+    ['This is a remote role in the DMV (DC/MD/VA).', 'DC MD VA'],
+    ['This is a remote role for candidates based in either MO, IL, IN, or TX with 30 - 45% travel', 'IL IN MO TX'],
+    ['Currently, Acme hires in Idaho, Utah, Texas, and Ohio for exempt roles and hires in Idaho, Utah, Texas, and Iowa for others.', 'IA ID OH TX UT'],
+  ])('%s', (text, want) => expect(mustLiveIn(text)?.states.join(' ')).toBe(want));
+  it.each([
+    'For candidates in California, Colorado, New York and Illinois, the base pay is $130,000 to $145,000.',
+    'CA, WA, NY, NJ, CT states: $118,750 - $150,000',
+    'Zone 1 (New York, California, Washington): $200,600',
+    'Territories: WA, OR, CA, NV, ID',
+    'This role covers Michigan, Indiana, Ohio and Kentucky.',
+    'We have offices in Illinois, Texas and Ohio and hire remote staff.',
+    'Our remote employees serve patients in New York, New Jersey and Florida.',
+    'Clinicians licensed in CA, MD, VA and TX are welcome to work remotely.',
+    'The ideal candidate lives in Ohio, Texas or Iowa.',
+    'Candidates in Texas, Utah, Georgia or Iowa are preferred.',
+    'Candidates located in Washington, Oregon, Idaho, or surrounding states are encouraged to apply.',
+    'US residents in Illinois, Nebraska, New Hampshire, and New Jersey are also excluded.',
+    'We participate in E-Verify for employees in AL, GA, NC and SC.',
+    'Remote employees come together in Phoenix, AZ, Louisville, KY, or Troy, MI.',
+    'Notice to Arizona, Georgia, Indiana applicants: we do not hire smokers.',
+    'Must reside in one of the following states, or a bordering state: AZ, NM, UT, NV.',
+    'Territory includes:\n- United States: Montana, Wyoming, Colorado, Utah',
+    'The role is remote, but is not eligible to be hired in CA, CT, NJ or NY.\n- Based in New York, New Jersey, Washington State, or California (outside of the San Francisco Bay area):\n$145,000',
+    'The incumbent may be remote in any state other than Colorado; California; Connecticut; Montana, Maine',
+    'We are currently NOT hiring in the following geographies, including but not limited to:\nStates: AK, CA, HI, MA, IL',
+    'Preferred Qualifications (Major Plus)\n- Speaks Spanish\n- Resident of Georgia (GA), Maryland (MD), Kentucky (KY), or Mississippi',
+    'We hire remote staff in the Bay Area, San Diego, Denver, Phoenix and the Mountain West (Idaho, Wyoming and Montana).',
+    'A remote role for candidates near Austin TX, Seattle WA, Washington DC, San Francisco CA, or Boston MA.',
+    'Candidates currently residing in the Northeast corridor (NY, NJ, CT, or the Greater Philadelphia area).',
+    'Remote Nurse Care Manager - NY, NV, MI, MN\nAn active RN license in one of the following states required: NY, NV, MI, MN',
+    'The estimated pay ranges for this role are as follows:\n- Based in Colorado, Hawaii, Illinois, or Maryland: $138,000 - $172,000',
+    '- Based in New York, New Jersey, Washington State, or California (outside of the San Francisco Bay area): $145,000',
+    'This information is only provided for candidates in California, Colorado, New York and Washington.',
+    'We are currently set up to hire in California, Colorado, Connecticut, Florida, …',
+    'You may work remotely from the states of AZ, CO, DC and IL with a preference for Phoenix. We may consider remote candidates in CA, FL, and MA.',
+  ])('%s says nothing of the kind', (text) => expect(mustLiveIn(text)).toBeNull());
+  it('a long line of capitals takes no time', () => {
+    const at = performance.now();
+    mustLiveIn(`Hiring in AL, AZ, CA ${'ABCDEFGH-'.repeat(4000)}! ${'Washington '.repeat(4000)}`);
+    expect(performance.now() - at).toBeLessThan(500);
+  });
+});
+
 describe('remote, but not in some states', () => {
   it.each([
     ['Remote applicants may not work from the following states: CA, HI or AK.', 'AK,CA,HI'],

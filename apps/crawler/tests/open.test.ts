@@ -94,10 +94,21 @@ describe('postings that are not a job to get now', () => {
     ['Flight Software Engineer', 'If you would like to be considered for this future opportunity, please apply.'],
     ['Deckhand', 'We are not currently hiring, but we welcome applications for future opportunities.'],
     ['New Grad - Business Functions', 'This is a general application for new graduates who want to start their career here.'],
+    ['Medical Front Desk', 'Description\nAccepting Applications for future openings\nPosition Purpose: greet patients'],
+    ['Mobile Dentist - Upcoming Opportunity', 'Seeking candidates for future opportunities nationwide! You will travel.'],
+    ['Household Manager', 'This posting is for our Talent Pool — applying here means we’ll have your information ready when the right family calls.'],
+    ['Expert Pool: Medical Expert', 'This is an application to join our Network Expert Pool, not an open position.'],
+    ['Popeyes Employment Pool', 'Positions: Team Member.'],
+    ['Equity Coordinators', 'Description\nJoin Our Talent Pool - We Would Like to Meet You!'],
+    ['Leasing Consultant', 'While we may not have certain positions available, we are still accepting resumes for possible future opportunities.'],
+    ['Universal Banker', 'To be added to our pipeline, please apply now for consideration when our next opening becomes available.'],
   ])('leaves out "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(true));
 
   it.each([
     ['Director, Talent Network - Private Equity', 'You will run our talent network.'],
+    ['Supported Employment Community Integration Professional I', ''],
+    ['Fitness Manager', 'All three clubs may have immediate openings, and we are accepting applications for current and future opportunities.'],
+    ['Nurse', 'We need a nurse to start in May. We are also accepting applications for future openings in the area.'],
     ['Talent Community Manager', ''],
     ['Staff Pharmacist, Entry Level - Closed Door', ''],
     ['Pharmacist for Closed Door Pharmacy', ''],
