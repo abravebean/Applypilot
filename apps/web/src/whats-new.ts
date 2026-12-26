@@ -10,7 +10,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'A new icon', text: 'ApplyPilot is now a little blue rocket with a face. Look for it in your browser tabs.' },
       { title: 'Smoother on phones', text: 'Your first search no longer freezes a slower phone while the whole job list loads.', link: '?q=nurse' },
       { title: 'More remote jobs', text: 'About 160 jobs that say “Location: Remote” in their text no longer show as on-site.', link: '?workplace=remote' },
-      { title: 'Questions asked backwards', text: 'Fill on a phone now leaves questions like “Are you ineligible to work in the US?” to you.', link: 'phone/' },
+      { title: 'Questions asked backwards', text: 'Fill on a phone now leaves questions like “Is there anything preventing you from working on site?” to you.', link: 'phone/' },
       { title: 'More jobs near you', text: 'About 600 hospital, school and hotel jobs that showed only “United States” now show their town.' },
       { title: 'Remote, not in California', text: 'About 270 remote jobs don’t hire in some states. The list now says which, before you open the job.', link: '?workplace=remote' },
       { title: 'Hybrid means hybrid', text: 'About 380 jobs that say “hybrid” in their text no longer show as on-site.', link: '?workplace=hybrid' },
