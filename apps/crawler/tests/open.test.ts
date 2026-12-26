@@ -180,6 +180,26 @@ describe('deadlines', () => {
     'Start date: December 1, 2026',
   ])('takes no last day from "%s"', (text) => expect(deadlineOf(text)).toBeNull());
 
+  it.each([
+    ['Job Posting End Date:\n\n01/12/2027\nShift: Day', '2027-01-12'],
+    ['Job Posting End Date:\n01/12/2027\n*A job posting is effective until 11:59:59PM on the day BEFORE the listed job posting end date.', '2027-01-11'],
+    ['Application Deadline:\nThis position will remain open until 2027-02-03\nWe encourage early applications.', '2027-02-03'],
+    ['This job will remain posted until 01/04/2027', '2027-01-04'],
+    ['Last day to apply is 12/30/2026 11:59pm', '2026-12-30'],
+    ['Application will close at 5 pm on January 29, 2027.', '2027-01-29'],
+    ['Applications close Monday, January 4th, 2027 at 11:59pm PT', '2027-01-04'],
+    ['The Closing Date for this vacancy is January 10, 2027', '2027-01-10'],
+    ['Applications for the summer archive intern must be submitted no later than January 15th, 2027.', '2027-01-15'],
+    ['Submit your resume, cover letter, and portfolio (if applicable) by January 15, 2027.', '2027-01-15'],
+    ['The application deadline is 5:00 pm EST, Monday, January 4, 2027.', '2027-01-04'],
+    ['We anticipate this job posting will be posted until 2/1/2027.', null],
+    ['This posting will remain open until December 10, 2026 or until all positions are filled.', null],
+    ['Priority goes to applicants who submit applications before Sunday, January 17, 2027.', null],
+    ['Submit your resume today. Training starts by January 15, 2027.', null],
+    ['Sign-on bonus offer is effective until 11/30/2026.', null],
+    ['You will help every customer submit an application. The office will close at 5pm on December 24, 2026.', null],
+  ])('how else a last day is written: "%s"', (text, day) => expect(deadlineOf(text)).toBe(day));
+
   it('reads a day with no year as the one nearest to the day it was posted', () => {
     expect(deadlinePassed('Posting Expires: 12/22', '2026-12-01', TODAY)).toBe(true);
     expect(deadlinePassed('Application Deadline: December 10', '2026-11-20', TODAY)).toBe(true);
