@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, OFFER, OFFER_LABELS, offersIn, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, OFFER, OFFER_LABELS, offersIn, onUsajobs, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -555,7 +555,7 @@ function render(d: Detail) {
 ${resumePicker('which-resume')}
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${checkHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
-<a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(whose(d.company))} site ↗</a>
+<a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(siteOf(d))} ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>
 <p class="asked" id="asked" role="status"></p>
 </div>
@@ -573,7 +573,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
 ${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(whose(d.company))} page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
-<p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(whose(d.company))} site ↗</a></p>
+<p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(siteOf(d))} ↗</a></p>
 <p><a href="${esc(base + moreLike(d).query)}" data-more>${esc(moreLike(d).label)} →</a></p>
 ${messageBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
@@ -592,7 +592,7 @@ ${checksBox(d)}
 ${atsBox(d)}
 ${keywordsBox(d)}
 ${extensionBox(d)}
-<p class="muted small">Listing read from ${esc(whose(d.company))} public job board. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
+<p class="muted small">Listing read from ${onUsajobs(d.url) ? 'USAJOBS, the federal government’s job site' : `${esc(whose(d.company))} public job board`}. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
 </aside></div>`;
   showExtension();
   setupWords(root);

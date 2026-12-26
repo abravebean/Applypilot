@@ -6,7 +6,7 @@ import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
 import { cityKey, cityOfZip, MILES, NEARBY, readCities, spotOf, zipIn, type CityFile } from '../near.ts';
 import { isAnyJob, isSure, readNearMe, readPlain } from '../plain-search.ts';
-import { bigEmployer } from '../elsewhere.ts';
+import { bigEmployer, FEDERAL_GOVERNMENT } from '../elsewhere.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
 import {
@@ -55,6 +55,7 @@ import {
   type Job,
   dataUrl,
   fetchAgain,
+  FEDERAL_EMPLOYERS,
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
@@ -931,7 +932,7 @@ function renderElsewhere() {
   const big = f.q && !f.company && !newestIn ? bigEmployer(f.q, nameKey) : null;
   // Once the whole list is in: an employer that is listed after all needs no pointer elsewhere.
   if (big) employersHere ??= new Set(jobs.map((j) => employerKey(j.company)));
-  const show = big && !employersHere!.has(nameKey(big.name)) ? big : null;
+  const show = big && !employersHere!.has(nameKey(big.name)) && !(big.name === FEDERAL_GOVERNMENT && FEDERAL_EMPLOYERS.size) ? big : null;
   elsewhereEl.innerHTML = show ? `Jobs at ${esc(show.name)} aren’t listed here. <a href="${esc(show.url)}" target="_blank" rel="noopener">See its careers page ↗</a>` : '';
 }
 /** Words of the listed titles and companies, for putting a misspelled search right. Read the first time a search finds nothing. */

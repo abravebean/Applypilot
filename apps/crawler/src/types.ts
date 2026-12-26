@@ -6,7 +6,7 @@
 import type { FormSize } from '@applypilot/core/apply/form-time.ts';
 import type { Pay } from '@applypilot/core/discovery/pay.ts';
 
-export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday' | 'site';
+export type Ats = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee' | 'bamboohr' | 'breezy' | 'personio' | 'gem' | 'teamtailor' | 'jazzhr' | 'hireology' | 'paylocity' | 'oracle' | 'isolved' | 'workday' | 'site' | 'usajobs';
 
 /** One company job board to read. */
 export interface Seed {

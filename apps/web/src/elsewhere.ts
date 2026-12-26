@@ -1,3 +1,5 @@
+export const FEDERAL_GOVERNMENT = 'The federal government';
+
 /**
  * Big employers people search for by name: many of their systems don't offer a public list, or ask not to be read, and one that is
  * read (the crawler's employer-sites.ts) can be missing for a day. Said only while no job of theirs is listed. A search for one gets the address of its own careers page, never a job board's (USAJOBS is the federal government's own). Each address was opened on 24 Dec 2026.
@@ -23,7 +25,7 @@ const EMPLOYERS: ReadonlyArray<readonly [name: string, url: string, ...also: str
   ['Dollar General', 'https://careers.dollargeneral.com/'],
   ['Dollar Tree', 'https://careers.dollartree.com/', 'family dollar'],
   ['Dunkin’', 'https://careers.dunkindonuts.com/', 'dunkin donuts'],
-  ['The federal government', 'https://www.usajobs.gov/', 'federal', 'federal government', 'us government', 'usajobs', 'usa jobs', 'tsa', 'irs', 'national park service', 'park ranger'],
+  [FEDERAL_GOVERNMENT, 'https://www.usajobs.gov/', 'federal', 'federal government', 'us government', 'usajobs', 'usa jobs', 'tsa', 'irs', 'national park service', 'park ranger'],
   ['FedEx', 'https://careers.fedex.com/', 'fed ex'],
   ['GameStop', 'https://careers.gamestop.com/'],
   ['Google', 'https://www.google.com/about/careers/applications/'],

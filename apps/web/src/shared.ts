@@ -64,6 +64,8 @@ export interface Job {
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432, willTrain: 1 << 26, nights: 1 << 27, weekends: 1 << 28, hiringNow: 1 << 29 } as const;
 /** `flags` has one safe bit left, so what a posting offers has a column of its own (core `discovery/benefits.ts`), with room for more. */
 export const OFFER = { health: 1, retirement: 2, record: 4 } as const;
+/** In the same column: a job with the federal government, whose agencies' names alone don't say so. */
+export const FEDERAL = 8;
 export type Offer = keyof typeof OFFER;
 export const OFFER_LABELS: Record<Offer, string> = { health: 'Health insurance', retirement: '401(k) or pension', record: 'Considers people with a record' };
 export const OFFERS = Object.keys(OFFER) as Offer[];
@@ -245,6 +247,7 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
   const [min, max, period, posted, skills, years, place, others = [], seen = [], flags = [], offers = []] = cols.slice(10) as [number[], number[], number[], number[], string[], number[], number[], unknown[]?, number[]?, number[]?, number[]?];
   const out: Job[] = [];
   for (let i = first; i < first + end - from; i++) {
+    if (offers[i]! & FEDERAL) FEDERAL_EMPLOYERS.add(companies[company[i]!] ?? '');
     const more = others[i];
     const since = seen[i];
     out.push({
@@ -737,10 +740,21 @@ const asOne = (ws: readonly string[]) => ws.filter((w) => !SMALL_WORDS.has(w)).j
 export const employerKey = memo((company: string): string => asOne(words(company.replace(COMPANY_ENDING, ''))));
 /** A search or a big employer's name, as one word, without "jobs at" and the like. */
 export const nameKey = (text: string): string => asOne(words(text.replace(COMPANY_ENDING, '')).filter((w) => !AROUND_NAME.has(w)));
+/** What people call federal agencies. */
+const AGENCIES: Record<string, string> = {
+  tsa: 'Transportation Security Administration', irs: 'Internal Revenue Service', cbp: 'U.S. Customs and Border Protection', borderpatrol: 'U.S. Customs and Border Protection', ice: 'U.S. Immigration and Customs Enforcement',
+  uscis: 'U.S. Citizenship and Immigration Services', fema: 'Federal Emergency Management Agency', fbi: 'Federal Bureau of Investigation', dea: 'Drug Enforcement Administration', atf: 'Bureau of Alcohol, Tobacco, Firearms and Explosives',
+  secretservice: 'U.S. Secret Service', bop: 'Federal Bureau of Prisons', faa: 'Federal Aviation Administration', fda: 'Food and Drug Administration', cdc: 'Centers for Disease Control and Prevention', nih: 'National Institutes of Health',
+  nps: 'National Park Service', nationalparks: 'National Park Service', epa: 'Environmental Protection Agency', ssa: 'Social Security Administration', socialsecurity: 'Social Security Administration', sec: 'Securities and Exchange Commission',
+  noaa: 'National Oceanic and Atmospheric Administration', usgs: 'U.S. Geological Survey', census: 'U.S. Census Bureau', veteransaffairs: 'Department of Veterans Affairs', vahospital: 'Department of Veterans Affairs', commissary: 'Defense Commissary Agency',
+  usarmy: 'Department of the Army', usnavy: 'Department of the Navy', usairforce: 'Department of the Air Force', marinecorps: 'U.S. Marine Corps', coastguard: 'U.S. Coast Guard', smithsonian: 'Smithsonian Institution',
+};
 /** The search is this job's employer's name, however either is written. */
-const isEmployer = (j: Pick<Job, 'company'>, query: Query): boolean => (query.employer !== '' && employerKey(j.company) === query.employer) || (query.public?.(j.company) ?? false);
-/** "Government jobs", "city jobs", "county jobs": the employer is meant, not a word in the title. */
-const PUBLIC_SEARCH = /^(?:(?:local|state|public)[ -]+)?(government|govt?|public sector|municipal|city|county)(?:[ -]+(?:government[ -]+)?(?:jobs?|work|careers?|employment|positions?))?$/i;
+const isEmployer = (j: Pick<Job, 'company'>, query: Query): boolean => (query.employer !== '' && (employerKey(j.company) === query.employer || AGENCIES[query.employer] === j.company)) || (query.public?.(j.company) ?? false);
+/** Employers of the listed jobs marked FEDERAL. */
+export const FEDERAL_EMPLOYERS = new Set<string>();
+/** "Government jobs", "federal jobs", "city jobs", "county jobs": the employer is meant, not a word in the title. */
+const PUBLIC_SEARCH = /^(?:(?:local|state|public)[ -]+)?(usajobs|federal(?: (?:government|govt?))?|u\.?s\.? (?:government|govt?)|government|govt?|public sector|municipal|city|county)(?:[ -]+(?:government[ -]+)?(?:jobs?|work|careers?|employment|positions?))?$/i;
 const CITY = /^(?:the )?(?:city|town|township|village|borough) of (?!.*\b(?:foundation|ymca|church|hope)\b)/i;
 /** "Wayne County", "Davis County Government", "Arlington County VA", "Cache County Corp." and a county's own departments; not a county's YMCA, hospital or charity. */
 const COUNTY = /^(?:(?:the )?county of [\w. ]+|(?:(?:st\.?|ste\.?|san|santa|los|las|la|el|le|de|del|du|new|fort|palm|prince|king|queen|contra|salt|rio|van|green|white|black|red|big|little|grand|great|cape|box|deer|elk|east|west|north|south|jo|anne|charles) )?[\w.']+ county(?: (?:government|corp\.?|[a-z]{2}|public health|sheriff.*|(?:health )?department.*))?)$/i;
@@ -748,7 +762,9 @@ const STATE = /^(?:the )?(?:state|commonwealth) of (?!the art)|^[\w ]+ departmen
 const publicEmployer = (q: string): Query['public'] => {
   const kind = PUBLIC_SEARCH.exec(q.trim())?.[1]?.toLowerCase();
   if (!kind || (/^(?:city|county)$/.test(kind) && !/\s/.test(q.trim()))) return null;
-  return memo((company: string) => (kind !== 'county' && CITY.test(company)) || (kind !== 'city' && kind !== 'municipal' && COUNTY.test(company)) || (kind !== 'city' && kind !== 'county' && kind !== 'municipal' && STATE.test(company)));
+  if (/^(?:federal|u)/.test(kind)) return (company) => FEDERAL_EMPLOYERS.has(company);
+  const local = memo((company: string) => (kind !== 'county' && CITY.test(company)) || (kind !== 'city' && kind !== 'municipal' && COUNTY.test(company)) || (kind !== 'city' && kind !== 'county' && kind !== 'municipal' && STATE.test(company)));
+  return /^(?:city|county|municipal)$/.test(kind) || /^(?:local|state)\b/i.test(q.trim()) ? local : (company) => FEDERAL_EMPLOYERS.has(company) || local(company);
 };
 interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
@@ -1403,6 +1419,10 @@ export function jobType(j: KindFacts): string {
 
 /** "Acme’s", "Road & Rail Services’", "Macy’s": what stands before "site". */
 export const whose = (name: string): string => (/['’]s$/i.test(name) ? name : `${name}${/s$/i.test(name) ? '’' : '’s'}`);
+/** The posting is an announcement on the federal government's own job site, not on the agency's. */
+export const onUsajobs = (url: string): boolean => /^https:\/\/www\.usajobs\.gov\//.test(url);
+/** Where a job is applied for: "Acme’s site", "USAJOBS". */
+export const siteOf = (j: { company: string; url: string }): string => (onUsajobs(j.url) ? 'USAJOBS' : `${whose(j.company)} site`);
 
 /** The level in words, or '' for a job that is under Mid level only because neither its title nor its posting says anything ("Pharmacist"). */
 export const levelSaid = (j: Pick<Job, 'title' | 'level' | 'yearsMin'>): string =>

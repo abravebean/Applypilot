@@ -14,6 +14,7 @@ import { bambooForm, jazzForm, recruiteeForm, type BambooForm, type RecruiteeFor
 import { employerSite, type EmployerSite } from '../employer-sites.ts';
 import { HIREOLOGY_FIRST_RECENT } from '../seeds.ts';
 import { MAX_AGE_DAYS } from '../store.ts';
+import { readUsajobs, type UsajobsKey } from './usajobs.ts';
 import { trustedUrl } from '../trust.ts';
 import { zipState } from '../zip-state.ts';
 import type { Ats, BoardRead, IndexedJob, Posting, Seed } from '../types.ts';
@@ -35,6 +36,8 @@ export interface ReadContext {
   known?: (sourceJobId: string, title: string) => boolean;
   /** The job as an earlier read saved it, on systems whose list says nothing but addresses. */
   saved?: (sourceJobId: string) => IndexedJob | undefined;
+  /** Given by USAJOBS for reading its search API. */
+  usajobsKey?: UsajobsKey;
   /** Whether robots.txt allows a page beyond the board's list. */
   allowed?: (url: string) => Promise<boolean>;
   /**
@@ -1287,6 +1290,12 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
   return { company: from.name, postings, ...(from.newestOnly ? { truncated: true } : {}) };
 }
 
+/** All federal announcements, one board of many employers. Read only with a key (cli.ts). */
+async function usajobs(_seed: Seed, { http, now, usajobsKey }: ReadContext): Promise<BoardRead> {
+  if (!usajobsKey) throw new Error('no key for USAJOBS');
+  return readUsajobs(http, usajobsKey, now.toISOString().slice(0, 10), new Date(now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10));
+}
+
 export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<BoardRead>> = {
   greenhouse,
   lever,
@@ -1306,6 +1315,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   isolved,
   workday,
   site,
+  usajobs,
 };
 
 /** The host each board's requests go to, so different hosts can be read in parallel. */
@@ -1346,6 +1356,8 @@ export function hostOf(seed: Seed): string {
       return seed.host?.endsWith('.applicantpro.com') ? 'applicantpro.com' : 'isolvedhire.com';
     case 'site':
       return seed.slug;
+    case 'usajobs':
+      return 'data.usajobs.gov';
     case 'workday':
       return 'myworkdayjobs.com';
   }

@@ -12,6 +12,7 @@ import type { Robots } from './robots.ts';
 import { greenhouseForm, greenhouseJobId, type GreenhouseForm } from './sources/forms.ts';
 import { hostOf, oracleList, PAGES_A_VISIT, READERS } from './sources/index.ts';
 import { MAX_AGE_DAYS } from './store.ts';
+import type { UsajobsKey } from './sources/usajobs.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
 import { seedKey, type BoardRead, type BoardState, type ClosedJob, type Exclusions, type IndexedJob, type Seed } from './types.ts';
 
@@ -59,6 +60,7 @@ export interface CrawlOptions {
   log?: (line: string) => void;
   clock?: () => number;
   exclusions?: Exclusions;
+  usajobsKey?: UsajobsKey;
 }
 
 export interface CrawlReport {
@@ -332,6 +334,8 @@ export function probeUrl(seed: Seed): string {
       return `https://${seed.host}/jobs/`;
     case 'site':
       return employerSite(seed.slug)?.sitemap ?? `https://${seed.slug}/sitemap.xml`;
+    case 'usajobs':
+      return 'https://data.usajobs.gov/api/search';
     case 'workday': {
       const [tenant, site] = seed.slug.split('/') as [string, string];
       return `https://${seed.host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
@@ -464,7 +468,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       report.boardsExcluded++;
       return;
     }
-    const robots = await opts.robots.check(probeUrl(seed));
+    // Its robots.txt keeps crawlers out of the API. We come with a key it gave us for reading it, which is its yes.
+    const robots = seed.ats === 'usajobs' && opts.usajobsKey ? 'allowed' : await opts.robots.check(probeUrl(seed));
     if (robots === 'unreachable') {
       // Not the board's fault and nothing changed: leave its state alone and try next run.
       report.boardsNotReached++;
@@ -488,6 +493,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         now: opts.now,
         knownCompany: prev?.company ?? seed.name,
         siteId: prev?.siteId,
+        ...(opts.usajobsKey ? { usajobsKey: opts.usajobsKey } : {}),
         known: (sourceJobId, title) => {
           const old = saved.get(jobId(key, sourceJobId));
           return old !== undefined && old.title === title.trim() && hasDetail(old);

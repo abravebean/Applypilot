@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Federal government jobs', text: 'About 6,300 open jobs from USAJOBS, such as nurses, airport officers and park staff, with pay and deadline.', link: '?q=federal+jobs' },
       { title: 'Fill forgets less', text: 'The extension now also remembers answers on forms that change while you fill them in.', link: 'extension/' },
       { title: 'Night and weekend jobs', text: 'About 370 more security jobs now show that they are at night or on weekends.', link: '?q=security+officer' },
       { title: 'Job forms explained in Spanish', text: 'The Spanish page now says what the questions on English application forms mean.', link: 'es/#solicitud' },
