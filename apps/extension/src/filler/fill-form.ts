@@ -444,21 +444,74 @@ async function closeMenu(el: HTMLElement): Promise<void> {
   await sleep(100);
 }
 
+/** The part of an open list that scrolls, when it holds more than it shows. */
+function scrollerOf(option: HTMLElement | undefined): HTMLElement | null {
+  for (let e = option?.parentElement, i = 0; e && e !== document.body && i < 6; e = e.parentElement, i++) {
+    if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+  }
+  return null;
+}
+
+/** Goes down an open list from its top, a screen at a time, until `done` or its end. Some load more on the way. */
+async function walk(scroller: HTMLElement, done: () => boolean): Promise<void> {
+  scroller.scrollTop = 0;
+  await sleep(60);
+  for (let i = 0; i < 100 && !done(); i++) {
+    const [top, tall] = [scroller.scrollTop, scroller.scrollHeight];
+    scroller.scrollTop = top + scroller.clientHeight * 0.8;
+    await sleep(60);
+    if (scroller.scrollTop > top || scroller.scrollHeight > tall) continue;
+    await sleep(240);
+    if (scroller.scrollHeight <= tall) return;
+  }
+}
+
+/** Every choice of an open list. Long ones often draw only the rows on screen, so the rest shows on scrolling. */
+async function everyOption(options: HTMLElement[]): Promise<string[]> {
+  const names = new Set(options.map(textOf));
+  const scroller = scrollerOf(options[0]);
+  if (!scroller) return [...names];
+  const look = () => {
+    for (const o of visibleOptions()) names.add(textOf(o));
+    return false;
+  };
+  const drawn = names.size;
+  scroller.scrollTop = scroller.scrollHeight;
+  await sleep(200);
+  look();
+  if (names.size === drawn) {
+    scroller.scrollTop = 0;
+    return [...names];
+  }
+  names.clear();
+  await walk(scroller, look);
+  look();
+  return [...names];
+}
+
 export async function menuOptions(el: HTMLElement): Promise<string[]> {
-  const out = (await openMenu(el)).map(textOf).filter((o) => o && !PLACEHOLDER_OPTION.test(o));
+  const out = (await everyOption(await openMenu(el))).filter((o) => o && !PLACEHOLDER_OPTION.test(o));
   await closeMenu(el);
   return out;
 }
 
 async function pickFromMenu(el: HTMLElement, choose: (options: string[]) => string | undefined): Promise<void> {
   const options = await openMenu(el);
-  const pick = choose(options.map(textOf));
+  const scroller = scrollerOf(options[0]);
+  const pick = choose(await everyOption(options));
   if (pick === undefined) {
     await closeMenu(el);
     throw new Error('none of its choices is clearly your answer');
   }
   if (comboChoice(el) === pick) return closeMenu(el); // the page had it chosen already
-  press(options.find((o) => textOf(o) === pick)!);
+  const row = () => visibleOptions().find((o) => textOf(o) === pick);
+  if (!row() && scroller) await walk(scroller, () => Boolean(row()));
+  const chosen = row();
+  if (!chosen) {
+    await closeMenu(el);
+    throw new Error('the list did not show the choice again');
+  }
+  press(chosen);
   for (let i = 0; i < 20 && comboChoice(el) !== pick; i++) await sleep(50);
   await closeMenu(el);
   // Pages may shorten it ("United States (+1)" for "United States of America (+1)"), but never to nothing.

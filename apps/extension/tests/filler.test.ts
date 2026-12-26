@@ -180,6 +180,16 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('reads a long list to its end when it draws only the rows on screen, or loads more on scrolling', async () => {
+    const page = await open('long-lists.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    // Colorado is the 6th state, off screen at first; the United States comes with the last of three loads.
+    expect(await page.$$eval('.f .v', (els) => els.map((e) => e.textContent))).toEqual(['Colorado', 'United States', '–Select–']);
+    expect(await page.locator('[role=listbox]').count()).toBe(0);
+    await page.close();
+  });
+
   it('fills a Workday step: lists, names kept on leaving the box, and each job from her resume', async () => {
     const page = await open('workday-steps.html', ready);
     await fillButton(page).click();
