@@ -4,12 +4,12 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
-- **Weekends off**: a new filter for jobs that say Monday to Friday or no weekends. Typing "no weekends" used to show weekend jobs, and "not remote" remote ones; both now do what they say.
 - **The right kind of work, again**: about 950 more jobs moved to where people look for them, such as case managers to healthcare and Salesforce engineers to software. School principals show as leaders, and day jobs no longer say "Nights".
 - **The right kind of work**: about 1,000 jobs stood in the wrong group. Assistant café, fitness and clinic managers are no longer office work, sportsbook writers are no longer marketing, and buffet attendants, stockers and bank branch staff now have a group.
 - **Jobs abroad**: about 55 jobs in Barcelona, Mannheim, Perth and the like left the US list.
 - **Remote means from home**: field technicians, wind turbine technicians, truck drivers and nursing aides whose employer ticked "remote" now show as on-site.
 - **Not for people in the US**: jobs that only take people living in the Philippines or Nicaragua leave the US list.
+- **Weekends off**: a new filter for jobs that say Monday to Friday or no weekends. Typing "no weekends" used to show weekend jobs, and "not remote" remote ones; both now do what they say.
 - **More first jobs**: "Barista + Tips", "Cashier @ Store 1965" and the like count as entry level.
 - **One row for one job**: a restaurant that posts "Line Cook" once for each of its 300 towns took 300 rows of the list. Titles that differ only in the town or the store's number now share one row, with "Same job in 299 more places" under it. The list is about 4,500 rows shorter.
 - **Recreation assistants** stand with hospitality and fitness jobs, not with office work. "Housekeeper-Full time" and the like count as entry level.
