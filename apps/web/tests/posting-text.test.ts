@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { postingHtml, postingParts } from '../src/posting-text.ts';
+import { postingHtml, postingParts, shortParagraphs } from '../src/posting-text.ts';
 
 const story = 'Acme is a leading maker of honey. Founded in 1990, we are proud of our bees. '.repeat(12).trim();
 const POSTING = [
@@ -82,4 +82,23 @@ describe('what a job page shows of a posting', () => {
 it('shows how an endless sentence starts when nothing else says what the job is', () => {
   const endless = `Assists management with the supervision of associates ${'by assigning duties and communicating goals and feedback '.repeat(80)}`.trim();
   expect(postingHtml(`Job type: full time\nWhat you'll do\n${endless}`)).toMatch(/<h3>What you&#39;ll do<\/h3><p>Assists management with the supervision of associates by .{400,} …<\/p>$/);
+});
+
+describe('a paragraph too long for a phone', () => {
+  const duties = 'You will greet every guest at the front desk of our hotel. Dr. Lee, our owner, asks that you answer the phone within three rings, day and night. You will also keep the lobby clean and the coffee fresh for early travelers. Guests ask about the U.S. Open each summer, so knowing the area well helps a lot. On weekends you will help with breakfast, set the tables and count the cash drawer with the manager on duty. Bring good shoes.';
+
+  it('is shown as a few short ones, in the same words', () => {
+    const parts = shortParagraphs(duties);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.join(' ')).toBe(duties);
+    expect(Math.max(...parts.map((x) => x.length))).toBeLessThan(400);
+    expect(parts.some((x) => x.endsWith('Dr.') || x.endsWith('U.S.') || x === 'Bring good shoes.')).toBe(false);
+    expect(postingHtml(duties).match(/<p>/g)).toHaveLength(parts.length);
+  });
+
+  it('stays whole when it is short, or one endless sentence', () => {
+    expect(shortParagraphs('Pack boxes. Start Monday.')).toEqual(['Pack boxes. Start Monday.']);
+    const endless = 'and lift boxes '.repeat(40);
+    expect(shortParagraphs(endless).join(' ')).toBe(endless.trim());
+  });
 });

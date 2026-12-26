@@ -36,6 +36,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- 1 job page in 11 showed a paragraph as tall as half a phone: we only ever checked its words. Measure how a page looks on the smallest screen, on random real postings. (#472)
 - 4 in 10 jobs said nothing about hours, yet 11,800 of them did: as a line "Full time", "Schedule Type:" or "FTE: 1.0". When a fact is missing on many jobs, count the wordings near it by employer. (#470)
 - 2,200 part-time jobs stood under "health insurance" that only full-time staff get. Read who a benefit is for, in its own sentence and in the line above its list. (#468)
 - 1 job in 50 listed a skill it never asked for ("HVAC/R" as the language R, drywall "patching" as computer work). List the skills found in lines of work where they are rare, with the words that set them off. (#465)
