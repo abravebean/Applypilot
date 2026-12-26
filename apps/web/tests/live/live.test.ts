@@ -58,8 +58,9 @@ describe('live site', () => {
     let pick: string | null = null;
     for (const id of ids) {
       const file = await page.request.get(`${base()}/${packOf(id!)}`);
-      const d = (await fromPack<{ url: string }>(new Response(new Uint8Array(await file.body())), id!))!;
-      if (/^https:\/\/(job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\//.test(d.url)) {
+      // Minutes after an update Cloudflare may still hand out the pack from before a new job. The page then asks again (`readPack`); here the next job will do.
+      const d = await fromPack<{ url: string }>(new Response(new Uint8Array(await file.body())), id!);
+      if (d && /^https:\/\/(job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\//.test(d.url)) {
         pick = id;
         break;
       }

@@ -144,6 +144,12 @@ describe('job page', () => {
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toContain('Remote, not in California or New York');
     expect(await page.locator('.facts').textContent()).toContain('The posting says they don’t hire in California or New York.');
+    for (const [locations, says] of [[['Atlanta, GA', 'Macon, GA'], 'Remote · Atlanta, GA +1'], [['Remote (United States)'], 'Remote'], [['United States'], 'Remote']] as const) {
+      over = { ...over, states: [], locations, flags: 0 };
+      await page.reload();
+      await page.waitForSelector('.job-actions');
+      expect((await page.locator('.job-summary span:has-text("Remote")').first().textContent())!.replace('📍', '').trim()).toBe(says);
+    }
     await clean();
   });
   it('links to the person the posting says the job reports to, for the recruiter message only', async () => {

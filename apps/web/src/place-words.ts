@@ -357,11 +357,20 @@ const inTown = (address: string): string => {
   return town ? `${town}, ${state}` : address;
 };
 
+/** "NY, US, CA, IL, US" is three states, and "Southern, California" one part of one. */
+function inFull(raw: string): string {
+  const codes = raw.split(', ');
+  const states = codes.filter((c) => c !== 'US');
+  if (states.length > 1 && states.length < codes.length && states.every((c) => Object.hasOwn(STATE_NAMES, c))) return states.map((c) => `${STATE_NAMES[c]!}, United States`).join('; ');
+  const [part, state] = codes;
+  return /^(?:(?:North|South|East|West)ern|Central)$/.test(part!) && CODE_OF.has(state?.toLowerCase() ?? '') ? raw.replace(', ', ' ') : raw;
+}
+
 /** The places one line of a posting names, each as a person writes it. None for a line that names nothing. */
 export function placesIn(raw: string): string[] {
   let found = READ.get(raw);
   if (!found) {
-    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(inTown(cleanLocation(p)))).filter((p) => /[\p{L}\p{N}]/u.test(p) && !A_SENTENCE.test(p));
+    const pieces = inFull(raw).split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(inTown(cleanLocation(p)))).filter((p) => /[\p{L}\p{N}]/u.test(p) && !A_SENTENCE.test(p));
     const towns = pieces.filter((p) => !NO_TOWN.test(p) && p !== 'United States');
     const kept = towns.length ? towns : pieces.length > 1 && pieces.includes('United States') ? ['United States'] : pieces;
     // "Chicago", "Los Angeles, United States": a city that needs no more said gets its state. In a list of states, New York is one.

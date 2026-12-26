@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote jobs tied to a place say so at the top**: a job page now reads "Remote · Atlanta, GA" where the employer names a town or a state, about 12,000 jobs. Before, the top said only "Remote".
+- **Remote jobs for people abroad**: jobs that look for someone based in Argentina, Canada, India or the UK left the US list.
 - **Security jobs in their own town**: court security officer jobs in Syracuse, Fort Smith, Minneapolis and other towns stood in Washington, DC. Each is in the town its title names again.
 - **In-home night nurses** now show as night jobs.
 - **"Hybrid" that isn't**: about 130 jobs that ask for five days a week in the office now say on-site, whatever the job board calls them.

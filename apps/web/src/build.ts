@@ -1291,4 +1291,4 @@ if (usedLogos.size) {
 }
 
 lap('pages');
-console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies into ${out}, using up to ${(process.resourceUsage().maxRSS / 1e6).toFixed(1)} GB of memory`);
+console.log(`Built ${fmt(jobs.length)} jobs (${fmt(usJobs)} US + remote, ${fmt(newThisWeek)} new this week) from ${fmt(companies.size)} companies (${fmt(usCompanies)} with US or remote jobs) into ${out}, using up to ${(process.resourceUsage().maxRSS / 1e6).toFixed(1)} GB of memory`);

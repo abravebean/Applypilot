@@ -128,7 +128,10 @@ describe('a job that takes people abroad only, though the board says just "Remot
     'Work Setup: Remote – Philippines',
     '20four7VA is seeking offshore independent contractors to deliver',
     '- Location: LATAM or South Africa',
-    'Location: Open to freelancers based outside the U.S.', 'We are only hiring contractors located outside of the United States.', '🚨 Location: Remote — South Africa'])('%s', (text) => expect(hiresOnlyAbroad(text)).toBe(true));
+    'Location: Open to freelancers based outside the U.S.', 'We are only hiring contractors located outside of the United States.', '🚨 Location: Remote — South Africa',
+    'We are looking for an experienced account manager based in South Africa to own our key accounts.', 'CSG is seeking a Senior IT Specialist based in Argentina to serve as a core technical anchor.',
+    'Interdependence is hiring a Content Writer based in Southeastern Europe to create polished content',
+    'We are looking for a Senior Engineer based in Georgia (Tbilisi) to join our growing team'])('%s', (text) => expect(hiresOnlyAbroad(text)).toBe(true));
   it.each(['For candidates based in Brazil/Argentina, the estimated total compensation',
     'We have a strong preference for candidates based in Africa',
     'We are open to candidates based in Europe or in the Eastern time zone.',
@@ -136,6 +139,8 @@ describe('a job that takes people abroad only, though the board says just "Remot
     'Location: Remote, United States',
     'Location: Remote (US or Canada)',
     'Location: Austin, TX',
+    'We are looking for an account executive to grow our clients based in Germany.', 'We are seeking a Counsel based in San Francisco, who loves making deals', 'We are hiring a recruiter for our team based in India.',
+    'We are looking for an engineer based in the US or Canada.', 'We are looking for an Account Executive based in Montreal, Toronto, Denver, Austin or Miami.',
     'Location: Remote\nLocation: Mexico\nLocation: Texas',
     'exclusively for our customers in Europe',
     'We only hire candidates located in Georgia',
