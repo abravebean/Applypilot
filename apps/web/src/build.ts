@@ -45,6 +45,7 @@ import {
   jobsMatching,
   DEFAULT_FILTERS,
   encodeIndex,
+  packedText,
   packIndex,
   esc,
   facetCounts,
@@ -213,7 +214,7 @@ const writeData = (file: string, text: string | Buffer) => {
   dataHash.update(text);
   writeFileSync(join(out, file), text);
 };
-for (const [i, file] of LIST_FILES.entries()) writeData(file, JSON.stringify(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
+for (const [i, file] of LIST_FILES.entries()) writeData(file, packedText(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
 writeData('data/zips.js', readFileSync(join(here, '../data/us-zips.json'))); // read when someone types a ZIP code
 writeData('data/cities.js', readFileSync(join(here, '../data/us-cities.json'))); // read when someone asks for a distance around a city
 writeData('data/index-intl.js', JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));

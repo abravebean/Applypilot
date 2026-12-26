@@ -1288,11 +1288,21 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
 }
 
 /** A sorted list with each job that a company posts in many places taking one row: `more` holds the rest, by the first one's id. */
-export function foldRepeats(sorted: readonly Job[]): { rows: Job[]; more: Map<string, Job[]> } {
+export function foldRepeats(sorted: readonly Job[]): Folded {
+  const steps = foldInSteps(sorted);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+export interface Folded { rows: Job[]; more: Map<string, Job[]> }
+/** The same, a stretch of jobs at a time. */
+export function* foldInSteps(sorted: readonly Job[]): Generator<undefined, Folded, undefined> {
   const rows: Job[] = [];
   const more = new Map<string, Job[]>();
   const firsts = new Map<number, Job>();
-  for (const j of sorted) {
+  for (const [i, j] of sorted.entries()) {
+    if (i % STRETCH === STRETCH - 1) yield;
     const n = sameAs(j);
     const first = firsts.get(n);
     if (!first) {
@@ -1391,11 +1401,59 @@ export const isNewest = (j: Job, today: string, days = NEWEST_DAYS): boolean => 
 
 export { dataUrl, fetchAgain };
 
+const COLS = ',"cols":[';
+/** A list's file as text: plain JSON, with each column on a line of its own so that it can be read piece by piece. */
+export const packedText = ({ cols, ...rest }: PackedIndex): string => `${JSON.stringify(rest).slice(0, -1)}${COLS}\n${cols.map((c) => JSON.stringify(c)).join(',\n')}\n]}`;
+
+/** Lets the page answer a tap before the next piece. */
+const pause = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => (port1.close(), done());
+    port2.postMessage(0);
+  });
+
+/**
+ * Reads `packedText` as it arrives, a column at a time. The older jobs are 40 MB of text: decoding and parsing them in one
+ * go stopped a slow phone for two seconds, twice.
+ */
+export async function readColumns(res: Response): Promise<PackedIndex> {
+  if (!res.body) return (await res.json()) as PackedIndex;
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let file: PackedIndex | undefined;
+  let rest = '';
+  let lastPause = performance.now();
+  for (let done = false; !done; ) {
+    const part = await reader.read();
+    done = part.done;
+    const text = part.done ? decoder.decode() : decoder.decode(part.value, { stream: true });
+    let from = 0;
+    for (let end: number; (end = text.indexOf('\n', from)) >= 0; from = end + 1) {
+      const line = rest + text.slice(from, end);
+      rest = '';
+      if (file) file.cols.push(JSON.parse(line.endsWith(',') ? line.slice(0, -1) : line) as unknown[]);
+      else file = { ...(JSON.parse(`${line.slice(0, -COLS.length)}}`) as Omit<PackedIndex, 'cols'>), cols: [] };
+      await pause();
+      lastPause = performance.now();
+    }
+    rest += text.slice(from);
+    if (performance.now() - lastPause > 30) {
+      await pause();
+      lastPause = performance.now();
+    }
+  }
+  // Written on one line, as before Dec 26, 2026; or cut off on the way, which JSON.parse refuses.
+  if (!file) return JSON.parse(rest) as PackedIndex;
+  if (rest !== ']}') throw new Error('the list ended early');
+  return file;
+}
+
 /** One of the list's files; throws when it can't be read. */
 export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}, ask?: (url: string) => Promise<Response>): Promise<PackedIndex> {
   const res = await fetchAgain(dataUrl(base, file), init, ask);
   if (!res.ok) throw new Error(`${file} ${res.status}`);
-  return (await res.json()) as PackedIndex;
+  return readColumns(res);
 }
 
 export { companyPackOf, packOf, SITE_JOB_ID } from './packs.ts';

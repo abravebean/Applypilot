@@ -64,6 +64,7 @@ describe('a place as a person writes it', () => {
     ['Brooklyn, Kings, United States', 'Brooklyn, NY'],
     ['Jacksonville, Duval, United States', 'Jacksonville, FL'],
     ['Harford, United States', 'Harford, United States'],
+    ['225 N 18th Dr Phoenix AZ 85027', 'Phoenix, AZ'], ['12 Oak Ave Suite 5 Salt Lake City UT 84101', 'Salt Lake City, UT'], ['100 Main Street, Dallas TX 75201', 'Dallas, TX'],
   ])('%s → %s', (from, to) => expect(placesIn(from).map(shortPlace)).toEqual([to]));
 
   it.each([

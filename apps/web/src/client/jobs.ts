@@ -18,6 +18,7 @@ import {
   type PackedIndex,
   esc,
   facetCounts,
+  foldInSteps,
   foldRepeats,
   foundNear,
   useCities,
@@ -459,20 +460,20 @@ function readCitiesOnce(): Promise<boolean> {
  */
 let startView: { current: Job[]; folded: typeof folded } | null = null;
 const isStartView = () => !profile && !onlyNew && !hideSeen && !hiddenCos.size && !hiddenJobs.size && !hiddenRoles.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
+async function inSteps<T>(steps: Generator<undefined, T, undefined>): Promise<T> {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    await breatheIfDue();
+  }
+}
 /** Works it out in steps, so a phone can scroll meanwhile. */
 async function makeStartView() {
   if (profile) return; // with a resume the list is ranked for it
   const start = filtersFromQuery('');
   const all = jobs;
-  const steps = orderInSteps(all, start, day);
-  let step = steps.next();
-  while (!step.done) {
-    await breatheIfDue();
-    step = steps.next();
-  }
-  const sorted = step.value;
-  await breathe();
-  const view = { current: sorted, folded: foldRepeats(sorted) };
+  const sorted = await inSteps(orderInSteps(all, start, day));
+  const view = { current: sorted, folded: await inSteps(foldInSteps(sorted)) };
   if (all === jobs) startView = view; // else more jobs came in meanwhile
   await breathe();
 }
@@ -1223,7 +1224,7 @@ let abroad: Job[] = [];
 function learnJobs() {
   const n = new Map<string, number>();
   for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
-  knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || a.localeCompare(b));
+  knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || (a < b ? -1 : 1));
   // The 300 busiest cities are suggested; any other city still works when typed.
   document.getElementById('city-list')!.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
   const perField = new Map<string, number>();
@@ -1252,6 +1253,7 @@ async function addOlder() {
   olderComing = false;
   if (all) jobs = all;
   learnJobs();
+  await breathe();
   const page = pageNo;
   f = readControls();
   // The view with nothing chosen was worked out from the newest jobs alone.

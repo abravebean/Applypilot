@@ -5,7 +5,7 @@
  */
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { cleanLocation } from '@applypilot/crawler/src/crawl.ts';
-import { citiesIn, known } from './place.ts';
+import { townInside, citiesIn, known } from './place.ts';
 import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 
 const CODE_OF = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code]));
@@ -348,11 +348,20 @@ const A_SENTENCE = /\bthis (?:position|role|job)\b|\bsee below\b|\bwork location
 /** The same few thousand strings come back on every job, so each is read once. */
 const READ = new Map<string, string[]>();
 
+/** "12 Oak Ave Suite 5 Salt Lake City UT 84101": an address without commas is in the town before its state. */
+const inTown = (address: string): string => {
+  const [, before, state] = /^(.*\p{L}) ([A-Z]{2}),? \d{5}(?:-\d{4})?$/u.exec(address) ?? [];
+  if (!before || !(state! in STATE_NAMES)) return address;
+  const last = before.split(',').at(-1)!.trim();
+  const town = known(last, state!) ? last : townInside(last, state!);
+  return town ? `${town}, ${state}` : address;
+};
+
 /** The places one line of a posting names, each as a person writes it. None for a line that names nothing. */
 export function placesIn(raw: string): string[] {
   let found = READ.get(raw);
   if (!found) {
-    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(cleanLocation(p))).filter((p) => /[\p{L}\p{N}]/u.test(p) && !A_SENTENCE.test(p));
+    const pieces = raw.split(/\s*[;|•](?![^()]*\))\s*/).flatMap((p) => severalIn(p.trim())).map((p) => onePlace(inTown(cleanLocation(p)))).filter((p) => /[\p{L}\p{N}]/u.test(p) && !A_SENTENCE.test(p));
     const towns = pieces.filter((p) => !NO_TOWN.test(p) && p !== 'United States');
     const kept = towns.length ? towns : pieces.length > 1 && pieces.includes('United States') ? ['United States'] : pieces;
     // "Chicago", "Los Angeles, United States": a city that needs no more said gets its state. In a list of states, New York is one.

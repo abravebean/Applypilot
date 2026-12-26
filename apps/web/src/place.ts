@@ -124,7 +124,7 @@ function asItStands(text: string): string | undefined {
 /** What a board writes in the town's box when it means none. */
 const NO_TOWN = /^(?:state ?wide|upstate(?: new york)?|surrounding areas?|varies|(?:customer|client|contractor) site\b.*|multiple cities|flexible|preserve|field|federal|headquarters?|independently contracted|(?:eastern|central|mountain|pacific) time zone|(?:east|west) coast|dmv|pnw|apac|emea|hotel|events|socal|norcal|hospital systems)$/i;
 /** What stands behind a town in an office's name: "Dearborn Center", "Montclair Warehouse", "Phoenix Premium Outlet". */
-const OFFICE_AFTER = /^(?:(?:surgery |premium |distribution )?(?:center|outlets?)|branch|lab|campus|warehouse|colocation|factory|city|surroundings|local|hq)$/i;
+const OFFICE_AFTER = /^(?:(?:surgery |premium |distribution )?(?:center|outlets?)|branch|lab|campus|warehouse|colocation|factory|city|surroundings|local|hq|north|south|east|west|midtown|downtown)$/i;
 /** Towns whose name is the last word of many other names: "Dinosaur National Monument", "Yakima Valley", "Little Havana". */
 const LAST_WORD = /^(?:monument|valley|mills|battlefield|havana|beach|springs?|grove|creek|lake|falls|heights|village|station|centers?|junction|park|harbor|river|island|point|crossing|corners?|plains?|prairie|summit|forest|garden|college|industry|commerce|church|bridge|canyon|campus|enterprise)$/i;
 /** "San Marco" isn't Marco, "McRae Helena" isn't Helena, and "Upstate New York" isn't the city. */
