@@ -15,6 +15,7 @@ describe('a job that starts only if a contract is won', () => {
     'This position is contingent on Element 84 receiving the contract award.',
     'Employment is contingent upon task-order award and final requirements.',
     'Actual hiring is contingent upon signed award.',
+    'We are currently seeking qualified candidates to include in our proposal for an upcoming government contract.',
   ])('yes: %s', (line) => expect(startsIfWon('Analyst', `Join us.\n${line}`)).toBe(true));
 
   it.each([
@@ -25,6 +26,8 @@ describe('a job that starts only if a contract is won', () => {
     'This is a grant-funded position and is contingent upon funding availability.',
     'The bonus is contingent upon award of the annual plan.',
     'Offers are contingent on passing a drug test. We are an award-winning company.',
+    'Write the proposal and work with candidates and clients on every bid.',
+    'Candidates should include a writing sample, such as a winning proposal.',
   ])('no: %s', (line) => expect(startsIfWon('Analyst', `Join us.\n${line}`)).toBe(false));
 });
 

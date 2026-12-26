@@ -11,6 +11,8 @@ const IF_WON = new RegExp(
     String.raw`\b(?:contingent|conditional|dependent|contingency) (?:up)?on (?:[A-Z][\w.&-]*(?: [\w.&-]+){0,2} (?:receiving|winning) (?:the |this )?(?:contract|award)|(?:the )?(?:award|winning|receipt|successful (?:award|win)) of (?:(?:the|a|an|this|our|new|government|federal) )*(?:contract|task order|program|project)|${AWARD})`,
     String.raw`\bpending (?:the )?(?:contract|task order|program|project) award\b|\bpending award of (?:the |a |this )?(?:contract|task order)\b`,
     String.raw`^\W*contingent (?:up)?on award\b`,
+    // "seeking qualified candidates to include in our proposal for an upcoming government contract"
+    String.raw`\b(?:candidates?|consultants?|professionals?|resumes?|personnel) (?:to|we can|who (?:can|will)|that (?:can|will)) (?:be )?(?:includ|submit|propos|bid)\w* (?:in|with|on|for|as part of) (?:our|an?|the|this) (?:[\w-]+ ){0,2}(?:proposal|bid)\b`,
   ].join('|'),
   'i',
 );
@@ -19,7 +21,7 @@ const NOT_IF_WON = /\baward\b\W{0,3}(?:no|n\/a|false)\b|\b(?:not|no longer|isn['
 
 /** The job starts only if the company wins a contract it is still bidding for. */
 export const startsIfWon = (title: string, text: string): boolean =>
-  /\baward\b|\bwin(?:ning)?\b/i.test(`${title}\n${text}`) && [title, ...linesOf(text)].some((l) => IF_WON.test(l) && !NOT_IF_WON.test(l));
+  /\baward\b|\bwin(?:ning)?\b|\bproposal\b|\bbid\b/i.test(`${title}\n${text}`) && [title, ...linesOf(text)].some((l) => IF_WON.test(l) && !NOT_IF_WON.test(l));
 
 const OWN_BOSS =
   /\b1099\b[^.\n]{0,25}\b(?:positions?|roles?|contract(?:or)?s?|basis|engagement|assignment|opportunity|status|independent)\b|\bindependent[- ]contractor (?:position|role|opportunity|basis|status|assignment|engagement|arrangement)\b|\bthis is an? (?:[\w-]+ ){0,3}independent[- ]contractor\b|\b(?:type|status|classification|employment|engagement)\s*:\s*(?:1099|independent contractor)\b|^\W*independent[- ]contractor\b\W*(?:1099\W*)?(?:$|[,(|])/i;

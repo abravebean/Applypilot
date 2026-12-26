@@ -92,6 +92,10 @@ const before = (text: string, at: number): string => /[^.!?\n]*$/.exec(text.slic
 
 /** More states than this, and it is the whole country with a few left out. */
 const MOST_STATES = 45;
+/** "Applications from candidates residing outside of California, Colorado and New York will not be considered". */
+const OUTSIDE = /\b(?:candidates|applicants|applications|residents|individuals|people|those|anyone|persons)(?: (?:who|that))?(?: (?:are|live|lives|reside|resides))? (?:currently )?(?:(?:living|residing|located|based|from) )?outside (?:of )?/gi;
+const OUT_AFTER = /^([^.;:\n]{2,300}?) (?:(?:will|can|are|is|may) ?not|cannot|can['’]t|won['’]t|aren['’]t|isn['’]t) (?:currently )?(?:be )?(?:considered|eligible|accepted|hired)\b(?! for (?!this\b|the (?:role|position|job)\b|hire\b|employment\b))/i;
+
 /** The states a remote job's posting says one has to live in, or null when it names none. */
 export function mustLiveIn(text: string): LivesIn | null {
   const [states, towns] = [new Set<string>(), new Set<string>()];
@@ -102,6 +106,13 @@ export function mustLiveIn(text: string): LivesIn | null {
       for (const s of found?.states ?? []) states.add(s);
       for (const t of found?.towns ?? []) towns.add(t);
     }
+  }
+  for (const m of text.matchAll(OUTSIDE)) {
+    const said = OUT_AFTER.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 400))?.[1];
+    // "outside the Washington, DC metropolitan area": its suburbs are in two more states.
+    const found = said && !/\b(?:metro\w*|areas?|region|radius|miles)\b/i.test(said) ? placesAhead(said) : null;
+    for (const s of found?.states ?? []) states.add(s);
+    for (const t of found?.towns ?? []) towns.add(t);
   }
   return states.size && states.size <= MOST_STATES ? { states: [...states].sort(), towns: [...towns] } : null;
 }
@@ -128,9 +139,25 @@ const AND_MORE = /,?\s+(?:and\/or|and|or)\s+(?:outside|other|any|elsewhere|all)\
 const NO_STATE = /(?:,?\s*(?:\b(?:and\/or|and|or)\s+)?(?:\b[Tt]he )?(?:\b(?:Puerto Rico|PR|Guam|(?:U\.?S\.? )?Virgin Islands)\b|(?:\bWashington,? D\.?C\.?|\bNew York(?: City)?|\b(?!\p{Lu}{2}\b)\p{Lu}[\p{L}.]+(?: \p{Lu}[\p{L}.]+){0,2}) [Mm]etro\b(?:politan)?(?: [Aa]rea)?))+,?/gu;
 /** "except in New York (in office 4 days a week)": hired there, only not from home. */
 const IN_ITS_OFFICE = /^[^.,\n]{0,20}\(?(?:in[- ]office|hybrid|on-?site)\b/i;
+/** "Candidates from CA, CO or WA will not be considered", "residents of New York are not eligible to apply": the states come first. */
+const KEPT_OUT = /\b(?:candidates|applicants|applications|residents|individuals|people|those|anyone|persons)(?: (?:who|that))?(?: (?:are|live|is|lives|reside|resides))? (?:currently )?(?:(?:living|residing|located|based) )?(?:from|of|in) /gi;
+const IS_OUT = /^(?:(?:will|can|are|is|may) ?not|cannot|can['’]t|won['’]t|aren['’]t|isn['’]t) (?:currently )?(?:be )?(?:considered|eligible|accepted|hired)\b(?! (?:for|to) (?!(?:this|the|apply|be|employment|hire|these|our)\b))/i;
+function namedFirst(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(KEPT_OUT)) {
+    if (OF_SOMETHING_ELSE.test(before(text, m.index))) continue;
+    const ahead = /^[^.;:\n]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 400))![0];
+    const at = ahead.search(/\b(?:(?:will|can|are|is|may) ?not|cannot|can['’]t|won['’]t|aren['’]t|isn['’]t)\b/i);
+    if (at < 2 || !IS_OUT.test(ahead.slice(at)) || OF_SOMETHING_ELSE.test(ahead)) continue;
+    const found = placesAhead(ahead.slice(0, at).replace(/^(?:the )?(?:following )?states? of /i, ''));
+    if (found && !found.towns.length) out.push(...found.states);
+  }
+  return out;
+}
+
 /** The states a remote job's posting says it does not hire in. */
 export function closedTo(text: string): string[] {
-  const out = new Set<string>();
+  const out = new Set<string>(namedFirst(text));
   for (const m of text.matchAll(HIRES_NOT)) {
     if (OF_SOMETHING_ELSE.test(before(text, m.index)) || OF_SOMETHING_ELSE.test(m[0])) continue;
     const rest = text.slice(m.index + m[0].length, m.index + m[0].length + 900).replace(NO_STATE, ',').replace(AND_MORE, '');

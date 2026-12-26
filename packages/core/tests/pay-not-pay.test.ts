@@ -116,3 +116,18 @@ it.each([
   const pay = parsePay(text);
   expect(pay && [pay.min, pay.max]).toEqual(want);
 });
+
+describe('what people who work there already are paid', () => {
+  it.each<[string, [number, number] | null]>([
+    ['The salary range for internal candidates is $24.394 to $28.914 per hour.', null],
+    ['The starting salary is $21.50 per hour. The salary range for internal candidates is $24.39 to $28.91 per hour.', [21.5, 21.5]],
+    ['Internal applicants: $30 - $40 per hour. External applicants: $20 - $25 per hour.', [20, 25]],
+    ['The range for internal and external candidates is $30.00 - $40.00 per hour.', [30, 40]],
+    ['For external and internal candidates the range is $30.00 - $40.00 per hour.', [30, 40]],
+    ['The base salary range based on market data and placement of internal employees: $150,000-$180,000.', [150_000, 180_000]],
+    ['We look at internal equity. The range is $30.00 - $40.00 per hour.', [30, 40]],
+  ])('%s', (text, want) => {
+    const pay = parsePay(text);
+    expect(pay && [pay.min, pay.max]).toEqual(want);
+  });
+});

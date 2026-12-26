@@ -266,9 +266,12 @@ const MONTHS_ASKED = /(?<!(?:[-–]|\bto|\bor)\s?)\b(\d{2})\)?\s*(\+?)\s*(?:-|�
 /** "A minimum of three-year food serving experience". Not "a 4-year degree or equivalent experience", nor "our 3-year plan". */
 const YEAR_HYPHEN =
   /\b(?<!\bengaging )(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[- ]year (?=(?:(?!(?:and|or|a|an|the|with|to|contract|college|degree|school|university|undergraduate|graduate|training|program\w*|internship|residency|fellowship|rotation\w*|apprentice\w*|plan|growth|academic|learning|journey|student|employee|customer|guest)\b)[\w/&-]+ ){0,4}experience\b)/gi;
+/** The full stop before a word that says whether the line is asked or only wished for. */
+const TAGGED = /(?<=\b(?:experience|years?|yrs?))\.(?= (?:required|preferred)(?: or| and|[.;,])?[ \t]*$)/gim;
 export function inYears(text: string): string {
   return text
     .replace(/(\d)\s?--\s?(?=\d{1,2}\+?\s*(?:years?|yrs?)\b)/gi, '$1-') // "1--5 years"
+    .replace(TAGGED, '') // "No experience. Required", "1 year of acute care experience. Preferred"
     .replace(YEAR_HYPHEN, '$1 years ') // "three-year food serving experience"
     .replace(MONTHS_ASKED, (all, n: string, plus: string) => (Number(n) >= 12 && Number(n) <= 60 ? `${Math.floor(Number(n) / 12)}${plus} years` : all))
     .replace(/(\d\)?\s*(?:\+|plus|or more)?\s*)(?:full|consecutive|continuous|calendar|total|solid) (?=years?\b)/gi, '$1')
@@ -489,6 +492,7 @@ const NOT_WITHOUT = /\b(?:cannot|can['’]t|can not|won['’]t be able to) do (?
  * asks for a year or more, or for proven experience, is not such a job.
  */
 export function needsNoExperience(text: string, yearsMin: number | null): boolean {
+  text = text.replace(TAGGED, '');
   if (NOT_WITHOUT.test(text)) return false;
   if (yearsMin !== null) return yearsMin === 0;
   const said = [...text.matchAll(NO_EXPERIENCE)].some((m) => !ONE_TOPIC.test(text.slice(Math.max(0, m.index - 100), m.index)));

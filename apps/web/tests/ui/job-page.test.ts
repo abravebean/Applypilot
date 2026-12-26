@@ -194,6 +194,11 @@ describe('job page', () => {
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.before').textContent()).toContain('This job may not start.');
     expect(await page.locator('.facts').textContent()).toContain('Independent contractor (1099)');
+    expect(await page.locator('.facts').textContent()).not.toContain('Also asked');
+    over = { description: 'Fix trucks.\n- Must have own tools\n- Reliable personal vehicle required', pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts').textContent()).toContain('Also askedYour own car · Your own tools');
     await clean();
   });
 

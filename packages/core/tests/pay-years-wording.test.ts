@@ -7,6 +7,18 @@ const pay = (t: string) => {
   return p ? `${p.min}-${p.max}/${p.period}` : '';
 };
 
+describe('a line that ends in "Required" or "Preferred" after a full stop', () => {
+  it.each<[string, number | null, boolean]>([
+    ['Work Experience\n- No experience. Required or\n- 1 year of acute care experience. Preferred', null, true],
+    ['Work Experience\n- 1 year. Relevant experience. Required', 1, false],
+    ['- 5 years of sales experience. Preferred candidates live nearby.', 5, false],
+    ['- 5 years of sales experience.\nPreferred\n- An MBA', 5, false],
+  ])('%s', (text, years, none) => {
+    expect(extractYearsRequired(text)).toBe(years);
+    expect(needsNoExperience(text, extractYearsRequired(text))).toBe(none);
+  });
+});
+
 describe('pay, however the posting writes the range', () => {
   it.each([
     // The unit after both ends: only the low end used to be read.

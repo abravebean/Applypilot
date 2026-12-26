@@ -48,6 +48,7 @@ const ODD_BULLET = /^[ \t]*(?:o[ \t]+(?=[\p{Lu}\d(“"$])|[¨§Øüqv][ \t]+(?=\
 /** The checks, squares and arrows people type for a bullet; one alone may be a sign in a sentence. */
 const TYPED_BULLET = /^[ \t]*(?:[✓✔✅☑➢➤►▶▸❖‣⁃∙■□➔➜→»›▪]\ufe0f?[ \t]*(?=[\p{L}\p{N}“"($])|[?.][ \t]+(?=\p{Lu}))/gmu;
 const typedBullets = (s: string): string => ((s.match(TYPED_BULLET)?.length ?? 0) > 1 ? s.replace(TYPED_BULLET, '- ') : s);
+const LOOKS_PLAIN = /[\t\u00a0\u202f\u2002-\u2009\u2010\u2011\u2028\u2029\ufb00-\ufb04]/;
 /** Spaces that take no room. The one that joins two emoji stays. */
 const NO_ROOM = /[\u200b\u2060\ufeff]/g;
 const saysTwice = (text: string): boolean => {
@@ -108,6 +109,8 @@ export function readable(text: string): string {
   if (s.includes('\ufffd')) s = withoutLost(s);
   // A word processor's own signs: "\uf0b7" is a bullet in its symbol font and an empty box everywhere else.
   if (/[\ue000-\uf8ff]/.test(s)) s = s.replace(/^[ \t]*(?:[-•·*][ \t]*)?[\ue000-\uf8ff]+[ \t]*/gm, '- ').replace(/[\ue000-\uf8ff]+(?=[ \t]*\S)/g, '•').replace(/[\ue000-\uf8ff]+/g, '');
+  // Letters that look like a plain one and are another to every rule: "not yet\u00a0approved", "Full\u2011Time", "\ufb01nd".
+  if (LOOKS_PLAIN.test(s)) s = s.replace(/[\t\u00a0\u202f\u2002-\u2009]/g, ' ').replace(/[\u2010\u2011]/g, '-').replace(/[\u2028\u2029]/g, '\n').replace(/[\ufb00-\ufb04]/g, (two) => two.normalize('NFKC'));
   if (s.includes('\\u')) s = s.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
   if (s.includes('{')) s = s.replace(/(?:\b(?:a|p|t[rdh]|table|div|span|li|ul|ol|body|h[1-6]|\.[\w-]+)\b[a-z0-9, .:-]{0,40}\{\s*[a-z-]+\s*:[^{}\n;]*;[^{}\n]*\}\s*)+/g, ' ').replace(/\{\{\s*([^{}\n]{1,80}?)\s*\}\}/g, '$1');
   if (s.includes('[[')) s = s.replace(/\[\[\s*([^[\]\n]{1,80}?)\s*\]\]/g, '$1');
@@ -134,7 +137,7 @@ export function readable(text: string): string {
   if (LONE_MARK.test(s)) s = s.replace(LONE_MARKS, '- ');
   if (s.includes('http')) s = s.replace(PICTURE, '').replace(LINK_ADDRESS, '').replace(SAME_ADDRESS, saidAlready);
   if (s === text && !saysTwice(text)) return text;
-  return saidOnce(s.split('\n').map((l) => l.replace(/[ \t\u00a0\u202f\u2002-\u2009]+/g, ' ').trim()))
+  return saidOnce(s.split('\n').map((l) => l.replace(/ {2,}/g, ' ').trim()))
     .filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== ''))
     .join('\n')
     .trim();

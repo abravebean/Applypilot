@@ -161,7 +161,13 @@ function payOnItsLine(text: string): Pay | null {
   return null;
 }
 
-export const parsePay = (text: string): Pay | null => readPay(text) ?? payOnItsLine(text);
+/** "The salary range for internal candidates is $24.39 to $28.91 per hour": not what someone from outside is paid. */
+const FOR_STAFF = new RegExp(String.raw`(?<!\b(?:external|outside|new)\b[^.\n$]{0,40}|\b(?:placement|pay|data) (?:of|on|for) (?:our |current )?)\binternal (?:candidates?|applicants?|employees?|hires?|transfers?)\b(?![^.\n$]{0,40}\b(?:external|new|all)\b)[^.\n$]{0,50}${MONEY}(?:\s*(?:-|–|—|to|and)\s*\$?\s?\d[\d,]*(?:\.\d+)?)?(?:\s*(?:per hour|an hour|\/\s?(?:hr|hour|yr|year)|per year|annually|a year)(?!\w))?`, 'gi');
+
+export function parsePay(said: string): Pay | null {
+  const text = /\binternal\b/i.test(said) ? said.replace(FOR_STAFF, '') : said;
+  return readPay(text) ?? payOnItsLine(text);
+}
 
 function readPay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.

@@ -61,6 +61,7 @@ describe('postings that are not a job to get now', () => {
     ['Business Process Analyst', 'This is a bench requisition intended to identify and engage qualified candidates in advance of upcoming task order needs.'],
     ['Enterprise Account Executive', 'Please note: this is an evergreen role. We are not currently hiring for this position, and there is no open requirement today.'],
     ['HVAC Trainer', 'This is not currently an open position. This is a call for interested professionals.'],
+    ['Program Analyst', 'Although this is not yet an approved position, we are accepting applications for this future and anticipated need.'],
     ['Advocacy Intern', 'This is not an opening for an existing position at Acme.'],
     ['Prep Cook', 'We are building our candidate pool for future assignments. This is not an immediate opening, and work will depend on client needs.'],
     ['Installer', 'This is an evergreen job posting created to build candidate interest in preparation for when this position receives budget approval.'],

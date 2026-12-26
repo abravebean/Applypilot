@@ -65,6 +65,11 @@ describe('a posting reads as text', () => {
     expect(readable('Do you like people?\n✅ Apply today')).toBe('Do you like people?\n✅ Apply today');
     expect(readable('Pack\u200b boxes\ufeff')).toBe('Pack boxes');
   });
+  it('an odd space or dash is a plain one, also when nothing else of the text changes', () => {
+    expect(readable('Full\u2011time, 5\u20107 years. We \ufb01nd homes.\u2028Apply\tnow')).toBe('Full-time, 5-7 years. We find homes.\nApply now');
+    expect(readable('This is not yet\u00a0an approved position.')).toBe('This is not yet an approved position.');
+    expect(readable('Pay: $20\u202f-\u2009$25\u00a0\u00a0per hour')).toBe('Pay: $20 - $25 per hour');
+  });
   it('knows a text that tells nothing of the work', () => {
     for (const t of ['', 'x', 'JD to be added', 'Job type: Intern\nNA', 'Job Type Full-time\nDescription\n.', 'Compensation: $13 per hour\nEnter Job Description Here']) expect(tellsNothing(t), t).toBe(true);
     for (const t of ['CHHA needed, live-in case', 'Job type: full-time\nBusy dealership needs a driver.']) expect(tellsNothing(t), t).toBe(false);

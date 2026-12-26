@@ -27,6 +27,10 @@ describe('remote, but only for people in some places', () => {
     ['The job is remote, but requires you to be located in one of the following states: RI, CO, AZ', 'Remote in Arizona, Colorado or Rhode Island only'],
     ['Must reside in Washington, DC or Virginia', 'Remote in Washington, DC or Virginia only'],
     ['Must reside in one of the following states: ID, OR, WA', 'Remote in Idaho, Oregon or Washington only'],
+    ['Applications from candidates residing outside of California, Colorado and New York will not be considered.', 'Remote in California, Colorado or New York only'],
+    ['Candidates located outside of Texas are not eligible.', 'Remote in Texas only'],
+    ['Applications from candidates outside the Washington, DC metropolitan area will not be considered.', null],
+    ['Candidates outside of Texas are not eligible for relocation help.', null],
   ])('%s → %s', (text, want) => expect(shown(text)).toBe(want));
   it.each([
     'Candidates must reside in the United States and be authorized to work.',
@@ -91,6 +95,13 @@ describe('remote, but not in some states', () => {
     ['Must be based in the United States outside California.', ''],
     ['Candidates in California are not required to share their pay.', ''],
     ['Salary ranges are not available in Colorado.', ''],
+    ['The work is remote. However, candidates from CA, CO, IL, MN, NJ, NY, OH, OR, or WA will not be considered.', 'CA,CO,IL,MN,NJ,NY,OH,OR,WA'],
+    ['Applicants residing in California, New York or Washington are not eligible for this role.', 'CA,NY,WA'],
+    ['Residents of California cannot be hired at this time.', 'CA'],
+    ['Candidates from agencies in Texas will not be considered.', ''],
+    ['Candidates in California are not eligible for the signing bonus.', ''],
+    ['Applicants from California will not be considered for relocation help.', ''],
+    ['Individuals in New York may not be asked about their pay history.', ''],
   ])('%s → %s', (text, want) => expect(closedTo(text).join()).toBe(want));
   it('says so when they are few, and counts the others when they are many', () => {
     expect(placesToLive(openElsewhere('We do not hire in California or New York.')!)).toEqual(['Remote, not in California or New York']);

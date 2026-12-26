@@ -4,6 +4,11 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Know before you apply**: a job page now has an "Also asked" line when the posting says you need your own car, your own tools, no tobacco or nicotine, or to share the employer's faith.
+- **Pay for you, not for staff**: some postings give one range for people who already work there. It was shown as the job's pay; now the page shows what a new person is offered, or nothing.
+- **Jobs that aren't approved yet are left out**, and jobs a company only fills if it wins a contract say so in more cases.
+- **Remote jobs closed to your state**: "Candidates from CA, CO or NY will not be considered" is now read, so the job says where they don't hire.
+- **Years asked, skills and pay on 400 more jobs**: these postings use odd spaces and dashes that look plain ("5‑7 years") and were passed by. "No experience. Required" now counts as no experience needed.
 - **Federal jobs read as a visitor**: 267 military "flyers" with no opening behind them and 23 posts only for officers already serving are left out, the same rules about IDs and transcripts no longer push the duties off the page, on-call jobs aren't called full-time, and psychologists are no longer asked for a CPA.
 - **Jobs abroad no longer stand in US towns**: about 400 jobs at GE Vernova, Citi, FedEx and Nike in places like Barcelona and Pune were listed under Connecticut and Indiana, because their pages were read before country codes were written out. They are read again now. Towns two letters off ("Cincinatti") are found, and an employer's name is no longer shown as its town.
 - **Employers under the name you know**: 22 employers stood under a buyer's name or a web address ("IPP Buyer Acquisition LLC", "Withclutch"); they now have the name their postings use.
