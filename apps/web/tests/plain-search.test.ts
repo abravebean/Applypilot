@@ -47,6 +47,10 @@ describe('when the filters are sure', () => {
       ['nights and weekends', { q: '', shifts: ['night', 'weekend'] }],
       ['night shift warehouse', { q: 'warehouse', shifts: ['night'] }],
       ['warehouse will train', { q: 'warehouse', willTrain: true }],
+      ['jobs with health insurance', { q: '', offers: ['health'] }],
+      ['warehouse jobs with 401k', { q: 'warehouse', offers: ['retirement'] }],
+      ['felon friendly jobs', { q: '', offers: ['record'] }],
+      ['second chance jobs', { q: '', offers: ['record'] }],
       ['jobs with paid training', { q: '', willTrain: true }],
     ];
     for (const [t, want] of cases) expect([t, readPlain(t, [])]).toEqual([t, want]);

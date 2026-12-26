@@ -22,7 +22,7 @@ describe('job page', () => {
     const facts = Object.fromEntries(
       await page.locator('.facts > div').evaluateAll((els) => els.map((e) => [e.querySelector('dt')!.textContent, e.querySelector('dd')!.textContent])),
     );
-    expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80k', Field: 'Finance & accounting' });
+    expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80kAbout $31 to $38 an hour at 40 hours a week.', Field: 'Finance & accounting' });
     expect(await page.locator('.desc').textContent()).toContain('QuickBooks');
     expect(await page.locator('[data-more]').textContent()).toBe('More Staff Accountant jobs near Phoenix, AZ →');
     const apply = page.locator('.job-actions a.btn.solid');

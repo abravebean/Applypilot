@@ -23,7 +23,9 @@ import {
   foundNear,
   useCities,
   DEGREE_LABELS,
+  OFFER_LABELS,
   SHIFT_LABELS,
+  type Offer,
   SHORT_FORM,
   type Shift,
   FIELD_LABELS,
@@ -174,6 +176,7 @@ function syncControls() {
     if (input.name === 'now') input.checked = Boolean(f.hiringNow);
     if (input.name === 'short') input.checked = Boolean(f.shortForm);
     if (input.name === 'shift') input.checked = Boolean(f.shifts?.includes(v as Shift));
+    if (input.name === 'offers') input.checked = Boolean(f.offers?.includes(v as Offer));
     if (input.name === 'nodegree') input.checked = Boolean(f.noDegree);
     if (input.name === 'degree') input.checked = (f.degree ?? '') === v;
     if (input.name === 'degreeunk') input.checked = f.degreeUnknown !== false;
@@ -215,6 +218,7 @@ function readControls(): Filters {
     hiringNow: checked('now').length > 0,
     shortForm: checked('short').length > 0,
     shifts: checked('shift') as Shift[],
+    offers: checked('offers') as Offer[],
     liveIn: liveInEl.value,
     degree: (checked('degree')[0] ?? '') as Filters['degree'],
     degreeUnknown: checked('degreeunk').length > 0,
@@ -268,6 +272,7 @@ function renderChips() {
   if (f.willTrain) chipsEl.append(chip('Will train', () => (f.willTrain = false)));
   for (const x of f.shifts ?? []) chipsEl.append(chip(SHIFT_LABELS[x], () => (f.shifts = f.shifts!.filter((y) => y !== x))));
   if (f.hiringNow) chipsEl.append(chip('Hiring right away', () => (f.hiringNow = false)));
+  for (const x of f.offers ?? []) chipsEl.append(chip(OFFER_LABELS[x], () => (f.offers = f.offers!.filter((y) => y !== x))));
   if (f.shortForm) chipsEl.append(chip(SHORT_LABEL, () => (f.shortForm = false)));
   if (f.liveIn) chipsEl.append(chip(`Open to ${STATE_NAMES[f.liveIn]}`, () => (f.liveIn = '')));
   if (f.quickApply) chipsEl.append(chip('Quick apply', () => (f.quickApply = false)));
@@ -300,7 +305,7 @@ function showCounts(c: ReturnType<typeof facetCounts>) {
     const n = label.querySelector('.n');
     if (!input || !n || input.name === 'role') continue; // role boxes are counted by renderRoleTop
     const map = { field: c.fields, workplace: c.workplaces, level: c.levels, place: c.places, state: c.states, posted: c.posted, kind: c.kinds, term: c.terms, shift: c.shifts }[input.name as 'field'];
-    n.textContent = fmt((map ? map.get(input.value) : c.says.get(input.name)) ?? 0);
+    n.textContent = fmt((map ? map.get(input.value) : c.says.get(input.name === 'offers' ? input.value : input.name)) ?? 0);
   }
   lastCounts = c;
 }
@@ -336,9 +341,9 @@ function renderGroups(openActive: boolean) {
     kind: f.kinds.length + f.terms.length + (f.shifts?.length ?? 0),
     level: f.levels.length + (f.noExperience ? 1 : 0) + (f.noDegree ? 1 : 0) + (f.willTrain ? 1 : 0),
     posted: (f.posted ? 1 : 0) + (f.hiringNow ? 1 : 0),
-    pay: f.payMin ? 1 : 0,
+    pay: (f.payMin ? 1 : 0) + (f.offers ?? []).filter((x) => x !== 'record').length,
     degree: f.degree ? 1 : 0,
-    apply: (f.quickApply ? 1 : 0) + (f.shortForm ? 1 : 0),
+    apply: (f.quickApply ? 1 : 0) + (f.shortForm ? 1 : 0) + (f.offers?.includes('record') ? 1 : 0),
     visa: f.visa ? 1 : 0,
     hide: hiddenCos.size,
   };
@@ -536,7 +541,7 @@ const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery
 /** A short name for a saved search, from what it filters on. */
 function searchName(g = f) {
   const f = g;
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** A minimum pay leaves out jobs that don't say what they pay, which is about half of them: say how many, and offer them. */
@@ -1009,6 +1014,7 @@ function renderPlain() {
     p.willTrain && 'Will train',
     ...(p.shifts ?? []).map((x) => SHIFT_LABELS[x]),
     p.hiringNow && 'Hiring right away',
+    ...(p.offers ?? []).map((x) => OFFER_LABELS[x]),
   ].filter(Boolean);
   const n = countOf(g);
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;

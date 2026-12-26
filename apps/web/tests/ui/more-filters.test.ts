@@ -1,4 +1,4 @@
-/** Filters by what a posting says (shift, training, degree, hiring now, a short form), remote from my state, hidden companies. */
+/** Filters by what a posting says (shift, training, degree, benefits, a record, hiring now, a short form), remote from my state, hidden companies. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser, Page } from 'playwright';
 import { launch, listReady, open } from './browser.ts';
@@ -21,6 +21,9 @@ describe('more filters', () => {
       ['now', '1', 'now=1', /Warehouse Associate/],
       ['shift', 'night', 'shift=night', /Charge Nurse/],
       ['shift', 'weekend', 'shift=weekend', /Customer Support/],
+      ['offers', 'health', 'offers=health', /Warehouse Associate/],
+      ['offers', 'retirement', 'offers=retirement', /Warehouse Associate/],
+      ['offers', 'record', 'offers=record', /Warehouse Associate/],
       ['short', '1', 'short=1', /About [1-5] min to apply/],
     ];
     for (const [name, value, link, title] of cases) {

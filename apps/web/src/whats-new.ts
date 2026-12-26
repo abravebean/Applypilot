@@ -7,6 +7,9 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Filter by benefits', text: 'Show only jobs that offer health insurance, or a 401(k) or pension.', link: '?offers=health' },
+      { title: 'Jobs open to people with a record', text: 'A new filter shows employers who say they consider people with an arrest or conviction record.', link: '?offers=record' },
+      { title: 'By the hour and by the year', text: 'Job pages show about what hourly pay comes to in a year, and yearly pay by the hour.' },
       { title: 'Log for unemployment', text: 'My jobs now lists what you applied to each week, ready to copy into your state’s form.', link: 'saved/' },
       { title: 'A weekly goal', text: 'Pick how many jobs to apply to a week, and My jobs counts them.', link: 'saved/' },
       { title: 'Got an offer?', text: 'My jobs has a short reply ready: ask for time, ask for more pay, accept, or say no.', link: 'saved/' },
