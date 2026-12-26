@@ -107,7 +107,7 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - "Functional, API and performance testing" named only the last, and "Clearance: Secret" under wishes was no deal-breaker; the private bot read both right. Compare both products' readers. (#417)
 - Guards in Syracuse stood in DC: the site learns towns from an employer's other jobs, and learned "Federal Services Division" as one. Check what may be learned. (#413)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
-- 430 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)
+- 400 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)
 - 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
 - 3,800 jobs said "2+ years asked" where they were only wished for, and one listing a junior, mid and senior level said 12. Read the heading, the whole sentence, and the lowest level. (#416)
