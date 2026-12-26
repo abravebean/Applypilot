@@ -1,3 +1,4 @@
+import { LAST_LOOK } from './last-look.ts';
 import { drawnLines } from './title.ts';
 import type { Field, Level, Workplace } from './types.ts';
 import { statesIn } from '@applypilot/core/config/places.ts';
@@ -932,12 +933,21 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
 };
 
 /** What the job gives or asks for, which is not what it is: "Warehouse Associate $17 Hourly plus Benefits", "Sales Representative - Must Have Security Systems Experience". */
-const GIVES_OR_ASKS = /(?:\bplus|\bwith|\bw\/|\bgreat|\bexcellent|\bfull|\bno|\beligible for|\+|\*|\bsalary and) ?benefits\b(?! (?:admin|analyst|coord|manager|special))|\s*[-–,(] ?must[- ]haves?\b.*$|\s*\([^()]*\b(?:experience|exp\.?|licen[sc]e|degree|clearance|fluency) (?:required|preferred|needed|a plus|a must)\)|\s*\([^()]*\btraining provided\b[^()]*\)|\s+[-–] [^-–()]*\bexperience (?:required|preferred|needed|a plus|a must)$/gi;
+const GIVES_OR_ASKS = /(?:\bday (?:1|one)|\bplus|\bwith|\bw\/|\bgreat|\bexcellent|\bfull|\bno|\beligible for|\+|\*|\bsalary and) ?benefits\b(?! (?:admin|analyst|coord|manager|special))|\s*[-–,(] ?must[- ]haves?\b.*$|\s*\([^()]*\b(?:experience|exp\.?|licen[sc]e|degree|clearance|fluency) (?:required|preferred|needed|a plus|a must)\)|\s*\([^()]*\btraining provided\b[^()]*\)|\s+[-–] [^-–()]*\bexperience (?:required|preferred|needed|a plus|a must)$/gi;
 
+/** "Assistant Café Manager", "Assistant Director of Banquets" run a part of the work the title names; "Assistant to the Director" is in the office. */
+const HELPS_RUN = /\bassistant (?!to\b|or\b|\/)(?=.*\b(?:managers?|supervisor|director|chief|team lead(?:er)?|lead|chaplain|sommelier)\b)/i;
+const IN_THE_OFFICE = /\b(?:administrative|executive|office|family|personal|production|kids|home) assistant\b|\bassistant,? site\b|\bassistant (?:office|unit office|business office|household)\b|\bassistant shift supervisor\b|\bcareer\b|\binitiative\b/i;
+function besideTheBoss(title: string): Field {
+  if (!HELPS_RUN.test(title) || IN_THE_OFFICE.test(title)) return 'admin';
+  const field = fieldOf(title.replace(HELPS_RUN, ''));
+  return field === 'other' || field === 'product' ? 'admin' : field;
+}
 export function fieldOf(written: string): Field {
   const raw = written.replace(GIVES_OR_ASKS, '').trim() || written;
   const first = fieldRead(raw);
-  const field = SECOND_LOOK[first]?.find(([, re]) => re.test(raw))?.[0] ?? first;
+  const second = SECOND_LOOK[first]?.find(([, re]) => re.test(raw))?.[0] ?? first;
+  const field = LAST_LOOK[second]?.find(([, re]) => re.test(raw))?.[0] ?? (second === 'admin' ? besideTheBoss(raw) : second);
   return field === 'engineering' || field === 'other' ? (TECHNICIANS.find(([, re]) => re.test(raw))?.[0] ?? field) : field;
 }
 function fieldRead(raw: string): Field {
