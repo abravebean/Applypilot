@@ -8,8 +8,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     day: '2026-12-26',
     things: [
       { title: 'Links on your resume work', text: '“LinkedIn” and “Portfolio” links on your resume are now read, and the resume you download has links to click.', link: 'resume/' },
+      { title: 'Weekends off', text: 'A new filter shows jobs that say Monday to Friday. Typing “no weekends” turns it on.', link: '?offers=weekendsoff' },
       { title: 'The right kind of work', text: 'About 2,000 jobs moved to the right group: assistant café managers, case managers, hospital lab staff and more.', link: 'browse/' },
-      { title: 'The right kind of work', text: 'About 1,000 jobs moved to the right group: assistant café managers, gas station attendants, bank branch staff and more.', link: 'browse/' },
       { title: 'Search from Claude', text: 'A free add-on lets the Claude app on your computer search these jobs and read postings for you.', link: 'claude/' },
       { title: 'Remote means from home', text: 'Field technicians, truck drivers and nursing aides no longer show as remote, even when the employer ticked it.', link: '?workplace=remote' },
       { title: 'One row for one job', text: 'A job one employer posts in 300 towns takes one row now, even when each title names its town.', link: '?q=line+cook' },

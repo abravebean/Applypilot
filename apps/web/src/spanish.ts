@@ -40,6 +40,8 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\b(?:de |a )?(?:tiempo completo|jornada completa)\b/g, 'full-time'],
   [/\bsin (?:ninguna )?experiencia\b/g, 'no experience'],
   [/\bsin (?:titulo|estudios|diploma)\b/g, 'no degree'],
+  [/\b(?:sin (?:trabajar )?(?:los )?fines de semana|fines de semana libres|(?:de )?lunes a viernes)\b/g, 'weekends off'],
+  [/\b(?:los )?fines de semana\b/g, 'weekends'],
   [/\b(?:trabajos?|empleos?) en (?:mi )?casa\b/g, 'remote jobs'],
   [/\b(?:remotos?|remotas?|desde (?:mi |la )?casa)\b/g, 'remote'],
   [/\b(?:bien pagad[oa]s?|mejor pagad[oa]s?)\b/g, 'high paying'],

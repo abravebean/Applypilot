@@ -56,7 +56,7 @@ export interface Job {
   firstSeen?: string;
   /** What the posting says (see postingFlags): 1 mentions sponsoring visas, 2 says no sponsorship, 4 no degree required; 32 means no posting text was read at all. */
   flags?: number;
-  /** What the posting offers (see OFFER): 1 health insurance, 2 a retirement plan, 4 considers people with a record. */
+  /** What the posting offers (see OFFER): 1 health insurance, 2 a retirement plan, 4 considers people with a record, 16 leaves the weekend free. */
   offers?: number;
   /** Which jobs share a row of the list (`sameAs`), noted on the job while the list page is open. */
   row?: number | undefined;
@@ -64,11 +64,11 @@ export interface Job {
 
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432, willTrain: 1 << 26, nights: 1 << 27, weekends: 1 << 28, hiringNow: 1 << 29 } as const;
 /** `flags` has one safe bit left, so what a posting offers has a column of its own (core `discovery/benefits.ts`), with room for more. */
-export const OFFER = { health: 1, retirement: 2, record: 4 } as const;
+export const OFFER = { health: 1, retirement: 2, record: 4, weekendsoff: 16 } as const; // 8 is FEDERAL
 /** In the same column: a job with the federal government, whose agencies' names alone don't say so. */
 export const FEDERAL = 8;
 export type Offer = keyof typeof OFFER;
-export const OFFER_LABELS: Record<Offer, string> = { health: 'Health insurance', retirement: '401(k) or pension', record: 'Considers people with a record' };
+export const OFFER_LABELS: Record<Offer, string> = { health: 'Health insurance', retirement: '401(k) or pension', record: 'Considers people with a record', weekendsoff: 'Weekends off' };
 export const OFFERS = Object.keys(OFFER) as Offer[];
 export const offersIn = (j: { offers?: number }): Offer[] => (j.offers ? OFFERS.filter((x) => j.offers! & OFFER[x]) : []);
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */

@@ -24,6 +24,7 @@ describe('more filters', () => {
       ['offers', 'health', 'offers=health', /Warehouse Associate/],
       ['offers', 'retirement', 'offers=retirement', /Warehouse Associate/],
       ['offers', 'record', 'offers=record', /Warehouse Associate/],
+      ['offers', 'weekendsoff', 'offers=weekendsoff', /Warehouse Associate/],
       ['short', '1', 'short=1', /About [1-5] min to apply/],
     ];
     for (const [name, value, link, title] of cases) {
