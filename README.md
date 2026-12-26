@@ -12,7 +12,7 @@ flowchart LR
 
 Two parts share one job index:
 
-- **The jobs site** (`apps/web`): every open role from ~4,000 company job boards, searchable and filterable, with
+- **The jobs site** (`apps/web`): open roles from tens of thousands of company job boards, searchable and filterable, with
   resume matching that runs only in the visitor's browser. Rebuilt every night by the crawler. Free to host:
   see [DEPLOY.md](DEPLOY.md).
 - **The Chrome extension** (`apps/extension`): tailored one-page resumes and application-form filling.

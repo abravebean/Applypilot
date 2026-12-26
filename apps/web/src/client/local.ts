@@ -13,7 +13,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1', counted: 'ap.counted.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -234,6 +234,10 @@ export function lastVisit(now = Date.now()): number | null {
   write(KEYS.visit, next);
   return next.prev;
 }
+
+/** The last day this browser was counted as a visitor (count.ts). */
+export const getCounted = () => read<string>(KEYS.counted);
+export const setCounted = (day: string) => write(KEYS.counted, day);
 
 export type Theme = 'dark' | 'light';
 /** Light or dark, when the visitor picked one themselves; null follows the device. */
