@@ -217,8 +217,8 @@ interface NotWhen {
 const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   // "Entry-level design", "high-level design" and "downstream effects" are plain words.
   'game design': { before: /\b(?:high|low|entry|senior|mid|executive|system|top|next|detailed?)[\s-]+$/i },
-  // TikTok's ad format, and an investor.
-  spark: { after: /^\s+(?:ads?|capital)\b/i },
+  // TikTok's ads and codes, an investor, and a hospital's program for new mothers.
+  spark: { after: /^\s+(?:ads?|codes?|capital|postpartum)\b/i },
   // How a social platform ranks posts.
   'data structures': { before: /\b(?:their|platform|social|feed|search|short-form video)\s+$/i },
   // Insurance for injured workers, not pay.
@@ -226,7 +226,11 @@ const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   // A warning about scam mail.
   correspondence: { before: /\breceive\s+(?:\w+\s+){0,2}$/i, after: /^\s+(?:that\s+)?claim(?:s|ing)\b/i },
   // The people an employer hires from, in a statement about its values.
-  'construction management': { before: /\bselecting\s+(?:our\s+)?$/i },
+  'construction management': [
+    { before: /\bselecting\s+(?:our\s+)?$/i },
+    // "Work with minimal on-site supervision".
+    { words: /^site supervision$/i, before: /\b(?:minimal|without|no|limited) on[-–‑ ]$/i },
+  ],
   // An office perk.
   cooking: { after: /^\s+(?:options|offerings|perks|delights|nights?|classes)\b/i },
   // Company paperwork.
@@ -242,7 +246,7 @@ const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   permitting: { words: /^zoning$/i, needs: /\b(?:permits?|permitting|land use|municipal\w*|building codes?|planning (?:commission|board|department)|construction|site plans?|real estate|ordinances?|entitlements?)\b/i },
   'loss prevention': { before: /\bdata\s+$/i },
   // "Assist clients with parcels or special needs" on a driver's job.
-  'special education': { words: /^special needs$/i, needs: /\b(?:students?|classrooms?|schools?|pupils?|teach\w*|developmental)\b/i },
+  'special education': [{ words: /^special needs$/i, before: /\b(?:people|individuals|persons) with\s+$/i }, { words: /^special needs$/i, needs: /\b(?:students?|classrooms?|schools?|pupils?|teach\w*|developmental)\b/i }],
   // Home health's "Start of Care (SOC)".
   'security operations': { words: /^socs?$/i, unless: /\b(?:start of care|home health|hospice)\b/i },
   customs: { before: /\b(?:local|religious|cultural|social|traditions?|culture|beliefs|values)(?:\s*,|\s+and|\s*&)?\s+$/i, after: /^,?\s*(?:and|&)?\s*(?:practices|traditions?|cultures?|beliefs|courtes\w+)\b/i },
@@ -271,13 +275,15 @@ const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   // "Within 24 hours of service delivery" and a shop's opening hours.
   'dot regulations': { words: /^hours of service$/i, before: /\b(?:\d+|few|flexible|posted|extended|store|regular)\s+$/i, after: /^\s+(?:delivery|initiation)\b/i },
   // The front end of a store, a hospital or a car.
-  frontend: { words: /^front[- ]?ends?$/i, needs: /\b(?:software|javascript|typescript|react|css|html|web ?(?:sites?|apps?|applications?|develop\w*)|ui|developers?|back-?end|component librar\w+)\b/i, after: /^\s+(?:administrative|staff|desk|office|clerks?|cashiers?|loaders?|revenue|registration|alignment)\b/i },
+  frontend: { words: /^front[- ]?ends?$/i, needs: /\b(?:software|javascript|typescript|react|css|html|web ?(?:sites?|apps?|applications?|develop\w*)|ui|developers?|back-?end|component librar\w+|front[- ]?end (?:engineer\w*|develop\w*))\b/i, after: /^\s+(?:administrative|staff|desk|office|clerks?|cashiers?|loaders?|revenue|registration|alignment|entry|lab|supervisors?|managers?|associates?)\b/i, unless: /\bcashiers?\b/i },
   // "Clean room and sanitize equipment between patients", and a pharmacy's clean room.
   semiconductor: { words: /^clean ?rooms?$/i, needs: /\b(?:semiconductors?|wafers?|fabs?|lithograph\w*|chips?|photonics?|etch\w*|microelectronics?|microfabrication|nanofab\w*|mems)\b/i },
   // A shop's "client engagement".
   consulting: [{ words: /^client engagements?$/i, needs: /\b(?:consulting|consultanc\w+|advisory|deliverables)\b/i }, { words: /^consulting$/i, after: /^\s+(?:with (?:the|our|nurs\w+|admin\w+|interdisciplinary|physicians?|providers?)|internal|the|our|your|their|manuals?|procedures?|physicians?)\b/i }],
   // "We provide an EPIC experience" in a shop.
   epic: [
+    // A big piece of work, beside its stories and tasks.
+    { words: /^epics?$/i, after: /^,?\s*(?:(?:and|or|&)\s+)?(?:user\s+)?(?:stor(?:y|ies)|features?)\b/i },
     // Applied Epic runs insurance agencies.
     { words: /^epic$/i, before: /\bapplied\s+$/i },
     { words: /^epic$/i, before: /\b(?:provid\w*|deliver\w*|creat\w*|have|having|offer\w*)\s+(?:an?\s+)?(?:truly\s+)?$/i },
@@ -300,6 +306,49 @@ const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
   '?cpa': { unless: /\bcanadian psychological\b|\bAPA (?:or|and|\/) ?CPA\b|\bpractice agreements?\b/i },
   // One of three kinds of work that count for an airport screener.
   'radiologic technologist': { words: /^x-?ray tech/i, needs: /\b(?:arrt|radiolog\w+|radiograph\w*|imaging|patients?|clinic)\b/i },
+  // X-ray certificates "ARRT (R)(M)", cooling work "HVAC/R" and a trade mark's "(R)".
+  r: [{ words: /^R$/, before: /\b(?:HVAC|ARRT|RRT|R\.?T\.?)\s?[/(]\s?$|\w\($/i }, { words: /^R$/, unless: /\bARRT\b|\bregistry of radiolog/i }],
+  // "You will EXCEL in this role".
+  excel: { words: /^EXCEL$/, before: /\b(?:to|will|can|who|you)\s+$/i },
+  // A value on the wall, and Databricks' Unity Catalog.
+  unity: [{ after: /^\s+catalog\b/i }, { needs: /\b(?:games?|gaming|unreal|c#|3d|vr|ar|xr|simulat\w*|game engines?)\b/i }],
+  helm: { needs: /\b(?:kubernetes|k8s|docker|containers?|terraform|devops|charts?|clusters?|argo ?cd|gitops)\b/i },
+  // A drug and alcohol counselor's program that some truck drivers are in.
+  sap: { before: /\b(?:no|clean mvr,?)\s+$/i, after: /^\s+(?:programs?|drivers?|friendly|accepted|history|clearance|return[- ]to[- ]duty)\b/i },
+  // A town in Arizona.
+  oracle: [{ before: /\bneed in\s+$/i }, { unless: /\b(?:San Manuel|Oro Valley)\b/ }],
+  // Building codes and drawings are reviewed too.
+  'code review': { unless: /\b(?:building codes?|fire (?:protection|codes?)|code officials?|local authorit(?:y|ies))\b/i },
+  // "Plan routes, accounting for traffic".
+  accounting: { words: /^accounting$/i, after: /^\s+for\s+(?!leases?\b|income\b|revenue\b|stock\b|equity\b|business\b|derivat|invest|fixed\b|non|government|contract|construct|partner|manufact|real\b|costs?\b|tax|timely|financial|process|payments?\b|approval|review|month)/i },
+  // Drywall is patched as well.
+  'patch management': { words: /^patching$/i, needs: /\b(?:servers?|vulnerabilit\w+|operating systems?|linux|cyber\w*|wsus|sccm|intune|endpoints?|firmware|devops|sre|rollbacks?|cloud|iac)\b/i },
+  // A nurse renews a license, a salesperson a contract.
+  renewals: {
+    before: /\b(?:licensure|(?:nursing|driver['’]?s?|professional|active|current|for|and)\s+licen[sc]es?(?:\s+and(?:\s+\w+)?)?|licen[sc]es? and \w+|certifications?|credential\w*|cpr|bls|acls|irb|review board)\s+$/i,
+    after: /^\s+(?:requirements|every \d+)\b/i,
+  },
+  'product requirements': [
+    { words: /^business requirements$/i, before: /\b(?:based on|due to|per|meets?|(?:customer|client|skill|qualifications),? and|changing)\s+$/i },
+    { words: /^(?:acceptance criteria|product (?:requirements|specs))$/i, unless: /\b(?:calipers?|micrometers?|tolerances|weld(?:ers?|ing)|forklifts?)\b/i },
+  ],
+  // What a line must make in a shift, and a reinsurer's share.
+  'quota attainment': [{ words: /^quotas?$/i, before: /\bproduction\s+$/i }, { words: /^quotas?$/i, after: /^\s+share\b/i }],
+  // A perk for staff who look after family, and a shop's discount at a spa.
+  caregiving: [{ unless: /\bpersonalized caregiving support\b/i }, { words: /^personal care services$/i, needs: /\b(?:patients?|residents?|home health|caregiv\w+|aides?|elderly|seniors?)\b/i }],
+  // The doors of a railcar, and a clinic in the morning.
+  'store opening and closing': [
+    { words: /^(?:open|clos)/i, after: /^\s+(?:\w+\s+){0,2}(?:doors?|gates?|valves?|hatch\w*|windows?|wounds?|meetings?|rooms?)\b/i },
+    { words: /^(?:open|clos)/i, unless: /\b(?:clinics?|clinical|exam rooms?|phlebotom\w+)\b/i },
+  ],
+  // What a person knows.
+  'knowledge base': { words: /^knowledge base$/i, before: /\b(?:expand\w*|demonstrates|strong|broad|level and|practice and|your|their|his\/her)\s+$/i, after: /^\s+(?:in|and (?:clinical|experience|skills?))\b/i, unless: /\b(?:nurses?|nursing)\b/i },
+  // The counter of a shop or a gym.
+  'help desk': [{ words: /^service desk$/i, before: /\bcustomer\s+$/i }, { words: /^service desk$/i, needs: /\b(?:IT|information technology|tickets?|ticketing|itil|itsm|servicenow|software|technical support|sla)\b/ }],
+  // What a church teaches.
+  teaching: { words: /^teachings$/i },
+  // Of a disease, a tumor, a medicine or a market.
+  surveillance: { words: /^surveillance$/i, needs: /\b(?:cctv|cameras?|video|security (?:officers?|guards?|systems?|operations?)|loss prevention|asset protection|patrols?|casinos?|reconnaissance|investigations?)\b/i, before: /\b(?:diseases?|health|medical|infection|post[- ]?market(?:ing)?|public health|clinical|market|trade|cancer|safety)\s+$/i },
   'performance testing': { words: /^stress/i, unless: /\b(?:cardiolog\w+|cardiac|cardiovascular|echocardio\w+|treadmill)\b/i },
 };
 
