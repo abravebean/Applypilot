@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib';
 /** A job's own page: facts, apply link, save / applied tracking, and every way it can fail to load. */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { a11y, base, changeJobs, launch, listReady, open, overflowsX } from './browser.ts';
 
 let browser: Browser;
@@ -138,6 +139,11 @@ describe('job page', () => {
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toContain('Remote, if you live in one of 4 states');
     expect(await page.locator('.facts').textContent()).toContain('you have to live in Colorado, Indiana, Michigan or Ohio.');
+    over = { ...over, states: Object.keys(STATE_NAMES).filter((s) => s !== 'CA' && s !== 'NY'), locations: ['Remote, not in California or New York'] };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.job-summary').textContent()).toContain('Remote, not in California or New York');
+    expect(await page.locator('.facts').textContent()).toContain('The posting says they don’t hire in California or New York.');
     await clean();
   });
   it('says what to check first, in the posting’s own terms, and never calls a job a scam', async () => {

@@ -143,11 +143,14 @@ function statesInPlace(place: string): string[] {
 /** The same few thousand strings come back on every job, so each is read once. */
 const STATES_IN = new Map<string, string[]>();
 
+/** "Remote, not in California", "United States (Excluding AL, CO, LA)": the states it isn't in. */
+const NOT_THERE = /\b(?:not in|excluding|except(?: for)?)\b[^)]*/gi;
+
 /** US states a location string names: "Austin, TX", "Texas", "San Francisco", "Remote - US" (none). */
 export function statesIn(location: string): string[] {
   let found = STATES_IN.get(location);
   if (!found) {
-    found = [...new Set(plain(location).split(/[;|]/).flatMap(statesInPlace))].sort();
+    found = [...new Set(plain(location.replace(NOT_THERE, ' ')).split(/[;|]/).flatMap(statesInPlace))].sort();
     STATES_IN.set(location, found);
   }
   return [...found];

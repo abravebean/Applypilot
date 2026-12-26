@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote, but not for you**: about 270 remote jobs say far down that they don't hire in California, New York, Alaska or other states. The list now says "Remote, not in California", and "Open to my state" and your match leave them out.
+- **Remote means remote**: 39 jobs marked remote have a line like "Location: Chicago, IL (Hybrid)" or "On-site, five days a week", and 52 marked on-site offer hybrid or remote. The posting's own line now counts.
 - **Refused is not sent**: when a site turns an application away as possible spam, the form runner said it was sent. It now says it wasn't, stops sending, never tries that one again and asks you to apply yourself.
 - **Visa questions answered right**: "Will you require us to file a petition for a visa?" got the Yes of "authorized to work". It now follows what you said about sponsorship, and "Are you a U.S. Person?" is left for you when it mentions sponsorship.
 - **Email and phone boxes**: a box for "phone number and email" gets both, and "employee email address" no longer gets your own.

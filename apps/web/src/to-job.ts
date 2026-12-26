@@ -8,7 +8,7 @@ import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
-import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, placesToLive, type LivesIn } from './live-in.ts';
+import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, openElsewhere, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn, townsOnLine } from './place-words.ts';
 import { postedDay } from '@applypilot/crawler/src/store.ts';
 import { withoutRate } from '@applypilot/crawler/src/title-ads.ts';
@@ -182,7 +182,7 @@ function homeInTitle({ title, locations }: Pick<IndexedJob, 'title' | 'locations
 }
 
 /** Where a remote job's own text says one has to live, or its title. Asked only of work that is remote. */
-const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? (mustLiveIn(posting.description) ?? homeInTitle(posting)) : null);
+const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? (mustLiveIn(posting.description) ?? homeInTitle(posting) ?? openElsewhere(posting.description)) : null);
 const namesState = (locations: readonly string[]): boolean => locations.some((l) => statesIn(l).length > 0);
 
 /** Where hands-on work a board calls remote is done: the towns it lists, or else the one its title ends with ("Certified Caregiver | Greater Orlando"). */
@@ -302,7 +302,9 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   // not when its board is next read.
   const title = withoutPastYear(tidyTitle(raw.title), day);
   const locations = placesShown(posting);
-  const only = livesIn(raw);
+  const stated = livesIn(raw);
+  // "Remote (Texas)" that is closed to Californians is a job in Texas, not in 50 states.
+  const only = stated?.byName && namesState(locations) ? null : stated;
   const named = only && !namesState(locations) ? 'us' : countryOf(locations);
   const country = (named === 'unknown' && (placesAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description) || offshoreStaff(raw))) || ((raw.workplace === 'remote' || named === 'unknown') && named !== 'intl' && !only && hiresOnlyAbroad(raw.description)) || (named === 'mixed' && officeOnly(raw)) || (raw.workplace === 'remote' && named !== 'intl' && !namesState(locations) && !only && mustLiveAbroad(raw.description)) || (named !== 'intl' && (inHolland(raw.locations) || (!namesState(locations) && foreignLetters(raw)) || germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.
