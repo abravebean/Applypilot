@@ -105,7 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- A resume that says "LinkedIn | Portfolio" lost both addresses, and the resume made here had none to click: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#PR)
+- A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#430)
 - "Assistant Cafe Manager" stood under office work: one word decided for the whole title. Read random rows of every group, the leftovers first, then every row a fix moved. (#429)
 - "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)
 - Fill left "Are you local to Denver?" empty though setup knew the city and the ones they commute to. For each question left empty, ask whether setup already holds the answer. (#423)
