@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Night and weekend jobs', text: 'About 370 more security jobs now show that they are at night or on weekends.', link: '?q=security+officer' },
       { title: 'Two offers?', text: 'My jobs puts them side by side: pay for the year, less insurance and getting to work.', link: 'saved/' },
       { title: 'What pay do you want?', text: 'Your apply kit has a sentence to copy, from the posting’s own pay or what similar jobs list.' },
       { title: 'Two more notes', text: 'After an interview, My jobs can also ask someone to be your reference, or politely step out.', link: 'saved/' },
