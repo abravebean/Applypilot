@@ -394,9 +394,25 @@ interface Batch {
   lines: Array<Line | null>;
 }
 
+/** Out of a batch of 1,000. */
+const MOST_ODD = 10;
+/** A posting our rules stumble over is listed by its title and employer alone: one odd posting must not keep the whole site from going up. */
+function readOne(raw: IndexedJob, day: string, stumbled: string[]): { job: Job; places: string[] } {
+  try {
+    return { job: toJob(raw, day), places: placesShown(raw) };
+  } catch (e) {
+    // Many at once is a fault of ours, not an odd posting: better yesterday's site than one with its facts gone.
+    if (stumbled.push(raw.id) > MOST_ODD) throw e;
+    console.log(`::warning::${raw.id} could not be read (${raw.board}): ${e instanceof Error ? e.message : String(e)}`);
+    const bare = { ...raw, locations: [], description: '' };
+    return { job: toJob(bare, day), places: placesShown(bare) };
+  }
+}
+
 /** Runs in a worker. `before` holds what an earlier build read from these postings; without it nothing is kept for the next. */
 export function readBatch(raws: IndexedJob[], day: string, before?: Array<Line | undefined>): Batch {
   const batch: Batch = { jobs: [], places: [], lines: [] };
+  const stumbled: string[] = [];
   raws.forEach((posting, i) => {
     const raw = asRead(posting);
     const hash = before && createHash('sha1').update(JSON.stringify(raw)).digest('base64');
@@ -409,8 +425,7 @@ export function readBatch(raws: IndexedJob[], day: string, before?: Array<Line |
       batch.lines.push(null);
       return;
     }
-    const job = toJob(raw, day);
-    const places = placesShown(raw);
+    const { job, places } = readOne(raw, day, stumbled);
     batch.jobs.push(job);
     batch.places.push(places);
     if (hash) batch.lines.push([hash, JSON.stringify({ job, places })]);
