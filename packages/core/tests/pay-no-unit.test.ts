@@ -22,6 +22,21 @@ describe('hourly pay written without "per hour"', () => {
     ['Compensation range is $80 - $100 Per hr', '80-100/hour'],
     ['Pay rate: $17.00-$18.00/per hour', '17-18/hour'],
     ['Pay Range: $36 - $39.60 (hourly)', '36-39.6/hour'],
+    // The word "starts" and a label of the employer's own.
+    ['Weekends and holidays\nPay Starts At: $15.60', '15.6-15.6/hour'],
+    ['Required Equivalency\nStarting At: $21.34\nSalaries are determined by', '21.34-21.34/hour'],
+    ['Pay rate begins at $21.26 and tops out at $25.82', '21.26-25.82/hour'],
+    ['Pay Transparency: $26.52', '26.52-26.52/hour'],
+    ['Comp range is $19-$29 based on experience', '19-29/hour'],
+    ['The expected base pay range for this on-site position is $21.75. This range represents', '21.75-21.75/hour'],
+    ['The current starting hourly rate for this position is $34.84 per the Unit 6 contract.', '34.84-34.84/hour'],
+    ['The base pay range for this role is $24 Min - $35 Max per hour.', '24-35/hour'],
+    ['The salary range for this position ___$17.38____ - ___$27.63____.', '17.38-27.63/hour'],
+    // Salaries with a space, a dot or a slip where the comma goes.
+    ['Required Equivalency\nStarting At: $53,610.04\nSalaries are determined by', '53610.04-53610.04/year'],
+    ['Compensation $40 000 - $45 000 base salary', '40000-45000/year'],
+    ['The base salary compensation range being offered for this role is $60,000.00 - $75, 000.00 USD annually.', '60000-75000/year'],
+    ['Full-Time Salary Range: $174.000 to $225.000', '174000-225000/year'],
     // An amount with its unit always wins over one without.
     ['Pay Range $20—$24 USD. Salary: $50,000 - $60,000 per year', '50000-60000/year'],
   ])('%s → %s', (text, want) => expect(pay(text)).toBe(want));
@@ -30,7 +45,7 @@ describe('hourly pay written without "per hour"', () => {
     'Salary range: $55 - $65', // thousands or hours: can't be known
     'Base salary range: $175-$230',
     'All In range of $150-$190 which includes base salary',
-    'Compensation $40 000 - $45 000 base salary',
+    'The starting rate for this position begins at $84.610.03 annually', // a slip nobody can put right
     'Annual Salary: $1—$2 USD',
     'Pay: $40 per visit',
     'Pay range: $40-$45 per member visit',

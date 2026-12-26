@@ -74,3 +74,14 @@ it('a yearly amount said only in the title', () => {
   expect(yearlyInTitle('Regional Driver – $97K Avg Pay')).toEqual(year(97_000));
   for (const no of ['Driver – Up to $89K Annual', 'Sales Consultant | $75K+ Potential', 'Driver – $100K+ Annual Potential', 'RN - $10K Sign-On Bonus', 'Account Executive (Accounts $50 million)', 'Annual Target $105K']) expect(yearlyInTitle(no)).toBeNull();
 });
+
+it('the unit said before the amount', () => {
+  for (const [text, pay] of [
+    ['Hiring Range (Monthly Pay): $7,599 – $8,750', '7599-8750/month'],
+    ['Monthly salary range: $5,000.00 - $6,500.00', '5000-6500/month'],
+    ['Weekly pay: $1,100 - $1,300', '1100-1300/week'],
+    ['Average weekly pay is $1,400', '1400-1400/week'],
+  ] as const) expect(say(text), text).toBe(pay);
+  // By the hour, by the year, a bonus, or no believable week.
+  for (const text of ['Weekly pay: $25 - $30/hr', 'Monthly salary: $5,000/year', 'Weekly pay, $1,000 sign-on bonus', 'Weekly pay: $1,000 sign-on bonus', 'Weekly pay: $500 referral bonus', 'Weekly pay: $18 - $22', 'Bi-weekly Salary $1,538.46', 'Semi-monthly pay: $2,000']) expect(say(text), text).toBeNull();
+});

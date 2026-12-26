@@ -37,7 +37,7 @@ const YEARLY_WORDS = /^\s*\+?\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|ann
 /** "Hourly range: $30.00-$35.00": the unit comes first. */
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
 /** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". "$90,000 - $160,000 + Per Diem" adds one. */
-const OTHER_UNIT = /^(?!\s*\+\s+per diem)\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
+const OTHER_UNIT = /^(?!\s*\+\s+per diem)\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:the|hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
 /** "Daily rate: $110.40 - $133.84", "Weekly pay: $900": the other unit comes first. "Weekly pay: $22 - $25" says when, not how much. */
 const OTHER_BEFORE = /\b(?:daily|per diem|(?:bi-?)?weekly|monthly)\s+(?:(?:base|starting|pay)\s+)?(?:rate|pay|wages?|salary)(?:\s+(?:of pay|range))?\s*(?:is|of|from|:|-|–|—)*\s*$/i;
 const byOther = (before: string, values: readonly number[]): boolean => OTHER_BEFORE.test(before) && values.every((v) => v >= 60 && v < ANNUAL.lo);
@@ -88,12 +88,12 @@ const BARE_RANGE = /\b((?:salary|pay|compensation)(?:\s+(?:description|range))?\
  * hourly pay somewhere, or it is Greenhouse's own pay field ("$47—$60 USD"), which holds full amounts. A unit it does name ("$40 per visit") is never read as an hour.
  */
 const NO_UNIT = { lo: 10, whole: 45, cents: 90, exact: 150 };
-const PAY_NAMED = String.raw`\b(?:pay|salary|compensation|wages?|(?:base|hourly|starting|pay)\s+(?:rate|range))\b`;
+const PAY_NAMED = String.raw`\b(?:pay|comp range|salary|compensation|wages?|(?:base|hourly|starting|pay)\s+(?:rate|range))\b`;
 const RANGE_LABEL = new RegExp(String.raw`${PAY_NAMED}[^.$]{0,45}$`, 'i');
-const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|description|starting|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-](?:\s*start(?:s|ing)?(?:\s+(?:at|from))?)?)?\s*$`, 'i');
+const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|description|transparency|starting|for this (?:[\w-]+ )?(?:role|position|job)|across the U\.?S\.?))*\s*(?:is|of|at|:?\s*(?:starts|begins|starting|beginning) at:?|[:–-](?:\s*start(?:s|ing)?(?:\s+(?:at|from))?)?)?\s*$`, 'i');
 const SAYS_HOURLY = /\b(?:hourly|per hour|an hour|non-?exempt)\b/i;
 const GREENHOUSE_FIELD = /^\$\d+(?:\.\d+)?—\$\d+(?:\.\d+)?$/;
-const NOT_AN_HOUR = /^\s?\d{3}\b|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket|(?:half|full)[- ]day)|^[^.$\d]{0,25}(?:\b(?:per|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
+const NOT_AN_HOUR = /^\s?\d{3}\b|^\.?\d|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket|(?:half|full)[- ]day)|^[^.$\d]{0,25}(?:\b(?:per(?! the\b)|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
 const NOT_WAGES = /\b(?:(?:patients?|members?|customers?|clients?|you(?:['’]ll)?) pay|per|run rate|lunch|meal|diem|mileage|differential|premium|co-?pay|fee|discount|tips?|additional|extra|save)\b[^.$]{0,45}$/i;
 
 function hourlyWithoutUnit(before: string, said: string, after: string, a: number, b: number, single: boolean, text: string): boolean {
@@ -190,7 +190,8 @@ const listDash = (text: string): string =>
 function readPay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   // "Pay Range: $65,000 - $120,000" with "HR Division: Sales" on the next line: human resources, not hours.
-  const t = listDash(text).replace(/\u2011/g, '-').replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
+  // Nashville's schools: "Starting At: $53,610.04", a line of its own.
+  const t = listDash(text).replace(/^([^\p{L}\n$]{0,4})starting at\s*:\s*(?=\$\s?\d[\d,.]*\s*$)/gimu, '$1Starting pay: starting at ').replace(/\u2011/g, '-').replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
     // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
     // "Pay Range: $32.93 $60.00".
@@ -212,11 +213,14 @@ function readPay(text: string): Pay | null {
     .replace(/(\d\s?k?)\s?\/\s?USD\s?\/\s?salar(?:y|ied)\b/gi, '$1 per year')
     .replace(SAID_OF_END, '$1 ')
     // "$80,000 ~ $98,000", "$115,000 through $136,000", "starting at $19.00 and pays up to $22.50".
-    .replace(/(\$\s?\d[\d,.]*\d\s?k?(?:\s+per\s+hour)?)\s*(?:~|\bthrough\b|and pays up to)\s*(?=\$\s?\d)/gi, '$1 - ')
+    .replace(/(\$\s?\d[\d,.]*\d\s?k?(?:\s+per\s+hour)?)\s*(?:~|\bthrough\b|and (?:pays up to|tops out at))\s*(?=\$\s?\d)/gi, '$1 - ')
     // "$71, 106–$78,488", "$121, 000 - $150, 000", "$98.000 – $140,000": one slip of the finger in a salary.
     .replace(/(\$\s?\d{2,3}), (\d{3})(?=\s*(?:-|–|—|to\b)\s*\$?\s?\d{2,3}, ?\d{3}\b)/g, '$1,$2')
-    .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}), (\d{3})\b/g, '$1,$2')
-    .replace(/(\$\s?\d{2,3})\.000(?=\s*(?:-|–|—|to)\s*\$?\s?\d{2,3},\d{3}\b)/g, '$1,000')
+    .replace(/(\$\s?\d{2,3},\d{3}(?:\.\d\d)?\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}), (\d{3})\b/g, '$1,$2')
+    // "between $144 000 and $240 000"; form lines left around the amount: "___$17.38____ - ___$27.63____".
+    .replace(/(\$\d{2,3}) (?=000\b)/g, '$1,')
+    .replace(/_{2,}(?=\s*(?:[-–—]|\$|to\b))|(?<=\d)_{2,}/g, ' ')
+    .replace(/(\$\s?\d{2,3})\.000(?=\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}(?:,\d{3}|\.000)\b)/g, '$1,000')
     .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3})\.000\b/g, '$1,000')
     // Truck drivers' "Average Annualized= $73, 056, Top Annualized= $103,607": the average, not the best year.
     .replace(/\b(?:average|avg\.?) annualized ?[=:] ?(\$\d{2,3}), ?(\d{3})\b(?!,\d)(?:,? ?top annualized ?[=:] ?\$\d{2,3}, ?\d{3}\b)?/gi, 'Average pay: $1,$2 per year')
@@ -248,6 +252,8 @@ function readPay(text: string): Pay | null {
     // "$604,136.00 Minimum- $944,258.00".
     // "$53,395 Min to $80,093 Max per year"
     .replace(/(\$\s?\d[\d,.]*\d(?:\s?\/\s?(?:hr|hour|yr|year))?)\s+min(?:imum)?\.?\s*(?=(?:[-–—]|to\b)\s*\$)/gi, '$1 ')
+    // "$24 Min - $35 Max per hour"
+    .replace(/(\$\s?\d[\d,.]*\d)\s+max(?:imum)?\.?(?=\s*(?:\/|per|an?)\s*(?:hr|hour|yr|year)\b)/gi, '$1')
     // "$62,500 Minimum pay rate, $75,000 Maximum pay rate".
     .replace(/(\$\s?\d[\d,.]*\d)\s+min(?:imum)?\s+(?:pay|salary)(?:\s+rate)?\s*[,;–—-]?\s*(?=\$\s?\d[\d,.]*\d\s+max)/gi, 'Salary: $1 - ')
     .replace(NAMED_ENDS, 'Salary: $1 - ')
@@ -344,7 +350,7 @@ function payInThousands(text: string): Pay | null {
 /** "Earn up to $100 per hour", "as much as $80k": the most it can be. */
 const CEILING = /\b(?:up\s+to(?:\s+(?:about|around|approximately))?|as\s+(?:much|high)\s+as|max(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?)\s*:?\s*$/i;
 /** "Starting at $22", "minimum salary: $28,480", "$20+ per hour", "$60,000 and up": the least. */
-const FLOOR = /\b(?:start(?:s|ing)?(?:\s+(?:base|hourly|annual|pay|wage|salary|rate))*(?:\s+for\s+this\s+(?:role|position|job))?(?:\s+(?:is|at|from|of))*|(?:pay|salary|wages?|compensation|rates?)\s*:?\s+from|min(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?|at\s+least|no\s+less\s+than)\s*:?\s*$/i;
+const FLOOR = /\b(?:(?:start|begin)(?:s|ing)?(?:\s+(?:base|hourly|annual|pay|wage|salary|rate))*(?:\s+for\s+this\s+(?:role|position|job))?(?:\s+(?:is|at|from|of))*|(?:pay|salary|wages?|compensation|rates?)\s*:?\s+from|min(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?|at\s+least|no\s+less\s+than)\s*:?\s*$/i;
 /** A plus right on the amount. "$16/hour + weekly bonuses" adds something else. */
 const FLOOR_AFTER = /^\+|^\s*(?:\/\s?|per\s+|an?\s+)(?:hr|hour|yr|year)\+|^\s*(?:(?:\/|per|an?)\s*(?:hr|hour|yr|year)\s*)?(?:and\s+up|or\s+more|minimum)\b/i;
 
