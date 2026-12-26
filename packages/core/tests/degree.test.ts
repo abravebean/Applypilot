@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findBlockers, requiredDegree } from '../src/ranking/blockers.ts';
+import { findBlockers, requiredDegree, takesExperience } from '../src/ranking/blockers.ts';
 import { classifyLines } from '../src/ranking/sections.ts';
 
 const level = (t: string) => requiredDegree(classifyLines(t));
@@ -47,5 +47,34 @@ describe('requiredDegree', () => {
     'Experience shown by professional work, student projects, or a combination of both.',
   ])('still asks for one: %s', (line) => {
     expect(level(`Requirements:\n- Bachelor's degree in Engineering.\n- Writes clear reports.\n- ${line}`)).toBe(2);
+  });
+});
+
+describe('takesExperience: a degree is named, and work experience will do instead', () => {
+  const takes = (...asked: string[]) => takesExperience(classifyLines(['Requirements:', ...asked.map((x) => `- ${x}`)].join('\n')));
+  it.each([
+    "Bachelor's degree in Finance or a related field, or equivalent work experience.",
+    'BS in Computer Science (or equivalent practical experience)',
+    "Bachelor's degree in computer science or computer engineering; or equivalent experience",
+    "Bachelor's degree in Chemistry, or an equivalent mix of education and work experience.",
+    'Technical degree or related work experience',
+    "Bachelor's degree, or 9 years of equivalent experience",
+    "Bachelor's degree plus 9 years of experience, or 13 years of experience in lieu of a degree.",
+  ])('yes: %s', (line) => expect(takes(line)).toBe(true));
+  it('yes, when another line says so', () => {
+    expect(takes("Bachelor's degree in Nursing.", 'Keeps records.', 'Relevant work experience may be considered in lieu of formal education')).toBe(true);
+  });
+  it.each([
+    "Bachelor's degree in Finance.",
+    "Bachelor's degree or equivalent",
+    "Bachelor's degree or foreign equivalent degree and two years of experience",
+    "Bachelor's degree in Finance or a related field and 5 years of work experience",
+    "Bachelor's degree with 2 or 3 years of related experience",
+    "Bachelor's degree in Finance or related experience preferred",
+    '5 years of sales or related experience',
+    'No degree required. Forklift or related experience helps.',
+  ])('no: %s', (line) => expect(takes(line)).toBe(false));
+  it('no, when a lower degree is a must all the same', () => {
+    expect(takes("Bachelor's degree required.", "Master's degree or equivalent experience")).toBe(false);
   });
 });

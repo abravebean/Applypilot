@@ -99,6 +99,7 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   const offers = (
     [
       ['weekendsoff', WEEKENDS_OFF],
+      ['experience', / (?:with )?(?:work )?experience (?:instead|in place|in lieu) of (?:an? |the )?(?:college )?degree(?= )/i],
       ['health', / (?:with |offering )?(?:health|medical)(?: insurance| benefits)(?= (?:$|jobs? |and |in |near ))/i],
       ['retirement', / (?:with )?(?:a )?(?:401 ?\(?k\)?|pension)(?: match(?:ing)?| plan)?(?= (?:$|jobs? |and |in |near ))/i],
       ['record', / (?:(?:felons?|felony|background|record)[- ]friendly|(?:(?:that |who )?(?:hire |hiring |for )?(?:ex[- ])?felons?)|(?:second|fair)[- ]chance(?: employers?| hiring)?|with (?:a )?(?:criminal )?(?:record|felony))(?= )/i],

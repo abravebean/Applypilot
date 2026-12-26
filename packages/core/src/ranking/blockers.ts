@@ -265,3 +265,20 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
   }
   return best !== null && (least < best || experienceStandsIn(lines)) ? null : best;
 }
+
+/** "Bachelor's degree in Finance or equivalent work experience": the choice in the degree's own sentence. "Or equivalent" alone may mean another degree. */
+const DEGREE_OR_WORK =
+  /\b(?:bachelor(?:['’]?s)?|degree|bs|ba|b\.s\.|b\.a\.|associate(?:['’]?s)?)(?![a-z])[^.;]*?(?:(?<!\d ?\+? ?)\bor|\/|\band ?\/ ?or)\)? ?\(?(?:an? |the |at least |a minimum of )?(?:\d+\+? years?['’]? (?:of )?)?(?:(?:equivalent|equal|comparable|relevant|related|similar|commensurate|practical|professional|work|industry|job|hands-on|real-world|technical|development|full-time|on-the-job|years? of|(?:combination|mix) of|education|training|and|or|\/|,|amount of|level of|in)\)? ?)*(?:equivalent|comparable|relevant|related|work|practical|professional|industry|hands-on|real-world|job|technical|development|years of|education and) experience\b/i;
+/** Read last in such a sentence: "or related experience preferred", "plus related experience" ask for more, not less. */
+const MORE_THAN_A_CHOICE = /\bexperience (?:is )?(?:preferred|a plus|desired)\b/i;
+
+/**
+ * The posting names a degree and says in its own words that work experience will do instead. False when it firmly
+ * asks for a degree all the same, and when it only wishes for one.
+ */
+export function takesExperience(lines: DescriptionLine[]): boolean {
+  const said = lines.filter((l) => l.context !== 'ignore' && !(l.context === 'preferred' && !l.ownPlus) && DEGREE.test(l.text));
+  if (!said.length || requiredDegree(lines) !== null) return false;
+  const inOneSentence = said.some((l) => sentences(l.text.replace(/;(?=\s*\(?or\b)/gi, ',')).some((s) => DEGREE_OR_WORK.test(s) && !PREFERRED.test(s) && !MORE_THAN_A_CHOICE.test(s) && !NOT_A_DEGREE.test(s) && !NOT_A_WAY_IN.test(s) && !APPLICANT_STUDIES.test(s)));
+  return inOneSentence || (said.some((l) => !PREFERRED.test(l.text)) && experienceStandsIn(lines));
+}

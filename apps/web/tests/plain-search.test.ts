@@ -69,6 +69,7 @@ it('what someone does not want is never what they get', () => {
     ['nurse no nights or weekends', { q: 'nurse', offers: ['weekendsoff'] }],
     ['receptionist Monday to Friday', { q: 'receptionist', offers: ['weekendsoff'] }],
     ['m-f warehouse', { q: 'warehouse', offers: ['weekendsoff'] }],
+    ['project manager experience instead of a degree', { q: 'project manager', offers: ['experience'] }],
     ['weekday jobs', { q: '', offers: ['weekendsoff'] }],
     ['trabajo sin fines de semana', { q: '', offers: ['weekendsoff'] }],
     ['not remote accountant', { q: 'accountant', workplaces: ['hybrid', 'onsite'] }],

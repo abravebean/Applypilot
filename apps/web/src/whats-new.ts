@@ -8,6 +8,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     day: '2026-12-26',
     things: [
       { title: 'After an interview', text: 'No word for 10 days? My jobs reminds you once, with a short note ready to copy.', link: 'saved/' },
+      { title: 'Experience instead of a degree', text: 'A new filter shows jobs that name a degree but say work experience will do. Their pages say so too.', link: '?offers=experience' },
       { title: 'More jobs without a degree', text: 'When a posting accepts years of experience instead of a degree, the Degree filter no longer hides it.', link: '?degree=none' },
       { title: 'Apply by email', text: 'When a posting says “send your resume to” an address, its page now starts that email for you.' },
       { title: 'Simpler filters', text: 'Search first, then narrow: every filter is now a button in one row under the search box.', link: '?workplace=remote' },

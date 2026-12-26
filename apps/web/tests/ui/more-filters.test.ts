@@ -25,6 +25,7 @@ describe('more filters', () => {
       ['offers', 'retirement', 'offers=retirement', /Warehouse Associate/],
       ['offers', 'record', 'offers=record', /Warehouse Associate/],
       ['offers', 'weekendsoff', 'offers=weekendsoff', /Warehouse Associate/],
+      ['offers', 'experience', 'offers=experience', /Director of Finance/],
       ['short', '1', 'short=1', /About [1-5] min to apply/],
     ];
     for (const [name, value, link, title] of cases) {
@@ -39,6 +40,15 @@ describe('more filters', () => {
       expect(await listReady(page)).toBe(total);
       expect(await box.isChecked()).toBe(false);
     }
+    await clean();
+  });
+
+  it('a job that takes experience instead of a degree says so on its own page', async () => {
+    const { page, clean } = await open(browser, '/?offers=experience');
+    await listReady(page);
+    await page.goto(await page.locator('#rows .row-link').first().evaluate((a) => (a as HTMLAnchorElement).href));
+    await page.locator('.facts > div').first().waitFor();
+    expect(await page.locator('.facts').textContent()).toContain('DegreeExperience will do instead');
     await clean();
   });
 

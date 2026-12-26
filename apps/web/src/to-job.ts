@@ -27,7 +27,9 @@ import { willTrain } from '@applypilot/core/discovery/will-train.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
 import { experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '@applypilot/core/discovery/normalize.ts';
 import { isTemporary, workTypeOf } from '@applypilot/core/discovery/job-type.ts';
+import { takesExperience } from '@applypilot/core/ranking/blockers.ts';
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
+import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, soundsAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
 import { fieldBySeries } from './federal.ts';
@@ -367,7 +369,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (shifts.night ? FLAG.nights : 0) |
     (shifts.weekend ? FLAG.weekends : 0) |
     (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
-  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (!shifts.weekend && weekendsOff(raw.title, raw.description) ? OFFER.weekendsoff : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
+  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (!shifts.weekend && weekendsOff(raw.title, raw.description) ? OFFER.weekendsoff : 0) | (/\bexperience\b/i.test(raw.description) && /\b(?:degree|bachelor|associate|BS|BA)/i.test(raw.description) && takesExperience(classifyLines(raw.description)) ? OFFER.experience : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.
