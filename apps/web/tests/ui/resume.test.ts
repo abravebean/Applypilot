@@ -126,10 +126,10 @@ State University, B.S. Biology
     await addResume(page);
     await page.goto(`${base()}/?sort=rel`);
     await listReady(page);
-    await expect.poll(() => page.locator('#count').textContent()).toContain('ranked for your resume');
+    await expect.poll(() => page.locator('.row-link .match').count()).toBeGreaterThan(0);
     expect(await page.locator('.row-link .title').first().textContent()).toMatch(/Nurse/);
     expect(await page.locator('.row-link .match').count()).toBeGreaterThan(0);
-    expect(await page.locator('.promo strong').textContent()).toBe('Ranked for your resume');
+    expect(await page.locator('#mine h3').textContent()).toContain('Ranked for your resume');
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.match-box');
     const fit = await page.locator('#fit-h').textContent();
@@ -157,7 +157,6 @@ State University, B.S. Biology
     await addResume(page); // lands on ?sort=match
     await listReady(page);
     expect(await page.locator('#sort').inputValue()).toBe('match');
-    await expect.poll(() => page.locator('#count').textContent()).toContain('best matches for your resume first');
     const scores = (await page.locator('.row-link .match').allTextContents()).map((t) => Number(t.replace(/\D/g, '')));
     expect(scores.length).toBeGreaterThan(1);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));

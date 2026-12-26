@@ -11,7 +11,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'Experience instead of a degree', text: 'A new filter shows jobs that name a degree but say work experience will do. Their pages say so too.', link: '?offers=experience' },
       { title: 'More jobs without a degree', text: 'When a posting accepts years of experience instead of a degree, the Degree filter no longer hides it.', link: '?degree=none' },
       { title: 'Apply by email', text: 'When a posting says “send your resume to” an address, its page now starts that email for you.' },
-      { title: 'Simpler filters', text: 'Search first, then narrow: every filter is now a button in one row under the search box.', link: '?workplace=remote' },
+      { title: 'Simpler filters', text: 'Search first, then narrow with five buttons. Saved searches, best jobs and hidden jobs are under “For you”.', link: '?workplace=remote' },
       { title: 'Jobs start higher up', text: 'When you come back, the top of the jobs page takes about half the room, so you see jobs sooner.' },
       { title: 'Fill knows more questions', text: 'Fill now answers “Do you have a high school diploma or equivalent?”, “What date can you start?” and more.', link: 'extension/' },
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },

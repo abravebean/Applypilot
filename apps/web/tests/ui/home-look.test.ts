@@ -108,7 +108,7 @@ describe('Start here', () => {
     expect(await shown(page, '.taps')).toBe(true);
     await addResume(page);
     expect(await shown(page, '.path')).toBe(false);
-    expect(await page.locator('.promo').textContent()).toContain('Ranked for your resume');
+    expect(await page.locator('#mine').textContent()).toContain('Ranked for your resume');
     await clean();
   });
 });

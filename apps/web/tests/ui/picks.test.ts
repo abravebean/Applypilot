@@ -10,6 +10,12 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 const plain = { openFilters: false };
+/** Opens "For you", which a first visit gets with its first search. */
+async function forYou(page: Page) {
+  const menu = page.locator('[data-group=you]');
+  if (!(await menu.isVisible())) await page.click('.search button[type=submit]');
+  if ((await menu.getAttribute('open')) === null) await menu.locator('> summary').click();
+}
 const picks = (page: Page) => page.locator('dialog#picks');
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
 const saved = async (page: Page) => Object.keys((await stored(page, 'ap.tracked.v1')) ?? {});
@@ -17,6 +23,7 @@ const hidden = async (page: Page): Promise<string[]> => (await stored(page, 'ap.
 const cardId = (page: Page) => page.locator('.p-card').getAttribute('data-id');
 const fiveIds = (page: Page) => page.locator('.p-list > li').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset['id']));
 async function openMode(page: Page, mode: 'five' | 'swipe') {
+  await forYou(page);
   await page.click(`[data-pick=${mode}]`);
   await page.waitForSelector(mode === 'five' ? '.p-list' : '.p-card', { state: 'attached' });
 }
@@ -80,6 +87,7 @@ describe('my 5 best jobs today', () => {
   it('asks what they want first when it can’t know, and goes on once they answered', async () => {
     const { page, clean } = await open(browser, '/', 'phone', plain);
     await listReady(page);
+    await forYou(page);
     await page.click('[data-pick=five]');
     await page.waitForSelector('#picks [data-guide]');
     expect(await picks(page).innerText()).toContain('What kind of job do you want?');
@@ -91,6 +99,7 @@ describe('my 5 best jobs today', () => {
     await page.keyboard.press('Escape');
     await expect.poll(() => page.locator('dialog[open]').count()).toBe(0);
     // Answering them goes on to the five.
+    await forYou(page);
     await page.click('[data-pick=five]');
     await page.click('[data-guide]');
     await page.locator('#guide [data-job="Nurse"]').click();
@@ -139,6 +148,7 @@ describe('swipe yes or no', () => {
   it('works by keyboard alone; Alt+arrow and a held key answer nothing', async () => {
     const { page, clean } = await open(browser, '/?q=nurse', 'desktop', plain);
     await listReady(page);
+    await forYou(page);
     await page.locator('[data-pick=swipe]').focus();
     await page.keyboard.press('Enter');
     await page.waitForSelector('.p-card');
@@ -156,7 +166,7 @@ describe('swipe yes or no', () => {
     expect(await cardId(page)).toBe(a);
     await page.keyboard.press('Escape');
     await expect.poll(() => picks(page).isVisible()).toBe(false);
-    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset['pick'])).toBe('swipe');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.parentElement?.dataset['group'])).toBe('you');
     await clean();
   });
 

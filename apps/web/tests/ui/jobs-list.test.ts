@@ -25,11 +25,11 @@ async function searchNurse(page: Page): Promise<number> {
 }
 
 describe('jobs list', () => {
-  it('filters: Workplace, Date posted and Experience first, in smaller text than the job titles', async () => {
+  it('filters: where, pay, job type and date first, in smaller text than the job titles', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);
     const legends = (await page.locator('#filters legend').allTextContents()).map((t) => t.trim().split(/\s/)[0]);
-    expect(legends.slice(0, 8)).toEqual(['Workplace', 'Date', 'Experience', 'Job', 'Pay', 'City', 'State', 'Category']);
+    expect(legends.slice(0, 7)).toEqual(['Where', 'Workplace', 'City', 'State', 'Pay', 'Job', 'Date']);
     const px = (sel: string) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(await px('#filters .opt')).toBeLessThan(await px('.row-link .title'));
     await clean();
@@ -99,7 +99,7 @@ describe('jobs list', () => {
     ];
     for (const [name, value, ok] of cases) {
       const box = page.locator(`input[name="${name}"][value="${value}"]`);
-      const group = page.locator(`details.fgroup:has(input[name="${name}"])`);
+      const group = page.locator(`details.fgroup:has(input[name="${name}"])`).last();
       if (!(await group.getAttribute('open') !== null)) await group.locator('summary').click();
       // Long groups show their top 5; the rest are one "Show all" away.
       if (!(await box.isVisible())) await group.locator('.more-btn').click();
