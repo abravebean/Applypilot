@@ -1,5 +1,6 @@
 import { addressAnswer as addressInOtherWords, namedParts } from './address.ts';
 import { noClearanceAnswer } from './clearance.ts';
+import { COMES_IN, livesNear } from './lives-near.ts';
 import { partAnswer, type SplitPart } from './split-boxes.ts';
 import { usStatusAnswer, type UsStatus } from './us-status.ts';
 import type { BotConfig } from '../config/types.ts';
@@ -1010,6 +1011,14 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   const at = ctx.config.profile?.current_location;
   const parts = at ? namedParts(field, at) : null;
   if (parts) return parts;
+  // Their own city, or one they said they could commute to: a fact setup holds.
+  const nearby = ctx.config.targets?.locations?.metro?.cities ?? [];
+  if (at && livesNear(label, { city: at.city, state: at.state, nearby }, ctx.places) === 'yes') {
+    const accepts = answersOf(ctx.config).work_arrangement?.accepts ?? [];
+    const daily = /\b(5|five) days|every ?day|(fully|100%|full[- ]time) (on-?site|in[- ]office|in[- ]person)/i.test(label);
+    if (!COMES_IN.test(label) || accepts.includes('onsite') || (accepts.includes('hybrid') && !daily)) return yesNo(field, true, 'lives_near');
+    return field.required ? { kind: 'unknown', reason: 'asks you to come in, and setup does not say you would', key: 'lives_near' } : { kind: 'skip', reason: 'asks you to come in', key: 'lives_near' };
+  }
   const rule = RULES.find((r) => r.test.test(label));
   if (!rule) {
     const address = at ? addressInOtherWords(field, at) : null;
