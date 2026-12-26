@@ -104,7 +104,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- "Clearance: Secret or higher" under a list of wishes said no deal-breakers, and "a clearance may bring extra work" was one. Read each rule beside the other product's on the same postings. (#414)
+- "Functional, API and performance testing" named only the last, and "Clearance: Secret" under wishes was no deal-breaker; the private bot read both right. Compare both products' readers. (#417)
 - Guards in Syracuse stood in DC: the site learns towns from an employer's other jobs, and learned "Federal Services Division" as one. Check what may be learned. (#413)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
 - 85 school jobs showed the pay of people who already work there: it was the first range in the text. Read who a number is for, not only that it is one. (#402)

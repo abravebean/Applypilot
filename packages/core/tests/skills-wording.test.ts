@@ -140,3 +140,41 @@ describe('a posting is read as a whole', () => {
     expect(found('Agile, Android, Epic')).toEqual(['agile', 'android', 'epic']);
   });
 });
+
+/** From 1,182 real testing postings (2026-12-26): half of them name their kinds of testing in a list that says "testing" once. */
+describe('kinds of testing in a list', () => {
+  it.each([
+    ['one "testing" for all of them', 'Perform functional, regression, performance, security, and API testing.', ['api testing', 'functional testing', 'performance testing', 'regression testing', 'security testing']],
+    ['two kinds', 'Manual and functional testing of web pages', ['functional testing', 'manual testing']],
+    ['slashes', 'Experience with load/performance testing tools', ['performance testing']],
+    ['manual and automated', 'Write manual and automated tests', ['manual testing', 'test automation']],
+    ['what is automated', 'Build automated UI tests and automate regression tests', ['regression testing', 'test automation']],
+    ['the job itself', 'QA automation for a payments product', ['test automation']],
+    ['bugs written down', 'Document and report bugs clearly', ['defect tracking']],
+    ['bug tracking', 'Familiar with bug-tracking tools', ['defect tracking']],
+    ['defects in software', 'Identify and track software defects', ['defect tracking']],
+    ['CI pipelines', 'Keep our CI pipelines green', ['ci/cd']],
+    ['APIs under test', 'Test backend APIs every week', ['api testing']],
+    ['sprint work', 'Join sprint planning', ['agile']],
+  ])('%s', (_what, text, expected) => {
+    expect(found(text)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it.each([
+    ['colleagues who test', 'Work with functional teams who enjoy testing', 'functional testing'],
+    ['the opposite', 'Non-functional testing', 'functional testing'],
+    ['a new hire’s drug test', 'Pass a security background and drug test. Security, drug testing', 'security testing'],
+    ['muscles', 'Manual muscle testing and gait training', 'manual testing'],
+  ])('not %s', (_what, text, skill) => {
+    expect(found(text)).not.toContain(skill);
+  });
+
+  it('a truck’s defects are not software bugs, and a medicine’s ingredient is no web service', () => {
+    const truck = 'Inspect the truck before each trip and report defects.\nClean driving record. CDL class A.';
+    expect([...findSkills('Inspect the truck before each trip and report defects.', [], truck)]).not.toContain('defect tracking');
+    const lab = 'Testing of APIs and finished tablets.\nGMP pharmaceutical laboratory.';
+    expect([...findSkills('Testing of APIs and finished tablets.', [], lab)]).not.toContain('api testing');
+    const qa = 'Report defects.\nWork with developers and write test cases.';
+    expect([...findSkills('Report defects.', [], qa)]).toContain('defect tracking');
+  });
+});

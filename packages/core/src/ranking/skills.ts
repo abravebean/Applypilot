@@ -19,10 +19,19 @@ export interface SkillDef {
 }
 
 /** Bump when the dictionary learns new skills: a saved resume profile is then read again (see the site's profile refresh). */
-export const SKILLS_VERSION = 3;
+export const SKILLS_VERSION = 4;
 
 const tool = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'tool' });
 const practice = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'practice' });
+
+/**
+ * A kind of testing named in a list that says "testing" once, at its end: "functional, regression, API, and end-to-end
+ * testing". Each step needs a comma, a slash, "and" or "or", so "functional teams who test" is not one. The rest of the
+ * list is only looked at, so the words marked in a posting are the kind itself.
+ */
+const inTestList = (kinds: string) =>
+  String.raw`(?<![\w-]|\bnon )(?:${kinds})(?=(?:(?:\s*[,/&]\s*|\s+(?:and|or)\s+)(?:(?:and|or|&)\s+)?(?!(?:drug|blood|muscle|background|alcohol|physical|medical|skin|tb)\b)[\w-]+(?:[ -](?!and\b|or\b)[\w-]+)?){1,6}?\s+test(?:s|ing)\b)`;
+const either = (known: RegExp, ...more: string[]) => new RegExp([known.source, ...more].join('|'), 'i');
 
 export const SKILLS: readonly SkillDef[] = [
   // languages
@@ -69,17 +78,23 @@ export const SKILLS: readonly SkillDef[] = [
   tool('jest', /\bjest\b/i),
   tool('mocha', /\bmocha\b/i),
   // The library is written with capitals or a hyphen; "Rest assured, we ..." is a figure of speech.
-  tool('rest assured', /\bREST[- ]?Assured\b|\bRest[- ]?Assured\b|\brest-assured\b|\bRestAssured\b/),
+  tool('rest assured', /\bREST[- ]?Assured\b|\bREST-assured\b|\bRest[- ]?Assured\b|\brest-assured\b|\bRestAssured\b/),
   tool('postman', /\bpostman\b/i),
   tool('jmeter', /\bjmeter\b/i),
   tool('k6', /\bk6\b/i),
   tool('gatling', /\bgatling\b/i),
   // APIs and architecture
-  tool('api testing', /\brest(ful)?\s*(apis?|services|web services)\b|\bapi testing\b|\bweb services\b|\brest api\b/i),
+  tool(
+    'api testing',
+    either(
+      /\brest(ful)?\s*(apis?|services|web services)\b|\bapi[- ](?:(?:functional|regression|integration|automated|automation) )?test(?:s|ing)\b|(?<!\bamazon )\bweb services\b|\brest api\b|\btest(?:s|ed|ing)? (?:(?!and\b|or\b)[\w-]+,? ){0,2}apis?\b/,
+      inTestList('api'),
+    ),
+  ),
   tool('graphql', /\bgraphql\b/i),
   tool('microservices', /\bmicro-?services?\b/i),
   // delivery and infra
-  tool('ci/cd', /\bci\s*\/\s*cd\b|\bcontinuous (integration|delivery|deployment)\b/i),
+  tool('ci/cd', /\bci\s*(?:\/|&|-|\band\b)\s*cd\b|\bCI pipelines?\b|\bcontinuous (integration|delivery|deployment)\b/i),
   tool('jenkins', /\bjenkins\b/i),
   tool('github actions', /\bgithub actions\b/i),
   tool('gitlab ci', /\bgitlab\b/i),
@@ -110,22 +125,31 @@ export const SKILLS: readonly SkillDef[] = [
     /\bwcag\b|\ba11y\b|\bsection 508\b|\bscreen readers?\b|\b(?:web|digital|software|product|website|ui|ux|app|mobile|content|design|front[- ]?end) accessibility\b|\baccessibility (?:testing|standards|guidelines|audits?|compliance|requirements|best practices|principles|features|tools|issues|bugs|defects)\b|\baccessible (?:design|ui|web|interfaces?|components?)\b/i,
   ),
   // practices
-  practice('page object model', /\bpage object( model)?\b|\bpom\b/i),
-  practice('test automation', /\btest automation\b|\bautomated (tests?|testing)\b|\bautomation frameworks?\b/i),
+  practice('page object model', /\bpage objects?( model)?\b|\bpom\b/i),
+  practice(
+    'test automation',
+    /\btest[- ]automation\b|\bautomated[- ](?:(?!and\b|or\b)[\w/-]+ ){0,2}(?:tests|testing|test (?:suites?|cases?|scripts?|frameworks?)|qa)\b|\bautomated test\b|\bautomated regression\b|\bautomated\s*(?:and|or|&|\/)\s*manual (?:tests?|testing)\b|\bautomation (?:tests?|testing|test suites?|frameworks?)\b|\b(?:qa|ui) automation\b|\bautomat(?:e|ing) (?:(?!and\b|or\b)[\w/-]+ ){0,2}tests?\b/i,
+  ),
   // Regression testing, not the statistics ("linear regression", "regression analysis").
   practice('regression testing', /(?<!\b(?:linear|logistic|multiple|multivariate|poisson|ridge|lasso|nonlinear)\s)\bregression\b(?!\s+(?:analys[ei]s|models?|modell?ing|techniques|methods))/i),
   practice('exploratory testing', /\bexploratory\b(?!\s+(?:data|analys[ei]s|research|study|studies))/i),
-  practice('manual testing', /\bmanual (test|testing|qa)\b/i),
-  practice('functional testing', /\bfunctional testing\b|\bblack[- ]box\b/i),
+  practice('manual testing', either(/\bmanual(?:\s*(?:and|or|&|\/)\s*automat(?:ed|ion))? (?:(?:software|functional|regression|exploratory|end-to-end) )?(?:tests?|testing|qa)\b|\bmanually test/, inTestList('manual'))),
+  practice('functional testing', either(/(?<!\bnon[- ])\bfunctional test(?:s|ing)\b|\bblack[- ]box\b/, inTestList('functional'))),
   practice('test planning', /\btest (plans?|strateg(y|ies)|planning)\b/i),
-  practice('test cases', /\btest cases?\b/i),
-  practice('defect tracking', /\bbug reports?\b|\bdefect (tracking|management|reports?)\b/i),
+  practice('test cases', /\btest[- ]cases?\b/i),
+  practice(
+    'defect tracking',
+    either(
+      /\b(?:bug|defect)[- ](?:report(?:s|ing)?|tracking|management)\b/,
+      String.raw`\b(?:log|report|document|record|raise|submit|triage?|track)(?:g?ing|e?d|s)? (?:(?!no\b|any\b)[\w-]+,? ){0,3}(?:bugs|defects)\b`,
+    ),
+  ),
   // The way of working, not the compliment ("an agile thinker").
-  practice('agile', /(?<!\b(?:stay|staying|remain|remaining|be|being)\s)\bagile\b(?!\s+(?:thinkers?|thinking|minds?|mindset|collaborators?|communicators?|learners?|problem[- ]solvers?|decision|content|and (?:adaptable|flexible|resilient|curious|resourceful)))|\bscrum\b/i),
+  practice('agile', /(?<!\b(?:stay|staying|remain|remaining|be|being)\s)\bagile\b(?!\s+(?:thinkers?|thinking|minds?|mindset|collaborators?|communicators?|learners?|problem[- ]solvers?|decision|content|and (?:adaptable|flexible|resilient|curious|resourceful)))|\bscrum\b|\bsprint (?:planning|reviews?|retro\w*|ceremon\w+|cycles?|demos?|backlogs?)\b/i),
   practice('bdd', /\bbdd\b|\bbehavior[- ]driven\b/i),
   practice('tdd', /\btdd\b|\btest[- ]driven\b/i),
-  practice('performance testing', /\b(performance|load|stress) test(s|ing)?\b/i),
-  practice('security testing', /\bsecurity test(s|ing)?\b|\bpenetration test/i),
+  practice('performance testing', either(/\b(performance|load|stress)[- ]test(s|ing)?\b/, inTestList('performance|load|stress|scalability'))),
+  practice('security testing', either(/\bsecurity test(s|ing)?\b|\bpenetration test/, inTestList('security'))),
   practice('mobile testing', /\bmobile (?:app(?:lication)?s? |device |web )?(?:testing|qa|test automation)\b|\btest(?:ing|ed)? (?:\w+ ){0,3}mobile (?:apps?|applications?)\b/i),
   practice('istqb', /\bistqb\b/i),
   // engineering (mechanical, aerospace, electrical)
@@ -259,6 +283,10 @@ const NOT_WHEN: Record<string, NotWhen | readonly NotWhen[]> = {
     { words: /^epic$/i, before: /\b(?:provid\w*|deliver\w*|creat\w*|have|having|offer\w*)\s+(?:an?\s+)?(?:truly\s+)?$/i },
     { words: /^EPIC$/, needs: /\b(?:patients?|medical|nurs\w+|clinical|clinics?|hospitals?|EHR|EMR|electronic health|physicians?|healthcare|health system)\b/i },
   ],
+  // A driver who reports a truck's defects and an inspector who records a weld's are not tracking software bugs.
+  'defect tracking': { words: /^(?!defect|bug)/i, needs: /\b(?:software|developers?|test[- ]cases?|jira|qa (?:engineers?|testers?|analysts?|team)|bugs)\b/i },
+  // A medicine's active ingredient, tested in a laboratory.
+  'api testing': { words: /^test/i, unless: /\b(?:pharmaceutical\w*|drug substances?|gmp|petroleum institute)\b/i },
   // Software that keeps a machine safe.
   'workplace safety': { before: /\bfunctional\s+$/i },
   'food service': { before: /\b(?:free (?:of|from)|no|without|outside)\s+$/i },
