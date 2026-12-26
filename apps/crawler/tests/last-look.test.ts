@@ -65,6 +65,12 @@ it.each([
   ['Revenue Enablement Manager', 'sales'], ['Director of Revenue Cycle', 'finance'], ['General Liability Claims Adjuster', 'finance'], ['General Liability Associate', 'legal'], ['Specimen Collector', 'healthcare'],
   ['Director, Clinical Pharmacology', 'science'], ['Translational Radiation Oncologist', 'healthcare'], ['Building Automation (BAS) Programmer', 'engineering'], ['Laser Programmer', 'trades'],
   ['EHS Teacher', 'education'], ['Diesel Fleet Mechanics', 'trades'], ['Fracture Mechanics Consultant', 'engineering'], ['Laboratory Assistant (Per Diem, Day Shift)', 'healthcare'], ['Program Controls Specialist', 'operations'], ['Quality Systems Manager', 'qa'],
+  ['Databricks Architect', 'data'], ['HealthShare Engineer (Remote)', 'software'], ['GTM Systems Engineer', 'software'], ['Manager, Engineering - Front End', 'software'], ['Front End / Brake Technician', 'trades'],
+  ['Azure Engineer', 'it'], ['VoIP Engineer', 'it'], ['Senior SOC Engineer', 'security'], ['Hyperbaric Technician I', 'healthcare'], ['Survey Data Technician', 'engineering'], ['SOX Analyst', 'finance'], ['AR Analyst', 'finance'],
+  ['Senior People Operations Analyst', 'people'], ['Senior Paid Search Analyst', 'marketing'], ['Computer System Analyst', 'it'], ['Statistics Instructor - Adjunct', 'education'], ['CDL Instructor - Class A', 'trades'],
+  ['School Bus Trip Driver', 'trades'], ['School Age Teacher/ Bus Driver', 'education'], ['Residential Rehab Educator', 'healthcare'], ['Lactation Specialist', 'healthcare'], ['FT Dishwasher / Kitchen Porter', 'hospitality'],
+  ['Apparel Quality Specialist - Part Time', 'hospitality'], ['Automotive Paint Quality Supervisor (2nd Shift)', 'trades'], ['Paint Quality Engineer', 'qa'], ['Test Scheduling & Precertification Specialist', 'healthcare'],
+  ['OR Support Services Assistant Days Full Time', 'healthcare'], ['Youth Advocate - Per Diem - Coastal ERP', 'healthcare'], ['Regional Product Support Sales Manager-Heavy Equipment', 'sales'], ['Tool Room Attendant', 'trades'],
 ] as const)('%s is %s, not what one of its words says', (title, field) => expect(fieldOf(title)).toBe(field));
 
 it.each([

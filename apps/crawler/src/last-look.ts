@@ -75,6 +75,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', any(String.raw`production coordinator \(?(?:dive|starlink)`, 'material flow', 'shop scheduler', 'production control scheduler')],
     ['science', any('study coordinator, preclinical')],
     ['product', any('(?:program|project) scheduler')],
+    ['healthcare', any('organ recovery', 'or assistant', 'or support', 'orthopedic or', 'utilization review', 'resident wellness assistant', 'technical assistant - nursing', 'prn tech assistant')],
+    ['hospitality', any('grocery bagger')],
   ],
   data: [
     ['engineering', any('finite element', 'vibration analyst', 'thermal (?:modeling )?analyst')],
@@ -96,6 +98,19 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['engineering', any('structures analyst', String.raw`tooling integrat\w*`)],
     ['security', any('mdr analyst')],
     ['it', any('it configuration', 'iam governance')],
+    ['finance', any(
+      'ar/ap analyst', 'ar analyst', 'accounting', 'financial reporting', 'corporate reporting', 'sox analyst', 'income tax', 'valuation and advisory', 'transaction advisory', 'fund controllers',
+      'analyst and controller', 'indirect rates', 'financial planning and analysis',
+    )],
+    ['people', any('people operations analyst', 'culture & employee experience')],
+    ['it', any('information systems analyst', 'computer system analyst', 'end user computing')],
+    ['security', any('cssp', 'rmf')],
+    ['marketing', any('paid search analyst', 'web content analyst')],
+    ['engineering', any('survey data technician', 'thermal fluids', 'structure and dynamics', 'mechanical failure', 'command and data handling')],
+    ['healthcare', any('analyst ii - rn', 'cardiac imaging')],
+    ['education', any('statistics instructor')],
+    ['sales', any('data sales', 'solutions sales')],
+    ['admin', any('administrative specialist')],
   ],
   design: [
     ['engineering', any(String.raw`(?:natural gas|water|highway|roadway|bridge|structural) design(?: \w+)? manager`, 'manager, highway design', 'pic design', 'pwb', 'digital design (?:and|&) sign')],
@@ -155,6 +170,9 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['sales', any('industry solutions manager', 'tutoring solutions director')],
     ['security', any('k-9 handler')],
     ['operations', any('manager - student property')],
+    ['trades', any('cdl instructor', 'school bus (?:trip |delivery )?drivers?')],
+    ['hospitality', any(String.raw`production worker \(cook\)`)],
+    ['healthcare', any('lactation', 'residential rehab', 'youth residential treatment', 'supportive residential coach')],
   ],
   engineering: [
     // A box with chips in it is engineering; what runs on it is software.
@@ -177,6 +195,19 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['security', any('grc/.*')],
     ['science', any('antibody engineering')],
     ['design', any(String.raw`design engineer \((?:brand|growth)\b.*`)],
+    ['trades', any('brake technician')],
+    ['healthcare', any('therapeutic technician', 'hyperbaric', 'unit (?:care )?technician', 'radiology', 'multi-imaging', 'technician nuclear medicine', 'technician pc', 'aba developmental')],
+    ['data', any('databricks', 'data engineering', 'data infrastructure', 'people data & insights')],
+    ['security', any('cyberark', 'soc engineer')],
+    ['it', any(
+      'azure engineer', 'voip', 'firewall', 'server (?:operations )?engineer', 'uc engineer', 'google workspace', 'it (?:senior )?systems engineer(?:ing)?', 'it (?:iam|engineering)', 'sailpoint',
+      'pam engineer', '(?:id|identity) & access management', 'dlp',
+    )],
+    ['software', any(
+      'cloud (?:native )?architect(?:ure)?', 'cloud (?:saas )?engineering', 'mulesoft', 'healthshare', 'ai (?:infra|integrations|defense|product|operations)',
+      'gtm (?:systems |operations )?engineer(?:ing)?', 'site relability', 'distributed systems', 'headless', 'front end accessibility', 'engineering - front end', 'native apps', 'integration engineer 4', 'integrations platform',
+      'identity architect', 'aws engineer', 'dspm', 'telemetry engineering', 'goldengate', 'partner platform',
+    )],
   ],
   finance: [
     // A device or a post that controls something, not the head of the books.
@@ -211,6 +242,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['qa', any('cannabis gmp', 'auditor, medical devices', 'gxp')],
     ['trades', any('sanitation collection', 'energy auditor/technician')],
     ['admin', any('executive partner', 'administrative assistant')],
+    ['sales', any('credit executive salesperson')],
   ],
   healthcare: [
     ['trades', any('milk hauler', 'floor care (?:manager|person)', 'cast house', 'site material leader', 'materials management dispenser', 'ndt')],
@@ -244,6 +276,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['data', any('economist')],
     ['hospitality', any('dining & service attendant')],
     ['science', any('pharmacometrics', 'biomarker', 'translational (?:and clinical|scientist|research)', 'clinical pharmacology')],
+    ['finance', any('credit and collection', 'refund specialist', 'asset recovery specialist')],
+    ['sales', any('provider account manager', 'commercial head', 'rare disease specialist')],
   ],
   it: [
     ['marketing', any('demand generation')],
@@ -256,6 +290,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['product', any('program pmo', 'product line management', 'cost manager')],
     ['marketing', any('digital media')],
     ['data', any('market intelligence')],
+    ['healthcare', any('youth advocate')],
   ],
   marketing: [
     ['education', any('instructor')],
@@ -324,6 +359,9 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', any('truck runner', 'fuel quality')],
     ['science', any('target validation', 'sample prep')],
     ['marketing', any('email developer')],
+    ['trades', any('grain quality', 'detail shop', 'paint quality supervisor', 'warehouse qa', 'torque and test', 'balance journeyperson')],
+    ['hospitality', any('apparel quality specialist')],
+    ['healthcare', any('precertification', 'rehabilitation facility')],
   ],
   science: [
     ['data', new RegExp(String.raw`^(?!.*\b(?:life sciences|tissue|materials|chemistry|biology)\b).*\b(?:ai (?:research )?scientist|applied (?:ai )?(?:scientist|researcher))\b`, 'i')],
@@ -373,6 +411,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['qa', any(String.raw`quality\b.*\binvestigations?`, 'complaints? investigator')],
     ['science', any('(?:sub|young) investigator')],
     ['sales', any('account executive', 'cyber broker')],
+    ['trades', any('locksmith supervisor')],
   ],
   software: [
     // Who leads engineers of buildings, machines and rockets.
@@ -429,6 +468,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['healthcare', any('direct support specialist', 'foster parent', 'case management supervisor', 'surgery scheduler')],
     ['legal', any('personal injury')],
     ['operations', any('commodity buyer')],
+    ['sales', any('support sales manager')],
+    ['healthcare', any('mammography')],
   ],
   trades: [
     ['it', any('application packager')],
@@ -464,6 +505,9 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', any('dealership ap', 'client advocate')],
     ['design', any('cgi generalist')],
     ['science', any('manufacturing (?:associate|supervisor),? (?:- )?(?:oligo|ngs)')],
+    ['hospitality', any('dishwasher', 'kitchen porter', 'receiving support captain')],
+    ['finance', any('surety')],
+    ['support', any('service bdc')],
   ],
   hospitality: [
     ['trades', any('install helper', 'pile driving', 'tree care', 'drywall', 'tube shop', 'stockroom supervisor', 'tool crib', 'convenience site worker')],
@@ -499,6 +543,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['sales', any('bdm', 'high ticket setter', 'cruise expert')],
     ['people', any('team member (?:relations|development)')],
     ['product', any('appliance product')],
+    ['trades', any('industrial cleaning', 'tool room attendant', 'rewind department')],
+    ['healthcare', any('supported living')],
   ],
   operations: [
     ['security', any('cybersecurity operations', 'dfir', 'security operations')],
@@ -547,6 +593,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['design', any('proposal graphics')],
     ['security', any('company police')],
     ['admin', any('sales admin(?: assistant)?', 'office & sales support')],
+    ['finance', any('corporate actions')],
   ],
   product: [
     ['healthcare', any(
@@ -583,10 +630,11 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', any('safety and compliance')],
     ['finance', any('accounting', 'accounts payable', 'sox', 'indirect tax', 'business tax', 'underwriting', 'grants? (?:administration|manager)', 'restricted funds')],
     ['trades', any('hvac')],
+    ['trades', any('petroleum compliance technician')],
   ],
   other: [
     ['healthcare', any(
-      String.raw`(?:domestic|family|sexual|dating) (?:and sexual )?violence`, 'dv advocate', String.raw`p(?:sy|ys)chosocial`, 'targeted case management', String.raw`case man(?:a|e)?ge?r`, 'peer supervisor',
+      String.raw`(?:domestic|family|sexual|dating) (?:and sexual )?violence`, 'dv advocate', 'lactation', String.raw`p(?:sy|ys)chosocial`, 'targeted case management', String.raw`case man(?:a|e)?ge?r`, 'peer supervisor',
       String.raw`(?:residential|microshelter resident) (?:lead|support|services staff)`, 'residential services staff', 'house monitor', 'shelter staff', 'awake night', 'unit associate', 'wic director', 'coordinated entry', String.raw`co-responder`,
     )],
     ['education', any('sped', 'child development center', 'preschool', 'pre-k', String.raw`(?:hs|ms) (?:asst|head|assistant)\b.{0,12}`, 'lunch monitor', 'noon hour monitor')],
