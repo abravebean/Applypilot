@@ -539,12 +539,15 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['healthcare', /\b(?:peer|recovery|family|shelter|residential|caregiver|care|community living) support (?:specialists?|staff|worker|counselor)\b/i],
     // Someone who keeps scanners running at hospitals, not a help desk.
     ['engineering', /\bservice engineer\b.*\b(?:CT|MRI|PET|x-?ray|ultrasound|imaging|conveyor)\b/i],
+    // Keeps a company's own programs running; "Assembly Production Support" is a factory's.
+    ['it', /^(?!.*\b(?:assembly|DSP|manufacturing|plant|line)\b).*\b(?:production|application) support (?:engineer|specialist|analyst|technician)\b/i],
     ['education', /\bstudent support (?:specialist|coordinator|advisor|counselor)\b/i],
   ],
   engineering: [['healthcare', /\belectrophysiology tech\w*/i], 
     ['admin', /^back office technician\b/i],
     // Nothing in the title says engineering: a dealership's "Entry Level Technician", a crane service's "Senior Technician".
     ['trades', /^(?!.*(?:engineer|\btest|design|materials|electr|survey|avionic|control|instrument|propulsion|\blab|research|hardware|\brf\b|harness|starship|falcon|starlink|dragon|robot|semiconductor|investigat|geotech|\bcmt\b|inspection|commissioning|science|optic|laser|process|network|data|software|\bIT\b|audio|video|\bAV\b|sound|stage|broadcast|x-?ray|monitor|cardio|steril|polysom|pharmac|urodyn|clinic|sample|chemi|structur|safety|quality))(?:(?:senior|sr\.?|lead|entry[- ]level|certified|experienced|general|site|field|bulk|crane|wastewater|water|distribution) )*technicians?(?: (?:I{1,3}|IV|[1-4]))?\s*(?:$|[-–,(|@\/])/i],
+    ['trades', /\bupholstery\b/i],
     ['trades', /\b(?:lawn|turf|mowing|kennel|floor clean|tank cleaning|industrial cleaner)\b.*\btechnician\b|\btechnician\b.*\btank cleaning\b/i],
     ['it', /^(?!.*\b(?:geographic|security)\b).*\b(?:IS (?:support )?technician(?! (?:SMS|LDAR))|information systems (?:architect|engineer|technician)|IS architect|enterprise information systems)\b/i],
     ['it', /^(?!.*\b(?:security|information assurance|gtm|partner|sales|cloud development|power|mechanical|electrical|cable|cabling|starlink|satellite|rail)\b).*(?:\b(?:windows|citrix|vmware|intune|end-?point|active directory|virtual desktop|desktop|load balanc\w+|elastic ?search|servicenow|sharepoint|office 365|m365|network(?:ing)?)\b.*\b(?:engineer|architect|technician)\b)/i],
@@ -1183,19 +1186,35 @@ const NOT_SETTLED = /\(or hybrid|\b(?:not|non|no|eventually|optional|possib\w*|p
 const HALF_AND_HALF = /\b(?:mix(?:ture)? of (?:in[- ]office|on-?site|in[- ]person) and remote|(?:one|two|three|four|[1-4]) days? remote|remote (?:mon|tue|wed|thu|fri)\w*)\b/i;
 /** "Hybrid / Remote", "Remote or hybrid, depending on your area": at least not on-site. */
 const REMOTE_OR_HYBRID = /\b(?:hybrid\)?\s*(?:\/|or|\|)\s*\(?remote|remote\)?\s*(?:\/|or|\|)\s*\(?hybrid)\b/i;
+/** "Hybrid (in-office and remote)", "Hybrid 3 days onsite/2 remote" say what hybrid is, and "Irving, TX / Hybrid" offers no other way. */
+const WHAT_IT_IS = /\bhybrid\W{1,3}(?:some |[1-4] days? |days? )?(?:in[- ])?(?:the )?(?:office|on-?site|person)\s*(?:and|&|\+|\/)\s*(?:some |limited |[1-4] (?:days? )?)?(?:remote|(?:work )?from home)(?: work)?\b/gi;
+const TOWN_THEN_HYBRID = /(, [A-Z]{2})\s*\/\s*(?=[Hh]ybrid\s*$)/;
+const whereLines = (text: string): string[] => [...text.matchAll(WHERE_LINE)].map((m) => m[1]!.replace(WHAT_IT_IS, 'Hybrid').replace(TOWN_THEN_HYBRID, '$1, '));
 const lineSaysHybrid = (text: string): boolean =>
-  /\b(?:hybrid|remote)\b/i.test(text) && [...text.matchAll(WHERE_LINE)].some((m) => (REMOTE_OR_HYBRID.test(m[1]!) && !NOT_SETTLED.test(m[1]!.replace(REMOTE_OR_HYBRID, ' '))) || (/\bhybrid\b/i.test(m[1]!) && !NOT_SETTLED.test(m[1]!)) || (HALF_AND_HALF.test(m[1]!) && !/\beventually\b/i.test(m[1]!)));
+  /\b(?:hybrid|remote)\b/i.test(text) && whereLines(text).some((line) => (REMOTE_OR_HYBRID.test(line) && !NOT_SETTLED.test(line.replace(REMOTE_OR_HYBRID, ' '))) || (/\bhybrid\b/i.test(line) && !NOT_SETTLED.test(line)) || (HALF_AND_HALF.test(line) && !/\beventually\b/i.test(line)));
 
 /** "Chicago, IL (Hybrid)", "On-site, five days per week, in San Antonio, Texas" on a job its board calls remote. */
 const LINE_FROM_HOME = /\b(?:remote\w*|home|anywhere|nationwide|virtual|telework|distributed|interview\w*|initial\w*|training|clients?|customers?|if|travel\w*)\b/i;
 const LINE_ONSITE = /^\W*(?:fully |100% |strictly |full[- ]time )?(?:on-?site|in[- ](?:person|office))\b|[(,|–—-]\s*(?:fully |100% )?(?:on-?site|in[- ](?:person|office))\)?\s*$/i;
 function lineSaysHere(text: string): Workplace | null {
   if (!/\b(?:hybrid|on-?site|in[- ](?:person|office))\b/i.test(text)) return null;
-  const lines = [...text.matchAll(WHERE_LINE)].map((m) => m[1]!);
+  const lines = whereLines(text);
   if (lines.some((l) => LINE_FROM_HOME.test(l))) return null;
   if (lines.some((l) => /\bhybrid\b/i.test(l) && !NOT_SETTLED.test(l))) return 'hybrid';
   return lines.some((l) => LINE_ONSITE.test(l) && !NOT_SETTLED.test(l)) ? 'onsite' : null;
 }
+
+/** "Location: United States (Remote)", "Remote - US", "Phoenix, AZ (Remote)" on a job its board says nothing of: the whole line, with no other way beside it. */
+const COUNTRY = String.raw`(?:the )?(?:United States(?: of America)?|USA?|U\.S\.(?:A\.)?)`;
+const LINE_REMOTE = new RegExp(String.raw`^\W*(?:(?:fully |100% )?remote(?:\W+(?:(?:in|within|from|across|anywhere in) )?${COUNTRY})?|${COUNTRY}\W+(?:fully |100% )?remote|(?:based in )?\p{Lu}[^\n,()|/]{2,30}, [A-Z]{2} ?\((?:fully |100% )?remote\))\W*$`, 'iu');
+const lineSaysRemote = (text: string): boolean => {
+  if (!/\bremote\b/i.test(text)) return false;
+  const lines = whereLines(text);
+  return lines.some((l) => LINE_REMOTE.test(l)) && !lines.some((l) => /\b(?:hybrid|on-?site|office|in[- ]person|not?)\b/i.test(l));
+};
+/** "Location: Onsite, Sunnyvale, California (5 days a week in the office)", from an employer whose board calls the job hybrid and whose text never does. */
+const lineSaysOnsite = (text: string): boolean =>
+  !/\b(?:hybrid|remote\w*|from home|tele-?work\w*)\b/i.test(text) && lineSaysHere(text) === 'onsite' && !whereLines(text).some((l) => /\b(?:[1-4]|one|two|three|four)\+? ?(?:days?|x)\b/i.test(l));
 
 /** "All work is on-site. This is not a hybrid or remote position", from an employer whose board calls the job hybrid. */
 const NEITHER = /\b(?:this|it|(?:position|role|job)) (?:is not|isn['’]t) (?:eligible for |open to |an? )?(?:hybrid (?:or|nor|\/) (?:an? )?(?:fully )?remote|(?:fully )?remote (?:or|nor|\/) (?:an? )?hybrid)\b|\bnot a hybrid (?:position|role|job)\b|\bno (?:remote or hybrid|hybrid or remote) (?:work|option|schedule|arrangement)s?\b/i;
@@ -1209,11 +1228,11 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
   if (workplace === 'hybrid' && (isHandsOn(title, text) || (ON_THE_SPOT.test(title) && !NOT_HANDS_ON.test(title))) && !SOME_FROM_HOME.test(text)) return 'onsite';
-  if (workplace === 'hybrid' && NEITHER.test(text)) return 'onsite';
+  if (workplace === 'hybrid' && (NEITHER.test(text) || lineSaysOnsite(text))) return 'onsite';
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
-    return days || SAYS_HYBRID.test(text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : 'onsite';
+    return days || SAYS_HYBRID.test(text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !NO_REMOTE.test(text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     const said = text.replace(REMOTE_ELSEWHERE, ' ');

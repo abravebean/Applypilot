@@ -41,9 +41,11 @@ const DOLLARS = /(?<![A-Z]\s?|[A-Z]{2})\$\s?\d/;
 /** Pay in another country's money: "£35,000", "CAD 98,000", "8000 PLN". A company's "€2bn" is not pay. */
 const OTHER_MONEY =
   /(?:[£€₹]|(?<![A-Za-z])(?:CA|C|A|AU|NZ|HK|S|R)\$|\b(?:EUR|GBP|PLN|CAD|AUD|INR|CHF|SEK|NOK|DKK|BRL|MXN|SGD))\s?\d[\d.,]*(?![\d.,]|\s?(?:[mb]n?\b|million|billion|[+]))|\b\d[\d.,]*\s?(?:€|£|zł|(?:EUR|GBP|PLN|CAD|AUD|INR|CHF|SEK|NOK|DKK|BRL|MXN|SGD)\b)/;
+/** "$115,000 - $130,000 AUD per year" is no pay in US dollars. */
+const THEIR_DOLLARS = /\$\s?\d[\d,.]*k?(?:\s*(?:-|–|—|to)\s*\$?\s?\d[\d,.]*k?)?\s?(?:AUD|CAD|NZD|SGD|HKD)\b/gi;
 /** A place that doesn't say its country, over a posting that pays in another country's money and never in dollars. */
 export const paidAbroad = (title: string, locations: readonly string[], text: string): boolean =>
-  OTHER_MONEY.test(text) && !namesUs(title) && !STATE.test(title) && !DOLLARS.test(text) && !US_WORK.test(text) && (namesPlace(locations) || !namesUs(text));
+  OTHER_MONEY.test(text) && !namesUs(title) && !STATE.test(title) && !DOLLARS.test(text.replace(THEIR_DOLLARS, ' ')) && !US_WORK.test(text) && (namesPlace(locations) || !namesUs(text));
 
 const THE_US = String.raw`(?:United States|USA?\b|U\.S\.)`;
 /** "In select locations (including Seattle WA and the San Francisco Bay Area CA) ... $154,000—$243,600 CAD": Canada's dollars. */
@@ -119,6 +121,8 @@ export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'descr
   const part = TITLE_PARTS.exec(raw.title);
   if (part && (!FOR_THERE.test(raw.title.slice(0, part.index)) || /\bremote\b/i.test(raw.title.slice(part.index)))) return true;
   if (/[-–—|,(]\s*(?:UK|UAE|EU)\s*\)?\s*$/.test(raw.title)) return !US_WORK.test(raw.description);
+  // "AUS - Customer Success Manager", "UK | Account Manager".
+  if (/^\s*[([]?(?:UK|AUS|UAE|EU)[)\]]?\s*[-–—|:]\s/.test(raw.title)) return !US_WORK.test(raw.description);
   const said = TITLE_ENDS.exec(raw.title)?.[1]?.trim();
   if (!said) return false;
   const only = ONLY_THERE.test(said);

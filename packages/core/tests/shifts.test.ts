@@ -72,4 +72,10 @@ describe('night and weekend jobs', () => {
     expect(read('Test Technician (1st Shift)', '- 1st shift 6:00 AM - 2:30 PM\n- 3rd shift 10 PM - 6:30 AM')).toBe('');
     expect(read('RN, Day Shift', 'Night shift nurses are paid more.')).toBe('');
   });
+
+  it('leaves out what the employer says of its other jobs', () => {
+    expect(read('Reporting Analyst', 'Shift: Day\nMany of our positions offer the opportunity to work day or night shifts, weekdays or weekends.')).toBe('');
+    // A board's own field is often left at "Day": the text knows better.
+    expect(read('Nurse', 'Shift: Day\n- 12-Hour Night Shift')).toBe('night');
+  });
 });

@@ -104,3 +104,15 @@ describe('both ends of a range', () => {
 
   it('is left out when one end is mistyped', () => expect(said('The base salary for this role ranges from $146,000 to $1243,000.')).toBeNull());
 });
+
+it.each([
+  ['Compensation: $90,000 - $160,000 + Per Diem & Incentives', [90_000, 160_000]],
+  ['Pay: $42-$45,000/year', [42_000, 45_000]],
+  ['Compensation: $760,000.00 - $1,100,000.00 annually', [760_000, 1_100_000]],
+  ['Pay: $300 per diem', null],
+  ['Base: $66,500\nOTE: $80-100,000', [66_500, 66_500]],
+  ['We manage budgets of $900,000 - $1,500,000 annually', null],
+])('%s', (text, want) => {
+  const pay = parsePay(text);
+  expect(pay && [pay.min, pay.max]).toEqual(want);
+});
