@@ -23,7 +23,7 @@ the symbol and read that range, never the whole file.
 |---|---|---|
 | `packages/core` | Pure rules, no fs/db/env. Import as `@applypilot/core/<dir>/<file>.ts` | `ranking/` score, skills, blockers · `tailoring/` select, fit, validator, resume-pdf, tone · `discovery/` sources (greenhouse/lever/ashby), pay, catalog · `onboard/` parse-resume (+ headings, dates, entries), setup · `apply/` questions, approval, ledger, run-log, application-id |
 | `apps/crawler` | Nightly crawl into per-board JSON state | `crawl.ts`, `classify.ts` (field/level rules; place rules are in `core/config/places.ts`), `robots.ts`, `seeds.ts`, `store.ts`, `cli.ts` |
-| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `phone/` (the Fill bookmark for phones: the extension's filler with the answers inside, made on `/phone/`), `build.ts` (pages + legal text + esbuild of `client/*.ts`), `to-job.ts` (posting → listed job, in worker threads), `near.ts` (miles around a city), `company.ts` (company page facts), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
+| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `mcp/` (the add-on for Claude, an MCP server people install from `/claude/`), `phone/` (the Fill bookmark for phones: the extension's filler with the answers inside, made on `/phone/`), `build.ts` (pages + legal text + esbuild of `client/*.ts`), `to-job.ts` (posting → listed job, in worker threads), `near.ts` (miles around a city), `company.ts` (company page facts), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
 | `apps/extension` | Chrome MV3 (resume scan popup + form filler only; its page is just Fill setup; finding jobs is the website's job) | `src/popup/popup.ts`, `src/app/app.ts` (setup), `content/filler.ts` + `filler/`, `site-fill.ts` |
 | `apps/runner` | Local form filler: dry runs with evidence; submits only approved values | `engine.ts`, `batch.ts`, `cli.ts`; skill `verify-dry-run` |
 
@@ -92,6 +92,7 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
 - Only `gh api` (REST) works from the sandbox; `gh pr`/GraphQL don't.
 - The web list page must never fetch per-job files (that would reveal resume fit to the host). Full-text matching only
   on a job page the visitor opens.
+- `data/list.js`, `data/stats.json`, `cities.js`, `zips.js` and the `d/*.gz` packs are also read by installed copies of the add-on for Claude (`src/mcp/`), which don't update themselves: add to them, don't change their shape. Raise `VERSION` in `mcp/server.ts` when a tool changes.
 - Implied skills are for scoring only; never show them as "on your resume". Pay only as a posting states it.
 - Jobs first seen on a board's first read get no invented date ("date not listed"). Year-only resume dates stay "YYYY".
 - Web UI tests (`apps/web/tests/ui`, see `tests/QA.md`): wait for the jobs list with `listReady()` (it waits for `body[data-ready="1"]`; the count and first rows are built ahead of time). New page or flow → add it to the QA.md matrix and a test.

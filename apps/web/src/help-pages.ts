@@ -9,11 +9,11 @@ import { WHATS_NEW } from './whats-new.ts';
 export const STORE_LINK = '';
 export const storeLink = (link: string): string => (/^https:\/\/chromewebstore\.google\.com\//.test(link) ? link : '');
 
-export interface HelpContext { base: string; name: string; /** Jobs in the US or remote, and companies, already written out ("340,905"). */ jobs: string; companies: string; maxAgeDays: number; /** The public code's address, or "". */ repo: string; ext: string }
+export interface HelpContext { /** The site's own address, ending in a slash, or "": the add-on for Claude is made only with one. */ site?: string; base: string; name: string; /** Jobs in the US or remote, and companies, already written out ("340,905"). */ jobs: string; companies: string; maxAgeDays: number; /** The public code's address, or "". */ repo: string; ext: string }
 export interface HelpPage { path: string; title: string; description: string; body: string; image?: 'extension' }
 
 /** Questions people ask, in groups. The id is on the answer: a browser opens a folded part by itself when an address points inside it. `a` is HTML and stays under 45 words. */
-export const questions = ({ base, maxAgeDays }: HelpContext): Array<{ group: string; items: Array<{ id: string; q: string; a: string }> }> => [
+export const questions = ({ base, maxAgeDays, site }: HelpContext): Array<{ group: string; items: Array<{ id: string; q: string; a: string }> }> => [
   {
     group: 'The basics',
     items: [
@@ -50,6 +50,7 @@ export const questions = ({ base, maxAgeDays }: HelpContext): Array<{ group: str
       { id: 'unemployment', q: 'Can I use it for my unemployment job search log?', a: `Yes. Mark jobs as applied, then open “Job search log for unemployment” at the bottom of <a href="${base}saved/">My jobs</a> and copy the week. Check what your state asks for: some want a contact’s name or phone too.` },
       { id: 'move', q: 'Can I move them to another device?', a: `Yes. On <a href="${base}saved/">My jobs</a>, press “Back up”, then “Restore from backup” on the other device. From a phone, “Send to computer” is quicker.` },
       { id: 'extension', q: 'Is there a Chrome extension?', a: `Yes, for Chrome on a computer. <a href="${base}extension/">See what it does and how to get it</a>.` },
+      ...(site ? [{ id: 'claude', q: 'Can I search these jobs in Claude?', a: `Yes, with a free add-on for Claude on a computer. <a href="${base}claude/">See how to add it</a>.` }] : []),
     ],
   },
 ];
@@ -113,4 +114,22 @@ ${get}
   };
 }
 
-export const helpPages = (c: HelpContext): HelpPage[] => [why(c), questionsPage(c), whatsNew(c), extension(c)];
+function claude({ base, name, site }: HelpContext & { site: string }): HelpPage {
+  return {
+    path: '/claude/',
+    title: `${name} in Claude`,
+    description: `A free add-on that lets Claude search ${name}’s open jobs and read any posting for you.`,
+    body: `<article class="wrap narrow prose"><h1>${name} in Claude</h1>
+<p class="lede">Ask Claude for jobs in plain words. It searches the list here and reads the postings for you. Free.</p>
+<p class="page-next"><a class="btn solid" href="${base}applypilot.mcpb" download>Download the add-on</a></p>
+<h2>Set it up</h2><ol class="steps"><li>Get the <a href="https://claude.ai/download" rel="noopener">Claude app</a> for your computer. It doesn’t work on phones.</li><li>Download the add-on and open the file.</li><li>Press “Install” in Claude.</li></ol>
+<p class="muted small">Nothing opens? In Claude, go to Settings, Extensions, Advanced settings, Install Extension, and pick the file.</p>
+<h2>Try asking</h2><ul><li>“Find entry level jobs near Dallas that list pay.”</li><li>“Which remote support jobs were posted this week?”</li><li>“Read the second one. What do they ask for?”</li></ul>
+<h2>Good to know</h2><ul class="ticks"><li>We never see your resume or what you ask.</li><li>It can’t apply for you. Claude gives you the company’s own link.</li><li>Claude can make mistakes, so read the posting before you apply.</li></ul>
+<details class="more"><summary><h3>Claude Code and other apps</h3></summary><p>With Node 20 or newer, on a Mac or Linux:</p><pre><code>curl -o ~/applypilot-mcp.mjs ${esc(site)}applypilot-mcp.js
+claude mcp add applypilot -- node ~/applypilot-mcp.mjs</code></pre><p>Any app that runs local MCP servers can start the same file.</p></details>
+<p><a href="${base}privacy/#claude">Privacy</a></p></article>`,
+  };
+}
+
+export const helpPages = (c: HelpContext): HelpPage[] => [why(c), questionsPage(c), whatsNew(c), extension(c), ...(c.site ? [claude({ ...c, site: c.site })] : [])];
