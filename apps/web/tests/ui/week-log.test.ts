@@ -70,6 +70,42 @@ describe('the job search log', () => {
   });
 });
 
+describe('two offers', () => {
+  it('are compared in money a year from what the person types, which is kept', async () => {
+    const { page, clean } = await start();
+    expect(await page.locator('.offers').count()).toBe(0); // one offer: nothing to compare
+    await page.click('[data-move="interview"][data-id="now0000001"]');
+    await page.click('[data-move="offer"][data-id="now0000001"]');
+    const box = (id: string, k: string) => `[data-offer-of="${id}"] [data-offer-in="${k}"]`;
+    await page.fill(box('off0000001', 'pay'), '20');
+    await page.fill(box('off0000001', 'health'), '100');
+    expect(await page.textContent('[data-offer-of="off0000001"] [data-offer-sum]')).toBe('$41,600 a year, $40,400 after insurance and getting to work.');
+    expect(await page.textContent('[data-offers-say]')).toBe('');
+    await page.selectOption(box('now0000001', 'per'), 'year');
+    await page.fill(box('now0000001', 'pay'), '$42,000');
+    expect(await page.textContent('[data-offers-say]')).toBe('Diner <b>Inc</b> leaves $1,600 a year more than Good Grill, before taxes.');
+    expect(await overflowsX(page)).toBe(false);
+    expect(await a11y(page)).toEqual([]);
+    await page.reload();
+    expect(await page.inputValue(box('now0000001', 'pay'))).toBe('42000');
+    expect(await page.textContent('[data-offers-say]')).toContain('leaves $1,600 a year more');
+    // The job list arrives while they type and the page redraws: half a number and the cursor stay.
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route('**/data/list*', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.reload();
+    await page.fill(box('off0000001', 'commute'), '12.');
+    arrive();
+    await page.waitForSelector('.gone');
+    expect(await page.inputValue(box('off0000001', 'commute'))).toBe('12.');
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset['offerIn'])).toBe('commute');
+    await clean();
+  });
+});
+
 describe('an offer', () => {
   it('has a reply for each answer, and keeps what was typed', async () => {
     const { page, clean } = await start();
