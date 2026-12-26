@@ -38,8 +38,8 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-25 | Low | The lab says a job is gone when the connection failed | SUSPECTED | open | |
 | BUG-26 | Low | Two saved searches can get the same name | SUSPECTED | open | |
 | BUG-27 | Low | Unused code | CONFIRMED | fixed | `70ce045` |
-| BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #370 |
-| BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #370 |
+| BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #371 |
+| BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |
 
 ## High
 

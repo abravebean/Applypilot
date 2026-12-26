@@ -1,4 +1,4 @@
-# 370: jobs are compared with their own "Location:" and "Pay:" lines
+# 371: jobs are compared with their own "Location:" and "Pay:" lines
 
 110,000 jobs were compared, as the site shows them, with the lines their own text labels.
 

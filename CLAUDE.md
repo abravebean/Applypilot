@@ -108,7 +108,7 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
 - Two thousand old jobs came up as new, because employers put a new date on them. Check what a board says about a job against what we saw ourselves. (#363)
 - Gem went offline and 1,400 listed jobs kept an Apply button that opened an error page for a day. Look at what a button opens, not only at whether we could read the job. (#361)
-- "How did you find the bug?" got "Company website", and "Will you require us to file for a visa?" got the Yes of "authorized to work". Run the rules over real forms and read every answer given. (#370)
+- "Will you require us to file for a visa?" got the Yes of "authorized to work". Run the rules over real forms and read every answer given. (#371)
 - About 700 paid jobs were hidden as unpaid over an "unpaid lunch" or "unpaid invoices". Ask what a word is said of before it hides a job, and read what a rule hides. (#344)
 - Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
 - A company stood as the job title, because every test resume wrapped its points and a real one didn't. Vary what a layout leaves out (wraps, marks, indents), not only what it has. (#348)
