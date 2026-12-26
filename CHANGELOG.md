@@ -12,6 +12,7 @@ What changed for people using ApplyPilot, newest first.
 - **Not for people in the US**: jobs that only take people living in the Philippines or Nicaragua leave the US list.
 - **2,400 more jobs in the right group**: health technicians no longer stand with engineers, IT support stands with IT, grocery order writers with shops, project schedulers with project managers.
 - **300 more jobs in the right group**: accounting analysts stand with finance, Azure and phone system engineers with IT, hospital unit technicians with healthcare.
+- **Near me finds more**: jobs at 180 air bases, townships and misspelled towns ("Peterson AFB", "Quicy, MA") now show up in a search by distance. About 35 jobs shown in their employer's home town now show the town in their title.
 - **Weekends off**: a new filter for jobs that say Monday to Friday or no weekends. Typing "no weekends" used to show weekend jobs, and "not remote" remote ones; both now do what they say.
 - **More first jobs**: "Barista + Tips", "Cashier @ Store 1965" and the like count as entry level.
 - **One row for one job**: a restaurant that posts "Line Cook" once for each of its 300 towns took 300 rows of the list. Titles that differ only in the town or the store's number now share one row, with "Same job in 299 more places" under it. The list is about 4,500 rows shorter.
