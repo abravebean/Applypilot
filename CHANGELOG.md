@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Searching on a slower phone**: the page no longer freezes for a second or two while the whole job list loads. Its longest pause went from 1.4 to 0.7 seconds on a phone four times slower than a computer.
+- **Addresses without commas**: a job at "12 Oak Ave Suite 5 Salt Lake City UT 84101" now shows as Salt Lake City, UT and turns up near it.
 - **Remote jobs that showed as on-site**: 157 jobs whose own text says "Location: Remote" now show as remote, and 16 whose text says on-site no longer show as hybrid.
 - **More pay read**: "$75-$85,000 a year", "$90,000 - $160,000 + per diem" and a surgeon's pay above a million now show.
 - **Years that weren't asked**: "3 years in retail or 5 years of any work" asks for 3, not 5, and ages ("15-18 years old"), driving histories, sabbaticals and a founder's own years no longer count as experience asked. About 1,150 jobs.
