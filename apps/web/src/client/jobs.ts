@@ -14,7 +14,7 @@ import {
   jobCount,
   jobsMatching,
   mayMatch,
-  readyToSearch,
+  readyToSearch, searchInSteps,
   type PackedIndex,
   esc,
   facetCounts,
@@ -544,7 +544,7 @@ function apply(pushUrl: boolean) {
   renderQuick();
   renderElsewhere();
   renderPlain();
-  renderNarrow();
+  narrowSoon();
   noteEl.hidden = true;
   if (allIn()) for (const go of waiting.splice(0)) go();
   if (pushUrl) {
@@ -919,6 +919,12 @@ function renderNarrow() {
   kinds = asking || !loaded || newestIn ? [] : narrowers(current, f);
   narrowEl.innerHTML = kinds.length ? `<div role="group" aria-label="Which kind?"><b>Which kind?</b>${kinds.map((k, i) => ` <button type="button" class="qchip" data-kind="${i}">${esc(k.label)}</button>`).join('')}</div>` : '';
 }
+let narrowing = 0;
+/** After the list is on screen: the question reads thousands of its jobs. */
+function narrowSoon() {
+  const run = ++narrowing;
+  void breathe().then(() => run === narrowing && renderNarrow());
+}
 narrowEl.addEventListener('click', (e) => {
   const k = kinds[Number((e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]')?.dataset.kind ?? -1)];
   if (!k) return;
@@ -1228,14 +1234,20 @@ async function readyAll() {
 let abroad: Job[] = [];
 
 /** What the filters need to know about the jobs that are in: every city any of them lists, and the fields by size. */
-function learnJobs() {
+async function learnJobs() {
+  const all = jobs;
   const n = new Map<string, number>();
-  for (const j of jobs) for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
+  const perField = new Map<string, number>();
+  for (let from = 0; from < all.length; from += STEP) {
+    await breatheIfDue();
+    for (const j of all.slice(from, from + STEP)) {
+      for (const p of [j.place, ...j.otherPlaces]) if (p) n.set(p, (n.get(p) ?? 0) + 1);
+      perField.set(j.field, (perField.get(j.field) ?? 0) + 1);
+    }
+  }
   knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || (a < b ? -1 : 1));
   // The 300 busiest cities are suggested; any other city still works when typed.
   document.getElementById('city-list')!.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
-  const perField = new Map<string, number>();
-  for (const j of jobs) perField.set(j.field, (perField.get(j.field) ?? 0) + 1);
   fieldOrder = FIELDS.filter((x) => perField.has(x)).sort((a, b) => perField.get(b)! - perField.get(a)!);
 }
 
@@ -1259,8 +1271,9 @@ async function addOlder() {
   olderNote = all ? '' : REFRESH_NOTE;
   olderComing = false;
   if (all) jobs = all;
-  learnJobs();
+  await learnJobs();
   await breathe();
+  await inSteps(searchInSteps(jobs, readControls()));
   const page = pageNo;
   f = readControls();
   // The view with nothing chosen was worked out from the newest jobs alone.
@@ -1295,8 +1308,9 @@ async function load() {
     jobs = newestJobs = newest;
     if (f.region === 'any') await loadIntl();
     if ((f.within && f.places.length) || getSearches().some((s) => /[?&]within=/.test(s.query))) await readCitiesOnce();
-    learnJobs();
+    await learnJobs();
     await breathe();
+    await inSteps(searchInSteps(jobs, readControls()));
     guideBtn.hidden = false;
     quickStart.disabled = false;
     for (const b of pickLine.querySelectorAll('button')) b.disabled = false;
@@ -1325,7 +1339,7 @@ async function load() {
       if (!savesData(navigator as DeviceHints)) qEl.addEventListener('focus', () => bringOlder && void readOlder(), { once: true });
     }
     jobs = await oneList(newest, more ?? []);
-    learnJobs();
+    await learnJobs();
     await breathe();
   } catch {
     countEl.textContent = 'Couldn’t load the full job list. Showing the newest jobs; refresh to try again.';
@@ -1336,6 +1350,7 @@ async function load() {
     return;
   }
   if (isStartView()) await makeStartView();
+  await inSteps(searchInSteps(jobs, readControls()));
   // Someone already using the newest jobs keeps their page and their place in the list.
   const page = loaded ? pageNo : 0;
   const link = loaded && document.activeElement?.closest<HTMLAnchorElement>('#rows a')?.href;
@@ -1380,7 +1395,9 @@ async function suggestTitles() {
     const title = j.title.replace(/\s*([(\[,]|\s[–—|-]\s).*$/, '').trim();
     if (title.length >= 3 && title.length <= 60) t.set(title, (t.get(title) ?? 0) + 1);
   }
-  document.getElementById('title-list')!.innerHTML = [...t].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
+  // Most titles are one job's own: putting those in order too froze a phone for a third of a second.
+  const shared = [...t].filter(([, n]) => n >= 5);
+  document.getElementById('title-list')!.innerHTML = (shared.length < 400 ? [...t] : shared).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([x]) => `<option value="${esc(x)}"></option>`).join('');
 }
 
 /** Typed cities that are real: ones with jobs, or on the list of US cities. "Dalas, TX" is a slip, not a town with no jobs. */
