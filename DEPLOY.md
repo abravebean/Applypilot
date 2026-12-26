@@ -73,4 +73,7 @@ A person with a phone and a computer counts twice, and so does someone who clear
 - Cloudflare's cache rule "Keep ApplyPilot pages (10 minutes)" (kevinvtran.dev > Caching > Cache Rules) keeps the pages too,
   so an update can take 10 minutes to show. In a hurry: Caching > Configuration > Purge Everything.
   Each job is one small file, so the site holds roughly 60,000–100,000 files; that's fine on Pages.
+- A second rule, "Keep ApplyPilot versioned files (4 hours)", keeps `/assets/chunk-*` and `/data/*?v=…` for 4 hours, in browsers
+  too: their address changes when their content does. Errors (400 and up) are never kept. Smart Tiered Cache (Caching > Tiered
+  Cache) is on, so Cloudflare's locations share copies. After changing the shape of a data file, Purge Everything once it is live.
 - If Actions stops for 7 days, the cache expires; the next run simply starts fresh (first-seen dates reset).
