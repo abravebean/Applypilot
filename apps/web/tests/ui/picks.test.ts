@@ -166,7 +166,7 @@ describe('swipe yes or no', () => {
     expect(await cardId(page)).toBe(a);
     await page.keyboard.press('Escape');
     await expect.poll(() => picks(page).isVisible()).toBe(false);
-    expect(await page.evaluate(() => document.activeElement?.parentElement?.dataset['group'])).toBe('you');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.parentElement?.dataset['group'])).toBe('you');
     await clean();
   });
 
