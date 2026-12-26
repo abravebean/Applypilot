@@ -435,6 +435,8 @@ function readParts(description: string): PartLine[] {
     .split('\n')
     .flatMap((l) => l.trim().replace(GLUED, '$1\n').split('\n'))
     .filter(Boolean);
+  // Right under a heading of wishes, "Education: High school diploma" and "Experience: at least 1 year" are the wishes.
+  let wishes = false;
   for (const [i, text] of all.entries()) {
     if (END_OF_POSTING.test(text)) break;
     if (perks && /^[-•*·▪●○◦]\s/.test(text)) { ignore(text); continue; }
@@ -442,6 +444,11 @@ function readParts(description: string): PartLine[] {
     const header = headingPart(text) ?? labelPart(text) ?? looseHeading(text, all[i + 1]);
     if (header) {
       const said = afterLabel(text, header);
+      if (wishes && header === 'required' && said && !/\b(?:required|minimum|must|basic)\b/i.test(text)) {
+        out.push({ text, context: 'preferred', part: 'preferred' });
+        continue;
+      }
+      wishes = header === 'preferred' && !said;
       // "Salary: $50,000" is one fact, not the start of a section: only that line is ignored.
       if (header === 'ignore' && said) {
         ignore(text);
@@ -461,6 +468,7 @@ function readParts(description: string): PartLine[] {
       if (said) read(said);
       continue;
     }
+    wishes &&= /^[^:\n]{3,50}:\s*\S/.test(text);
     if (before && !BULLET.test(text)) {
       ({ part, current } = before);
       before = null;
