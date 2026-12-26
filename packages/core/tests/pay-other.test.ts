@@ -47,6 +47,8 @@ describe('pay by the week, day or visit', () => {
     '- Paid an additional $320 per week (on top of hourly pay) during training',
     'With earning potential of $9,000 per month, this is an opportunity to grow.',
     'New reps typically target $5,000 to $8,000 a month through performance bonuses.',
+    'Pay: $20.71 a Class A CDL is required',
+    'Compensation: $20.71 / Class A or B license',
   ])('nothing: %s', (text) => expect(say(text)).toBeNull());
 });
 

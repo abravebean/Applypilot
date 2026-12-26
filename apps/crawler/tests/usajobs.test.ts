@@ -122,6 +122,7 @@ describe('one federal announcement', () => {
 
   it('gives no pay for a day rate or a zero', () => {
     expect(parseUsajob(item(1, { PositionRemuneration: [{ MinimumRange: '300', MaximumRange: '400', RateIntervalCode: 'PD' }] }), TODAY)!.pay).toBeUndefined();
+    expect(parseUsajob(item(1, { PositionRemuneration: [{ MinimumRange: '34.71', MaximumRange: '42.63', RateIntervalCode: 'PA' }] }), TODAY)!.pay).toMatchObject({ min: 34.71, max: 42.63, period: 'hour' });
     expect(parseUsajob(item(1, { PositionRemuneration: [{ MinimumRange: '0', MaximumRange: '90000', RateIntervalCode: 'PA' }] }), TODAY)!.pay).toBeUndefined();
   });
 });

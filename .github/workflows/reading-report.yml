@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole. title-and-shown: every live job beside its own title. text-room: what the job texts take of the site.'
+        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole. title-and-shown: every live job beside its own title. one-title: every live job beside the others of its title. text-room: what the job texts take of the site.'
         type: choice
-        options: [reading-report, said-and-shown, live-pages, title-and-shown, text-room]
+        options: [reading-report, said-and-shown, live-pages, title-and-shown, one-title, text-room]
         default: reading-report
       seed:
         description: Another number reads other jobs.
@@ -64,6 +64,9 @@ jobs:
         if: inputs.check == 'title-and-shown'
         env: { SEED: '${{ inputs.seed }}' }
         run: node --max-old-space-size=6144 apps/web/scripts/title-and-shown.ts --seed "$SEED"
+      - name: One title
+        if: inputs.check == 'one-title'
+        run: node --max-old-space-size=6144 apps/web/scripts/one-title.ts
       - name: No saved crawl
         if: steps.restore.outputs.cache-matched-key == ''
         run: echo "::warning::No saved crawl state to measure on."
