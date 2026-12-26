@@ -81,9 +81,9 @@ export interface Pass {
 
 /**
  * Signs in without a key: GitHub writes a note that says which repository and branch this run is, Google checks it and
- * swaps it for a pass, and that pass gets an hour as the service account, for the Indexing API alone.
+ * swaps it for a pass, and that pass gets an hour as the service account, for the one thing asked.
  */
-export async function signIn(p: Pass, get: Fetch): Promise<string> {
+export async function signIn(p: Pass, get: Fetch, use: 'indexing' | 'siteverification' = 'indexing'): Promise<string> {
   const step = async (what: string, field: string, url: string, init: RequestInit): Promise<string> => {
     const res = await get(url, { ...init, signal: AbortSignal.timeout(20_000) });
     const answer = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -102,7 +102,7 @@ export async function signIn(p: Pass, get: Fetch): Promise<string> {
     subjectTokenType: 'urn:ietf:params:oauth:token-type:jwt',
     subjectToken: note,
   }));
-  return step("this repository may not use the service account", 'accessToken', `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${p.account}:generateAccessToken`, post({ scope: ['https://www.googleapis.com/auth/indexing'] }, pass));
+  return step("this repository may not use the service account", 'accessToken', `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${p.account}:generateAccessToken`, post({ scope: [`https://www.googleapis.com/auth/${use}`] }, pass));
 }
 
 export interface Result {
@@ -112,7 +112,7 @@ export interface Result {
   /** Pages that didn't agree with the sitemap (a copy kept by Cloudflare, no place on the job): asked again next time. */
   skipped: number;
   /** Why it stopped early. `broken` needs a person; the day's limit doesn't. */
-  stop?: { broken: boolean; why: string };
+  stop?: { broken: boolean; why: string; notOwner?: boolean };
 }
 
 /** `save` is called after every accepted notice, so a run that is cut off doesn't tell Google the same thing twice. */
@@ -150,7 +150,8 @@ export async function tellGoogle(o: { listed: readonly Listed[]; told: Told; tok
     }
     if (res?.status === 401 || res?.status === 403) {
       const reason = ((await res.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message ?? '';
-      r.stop = { broken: true, why: /disabled|has not been used/i.test(reason) ? 'the Indexing API is not turned on in the Google project' : 'the service account is not an Owner of the site in Search Console' };
+      const off = /disabled|has not been used/i.test(reason);
+      r.stop = { broken: true, notOwner: !off, why: off ? 'the Indexing API is not turned on in the Google project' : 'the service account is not an Owner of the site' };
       break;
     }
     if (++failed >= 5) {
@@ -159,6 +160,21 @@ export async function tellGoogle(o: { listed: readonly Listed[]; told: Told; tok
     }
   }
   return r;
+}
+
+/**
+ * Makes the service account an Owner of the site, which Google asks of whoever tells it about pages. Search Console can't add
+ * such an account ("email not found"), so it proves it itself, with the file google….html in apps/web/static.
+ */
+export async function proveOwner(site: string, token: string, get: Fetch): Promise<boolean> {
+  const res = await get('https://www.googleapis.com/siteVerification/v1/webResource?verificationMethod=FILE', {
+    method: 'POST',
+    signal: AbortSignal.timeout(60_000),
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ site: { type: 'SITE', identifier: `${site}/` } }),
+  }).catch(() => null);
+  console.log(`Proving to Google that the site is ours: ${res?.ok ? 'done' : `refused (${res?.status ?? 'no answer'})`}.`);
+  return !!res?.ok;
 }
 
 /** Every job page the live site lists. */
@@ -198,7 +214,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       await mkdir(dir, { recursive: true });
       const told = await readTold(file);
       const listed = await liveJobs(site, fetch);
-      const r = await tellGoogle({ listed, told, token: await signIn({ askUrl, askToken, provider, account }, fetch), get: fetch, now: new Date(), save: (t) => writeFile(file, JSON.stringify(t)) });
+      const us = { askUrl, askToken, provider, account };
+      const token = await signIn(us, fetch);
+      const tell = (from: Told) => tellGoogle({ listed, told: from, token, get: fetch, now: new Date(), save: (t) => writeFile(file, JSON.stringify(t)) });
+      let r = await tell(told);
+      // The first time ever, or after Google lost sight of the file. Google can take a few seconds to believe it everywhere.
+      if (r.stop?.notOwner && (await proveOwner(site, await signIn(us, fetch, 'siteverification'), fetch))) {
+        for (let i = 0; i < 4 && r.stop?.notOwner; i++) {
+          await new Promise((done) => setTimeout(done, 15_000));
+          r = await tell(r.told);
+        }
+      }
       console.log(`Told Google: ${r.added} new jobs, ${r.removed} closed ones; ${r.skipped} pages not ready. ${r.told.sent} of ${A_DAY} used today, ${listed.length} job pages live.${r.stop ? ` Stopped: ${r.stop.why}.` : ''}`);
       if (r.stop?.broken) {
         console.log(`::error::Google wasn't told: ${r.stop.why}. See "Telling Google about new jobs" in DEPLOY.md.`);
