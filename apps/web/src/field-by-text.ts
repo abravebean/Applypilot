@@ -97,10 +97,16 @@ const MOSTLY = 0.8;
 /** The front desk of a doctor's office, unless it is the one of its gym or of a home for older people. */
 const DESK = /\bfront desk\b(?!.*\b(?:fitness|concierge|hotel|gym|spa)\b)/i;
 const CLINIC_DESK = 0.7;
+/** A rank any employer has. Filed under restaurants and shops, where most of them are, until its employer turns out to guard buildings or run group homes. */
+const ANY_RANK = /\b(?:shift (?:supervisor|lead(?:er)?|manager)|house manager|manager trainee|manager in training|assistant (?:general )?manager|crew member|team member)\b/i;
+/** Such a rank beside a word for the place it is held in. */
+const AT_A_SHOP = /\b(?:restaurants?|food|kitchen|culinary|dietary|nutrition|hotel|housekeep\w*|store|retail|bar|caf[eé]|dining|guest|beverage|banquets?|catering|cook|club|spa|golf|casino|merchandis\w*|cashier|deli|bakery|grocery|events?|concessions?|laundry|fitness|gym|pool|recreation|shop|parking|valet|tim hortons|studio|front office)\b/i;
+/** Who runs a branch or a district: of a gym or a restaurant chain, or of a bank. */
+const RUNS_PLACES = /^\W*(?:assistant )?(?:general|district|area|regional|branch) manager\b/i;
 /**
  * "Team Leader" at a drive-in, "Supervisor" at a home for people with disabilities: a title that names no kind of work
  * takes the one its employer nearly always hires for (four in five of at least five other jobs). "Front Desk" is a hotel's
- * until its employer turns out to be a clinic.
+ * until its employer turns out to be a clinic, and so is a "Shift Supervisor" until it turns out to be a guard company.
  */
 export function fieldByEmployer<T extends { company: string; title: string; field: Field; flags?: number | undefined }>(jobs: readonly T[], unnamed: number): Map<T, Field> {
   const hires = new Map<string, Map<Field, number>>();
@@ -113,11 +119,22 @@ export function fieldByEmployer<T extends { company: string; title: string; fiel
   const found = new Map<T, Field>();
   for (const j of jobs) {
     const desk = j.field === 'hospitality' && DESK.test(j.title);
-    const kinds = j.field === 'other' || desk ? hires.get(j.company) : undefined;
+    const rank = j.field === 'hospitality' && !desk && ANY_RANK.test(j.title) && !AT_A_SHOP.test(j.title);
+    const runs = j.field === 'operations' && RUNS_PLACES.test(j.title);
+    const kinds = j.field === 'other' || desk || rank || runs ? hires.get(j.company) : undefined;
     if (!kinds) continue;
     const all = [...kinds.values()].reduce((sum, n) => sum + n, 0);
     const [field, most] = [...kinds].reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (desk ? field === 'healthcare' && all >= VAGUE_LEFT && most / all >= CLINIC_DESK : all >= VAGUE_LEFT && most / all >= MOSTLY) found.set(j, field);
+    if (all < VAGUE_LEFT) continue;
+    const share = most / all;
+    const taken = desk
+      ? field === 'healthcare' && share >= CLINIC_DESK
+      : rank
+        ? field !== 'sales' && field !== 'support' && share >= CLINIC_DESK
+        : runs
+          ? (field === 'hospitality' && share >= MOSTLY) || (field === 'finance' && share >= CLINIC_DESK)
+          : share >= MOSTLY;
+    if (taken && field !== j.field) found.set(j, field);
   }
   return found;
 }

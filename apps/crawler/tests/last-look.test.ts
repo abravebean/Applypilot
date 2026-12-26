@@ -39,6 +39,12 @@ it.each([
   ['Community Support Specialist', 'healthcare'], ['Customer Support Specialist', 'support'], ['Room Service Telephone Operator', 'hospitality'], ['Literacy Support Specialist', 'education'],
   ['IT Field Tech', 'it'], ['2027 Video Board Camera Operator', 'marketing'], ['Conference Services Attendant', 'hospitality'], ['Preschool Aide (mornings)', 'education'],
   ['VP, Senior Underwriter, Cyber', 'finance'], ['Senior Finite Element Analyst', 'engineering'], ['Strategic Communications Instructor', 'education'],
+  // Jobs that didn't fit their employer: a kitchen job at a builder, a doctor's job at a bank.
+  ['Pile Driving Crew Member', 'trades'], ['Kitchen Install Helper', 'trades'], ['Tool Crib Attendant', 'trades'], ['NOC Shift Supervisor', 'it'], ['VP of Retail Banking', 'finance'],
+  ['Local CDL-A Milk Hauler', 'trades'], ['Healthcare Business Banking Relationship Manager', 'finance'], ['Subrogation Recovery Specialist', 'finance'], ['Associate Principal, Architect - Healthcare', 'engineering'],
+  ['Staff Industrial Hygienist', 'science'], ['Dental Hygienist', 'healthcare'], ['Process Coach-Tool & Die', 'trades'], ['Daycare Center Lead Teacher - S. Alma School Rd.', 'education'],
+  ['Senior Applied Scientist', 'data'], ['Applied Scientist, Life Sciences - Genomics', 'science'], ['Radiation Physicist', 'healthcare'], ['Director, Competitive Intelligence', 'marketing'],
+  ['Master Control Operator', 'marketing'], ['Production Support Associate - 3rd Shift', 'trades'], ['Manager, Highway Design', 'engineering'], ['Pharmacy Compounding QA Coordinator', 'healthcare'],
 ] as const)('%s is %s, read by its other words', (title, field) => expect(fieldOf(title)).toBe(field));
 
 it.each([
