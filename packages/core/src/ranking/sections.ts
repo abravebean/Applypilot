@@ -14,6 +14,9 @@ export interface DescriptionLine {
 
 const HEADER_PREFERRED =
   /\b(preferred|nice[- ]to[- ]haves?|bonus|desired|desirable|good to have|additional qualifications|pluses|even better|(would|(’|')d) be (great|nice|awesome|a plus|useful|helpful|advantageous)|ideally|extra (credit|awesome|mile)|(helpful|advantageous),? (but )?not required|not required,? but)\b|^valued experience$|^((a |strong |big |huge )?plus|preferences|helpful(,? but not required| experience)?|(what (will |would |could |can )?|how to |how you )(make |makes |set |sets )?you (stand out|apart|even better)|(strong )?candidates may also have|strong candidates may.*|.*\bwe prefer\b.*|you (might|may) also.*)$/i;
+/** "Requirements and Preferred Background", "Required/Preferred Skills": what is asked and what is wished in one list, so a line is asked unless it says otherwise. */
+const HEADER_BOTH =
+  /(?<!\bnot )\b(?:required|requirements?|minimum|basic|mandatory)\b[^.:]{0,25}(?:\band\b|[&/,+])\s*(?:strongly |highly )?(?:preferred|desired|desirable|preferences|nice[- ]to[- ]haves?)\b|\b(?:preferred|desired|desirable)\b(?: \w+)?\s*(?:\band\b|[&/])\s*(?:required|minimum|mandatory)\b/i;
 const PREFERRED_FACT = /^(.+?)[\s,(-]+(?:is |are |strongly |highly |but not required )*(?:preferred|desired|desirable|a plus|a bonus)\)?$/i;
 const HEADING_WORDS = /^(?:(?:strongly|highly|certifications?|licenses?|job|additional|other|education(?:al)?|qualifications?|skills?|experiences?|requirements?|knowledge|abilities|attributes|background|and|or|&|\/|,)\s*)+$/i;
 /** Work that has the words of a perks heading: a payroll or HR job's own duties. */
@@ -344,6 +347,7 @@ export function headingPart(line: string): PostingPart | null {
   if (!looksLikeHeader) return null;
   const said = bare.replace(/[\s?!]+$/, '');
   if (A_BONUS.test(said)) return 'ignore';
+  if (HEADER_BOTH.test(said)) return 'required';
   if (HEADER_PREFERRED.test(said) && !/\bmust[- ]haves?\b/i.test(said)) {
     // "MBA preferred" and "Spanish is a plus" are lines of a plain list, not the start of a preferred section.
     const fact = !/[:：]\s*$/.test(line) && PREFERRED_FACT.exec(said);

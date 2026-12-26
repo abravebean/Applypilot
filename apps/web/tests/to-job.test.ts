@@ -257,6 +257,9 @@ describe('pay worth showing', () => {
 
 describe('years of experience', () => {
   const years = (title: string, description: string, yearsMin: number | null) => yearsOf({ title, description, yearsMin } as IndexedJob);
+  // The firm's own 15 years, not an intern's.
+  expect(years('Legal Intern - Winter 2027', 'Requirements\n- 15 years of experience in the team you learn from', null)).toBeNull();
+  expect(years('Internship Coordinator', 'Requirements\n- 5 years of experience', null)).toBe(5);
   it('are read again at each build, unless the text was cut or never read', () => {
     expect(years('Analyst', 'With over 15 years of proven success, we grow. You have 2 years of experience.', 15)).toBe(2);
     expect(years('Analyst', 'We help people…\nSponsorship is not offered', 6)).toBe(6);

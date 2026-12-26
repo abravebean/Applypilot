@@ -24,7 +24,7 @@ const wordsIn = (value: string): WorkType | null => {
 export const typeFromField = (value: string | null | undefined): WorkType | null => (value ? wordsIn(value) : null);
 
 /** "Full-time MBA Program": the program, not the hours. */
-const PROGRAM = /\b(?:full|part)[-_ ]?time (?:mba|program|students?|faculty (?:recruit|develop))/gi;
+const PROGRAM = /\b(?:full|part)[-_ ]?time (?:mba|program|students?(?!\s+[-–—])|faculty (?:recruit|develop))/gi;
 const SHIFT = '(?:[Dd]ays?|DAYS?|[Nn]ights?|NIGHTS?|[Ee]venings?|EVENINGS?|[Ww]eekends?|WEEKENDS?)';
 /** "Security Officer - Evenings - FT", "RN NICU PT Days", "Cashier (FT/PT)". Not "FT Worth". */
 const FT = new RegExp(String.raw`^\W*FT\b(?! (?:W|Worth)\b)|\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,)/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
@@ -39,7 +39,7 @@ export function typeFromTitle(title: string): WorkType | null {
 }
 
 /** Someone who hires for, or works on, such jobs: "Recruiter, Seasonal Hiring", "Temporary Staffing Manager", "Temporary Structures Engineer". */
-const NOT_TEMPORARY = /\b(?:temporary|seasonal|temp) (?:(?:&|and) early|(?:staffing|labor|help|hiring|products?|merchand\w*|inventory|planner|buyer|decor|structures?|power|works|traffic|housing|exhibit\w*|protection|assistance|heat\w*|cooling|fenc\w*|controls?|services|employment|store manager|disability)\b)|\bpermanent contract\b/i;
+const NOT_TEMPORARY = /\b(?:temporary|seasonal|temp) (?:(?:&|and) early|(?:staffing|labor|help(?! pool)|hiring|products?|merchand\w*(?! associate)|inventory(?! (?:runner|associate|specialist|clerk))|planner|buyer|decor|structures?|power|works|traffic|housing|exhibit\w*(?! assistant)|protection|assistance|heat\w*|cooling|fenc\w*|controls?|services|employment|store manager|disability)\b)|\bpermanent contract\b/i;
 /** Work on contracts, not work by contract: "Contract Specialist", "Grant and Contract Administrator", "Contract Manufacturing Engineer". */
 const ABOUT_CONTRACTS =
   /\bcontract (?:&|(?:and|or|specialist|manager|management|administrat\w+|admin|analyst|negotiat\w+|coordinator|officer|compliance|operations|associate|director|lead|supervisor|clerk|support|review\w*|pricing|billing|close-?out|logistics|law|manufactur\w+|sales|furniture|packag\w+|research|security|cleaning|drilling|services?|processor|development|lifecycle|performance|data|surety|glazing|flooring|interiors?|carpet|renewals?|execution|strategy|drafter|auditor|representative|advisor|liaison|planner|governance|oversight|monitor\w*|labor|staffing|vehicles?|food|dining|logistics|pharma\w*|assembly|rate|award|types?|change|formation|terms|language|database|systems?|intake|desk|team|department|model\w*|portfolio|exp\w*|instructors?)\b)|\b(?:government|govt|federal|grants?|sub|procurement|purchasing|commercial|vendor|supplier|customer|client|payer|payor|provider|managed care|union|labor|sales|legal|construction|defense|dod|gsa|it|service) (?:and |& )?contract\b/i;

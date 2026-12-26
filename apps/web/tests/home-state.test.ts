@@ -136,8 +136,24 @@ it('takes the employer’s own name off the front of a town', () => {
     ['Wood River, IL', 'Wood', 'Wood River, IL'],
     ['Hennig Power, IL', 'Hennig', 'Hennig Power, IL'],
     ['GameChanger Remote - US', 'GameChanger', 'Remote - US'],
+    ['Samet Charlotte', 'Samet Corporation', 'Charlotte'],
+    ['Samet Charlotte, NC, United States', 'Samet Corporation', 'Charlotte, NC, United States'],
+    ['Strava SF', 'Strava', 'San Francisco, CA'],
+    ['Campus NYC, NY', 'Campus', 'New York, NY'],
+    ['Palm Bay', 'Palm Group', 'Palm Bay'],
   ];
   for (const [said, company, is] of read) expect(withoutEmployer(said, company), said).toBe(is);
   expect(mended('West Hartford (WHF)')).toBe('West Hartford');
   expect(mended('London (GBR)')).toBe('London (GBR)');
+});
+
+it('reads an employer’s own code for a place, and letters read in the wrong alphabet', () => {
+  const read: Array<[string, string]> = [
+    ['PA_Philadelphia_Depot', 'Philadelphia, PA'],
+    ['Washington DC_Office', 'Washington, DC'],
+    ['Texas_Remote_Central', 'Remote, Texas'],
+    ['La CaÃ±ada Flintridge, CA', 'La Cañada Flintridge, CA'],
+    ['In Field_US Remote', 'In Field_US Remote'],
+  ];
+  for (const [said, is] of read) expect(mended(said), said).toBe(is);
 });

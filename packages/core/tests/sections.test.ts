@@ -186,6 +186,13 @@ describe('a short "preferred" line in a plain list', () => {
   it('is one line, not the start of a preferred section', () => {
     expect(contexts('Requirements\nMBA preferred\nSQL\nSpanish is a plus\nExcel')).toEqual(['preferred: MBA preferred', 'required: SQL', 'preferred: Spanish is a plus', 'required: Excel']);
   });
+  it('reads a heading for both as what is asked', () => {
+    for (const h of ['REQUIREMENTS AND PREFERRED BACKGROUND/EXPERIENCE', 'Required/Preferred Skills:', 'Preferred and Required Qualifications', 'Minimum and Preferred Qualifications:'])
+      expect(headingPart(h), h).toBe('required');
+    for (const h of ['Preferred Requirements', 'Desired requirements', 'Helpful, but not required', 'Preferred (not required)'])
+      expect(headingPart(h), h).toBe('preferred');
+  });
+
   it('still starts one when it is only heading words', () => {
     for (const h of ['Preferred', 'Preferred Qualifications', 'Skills & Experience Preferred', 'Qualifications desired', 'Nice to have'])
       expect(contexts(`Requirements\nSQL\n${h}\nTableau`), h).toEqual(['required: SQL', 'preferred: Tableau']);

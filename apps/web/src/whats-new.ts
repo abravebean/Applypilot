@@ -8,6 +8,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     day: '2026-12-26',
     things: [
       { title: 'Whole pay ranges', text: 'About 1,850 jobs that showed only the lowest number of their pay now show the highest too.' },
+      { title: 'Remote means remote', text: 'About 270 jobs with "Remote", "Hybrid" or "On-site" in the title are now listed that way.', link: '?workplace=remote' },
       { title: 'A new icon', text: 'ApplyPilot is now a little blue rocket with a face. Look for it in your browser tabs.' },
       { title: 'Smoother on phones', text: 'Your first search no longer freezes a slower phone while the whole job list loads.', link: '?q=nurse' },
       { title: 'More remote jobs', text: 'About 160 jobs that say “Location: Remote” in their text no longer show as on-site.', link: '?workplace=remote' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldOf, isPlaceholder, levelFor, levelOf } from '../src/classify.ts';
+import { fieldOf, isPlaceholder, levelFor, levelOf, settleWorkplace } from '../src/classify.ts';
 
 describe('categories for titles that used to be misfiled', () => {
   it.each([
@@ -705,4 +705,50 @@ describe('found on live job pages', () => {
   it.each([
     ['College of Law Dean', 'lead'], ['Associate Dean of Nursing', 'lead'], ['Upper School Dean of Students', 'lead'], ['Administrative Assistant to the Dean', 'mid'], ['Dean’s Office Operations Coordinator', 'mid'], ['Academic Advisor II - Dean Arts & Sciences', 'mid'],
   ] as const)('%s: %s', (title, want) => expect(levelOf(title)).toBe(want));
+});
+
+it('files welders, pilots, school principals and other leftovers with their own kind', () => {
+  const read: Array<[string, string]> = [
+    ['Night Shift Header Welding Supervisor', 'trades'],
+    ['Can Make Lead - Day Shift', 'trades'],
+    ['Welding Engineer', 'engineering'],
+    ['ATR Captain (Home Base)', 'operations'],
+    ['Captain - G450 (Las Vegas Based)', 'operations'],
+    ['Event Captain', 'hospitality'],
+    ['2027-28 Vice-Principal of STEM', 'education'],
+    ['AP Human Geography Subject Matter Expert (SME) Advisor', 'education'],
+    ['Air Warfare Subject Matter Expert', 'other'],
+    ['AL - C.N.A: 7p-7a', 'healthcare'],
+    ['Racquet Sports Professional', 'hospitality'],
+    ['Associate Principal', 'other'],
+  ];
+  for (const [title, field] of read) expect(fieldOf(title), title).toBe(field);
+});
+
+it('believes a title that says where the work is done', () => {
+  const read: Array<[string, 'remote' | 'hybrid' | 'onsite', string]> = [
+    ['Inpatient Coding Auditor-REMOTE(Days)FT', 'onsite', 'remote'],
+    ['Compliance Reporting Analyst - Remote (PST Hours)', 'onsite', 'remote'],
+    ['Remote LCSW', 'onsite', 'remote'],
+    ['Customer Service Associate - Work from Home', 'onsite', 'remote'],
+    ['Electrical Designer - Remote', 'hybrid', 'remote'],
+    ['Primary Care Physician - 4 days in clinic, 1 day remote', 'onsite', 'hybrid'],
+    ['Pediatric Care Manager (RN) - Hybrid in Leon County, FL', 'onsite', 'hybrid'],
+    ['Senior Executive Assistant (Hybrid Waltham, MA)', 'onsite', 'hybrid'],
+    ['Legal Assistant Hybrid', 'onsite', 'hybrid'],
+    ['Network Tech - Onsite', 'hybrid', 'onsite'],
+    ['Project Coordinator (In-Person)', 'hybrid', 'onsite'],
+    // Other things are remote, hybrid or on-site too.
+    ['Remote Service Specialist', 'onsite', 'onsite'],
+    ['Rigline Team Lead – Remote Operations Support', 'onsite', 'onsite'],
+    ['Nurse Practitioner (Clay St) - Remote flexibility', 'onsite', 'onsite'],
+    ['Senior Electrical Engineer | Remote-Eligible or Relocation', 'onsite', 'onsite'],
+    ['Delivery Driver/Delivery Helper Hybrid', 'onsite', 'onsite'],
+    ['Hybrid Cloud Analyst', 'onsite', 'onsite'],
+    ['Senior Network Engineer (Hybrid Cloud + OCONUS Connectivity)', 'onsite', 'onsite'],
+    ['Primary Care Physician - 3 days in-office, 2 days WFH', 'hybrid', 'hybrid'],
+    ['Epic Onsite Learning Consultant', 'remote', 'remote'],
+  ];
+  for (const [title, board, is] of read) expect(settleWorkplace(title, '', board), title).toBe(is);
+  expect(settleWorkplace('Forward Deployed Engineer - Remote', 'You are in our office two days a week.', 'hybrid')).toBe('hybrid');
 });
