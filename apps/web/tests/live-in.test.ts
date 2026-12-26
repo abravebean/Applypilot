@@ -19,6 +19,7 @@ describe('remote, but only for people in some places', () => {
     ['Must reside in the United States within one of the states listed below: Alabama, Delaware', 'Remote in Alabama or Delaware only'],
     ['You must live in one of the following Mid-Atlantic and Southeast locations: Georgia, Tennessee', 'Remote in Georgia or Tennessee only'],
     ['Must be located in the state of Texas and be willing to travel', 'Remote in Texas only'],
+    ['You must be a current resident of Colorado to be considered for this position.', 'Remote in Colorado only'],
     ['Candidates must reside in Southern California to support the restaurants', 'Remote in California only'],
     ['The hired candidate must reside in the Nashville, TN. Key Responsibilities', 'Nashville, TN'],
     ['YOU MUST RESIDE IN CHICAGO, AUSTIN OR SAN FRANCISCO!', 'Chicago, IL; Austin, TX; San Francisco, CA'],
