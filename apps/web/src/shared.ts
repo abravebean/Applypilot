@@ -460,7 +460,7 @@ const haystack = (j: Job): Hay => {
     const cut = j.title.search(AFTER_ROLE);
     const role = cut < 0 ? title.length - 1 : read(j.title.slice(0, cut)).length + 1;
     const who = companyNo(j.company);
-    const about = `${(COMPANY_WORDS[who] ??= spaced(j.company))}${spaced(j.location)}${j.otherPlaces.map(spaced).join('')}${j.states.map((s) => spaced(`${s} ${STATE_NAMES[s] ?? ''}`)).join('')}`;
+    const about = `${(COMPANY_WORDS[who] ??= spaced(j.company))}${spaced(j.location.replace(/^(Remote), not in .*/, '$1'))}${j.otherPlaces.map(spaced).join('')}${j.states.map((s) => spaced(`${s} ${STATE_NAMES[s] ?? ''}`)).join('')}`;
     h = { title: title.length - 1, role: role > 1 ? role : title.length - 1, text: `${title}${about || ' '}`, who, asked: null, hits: NONE };
     HAY.set(j, h);
   }
@@ -1346,6 +1346,11 @@ export const levelSaid = (j: Pick<Job, 'title' | 'level' | 'yearsMin'>): string 
   j.level !== 'mid' || j.yearsMin || /\bmid\b|\bjourney|\bintermediate\b|\b(?:ii|2)\b/i.test(j.title) ? LEVEL_LABELS[j.level] : '';
 
 /** "Ohio, Indiana or Michigan". */
+/** A remote job open to all but one to three states: those. */
+export function closedStates(states: readonly string[]): string[] {
+  const left = states.length ? Object.keys(STATE_NAMES).filter((s) => !states.includes(s)) : [];
+  return left.length <= 3 ? left.sort() : [];
+}
 export const inWords = (states: readonly string[]): string => new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(states.map((s) => (s === 'DC' ? 'Washington, DC' : (STATE_NAMES[s] ?? s))));
 
 const STATE_CODE = new Map(Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code]));

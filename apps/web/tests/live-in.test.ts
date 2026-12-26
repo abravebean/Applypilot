@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { fitReport } from '../src/fit.ts';
-import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, placesToLive } from '../src/live-in.ts';
+import { closedTo, hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, openElsewhere, placesToLive } from '../src/live-in.ts';
 import { shutOut, type MatchProfile } from '../src/match.ts';
 import { DEFAULT_FILTERS, FLAG, locationLabel, matches } from '../src/shared.ts';
 import { toJob } from '../src/to-job.ts';
@@ -26,6 +26,7 @@ describe('remote, but only for people in some places', () => {
     ['This person can work remotely from any of the following states: California (CA), Colorado (CO)', 'Remote in California or Colorado only'],
     ['The job is remote, but requires you to be located in one of the following states: RI, CO, AZ', 'Remote in Arizona, Colorado or Rhode Island only'],
     ['Must reside in Washington, DC or Virginia', 'Remote in Washington, DC or Virginia only'],
+    ['Must reside in one of the following states: ID, OR, WA', 'Remote in Idaho, Oregon or Washington only'],
   ])('%s → %s', (text, want) => expect(shown(text)).toBe(want));
   it.each([
     'Candidates must reside in the United States and be authorized to work.',
@@ -47,6 +48,54 @@ describe('remote, but only for people in some places', () => {
     expect(mustLiveAbroad('You must live in Latin America (LATAM) or Europe.')).toBe(true);
     expect(mustLiveAbroad('Candidates must reside in the United States, Canada, or Mexico.')).toBe(false);
     expect(mustLiveAbroad('Must be located in Ontario, California.')).toBe(false);
+  });
+});
+
+describe('remote, but not in some states', () => {
+  it.each([
+    ['Remote applicants may not work from the following states: CA, HI or AK.', 'AK,CA,HI'],
+    ['We currently do not hire in the following states: AK, HI, RI.', 'AK,HI,RI'],
+    ['The following states/districts are excluded from this job ad: AK, CA, CO, CT, DC, DE', 'AK,CA,CO,CT,DC,DE'],
+    ['Location: Remote (US, excluding California and New York)', 'CA,NY'],
+    ['Remote - Anywhere in the U.S. except CA, NY, and NJ', 'CA,NJ,NY'],
+    ['We are unable to hire residents of Colorado at this time.', 'CO'],
+    ['We cannot consider applicants from: Alaska; Hawaii; Montana', 'AK,HI,MT'],
+    ['Please note at this time, we are not accepting applications from candidates based in Alaska (AK), Connecticut (CT), and South Dakota (SD)', 'AK,CT,SD'],
+    ['due to employment and tax compliance considerations, we are currently unable to hire employees in the following states: California, New York, Illinois, Oregon and Minnesota.', 'CA,IL,MN,NY,OR'],
+    ['Acme cannot consider applicants who live in, or would work from, any of the following locations: California, Colorado, the District of Columbia, Hawaii', 'CA,CO,DC,HI'],
+    ['This role is not eligible to be performed in California or New York. Up to 50% travel.', 'CA,NY'],
+    ['The position may not be performed remotely from AK, CA, HI, or outside of the United States.', 'AK,CA,HI'],
+    ['Acme is not currently considering candidates for this role in California, Seattle, or NYC.', 'CA'],
+    ['we are currently unable to hire in the Quebec Province, Northern Ireland, and Hawaii.', 'HI'],
+    ['not eligible to be hired in San Francisco, CA, Oakland, CA, or the surrounding areas.', ''],
+    ['We are unable to hire residents of the following U.S. states at this time: California, Oregon, or Washington.', 'CA,OR,WA'],
+    ['Team members can live and work anywhere in the United States, except Hawaii.', 'HI'],
+    ['not hiring in the following geographies, including but not limited to States: AK, AZ, WA. Metro Areas: Denver', 'AK,AZ,WA'],
+    ['we are unable to hire employees located in Quebec or Ontario Provinces, Alaska, Hawaii, Puerto Rico, Louisiana, and Oklahoma.', 'AK,HI,LA,OK'],
+    ['This position is not eligible to be performed in Alaska, Mississippi, North Dakota, or the Virgin Islands.', 'AK,MS,ND'],
+    ["We currently don't hire in California or New York metro", 'CA'],
+    ['Not eligible for candidates residing in: MN, NH, NY, OK, OR, SD, VT', 'MN,NH,NY,OK,OR,SD,VT'],
+    ['We are unable to accommodate remote work from Hawaii, Alaska or Puerto Rico at this time.', 'AK,HI'],
+    ['open to candidates residing in the US except Alaska, Austin Metro, Boulder Metro, California, Chicago Metro, and Washington, D.C. Metro Area.', 'AK,CA'],
+    ['open to candidates residing in the US except the San Francisco Bay Metro Area, NYC Metro Area, and Washington, D.C. Metro Area.', ''],
+    ["What works in Kentucky won't necessarily work in Arizona", ''],
+    ["we're open to remote providers who don't live in Austin, TX.", ''],
+    ['Not for you if: You aren’t based in Texas or Georgia', ''],
+    ['You do not need to be based in the Houston, TX area to apply', ''],
+    ['Not required to live in GA or NY', ''],
+    ['Health Worker certification (for states other than Ohio, and California, where it is required)', ''],
+    ['The role is remote, except in New York (in office 4 days a week).', ''],
+    ['We are unable to offer relocation assistance to California.', ''],
+    ['The range for candidates located in California (excluding San Francisco Bay Area), Colorado, Illinois', ''],
+    ['You are not licensed in Texas', ''],
+    ['Must be based in the United States outside California.', ''],
+    ['Candidates in California are not required to share their pay.', ''],
+    ['Salary ranges are not available in Colorado.', ''],
+  ])('%s → %s', (text, want) => expect(closedTo(text).join()).toBe(want));
+  it('says so when they are few, and counts the others when they are many', () => {
+    expect(placesToLive(openElsewhere('We do not hire in California or New York.')!)).toEqual(['Remote, not in California or New York']);
+    expect(placesToLive(openElsewhere('The following states are excluded: AK, CA, CO, CT, DC, DE')!)).toEqual(['Remote in 45 states only']);
+    expect(openElsewhere('We hire everywhere.')).toBeNull();
   });
 });
 
@@ -127,4 +176,22 @@ describe('on the site', () => {
     expect([office.location, (office.flags ?? 0) & FLAG.livesThere]).toEqual(['Dallas, TX', 0]);
   });
   it('a job only for people abroad leaves the US list', () => expect(toJob(raw('Candidates must reside in the Philippines.'), today).country).toBe('intl'));
+});
+
+describe('a job closed to a few states, on the site', () => {
+  const posting = (locations: string[]): IndexedJob => ({ id: 'x', ats: 'greenhouse', company: 'Oakline', title: 'Support Specialist', url: 'https://example.com', locations, workplace: 'remote', description: 'You will answer customers by email. We do not hire in California or New York.', postedAt: '2026-12-20', firstSeen: '2026-12-20' }) as unknown as IndexedJob;
+  it('says where not, is open to the others, and is not found under "California"', () => {
+    const job = toJob(posting(['Remote (United States)']), '2026-12-26');
+    expect(locationLabel(job)).toBe('Remote, not in California or New York');
+    expect(job).toMatchObject({ country: 'us', workplace: 'remote', otherPlaces: [] });
+    expect([job.states.length, job.states.includes('CA'), job.states.includes('OH'), (job.flags ?? 0) & FLAG.livesThere]).toEqual([49, false, true, FLAG.livesThere]);
+    expect(matches(job, { ...DEFAULT_FILTERS, liveIn: 'CA' }, '2026-12-26')).toBe(false);
+    expect(matches(job, { ...DEFAULT_FILTERS, liveIn: 'OH' }, '2026-12-26')).toBe(true);
+    expect(matches(job, { ...DEFAULT_FILTERS, q: 'support california' }, '2026-12-26')).toBe(false);
+    expect(shutOut(job, { states: ['CA'], near: '' } as unknown as MatchProfile)).toBe(true);
+  });
+  it('a job its board puts in one state stays there', () => {
+    const job = toJob(posting(['Austin, TX', 'Remote (United States)']), '2026-12-26');
+    expect([job.states, (job.flags ?? 0) & FLAG.livesThere]).toEqual([['TX'], 0]);
+  });
 });

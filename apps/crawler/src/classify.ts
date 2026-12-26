@@ -1177,8 +1177,21 @@ const WHERE_LINE = /^[^\p{L}\n]{0,6}(?:(?:job|work|office|position|primary|role)
 /** Offered to some, later or as one of several ways. */
 const NOT_SETTLED = /\(or hybrid|\b(?:not|non|no|eventually|optional|possib\w*|potential\w*|available|availability|eligible|after|once|future|subject to|to be determined|tbd|prefer\w*|preference|candidates?|some (?:roles|projects)|choice|flexib\w*|consider\w*|open to|or remote|remote or|remote|fully|or on-?site|on-?site or|or in[- ](?:office|person))\b|hybrid\s*\/|\/\s*hybrid/i;
 const HALF_AND_HALF = /\b(?:mix(?:ture)? of (?:in[- ]office|on-?site|in[- ]person) and remote|(?:one|two|three|four|[1-4]) days? remote|remote (?:mon|tue|wed|thu|fri)\w*)\b/i;
+/** "Hybrid / Remote", "Remote or hybrid, depending on your area": at least not on-site. */
+const REMOTE_OR_HYBRID = /\b(?:hybrid\)?\s*(?:\/|or|\|)\s*\(?remote|remote\)?\s*(?:\/|or|\|)\s*\(?hybrid)\b/i;
 const lineSaysHybrid = (text: string): boolean =>
-  /\b(?:hybrid|remote)\b/i.test(text) && [...text.matchAll(WHERE_LINE)].some((m) => (/\bhybrid\b/i.test(m[1]!) && !NOT_SETTLED.test(m[1]!)) || (HALF_AND_HALF.test(m[1]!) && !/\beventually\b/i.test(m[1]!)));
+  /\b(?:hybrid|remote)\b/i.test(text) && [...text.matchAll(WHERE_LINE)].some((m) => (REMOTE_OR_HYBRID.test(m[1]!) && !NOT_SETTLED.test(m[1]!.replace(REMOTE_OR_HYBRID, ' '))) || (/\bhybrid\b/i.test(m[1]!) && !NOT_SETTLED.test(m[1]!)) || (HALF_AND_HALF.test(m[1]!) && !/\beventually\b/i.test(m[1]!)));
+
+/** "Chicago, IL (Hybrid)", "On-site, five days per week, in San Antonio, Texas" on a job its board calls remote. */
+const LINE_FROM_HOME = /\b(?:remote\w*|home|anywhere|nationwide|virtual|telework|distributed|interview\w*|initial\w*|training|clients?|customers?|if|travel\w*)\b/i;
+const LINE_ONSITE = /^\W*(?:fully |100% |strictly |full[- ]time )?(?:on-?site|in[- ](?:person|office))\b|[(,|–—-]\s*(?:fully |100% )?(?:on-?site|in[- ](?:person|office))\)?\s*$/i;
+function lineSaysHere(text: string): Workplace | null {
+  if (!/\b(?:hybrid|on-?site|in[- ](?:person|office))\b/i.test(text)) return null;
+  const lines = [...text.matchAll(WHERE_LINE)].map((m) => m[1]!);
+  if (lines.some((l) => LINE_FROM_HOME.test(l))) return null;
+  if (lines.some((l) => /\bhybrid\b/i.test(l) && !NOT_SETTLED.test(l))) return 'hybrid';
+  return lines.some((l) => LINE_ONSITE.test(l) && !NOT_SETTLED.test(l)) ? 'onsite' : null;
+}
 
 /**
  * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
@@ -1198,7 +1211,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
     if (NO_REMOTE.test(said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
-    return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : workplace);
+    return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : OPEN_TO_REMOTE.test(said) || SAYS_REMOTE.test(said) ? workplace : (lineSaysHere(said) ?? workplace));
   }
   return workplace;
 }

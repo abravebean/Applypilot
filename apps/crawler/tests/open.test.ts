@@ -306,6 +306,18 @@ describe('jobs a board calls remote', () => {
     ['For Bay Area–based employees, this role requires being in our San Mateo office at least three days a week.', 'remote'],
     ['This role spends 3 days per week in the field with reps, running in-person ride-alongs.', 'remote'],
   ] as const)('office days in other words: %s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
+  it.each([
+    ['Location: Chicago, IL (Hybrid)\nYou will plan campaigns.', 'hybrid'],
+    ['Location: Hybrid, Little Rock, Arkansas', 'hybrid'],
+    ['Location: On-site, five days per week, in San Antonio, Texas.', 'onsite'],
+    ['Location: Denver, CO (in-person)', 'onsite'],
+    ['Location: Draper, UT (hybrid) or Remote', 'remote'],
+    ['Location: Remote\nWork model: Hybrid', 'remote'],
+    ['Location: Michigan, with an onsite interview expected in Kalamazoo', 'remote'],
+    ['Location: New York, NY (Hybrid)\nThis is a fully remote position.', 'remote'],
+  ] as const)('the line that says where, on a board that says remote: %s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'remote')).toBe(want));
+  it.each([['Location: Boulder, CO (Hybrid / Remote)', 'hybrid'], ['Location: Remote or hybrid, depending on your area', 'hybrid'], ['Location: Montgomery, Alabama (In-Office preferred; Remote or Hybrid possible)', 'onsite']] as const)(
+    'on a board that says nothing: %s → %s', (text, want) => expect(settleWorkplace('Analyst', text, 'onsite')).toBe(want));
   it('a title that starts with Onsite settles it', () => expect(settleWorkplace('Onsite - Medical Assistant', '3 days per week in our office', 'hybrid')).toBe('onsite'));
   it.each([
     ['Coppell, TX\nWork Schedule: Hybrid - Onsite: Tuesdays, Wednesdays, and Thursdays - Work from Home: Mondays and Fridays', 'hybrid'],

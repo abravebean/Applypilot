@@ -6,7 +6,7 @@
 import { countryOf, namesUs, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { citiesIn, known } from './place.ts';
-import { inWords } from './shared.ts';
+import { closedStates, inWords } from './shared.ts';
 
 /** "must currently reside in", "required to be based in", "candidates need to live within". */
 const MUST =
@@ -22,11 +22,11 @@ const A_WISH = /^[^.\n]{0,40}\b(?:preferred|a plus|desired|not required)\b/i;
 const FILLER = /^(?:[\s:*•·([–—-]|\b(?:one|any|either|the|following|these|eligible|approved|listed|below|our|states?|locations?|areas?|u\.?s\.?a?\b\.?|united|of|in|near|or(?= near)|within|and(?= within)|greater|metro|metropolitan|only|(?:north|south|east|west)(?:ern)?(?= \p{Lu})|central|middle|upstate|downtown)\b)+/iu;
 /** "in one of the following Mid-Atlantic and Southeast locations: Georgia, Tennessee". */
 const UP_TO_LIST = /^(?:an?\s+)?(?:(?!not\b|may\b|except\b|excluding\b)[\w/&-]+\s+){0,5}(?:states?|locations)\s*:\s*/i;
-const BETWEEN = /^(?:\s|[,;/|•·*&()\]–—-]|\b(?:and|or)\b)+/i;
+const BETWEEN = /^(?:\s|[,;/|•·*&()\]–—-]|\b(?:[Aa]nd|AND|[Oo]r|OR(?!\s*[,;.)]))\b)+/;
 const NAMES = Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code] as const);
 const CODES = new Map(NAMES);
 const STATE = new RegExp(`^(${NAMES.map(([n]) => n).sort((a, b) => b.length - a.length).join('|')})\\b(?!\\s+(?:beach|valley|city|county|springs|falls)\\b)(?:\\s+state\\b)?`, 'i');
-const DC = /^(?:washington,?\s*)?(?:d\.\s?c\.?|DC\b|district of columbia)/i;
+const DC = /^(?:washington,?\s*)?(?:d\.\s?c\.?|DC\b|(?:the )?district of columbia)/i;
 const CODE = /^([A-Z]{2})\b(?!\.\w)/;
 const TOWN = new RegExp(`^(\\p{Lu}[\\p{L}.'’-]*(?: \\p{Lu}[\\p{L}.'’-]*){0,2}),?\\s+(${Object.values(STATE_NAMES).join('|')}|[A-Z]{2})\\b(?:\\s+(?:metro(?:politan)?\\s+)?area)?`, 'u');
 /** Two letters that are more often a word, or Los Angeles, when they stand alone. */
@@ -34,7 +34,8 @@ const ALSO_A_WORD = /^(?:IN|OR|ME|OK|HI|LA)$/;
 /** After "Texas or": more of the same rule, not another place that is let in. */
 const SAME_RULE = /^(?:be|willing|able|relocat\w*|surrounding|near\w*|within|adjacent|commut\w*|have|has|must)\b/i;
 
-export interface LivesIn { states: string[]; towns: string[] }
+/** `byName`: the posting names these states as closed; `states` are then all the others. */
+export interface LivesIn { states: string[]; towns: string[]; byName?: string[] }
 
 /** "Chicago", "SAN FRANCISCO": a large city with no state written. */
 const BIG_CITY = /^(?:new york city|nyc\b|\p{Lu}[\p{L}.]+(?: \p{Lu}[\p{L}.]+){0,2})/u;
@@ -105,6 +106,54 @@ export function mustLiveIn(text: string): LivesIn | null {
   return states.size && states.size <= MOST_STATES ? { states: [...states].sort(), towns: [...towns] } : null;
 }
 
+/** "We are unable to hire in", "not accepting applications from", "excluding residents of", "is not eligible to be performed in". */
+const HIRES_NOT = new RegExp(
+  String.raw`\b(?:not|unable|cannot|can['’]?t|don['’]?t|won['’]?t|isn['’]?t|aren['’]?t|no longer)\b[^.\n]{0,60}?\b(?:hir(?:e|ed|ing)|employ(?:ing|ment)?|accept(?:ing)?|consider(?:ing|ed)?|recruit(?:ing)?|open|available|eligible|performed|accommodate|work with)(?!\w)` +
+    // Not "candidates who don't live in Austin" or "not required to live in Georgia": nobody is kept out there.
+    String.raw`|\b(?:may not|cannot|can['’]?t|must not|unable to|not able to)\b[^.\n]{0,40}?\b(?:reside|live|located|based|work(?:ing)?(?: remotely)?)(?= (?:in|from)\b)` +
+    String.raw`|\b(?:following|these|certain) (?:[\w./]+ )?(?:states?\S*|locations|jurisdictions)[^.\n:]{0,40}\b(?:excluded|ineligible|not eligible)\b` +
+    String.raw`|\b(?:remote|anywhere|united states|u\.s\.a?\.?|usa?|nationwide|all states|any state|states)(?!\w)[^.\n]{0,40}\b(?:exclud(?:ing|es?)|except(?:ing| for| in)?|with the exception of|other than)\b` +
+    String.raw`|\b(?:excluded|ineligible|non-?hiring|restricted) (?:states|locations)\b`,
+  'gi',
+);
+/** Said of licenses, sales areas, pay laws and travel rather than of who is hired. */
+const OF_SOMETHING_ELSE = /\b(?:licen[sc]\w*|pay|salary|compensation|disclos\w*|customers?|clients?|patients|(?<!team )members|bonus\w*|travel\w*|territor\w*|stores?|sales?|products?|services?|arbitration|non-?compete|leave|PTO|vacation|marijuana|cannabis|criminal|convict\w*|arrest\w*|prefer\w*|ideal\w*|if|unless|visa|certif\w*)\b/i;
+/** Between "not hiring" and the first state: no other rule, no other place, no end of a bracket. */
+const TURNS = /[).!?]\s|\)|\b(?:outside|unless|if|until|but|because|licen[sc]\w*|insurance|office|relocation|pay|salary|sponsor\w*|visas?|customers?|clients?|patients)\b/i;
+const FIRST_STATE = new RegExp(`(?:washington,? )?\\bd\\.\\s?c\\b|\\bdistrict of columbia\\b|\\b(?:${NAMES.map(([n]) => n).sort((a, b) => b.length - a.length).join('|')})\\b`, 'i');
+const FIRST_CODE = new RegExp(`\\b(?:${Object.keys(STATE_NAMES).join('|')})\\b`);
+/** "HI, or outside of the United States", "and other US territories": no state after it. */
+const AND_MORE = /,?\s+(?:and\/or|and|or)\s+(?:outside|other|any|elsewhere|all)\b[\s\S]*$/i;
+/** "Puerto Rico", "Austin Metro", "Washington, D.C. Metro Area" among the states: no state of their own, and the list goes on after them. */
+const NO_STATE = /(?:,?\s*(?:\b(?:and\/or|and|or)\s+)?(?:\b[Tt]he )?(?:\b(?:Puerto Rico|PR|Guam|(?:U\.?S\.? )?Virgin Islands)\b|(?:\bWashington,? D\.?C\.?|\bNew York(?: City)?|\b(?!\p{Lu}{2}\b)\p{Lu}[\p{L}.]+(?: \p{Lu}[\p{L}.]+){0,2}) [Mm]etro\b(?:politan)?(?: [Aa]rea)?))+,?/gu;
+/** "except in New York (in office 4 days a week)": hired there, only not from home. */
+const IN_ITS_OFFICE = /^[^.,\n]{0,20}\(?(?:in[- ]office|hybrid|on-?site)\b/i;
+/** The states a remote job's posting says it does not hire in. */
+export function closedTo(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(HIRES_NOT)) {
+    if (OF_SOMETHING_ELSE.test(before(text, m.index)) || OF_SOMETHING_ELSE.test(m[0])) continue;
+    const rest = text.slice(m.index + m[0].length, m.index + m[0].length + 900).replace(NO_STATE, ',').replace(AND_MORE, '');
+    const at = Math.min(...[FIRST_STATE, FIRST_CODE].map((re) => rest.search(re)).map((n) => (n < 0 ? 900 : n)));
+    // "from any of the following locations: California": the list may start on the next line, after a colon.
+    const gap = rest.slice(0, at).replace(/\bu\.s\.|\bbut not limited to\b/gi, ' ');
+    // "in the Houston, TX area": a town.
+    if (at > 160 || /\b(?:in|near|the) (?:\p{Lu}[\p{L}.]* ?)+,? ?$/u.test(gap) || TURNS.test(gap) || /[^:\s]\s*\n/.test(gap)) continue;
+    const found = placesAhead(rest.slice(at));
+    if (!found) continue;
+    const of = new Set(found.towns.map((t) => t.slice(-2)));
+    if (IN_ITS_OFFICE.test(rest.slice(at).replace(FIRST_STATE, ''))) continue;
+    // "San Francisco, CA" is closed as a town, not the whole state.
+    for (const s of found.states) if (!of.has(s)) out.add(s);
+  }
+  return [...out].sort();
+}
+/** Everyone but the people of those states. */
+export function openElsewhere(text: string): LivesIn | null {
+  const closed = closedTo(text);
+  return closed.length && closed.length <= MOST_STATES ? { states: Object.keys(STATE_NAMES).filter((s) => !closed.includes(s)).sort(), towns: [], byName: closed } : null;
+}
+
 const PART_OF_WORLD = /^(?:latin america|latam|south america|europe|the eu|eu|emea|apac|asia|africa)\b/i;
 /** "Candidates must reside in the Philippines", on a job listed as remote in the United States. */
 export function mustLiveAbroad(text: string): boolean {
@@ -146,6 +195,7 @@ export function hiresOnlyAbroad(text: string): boolean {
 const FEW = 3;
 /** The place such a job shows: "Remote in Ohio or Michigan only", "Remote in 18 states only", or its towns. */
 export function placesToLive({ states, towns }: LivesIn): string[] {
+  if (closedStates(states).length) return [`Remote, not in ${inWords(closedStates(states))}`];
   if (states.every((s) => towns.some((t) => t.endsWith(`, ${s}`)))) return towns;
   return [`Remote in ${states.length > FEW ? `${states.length} states` : inWords(states)} only`];
 }
