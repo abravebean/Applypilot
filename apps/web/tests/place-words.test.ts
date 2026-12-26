@@ -1,7 +1,16 @@
 import { countryOf } from '@applypilot/core/config/places.ts';
 import { describe, expect, it } from 'vitest';
-import { placesIn } from '../src/place-words.ts';
+import { placesIn, townsOnLine } from '../src/place-words.ts';
 import { shortPlace } from '../src/shared.ts';
+
+describe('the towns on a "Location:" line', () => {
+  it.each([
+    ['Houston / Dallas / Austin, Texas', ['Houston, TX', 'Dallas, TX', 'Austin, TX']], ['Onsite – Glendale, KY', ['Glendale, KY']], ['Anaheim, California | On-site', ['Anaheim, CA']],
+    ['New York City, in office, 5 days a week.', ['New York, NY']], ['Princeton, NJ (Hybrid – 2–3 days onsite per week)', ['Princeton, NJ']], ['Reno Nevada 89511', ['Reno, NV']],
+    ['New York', []], ['Texas (On-Site)', []], ['San Francisco Bay Area, CA (On-site)', []], ['Watertown, MA, San Diego, CA or Remote', []], ['Within 50 miles of Austin, TX', []],
+  ])('%s', (line, towns) => { expect(townsOnLine(`Us\nLocation: ${line}\nMore`)).toEqual(towns); });
+  it('two such lines settle nothing', () => { expect(townsOnLine('Location: Reno, NV\nLocation: Austin, TX')).toEqual([]); });
+});
 
 describe('cities by their letters', () => {
   it.each([

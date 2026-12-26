@@ -1172,6 +1172,14 @@ function daysAsked(whole: string): Workplace | null {
   return null;
 }
 
+/** "Location: Chicago, IL (Hybrid)", "Work arrangement: In-office Mon-Weds, remote Thurs-Fri": the line that says where. */
+const WHERE_LINE = /^[^\p{L}\n]{0,6}(?:(?:job|work|office|position|primary|role) )?(?:location|(?:work(?:place)?|job|position) (?:model|type|arrangement|mode|setting|environment|location)|workplace)s?(?:\(s\))?\s*:\s*([^\n]{3,140})$/gimu;
+/** Offered to some, later or as one of several ways. */
+const NOT_SETTLED = /\(or hybrid|\b(?:not|non|no|eventually|optional|possib\w*|potential\w*|available|availability|eligible|after|once|future|subject to|to be determined|tbd|prefer\w*|preference|candidates?|some (?:roles|projects)|choice|flexib\w*|consider\w*|open to|or remote|remote or|remote|fully|or on-?site|on-?site or|or in[- ](?:office|person))\b|hybrid\s*\/|\/\s*hybrid/i;
+const HALF_AND_HALF = /\b(?:mix(?:ture)? of (?:in[- ]office|on-?site|in[- ]person) and remote|(?:one|two|three|four|[1-4]) days? remote|remote (?:mon|tue|wed|thu|fri)\w*)\b/i;
+const lineSaysHybrid = (text: string): boolean =>
+  /\b(?:hybrid|remote)\b/i.test(text) && [...text.matchAll(WHERE_LINE)].some((m) => (/\bhybrid\b/i.test(m[1]!) && !NOT_SETTLED.test(m[1]!)) || (HALF_AND_HALF.test(m[1]!) && !/\beventually\b/i.test(m[1]!)));
+
 /**
  * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
  * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
@@ -1185,7 +1193,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
-    return days || SAYS_HYBRID.test(text) ? 'hybrid' : 'onsite';
+    return days || SAYS_HYBRID.test(text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
