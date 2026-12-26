@@ -37,6 +37,10 @@ describe('what a posting asks applicants to do besides its form', () => {
     'Candidates who do not meet both requirements will not be considered.',
     'You will write brief summaries of each test run and apply what you learn.',
     'Apply now with your resume!',
+    'Apply the framework and provide recommendations on portfolio focus.',
+    'Applications without this will not be considered.',
+    'Applications without relevant gaming experience will not be considered.',
+    'Please send any questions about the application process to jo@acme.example.',
     'Received an email asking you to send your resume to jobs@acme-careers.example? It is a scam.',
   ])('says nothing for: %s', (line) => {
     expect(howToApply(posting(line))).toBeNull();

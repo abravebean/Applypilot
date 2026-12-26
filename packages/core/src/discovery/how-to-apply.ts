@@ -11,7 +11,7 @@ const BY_EMAIL = [
   new RegExp(String.raw`\b(?:to apply|(?:to be considered|for (?:immediate )?consideration))\b.{0,90}${EMAIL.source}`, 'is'),
 ];
 const ASKS = String.raw`\b(?:include|attach|submit|provide|add|send|write|share|tell us|mention|upload|state)\b`;
-const EXTRA = String.raw`\b(?:cover letters?|(?:brief|short|quick|few)\b.{0,30}\b(?:note|summary|paragraph|statement|message|description|sentences|lines|video|intro\w*)|portfolio|github|loom|writing samples?|code samples?|work samples?|(?:expected|desired) (?:salary|pay|rate)|salary (?:expectations?|requirements?)|links? to your)\b`;
+const EXTRA = String.raw`\b(?:cover letters?|(?:brief|short|quick|few)\b.{0,30}\b(?:note|summary|paragraph|statement|message|description|sentences|lines|video|intro\w*)|portfolio(?! (?:focus|compan|manage|strateg|review|perform|value|growth))|github|loom|writing samples?|code samples?|work samples?|(?:expected|desired) (?:salary|pay|rate)|salary (?:expectations?|requirements?)|links? to your)\b`;
 const APPLYING = /\b(?:appl(?:y|ying|ication)|resum[eé]s?|r[eé]sum[eé]s?|cvs?|cover letters?|to be considered|for consideration)\b/i;
 const ADD_THIS = new RegExp(`${ASKS}.{0,90}${EXTRA}`, 'is');
 /** "In your application, tell us how you would like to fill this position." */
@@ -20,11 +20,11 @@ const IN_IT =
 /** "Mention the word 'otter'", "with Job Code 1234 in the subject line". */
 const CODE = /\b(?:include|mention|use|write|put|add)\b[^.]{0,30}\b(?:the |this )(?:word|phrase|code)\b|\bin (?:the |your )?subject(?: line)?\b/i;
 const LEFT_OUT =
-  /\b(?:applications?|candidates?|resum[eé]s?|submissions?) (?:without|(?:that|who) (?:do not|don['’]t) (?:include|attach|submit|send|provide|mention|follow))\b.{0,90}\b(?:not be (?:considered|reviewed|read)|rejected|ignored)\b/i;
+  /\b(?:applications?|candidates?|resum[eé]s?|submissions?) (?:without|(?:that|who) (?:do not|don['’]t) (?:include|attach|submit|send|provide|mention|follow))\b(?! (?:this|these|it)\b)(?!.{0,60}\bexperience\b).{0,90}\b(?:not be (?:considered|reviewed|read)|rejected|ignored)\b/i;
 
 /** Said to somebody else, or about something else: help with a disability, a broken form, agencies, scams, privacy. */
 const NOT_THIS =
-  /\b(?:accommodat\w*|disabilit\w*|assistance|unable to|trouble|issues?|error|received|claim(?:s|ing)|pretend\w*|scams?|fraud\w*|phishing|agenc(?:y|ies)|third[- ]part(?:y|ies)|unsolicited|staffing firms?|privacy|personal (?:data|information)|referral|separate review|report (?:it|them)|optional|not required|not necessary|no need|do(?:n['’]t| not) (?:need|include|send|submit|add|attach)|(?:our|the) (?:team|clients?|customers?|developers?|stakeholders?))\b/i;
+  /\b(?:accommodat\w*|disabilit\w*|assistance|unable to|trouble|issues?|error|received|claim(?:s|ing)|pretend\w*|scams?|fraud\w*|phishing|agenc(?:y|ies)|third[- ]part(?:y|ies)|unsolicited|staffing firms?|privacy|personal (?:data|information)|referral|questions (?:about|regarding|on|concerning) (?:the|this|our)|separate review|report (?:it|them)|optional|not required|not necessary|no need|do(?:n['’]t| not) (?:need|include|send|submit|add|attach)|(?:our|the) (?:team|clients?|customers?|developers?|stakeholders?))\b/i;
 /** A duty or a skill, not a request: "- Write short summaries", "You will submit". */
 const DUTY = /^[-•*·]|\b(?:you(?:['’]ll| will)|responsib\w+|ability to|experience)\b/i;
 const HEADING = /^(?:how to apply|to apply|application (?:process|instructions?)|next steps?)\W*$/i;
