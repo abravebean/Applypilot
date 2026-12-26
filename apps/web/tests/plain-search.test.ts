@@ -63,6 +63,26 @@ describe('when the filters are sure', () => {
   });
 });
 
+it('what someone does not want is never what they get', () => {
+  const cases: Array<[string, unknown]> = [
+    ['no weekends', { q: '', offers: ['weekendsoff'] }],
+    ['nurse no nights or weekends', { q: 'nurse', offers: ['weekendsoff'] }],
+    ['receptionist Monday to Friday', { q: 'receptionist', offers: ['weekendsoff'] }],
+    ['m-f warehouse', { q: 'warehouse', offers: ['weekendsoff'] }],
+    ['weekday jobs', { q: '', offers: ['weekendsoff'] }],
+    ['trabajo sin fines de semana', { q: '', offers: ['weekendsoff'] }],
+    ['not remote accountant', { q: 'accountant', workplaces: ['hybrid', 'onsite'] }],
+    ['non-hybrid jobs', { q: '', workplaces: ['remote', 'onsite'] }],
+    ['weekend jobs', { q: '', shifts: ['weekend'] }],
+    // No filter leaves these out: the words are searched as typed.
+    ['no nights', null],
+    ['no overnight', null],
+    ['not part time', null],
+    ['no contract jobs', null],
+  ];
+  for (const [t, want] of cases) expect([t, readPlain(t, [])]).toEqual([t, want]);
+});
+
 it('“anything” is every job, and a job that starts with the word is a job', () => {
   for (const t of ['anything', 'Any job', 'any', 'idk', 'I don’t know', 'not sure', 'whatever', 'all jobs', 'cualquier trabajo']) expect([t, isAnyJob(t)]).toEqual([t, true]);
   for (const t of ['nurse', 'work from home', 'allergy nurse', 'job coach', 'anesthesiologist', 'any nurse job']) expect([t, isAnyJob(t)]).toEqual([t, false]);

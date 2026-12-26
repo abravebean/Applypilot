@@ -30,6 +30,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - The runner called two kinds of failed sends sent: refused as spam, and pressed while the form was still saving. Know what a site does around the click. (#376)
 - Guards in Syracuse stood in DC: the site learns towns from an employer's other jobs, and learned "Federal Services Division" as one. Check what may be learned. (#413)
 - About 700 paid jobs were hidden as unpaid over an "unpaid lunch" or "unpaid invoices". Ask what a word is said of before it hides a job, and read what a rule hides. (#344)
+- "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - "Are you ineligible to work here?" and "Is anything preventing you from working on site?" got a Yes. Try each rule on its question turned around or asked as a problem. (#385)
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
 - 3,800 jobs said "2+ years asked" where they were only wished for, and one listing a junior, mid and senior level said 12. Read the heading, the whole sentence, and the lowest level. (#416)

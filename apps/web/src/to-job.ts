@@ -20,6 +20,7 @@ import { hourlyInTitle, otherPay, yearlyInTitle } from '@applypilot/core/discove
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
 import { considersRecord, offersHealth, offersRetirement } from '@applypilot/core/discovery/benefits.ts';
+import { weekendsOff } from '@applypilot/core/discovery/weekends-off.ts';
 import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
 import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
 import { willTrain } from '@applypilot/core/discovery/will-train.ts';
@@ -366,7 +367,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (shifts.night ? FLAG.nights : 0) |
     (shifts.weekend ? FLAG.weekends : 0) |
     (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
-  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
+  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (!shifts.weekend && weekendsOff(raw.title, raw.description) ? OFFER.weekendsoff : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.

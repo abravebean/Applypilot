@@ -2,3 +2,4 @@
 DECISIONS.md merge=union
 apps/web/src/whats-new.ts merge=union
 CHANGELOG.md merge=union
+decisions/lessons.md merge=union
