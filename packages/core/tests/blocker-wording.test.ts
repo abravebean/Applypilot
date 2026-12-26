@@ -74,7 +74,7 @@ describe('a clearance or citizenship demand is told from a mention', () => {
     'For U.K. roles: successful candidates must be eligible to obtain UK Security Clearance.',
     'Nice to have\n- Active Secret clearance',
     'A bachelor’s in computer science or a related field is ideal.',
-    'Candidates should possess a bachelor’s degree; however, years of experience may be substituted for a degree.',
+    'Candidates should possess a bachelor’s degree in a STEM discipline however, years of experience may be substituted for a degree.',
     'Our education program helps employees get their degree.',
     'Must be a U.S. Citizen, Permanent Resident (Green Card holder), or otherwise authorized to work in the United States.',
   ])('asks for nothing: %s', (text) => expect(kinds(text)).toBe(''));
