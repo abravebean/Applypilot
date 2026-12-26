@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'One row for one job', text: 'A job one employer posts in 300 towns takes one row now, even when each title names its town.', link: '?q=line+cook' },
       { title: 'Remote means anywhere', text: 'Remote jobs you can do from any state no longer show the head office’s town.', link: '?workplace=remote' },
       { title: 'More first jobs', text: 'About 1,400 more caregiver, cashier, housekeeper and party host jobs now show as entry level.', link: '?q=caregiver' },
       { title: 'Fill knows where you live', text: 'Fill now answers “Are you local to the Denver area?” from your city and the ones you can commute to.', link: 'extension/' },

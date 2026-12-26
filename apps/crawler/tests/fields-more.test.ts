@@ -686,7 +686,7 @@ describe('work that people start with', () => {
     'Dishwasher', 'Dishwasher - Columbus Chili\'s', 'Overnight Stocker', 'Cashier (Part-Time)', 'Hotel Dishwasher | DoubleTree', 'Courtesy Clerk/Grocery Bagger', 'Produce/Clerk',
     'Direct Support Professional (DSP) On-Call', 'Burger King Crew Team Member', 'Guest Room Attendant - Hilton Garden Inn', 'Wallowa County - Direct Support Professional (DSP)', 'Seasonal Starbucks Barista, Northridge',
     'Warehouse Janitorial Cleaner Days', 'Warehouse Janitorial Cleaner BNI1', 'WAREHOUSE JANITORIAL CLEANER MLB1 (H)', 'HVAC Parts Runner', 'Sanitation - FLEX Part Time Scheduling', 'Host / Hostess', '1st Shift Picker/Packer', 'Personal Care Aide (PCA)', 'In-Home Caregiver', 'Pool Lifeguard',
-    'Clare Bridge Caregiver', 'Child Care Center Housekeeper', 'Party & Event Host', 'Pharmacy Cashier', 'Womens Locker Room Attendant', 'VCS Food Service Worker', 'Bus/Food Runner', 'Team Member Back of House', 'Pizza Crew Member', 'Kitchen Assistant / Dishwasher',
+    'Clare Bridge Caregiver', 'Housekeeper-Full time', 'Dishwasher- days', 'Child Care Center Housekeeper', 'Party & Event Host', 'Pharmacy Cashier', 'Womens Locker Room Attendant', 'VCS Food Service Worker', 'Bus/Food Runner', 'Team Member Back of House', 'Pizza Crew Member', 'Kitchen Assistant / Dishwasher',
   ])('%s is entry level when the posting asks for no years', (title) => {
     expect(levelFor(title, null, false)).toBe('entry');
     expect(levelFor(title, 2, false)).toBe('mid');
@@ -700,7 +700,7 @@ describe('work that people start with', () => {
 });
 
 it.each([
-  ['Shift Supervisor - Manufacturing', 'trades'], ['Production Shift Lead - 2nd shift', 'trades'], ['Shift Supervisor', 'hospitality'], ['Food Production Shift Lead', 'hospitality'], ['Shift Supervisor - Store 12, PENINSULA & MILL RD', 'hospitality'], ['Shift Supervisor, MilkShake Factory', 'hospitality'],
+  ['Shift Supervisor - Manufacturing', 'trades'], ['Production Shift Lead - 2nd shift', 'trades'], ['Shift Supervisor', 'hospitality'], ['Food Production Shift Lead', 'hospitality'], ['Shift Supervisor - Store 12, PENINSULA & MILL RD', 'hospitality'], ['Shift Supervisor, MilkShake Factory', 'hospitality'], ['109-08 Residential Shift Supervisor', 'healthcare'], ['Recreation Assistant', 'hospitality'], ['Recreation Therapist', 'healthcare'],
   ['Associate (Construction Litigation)', 'legal'], ['Multi Modality Technologist', 'healthcare'], ['Senior Framer (Training provided, bonus potential)', 'trades'],
 ] as const)('found by comparing jobs of one title: %s → %s', (title, field) => expect(fieldOf(title)).toBe(field));
 
