@@ -106,7 +106,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Breaks:** one such job on any board, and no new site is published until it goes. Found on a "Location: ( )" line inside a posting, in the `said-and-shown` check; no board has listed one yet.
 - **Reproduce:** `placesIn('( )')`. TypeError: Cannot read properties of undefined.
 - **Root cause:** the place's parts were read without asking whether any were left.
-- **Fix:** nothing left names no place. 2.4 million made-up places run through every place reader: none stops.
+- **Fix:** nothing left names no place, and a posting our rules stumble over is now listed with less instead of stopping the build (`readOne` in `to-job.ts`). 2.4 million made-up places run through every place reader: none stops.
 
 ### BUG-30. Runner records an application as sent when the site refused it as spam
 - **Where:** `apps/runner/src/engine.ts` (`watchAfterSubmit`)
