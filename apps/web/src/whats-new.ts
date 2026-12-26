@@ -7,7 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
-      { title: 'Links on your resume work', text: 'A “LinkedIn” or “Portfolio” link on your resume is now read, and addresses on the resume you download can be clicked.', link: 'resume/' },
+      { title: 'Links on your resume work', text: '“LinkedIn” and “Portfolio” links on your resume are now read, and the resume you download has links to click.', link: 'resume/' },
       { title: 'The right kind of work', text: 'About 2,000 jobs moved to the right group: assistant café managers, case managers, hospital lab staff and more.', link: 'browse/' },
       { title: 'The right kind of work', text: 'About 1,000 jobs moved to the right group: assistant café managers, gas station attendants, bank branch staff and more.', link: 'browse/' },
       { title: 'Search from Claude', text: 'A free add-on lets the Claude app on your computer search these jobs and read postings for you.', link: 'claude/' },
