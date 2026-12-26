@@ -4,6 +4,7 @@
  */
 import { readCities, cityOfZip, type CityFile, type Spot } from '../near.ts';
 import { decodeIndex, fetchAgain, fromPack, LIST_FILES, packOf, readColumns, type Job } from '../shared.ts';
+import type { TypicalPay } from '../typical-pay.ts';
 
 /** What a job's own file adds to its row (build.ts `jobFile`). */
 export interface FullJob extends Job {
@@ -14,7 +15,7 @@ export interface FullJob extends Job {
   /** Its job system is offline right now. */
   down?: boolean;
   lastSeen?: string;
-  typical?: { min: number; max: number; period: 'year' | 'hour'; jobs: number };
+  typical?: TypicalPay;
 }
 export interface JobList {
   day: string;

@@ -41,7 +41,7 @@ import {
 import type { Level } from '@applypilot/crawler/src/types.ts';
 import type { JobSource } from './jobs.ts';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 export const INSTRUCTIONS = `ApplyPilot lists open jobs read from companies' own job boards, for the US and remote. Use search_jobs to find jobs and get_job to read one posting in full.
 - Say only what the tools return. If pay, a date or a requirement isn't given, say it isn't listed; don't estimate it.
@@ -230,7 +230,7 @@ export async function readJob(said: string, source: JobSource): Promise<ReturnTy
       `${line(j.title)} | ${line(j.company, 80)}`,
       `Places: ${(j.locations?.length ? j.locations : [locationLabel(j)]).slice(0, 20).map((x) => line(x, 80)).join('; ') || 'not listed'}`,
       ...facts(j, today),
-      typical && `Similar jobs at other companies list ${formatPay(typical)} (from ${n(typical.jobs)} postings; not this employer's offer)`,
+      typical && !((j.flags ?? 0) & (FLAG.commission | FLAG.notAllBase)) && `Similar jobs in ${typical.where} list ${formatPay(typical)} (from ${n(typical.companies)} companies' postings; not this employer's offer)`,
       j.skills.length > 0 && `Skills named: ${j.skills.slice(0, 40).join(', ')}`,
       j.lastSeen && `Last seen open: ${line(j.lastSeen, 10)}`,
       j.down && 'The company’s application system is offline right now: try the link later.',
