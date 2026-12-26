@@ -47,7 +47,7 @@ const WEEKEND_SHIFT = new RegExp(String.raw`\bweekend(?:[- ](?:only|day|night|mo
 
 /** Which other hours a title names: "(1st Shift)", "Day Shift", "PM Part-Time". Then the text's other shifts are other jobs. */
 const OTHER_HOURS = /\b(?:1st|first|2nd|second|day|days|daytime|morning|afternoon|evening|evenings|swing|am|pm)(?:[- ]shift)?\b/i;
-const OTHER_SHIFT = /\b(?:1st|first|2nd|second|day|daytime|morning|afternoon|evening|swing)[- ]shift\b|\b(?:days|evenings|daytime)\b/i;
+const OTHER_SHIFT = /\b(?:1st|first|2nd|second|day|daytime|morning|afternoon|evening|swing)[- ]shift\b|\b(?:days|evenings|daytime)\b|[-–—,(|] ?day\)?$/i;
 const WEEKDAYS = /\bmon(?:day)?s? ?(?:-|–|—|to|thru|through) ?fri(?:day)?s?\b|\bweekdays?\b/i;
 
 /** The clause around a match, so "may" in the next sentence says nothing about it. */
