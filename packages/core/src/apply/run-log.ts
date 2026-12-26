@@ -67,6 +67,7 @@ const SOURCES: Record<string, string> = {
   how_did_you_hear: 'answers: how you heard (by source)',
   school: 'answers: education (from resume)',
   degree: 'answers: education (from resume)',
+  has_diploma: 'answers: education (from resume)',
   discipline: 'answers: education (from resume)',
   consent: 'answers: consent to data processing',
   marketing_opt_in: 'rule: always opt out of marketing',

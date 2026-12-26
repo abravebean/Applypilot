@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Fill knows more questions', text: 'Fill now answers “Do you have a high school diploma or equivalent?”, “What date can you start?” and “Pay rate expected”.', link: 'extension/' },
+      { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'High school and GED on forms', text: 'Fill now answers school and degree questions when a high school diploma or a GED is your highest education.', link: 'extension/' },
       { title: 'Your name, read right', text: 'Middle initials, pronouns and letters after your name no longer end up in the last name box.', link: 'resume/' },

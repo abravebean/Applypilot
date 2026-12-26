@@ -135,8 +135,10 @@ export interface RoleHeader {
  * When an employer runs straight into a city ("Acme Corp Austin, TX") the split is unknowable, so the
  * employer is left empty and `runTogether` names the text for the person to fix.
  */
+/** "40 hrs/week", "Full-time, 40 hours per week": how much the job was, neither its title nor its employer. */
+const HOURS = /^\(?(?:(?:full|part)[- ]time,? )?\d{1,2}\+? ?(?:hrs?|hours)\.?(?: per | a | ?\/ ?)(?:week|wk)\.?\)?$/i;
 export function roleHeader(header: string): RoleHeader {
-  const parts = splitParts(header).map((p) => p.replace(/^[,;]\s*/, '')).filter((p) => !/^(\d{4}|present)$/i.test(p));
+  const parts = splitParts(header).map((p) => p.replace(/^[,;]\s*/, '')).filter((p) => !/^(\d{4}|present)$/i.test(p) && !HOURS.test(p));
   let location: string | null = null;
   let runTogether: string | undefined;
   // The location is usually the last thing named, so look from the end.

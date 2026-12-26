@@ -1,0 +1,34 @@
+import { expect, it } from 'vitest';
+import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
+
+const ctx = {
+  config: {
+    answers: {
+      legal: { over_18: true, drivers_license: true, background_check_ok: true, relative_employed_by_company: false, previously_employed_by_company: false, previously_applied_to_company: false },
+      compensation: { expected_hourly_usd: 22, answer_only_if_required: false }, availability: { notice_period_weeks: 2, start_date_answer: '2 weeks after offer acceptance' }, how_did_you_hear: { default: 'Company website' },
+    },
+    targets: { role_family: 'service' }, profile: { contact: { phone: '555-010-0199' } },
+  },
+  resumePath: 'r.pdf', source: 'greenhouse',
+} as unknown as AnswerContext;
+const write = (label: string) => {
+  const a = answerField({ label, type: 'text', required: true } as FormField, ctx);
+  return a.kind === 'text' ? a.value : null;
+};
+
+it('a box that asks for a detail never gets a Yes or a No', () => {
+  for (const q of ["Driver's license number", "Driver's License #", "Driver's license state", "State of issue of driver's license", "Driver's license expiration date", 'Name of relative employed here', 'Dates previously employed at Globex', 'Reason for leaving if previously employed by us', 'Background check date']) expect([q, write(q)]).toEqual([q, null]);
+  for (const q of ["Do you have a valid driver's license?", "Valid driver's license", 'Willing to submit to a background check?', 'Are you 18?']) expect([q, write(q)]).toEqual([q, 'Yes']);
+});
+
+it('the usual questions in the words of hourly job forms', () => {
+  const same: Array<[string, string[]]> = [
+    ['555-010-0199', ['Contact number', 'Best contact number', 'What is the best number to reach you?']],
+    ['2 weeks after offer acceptance', ['What date can you start?', 'What is the earliest you can start?', 'When could you begin work?', 'If offered the job, on what date would you be able to begin?']],
+    ['$22 per hour', ['Rate of pay desired', 'Pay rate expected', 'Hourly rate requested', 'Expected hourly pay', 'What hourly rate are you looking for?']],
+    ['Company website', ['Where did you see this posting?']],
+    ['No', ['Have you applied here before?']],
+  ];
+  for (const [answer, asks] of same) for (const q of asks) expect([q, write(q)]).toEqual([q, answer]);
+  for (const q of ['Emergency contact number', 'Contact number of your supervisor', 'Best number to call your references', 'Start date of your last job', 'Starting wage', 'Final rate of pay', 'Have you applied for this job elsewhere?']) expect([q, write(q)]).toEqual([q, null]);
+});

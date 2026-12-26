@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- Fill typed "Yes" in a "Driver's license number" box: our probes only asked questions, never plain box names. Try each rule on the bare label too, in the words of hourly job forms. (#443)
 - "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)
 - High school grads and "University of Nevada, Reno" got every school box left empty: the reader knew only college lines. Test with the people a job list is really for. (#438)
 - "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
@@ -116,4 +117,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - 270 jobs open to the whole US stood in the head office's town: a job board demands a town, so employers type one. A field a form forces proves little: let the posting's own sentence win. (#424)
 - "Functional, API and performance testing" named only the last, and both products called a Public Trust check a clearance. Compare their readers, and read lines where they agree. (#422)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)
-- 400 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)

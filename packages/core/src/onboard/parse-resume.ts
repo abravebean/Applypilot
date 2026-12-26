@@ -963,8 +963,44 @@ function labelledJobs(lines: ResumeLine[]): ResumeLine[] {
   return out;
 }
 
+/** What USAJOBS prints of a job between its dates and its title. */
+const FEDERAL_DETAIL = /^(?:salary|hours(?: worked)? per week|series|pay plan|grade)\s*:/i;
+const FEDERAL_DUTIES = /^duties, accomplishments,? (?:and|&) related skills\s*:?\s*/i;
+
+/**
+ * A resume made on USAJOBS gives each job as employer, street, city, dates, pay, hours, grade, then the title over its
+ * duties. Put the usual way, "Analyst | Bureau of Examples | Reno, NV | 01/2020 - Present", with the rest below it.
+ */
+function federalJobs(lines: ResumeLine[]): ResumeLine[] {
+  const out: ResumeLine[] = [];
+  for (const line of lines) {
+    const from = FEDERAL_DUTIES.test(line.text) ? out.findLastIndex((l, i) => i < out.length - 1 && !FEDERAL_DETAIL.test(l.text)) : -1;
+    const dates = from > 1 ? findDates(out[from]!.text) : null;
+    if (!dates || dates.rest) {
+      out.push(line);
+      continue;
+    }
+    const title = out.at(-1)!.text.replace(/\s*\(this is a federal job\)$/i, '');
+    let at = from - 1;
+    // "Reno, NV 89501 US", then the street.
+    const city = out[at]!.text.replace(/,? (?:US|USA|United States)$/, '').replace(/ \d{5}(?:-\d{4})?$/, '');
+    const place = isCity(city) ? city : undefined;
+    if (place) at--;
+    const street = /^(?:\d+ |p\.?\s?o\.? box )/i.test(out[at]?.text ?? '') ? out[at--] : undefined;
+    const employer = out[at];
+    if (!employer || at < 1 || headingOf(employer) || BULLET.test(employer.text)) {
+      out.push(line);
+      continue;
+    }
+    const details = [...(street ? [street] : []), ...out.slice(from + 1, -1)];
+    const rest = line.text.replace(FEDERAL_DUTIES, '');
+    out.splice(at, out.length - at, { ...employer, text: [title, employer.text, place, out[from]!.text].filter(Boolean).join(' | '), cells: undefined, lead: undefined }, ...details, ...(rest ? [{ ...line, text: rest, cells: undefined, lead: undefined }] : []));
+  }
+  return out;
+}
+
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = oneRoleALine(setApart(datesClosed(labelledJobs(linkedInFirst(withoutMarks(given)))))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
+  const input = oneRoleALine(setApart(datesClosed(labelledJobs(linkedInFirst(federalJobs(withoutMarks(given))))))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -1150,6 +1186,9 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
       if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
       else if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
       if (!entry.points.length) warnings.push(`${label}: no points under this job. Add one or two things you did.`);
+      // "Cook / Corner Grill / Reno, NV" on lines of their own, with no bullet marks below: the city is no point.
+      const points = unmarked && !loc && isCity(entry.points[0]?.text ?? '') ? entry.points.slice(1) : entry.points;
+      if (points !== entry.points) loc = entry.points[0]!.text;
       const id = uniqueId(company || title);
       ids.push(id);
       experience.push({
@@ -1162,7 +1201,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         end: entry.dates?.end ?? '',
         ...(entry.dates?.words ? { dates: entry.dates.words } : {}),
         ...(h.detail ? { detail: h.detail } : {}),
-        bullets: entry.points.map((p, i) => ({ id: `${id}-${i + 1}`, ...p })),
+        bullets: points.map((p, i) => ({ id: `${id}-${i + 1}`, ...p })),
       });
     }
     return ids;
