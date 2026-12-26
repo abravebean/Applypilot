@@ -128,3 +128,17 @@ export function recruiterNote(job: { title: string; company: string; url?: strin
     signed(name),
   ].join('\n');
 }
+
+/** What someone may want to say to an offer. Amounts and dates are theirs to fill in. */
+export const OFFER_REPLIES = { time: 'Ask for time', pay: 'Ask for more pay', yes: 'Accept', no: 'Say no' } as const;
+export type OfferReply = keyof typeof OFFER_REPLIES;
+
+export function offerNote(kind: OfferReply, job: { title: string; company: string }, name: string): string {
+  const body: Record<OfferReply, string[]> = {
+    time: ['I would like to look it over with care. Could I give you my answer by [day]?', '', 'Could you also send me the offer in writing, with the pay, benefits and start date?'],
+    pay: ['I would like to join you. Before I accept, is there room to bring the pay to [amount]?', '', '[Add one reason, such as your experience or another offer.]'],
+    yes: ['I am happy to accept. As I understand it, the pay is [amount] and I start on [date].', '', 'Please let me know what you need from me before then.'],
+    no: ['After thinking it over, I have decided not to take it. I enjoyed learning about your team and hope we can stay in touch.'],
+  };
+  return [`Subject: ${job.title} offer`, '', 'Hello,', '', `Thank you for offering me the ${job.title} position at ${job.company}.`, '', ...body[kind], '', 'Thank you,', signed(name)].join('\n');
+}

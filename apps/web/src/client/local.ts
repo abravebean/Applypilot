@@ -9,11 +9,12 @@ import { readApplyList, type ApplyList } from '../apply-list.ts';
 import type { FiveKept } from '../five.ts';
 import { dueStep, personsDay } from '../follow-up.ts';
 import type { MatchProfile } from '../match.ts';
+import { readGoal } from '../search-log.ts';
 import { refreshProfile, stampProfile, type StoredProfile } from '../profile-refresh.ts';
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1', counted: 'ap.counted.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1', counted: 'ap.counted.v1', goal: 'ap.goal.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -188,6 +189,10 @@ export interface Tracked {
   /** yyyy-mm-dd they followed up, so My jobs stops asking. */
   followed?: string;
 }
+
+/** How many applications a week they aim for; 0 when they set none. */
+export const getGoal = (): number => readGoal(read(KEYS.goal));
+export const setGoal = (n: number): boolean => (readGoal(n) ? write(KEYS.goal, n) : (forget(KEYS.goal), true));
 
 export const getTracked = (): Record<string, Tracked> => read<Record<string, Tracked>>(KEYS.tracked) ?? {};
 export function setTracked(id: string, t: Tracked | null): boolean {
@@ -369,6 +374,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
   // Answers here now win over the backup's; it only adds the ones missing.
   if (Array.isArray(d['answers'])) setAnswers(readAnswers([...getAnswers(), ...(d['answers'] as unknown[])]));
   if (d['phone'] && typeof d['phone'] === 'object' && !getPhone()) setPhone(d['phone']);
+  if (!getGoal()) setGoal(readGoal(d['goal']));
   if (Array.isArray(d['stories'])) setStories(readStories([...getStories(), ...(d['stories'] as unknown[])]));
   if (Array.isArray(d['searches'])) setSearches((d['searches'] as SavedSearch[]).filter((s) => s && typeof s.name === 'string' && typeof s.query === 'string' && s.query.startsWith('?')).map((s) => ({ name: s.name.slice(0, 60), query: s.query.slice(0, 2000), seen: String(s.seen ?? ''), ...(Array.isArray(s.had) ? { had: s.had.filter((x) => typeof x === 'string').slice(0, 500) } : {}) })));
   return { restored, kept, resume, full: refused > turnedDown };
