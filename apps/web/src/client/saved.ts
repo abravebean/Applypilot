@@ -4,7 +4,7 @@ import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
 import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
-import { dueStep, followUpNote, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
+import { dueStep, followUpNote, inviteReply, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
 import { linkedinRecruitersUrl } from '../linkedin.ts';
 import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
 import { OFFER_FIELDS, offerSum, offersCompared, readOffer, type OfferField } from '../offers.ts';
@@ -53,13 +53,14 @@ function when(t: Tracked): string {
 /** What each note box can say, the usual one first. */
 const SAY = {
   follow: { follow: 'Follow up', withdraw: 'Step out' },
-  thanks: { thanks: 'Say thanks', reference: 'Ask for a reference', withdraw: 'Step out' },
+  thanks: { thanks: 'Say thanks', reply: 'Answer the invite', reference: 'Ask for a reference', withdraw: 'Step out' },
   offer: OFFER_REPLIES,
 } as const;
-type Say = OfferReply | 'follow' | 'thanks' | 'reference' | 'withdraw';
+type Say = OfferReply | 'follow' | 'thanks' | 'reply' | 'reference' | 'withdraw';
 function noteFor(say: Say, t: Tracked): string {
   if (say === 'follow') return followUpNote(t.job, t.day, myName());
   if (say === 'thanks') return thankYouNote(t.job, myName());
+  if (say === 'reply') return inviteReply(t.job, myName());
   if (say === 'reference') return referenceNote(t.job, myName());
   return say === 'withdraw' ? withdrawNote(t.job, myName()) : offerNote(say, t.job, myName());
 }
@@ -347,7 +348,7 @@ root.addEventListener('click', (e) => {
     const job = t[noteId]!;
     const kind = el.dataset.thanks !== undefined ? 'thanks' : el.dataset.offer !== undefined ? 'offer' : 'follow';
     const { tip, label } = {
-      thanks: { tip: 'Send thanks within a day of the interview. Fill in the line in [brackets], then copy.', label: 'Your note' },
+      thanks: { tip: 'Answer an invite the same day, and send thanks within a day of the interview. Fill in the line in [brackets], then copy.', label: 'Your note' },
       follow: { tip: 'A short note can move you up the pile. Edit, then copy.', label: 'Follow-up note' },
       offer: { tip: 'Fill in the parts in [brackets], then copy.', label: 'Reply to the offer' },
     }[kind];

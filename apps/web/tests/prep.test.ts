@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { glassdoorInterviewUrl, interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
-import { daysSince, dueStep, followUpNote, needsFollowUp, nextStep, referralNote, shortDay, stepDone, thankYouNote } from '../src/follow-up.ts';
+import { daysSince, dueStep, followUpNote, needsFollowUp, nextStep, referralNote, shortDay, stepDone, inviteReply, thankYouNote } from '../src/follow-up.ts';
 
 const master: MasterResume = {
   contact: { name: 'Sam Rivera', location: 'Austin, TX', phone: '', email: '' },
@@ -132,6 +132,14 @@ describe('thank-you and referral notes', () => {
     expect(note).toContain('[Add one thing from the interview that you liked or learned.]');
     expect(note.endsWith('Thank you again,\nSam Rivera')).toBe(true);
     expect(thankYouNote(job, '')).toMatch(/\[Your name\]$/);
+  });
+
+  it('the answer to an invitation says yes and leaves the times for the person to write', () => {
+    const note = inviteReply(job, 'Sam Rivera');
+    expect(note.split('\n')[0]).toBe('Subject: Re: Barista interview');
+    expect(note).toContain('[two or three days and times, with your time zone]');
+    expect(note).toContain('who I will be meeting with');
+    expect(note.endsWith('Thank you,\nSam Rivera')).toBe(true);
   });
 
   it('the referral note says nothing about the person but their name, and links the posting only when it is https', () => {

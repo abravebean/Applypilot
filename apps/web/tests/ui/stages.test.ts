@@ -42,6 +42,8 @@ describe('My jobs, after applying', () => {
     // The one detail only they know is theirs to write: nothing about the interview is made up.
     expect(note).toContain('[Add one thing from the interview that you liked or learned.]');
     expect(note).toMatch(/\[Your name\]$/);
+    await page.click('[data-say="reply"]');
+    expect(await page.locator('.follow-box textarea').inputValue()).toContain('Thank you for the invitation. I would be glad to talk about the Line Cook position at Diner Inc.');
     await page.click('[data-say="reference"]');
     expect(await page.locator('.follow-box textarea').inputValue()).toContain('Would you be willing to be a reference for me?');
     await page.click('[data-say="withdraw"]');

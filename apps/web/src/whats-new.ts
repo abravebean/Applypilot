@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Answer an interview invite', text: 'My jobs now has a ready answer to an interview invitation. You add the times you are free.', link: 'saved/' },
       { title: 'Follow-ups have an address', text: 'The follow-up note in My jobs now links to recruiters at that company on LinkedIn.', link: 'saved/' },
       { title: 'Jobs here, not abroad', text: 'Jobs in England, Australia and other countries that named only a town no longer show among US jobs.' },
       { title: 'Know before you apply', text: 'Job pages now say when a posting asks for a driver’s license, lifting 50 pounds, Spanish, or your own car.', link: '?q=technician' },
