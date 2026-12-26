@@ -5,6 +5,13 @@ import { countryOf, fieldOf, levelOf, settleWorkplace, statesIn, workplaceFrom }
 const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
   // One state's name inside another place's name.
   ['Charleston, West Virginia', 'WV', 'us'],
+  // A country's code that is also a state's, after a region of that country.
+  ['Vadodara, GJ, IN', '', 'intl'],
+  ['Neumunster, Schleswig-Holstein, DE', '', 'intl'],
+  ['Wertheim, Baden-Württemberg, DE', '', 'intl'],
+  ['Chennai, TN', '', 'intl'],
+  ['Warsaw, IN', 'IN', 'us'],
+  ['Wilmington, New Castle, DE', 'DE', 'us'],
   // Another country's own letters and names.
   ['Várzea Grande, MT, Brazil', '', 'intl'],
   ['Tijuana, Baja California', '', 'intl'],
@@ -274,6 +281,11 @@ describe('titles that used to be filed under Other', () => {
     expect(fieldOf('Production Support Engineer')).toBe('it');
     expect(fieldOf('Assembly Production Support Specialist')).toBe('support');
     expect(fieldOf('Trim & Upholstery Technician')).toBe('trades');
+    expect(fieldOf('Tire & Battery Technician - Automotive')).toBe('trades');
+    expect(fieldOf('Battery Test Engineer')).toBe('engineering');
+    expect(fieldOf('Auto Care Center Coach')).toBe('trades');
+    expect(fieldOf('Inside Sales Account Rep Analyst')).toBe('sales');
+    expect(fieldOf('Meat Associate Team Leader (Assistant Department Manager)')).toBe('hospitality');
     expect(fieldOf('Senior Director - Client Development')).toBe('sales');
   });
 });

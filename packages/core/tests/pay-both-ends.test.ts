@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { parsePay, payWithoutSign } from '../src/discovery/pay.ts';
+
+/** Lines of real postings. About 1,850 jobs showed only the lower end: nothing was wrong in what they showed, so only comparing it with the text found it. */
+describe('both ends of a pay range, however the employer writes them', () => {
+  it.each([
+    ['Pay This is an hourly position with wages starting at $19.00 and pays up to $22.50, based on experience and qualifications.', '19-22.5/hour'],
+    ['Expected Pay: $55200 (NON_EXPERIENCED) - 57960 (EXPERIENCED)/year Responsible for the management', '55200-57960/year'],
+    ['The expected pay for this position is $34.89 (Step 1) per hour to $42.08 (Step 10) per hour. Placement', '34.89-42.08/hour'],
+    ['The expected pay range for this position is $52.90 (Step 1) to $64.08 (Step 10) per hour.', '52.9-64.08/hour'],
+    ['- The base salary range is $60,000 (entry-level) - $80,000 (highly experienced), exclusive of fringe benefits', '60000-80000/year'],
+    ['Expected Salary: $125,523 (min) and $200,720 (max). SOAPF', '125523-200720/year'],
+    ['Salary Description $26.95/hr(L1 start) - $37.90/hr(L3 full) Shift Dif', '26.95-37.9/hour'],
+    ['Pay Range Minimum: $105,000.00 Pay Range Maximum: $130,000.00 per year Job summary', '105000-130000/year'],
+    ['Pay Range Minimum: $45.00 Pay Range Maximum: $55.00 per hour Job summary', '45-55/hour'],
+    ['Pay Transparency $16—$16.50 USD What We Offer:', '16-16.5/hour'],
+    ['Expected starting salary range for this position is between $58.40/hr.- $81.48/hr. The actual', '58.4-81.48/hour'],
+    ['Pay Rate: ($22.17/hr. up to $27/hr.) plus differential', '22.17-27/hour'],
+    ['Salary Range: Min-$80K - Max-$95K License Required/Type: None', '80000-95000/year'],
+    ['Pay Transparency: Min $105k - Max $120k Additional Information', '105000-120000/year'],
+    ['Compensation Min $110,000 - Max $132,000 USD per year plus bonus target', '110000-132000/year'],
+    ['Salary Range Estimate: Min $117,605.29 to Max $189,008.50. The estimate displayed', '117605.29-189008.5/year'],
+    ['Minimum Salary: 102,300.00 Midpoint Salary: 125,300.00 Maximum Salary: 148,300.00 Wage Disclaimer', '102300-148300/year'],
+    ['Shift: Day FTE: 1 Minimum Salary: 89.67 Maximum Salary: 162.03 Job Location', '89.67-162.03/hour'],
+    ['Minimum Salary/Hourly Rate: $22.93 Maximum Salary/Hourly Rate: $37.82 Shift: 9-80s', '22.93-37.82/hour'],
+    ['Minimum Compensation: 140,000.00 Maximum Compensation: 215,000.00 Job Summary', '140000-215000/year'],
+    ['Minimum Salary: $58,500/Yr Maximum Salary: $76,040/Yr *Please upload', '58500-76040/year'],
+    ['civil union… Minimum $85,697 to Maximum $137,116', '85697-137116/year'],
+    ['Minimum Salary: 18.29 Maximum Salary: 22.99 Approx hours per week: 10', '18.29-22.99/hour'],
+    ['The base pay for this position ranges from $140,000/year in our lowest geographic market to $240,000/year in our highest geographic market.', '140000-240000/year'],
+    ['ranges from $86,400/year in our lowest geographic market up to $118,000/year in our highest', '86400-118000/year'],
+    ['The annual base salary for this position ranges from $126,700.00 in our lowest geographic market to $258,400.00 in our highest', '126700-258400/year'],
+    ['a starting base pay between USD 58,500 in the lowest geographic market and USD 93,600 in the highest geographic market', '58500-93600/year'],
+    ['The base pay range for this role is $28.41/hour MIN - $38.32/hour MAX. (Actual', '28.41-38.32/hour'],
+    ['$62,500 Minimum pay rate, $75,000 Maximum pay rate, based on experience.', '62500-75000/year'],
+    ['Salary Range: $80,000 ~ $98,000 per year HR Division', '80000-98000/year'],
+    ['Expected Salary (Colorado only): $115,200yr - $195,800yr', '115200-195800/year'],
+    ['The estimated salary range for this position is $53,700 and $71,400 and is based on multiple factors', '53700-71400/year'],
+    ['The expected base rate for this role is between $30 and $35 As applicable, this role', '30-35/hour'],
+    ['The salary range for this position is $156,200. - $202,400. Benefits and Perks', '156200-202400/year'],
+    ['The hourly range for this position is (Low: $17.50/hourly and High: $22.50/hourly). Please note', '17.5-22.5/hour'],
+    ['Certified Nursing Assistant (CNA) $24-26 Per Hour |Paid Weekly | Flexible Schedule', '24-26/hour'],
+    ['Pay: $23-$27/hour, depending on experience', '23-27/hour'],
+    ['for this position ranges from $150,000/- to $200,000/- annually. The actual', '150000-200000/year'],
+    ['- Base salary: $115,000 through $136,000, influenced by several factors', '115000-136000/year'],
+    ['Budgeted Job Salary Range: 52.93/hr - 65.93/hr Campus Location 1', '52.93-65.93/hour'],
+    ['Salary Description $24 - $27.17', '24-27.17/hour'],
+    ['Compensation: $30.00 - $38.00 Job type: Seasonal Hiring Experienced Operators', '30-38/hour'],
+    ['This position falls under Pay Grade B with a pay range of $16.00 - $35.50. In exchange', '16-35.5/hour'],
+    ['Pay Grade A: $16.00-$26.91 We offer', '16-26.91/hour'],
+    ['Target hiring range $24.61/hr. - $30.76/hr. (Depending on experience', '24.61-30.76/hour'],
+    ['Wage: $22.00/hr.-$23.00/hr. Location: Cortland', '22-23/hour'],
+    ['The salary range for this role in Virginia (outside of Greater D.C. area) is $23.79/hr. $43.99/hr. This is not a guarantee', '23.79-43.99/hour'],
+    ['Pay Range: $195,000/yr. – $230,000/yr. based on experience', '195000-230000/year'],
+    ['Starting Wage: $25.50 per hour Wage Increase: Year 2 - $26.50 per hour', '25.5-25.5/hour'],
+    ['Pay Rate: 1:1 Rate: $14.00 per hour Group Rate: $16.00 per hour', '14-14/hour'],
+    ['Hire $22.00, 6 months $22.35, 1 year $23.40', ''],
+    ['Pay: $21/hour weekdays $23/hour weekend', '21-21/hour'],
+    ['The expected pay for this position is $64.08 (Step 1) per hour through $77.47 (Step 10) per hour.', '64.08-77.47/hour'],
+    // Two rates, or a raise, are no range.
+    ['Compensation: $120,000 base - $180,000 OTE', '120000-120000/year'],
+    ['Sign-on bonus: min $1,000 - max $5,000', ''],
+  ])('%s', (text, want) => {
+    const p = parsePay(text) ?? payWithoutSign(text);
+    expect(p ? `${p.min}-${p.max}/${p.period}` : '').toBe(want);
+  });
+});

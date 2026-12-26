@@ -115,8 +115,8 @@ const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 /** "New York, London, United Kingdom" is two places, one of them here. */
 const namesBigPlace = (place: string): boolean => CITY_STATE.some(([, re]) => re.test(place)) || place.split(',').some((part) => STATES.some(({ name }) => name.exec(part)?.[0] === part.trim()));
 
-/** Abroad whatever else is read there: Washington in Tyne and Wear, "Bogota D.C. / DC / Colombia", "CA - Canada", "Houston, Greater Georgetown, Demerara". */
-const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|,\s*(?:QC|ON|BC|AB|MB|SK|NS|NB),\s*CA$|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
+/** Abroad whatever else is read there: Washington in Tyne and Wear, "Bogota D.C. / DC / Colombia", "CA - Canada", "Houston, Greater Georgetown, Demerara", "Vadodara, GJ, IN", "Neumunster, Schleswig-Holstein, DE", "Chennai, TN". */
+const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|,\s*(?:QC|ON|BC|AB|MB|SK|NS|NB),\s*CA$|,\s*(?:MH|KA|TS|TG|TN|GJ|HR|UP|DL|RJ|WB|KL|PB|AP|MP|OR|KRN|MAH),\s*IN$|,\s*(?:schleswig.holstein|baden.w[^,]*|bavaria|bayern|hesse|hessen|saxony[^,]*|sachsen[^,]*|lower saxony|niedersachsen|north rhine.westphalia|nordrhein.westfalen|brandenburg|berlin|hamburg|bremen|thuringia|th[^,]{1,2}ringen|saarland|rhineland.palatinate|rheinland.pfalz|mecklenburg[^,]*),\s*DE$|^(?:chennai|coimbatore|madurai|vellore|sriperumbudur|tiruchirappalli),|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
 
 function statesInPlace(place: string): string[] {
   if (SURELY_ABROAD.test(place)) return [];

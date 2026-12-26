@@ -132,13 +132,10 @@ export function packIndex({ jobs, ...rest }: IndexFile): PackedIndex {
 
 export const jobCount = (file: IndexFile | PackedIndex): number => ('cols' in file ? (file.cols[0]?.length ?? 0) : file.jobs.length);
 
-/** Rows of either file; `from` and `to` as in slice. */
-export function indexRows(file: IndexFile | PackedIndex, from = 0, to = jobCount(file)): Row[] {
-  if (!('cols' in file)) return file.jobs.slice(from, to);
-  const rows: Row[] = [];
-  for (let i = from; i < Math.min(to, jobCount(file)); i++) rows.push(file.cols.map((c) => c[i]) as Row);
-  return rows;
-}
+/** The ids of a file's jobs, in order: all rows made for them held a phone for seconds. */
+export const idsIn = (file: IndexFile | PackedIndex): readonly string[] => ('cols' in file ? (file.cols[0] as string[]) : file.jobs.map((r) => r[0]));
+/** The jobs of a file with these ids; no other job is decoded. */
+export const jobsIn = (file: IndexFile | PackedIndex, ids: ReadonlySet<string>): Job[] => idsIn(file).flatMap((id, i) => (ids.has(id) ? decodeIndex(file, i, i + 1) : []));
 
 /** Kinds of work kept per job in the index (tools and licenses are all kept): keeps the list page small. */
 export const INDEX_PRACTICES = 8;

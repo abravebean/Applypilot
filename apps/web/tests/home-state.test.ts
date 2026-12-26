@@ -11,6 +11,7 @@ it('mends a town spelled wrong, and nothing else', () => {
   expect(mended('Charlottee, NC')).toBe('Charlotte, NC');
   expect(mended('200 W Main St, 2nd Floor, Phoenix, Arizona 85003, AZ')).toBe('200 W Main St, 2nd Floor, Phoenix, AZ');
   expect(mended('Tyler 75701, TX')).toBe('Tyler, TX');
+  expect(mended("O\\'Fallon, IL")).toBe("O'Fallon, IL");
   expect(mended('Pheonix, Arizona, United States')).toBe('Phoenix, Arizona, United States');
   expect(mended('Ideal Dental Waxahachie, TX')).toBe('Waxahachie, TX');
   for (const [said, is] of [

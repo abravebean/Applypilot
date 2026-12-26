@@ -71,6 +71,13 @@ describe('employers’ own careers sites', () => {
     expect(jobs[0]).toMatchObject({ country: 'intl', states: [] });
   });
 
+  it('writes out Germany’s "DE" and India’s "IN", which are not Delaware and Indiana', () => {
+    const at = (addressLocality: string, addressRegion: string, addressCountry: string) =>
+      parseSiteJob(page({ jobLocation: { address: { addressLocality, addressRegion, addressCountry } } }), employerSite(HOST)!, '2026-12-25')!.locations;
+    expect(at('Wertheim', 'Baden-Württemberg', 'DE')).toEqual(['Wertheim, Baden-Württemberg, Germany']);
+    expect(at('Vadodara', 'GJ', 'IN')).toEqual(['Vadodara, GJ, India']);
+  });
+
   it('reads a town named like a state in its own state', () => {
     const places = parseSiteJob(page({ jobLocation: { address: { addressLocality: 'Indiana', addressRegion: 'Pennsylvania', addressCountry: 'US' } } }), employerSite(HOST)!, '2026-12-25')!.locations;
     expect(places).toEqual(['Indiana, PA, United States']);

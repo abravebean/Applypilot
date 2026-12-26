@@ -55,6 +55,8 @@ const MISSPELLED: Array<[RegExp, string]> = [
  * in Pennsylvania: read before anything asks for the state.
  */
 export function mended(location: string): string {
+  // "O\'Fallon, IL": the mark a computer puts before a quote.
+  location = location.replace(/\\(?=['’])/g, '');
   // "2nd Floor, Phoenix, Arizona 85003, AZ" and "Tyler 75701, TX": the state twice, or a ZIP before it.
   const [, before, last] = /^(.*\p{L}),? (?:- )?\d{5}(?:-\d{4})?, ([A-Z]{2})$/u.exec(location) ?? [];
   if (before && Object.hasOwn(STATE_NAMES, last!)) {

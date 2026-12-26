@@ -1166,9 +1166,10 @@ async function isolved(seed: Seed, context: ReadContext): Promise<BoardRead> {
   return { ...(company ? { company } : {}), siteId, postings, ...(Number(data.data?.jobCount) > all.length ? { truncated: true } : {}) };
 }
 
-/** "US" and "CA" are written out: as the last part of a place, "CA" would read as California. */
+/** Codes are written out: as the last part of a place, "CA" would read as California, "DE" as Delaware and "IN" as Indiana. */
 const SITE_COUNTRIES: Record<string, string> = { us: 'United States', usa: 'United States', 'united states of america': 'United States', ca: 'Canada', can: 'Canada' };
-const countryName = (c: string) => SITE_COUNTRIES[c.toLowerCase()] ?? c;
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const countryName = (c: string) => SITE_COUNTRIES[c.toLowerCase()] ?? (/^[A-Z]{2}$/.test(c) ? REGION_NAMES.of(c) : undefined) ?? c;
 
 /** One job on an employer's own careers site, or null when its page no longer offers one (filled, expired). */
 export function parseSiteJob(html: string, site: EmployerSite, today: string): Omit<Posting, 'sourceJobId' | 'url'> | null {

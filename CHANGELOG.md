@@ -4,6 +4,12 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **The whole pay range**: about 1,850 jobs (RTX, Life Time, Dollar General, Summit and others) showed only the lowest number, because the range was written in an unusual way: "86,800 USD - 165,200 USD", "$34.89 (Step 1) to $42.08 (Step 10)", "Min $105k - Max $120k". Both ends now show.
+- **Jobs in India and Germany out of the US list**: Citi's "Chennai, TN" was listed in Tennessee, GE Vernova's "Vadodara, GJ, IN" in Indiana and Nike's "Wertheim, DE" in Delaware.
+- **Employers under the name people know**: 35 employers were listed under a firm nobody has heard of. "Ranch and Home Supply, LLC" is now Murdoch's, "Cret LLC - Series 2012-2" Nellis Auction, "Point Management" Shangri-La.
+- **Car workshops under Trades**: Sam's Club's "Tire & Battery Technician" and Walmart's "Auto Care Center" jobs were under Engineering and Education.
+- **My jobs on a phone**: checking which saved jobs are still open no longer unpacks the whole job list, which froze a phone for a second or two. The same for "Surprise me" on the job fit report.
+- **Similar jobs' pay, fairer**: a parts store's "Commercial Driver" is no longer held against truck drivers' pay, and a job called only "Sales" is held against nothing.
 - **Filters answer sooner on a phone**: picking something broad, like On-site or Full-time, puts jobs an employer posts many times in one row three times as fast.
 - **Pay before tips or bonus**: "$17 - $19 per base + tips" now shows as $17 - $19 an hour, and "Location: Denver (Remote)" as a remote job.
 - **Searching on a slower phone**: the page no longer freezes for a second or two while the whole job list loads. Its longest pause went from 1.4 to 0.7 seconds on a phone four times slower than a computer.
