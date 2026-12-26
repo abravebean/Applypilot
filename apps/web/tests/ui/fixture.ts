@@ -58,7 +58,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
         p('acct', 'Staff Accountant', ['Phoenix, AZ'], 'Requirements: Associate degree in accounting required.\n- CPA preferred, 2+ years GAAP, Excel, QuickBooks. $65,000 - $80,000 per year', 4),
         p('teach', 'Elementary School Teacher', ['Seattle, WA'], 'Requirements:\n- Bachelor\'s degree in Education required.\n- Must be a US citizen.\n- State teaching license required. Classroom management.', 9),
         p('wh', 'Warehouse Associate', ['Reno, NV'], 'Lift 50 lbs. No experience necessary. No degree required. Forklift a plus. We will train you. We are hiring immediately. $19 per hour\nMonday to Friday, 7am to 3:30pm.\nBenefits: health, dental and vision insurance, 401(k) with company match.\nWe consider qualified applicants with arrest or conviction records.\nMust be 16 years of age or older.', 0),
-        p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year', 20),
+        p('dir', 'Director of Finance', ['Boston, MA'], 'Requirements: 10+ years finance leadership. $200,000 - $240,000 per year\n- Bachelor\'s degree in Finance, or equivalent work experience.', 20),
         // Up for months: left out of the list, counted on the company's page.
         ...Array.from({ length: 8 }, (_, i) => p(`old${i}`, `Bookkeeper ${'ABCDEFGH'[i]}`, ['Phoenix, AZ'], 'Keep the books.', 90 + i)),
         p('intl', 'Data Analyst', ['London, United Kingdom'], 'SQL, Python, Tableau.', 7),

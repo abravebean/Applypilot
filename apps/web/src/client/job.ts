@@ -548,7 +548,7 @@ function render(d: Detail) {
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   // Hourly and yearly side by side, for the person who thinks in the other one.
   const otherWay = commission || notAllBase ? '' : payTheOtherWay(d);
-  const benefits = offersIn(d).filter((x) => x !== 'record').map((x) => OFFER_LABELS[x]).join(' · ');
+  const benefits = offersIn(d).filter((x) => x !== 'record' && x !== 'experience').map((x) => OFFER_LABELS[x]).join(' · ');
   const asks = alsoAsks(d.description, d.title);
   // A day that has passed stays unsaid: the next build leaves the job out.
   const last = deadlineOf(d.description, d.posted || null);
@@ -564,6 +564,7 @@ function render(d: Detail) {
     ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
     ...(asks.length ? [['Also asked', asks.map(askLabel).join(' · '), 'From the posting’s own words. Read that part before you apply.']] : []),
     ...(benefits ? [['Benefits', benefits]] : []),
+    ...((d.offers ?? 0) & OFFER.experience ? [['Degree', 'Experience will do instead', 'The posting names a degree, and says work experience can stand in for it. No degree? Say in your first lines how many years you have.']] : []),
     ...((d.offers ?? 0) & OFFER.record ? [['With a record', 'The posting says they consider people with an arrest or conviction record']] : []),
     ['Field', FIELD_LABELS[d.field]],
     ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : otherWay ? [otherWay] : [])],

@@ -340,11 +340,11 @@ const CLEAR: Record<string, () => Partial<Filters>> = {
   posted: () => ({ posted: '', hiringNow: false }),
   level: () => ({ levels: [], noExperience: false, noDegree: false, willTrain: false }),
   kind: () => ({ kinds: [], terms: [], shifts: [], offers: (f.offers ?? []).filter((x) => x !== 'weekendsoff') }),
-  pay: () => ({ payMin: 0, payUnknown: false, offers: (f.offers ?? []).filter((x) => x === 'weekendsoff' || x === 'record') }),
+  pay: () => ({ payMin: 0, payUnknown: false, offers: (f.offers ?? []).filter((x) => x !== 'health' && x !== 'retirement') }),
   place: () => ({ places: [], within: 0 }),
   state: () => ({ states: [] }),
   field: () => ({ fields: [] }),
-  more: () => ({ roles: [], degree: '', degreeUnknown: true, quickApply: false, shortForm: false, visa: '', exact: false, region: 'us', offers: (f.offers ?? []).filter((x) => x !== 'record') }),
+  more: () => ({ roles: [], degree: '', degreeUnknown: true, quickApply: false, shortForm: false, visa: '', exact: false, region: 'us', offers: (f.offers ?? []).filter((x) => x !== 'record' && x !== 'experience') }),
 };
 
 /** How many options each filter has picked, shown on its button or line. */
@@ -359,7 +359,7 @@ function renderGroups(openActive: boolean) {
     level: f.levels.length + (f.noExperience ? 1 : 0) + (f.noDegree ? 1 : 0) + (f.willTrain ? 1 : 0),
     posted: (f.posted ? 1 : 0) + (f.hiringNow ? 1 : 0),
     pay: (f.payMin ? 1 : 0) + (f.offers ?? []).filter((x) => x === 'health' || x === 'retirement').length,
-    degree: f.degree ? 1 : 0,
+    degree: (f.degree ? 1 : 0) + (f.offers?.includes('experience') ? 1 : 0),
     apply: (f.quickApply ? 1 : 0) + (f.shortForm ? 1 : 0) + (f.offers?.includes('record') ? 1 : 0),
     visa: f.visa ? 1 : 0,
     hide: hiddenCos.size,
