@@ -45,3 +45,10 @@ it('plain box names of paper forms', () => {
   // What a past job paid, or a box in the work history: never the pay they hope for.
   for (const q of ['Starting salary', 'Ending salary', 'Salary history', 'Final salary', 'Position', 'Previous position applied for', 'Applicant signature']) expect([q, box(q)]).toEqual([q, null]);
 });
+
+it('3.5 years on a list of whole numbers is the 3 full ones', () => {
+  const years = { ...ctx, config: { ...ctx.config, answers: { ...ctx.config.answers, experience: { years_qa_text: '3.5 years', years_qa_for_ranges: 3.5 } } } } as unknown as AnswerContext;
+  const pick = (options: string[]) => answerField({ label: 'How many years of relevant work experience do you have?', type: 'select', required: true, options } as FormField, years);
+  expect(pick(['0', '1', '2', '3', '4', '5+'])).toMatchObject({ kind: 'option', value: '3' });
+  expect(pick(['1', '3', '5']).kind).toBe('unknown');
+});

@@ -105,7 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Fill typed "Yes" in a "Driver's license number" box: our probes only asked questions, never plain box names. Try each rule on the bare label too, in the words of hourly job forms. (#443)
+- Fill typed "Yes" in a "Driver's license number" box: our probes only asked full questions. Try each rule on bare labels, and read what 462 real forms still leave empty. (#443)
 - "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)
 - High school grads and "University of Nevada, Reno" got every school box left empty: the reader knew only college lines. Test with the people a job list is really for. (#438)
 - "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
