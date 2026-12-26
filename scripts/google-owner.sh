@@ -21,7 +21,7 @@ main() {
     sleep 10 # a new permission can take two minutes to count
   done
   [ -n "$token" ] || { echo "Could not act as $email yet: run this again."; exit 1; }
-  ask() { curl -sS -X POST "$api/$1" -H "Authorization: Bearer $token" -H "X-Goog-User-Project: $project" -H 'Content-Type: application/json' -d "$2"; }
+  ask() { curl -sS -X POST "$api/$1" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$2"; }
   file=$(ask token "{\"verificationMethod\":\"FILE\",\"site\":{\"type\":\"SITE\",\"identifier\":\"$site\"}}" | tee /tmp/owner-answer | jq -r '.token // empty')
   [ -n "$file" ] || { jq -r '.error.message // "no answer"' /tmp/owner-answer; exit 1; }
   printf '\nFILE: %s\n' "$file"
