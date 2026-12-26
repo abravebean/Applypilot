@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Tracked, TrackState } from '../src/client/local.ts';
 import { appliedBefore, MIN_APPLIED, resultsOf } from '../src/history.ts';
-import { linkedinPeopleUrl } from '../src/interview.ts';
+import { linkedinPeopleUrl } from '../src/linkedin.ts';
 import { decodeIndex, DEFAULT_FILTERS, encodeIndex, matches, skillsFoundBy, sortJobs, type Job } from '../src/shared.ts';
 
 const t = (id: string, title: string, company: string, state: TrackState, day: string, extra: Partial<Tracked> = {}): [string, Tracked] => [id, { state, day, job: { id, title, company, location: '' }, ...extra }];
