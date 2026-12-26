@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePay } from '../src/discovery/pay.ts';
+import { parsePay, payEdge } from '../src/discovery/pay.ts';
 
 const pay = (t: string) => {
   const p = parsePay(t);
@@ -73,4 +73,26 @@ describe('pay with a slip or an unusual unit', () => {
     'Compensation: $800 - $1,500 per base + commission',
     'Salary range: $160,00 to $200,000',
   ])('not read: %s', (text) => expect(pay(text)).toBe(''));
+});
+
+describe('the line that names the pay, read by itself', () => {
+  const pay = (line: string, above = '', below = '') => { const p = parsePay(`Nurse\n${above}\n${line}\n${below}`); return p ? `${p.min}-${p.max}/${p.period}` : ''; };
+  it.each([
+    ['Payrate: $27.16', '27.16-27.16/hour'],
+    ['Compensation: From $27.04', '27.04-27.04/hour'],
+    ['Salary: $80,000 - $85,000/USD/Annually', '80000-85000/year'],
+    ['Salary Range: $85,000-$100,000/K', '85000-100000/year'],
+    ['*Salary Range (If required by law): Starting at $18.68, depending on experience.', '18.68-18.68/hour'],
+    ['Rate: $18-$23, depending on experience', '18-23/hour'],
+    ['Compensation: $27 - $32 per other', '27-32/hour'],
+    ['Pay Range: $32.93 $60.00', '32.93-60/hour'],
+    // Its own unit stands, and an amount that may be thousands or a visit's pay stays out.
+    ['Compensation: $36 - $40 per year', ''], ['Compensation: $60 - $70 per other', ''], ['Salary: $40.00 - $45.00 per patient', ''], ['Pay: $30 Per Batch delivery', ''], ['Pay Scale: $0.00 - $0.00 per [frequency]', ''],
+  ])('%s', (line, said) => expect(pay(line)).toBe(said));
+  it('is not thrown off by the lines around it', () => {
+    expect(pay('Starting Pay: $92,000/yr', 'Sign-on bonus offered')).toBe('92000-92000/year');
+    expect(pay('Pay: $22', '', 'Work each weekend')).toBe('22-22/hour');
+  });
+  it('is left alone under another country', () => expect(pay('Salary Range: $85,000-$100,000/K', 'Canada')).toBe(''));
+  it('"From" is the least', () => expect(payEdge('Compensation: From $27.04', { min: 27.04, max: 27.04 })).toBe('least'));
 });

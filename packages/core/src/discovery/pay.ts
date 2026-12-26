@@ -123,12 +123,43 @@ function period(before: string, after: string, values: number[]): 'year' | 'hour
 /** "Total package: $184,500 - $100,000 salary": a dash between two amounts, not a range up to the second. */
 const endsHigher = (before: string, a: number) => (amount(/(\$[\d,.]+\s?k?)\s*\D{1,3}$/i.exec(before)?.[1] ?? '') ?? 0) > a;
 
-export function parsePay(text: string): Pay | null {
+/** "Salary Range: $85,800 - $141,900" on a line of its own. */
+const PAY_LINE = new RegExp(
+  String.raw`^[^\p{L}\n$]{0,6}(?:(?:base|annual|hourly|target|starting|expected|estimated|typical)[ -]*)*(?:salary|pay ?(?:rate|scale)|pay|compensation|wages?|rate)(?: (?:range|rate|scale))?(?: \([^)\n]{1,30}\))?[ \t]*:[^\n$]{0,30}\$[^\n]*$`,
+  'gimu',
+);
+const FOREIGN_WORD = new RegExp(`\\b(?:${FOREIGN}|Canad\\w+|Ontario|Toronto|Vancouver|Australia\\w*|Singapore|Mexico)\\b|\\bC\\$`);
+
+/**
+ * The line that names the pay, read by itself: a "sign-on bonus" above it or "per week" under it is about something else.
+ * Only where the whole text gave nothing, and never under a heading for another country.
+ */
+function payOnItsLine(text: string): Pay | null {
+  for (const m of text.matchAll(PAY_LINE)) {
+    if (FOREIGN_WORD.test(text.slice(Math.max(0, m.index - 80), m.index + m[0].length))) continue;
+    const line = m[0]
+      .replace(/ \([^)]*\)(?=\s*:)/, '')
+      .replace(/^([^:]*?)\b(?:pay ?)?(?:rate|scale)(?=[^:]*:)/i, '$1Pay rate')
+      .replace(/:\s*from\s+(?=\$)/i, ': starting at ')
+      .replace(/\/USD\/(annual|hour)ly/i, (_, unit: string) => (unit.toLowerCase() === 'annual' ? ' per year' : ' per hour'))
+      .replace(/(,000)\/K\b/g, '$1')
+      .replace(/(\$\d\d(?:\.\d+)?\s*[-–—]\s*\$?\d\d(?:\.\d+)?) per other\b/i, '$1');
+    const pay = readPay(line);
+    if (pay) return pay;
+  }
+  return null;
+}
+
+export const parsePay = (text: string): Pay | null => readPay(text) ?? payOnItsLine(text);
+
+function readPay(text: string): Pay | null {
   // "US$120,000" and "USD 120,000" are plain dollars.
   // "Pay Range: $65,000 - $120,000" with "HR Division: Sales" on the next line: human resources, not hours.
   const t = text.replace(/\u2011/g, '-').replace(/\n\s*HR\b/g, ' Human Resources').replace(/\s+/g, ' ').replace(/\b(?:USD?\s?\$|USD\s?(?=\d))/g, '$')
     // "$23 p/h", "$70/-hr", "$23.24 per/hr", "$41.02/USD/hourly", "$49.50 per [hour]".
     .replace(/(\d)\s*(?:p\s?\/\s?h(?:(?:ou)?r)?|\/-\s?hr|per\s?\/\s?h(?:ou)?r|\/\s?USD\/\s?hour(?:ly)?|per \[hour\])(?![a-z])/gi, '$1 per hour')
+    // "Pay Range: $32.93 $60.00".
+    .replace(/(\brange:? ?\$\s?\d[\d,.]*\d) (?=\$\s?\d)/gi, '$1 - ')
     // "$24.67. - $30.83".
     .replace(/(\$\s?\d{2}\.\d\d)\.(?=\s*[-–—]\s*\$\s?\d)/g, '$1')
     // "$71, 106–$78,488", "$121, 000 - $150, 000", "$98.000 – $140,000": one slip of the finger in a salary.
@@ -224,7 +255,7 @@ export function payWithoutSign(text: string): Pay | null {
 /** "Earn up to $100 per hour", "as much as $80k": the most it can be. */
 const CEILING = /\b(?:up\s+to(?:\s+(?:about|around|approximately))?|as\s+(?:much|high)\s+as|max(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?)\s*:?\s*$/i;
 /** "Starting at $22", "minimum salary: $28,480", "$20+ per hour", "$60,000 and up": the least. */
-const FLOOR = /\b(?:start(?:s|ing)?(?:\s+(?:base|hourly|annual|pay|wage|salary|rate))*(?:\s+for\s+this\s+(?:role|position|job))?(?:\s+(?:is|at|from|of))*|(?:pay|salary|wages?|compensation|rates?)\s+from|min(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?|at\s+least|no\s+less\s+than)\s*:?\s*$/i;
+const FLOOR = /\b(?:start(?:s|ing)?(?:\s+(?:base|hourly|annual|pay|wage|salary|rate))*(?:\s+for\s+this\s+(?:role|position|job))?(?:\s+(?:is|at|from|of))*|(?:pay|salary|wages?|compensation|rates?)\s*:?\s+from|min(?:imum)?(?:\s+(?:salary|pay|rate|wage))?(?:\s+(?:is|of))?|at\s+least|no\s+less\s+than)\s*:?\s*$/i;
 /** A plus right on the amount. "$16/hour + weekly bonuses" adds something else. */
 const FLOOR_AFTER = /^\+|^\s*(?:\/\s?|per\s+|an?\s+)(?:hr|hour|yr|year)\+|^\s*(?:(?:\/|per|an?)\s*(?:hr|hour|yr|year)\s*)?(?:and\s+up|or\s+more|minimum)\b/i;
 

@@ -508,3 +508,13 @@ describe('closing days, more ways', () => {
     for (const t of ['This is not a job. This is a career.', 'This is not a job for someone who wants to sit still.', 'This is not a position for which sponsorship will be provided.']) expect(saysNotOpen('Sales Consultant', t), t).toBe(false);
   });
 });
+
+describe('the line that says where the work is done', () => {
+  it.each([
+    ['Chicago, IL (Hybrid)', 'hybrid'], ['NYC, hybrid', 'hybrid'], ['CHICAGO (HYBRID, 2 DAYS ONSITE)', 'hybrid'], ['Onsite in Dover, DE (hybrid)', 'hybrid'],
+    ['In-person in New York City Mon-Weds, remote Thurs-Fri.', 'hybrid'], ['3 days at Dover Office with 2 days remote', 'hybrid'],
+    ['San Francisco, CA (Onsite/Hybrid)', 'onsite'], ['Onsite (or Hybrid)', 'onsite'], ['New York, NY (Hybrid optional)', 'onsite'], ['Dover, DE (hybrid available after probation)', 'onsite'],
+    ['On-site, 5 days a week. Will eventually move to 3 days onsite, 2 days remote.', 'onsite'], ['This is not a remote or hybrid position', 'onsite'],
+  ] as const)('Location: %s is %s', (line, want) => expect(settleWorkplace('Analyst', `About us\n\nLocation: ${line}\nWhat you will do`, 'onsite')).toBe(want));
+  it('a service technician stays on-site', () => expect(settleWorkplace('Field Service Technician', 'Location: Dover, DE (Hybrid)', 'onsite')).toBe('onsite'));
+});

@@ -9,3 +9,10 @@ condition = "AND"
 paths = ['''^apps/extension/static/manifest\.json$''', '''^apps/web/scripts/fetch-nli\.py$''']
 regexTarget = "line"
 regexes = ['''"key": "MII''', '''[0-9a-f]{64}''']
+
+[[allowlists]]
+description = "Public on purpose: the visit counter's site token, which every visitor's browser gets with the page (kevinvtran.dev lives on a branch of its own)"
+condition = "AND"
+paths = ['''^kevinvtran\.dev/index\.html$''']
+regexTarget = "line"
+regexes = ['''static\.cloudflareinsights\.com/beacon\.min\.js['"] data-cf-beacon=''']

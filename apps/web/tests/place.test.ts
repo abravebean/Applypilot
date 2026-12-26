@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cityKey, milesBetween, readCities, type CityFile } from '../src/near.ts';
-import { asPosted, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from '../src/place.ts';
+import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, onlyTownIn, respelled, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from '../src/place.ts';
 
 /** Real ways job boards write where a job is (companies left out). */
 const READ: Array<[string, string[]]> = [
@@ -251,6 +251,11 @@ describe('a posting that names another town than its board', () => {
     ['Merchandiser - Washington, DC Metro', '', ['Laurel, MD'], ['Laurel, MD']],
     ['Nurse', 'Location: Naperville, IL', ['Chicago, IL'], ['Chicago, IL']],
   ])('%s', (title, text, listed, want) => expect(asPosted(listed, title, text)).toEqual(want));
+});
+
+it('a city abroad does not take the state of the one beside it', () => {
+  expect(['Zurich, CA', 'Dublin, OH', 'Vancouver, WA', 'Palo Alto, CA'].map(borrowsState)).toEqual([true, false, false, false]);
+  expect(citiesIn('N Little Rock, AR')).toEqual(['North Little Rock, AR']);
 });
 
 describe('a town written short', () => {

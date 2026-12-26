@@ -24,7 +24,8 @@ const middle = (list) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)]
   found.set('NY|new york', found.get('NY|new york city'));
   const byZip = new Map();
   for (const z of Object.values(require(join(zips, 'lib/codes.js')).codes)) {
-    const key = `${z.state}|${cityKey(z.city)}`;
+    // The ZIP list writes "N Little Rock" and "S Coffeyville".
+    const key = `${z.state}|${cityKey(z.city).replace(/^n /, 'north ').replace(/^s /, 'south ')}`;
     if (!STATES.has(z.state) || !z.latitude || found.has(key)) continue;
     byZip.set(key, [...(byZip.get(key) ?? []), z]);
   }

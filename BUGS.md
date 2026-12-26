@@ -38,6 +38,8 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-25 | Low | The lab says a job is gone when the connection failed | SUSPECTED | open | |
 | BUG-26 | Low | Two saved searches can get the same name | SUSPECTED | open | |
 | BUG-27 | Low | Unused code | CONFIRMED | fixed | `70ce045` |
+| BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #371 |
+| BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |
 
 ## High
 
@@ -83,7 +85,18 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Root cause:** the built-in PDF font covers only Western European letters, and separate accents aren't joined first.
 - **Fix:** join accents first (NFC) and map letters such as Ł, Đ and ı. For a name that still can't be written, embed a font that has it or tell the person instead of printing "?".
 
+### BUG-28. Two visa questions get the "Yes" of "authorized to work"
+- **Where:** `packages/core/src/apply/questions.ts` (`sponsorship`, `work_authorization`)
+- **Breaks:** someone who needs no visa is entered as needing one, which can end the application. "Are you a U.S. Person …? Candidates who require sponsorship …" got the sponsorship "No".
+- **Reproduce:** "Will you require us to file a petition for an employment-based visa?" with sponsorship set to no. Answer: `Yes`.
+- **Root cause:** the sponsorship rule asked for the word "sponsor", so the next rule took the question for its words "work authorization".
+
 ## Medium
+
+### BUG-29. An employee's email box gets the person's own, and "phone and email" gets half
+- **Where:** `packages/core/src/apply/questions.ts` (`email`)
+- **Breaks:** "Oakline employee email address" got the applicant's address; "best phone number and email to reach you" got only the email.
+- **Root cause:** the rule matches the word "email" anywhere in the question.
 
 ### BUG-7. Restoring a backup says it worked when nothing was saved
 - **Where:** `apps/web/src/client/local.ts:342` (`restoreBackup`), message in `client/saved.ts:375`

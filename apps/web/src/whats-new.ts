@@ -5,6 +5,12 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2026-12-26',
+    things: [
+      { title: 'Hybrid means hybrid', text: 'About 380 jobs that say “hybrid” in their text no longer show as on-site.', link: '?workplace=hybrid' },
+    ],
+  },
+  {
     day: '2026-12-25',
     things: [
       { title: 'Pay from the title', text: 'Jobs that name their pay only in the title now show it, and turn up in pay searches.' },

@@ -17,7 +17,7 @@ const ALIAS: Record<string, string> = { nyc: 'New York, NY', newyork: 'New York,
 const NOT_CITY = /\b(?:remote|hybrid|on-?site|in-?office|home|virtual|anywhere|nationwide|statewide|various|locations?|office|headquarters|hq|all|united|states|usa?|region|area|county|state|north|south|east|west|central|northern|southern|eastern|western)$|\bremote\b|^(?:all|any|greater)\b/i;
 
 /** One spelling: "AUSTIN" and "Austin", "Saint Louis" and "St. Louis", "New York City" and "New York". */
-const SHORT_NAMES = new Map([['la, CA', 'Los Angeles, CA'], ['okc, OK', 'Oklahoma City, OK'], ['philly, PA', 'Philadelphia, PA'], ['mount view, CA', 'Mountain View, CA'], ['mt view, CA', 'Mountain View, CA'], ['pt charlotte, FL', 'Port Charlotte, FL']]);
+const SHORT_NAMES = new Map([['la, CA', 'Los Angeles, CA'], ['okc, OK', 'Oklahoma City, OK'], ['philly, PA', 'Philadelphia, PA'], ['mount view, CA', 'Mountain View, CA'], ['fll, FL', 'Fort Lauderdale, FL'], ['mt view, CA', 'Mountain View, CA'], ['pt charlotte, FL', 'Port Charlotte, FL']]);
 function spelled(city: string, state: string): string {
   const alias = state === 'NY' ? ALIAS[cityKey(city)] : state === 'CA' && /^sf$/i.test(city) ? 'San Francisco, CA' : SHORT_NAMES.get(`${cityKey(city)}, ${state}`);
   if (alias) return alias;
@@ -337,6 +337,9 @@ export function withState(location: string, text = ''): string {
 
 /** A place with no country whose name belongs to a much larger city abroad: "Bristol", "Oxford", "Liverpool, Merseyside". */
 export const cityAbroad = (location: string): boolean => countryOf([location]) === 'unknown' && !namesUs(location) && ABROAD.has(cityKey(location.replace(/\s*\([^)]*\)/g, '').split(',')[0]!));
+
+/** "Palo Alto; Zurich, California" leaves "Zurich, CA": a city abroad with the state of the one beside it. */
+export const borrowsState = (town: string): boolean => ABROAD.has(cityKey(town.slice(0, -4))) && !known(town.slice(0, -4), town.slice(-2));
 
 /** City names that are also words of a title ("Account Executive, Enterprise"): the title has to give the state too. */
 const ALSO_WORDS = new Set(['mobile', 'enterprise', 'commerce', 'industry', 'normal', 'union', 'energy', 'media', 'independence', 'liberty', 'home', 'golf', 'price', 'pharr', 'reading', 'bath', 'orange', 'surprise', 'university', 'university park', 'college park', 'college station', 'universal city', 'temple', 'sales', 'hospital', 'early', 'central', 'gas city', 'steelton', 'midway', 'plant city', 'defiance', 'hope', 'grace', 'bishop', 'chef', 'baker', 'mason', 'butler', 'cook', 'ranger', 'page', 'king']);

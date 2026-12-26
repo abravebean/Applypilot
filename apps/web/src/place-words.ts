@@ -360,3 +360,20 @@ export function placesIn(raw: string): string[] {
   }
   return found;
 }
+
+const WHERE_LINES = /^[^\p{L}\n]{0,6}(?:(?:job|work|office|position|primary) )?locations?(?:\(s\))?[ \t]*:[ \t]*([^\n]{3,90})$/gimu;
+/** How the work is done, after or before the town: "Glendale, KY (Hybrid)", "Hybrid, New York", "New York City, in office, 5 days a week". */
+const HOW = /\s*\([^)]*\)|(?:^|[\s,|–—-]+)(?:hybrid|on-?site|in[- ](?:the )?office|in[- ]person)\b(?:[\s,|–—-]+(?=\p{Lu})|.*$)|\s+\|.*$|\s+w\/ .*$|\.$/giu;
+const NOT_ONE_TOWN = /\b(?:remote|metro\w*|area|region|territor\w*|near|surrounding|within|based|prefer\w*|travel\w*|counties|headquarter\w*|nationwide|open to|statewide)\b/i;
+/**
+ * The towns, four at most, on a posting's one "Location:" line, for a job whose board names a state, a department or nothing:
+ * "Houston / Dallas / Austin, Texas", "Onsite – Glendale, KY". None when the line speaks of an area or of remote work.
+ */
+export function townsOnLine(text: string): string[] {
+  const lines = [...text.matchAll(WHERE_LINES)].map((m) => m[1]!.trim());
+  if (new Set(lines).size !== 1 || NOT_ONE_TOWN.test(lines[0]!.replace(/\([^)]*\)/g, ''))) return [];
+  const said = lines[0]!.replace(HOW, '').trim();
+  // "New York" may be the state.
+  const towns = said === 'New York' ? [] : [...new Set(placesIn(said).flatMap(citiesIn))];
+  return towns.length <= 4 && towns.every((t) => known(t.slice(0, -4), t.slice(-2))) ? towns : [];
+}
