@@ -28,7 +28,7 @@ root.before(moved);
 /** A job applied to somewhere else goes on the same list. The form sits outside the list, so a redraw never clears it. */
 const add = document.createElement('details');
 add.className = 'add-job';
-add.innerHTML = `<summary class="btn ghost sm">+ Add a job from another site</summary><form>
+add.innerHTML = `<summary class="btn ghost sm">+ Add a job from another site</summary><form novalidate>
 <label>Job title<input name="title" required maxlength="150" autocomplete="off"></label>
 <label>Company<input name="company" required maxlength="100" autocomplete="off"></label>
 <label>Link (optional)<input name="url" inputmode="url" maxlength="1000" autocomplete="off"></label>
@@ -443,7 +443,14 @@ add.querySelector('form')!.addEventListener('submit', (e) => {
   const data = new FormData(form);
   const get = (k: string) => String(data.get(k) ?? '').trim();
   const [title, company, link, applied] = [get('title'), get('company'), get('url'), get('day')];
-  if (!title || !company) return void (status.textContent = 'Add the job title and company.');
+  // Said here, not by the browser: it can't point at a box in a closed fold, and logs an error instead.
+  const missing = (name: string, say: string) => {
+    add.open = true;
+    status.textContent = say;
+    form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.focus();
+  };
+  if (!title || !company) return missing(title ? 'company' : 'title', 'Add the job title and company.');
+  if (!applied) return missing('day', 'Add the day you applied.');
   const url = !link ? undefined : /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? link.replace(/^http:/i, 'https:') : `https://${link}`;
   if (url && (safeUrl(url) === '#' || !URL.canParse(url))) return void (status.textContent = 'That link doesn’t look right.');
   const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
