@@ -4,6 +4,9 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Remote, hybrid or on-site, as the title says**: about 270 jobs whose title says "Remote", "Hybrid in Leon County", "4 days in clinic, 1 day remote" or "Onsite" were shown as something else.
+- **Small mistakes in what a job says about itself**: John Deere's part-time student jobs were shown as full-time, an internship "asked" for 15 years, places read "PA_Philadelphia_Depot" or "Samet Charlotte", and years under "Requirements and preferred experience" were missing (107 jobs).
+- **Fewer jobs under Other**: welding, pilot, school principal, nursing assistant and racquet sports jobs sit with their own kind of work.
 - **The whole pay range**: about 1,850 jobs (RTX, Life Time, Dollar General, Summit and others) showed only the lowest number, because the range was written in an unusual way: "86,800 USD - 165,200 USD", "$34.89 (Step 1) to $42.08 (Step 10)", "Min $105k - Max $120k". Both ends now show.
 - **Jobs in India and Germany out of the US list**: Citi's "Chennai, TN" was listed in Tennessee, GE Vernova's "Vadodara, GJ, IN" in Indiana and Nike's "Wertheim, DE" in Delaware.
 - **Employers under the name people know**: 35 employers were listed under a firm nobody has heard of. "Ranch and Home Supply, LLC" is now Murdoch's, "Cret LLC - Series 2012-2" Nellis Auction, "Point Management" Shangri-La.

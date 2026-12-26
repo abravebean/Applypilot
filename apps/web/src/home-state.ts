@@ -57,6 +57,17 @@ const MISSPELLED: Array<[RegExp, string]> = [
 export function mended(location: string): string {
   // "O\'Fallon, IL": the mark a computer puts before a quote.
   location = location.replace(/\\(?=['’])/g, '');
+  // "La CaÃ±ada, CA": letters read in the wrong alphabet.
+  if (/Ã[\u0080-\u00bf]/.test(location)) location = location.replace(/Ã([\u0080-\u00bf])/g, (_, c: string) => String.fromCharCode(c.charCodeAt(0) + 0x40));
+  // "PA_Philadelphia_Depot", "Texas_Remote_Central", "Washington DC_Office": an employer's own code for its sites.
+  if (/^[^\s_][^_]*_[^_]+(?:_[^_]+)?$/.test(location)) {
+    const [state, town] = location.split('_') as [string, string];
+    const code = state.length === 2 ? state : Object.entries(STATE_NAMES).find(([, name]) => name === state)?.[0];
+    if (code && known(town, code)) return `${town}, ${code}`;
+    if (code && /^remote$/i.test(town)) return `Remote, ${STATE_NAMES[code]!}`;
+    const itself = /^(\p{Lu}[\p{L} ]+?),? ([A-Z]{2})$/u.exec(state);
+    if (itself && known(itself[1]!, itself[2]!)) return `${itself[1]!}, ${itself[2]!}`;
+  }
   // "2nd Floor, Phoenix, Arizona 85003, AZ" and "Tyler 75701, TX": the state twice, or a ZIP before it.
   const [, before, last] = /^(.*\p{L}),? (?:- )?\d{5}(?:-\d{4})?, ([A-Z]{2})$/u.exec(location) ?? [];
   if (before && Object.hasOwn(STATE_NAMES, last!)) {
@@ -90,12 +101,18 @@ export function mended(location: string): string {
 }
 /** "Ideal Dental McDonough, Georgia, United States", "Campus Austin, TX", "Alloy New York": the employer's own name in front of the town. "Westfield Center, OH" is a town. */
 export function withoutEmployer(location: string, company: string): string {
-  if (company.length < 3 || !location.startsWith(`${company} `)) return location;
-  const rest = location.slice(company.length).replace(/^[\s:–—-]+/, '');
+  // "Samet Charlotte" at Samet Corporation, "Omen East - Cambridge, MA" at Omen AI
+  const brand = company.replace(/,? (?:Inc|LLC|Corp|Corporation|Company|Co|Ltd|AI|Group)\.?$/i, '');
+  if (brand.length < 3 || !location.startsWith(`${brand} `)) return location;
+  const rest = location.slice(brand.length).replace(/^[\s:–—-]+/, '');
+  if (/^(?:US )?remote\b/i.test(rest)) return rest;
+  // "Strava SF, CA", "Campus NYC, NY"
+  const city = /^(SF|NYC)(?:, [A-Z]{2})?$/.exec(rest)?.[1];
+  if (city) return city === 'SF' ? 'San Francisco, CA' : 'New York, NY';
   const states = statesIn(location);
   const town = rest.split(',')[0]!;
-  if (states.length === 1 && rest.includes(',') && !/^(?:US )?remote\b/i.test(rest)) return known(town, states[0]!) && !known(location.split(',')[0]!, states[0]!) ? rest : location;
-  return /^(?:US )?remote\b/i.test(rest) || (!rest.includes(',') && citiesIn(rest).some((c) => c.startsWith(`${rest},`))) ? rest : location;
+  if (states.length === 1 && rest.includes(',')) return known(town, states[0]!) && !known(location.split(',')[0]!, states[0]!) ? rest : location;
+  return !rest.includes(',') && !citiesIn(location).some((c) => c.startsWith(`${location},`)) && citiesIn(rest).some((c) => c.startsWith(`${rest},`)) ? rest : location;
 }
 /** "The City of Fort Worth" and its "Water" department. City of Hope is a hospital. */
 const TOWN_OFFICE = /^(?:the )?(?:city|town|village|borough) of (?!hope\b|refuge\b|god\b)(\p{Lu}[\p{L} .'\u2019-]+)$/iu;

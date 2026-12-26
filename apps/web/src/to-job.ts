@@ -262,9 +262,12 @@ const HIGHER_RUNG = /^[^\p{L}\n]*(?:experienced|senior|master|lead|journey\w*)\s
 export function yearsOf(raw: Pick<IndexedJob, 'title' | 'description' | 'yearsMin'>): number | null {
   if (!raw.description) return raw.yearsMin;
   const said = yearsSaid(raw);
+  // "The firm's 15 years", "6 years of school": nobody asks an intern for five years of work. SkillBridge is for people leaving the military.
+  if (said !== null && said >= 5 && AN_INTERN.test(raw.title)) return null;
   // "No experience? No problem! We will train you" beside "minimum one year work experience" for one of its forms.
   return said !== null && said > 0 && said <= 3 && (NONE_NEEDED.test(raw.title) || TRAINS_ANYONE.test(raw.description)) ? null : said;
 }
+const AN_INTERN = /^(?!.*skill ?bridge).*\b(?:intern|internship|co-?op|extern|externship)\b(?!.*\b(?:manager|coordinator|recruiter|supervisor|director)\b)/i;
 const NONE_NEEDED = /\bno (?:prior |previous )?experience\b(?: (?:is )?(?:needed|required|necessary))?/i;
 /** The plainest ways of saying that beginners are welcome. */
 const TRAINS_ANYONE = /\bno (?:prior |previous )?experience(?: (?:is )?(?:needed|required|necessary))?\W{1,5}(?:no problem|(?:we|we['’]ll|we will|will)(?: provide)? train)/i;

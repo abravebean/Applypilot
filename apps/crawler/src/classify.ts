@@ -317,6 +317,14 @@ const REST_RULES: Array<[Field, RegExp]> = [
 
 /** Read by eye from the 8,700 titles still under Other on Dec 25 2026. Asked last, so nothing filed before moves. */
 const LEFT_OVER: Array<[Field, RegExp]> = [
+  ['education', /\((?:SME|subject matter expert)\) advisor$|\bprincipal in residence\b|\b(?:founding|vice|elementary)[- ]principal\b|\b\d\d-(?:20)?\d\d\)?:? .*\bprincipal\b|\bTOSA\b|\bresidence life\b|\bcollege access\b/i],
+  ['healthcare', /\bC\.N\.A\b|\bblood ?bank tech|\bambulance attendant\b|\bambulatory (?:services|practice)\b|\badmitting (?:rep|worker)\b|\badult case manage\w*|^BHPs?\b|\b988 follow-up\b|\bPT, ?OT\b/i],
+  // Pilots by the plane they fly; a captain in a restaurant or a yard has none.
+  ['operations', /\b(?:ATR|ATB|SIC|PIC|7[0-9]7)\b.*\b(?:captain|first officer)\b|\bcaptain\b.*\b(?:G\d{3}|citation|king air|challenger|gulfstream)\b/i],
+  ['security', /\barmed .*\bpatrol\b/i],
+  ['trades', /\bweld(?:ing|er)?\b(?!.*\bengineer)|\b(?:blow|core)[ /-]?mold(?:er)?\b|^molder\b|\bbatcher\b|\bdeck hand\b|\bbarge worker\b|\bblast crew\b|\bcan make\b|\bshift mixer\b|^mixer\b|\bwashperson\b|\b(?:window|residential|commercial|LCM) install\b|\binstall (?:lead|master|specialist|trainee)\b/i],
+  ['hospitality', /\bstretch professional\b|\bracquet (?:sports )?pro(?:fessional)?\b|\b(?:club|bingo|arena|beverage|activities) attendant\b|\bevent captain\b|\basesor de belleza\b/i],
+  ['marketing', /\bcopyeditor\b/i],
   ['legal', /\b[12]L\b.*\bsummer associate\b|\bsummer associate\b.*\b[12]L\b/i],
   ['healthcare', /\bstretch (?:specialist|therapist)\b|\btechnican\b.*\bbehavior\b|\bbehavior(?:al)? techni?c[ai]n\b|\bdialysis tech\w*|^RMA$|^HCA$|\bmedication (?:tech|aide?)\b|\blive[- ]in\b.*\b(?:caregiver|weekend)\b/i],
   ['trades', /\btechician\b|\bcusodian\b|\bexterminator\b|\bwindow (?:washing|washer|cleaner)\b|\bramp scrubber\b|\bline service (?:professional|technician|specialist)\b|\bauto(?:motive)? detailing\b|\bgrounds maint\w*|\blot hand\b|^labor$|\bprocessing workers?\b|\blight industrial\b|\bdonation (?:processor|center)\b|\bretail receiv\w+/i],
@@ -1115,7 +1123,23 @@ const TITLE_REMOTE_TOO = new RegExp(
 const REMOTE_LAST = /[\p{L})] REMOTE\s*$/u;
 /** Only some of the time, only for some, or not at all. */
 const PARTLY = /\b(?:hybrid|on-?site|in[- ](?:office|clinic|person)|partial\w*|partly|occasional\w*|some|days?|or remote|and remote|non[- ]remote|not remote|no remote|remote (?:eligible|option\w*|friendly|possible|sites?))\b|(?<!\b100 ?)% remote/i;
-const titleRemote = (title: string) => /remote/i.test(title) && (TITLE_REMOTE.test(title) || (!PARTLY.test(title) && (TITLE_REMOTE_TOO.test(title) || REMOTE_LAST.test(title))));
+/** "Remote LCSW", "Remote Claims Representative": the kind of work comes right after. "Remote Service Specialist" at a car dealer drives to the customer. */
+const REMOTE_FIRST =
+  /^(?:fully )?remote (?:(?:evening|licensed|part[- ]time|full[- ]time|temp|bilingual|senior|certified) )*(?:claims|collections|federal contract|LCSW|LMFT|LPC|LMHC|medical (?:director|coder|biller|billing|records)|pharmacist|physician|radiolog\w+|retention|SDR|BDR|sales|ABA|BCBA|board certified|behavior analyst|mental health|business analyst|customer (?:service|success|support)|therapist|psych\w+|coder|coding|nurse|RN|recruiter|accountant|bookkeeper|tutor|writer|editor|attorney|paralegal|account (?:manager|executive))\b|^(?:work[- ]from[- ]home|wfh)\b(?! (?:flex|option))|[-–—|,:(]\s*(?:work[- ]from[- ]home|wfh)\)?\s*$/i;
+/** "- Remote (PST Hours)", "-REMOTE-Full time, Days", "– Remote with Travel", "- Remote in DFW Area", "Epic: Remote, CA". */
+const REMOTE_AFTER = /[-–—|:]\s*(?:(?:fully|1099|100 ?%|us) )?remote(?=\s*(?:[(),;:|–—]|-(?!\s?(?:eligible|option|friendly|flex|first|possible))|\.?\s*$|with travel\b|in [a-z]|must\b|role\b|work-|(?:contractor|contract)\s*$))/i;
+const titleRemote = (title: string) =>
+  /remote|from[- ]home|wfh/i.test(title) && (TITLE_REMOTE.test(title) || (!PARTLY.test(title.replace(/\(\s*days?\s*\)|,\s*days?\b(?! (?:a|per) week)/gi, ' ')) && (TITLE_REMOTE_TOO.test(title) || REMOTE_LAST.test(title) || REMOTE_FIRST.test(title) || REMOTE_AFTER.test(title))));
+/** "4 days in clinic, 1 day remote", "50% Remote", "Mostly Remote", "Remote 2 days per week". */
+const TITLE_PARTLY = /\b(?:mostly|largely|partly|partially|[1-9]\d ?%) (?:remote|wfh|work[- ]from[- ]home)\b|\b[1-4] days? (?:remote|wfh|work[- ]from[- ]home)\b|\bremote [1-4] days?\b/i;
+/** "(Hybrid Waltham, MA)", "- Hybrid in Lee County, FL", "Hybrid BCBA", "Legal Assistant Hybrid". Not "Hybrid Cloud Analyst", nor "Forklift Operator/Driver Hybrid", which is two jobs in one. */
+const TITLE_HYBRID_TOO =
+  /\bhybrid (?:in|based in|w\/in|within)\b|\(hybrid [^()]*(?:\boffice|[, ][A-Z]{2})\)|^(?:flex\/)?hybrid (?:BCBA|board certified|mental health|psych\w+|therapist|LCSW|LMFT|clinical assessor)\b/i;
+const HYBRID_LAST = /^[^/]*[^/\s,(|–—-],? hybrid\)?\s*$/i;
+const TWO_JOBS = /\b(?:driver|operator|mechanic\w*|maintenance|warehouse|veterinary|receptionist|technician|nurse|nursing|RN|cook|server|cashier|coach)\b/i;
+const titleHybrid = (title: string) => /hybrid/i.test(title) && (TITLE_HYBRID.test(title) || TITLE_HYBRID_TOO.test(title) || (HYBRID_LAST.test(title.replace(/\bL[PV]N\/L[PV]N\b/i, 'LPN')) && !TWO_JOBS.test(title)));
+/** "Network Tech - Onsite", "Project Coordinator (In-Person)", "Call Center Agent - In Office". */
+const TITLE_ONSITE = /[-–—|(,\]]\s*(?:local )?on-?site(?: only)?(?=\s*(?:$|[()[\]|,–—:-]))|[-–—|(,\]]\s*in[- ](?:office|person)\)?\s*$|\b[^\s-]+ in[- ]person\s*$/i;
 const N = '(\\d|one|two|three|four|five)';
 const IN_OFFICE = "\\bin[- ](?:the |our |an? )?(?:[A-Z][\\w.]* ){0,3}office\\b";
 /** "3 days per week in the office", "in our Dallas office 2-3 days a week". */
@@ -1232,8 +1256,12 @@ const NEITHER = /\b(?:this|it|(?:position|role|job)) (?:is not|isn['’]t) (?:el
  */
 export function settleWorkplace(title: string, text: string, workplace: Workplace): Workplace {
   if (/^\s*on-?site\s*[-–—:|]\s|\(\s*(?:100% |fully )?on-?site(?:\)|\s*[-–—:|]\s)/i.test(title)) return 'onsite';
+  if (TITLE_ONSITE.test(title) && !/remote|hybrid|wfh|from home|\bdays?\b.*\boffice\b/i.test(title)) return 'onsite';
   // "(Remote/Hybrid)" offers both: what the board says stands.
-  if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
+  if (titleHybrid(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
+  if (TITLE_PARTLY.test(title)) return 'hybrid';
+  // The board's field says hybrid, the title says remote, and the text never speaks of an office some days.
+  if (workplace === 'hybrid' && titleRemote(title) && !/\bhybrid\b|\bon-?site\b|\bin[- ](?:the |our )?office\b/i.test(text)) return 'remote';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
   if (workplace === 'hybrid' && (isHandsOn(title, text) || (ON_THE_SPOT.test(title) && !NOT_HANDS_ON.test(title))) && !SOME_FROM_HOME.test(text)) return 'onsite';
   if (workplace === 'hybrid' && (NEITHER.test(text) || lineSaysOnsite(text))) return 'onsite';

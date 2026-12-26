@@ -5,13 +5,15 @@ description: Find jobs on ApplyPilot that would mislead a visitor (wrong town, p
 
 # Read the site as a visitor does
 
-Lists of rows hide what a page says. These two checks found most of the mistakes fixed since December 2026. Both run in
-Actions, because the sandbox reaches neither the live site nor the saved crawl. Both only read, and print public postings.
+Lists of rows hide what a page says. These checks found most of the mistakes fixed since December 2026. They run in
+Actions, because the sandbox reaches neither the live site nor the saved crawl. They only read, and print public postings.
 
 1. Pick a check, and a seed nobody used yet (each seed reads other jobs):
    - `live-pages`: opens 40 live job pages on a phone screen and prints each one whole (about 4 minutes).
    - `said-and-shown`: compares about 100,000 jobs as the site shows them with the lines their own text labels
      ("Location:", "Pay:", "Work type:"), and prints where the two differ (about 10 minutes).
+   - `title-and-shown`: every live job beside its own title (remote, part-time, nights, pay, a season that is over), with 25
+     examples of each kind (about 1 minute). Start here after a crawl. Some kinds are right as they are: see `decisions/388-titles.md`.
    ```sh
    gh api -X POST repos/abravebean/Applypilot/actions/workflows/reading-report.yml/dispatches \
      -f ref=main -f 'inputs[check]=live-pages' -f 'inputs[seed]=7'
