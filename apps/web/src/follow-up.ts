@@ -129,6 +129,36 @@ export function recruiterNote(job: { title: string; company: string; url?: strin
   ].join('\n');
 }
 
+/** Asking someone they worked with to be a reference, with the job so they know what to talk about. */
+export function referenceNote(job: { title: string; company: string }, name: string): string {
+  return [
+    'Hi [their name],',
+    '',
+    `I'm interviewing for a ${job.title} job at ${job.company}. Would you be willing to be a reference for me?`,
+    '',
+    'It would help if you could speak to [something you did together].',
+    '',
+    'If yes, which phone number and email should I give them? If not, no problem at all.',
+    '',
+    'Thank you,',
+    signed(name),
+  ].join('\n');
+}
+
+/** Stepping out before an answer: polite, short, no reason owed. */
+export function withdrawNote(job: { title: string; company: string }, name: string): string {
+  return [
+    `Subject: Withdrawing my application for ${job.title}`,
+    '',
+    'Hello,',
+    '',
+    `Please take me out of consideration for the ${job.title} position at ${job.company}. Thank you for your time, and I hope we can stay in touch.`,
+    '',
+    'Best wishes,',
+    signed(name),
+  ].join('\n');
+}
+
 /** What someone may want to say to an offer. Amounts and dates are theirs to fill in. */
 export const OFFER_REPLIES = { time: 'Ask for time', pay: 'Ask for more pay', yes: 'Accept', no: 'Say no' } as const;
 export type OfferReply = keyof typeof OFFER_REPLIES;

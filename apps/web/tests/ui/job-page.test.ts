@@ -206,6 +206,9 @@ describe('job page', () => {
     await page.waitForSelector('.job-actions');
     const facts = page.locator('.facts');
     expect(await facts.textContent()).toMatch(/PayNot listedSimilar jobs pay\$52k - \$68kThe middle half of the pay 12 companies in Washington list/);
+    // The box people stop at: a sentence from what similar jobs list, theirs to copy or change.
+    await page.click('#kit-open');
+    expect(await page.locator('#kit-pay').textContent()).toContain('Similar jobs list $52k - $68k');
     typical = undefined;
     await page.reload();
     await page.waitForSelector('.job-actions');

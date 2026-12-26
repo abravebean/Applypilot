@@ -54,6 +54,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • For a similar question, it shows your earlier answer to tap. It never guesses.
 > • “Tell us about a time when…”: stories you wrote on the ApplyPilot website show under the question, for you to tap.
 > • You can change, remove or turn off what it remembers.
+> • New computer? Save your setup as a file and load it there. The file goes only where you put it.
 > • Before you submit, spelling mistakes in what you wrote are pointed out, checked on your computer.
 > • It tells you what to add to your setup, so the next form has fewer questions left.
 > • It never presses Submit. You check every answer and submit it yourself.

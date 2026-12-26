@@ -2,7 +2,7 @@
  * "Is this pay fair?": this job's own stated pay beside what similar jobs state (`typical-pay.ts`). It speaks only when
  * both are known well enough to compare, and it compares postings: it never says what a person should earn.
  */
-import { FLAG, type Job } from './shared.ts';
+import { FLAG, formatPay, type Job } from './shared.ts';
 import type { TypicalPay } from './typical-pay.ts';
 
 export type PayCheck = 'less' | 'usual' | 'more';
@@ -27,6 +27,20 @@ export function payCheck(job: Pick<Job, 'pay' | 'flags' | 'workplace'>, typical:
   const mine = yearly((pay.min + pay.max) / 2, pay.period);
   if (mine < yearly(typical.min, typical.period) * (1 - NEAR)) return 'less';
   return mine > yearly(typical.max, typical.period) * (1 + NEAR) ? 'more' : 'usual';
+}
+
+/**
+ * "What pay do you want?": a sentence to start from, built on what this posting says or, without that, on what similar
+ * jobs say. Never a figure for the person: they copy it, change it or leave it. Null when neither is known well.
+ */
+export function payAnswer(job: Pick<Job, 'pay' | 'flags'>, typical: TypicalPay | undefined): string | null {
+  const flags = job.flags ?? 0;
+  if (job.pay && !(flags & (FLAG.payMost | FLAG.payLeast | FLAG.notAllBase | FLAG.commission))) {
+    const one = job.pay.min === job.pay.max;
+    return `The ${one ? 'pay' : 'range'} in your posting, ${formatPay(job.pay)}, works for me.`;
+  }
+  if (job.pay || flags & FLAG.commission || !typical || typical.companies < CHECK_COMPANIES) return null;
+  return `Similar jobs list ${formatPay(typical)}, so I am looking for pay in that range, depending on the whole offer.`;
 }
 
 /** Beside the pay at the top of a job page. */

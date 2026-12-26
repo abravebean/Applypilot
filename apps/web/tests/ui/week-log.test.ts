@@ -77,11 +77,11 @@ describe('an offer', () => {
     const box = '.follow-box textarea';
     expect(await page.inputValue(box)).toContain('my answer by [day]');
     await page.fill(box, 'My own words');
-    await page.click('[data-offer-say="no"]');
+    await page.click('[data-say="no"]');
     expect(await page.inputValue(box)).toContain('decided not to take it');
-    await page.click('[data-offer-say="time"]');
+    await page.click('[data-say="time"]');
     expect(await page.inputValue(box)).toBe('My own words');
-    expect(await page.locator('[data-offer-say][aria-pressed="true"]').allTextContents()).toEqual(['Ask for time']);
+    expect(await page.locator('[data-say][aria-pressed="true"]').allTextContents()).toEqual(['Ask for time']);
     expect(await overflowsX(page)).toBe(false);
     expect(await a11y(page)).toEqual([]);
     // Something else done meanwhile leaves it alone.
