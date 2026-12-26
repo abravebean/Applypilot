@@ -1,4 +1,4 @@
-# 373: remote jobs that don't hire in some states
+# 374: remote jobs that don't hire in some states
 
 Found on a live page: "Remote", with "The following states are excluded: AK, CA, CO …" far down in the text.
 
