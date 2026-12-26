@@ -25,8 +25,8 @@ it('keeps the first part of a long posting abroad, ended at a line', () => {
   const long = Array.from({ length: 100 }, (_, i) => `- Task ${i}: write, test and ship the code your team needs.`).join('\n');
   expect(packText(long, false)).toBe(long);
   const cut = packText(long, true);
-  expect(cut.length).toBeLessThanOrEqual(2000);
-  expect(cut.length).toBeGreaterThan(1900);
+  expect(cut.length).toBeLessThanOrEqual(1200);
+  expect(cut.length).toBeGreaterThan(1100);
   expect(long.startsWith(`${cut}\n`)).toBe(true);
   expect(packText(WORK, true)).toBe(WORK);
 });

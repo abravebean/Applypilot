@@ -10,6 +10,7 @@ import { employerSite } from './employer-sites.ts';
 import { readable } from './readable.ts';
 import type { Robots } from './robots.ts';
 import { greenhouseForm, greenhouseJobId, type GreenhouseForm } from './sources/forms.ts';
+import { appliTrackList } from './sources/applitrack.ts';
 import { hostOf, oracleList, PAGES_A_VISIT, READERS } from './sources/index.ts';
 import { MAX_AGE_DAYS } from './store.ts';
 import type { UsajobsKey } from './sources/usajobs.ts';
@@ -332,6 +333,8 @@ export function probeUrl(seed: Seed): string {
       return oracleList(seed.slug, seed.sites?.[0] ?? 'CX_1');
     case 'isolved':
       return `https://${seed.host}/jobs/`;
+    case 'applitrack':
+      return appliTrackList(seed.slug);
     case 'site':
       return employerSite(seed.slug)?.sitemap ?? `https://${seed.slug}/sitemap.xml`;
     case 'usajobs':

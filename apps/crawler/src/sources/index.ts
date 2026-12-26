@@ -10,6 +10,7 @@ import { parseLever, type LeverResponse } from '@applypilot/core/discovery/sourc
 import { workdayPostedOn } from '@applypilot/core/discovery/sources/workday.ts';
 import type { RawJob } from '@applypilot/core/discovery/types.ts';
 import { countryOf } from '../classify.ts';
+import { applitrack } from './applitrack.ts';
 import { bambooForm, jazzForm, recruiteeForm, type BambooForm, type RecruiteeForm } from './forms.ts';
 import { employerSite, type EmployerSite } from '../employer-sites.ts';
 import { HIREOLOGY_FIRST_RECENT } from '../seeds.ts';
@@ -30,7 +31,7 @@ export interface ReadContext {
   now: Date;
   /** Company name already known (seed list or an earlier read); saves Greenhouse's separate name request. */
   knownCompany?: string;
-  /** The board's number, when an earlier read had to find it out (iSolved). */
+  /** The board's number, when an earlier read had to find it out (iSolved; on AppliTrack the district's town). */
   siteId?: string;
   /** True when this job's own page was read on an earlier night, so it isn't asked for again. */
   known?: (sourceJobId: string, title: string) => boolean;
@@ -1313,6 +1314,7 @@ export const READERS: Record<Ats, (seed: Seed, ctx: ReadContext) => Promise<Boar
   paylocity,
   oracle,
   isolved,
+  applitrack,
   workday,
   site,
   usajobs,
@@ -1354,6 +1356,8 @@ export function hostOf(seed: Seed): string {
       return 'oraclecloud.com';
     case 'isolved':
       return seed.host?.endsWith('.applicantpro.com') ? 'applicantpro.com' : 'isolvedhire.com';
+    case 'applitrack':
+      return 'www.applitrack.com';
     case 'site':
       return seed.slug;
     case 'usajobs':

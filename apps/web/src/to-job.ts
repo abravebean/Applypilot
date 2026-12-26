@@ -377,7 +377,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
 
 /**
  * Job systems whose application form opens from the posting, with no account to create first. Left out: Workday and
- * iSolved (an account), Oracle (an emailed code), and Hireology, Paylocity and SmartRecruiters (long or varying).
+ * iSolved and AppliTrack (an account), Oracle (an emailed code), and Hireology, Paylocity and SmartRecruiters (long or varying).
  */
 const NO_ACCOUNT = new Set<IndexedJob['ats']>(['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio', 'gem', 'teamtailor', 'jazzhr']);
 

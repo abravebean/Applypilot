@@ -48,6 +48,7 @@ const PATTERNS: Array<[Seed['ats'], RegExp]> = [
   ['gem', /jobs\.gem\.com\/([a-z0-9_-]+)/gi],
   ['teamtailor', /\b([a-z0-9][a-z0-9-]{0,62})\.teamtailor\.com\b/gi],
   ['paylocity', /recruiting\.paylocity\.com\/recruiting\/jobs\/all\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/gi],
+  ['applitrack', /\bapplitrack\.com\/([a-z0-9][a-z0-9_-]{0,59})\/onlineapp\b/gi],
   ['jazzhr', /\b([a-z0-9][a-z0-9-]{0,62})\.applytojob\.com\b/gi],
 ];
 /** Personio career sites: <company>.jobs.personio.de or .com. The host is kept, since the two are separate sites. */

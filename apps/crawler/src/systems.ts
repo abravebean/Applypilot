@@ -15,7 +15,7 @@ import { FileStore } from './store.ts';
 import type { Ats, BoardState, Seed } from './types.ts';
 
 /** Systems whose employers all sit on one service. Workday, Oracle and iSolved give each employer a server of its own. */
-export const SHARED: readonly Ats[] = ['greenhouse', 'lever', 'ashby', 'gem', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio', 'teamtailor', 'jazzhr', 'hireology', 'paylocity'];
+export const SHARED: readonly Ats[] = ['greenhouse', 'lever', 'ashby', 'gem', 'workable', 'recruitee', 'bamboohr', 'breezy', 'personio', 'teamtailor', 'jazzhr', 'hireology', 'paylocity', 'applitrack'];
 /** So many boards have to fail, one after the other, before a system counts as down. One good answer, and it is up. */
 export const TRIES = 4;
 

@@ -3,6 +3,7 @@
  * next, a "Case Manager" works in a hospital or a law firm. For these alone, the words of the posting decide, and only
  * when they are clear. Every other job keeps the field its title gives.
  */
+import { fieldOf } from '@applypilot/crawler/src/classify.ts';
 import type { Field, IndexedJob } from '@applypilot/crawler/src/types.ts';
 
 const words = (list: string): RegExp => new RegExp(`(?<![\\w])(?:${list})(?![\\w])`, 'gi');
@@ -46,8 +47,22 @@ const NAMES_MACHINES = /\b(?:mechanical|electrical|civil|structural|hardware|man
 /** What a title says of code stays software, whatever machine the code runs on. */
 const NAMES_SOFTWARE = /\b(?:software|firmware|embedded|perception|simulation|ai|ml|data(?! cent)|web|cloud|dev(?:sec)?ops|linux|full[- ]?stack|back-?end|front-?end|developer(?! *-)|mergers)\b/i;
 
+/** The first line of a school district's posting (AppliTrack), from the list the district files its jobs under. */
+const SCHOOL_KIND = /^Kind of job: ([^\n]+)/;
+const TEACHES = /\b(?:teach\w*|instruct\w*|para(?:pro\w*|-?educators?)|classroom|tutor\w*|educat\w+|coach\w*|athletic\w*|extra[- ]?curricular|guidance|school counselors?|librar\w+)\b/i;
+/** "Secondary English" says no field and "SLC Aide" sounds like care: filed under teaching, both are school jobs. A nurse or a therapist at a school stays in healthcare. */
+function bySchoolKind(title: string, kind: string, field: Field): Field {
+  if (field === 'healthcare') return /\b(?:counsel\w+|aides?|assistants?)\b/i.test(title) && TEACHES.test(kind) && !/\b(?:nurs\w+|health|medical|therap\w+)\b/i.test(`${title} ${kind}`) ? 'education' : field;
+  if (TEACHES.test(kind)) return 'education';
+  return kind.split(', ').reverse().map((k) => fieldOf(k)).find((f) => f !== 'other') ?? field;
+}
+
 export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, field: Field): Field {
   const { title, description: text } = raw;
+  if (field === 'other' || field === 'healthcare') {
+    const kind = SCHOOL_KIND.exec(text)?.[1];
+    if (kind) return bySchoolKind(title, kind, field);
+  }
   if (text.length < 400) return field;
   if (field === 'engineering' && !/\b(?:aircraft|aviation|critical|data cent\w+|process|radar|environmental)\b/i.test(title)) {
     if (KEEPS_BUILDING.test(title) && !ENGINEER_DEGREE.test(text) && uses(text, BUILDING) >= 3) return 'trades';

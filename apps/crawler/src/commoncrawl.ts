@@ -25,6 +25,7 @@ const PREFIXES_OF = {
   paylocity: ['com,paylocity,recruiting)'],
   oracle: ['com,oraclecloud,'],
   isolved: ['com,isolvedhire,', 'com,applicantpro,'],
+  applitrack: ['com,applitrack)'],
 };
 export const CC_SYSTEMS = Object.keys(PREFIXES_OF) as Array<keyof typeof PREFIXES_OF>;
 export const ccPrefixes = (systems: readonly string[]): string[] => CC_SYSTEMS.filter((s) => systems.includes(s)).flatMap((s) => PREFIXES_OF[s]);

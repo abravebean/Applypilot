@@ -38,6 +38,9 @@ const YEARLY_WORDS = /^\s*\+?\s*(?:USD\s*)?(?:\/\s?(?:yr|year)|per\s+(?:year|ann
 const HOURLY_BEFORE = /\bhour(?:ly)?\b[^.$]{0,50}$/i;
 /** Paid by another unit: "$300 - $400 per day", "$20K to $100K a month". "$90,000 - $160,000 + Per Diem" adds one. */
 const OTHER_UNIT = /^(?!\s*\+\s+per diem)\s*\+?\s*(?:[A-Z]{3}\s*)?(?:(?:\/\s*|per\s+)(?!(?:per\s+)?(?:hour|hr|year|yr|annum|annual|h\b))[a-z]|(?:an?|each)\s+(?:month|week|day|shift|visit|session|class)\b)/i;
+/** "Daily rate: $110.40 - $133.84", "Weekly pay: $900": the other unit comes first. "Weekly pay: $22 - $25" says when, not how much. */
+const OTHER_BEFORE = /\b(?:daily|per diem|(?:bi-?)?weekly|monthly)\s+(?:(?:base|starting|pay)\s+)?(?:rate|pay|wages?|salary)(?:\s+(?:of pay|range))?\s*(?:is|of|from|:|-|–|—)*\s*$/i;
+const byOther = (before: string, values: readonly number[]): boolean => OTHER_BEFORE.test(before) && values.every((v) => v >= 60 && v < ANNUAL.lo);
 /** "($400 weekly)", but not "$70,000 + monthly bonus". */
 const BY_WEEK = /^\s*(?:bi-?)?(?:weekly|monthly)\b(?!\s+(?:pay|bonus|commission|variable|incentive))/i;
 /** Words right before an amount that say it isn't pay. */
@@ -95,6 +98,7 @@ const NOT_WAGES = /\b(?:(?:patients?|members?|customers?|clients?|you(?:['’]ll
 
 function hourlyWithoutUnit(before: string, said: string, after: string, a: number, b: number, single: boolean, text: string): boolean {
   if (a < NO_UNIT.lo || b < a || b > a * 3) return false;
+  if (byOther(before, [a, b])) return false;
   if (!(single ? SINGLE_LABEL : RANGE_LABEL).test(before) || NOT_WAGES.test(before) || NOT_AN_HOUR.test(after)) return false;
   // "$38.00 - $58.00": nobody writes the cents of a salary in thousands. "$73.00 - $115.00" for a manager may be one.
   const exact = !Number.isInteger(a) || !Number.isInteger(b) || (b <= NO_UNIT.cents && /\.\d\d(?!\d)/.test(said)) || (GREENHOUSE_FIELD.test(said.trim()) && /^\s?USD\b/.test(after));
@@ -117,6 +121,7 @@ function period(before: string, after: string, values: number[]): 'year' | 'hour
     return values.every((v) => v >= lo && v <= HOURLY.hi) ? 'hour' : null;
   }
   if (OTHER_UNIT.test(after) || BY_WEEK.test(after)) return null;
+  if (byOther(before, values)) return null;
   if (HOURLY_BEFORE.test(before) && values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi)) return 'hour';
   // "Compensation: $760,000 - $1,100,000 annually" for a surgeon.
   if (YEARLY_WORDS.test(after) && RANGE_LABEL.test(before) && values.length > 1 && values[0]! >= 300_000 && values[1]! <= 2 * values[0]! && values[1]! <= 2_000_000) return 'year';

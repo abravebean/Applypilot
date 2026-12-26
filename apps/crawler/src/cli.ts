@@ -49,7 +49,7 @@ if (usajobsKey && (!only || only === 'usajobs')) seeds.unshift({ ats: 'usajobs',
 else if (!usajobsKey) console.log('no USAJOBS key: federal jobs are not read');
 
 // Request lanes per provider live in rates.ts (Workday shares one slow lane; Workable, Recruitee, BambooHR,
-// Breezy and Personio go one request a second). BambooHR, Workable, Teamtailor, JazzHR, Gem, Hireology, Paylocity, Oracle and iSolved also rest 10 minutes once if they still say 429.
+// Breezy and Personio go one request a second). BambooHR, Workable, Teamtailor, JazzHR, Gem, Hireology, Paylocity, Oracle, iSolved and AppliTrack also rest 10 minutes once if they still say 429.
 const groups = CRAWL_RATE_GROUPS;
 const http = new PoliteHttp({
   userAgent,
@@ -57,7 +57,7 @@ const http = new PoliteHttp({
   groups,
   timeoutMs: 30_000,
   retries: 2,
-  cooldown: { buckets: ['bamboohr.com', 'apply.workable.com', 'teamtailor.com', 'applytojob.com', 'api.gem.com', 'api.hireology.com', 'recruiting.paylocity.com', 'oraclecloud.com', 'isolvedhire.com', 'applicantpro.com'], waitMs: 10 * 60_000 },
+  cooldown: { buckets: ['bamboohr.com', 'apply.workable.com', 'teamtailor.com', 'applytojob.com', 'api.gem.com', 'api.hireology.com', 'recruiting.paylocity.com', 'oraclecloud.com', 'isolvedhire.com', 'applicantpro.com', 'www.applitrack.com'], waitMs: 10 * 60_000 },
 });
 const robotsHttp = new PoliteHttp({ userAgent, minIntervalMs: 350, groups, timeoutMs: 15_000, retries: 1 });
 /** What robots.txt fetches returned, per provider, so a skipped provider says why in the log. */
