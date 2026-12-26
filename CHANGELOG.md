@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **On-site when the posting says so**: a posting that gives "Salt Lake City (on-site)" or "100% onsite in Temple, TX" as its location no longer shows as remote or hybrid.
 - **Remote jobs tied to a place say so at the top**: a job page now reads "Remote · Atlanta, GA" where the employer names a town or a state, about 12,000 jobs. Before, the top said only "Remote".
 - **Remote jobs for people abroad**: jobs that look for someone based in Argentina, Canada, India or the UK left the US list.
 - **Security jobs in their own town**: court security officer jobs in Syracuse, Fort Smith, Minneapolis and other towns stood in Washington, DC. Each is in the town its title names again.

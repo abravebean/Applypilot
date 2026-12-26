@@ -405,7 +405,7 @@ const UNSURE_CODE = /^(?:MD|PA|IN|OR|ME|OK|HI|LA|CO|DE|MA|MS|MT|AL|ID|CT)$/;
 const BEFORE_TOWN = /(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})(?:\/|,? (?:&|and) )$/u;
 const AND_BEFORE = /(\p{Lu}[\p{L}.'’-]+(?: \p{Lu}[\p{L}.'’-]+){0,2})(?:\/|,? (?:&|and) |, )$/u;
 /** "Pampa, Texas" → "Pampa, TX". Not "Nevada, Missouri": in a title that is two states. */
-const STATE_IN_FULL = new RegExp(`(\\p{Lu}[\\p{L}.'’-]*(?: \\p{Lu}[\\p{L}.'’-]*)*), (${Object.values(STATE_NAMES).sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}-]| (?:\\p{Lu}\\p{Ll}|&|D\\.?C))`, 'gu');
+const STATE_IN_FULL = new RegExp(`(\\p{Lu}[\\p{L}.'’-]*(?: \\p{Lu}[\\p{L}.'’-]*)*), (${Object.values(STATE_NAMES).sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}-]| (?:\\p{Lu}\\p{Ll}|&|D\\.?C)|, D\\.?C)`, 'gu');
 const inCodes = (title: string): string => title.replace(STATE_IN_FULL, (all, name: string, state: string) => (CODE.has(name.toLowerCase()) && name !== 'New York' ? all : `${name}, ${CODE.get(state.toLowerCase())}`));
 /** Every town a title names with its state, "Store Manager - Toledo, OH Store", "Rep (Asheville, NC/Greenville, SC)". */
 export function townsInTitle(said: string): string[] {
@@ -481,7 +481,8 @@ function townsNamed(line: string): string[] {
 const AROUND = /\brelocat|\b(?:metro|area|region|territory|near|surrounding|outside|remote)\b/i;
 /** "Northern Colorado & Cheyenne, WY", "Toledo, OH or nearby": one of several. */
 const ONE_OF_SEVERAL = /(?:&|\/|\band\b|\bor\b)\s*\p{Lu}[^|(–—]*, [A-Z]{2}\b|, [A-Z]{2}\s*(?:&|\/|\band\b|\bor\b)/u;
-const LOCATION_LINE = /^\W*(?:(?:job|work|position|office|primary) )?location\s*:\s*([^\n]{4,60}?)\s*$/gim;
+const LOCATION_LINE = /^\W*(?:(?:job|work|position|office|primary) )?location\s*:\s*([^\n]{4,60}?)\s*(?:\|\s*[a-z][a-z &/-]{2,30}:[^\n]*)?$/gim;
+const ONLY_DC = /^(?:\d{5}, )?(?:washington, )?(?:d\.?c\.?|dist(?:rict|\.)? of columbia)(?:, (?:united states|usa?))?$/i;
 /** Miles between two towns nobody would call one place to work. */
 const APART = 50;
 const letters = (text: string): string => text.toLowerCase().replace(/[^a-z]/g, '');
@@ -502,9 +503,11 @@ export function asPosted(from: string[], title: string, text: string): string[] 
   });
   const towns = new Set(listed.flatMap(citiesIn));
   const named = AROUND.test(title) || title.split(/\s-\s|[|(–—]/).some((part) => ONE_OF_SEVERAL.test(part)) ? [] : townsNamed(title);
-  const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(inCodes(m[1]!))));
+  const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(inCodes(m[1]!.replace(/\bD\.\s?C\.?(?!\w)/g, 'DC')))));
   const told = named.length === 1 ? named[0]! : new Set(lines).size === 1 && listed.length === 1 ? lines[0]! : '';
   if (!told) return listed;
+  // "DC", "20002, Dist. of Columbia, United States" and "Washington, DC" are one place.
+  if (told === 'Washington, DC' && listed.some((l) => ONLY_DC.test(l))) return [...new Set(listed.map((l) => (ONLY_DC.test(l) ? told : l)))];
   // "Samet Raleigh, North Carolina" is an office in Raleigh.
   if (towns.has(told)) return listed.map((l) => (townInside(l.split(',')[0]!, told.slice(-2)) === told.slice(0, -4) ? told : l));
   // "Polk County, FL" says less than the board's Lakeland, and "Tysons Corner, VA" is next to its Vienna.
